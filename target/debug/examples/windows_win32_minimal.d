@@ -1,0 +1,1 @@
+/home/chris/native-gui-rs/target/debug/examples/windows_win32_minimal: /home/chris/native-gui-rs/examples/windows_win32_minimal.rs /home/chris/native-gui-rs/src/backend/mock.rs /home/chris/native-gui-rs/src/backend/mod.rs /home/chris/native-gui-rs/src/error.rs /home/chris/native-gui-rs/src/lib.rs /home/chris/native-gui-rs/src/ui.rs /home/chris/native-gui-rs/src/widgets.rs

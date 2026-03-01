@@ -1,0 +1,29 @@
+[package]
+name = "native-gui-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Cross-platform native GUI abstraction for Windows (windows-rs) and Linux (gtk4-rs)."
+license = "MIT"
+
+[lib]
+name = "native_gui_rs"
+path = "src/lib.rs"
+
+[features]
+default = []
+gtk-backend = ["dep:gtk4"]
+windows-backend = ["dep:windows"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk4 = { version = "0.9", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.58", optional = true, features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_System_LibraryLoader",
+  "Win32_Graphics_Gdi",
+] }
+
+[dev-dependencies]
+pretty_assertions = "1.4"

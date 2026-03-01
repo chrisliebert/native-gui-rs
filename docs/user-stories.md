@@ -1,0 +1,47 @@
+# User Stories
+
+## Persona 1: Cross-platform app developer
+
+### Story
+As a Rust developer, I want to define UI widgets once and render them natively on Linux and Windows, so I can maintain one codebase.
+
+### Acceptance criteria
+- I can create a `Ui` instance with a platform backend.
+- I can create and compose shared widget types through one API.
+- The same widget graph compiles on both target platforms.
+
+---
+
+## Persona 2: Linux desktop developer
+
+### Story
+As a Linux developer, I want a GTK4 backend so my app uses native GTK widgets and behaviors.
+
+### Acceptance criteria
+- Building with `--features gtk-backend` enables GTK4 backend code.
+- `Window`, `Label`, `Button`, `TextInput`, and `Checkbox` are visible and operable via GTK4.
+- Parent-child relationships are reflected in GTK containers/windows.
+
+---
+
+## Persona 3: Windows desktop developer
+
+### Story
+As a Windows developer, I want a Win32 backend using `windows-rs`, so my app can render native Win32 controls.
+
+### Acceptance criteria
+- Building with `--features windows-backend` enables Win32 backend code.
+- A native Win32 window can be created, shown, and updated through the abstraction API.
+- Common controls (`STATIC`, `BUTTON`, `EDIT`) are creatable from shared widget definitions.
+
+---
+
+## Persona 4: Library maintainer
+
+### Story
+As a maintainer, I want unit and functional tests that validate abstraction behavior independent of OS GUI availability.
+
+### Acceptance criteria
+- Unit tests verify `WidgetSpec` and `Ui` logic.
+- Functional tests verify end-to-end widget graph flows with a mock backend.
+- Error behavior (`WidgetNotFound`, unsupported operations) is deterministic.
