@@ -24,6 +24,21 @@ pub enum ContainerDirection {
     Horizontal,
 }
 
+/// RGB background color used for widget styling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Color {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Color {
+    /// Creates a color from red, green, and blue channels.
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+}
+
 /// In-memory widget description shared between `Ui` and backends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetSpec {
@@ -39,6 +54,10 @@ pub struct WidgetSpec {
     pub container_direction: Option<ContainerDirection>,
     /// Preferred widget size as `(width, height)` in logical pixels.
     pub size: Option<(i32, i32)>,
+    /// Preferred widget position as `(x, y)` in logical pixels.
+    pub position: Option<(i32, i32)>,
+    /// Optional background color.
+    pub background_color: Option<Color>,
 }
 
 impl WidgetSpec {
@@ -57,6 +76,8 @@ impl WidgetSpec {
                 None
             },
             size: None,
+            position: None,
+            background_color: None,
         }
     }
 
@@ -81,6 +102,18 @@ impl WidgetSpec {
     /// Sets preferred size metadata for a widget.
     pub fn with_size(mut self, width: i32, height: i32) -> Self {
         self.size = Some((width, height));
+        self
+    }
+
+    /// Sets preferred position metadata for a widget.
+    pub fn with_position(mut self, x: i32, y: i32) -> Self {
+        self.position = Some((x, y));
+        self
+    }
+
+    /// Sets optional background color metadata for a widget.
+    pub fn with_background_color(mut self, color: Color) -> Self {
+        self.background_color = Some(color);
         self
     }
 }
@@ -119,6 +152,8 @@ mod tests {
         assert_eq!(spec.parent, Some(parent));
         assert_eq!(spec.container_direction, None);
         assert_eq!(spec.size, None);
+        assert_eq!(spec.position, None);
+        assert_eq!(spec.background_color, None);
     }
 
     #[test]
@@ -127,6 +162,23 @@ mod tests {
             .with_size(120, 44);
 
         assert_eq!(spec.size, Some((120, 44)));
+    }
+
+    #[test]
+    fn widget_spec_builder_sets_position() {
+        let spec = WidgetSpec::new(WidgetId(7), WidgetKind::Button)
+            .with_position(32, 48);
+
+        assert_eq!(spec.position, Some((32, 48)));
+    }
+
+    #[test]
+    fn widget_spec_builder_sets_background_color() {
+        let color = Color::rgb(24, 42, 64);
+        let spec = WidgetSpec::new(WidgetId(6), WidgetKind::Label)
+            .with_background_color(color);
+
+        assert_eq!(spec.background_color, Some(color));
     }
 
     #[test]

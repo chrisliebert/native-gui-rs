@@ -3,7 +3,6 @@ set -euo pipefail
 
 examples=(
   linux_gtk_counter
-  gui_win32_minimal
   gui_widget_window
   gui_widget_container
   gui_widget_container_directions
@@ -13,6 +12,7 @@ examples=(
   gui_widget_checkbox
   gui_widget_combo_box
   gui_widget_progress_bar
+  gui_widget_background_colors
   gui_menu_example
   gui_event_dispatch
   gui_calculator

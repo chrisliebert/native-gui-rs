@@ -21,8 +21,8 @@ The same app structure works with GTK (Linux) and Win32 (Windows).
 Use the existing shared native example as a baseline:
 
 ```bash
-cargo run --features gtk-backend --example gui_win32_minimal
-cargo run --features windows-backend --example gui_win32_minimal
+cargo run --features gtk-backend --example gui_widget_background_colors
+cargo run --features windows-backend --example gui_widget_background_colors
 ```
 
 ## Step 2: Create a window with two layout sections
@@ -106,7 +106,7 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 
 ## Complete runnable references
 
-- Minimal native app: `examples/gui_win32_minimal.rs`
+- Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
 - Native menu flow: `examples/gui_menu_example.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`

@@ -37,13 +37,13 @@ cargo run --example mock_demo
 Linux:
 
 ```bash
-cargo run --features gtk-backend --example gui_win32_minimal
+cargo run --features gtk-backend --example gui_widget_background_colors
 ```
 
 Windows:
 
 ```bash
-cargo run --features windows-backend --example gui_win32_minimal
+cargo run --features windows-backend --example gui_widget_background_colors
 ```
 
 ### 4) Follow the tutorial
@@ -95,8 +95,8 @@ Or run them all in sequence:
 ### Native examples (shared code)
 
 ```bash
-cargo run --features windows-backend --example gui_win32_minimal
-cargo run --features gtk-backend --example gui_win32_minimal
+cargo run --features windows-backend --example gui_widget_background_colors
+cargo run --features gtk-backend --example gui_widget_background_colors
 ```
 
 ### Per-widget native examples (shared code)

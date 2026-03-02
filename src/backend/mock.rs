@@ -3,6 +3,7 @@ use std::collections::{HashMap, VecDeque};
 use crate::error::{GuiError, GuiResult};
 use crate::{
     Backend,
+    Color,
     ContainerDirection,
     MenuId,
     MenuItemId,
@@ -75,6 +76,22 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.size = Some((width, height));
+        Ok(())
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.position = Some((x, y));
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.background_color = Some(color);
         Ok(())
     }
 
