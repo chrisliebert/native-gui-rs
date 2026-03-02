@@ -1,10 +1,51 @@
+//! `native-gui-rs` provides a small cross-platform GUI abstraction with native backends.
+//!
+//! The crate exposes:
+//! - a shared widget model (`WidgetKind`, `WidgetSpec`)
+//! - a backend-agnostic UI manager (`Ui`)
+//! - event and callback dispatch (`UiEvent`, `dispatch_events`)
+//! - menu APIs (`create_menu`, `add_menu_item`, `attach_menu_to_window`)
+//! - container orientation control (`ContainerDirection`)
+//!
+//! # Quick start (mock backend)
+//!
+//! ```rust
+//! use native_gui_rs::backend::mock::MockBackend;
+//! use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+//!
+//! # fn main() -> native_gui_rs::GuiResult<()> {
+//! let backend = MockBackend::default();
+//! let mut ui = Ui::new(backend);
+//!
+//! let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+//! let container = ui.create(WidgetKind::Container, None)?;
+//! let label = ui.create(WidgetKind::Label, Some("Hello"))?;
+//!
+//! ui.set_container_direction(container, ContainerDirection::Vertical)?;
+//! ui.attach(window, container)?;
+//! ui.attach(container, label)?;
+//! ui.show(window)?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
+
 pub mod backend;
 pub mod error;
 pub mod events;
+pub mod menus;
 pub mod ui;
 pub mod widgets;
 
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
+pub use menus::{MenuId, MenuItemId};
 pub use ui::{Backend, Ui};
-pub use widgets::{abstractable_widget_types, WidgetId, WidgetKind, WidgetSpec};
+pub use widgets::{
+	abstractable_widget_types,
+	ContainerDirection,
+	WidgetId,
+	WidgetKind,
+	WidgetSpec,
+};

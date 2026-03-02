@@ -9,7 +9,23 @@ use gtk4 as gtk;
 use gtk::prelude::*;
 
 use crate::error::{GuiError, GuiResult};
-use crate::{Backend, UiEvent, WidgetId, WidgetKind, WidgetSpec};
+use crate::{
+    Backend,
+    ContainerDirection,
+    MenuId,
+    MenuItemId,
+    UiEvent,
+    WidgetId,
+    WidgetKind,
+    WidgetSpec,
+};
+
+fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
+    match direction {
+        ContainerDirection::Vertical => gtk::Orientation::Vertical,
+        ContainerDirection::Horizontal => gtk::Orientation::Horizontal,
+    }
+}
 
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
     let Some(text) = &spec.text else {
@@ -70,6 +86,11 @@ enum NativeWidget {
     ProgressBar(gtk::ProgressBar),
 }
 
+struct NativeMenu {
+    items: gtk::gio::Menu,
+    bar: gtk::PopoverMenuBar,
+}
+
 impl NativeWidget {
     fn widget(&self) -> &gtk::Widget {
         match self {
@@ -88,6 +109,7 @@ impl NativeWidget {
 pub struct GtkBackend {
     app: gtk::Application,
     widgets: HashMap<WidgetId, NativeWidget>,
+    menus: HashMap<MenuId, NativeMenu>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
 }
 
@@ -99,6 +121,7 @@ impl GtkBackend {
         Self {
             app,
             widgets: HashMap::new(),
+            menus: HashMap::new(),
             events: Rc::new(RefCell::new(VecDeque::new())),
         }
     }
@@ -119,16 +142,39 @@ impl Backend for GtkBackend {
                     win.set_title(Some(title));
                 }
                 let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let close_events = Rc::clone(&events);
                 win.connect_close_request(move |_| {
-                    events
+                    close_events
                         .borrow_mut()
                         .push_back(UiEvent::WindowClosed { widget_id });
                     gtk::glib::Propagation::Proceed
                 });
+                let widget_id = spec.id;
+                let width_events = Rc::clone(&events);
+                win.connect_notify_local(Some("width"), move |value, _| {
+                    width_events.borrow_mut().push_back(UiEvent::WindowResized {
+                        widget_id,
+                        width: value.width(),
+                        height: value.height(),
+                    });
+                });
+                let widget_id = spec.id;
+                let height_events = Rc::clone(&events);
+                win.connect_notify_local(Some("height"), move |value, _| {
+                    height_events.borrow_mut().push_back(UiEvent::WindowResized {
+                        widget_id,
+                        width: value.width(),
+                        height: value.height(),
+                    });
+                });
                 NativeWidget::Window(win)
             }
-            WidgetKind::Container => NativeWidget::Container(gtk::Box::new(gtk::Orientation::Vertical, 6)),
+            WidgetKind::Container => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                NativeWidget::Container(gtk::Box::new(gtk_orientation(direction), 6))
+            }
             WidgetKind::Label => {
                 NativeWidget::Label(gtk::Label::new(spec.text.as_deref()))
             }
@@ -199,6 +245,54 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        let root = gtk::gio::Menu::new();
+        let items = gtk::gio::Menu::new();
+        root.append_submenu(Some("Menu"), &items);
+        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
+        self.menus.insert(menu_id, NativeMenu { items, bar });
+        Ok(())
+    }
+
+    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some(menu) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        let action_name = format!("menu_{}_{}", menu_id.0, item_id.0);
+        let detailed = format!("app.{action_name}");
+        menu.items.append(Some(text), Some(&detailed));
+
+        let action = gtk::gio::SimpleAction::new(&action_name, None);
+        let events = Rc::clone(&self.events);
+        action.connect_activate(move |_, _| {
+            events.borrow_mut().push_back(UiEvent::MenuItemSelected {
+                menu_id,
+                item_id,
+            });
+        });
+        self.app.add_action(&action);
+        Ok(())
+    }
+
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(NativeWidget::Window(window)) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        let layout = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        layout.append(&menu.bar);
+        if let Some(child) = window.child() {
+            window.set_child(None::<&gtk::Widget>);
+            layout.append(&child);
+        }
+        window.set_child(Some(&layout));
+        Ok(())
+    }
+
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -229,6 +323,23 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_checked"))
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Container(container) = widget {
+            container.set_orientation(gtk_orientation(direction));
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_container_direction"))
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

@@ -7,6 +7,9 @@ Validate:
 - Shared abstraction API behavior
 - Backend contract behavior via mock backend
 - Native backend compile wiring and examples
+- Event dispatch and callback registration behavior
+- Native menu wiring and selection callback behavior
+- Container orientation behavior (vertical/horizontal)
 
 Out of scope for current phase:
 
@@ -22,6 +25,8 @@ Focus:
 - `WidgetSpec` builder behavior
 - Enumerated abstractable widget list
 - `Ui` manager create/attach/show/setters
+- `Ui` event dispatch and callback registration
+- `Ui` menu creation and item registration
 - Error returns for invalid IDs
 
 Success criteria:
@@ -33,6 +38,7 @@ Focus:
 - Build a realistic widget tree with multiple widget types.
 - Validate parent-child relationships and visibility flow.
 - Verify deterministic failure on invalid IDs.
+- Validate event queue dispatch ordering via mock backend.
 
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.
@@ -49,6 +55,8 @@ cargo run --features gtk-backend --example linux_gtk_counter
 Checks:
 - App window opens.
 - Label and button appear in container.
+- Container direction examples render with visible vertical/horizontal differences.
+- Menu bar is visible and menu-item selection events are produced.
 - No panic during `show` and backend `run`.
 
 #### Windows (Win32)
@@ -61,6 +69,7 @@ cargo run --features windows-backend --example gui_win32_minimal
 Checks:
 - Native window opens.
 - Label child is visible.
+- Menu is attached to window and menu-item selection events are produced.
 - Message loop exits cleanly when window closes.
 
 ## Regression checklist
@@ -72,6 +81,13 @@ When adding a new shared widget abstraction:
 3. Add/extend unit tests for builder and manager behaviors.
 4. Add functional test scenario that includes the new widget.
 5. Add manual smoke test expectations for both platforms.
+
+When adding new event or callback APIs:
+
+1. Add event enum variants to the shared model.
+2. Add backend event emission mapping for each native backend.
+3. Add `Ui` tests for callback registration and dispatch behavior.
+4. Add/extend shared example(s) demonstrating runtime behavior.
 
 ## Risk areas and mitigations
 

@@ -2,30 +2,58 @@
 
 [![CI](https://github.com/chris/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chris/native-gui-rs/actions/workflows/ci.yml)
 
-A Rust GUI library that uses native platform APIs:
+A Rust GUI library with a shared widget API and native platform backends:
 
-- **Windows** backend uses `windows-rs` (Win32 API)
-- **Linux** backend uses `gtk4-rs`
+- **Windows** backend: `windows-rs` (Win32 API)
+- **Linux** backend: `gtk4-rs`
+- **Mock** backend: fast, headless testing and CI-friendly flows
 
-This crate provides an abstraction layer over a common set of widget types and delegates rendering/behavior to platform-native controls.
+Define UI once, then run the same widget graph on Linux and Windows.
 
-## Abstract widget types
+## What you get
 
-The following widget types map cleanly to both Win32 controls and GTK4 widgets and are included in the abstraction API:
+- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `Checkbox`, `ComboBox`, `ProgressBar`)
+- Shared event model (`UiEvent`) with polling and dispatch
+- Window callbacks (`on_window_close`, `on_window_resize`)
+- Native menu APIs with selection callbacks
+- Container direction control (`Vertical` / `Horizontal`)
 
-1. `Window`
-2. `Container`
-3. `Label`
-4. `Button`
-5. `TextInput`
-6. `Checkbox`
-7. `ComboBox`
-8. `ProgressBar`
+## Quick start
+
+### 1) Validate your environment
+
+```bash
+cargo test
+```
+
+### 2) Run portable mock demo
+
+```bash
+cargo run --example mock_demo
+```
+
+### 3) Run native GUI examples
+
+Linux:
+
+```bash
+cargo run --features gtk-backend --example gui_win32_minimal
+```
+
+Windows:
+
+```bash
+cargo run --features windows-backend --example gui_win32_minimal
+```
+
+### 4) Follow the tutorial
+
+- [Tutorial](docs/tutorial.md)
 
 ## Architecture
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
-- `Backend` trait defines native operations (`create_widget`, `set_text`, `set_checked`, `add_child`, `show`).
+- `Backend` trait defines native operations (`create_widget`, `set_text`, `set_checked`, `set_container_direction`, `add_child`, `show`, `poll_event`).
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
@@ -64,14 +92,7 @@ Or run them all in sequence:
 ./scripts/run_mock_widget_examples.sh
 ```
 
-### Native example (all widget types, shared code)
-
-```bash
-cargo run --features gtk-backend --example linux_gtk_counter
-cargo run --features windows-backend --example linux_gtk_counter
-```
-
-### Native example (all widget types, shared code)
+### Native examples (shared code)
 
 ```bash
 cargo run --features windows-backend --example gui_win32_minimal
@@ -91,6 +112,9 @@ cargo run --features windows-backend --example gui_widget_text_input
 cargo run --features windows-backend --example gui_widget_checkbox
 cargo run --features windows-backend --example gui_widget_combo_box
 cargo run --features windows-backend --example gui_widget_progress_bar
+cargo run --features windows-backend --example gui_widget_container_directions
+cargo run --features windows-backend --example gui_menu_example
+cargo run --features windows-backend --example gui_event_dispatch
 ```
 
 ```bash
@@ -102,6 +126,9 @@ cargo run --features gtk-backend --example gui_widget_text_input
 cargo run --features gtk-backend --example gui_widget_checkbox
 cargo run --features gtk-backend --example gui_widget_combo_box
 cargo run --features gtk-backend --example gui_widget_progress_bar
+cargo run --features gtk-backend --example gui_widget_container_directions
+cargo run --features gtk-backend --example gui_menu_example
+cargo run --features gtk-backend --example gui_event_dispatch
 ```
 
 Or run them all in sequence on Windows:
@@ -120,17 +147,22 @@ Or run all native GUI examples on your current platform (opens real windows):
 ./scripts/run_widget_examples.sh
 ```
 
-### Native event dispatch example (shared code)
-
-```bash
-cargo run --features gtk-backend --example gui_event_dispatch
-cargo run --features windows-backend --example gui_event_dispatch
-```
-
-Or run the event dispatch example with platform auto-detection:
+Or run the event-dispatch example with platform auto-detection:
 
 ```bash
 ./scripts/run_event_dispatch_example.sh
+```
+
+### Run all per-widget native examples (current platform)
+
+```bash
+./scripts/run_widget_examples.sh
+```
+
+### Run all per-widget mock examples
+
+```bash
+./scripts/run_mock_widget_examples.sh
 ```
 
 ## CI coverage
@@ -171,5 +203,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 
 ## Additional docs
 
+- [Tutorial](docs/tutorial.md)
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
