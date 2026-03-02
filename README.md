@@ -184,6 +184,8 @@ cargo run --features windows-backend --example gui_widget_button
 cargo run --features windows-backend --example gui_widget_text_input
 cargo run --features windows-backend --example gui_widget_text_area
 cargo run --features windows-backend --example gui_widget_vulkan_canvas
+# Animated Vulkan cube renderer path:
+cargo run --features windows-backend,vulkan-demo --example gui_widget_vulkan_canvas
 cargo run --features windows-backend --example gui_widget_checkbox
 cargo run --features windows-backend --example gui_widget_combo_box
 cargo run --features windows-backend --example gui_widget_progress_bar
@@ -204,6 +206,8 @@ cargo run --features gtk-backend --example gui_widget_button
 cargo run --features gtk-backend --example gui_widget_text_input
 cargo run --features gtk-backend --example gui_widget_text_area
 cargo run --features gtk-backend --example gui_widget_vulkan_canvas
+# Animated Vulkan cube renderer path:
+cargo run --features gtk-backend,vulkan-demo --example gui_widget_vulkan_canvas
 cargo run --features gtk-backend --example gui_widget_checkbox
 cargo run --features gtk-backend --example gui_widget_combo_box
 cargo run --features gtk-backend --example gui_widget_progress_bar

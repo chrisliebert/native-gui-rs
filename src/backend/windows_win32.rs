@@ -14,12 +14,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
     CreateWindowExW, DefWindowProcW, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_READONLY, GetMessageW, GetWindowTextLengthW, GetWindowTextW, HMENU,
-    IDC_ARROW, LBS_NOTIFY, LoadCursorW, MF_STRING, MSG, PM_REMOVE, PeekMessageW,
-    PostQuitMessage, RegisterClassW, SW_SHOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
+    ES_MULTILINE, ES_READONLY, GetMessageW, GetWindowLongW, GetWindowTextLengthW,
+    GetWindowTextW, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW, MF_STRING, MSG,
+    PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassW, SetParent, SetWindowLongW,
+    SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
-    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VISIBLE, WS_VSCROLL,
+    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
     GetClientRect,
 };
 
@@ -125,6 +126,7 @@ pub struct Win32Backend {
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
+    last_window_hwnd: Option<HWND>,
 }
 
 impl Win32Backend {
@@ -162,6 +164,7 @@ impl Win32Backend {
                 next_menu_command: 1000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
+                last_window_hwnd: None,
             })
         }
     }
@@ -359,6 +362,10 @@ impl Backend for Win32Backend {
 
             if hwnd.0 == null_mut() {
                 return Err(GuiError::Backend("CreateWindowExW failed".to_owned()));
+            }
+
+            if spec.kind == WidgetKind::Window {
+                self.last_window_hwnd = Some(hwnd);
             }
 
             self.widgets.insert(
@@ -623,10 +630,34 @@ impl Backend for Win32Backend {
         })
     }
 
-    fn add_child(&mut self, _parent: WidgetId, child: WidgetId) -> GuiResult<()> {
-        if !self.widgets.contains_key(&child) {
+    fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+        let Some(parent_widget) = self.widgets.get(&parent) else {
+            return Err(GuiError::WidgetNotFound(parent.0));
+        };
+        let Some(child_widget) = self.widgets.get(&child) else {
             return Err(GuiError::WidgetNotFound(child.0));
+        };
+
+        unsafe {
+            let current_style = GetWindowLongW(child_widget.hwnd, GWL_STYLE) as u32;
+            let updated_style = (current_style | WS_CHILD.0) & !WS_POPUP.0;
+            SetWindowLongW(child_widget.hwnd, GWL_STYLE, updated_style as i32);
+
+            SetParent(child_widget.hwnd, parent_widget.hwnd)
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+
+            SetWindowPos(
+                child_widget.hwnd,
+                HWND(null_mut()),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
+
         Ok(())
     }
 
@@ -653,9 +684,24 @@ impl Backend for Win32Backend {
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         unsafe {
+            const WM_QUIT: u32 = 0x0012;
             let mut msg = MSG::default();
             if !PeekMessageW(&mut msg, HWND(null_mut()), 0, 0, PM_REMOVE).as_bool() {
                 return Ok(None);
+            }
+
+            if msg.message == WM_QUIT {
+                let window_id = self
+                    .widgets
+                    .iter()
+                    .find_map(|(widget_id, native)| {
+                        if native.kind == WidgetKind::Window {
+                            Some(*widget_id)
+                        } else {
+                            None
+                        }
+                    });
+                return Ok(window_id.map(|widget_id| UiEvent::WindowClosed { widget_id }));
             }
 
             let _ = TranslateMessage(&msg);
@@ -802,7 +848,11 @@ impl Win32Backend {
             };
             Ok(parent_widget.hwnd)
         } else {
-            Ok(HWND(null_mut()))
+            self.last_window_hwnd.ok_or_else(|| {
+                GuiError::Backend(
+                    "Cannot create child widget before creating a parent window".to_owned(),
+                )
+            })
         }
     }
 
