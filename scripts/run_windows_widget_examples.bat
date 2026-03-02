@@ -4,9 +4,12 @@ setlocal enabledelayedexpansion
 for %%E in (
   gui_widget_window
   gui_widget_container
+  gui_widget_container_scroll
   gui_widget_label
   gui_widget_button
   gui_widget_text_input
+  gui_widget_text_area
+  gui_widget_vulkan_canvas
   gui_widget_checkbox
   gui_widget_combo_box
   gui_widget_progress_bar

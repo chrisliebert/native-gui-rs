@@ -1,0 +1,35 @@
+# Release Checklist
+
+Use this checklist before tagging a release.
+
+## 1) Versioning and notes
+- [ ] Confirm target version in `Cargo.toml`.
+- [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
+- [ ] Verify README/docs reflect current APIs and examples.
+
+## 2) Local validation
+- [ ] `cargo test`
+- [ ] `cargo check --examples`
+- [ ] `bash scripts/run_mock_widget_examples.sh`
+
+### Linux native validation
+- [ ] `cargo test --features gtk-backend`
+- [ ] `cargo check --examples --features gtk-backend`
+- [ ] `bash scripts/run_widget_examples.sh`
+
+### Windows native validation
+- [ ] `cargo test --no-default-features --features windows-backend`
+- [ ] `cargo check --examples --features windows-backend`
+- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
+
+## 3) Feature spot-checks
+- [ ] Background color + position APIs (`set_background_color`, `set_position`) verified in native examples.
+- [ ] Data widgets (`DataList`, `DataGrid`) verified in native and mock examples.
+- [ ] Clipboard copy/paste for data widgets verified (`copy_to_clipboard`, `paste_from_clipboard`).
+- [ ] Menu shortcuts verified (`add_menu_item_with_shortcut`) on target platform.
+
+## 4) Finalization
+- [ ] Ensure `git status` is clean except intended release commits.
+- [ ] Tag release (`vX.Y.Z`) and push tag.
+- [ ] Publish crate if applicable (`cargo publish`).
+- [ ] Announce release notes using `CHANGELOG.md`.

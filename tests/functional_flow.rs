@@ -8,7 +8,7 @@ fn functional_builds_widget_tree() {
 
     let window = ui.create(WidgetKind::Window, Some("App")).unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
-    let input = ui.create(WidgetKind::TextInput, Some("name")).unwrap();
+    let input = ui.create(WidgetKind::TextArea, Some("name\nmore")).unwrap();
     let checkbox = ui.create(WidgetKind::Checkbox, Some("I agree")).unwrap();
 
     ui.attach(window, container).unwrap();

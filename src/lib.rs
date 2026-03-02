@@ -1,7 +1,7 @@
 //! `native-gui-rs` provides a small cross-platform GUI abstraction with native backends.
 //!
 //! The crate exposes:
-//! - a shared widget model (`WidgetKind`, `WidgetSpec`)
+//! - a shared widget model (`WidgetKind`, `WidgetSpec`, including `TextArea` and `VulkanCanvas`)
 //! - a backend-agnostic UI manager (`Ui`)
 //! - event and callback dispatch (`UiEvent`, `dispatch_events`)
 //! - menu APIs (`create_menu`, `add_menu_item`, `attach_menu_to_window`)
@@ -42,7 +42,7 @@ pub mod widgets;
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use menus::{MenuId, MenuItemId};
-pub use ui::{Backend, Ui};
+pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
 	abstractable_widget_types,
 	Color,

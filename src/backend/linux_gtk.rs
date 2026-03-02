@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use gtk4 as gtk;
 use gtk::prelude::*;
+use gtk::glib::translate::ToGlibPtr;
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
@@ -16,6 +17,7 @@ use crate::{
     MenuId,
     MenuItemId,
     UiEvent,
+    VulkanCanvasHandle,
     WidgetId,
     WidgetKind,
     WidgetSpec,
@@ -227,12 +229,33 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
     }
 }
 
+fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, horizontal: bool) {
+    let v_policy = if vertical {
+        gtk::PolicyType::Automatic
+    } else {
+        gtk::PolicyType::Never
+    };
+    let h_policy = if horizontal {
+        gtk::PolicyType::Automatic
+    } else {
+        gtk::PolicyType::Never
+    };
+    container.scroller.set_policy(h_policy, v_policy);
+}
+
+struct NativeContainer {
+    scroller: gtk::ScrolledWindow,
+    content: gtk::Box,
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
-    Container(gtk::Box),
+    Container(NativeContainer),
     Label(gtk::Label),
     Button(gtk::Button),
     TextInput(gtk::Entry),
+    TextArea(gtk::TextView),
+    VulkanCanvas(gtk::DrawingArea),
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::ComboBoxText),
     ProgressBar(gtk::ProgressBar),
@@ -249,10 +272,12 @@ impl NativeWidget {
     fn widget(&self) -> &gtk::Widget {
         match self {
             NativeWidget::Window(value) => value.upcast_ref(),
-            NativeWidget::Container(value) => value.upcast_ref(),
+            NativeWidget::Container(value) => value.scroller.upcast_ref(),
             NativeWidget::Label(value) => value.upcast_ref(),
             NativeWidget::Button(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
+            NativeWidget::TextArea(value) => value.upcast_ref(),
+            NativeWidget::VulkanCanvas(value) => value.upcast_ref(),
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
@@ -332,7 +357,16 @@ impl Backend for GtkBackend {
                 let direction = spec
                     .container_direction
                     .unwrap_or(ContainerDirection::Vertical);
-                NativeWidget::Container(gtk::Box::new(gtk_orientation(direction), 6))
+                let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_child(Some(&content));
+                let container = NativeContainer { scroller, content };
+                set_container_scroll_policy(
+                    &container,
+                    spec.container_scroll_vertical,
+                    spec.container_scroll_horizontal,
+                );
+                NativeWidget::Container(container)
             }
             WidgetKind::Label => {
                 NativeWidget::Label(gtk::Label::new(spec.text.as_deref()))
@@ -365,6 +399,30 @@ impl Backend for GtkBackend {
                     });
                 });
                 NativeWidget::TextInput(entry)
+            }
+            WidgetKind::TextArea => {
+                let text_area = gtk::TextView::new();
+                text_area.set_wrap_mode(gtk::WrapMode::WordChar);
+                if let Some(text) = &spec.text {
+                    text_area.buffer().set_text(text);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                text_area.buffer().connect_changed(move |buffer| {
+                    let start = buffer.start_iter();
+                    let end = buffer.end_iter();
+                    events.borrow_mut().push_back(UiEvent::TextChanged {
+                        widget_id,
+                        text: buffer.text(&start, &end, true).to_string(),
+                    });
+                });
+                NativeWidget::TextArea(text_area)
+            }
+            WidgetKind::VulkanCanvas => {
+                let canvas = gtk::DrawingArea::new();
+                let (width, height) = spec.size.unwrap_or((640, 360));
+                canvas.set_size_request(width, height);
+                NativeWidget::VulkanCanvas(canvas)
             }
             WidgetKind::Checkbox => {
                 let label = spec.text.clone().unwrap_or_else(|| "Checkbox".to_owned());
@@ -517,10 +575,12 @@ impl Backend for GtkBackend {
             NativeWidget::Label(value) => value.set_label(text),
             NativeWidget::Button(value) => value.set_label(text),
             NativeWidget::TextInput(value) => value.set_text(text),
+            NativeWidget::TextArea(value) => value.buffer().set_text(text),
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
             NativeWidget::ComboBox(_)
             | NativeWidget::ProgressBar(_)
             | NativeWidget::Container(_)
+            | NativeWidget::VulkanCanvas(_)
             | NativeWidget::DataList(_)
             | NativeWidget::DataGrid(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
@@ -610,11 +670,122 @@ impl Backend for GtkBackend {
         };
 
         if let NativeWidget::Container(container) = widget {
-            container.set_orientation(gtk_orientation(direction));
+            container.content.set_orientation(gtk_orientation(direction));
             return Ok(());
         }
 
         Err(GuiError::UnsupportedWidget("set_container_direction"))
+    }
+
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Container(container) = widget {
+            set_container_scroll_policy(container, vertical, horizontal);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_container_scroll"))
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if !matches!(widget, NativeWidget::VulkanCanvas(_)) {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        }
+
+        Err(GuiError::Backend(
+            "Built-in GTK cube renderer removed; use Vulkan renderer code in the example".to_owned(),
+        ))
+    }
+
+    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::VulkanCanvas(canvas) = widget {
+            let Some(root) = canvas.root() else {
+                return Err(GuiError::Backend(
+                    "VulkanCanvas root window is not available yet".to_owned(),
+                ));
+            };
+            let Ok(root_window) = root.downcast::<gtk::Window>() else {
+                return Err(GuiError::Backend(
+                    "VulkanCanvas root is not a GTK window".to_owned(),
+                ));
+            };
+            let Some(surface) = root_window.surface() else {
+                return Err(GuiError::Backend(
+                    "GTK surface is not available yet; call after showing window".to_owned(),
+                ));
+            };
+
+            if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>() {
+                let wayland_display = wayland_surface.display();
+                let Ok(wayland_display) = wayland_display.downcast::<gdk4_wayland::WaylandDisplay>() else {
+                    return Err(GuiError::Backend("Failed to access Wayland display".to_owned()));
+                };
+
+                let wl_surface = unsafe {
+                    gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
+                        wayland_surface.to_glib_none().0,
+                    )
+                };
+                let wl_display = unsafe {
+                    gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
+                        wayland_display.to_glib_none().0,
+                    )
+                };
+                if wl_surface.is_null() || wl_display.is_null() {
+                    return Err(GuiError::Backend(
+                        "Wayland native handles are not available yet".to_owned(),
+                    ));
+                }
+
+                return Ok(VulkanCanvasHandle::Wayland {
+                    surface: wl_surface as usize,
+                    display: wl_display as usize,
+                });
+            }
+
+            if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
+                let x11_display = x11_surface.display();
+                let Ok(x11_display) = x11_display.downcast::<gdk4_x11::X11Display>() else {
+                    return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
+                };
+
+                let xdisplay = unsafe {
+                    gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
+                };
+                if xdisplay.is_null() {
+                    return Err(GuiError::Backend(
+                        "X11 display pointer is not available yet".to_owned(),
+                    ));
+                }
+
+                return Ok(VulkanCanvasHandle::X11 {
+                    window: x11_surface.xid() as u64,
+                    display: xdisplay as usize,
+                });
+            }
+
+            return Err(GuiError::Backend(
+                "Unsupported GTK display backend for VulkanCanvas handle extraction".to_owned(),
+            ));
+        }
+
+        Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"))
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
@@ -631,7 +802,7 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::Container(container) => {
-                container.append(child_widget.widget());
+                container.content.append(child_widget.widget());
                 Ok(())
             }
             _ => Err(GuiError::InvalidParentChild {

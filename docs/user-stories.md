@@ -19,7 +19,7 @@ As a Linux developer, I want a GTK4 backend so my app uses native GTK widgets an
 
 ### Acceptance criteria
 - Building with `--features gtk-backend` enables GTK4 backend code.
-- `Window`, `Label`, `Button`, `TextInput`, and `Checkbox` are visible and operable via GTK4.
+- `Window`, `Label`, `Button`, `TextInput`, `TextArea`, `VulkanCanvas`, and `Checkbox` are visible and operable via GTK4.
 - Parent-child relationships are reflected in GTK containers/windows.
 
 ---

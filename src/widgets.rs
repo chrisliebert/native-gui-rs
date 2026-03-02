@@ -10,6 +10,8 @@ pub enum WidgetKind {
     Label,
     Button,
     TextInput,
+    TextArea,
+    VulkanCanvas,
     Checkbox,
     ComboBox,
     ProgressBar,
@@ -54,6 +56,10 @@ pub struct WidgetSpec {
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
     pub container_direction: Option<ContainerDirection>,
+    /// Container vertical scroll setting.
+    pub container_scroll_vertical: bool,
+    /// Container horizontal scroll setting.
+    pub container_scroll_horizontal: bool,
     /// Preferred widget size as `(width, height)` in logical pixels.
     pub size: Option<(i32, i32)>,
     /// Preferred widget position as `(x, y)` in logical pixels.
@@ -81,6 +87,8 @@ impl WidgetSpec {
             } else {
                 None
             },
+            container_scroll_vertical: false,
+            container_scroll_horizontal: false,
             size: None,
             position: None,
             data_list_items: Vec::new(),
@@ -104,6 +112,13 @@ impl WidgetSpec {
     /// Sets container direction metadata.
     pub fn with_container_direction(mut self, direction: ContainerDirection) -> Self {
         self.container_direction = Some(direction);
+        self
+    }
+
+    /// Enables/disables container scrolling metadata.
+    pub fn with_container_scroll(mut self, vertical: bool, horizontal: bool) -> Self {
+        self.container_scroll_vertical = vertical;
+        self.container_scroll_horizontal = horizontal;
         self
     }
 
@@ -151,6 +166,8 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Label,
         WidgetKind::Button,
         WidgetKind::TextInput,
+        WidgetKind::TextArea,
+        WidgetKind::VulkanCanvas,
         WidgetKind::Checkbox,
         WidgetKind::ComboBox,
         WidgetKind::ProgressBar,
@@ -176,6 +193,8 @@ mod tests {
         assert_eq!(spec.text.as_deref(), Some("Click me"));
         assert_eq!(spec.parent, Some(parent));
         assert_eq!(spec.container_direction, None);
+        assert!(!spec.container_scroll_vertical);
+        assert!(!spec.container_scroll_horizontal);
         assert_eq!(spec.size, None);
         assert_eq!(spec.position, None);
         assert_eq!(spec.data_list_items, Vec::<String>::new());
@@ -232,6 +251,16 @@ mod tests {
     fn container_defaults_to_vertical_direction() {
         let spec = WidgetSpec::new(WidgetId(2), WidgetKind::Container);
         assert_eq!(spec.container_direction, Some(ContainerDirection::Vertical));
+        assert!(!spec.container_scroll_vertical);
+        assert!(!spec.container_scroll_horizontal);
+    }
+
+    #[test]
+    fn container_builder_sets_scroll_flags() {
+        let spec = WidgetSpec::new(WidgetId(3), WidgetKind::Container)
+            .with_container_scroll(true, false);
+        assert!(spec.container_scroll_vertical);
+        assert!(!spec.container_scroll_horizontal);
     }
 
     #[test]
@@ -239,10 +268,12 @@ mod tests {
         let list = abstractable_widget_types();
         assert!(list.contains(&WidgetKind::Window));
         assert!(list.contains(&WidgetKind::Button));
+        assert!(list.contains(&WidgetKind::TextArea));
+        assert!(list.contains(&WidgetKind::VulkanCanvas));
         assert!(list.contains(&WidgetKind::Checkbox));
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
-        assert_eq!(list.len(), 10);
+        assert_eq!(list.len(), 12);
     }
 }

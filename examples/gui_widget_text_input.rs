@@ -30,6 +30,8 @@ fn main() {
         .create(WidgetKind::TextInput, Some("Type here"))
         .expect("text input should be created");
 
+    ui.set_size(text_input, 360, 44)
+        .expect("size should be set");
     ui.attach(window, container)
         .expect("attach container");
     ui.attach(container, text_input)
