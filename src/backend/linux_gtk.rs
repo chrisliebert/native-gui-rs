@@ -137,7 +137,8 @@ impl Backend for GtkBackend {
         let native = match spec.kind {
             WidgetKind::Window => {
                 let win = gtk::ApplicationWindow::new(&self.app);
-                win.set_default_size(640, 480);
+                let (width, height) = spec.size.unwrap_or((640, 480));
+                win.set_default_size(width, height);
                 if let Some(title) = &spec.text {
                     win.set_title(Some(title));
                 }
@@ -181,6 +182,8 @@ impl Backend for GtkBackend {
             WidgetKind::Button => {
                 let label = spec.text.clone().unwrap_or_else(|| "Button".to_owned());
                 let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((72, 48));
+                button.set_size_request(width, height);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 button.connect_clicked(move |_| {
@@ -323,6 +326,20 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_checked"))
+    }
+
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Window(value) = widget {
+            value.set_default_size(width, height);
+            return Ok(());
+        }
+
+        widget.widget().set_size_request(width, height);
+        Ok(())
     }
 
     fn set_container_direction(

@@ -10,6 +10,7 @@ for %%E in (
   gui_widget_checkbox
   gui_widget_combo_box
   gui_widget_progress_bar
+  gui_calculator
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

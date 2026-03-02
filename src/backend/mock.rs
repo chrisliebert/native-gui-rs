@@ -70,6 +70,14 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.size = Some((width, height));
+        Ok(())
+    }
+
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,

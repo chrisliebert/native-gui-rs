@@ -19,6 +19,8 @@ pub trait Backend {
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
     /// Sets checked state for check-capable widgets.
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
+    /// Sets preferred dimensions for widgets.
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets stacking direction for container widgets.
     fn set_container_direction(
         &mut self,
@@ -148,6 +150,20 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         self.backend.set_checked(widget_id, checked)
+    }
+
+    /// Sets preferred dimensions for a widget.
+    pub fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        if width <= 0 || height <= 0 {
+            return Err(GuiError::Backend("Widget size must be positive".to_owned()));
+        }
+
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        spec.size = Some((width, height));
+        self.backend.set_size(widget_id, width, height)
     }
 
     /// Sets stacking direction for a container widget.
@@ -415,5 +431,60 @@ mod tests {
             .expect_err("non-container should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("set_container_direction"));
+    }
+
+    #[test]
+    fn set_size_accepts_non_button_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        ui.set_size(label, 120, 40)
+            .expect("set size should support non-button widgets");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.size),
+            Some((120, 40))
+        );
+    }
+
+    #[test]
+    fn set_size_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("Run"))
+            .expect("button should be created");
+
+        ui.set_size(button, 140, 44)
+            .expect("set size should succeed");
+
+        assert_eq!(
+            ui.widget(button).and_then(|spec| spec.size),
+            Some((140, 44))
+        );
+        assert_eq!(
+            ui.backend().created.get(&button).and_then(|spec| spec.size),
+            Some((140, 44))
+        );
+    }
+
+    #[test]
+    fn set_size_rejects_non_positive_dimensions() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("Run"))
+            .expect("button should be created");
+
+        let err = ui
+            .set_size(button, 0, 44)
+            .expect_err("non-positive size should be rejected");
+
+        assert_eq!(err, GuiError::Backend("Widget size must be positive".to_owned()));
     }
 }
