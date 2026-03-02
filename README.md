@@ -115,6 +115,7 @@ cargo run --features windows-backend --example gui_widget_progress_bar
 cargo run --features windows-backend --example gui_widget_container_directions
 cargo run --features windows-backend --example gui_menu_example
 cargo run --features windows-backend --example gui_event_dispatch
+cargo run --features windows-backend --example gui_calculator
 ```
 
 ```bash
@@ -129,6 +130,7 @@ cargo run --features gtk-backend --example gui_widget_progress_bar
 cargo run --features gtk-backend --example gui_widget_container_directions
 cargo run --features gtk-backend --example gui_menu_example
 cargo run --features gtk-backend --example gui_event_dispatch
+cargo run --features gtk-backend --example gui_calculator
 ```
 
 Or run them all in sequence on Windows:

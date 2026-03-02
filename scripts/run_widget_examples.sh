@@ -15,6 +15,7 @@ examples=(
   gui_widget_progress_bar
   gui_menu_example
   gui_event_dispatch
+  gui_calculator
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

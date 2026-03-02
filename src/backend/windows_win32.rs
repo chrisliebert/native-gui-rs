@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_SETCHECK, BST_CHECKED, BST_UNCHECKED, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, HMENU,
     IDC_ARROW, MSG, PM_REMOVE, SW_SHOW, WINDOW_EX_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
     WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW, SetMenu,
-    MF_STRING,
+    MF_STRING, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
 };
 
 use crate::error::{GuiError, GuiResult};
@@ -169,19 +169,24 @@ impl Backend for Win32Backend {
         let text_w = to_wide(&text_owned);
 
         unsafe {
-            let (class_ptr, style, parent) = match spec.kind {
+            let (class_ptr, style, parent, width, height) = match spec.kind {
                 WidgetKind::Window => (
                     PCWSTR(self.class_name.as_ptr()),
                     WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                     HWND(0),
+                    640,
+                    480,
                 ),
-                WidgetKind::Container => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
-                WidgetKind::Label => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
-                WidgetKind::Button => (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
-                WidgetKind::TextInput => (w!("EDIT"), WS_CHILD | WS_VISIBLE | WS_BORDER, self.parent_hwnd(spec.parent)?),
-                WidgetKind::Checkbox => (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
-                WidgetKind::ComboBox => (w!("COMBOBOX"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
-                WidgetKind::ProgressBar => (w!("msctls_progress32"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?),
+                WidgetKind::Container => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::Label => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::Button => {
+                    let (button_width, button_height) = spec.size.unwrap_or((96, 40));
+                    (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, button_width, button_height)
+                }
+                WidgetKind::TextInput => (w!("EDIT"), WS_CHILD | WS_VISIBLE | WS_BORDER, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::Checkbox => (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::ComboBox => (w!("COMBOBOX"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::ProgressBar => (w!("msctls_progress32"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
             };
 
             let hwnd = CreateWindowExW(
@@ -191,8 +196,8 @@ impl Backend for Win32Backend {
                 style,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
-                640,
-                480,
+                width,
+                height,
                 parent,
                 HMENU(0),
                 self.hinstance,
@@ -293,6 +298,27 @@ impl Backend for Win32Backend {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
             SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state.0 as usize), LPARAM(0));
         }
+        Ok(())
+    }
+
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            SetWindowPos(
+                widget.hwnd,
+                HWND(0),
+                0,
+                0,
+                width,
+                height,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+
         Ok(())
     }
 

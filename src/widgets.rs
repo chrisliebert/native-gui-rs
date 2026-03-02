@@ -37,6 +37,8 @@ pub struct WidgetSpec {
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
     pub container_direction: Option<ContainerDirection>,
+    /// Preferred widget size as `(width, height)` in logical pixels.
+    pub size: Option<(i32, i32)>,
 }
 
 impl WidgetSpec {
@@ -54,6 +56,7 @@ impl WidgetSpec {
             } else {
                 None
             },
+            size: None,
         }
     }
 
@@ -72,6 +75,12 @@ impl WidgetSpec {
     /// Sets container direction metadata.
     pub fn with_container_direction(mut self, direction: ContainerDirection) -> Self {
         self.container_direction = Some(direction);
+        self
+    }
+
+    /// Sets preferred size metadata for a widget.
+    pub fn with_size(mut self, width: i32, height: i32) -> Self {
+        self.size = Some((width, height));
         self
     }
 }
@@ -109,6 +118,15 @@ mod tests {
         assert_eq!(spec.text.as_deref(), Some("Click me"));
         assert_eq!(spec.parent, Some(parent));
         assert_eq!(spec.container_direction, None);
+        assert_eq!(spec.size, None);
+    }
+
+    #[test]
+    fn widget_spec_builder_sets_size() {
+        let spec = WidgetSpec::new(WidgetId(5), WidgetKind::Button)
+            .with_size(120, 44);
+
+        assert_eq!(spec.size, Some((120, 44)));
     }
 
     #[test]
