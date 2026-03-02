@@ -70,6 +70,8 @@ pub struct WidgetSpec {
     pub data_grid_rows: Vec<Vec<String>>,
     /// Optional background color.
     pub background_color: Option<Color>,
+    /// Checked state for widgets that support it (e.g. `WidgetKind::Checkbox`).
+    pub checked: bool,
 }
 
 impl WidgetSpec {
@@ -94,6 +96,7 @@ impl WidgetSpec {
             data_list_items: Vec::new(),
             data_grid_rows: Vec::new(),
             background_color: None,
+            checked: false,
         }
     }
 
@@ -154,6 +157,12 @@ impl WidgetSpec {
         self.background_color = Some(color);
         self
     }
+
+    /// Sets the initial checked state for check-capable widgets.
+    pub fn with_checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -200,6 +209,7 @@ mod tests {
         assert_eq!(spec.data_list_items, Vec::<String>::new());
         assert_eq!(spec.data_grid_rows, Vec::<Vec<String>>::new());
         assert_eq!(spec.background_color, None);
+        assert!(!spec.checked);
     }
 
     #[test]
@@ -225,6 +235,14 @@ mod tests {
             .with_background_color(color);
 
         assert_eq!(spec.background_color, Some(color));
+    }
+
+    #[test]
+    fn widget_spec_builder_sets_checked() {
+        let spec = WidgetSpec::new(WidgetId(8), WidgetKind::Checkbox)
+            .with_checked(true);
+
+        assert!(spec.checked);
     }
 
     #[test]

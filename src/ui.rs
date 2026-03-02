@@ -84,6 +84,9 @@ pub trait Backend {
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
 }
 
+/// Callback map type used for window-resize listeners.
+type WindowResizeCallbacks = HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>;
+
 /// Cross-platform UI manager over a concrete backend implementation.
 pub struct Ui<B: Backend> {
     backend: B,
@@ -94,7 +97,7 @@ pub struct Ui<B: Backend> {
     next_menu_id: u64,
     next_menu_item_id: u64,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
-    on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
+    on_window_resize: WindowResizeCallbacks,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
 }
@@ -208,9 +211,10 @@ impl<B: Backend> Ui<B> {
 
     /// Updates checked state for a widget that supports it.
     pub fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        };
+        spec.checked = checked;
         self.backend.set_checked(widget_id, checked)
     }
 
@@ -587,6 +591,23 @@ mod tests {
             ui.widget(text_area).and_then(|spec| spec.text.as_deref()),
             Some("line 1\nline 2")
         );
+    }
+
+    #[test]
+    fn set_checked_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let checkbox = ui
+            .create(WidgetKind::Checkbox, Some("Accept"))
+            .expect("checkbox should be created");
+
+        assert!(!ui.widget(checkbox).map(|s| s.checked).unwrap_or(true));
+
+        ui.set_checked(checkbox, true)
+            .expect("set_checked should succeed");
+
+        assert!(ui.widget(checkbox).map(|s| s.checked).unwrap_or(false));
     }
 
     #[test]
