@@ -124,6 +124,15 @@ impl CalculatorState {
                     }
                     return;
                 }
+
+                if !ends_with_operator(&self.expression)
+                    && !self.expression.ends_with('(')
+                {
+                    if let Ok(value) = evaluate_expression(&self.expression) {
+                        self.expression = format_number(value);
+                    }
+                }
+
                 if ends_with_operator(&self.expression) {
                     self.expression.pop();
                 }
@@ -152,6 +161,14 @@ impl CalculatorState {
                     && !self.expression.ends_with('(')
                 {
                     self.expression.push(')');
+
+                    let opens_after = self.expression.chars().filter(|ch| *ch == '(').count();
+                    let closes_after = self.expression.chars().filter(|ch| *ch == ')').count();
+                    if opens_after == closes_after {
+                        if let Ok(value) = evaluate_expression(&self.expression) {
+                            self.expression = format_number(value);
+                        }
+                    }
                 }
             }
             digit if digit.chars().all(|ch| ch.is_ascii_digit()) => {
