@@ -44,6 +44,7 @@ pub use menus::{MenuId, MenuItemId};
 pub use ui::{Backend, Ui};
 pub use widgets::{
 	abstractable_widget_types,
+	Color,
 	ContainerDirection,
 	WidgetId,
 	WidgetKind,

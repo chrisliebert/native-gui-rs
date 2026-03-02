@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{Color, ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
 
 /// Backend contract implemented by platform-specific renderers.
 pub trait Backend {
@@ -21,6 +21,10 @@ pub trait Backend {
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
+    /// Sets preferred position for widgets.
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
+    /// Sets background color for a widget.
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()>;
     /// Sets stacking direction for container widgets.
     fn set_container_direction(
         &mut self,
@@ -164,6 +168,26 @@ impl<B: Backend> Ui<B> {
 
         spec.size = Some((width, height));
         self.backend.set_size(widget_id, width, height)
+    }
+
+    /// Sets preferred position for a widget.
+    pub fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        spec.position = Some((x, y));
+        self.backend.set_position(widget_id, x, y)
+    }
+
+    /// Sets background color for a widget.
+    pub fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        spec.background_color = Some(color);
+        self.backend.set_background_color(widget_id, color)
     }
 
     /// Sets stacking direction for a container widget.
@@ -486,5 +510,53 @@ mod tests {
             .expect_err("non-positive size should be rejected");
 
         assert_eq!(err, GuiError::Backend("Widget size must be positive".to_owned()));
+    }
+
+    #[test]
+    fn set_position_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("Move"))
+            .expect("button should be created");
+
+        ui.set_position(button, 18, 26)
+            .expect("set position should succeed");
+
+        assert_eq!(
+            ui.widget(button).and_then(|spec| spec.position),
+            Some((18, 26))
+        );
+        assert_eq!(
+            ui.backend().created.get(&button).and_then(|spec| spec.position),
+            Some((18, 26))
+        );
+    }
+
+    #[test]
+    fn set_background_color_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        let color = Color::rgb(12, 34, 56);
+
+        ui.set_background_color(label, color)
+            .expect("set background color should succeed");
+
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.background_color),
+            Some(color)
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&label)
+                .and_then(|spec| spec.background_color),
+            Some(color)
+        );
     }
 }

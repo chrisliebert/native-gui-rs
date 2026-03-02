@@ -33,7 +33,7 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Color, ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -61,6 +61,40 @@ impl CalculatorState {
         let token = token.trim();
         match token {
             "C" => self.expression.clear(),
+            "UNDO" => {
+                if self.expression == "Error" {
+                    self.expression.clear();
+                } else {
+                    self.expression.pop();
+                }
+            }
+            "SQR" => {
+                if self.expression.is_empty() {
+                    return;
+                }
+                match evaluate_expression(&self.expression) {
+                    Ok(value) => self.expression = format_number(value * value),
+                    Err(_) => self.expression = "Error".to_owned(),
+                }
+            }
+            "SQRT" => {
+                if self.expression.is_empty() {
+                    return;
+                }
+                match evaluate_expression(&self.expression) {
+                    Ok(value) if value >= 0.0 => self.expression = format_number(value.sqrt()),
+                    _ => self.expression = "Error".to_owned(),
+                }
+            }
+            "%" => {
+                if self.expression.is_empty() {
+                    return;
+                }
+                match evaluate_expression(&self.expression) {
+                    Ok(value) => self.expression = format_number(value / 100.0),
+                    Err(_) => self.expression = "Error".to_owned(),
+                }
+            }
             "=" => {
                 if self.expression.is_empty() {
                     return;
@@ -94,6 +128,31 @@ impl CalculatorState {
                     self.expression.pop();
                 }
                 self.expression.push_str(token);
+            }
+            "(" => {
+                if self.expression == "Error" {
+                    self.expression.clear();
+                }
+                if self.expression.is_empty()
+                    || ends_with_operator(&self.expression)
+                    || self.expression.ends_with('(')
+                {
+                    self.expression.push('(');
+                }
+            }
+            ")" => {
+                if self.expression == "Error" {
+                    return;
+                }
+                let opens = self.expression.chars().filter(|ch| *ch == '(').count();
+                let closes = self.expression.chars().filter(|ch| *ch == ')').count();
+                if opens > closes
+                    && !self.expression.is_empty()
+                    && !ends_with_operator(&self.expression)
+                    && !self.expression.ends_with('(')
+                {
+                    self.expression.push(')');
+                }
             }
             digit if digit.chars().all(|ch| ch.is_ascii_digit()) => {
                 if self.expression == "Error" {
@@ -181,7 +240,26 @@ fn evaluate_expression(expr: &str) -> Result<f64, String> {
     while index < chars.len() {
         let ch = chars[index];
 
+        if ch.is_whitespace() {
+            index += 1;
+            continue;
+        }
+
         let unary_minus = ch == '-' && (index == 0 || matches!(chars[index - 1], '+' | '-' | '*' | '/'));
+        if unary_minus && index + 1 < chars.len() && chars[index + 1] == '(' {
+            values.push(0.0);
+            while let Some(top) = ops.last().copied() {
+                if top == '(' || precedence(top) < precedence('-') {
+                    break;
+                }
+                let op = ops.pop().expect("operator should exist");
+                apply_op(&mut values, op)?;
+            }
+            ops.push('-');
+            index += 1;
+            continue;
+        }
+
         if ch.is_ascii_digit() || ch == '.' || unary_minus {
             let mut number = String::new();
             if unary_minus {
@@ -223,8 +301,33 @@ fn evaluate_expression(expr: &str) -> Result<f64, String> {
             continue;
         }
 
+        if ch == '(' {
+            ops.push(ch);
+            index += 1;
+            continue;
+        }
+
+        if ch == ')' {
+            let mut found_open = false;
+            while let Some(op) = ops.pop() {
+                if op == '(' {
+                    found_open = true;
+                    break;
+                }
+                apply_op(&mut values, op)?;
+            }
+            if !found_open {
+                return Err("mismatched closing parenthesis".to_owned());
+            }
+            index += 1;
+            continue;
+        }
+
         if matches!(ch, '+' | '-' | '*' | '/') {
             while let Some(top) = ops.last().copied() {
+                if top == '(' {
+                    break;
+                }
                 if precedence(top) < precedence(ch) {
                     break;
                 }
@@ -240,6 +343,9 @@ fn evaluate_expression(expr: &str) -> Result<f64, String> {
     }
 
     while let Some(op) = ops.pop() {
+        if op == '(' {
+            return Err("mismatched opening parenthesis".to_owned());
+        }
         apply_op(&mut values, op)?;
     }
 
@@ -280,6 +386,7 @@ fn add_button(
     token: &str,
     width: i32,
     height: i32,
+    color: Color,
     button_map: &mut HashMap<WidgetId, String>,
 ) {
     let button = ui
@@ -288,6 +395,8 @@ fn add_button(
     ui.attach(parent, button).expect("button should attach");
     ui.set_size(button, width, height)
         .expect("button size should be set");
+    ui.set_background_color(button, color)
+        .expect("button background color should be set");
     button_map.insert(button, token.to_owned());
 }
 
@@ -298,7 +407,7 @@ fn add_button(
 fn add_button_row(
     ui: &mut Ui<platform_backend::NativeBackend>,
     parent: WidgetId,
-    buttons: &[(&str, &str)],
+    buttons: &[(&str, &str, i32)],
     button_map: &mut HashMap<WidgetId, String>,
 ) {
     let row = ui
@@ -308,8 +417,30 @@ fn add_button_row(
         .expect("row direction should be set");
     ui.attach(parent, row).expect("row should attach");
 
-    for (label, token) in buttons {
-        add_button(ui, row, label, token, 104, 64, button_map);
+    for (label, token, width) in buttons {
+        add_button(
+            ui,
+            row,
+            label,
+            token,
+            *width,
+            36,
+            button_color(label),
+            button_map,
+        );
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn button_color(label: &str) -> Color {
+    match label {
+        "Clear" => Color::rgb(224, 57, 57),
+        "=" | "＝" => Color::rgb(63, 145, 222),
+        "÷" | "×" | "−" | "+" | "(" | ")" | "%" | "x²" | "√" => Color::rgb(214, 214, 214),
+        _ => Color::rgb(205, 205, 205),
     }
 }
 
@@ -325,19 +456,25 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("Calculator"))
         .expect("window should be created");
-    ui.set_size(window, 520, 640)
+    ui.set_size(window, 318, 322)
         .expect("set window size");
+    ui.set_background_color(window, Color::rgb(231, 231, 231))
+        .expect("set window background");
     let root = ui
         .create(WidgetKind::Container, None)
         .expect("root container should be created");
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("set root direction");
+    ui.set_background_color(root, Color::rgb(231, 231, 231))
+        .expect("set root background");
 
     let display = ui
         .create(WidgetKind::Label, Some("0"))
         .expect("display should be created");
-    ui.set_size(display, 480, 72)
+    ui.set_size(display, 294, 78)
         .expect("set display size");
+    ui.set_background_color(display, Color::rgb(244, 244, 244))
+        .expect("set display background");
 
     ui.attach(window, root).expect("attach root");
     ui.attach(root, display).expect("attach display");
@@ -345,36 +482,64 @@ fn main() {
     let keypad = ui
         .create(WidgetKind::Container, None)
         .expect("keypad should be created");
-    ui.set_container_direction(keypad, ContainerDirection::Horizontal)
+    ui.set_container_direction(keypad, ContainerDirection::Vertical)
         .expect("set keypad direction");
+    ui.set_background_color(keypad, Color::rgb(231, 231, 231))
+        .expect("set keypad background");
     ui.attach(root, keypad).expect("attach keypad");
 
-    let numbers = ui
-        .create(WidgetKind::Container, None)
-        .expect("numbers container should be created");
-    ui.set_container_direction(numbers, ContainerDirection::Vertical)
-        .expect("set numbers direction");
-    ui.attach(keypad, numbers).expect("attach numbers");
-
-    let operators = ui
-        .create(WidgetKind::Container, None)
-        .expect("operators container should be created");
-    ui.set_container_direction(operators, ContainerDirection::Vertical)
-        .expect("set operators direction");
-    ui.attach(keypad, operators).expect("attach operators");
-
     let mut button_map = HashMap::new();
-    add_button_row(&mut ui, numbers, &[("7", "7"), ("8", "8"), ("9", "9")], &mut button_map);
-    add_button_row(&mut ui, numbers, &[("4", "4"), ("5", "5"), ("6", "6")], &mut button_map);
-    add_button_row(&mut ui, numbers, &[("1", "1"), ("2", "2"), ("3", "3")], &mut button_map);
-    add_button_row(&mut ui, numbers, &[("0", "0"), (".", ".")], &mut button_map);
-
-    add_button(&mut ui, operators, "C", "C", 104, 64, &mut button_map);
-    add_button(&mut ui, operators, "÷", "/", 104, 64, &mut button_map);
-    add_button(&mut ui, operators, "×", "*", 104, 64, &mut button_map);
-    add_button(&mut ui, operators, "−", "-", 104, 64, &mut button_map);
-    add_button(&mut ui, operators, "+", "+", 104, 64, &mut button_map);
-    add_button(&mut ui, operators, "＝", "=", 104, 96, &mut button_map);
+    add_button_row(
+        &mut ui,
+        keypad,
+        &[
+            ("7", "7", 42),
+            ("8", "8", 42),
+            ("9", "9", 42),
+            ("÷", "/", 42),
+            ("Undo", "UNDO", 42),
+            ("Clear", "C", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad,
+        &[
+            ("4", "4", 42),
+            ("5", "5", 42),
+            ("6", "6", 42),
+            ("×", "*", 42),
+            ("(", "(", 42),
+            (")", ")", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad,
+        &[
+            ("1", "1", 42),
+            ("2", "2", 42),
+            ("3", "3", 42),
+            ("−", "-", 42),
+            ("x²", "SQR", 42),
+            ("√", "SQRT", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad,
+        &[
+            ("0", "0", 42),
+            (".", ".", 42),
+            ("%", "%", 42),
+            ("+", "+", 42),
+            ("＝", "=", 90),
+        ],
+        &mut button_map,
+    );
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);

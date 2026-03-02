@@ -12,12 +12,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BM_SETCHECK, BST_CHECKED, BST_UNCHECKED, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, HMENU,
     IDC_ARROW, MSG, PM_REMOVE, SW_SHOW, WINDOW_EX_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
     WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW, SetMenu,
-    MF_STRING, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+    MF_STRING, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
 };
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
     Backend,
+    Color,
     ContainerDirection,
     MenuId,
     MenuItemId,
@@ -87,6 +88,7 @@ struct NativeWidget {
 
 pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
+    widget_background_colors: HashMap<WidgetId, Color>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     next_menu_command: u16,
@@ -121,6 +123,7 @@ impl Win32Backend {
 
             Ok(Self {
                 widgets: HashMap::new(),
+                widget_background_colors: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 next_menu_command: 1000,
@@ -169,24 +172,82 @@ impl Backend for Win32Backend {
         let text_w = to_wide(&text_owned);
 
         unsafe {
-            let (class_ptr, style, parent, width, height) = match spec.kind {
+            let (class_ptr, style, parent, x, y, width, height) = match spec.kind {
                 WidgetKind::Window => (
                     PCWSTR(self.class_name.as_ptr()),
                     WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                     HWND(0),
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
                     640,
                     480,
                 ),
-                WidgetKind::Container => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
-                WidgetKind::Label => (w!("STATIC"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::Container => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::Label => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
                 WidgetKind::Button => {
                     let (button_width, button_height) = spec.size.unwrap_or((96, 40));
-                    (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, button_width, button_height)
+                    (
+                        w!("BUTTON"),
+                        WS_CHILD | WS_VISIBLE,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                        spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                        button_width,
+                        button_height,
+                    )
                 }
-                WidgetKind::TextInput => (w!("EDIT"), WS_CHILD | WS_VISIBLE | WS_BORDER, self.parent_hwnd(spec.parent)?, 640, 480),
-                WidgetKind::Checkbox => (w!("BUTTON"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
-                WidgetKind::ComboBox => (w!("COMBOBOX"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
-                WidgetKind::ProgressBar => (w!("msctls_progress32"), WS_CHILD | WS_VISIBLE, self.parent_hwnd(spec.parent)?, 640, 480),
+                WidgetKind::TextInput => (
+                    w!("EDIT"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::Checkbox => (
+                    w!("BUTTON"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::ComboBox => (
+                    w!("COMBOBOX"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::ProgressBar => (
+                    w!("msctls_progress32"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
             };
 
             let hwnd = CreateWindowExW(
@@ -194,8 +255,8 @@ impl Backend for Win32Backend {
                 class_ptr,
                 PCWSTR(text_w.as_ptr()),
                 style,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
+                x,
+                y,
                 width,
                 height,
                 parent,
@@ -222,6 +283,10 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
+            }
+
+            if let Some(color) = spec.background_color {
+                self.widget_background_colors.insert(spec.id, color);
             }
         }
 
@@ -319,6 +384,36 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
+        Ok(())
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            SetWindowPos(
+                widget.hwnd,
+                HWND(0),
+                x,
+                y,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+
+        self.widget_background_colors.insert(widget_id, color);
         Ok(())
     }
 

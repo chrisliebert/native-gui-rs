@@ -9,32 +9,40 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{Ui, WidgetKind};
+use native_gui_rs::{Color, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsMainWindow")
+    let backend = platform_backend::make_backend("NativeGuiRsBackgroundColors")
         .expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Win32 Widget Gallery"))
+    let window = ui
+        .create(WidgetKind::Window, Some("Widget background colors"))
         .expect("window should be created");
-    let container = ui.create(WidgetKind::Container, None)
+    let container = ui
+        .create(WidgetKind::Container, None)
         .expect("container should be created");
-    let label = ui.create(WidgetKind::Label, Some("All abstract widgets"))
+    let label = ui
+        .create(WidgetKind::Label, Some("Label"))
         .expect("label should be created");
-    let button = ui.create(WidgetKind::Button, Some("Button"))
+    let button = ui
+        .create(WidgetKind::Button, Some("Button"))
         .expect("button should be created");
-    let text_input = ui.create(WidgetKind::TextInput, Some("Text input"))
+    let text_input = ui
+        .create(WidgetKind::TextInput, Some("Text input"))
         .expect("text input should be created");
-    let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))
+    let checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Checkbox"))
         .expect("checkbox should be created");
-    let combo_box = ui.create(WidgetKind::ComboBox, None)
+    let combo_box = ui
+        .create(WidgetKind::ComboBox, Some("Red|Green|Blue"))
         .expect("combo box should be created");
-    let progress_bar = ui.create(WidgetKind::ProgressBar, None)
+    let progress_bar = ui
+        .create(WidgetKind::ProgressBar, Some("65"))
         .expect("progress bar should be created");
 
     ui.attach(window, container).expect("attach container");
@@ -45,10 +53,24 @@ fn main() {
     ui.attach(container, combo_box).expect("attach combo box");
     ui.attach(container, progress_bar).expect("attach progress bar");
 
-    ui.set_checked(checkbox, true)
-        .expect("checkbox should be checkable");
-    ui.show(window).expect("show window");
+    ui.set_background_color(window, Color::rgb(28, 30, 36))
+        .expect("set window background");
+    ui.set_background_color(container, Color::rgb(40, 44, 52))
+        .expect("set container background");
+    ui.set_background_color(label, Color::rgb(54, 78, 111))
+        .expect("set label background");
+    ui.set_background_color(button, Color::rgb(60, 122, 91))
+        .expect("set button background");
+    ui.set_background_color(text_input, Color::rgb(92, 72, 145))
+        .expect("set text input background");
+    ui.set_background_color(checkbox, Color::rgb(140, 88, 58))
+        .expect("set checkbox background");
+    ui.set_background_color(combo_box, Color::rgb(99, 109, 125))
+        .expect("set combo box background");
+    ui.set_background_color(progress_bar, Color::rgb(152, 97, 126))
+        .expect("set progress bar background");
 
+    ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui)
         .expect("event loop should run");
 }

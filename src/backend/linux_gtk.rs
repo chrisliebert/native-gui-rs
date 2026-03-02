@@ -11,6 +11,7 @@ use gtk::prelude::*;
 use crate::error::{GuiError, GuiResult};
 use crate::{
     Backend,
+    Color,
     ContainerDirection,
     MenuId,
     MenuItemId,
@@ -75,6 +76,55 @@ fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
     ]
 }
 
+fn css_class_for_widget(widget_id: WidgetId) -> String {
+    format!("ngrs-bg-{}", widget_id.0)
+}
+
+fn apply_widget_background_color(
+    widget: &gtk::Widget,
+    widget_id: WidgetId,
+    color: Color,
+    css_providers: &mut Vec<gtk::CssProvider>,
+) -> GuiResult<()> {
+    let class = css_class_for_widget(widget_id);
+    let css = format!(
+        ".{class}, .{class} > * {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
+        r = color.r,
+        g = color.g,
+        b = color.b,
+    );
+
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(&css);
+
+    let Some(display) = gtk::gdk::Display::default() else {
+        return Err(GuiError::Backend("No default GTK display available".to_owned()));
+    };
+
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    widget.add_css_class(&class);
+    css_providers.push(provider);
+    Ok(())
+}
+
+fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
+    match widget {
+        NativeWidget::Window(_) => {}
+        _ => {
+            let native = widget.widget();
+            native.set_halign(gtk::Align::Start);
+            native.set_valign(gtk::Align::Start);
+            native.set_margin_start(x.max(0));
+            native.set_margin_top(y.max(0));
+        }
+    }
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(gtk::Box),
@@ -111,6 +161,7 @@ pub struct GtkBackend {
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: HashMap<MenuId, NativeMenu>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
+    css_providers: Vec<gtk::CssProvider>,
 }
 
 impl GtkBackend {
@@ -123,6 +174,7 @@ impl GtkBackend {
             widgets: HashMap::new(),
             menus: HashMap::new(),
             events: Rc::new(RefCell::new(VecDeque::new())),
+            css_providers: Vec::new(),
         }
     }
 
@@ -244,6 +296,14 @@ impl Backend for GtkBackend {
             }
         };
 
+        if let Some(color) = spec.background_color {
+            apply_widget_background_color(native.widget(), spec.id, color, &mut self.css_providers)?;
+        }
+
+        if let Some((x, y)) = spec.position {
+            apply_widget_position(&native, x, y);
+        }
+
         self.widgets.insert(spec.id, native);
         Ok(())
     }
@@ -340,6 +400,23 @@ impl Backend for GtkBackend {
 
         widget.widget().set_size_request(width, height);
         Ok(())
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        apply_widget_position(widget, x, y);
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        apply_widget_background_color(widget.widget(), widget_id, color, &mut self.css_providers)
     }
 
     fn set_container_direction(
