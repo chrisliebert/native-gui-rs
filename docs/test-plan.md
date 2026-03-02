@@ -55,7 +55,7 @@ Checks:
 
 Command:
 ```bash
-cargo run --features windows-backend --example windows_win32_minimal
+cargo run --features windows-backend --example gui_win32_minimal
 ```
 
 Checks:

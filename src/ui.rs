@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::error::{GuiError, GuiResult};
+use crate::events::UiEvent;
 use crate::widgets::{WidgetId, WidgetKind, WidgetSpec};
 
 pub trait Backend {
@@ -9,6 +10,7 @@ pub trait Backend {
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
 }
 
 pub struct Ui<B: Backend> {
@@ -32,6 +34,10 @@ impl<B: Backend> Ui<B> {
 
     pub fn backend_mut(&mut self) -> &mut B {
         &mut self.backend
+    }
+
+    pub fn into_backend(self) -> B {
+        self.backend
     }
 
     pub fn create(&mut self, kind: WidgetKind, text: Option<&str>) -> GuiResult<WidgetId> {
@@ -83,6 +89,22 @@ impl<B: Backend> Ui<B> {
         self.backend.show(widget_id)
     }
 
+    pub fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.backend.poll_event()
+    }
+
+    pub fn dispatch_events<F>(&mut self, mut handler: F) -> GuiResult<usize>
+    where
+        F: FnMut(UiEvent),
+    {
+        let mut dispatched = 0;
+        while let Some(event) = self.backend.poll_event()? {
+            handler(event);
+            dispatched += 1;
+        }
+        Ok(dispatched)
+    }
+
     pub fn widget(&self, widget_id: WidgetId) -> Option<&WidgetSpec> {
         self.widgets.get(&widget_id)
     }
@@ -95,6 +117,7 @@ impl<B: Backend> Ui<B> {
 #[cfg(test)]
 mod tests {
     use crate::backend::mock::MockBackend;
+    use crate::events::UiEvent;
 
     use super::*;
 
@@ -127,5 +150,36 @@ mod tests {
             .expect_err("unknown widget should return error");
 
         assert_eq!(err, GuiError::WidgetNotFound(999));
+    }
+
+    #[test]
+    fn dispatch_events_processes_backend_queue() {
+        let mut backend = MockBackend::default();
+        backend.push_event(UiEvent::Clicked {
+            widget_id: WidgetId(1),
+        });
+        backend.push_event(UiEvent::WindowClosed {
+            widget_id: WidgetId(1),
+        });
+
+        let mut ui = Ui::new(backend);
+        let mut seen = Vec::new();
+
+        let count = ui
+            .dispatch_events(|event| seen.push(event))
+            .expect("dispatch should succeed");
+
+        assert_eq!(count, 2);
+        assert_eq!(
+            seen,
+            vec![
+                UiEvent::Clicked {
+                    widget_id: WidgetId(1),
+                },
+                UiEvent::WindowClosed {
+                    widget_id: WidgetId(1),
+                },
+            ]
+        );
     }
 }

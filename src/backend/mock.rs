@@ -1,12 +1,19 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use crate::error::{GuiError, GuiResult};
-use crate::{Backend, WidgetId, WidgetSpec};
+use crate::{Backend, UiEvent, WidgetId, WidgetSpec};
 
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
     pub shown: Vec<WidgetId>,
+    pub events: VecDeque<UiEvent>,
+}
+
+impl MockBackend {
+    pub fn push_event(&mut self, event: UiEvent) {
+        self.events.push_back(event);
+    }
 }
 
 impl Backend for MockBackend {
@@ -47,5 +54,9 @@ impl Backend for MockBackend {
         }
         self.shown.push(widget_id);
         Ok(())
+    }
+
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        Ok(self.events.pop_front())
     }
 }

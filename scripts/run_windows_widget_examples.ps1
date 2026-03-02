@@ -1,0 +1,19 @@
+$ErrorActionPreference = 'Stop'
+
+$examples = @(
+  'gui_widget_window'
+  'gui_widget_container'
+  'gui_widget_label'
+  'gui_widget_button'
+  'gui_widget_text_input'
+  'gui_widget_checkbox'
+  'gui_widget_combo_box'
+  'gui_widget_progress_bar'
+)
+
+foreach ($example in $examples) {
+  Write-Host "Running: cargo run --features windows-backend --example $example"
+  cargo run --features windows-backend --example $example
+}
+
+Write-Host 'All Windows widget examples completed.'
