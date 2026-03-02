@@ -1,1 +1,6 @@
-/home/chris/native-gui-rs/target/debug/examples/linux_gtk_counter: /home/chris/native-gui-rs/examples/linux_gtk_counter.rs /home/chris/native-gui-rs/src/backend/mock.rs /home/chris/native-gui-rs/src/backend/mod.rs /home/chris/native-gui-rs/src/error.rs /home/chris/native-gui-rs/src/events.rs /home/chris/native-gui-rs/src/lib.rs /home/chris/native-gui-rs/src/menus.rs /home/chris/native-gui-rs/src/ui.rs /home/chris/native-gui-rs/src/widgets.rs
+C:\Users\cbert\Projects\native-gui-rs\target\debug\examples\linux_gtk_counter.d: examples\linux_gtk_counter.rs examples\common\platform_backend.rs
+
+C:\Users\cbert\Projects\native-gui-rs\target\debug\examples\linux_gtk_counter.exe: examples\linux_gtk_counter.rs examples\common\platform_backend.rs
+
+examples\linux_gtk_counter.rs:
+examples\common\platform_backend.rs:

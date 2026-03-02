@@ -1255,18 +1255,35 @@ fn main() {
     println!("Vulkan canvas host handle: {:?}", handle);
 
     #[cfg(feature = "vulkan-demo")]
-    let mut renderer = vulkan_cube::create_cube_renderer(handle)
-        .expect("vulkan renderer should initialize");
-
-    #[cfg(feature = "vulkan-demo")]
-    renderer.print_summary();
+    let mut renderer = match vulkan_cube::create_cube_renderer(handle) {
+        Ok(value) => {
+            value.print_summary();
+            value
+        }
+        Err(err) => {
+            eprintln!("Vulkan renderer init failed ({err}); falling back to built-in demo cube.");
+            if let Err(fallback_err) = ui.draw_demo_cube(canvas) {
+                eprintln!("Fallback demo cube draw failed: {fallback_err}");
+            }
+            platform_backend::run_event_loop(ui)
+                .expect("event loop should run");
+            return;
+        }
+    };
 
     #[cfg(not(feature = "vulkan-demo"))]
-    println!("Vulkan renderer code is included but disabled. Re-run with --features <backend-feature>,vulkan-demo");
+    {
+        ui.draw_demo_cube(canvas)
+            .expect("fallback demo cube should draw");
+        println!(
+            "Vulkan renderer code is included but disabled; showing built-in fallback cube. Re-run with --features <backend-feature>,vulkan-demo for real Vulkan rendering."
+        );
+    }
 
     #[cfg(feature = "vulkan-demo")]
     {
         let mut closed = false;
+        let mut renderer_failed = false;
         while !closed {
             ui.dispatch_events(|event| {
                 if matches!(event, native_gui_rs::UiEvent::WindowClosed { .. }) {
@@ -1276,10 +1293,25 @@ fn main() {
             .expect("dispatch events should succeed");
 
             if !closed {
-                renderer.draw_frame().expect("vulkan frame should render");
+                if let Err(err) = renderer.draw_frame() {
+                    eprintln!("Vulkan frame render failed ({err}); falling back to built-in demo cube.");
+                    renderer_failed = true;
+                    break;
+                }
                 std::thread::sleep(Duration::from_millis(16));
             }
         }
+
+        if renderer_failed {
+            let _ = renderer.wait_idle();
+            if let Err(fallback_err) = ui.draw_demo_cube(canvas) {
+                eprintln!("Fallback demo cube draw failed: {fallback_err}");
+            }
+            platform_backend::run_event_loop(ui)
+                .expect("event loop should run");
+            return;
+        }
+
         renderer.wait_idle().expect("vulkan device should become idle");
     }
 

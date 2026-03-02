@@ -1,1 +1,5 @@
-/home/chris/native-gui-rs/target/debug/examples/mock_demo: /home/chris/native-gui-rs/examples/mock_demo.rs /home/chris/native-gui-rs/src/backend/mock.rs /home/chris/native-gui-rs/src/backend/mod.rs /home/chris/native-gui-rs/src/error.rs /home/chris/native-gui-rs/src/events.rs /home/chris/native-gui-rs/src/lib.rs /home/chris/native-gui-rs/src/menus.rs /home/chris/native-gui-rs/src/ui.rs /home/chris/native-gui-rs/src/widgets.rs
+C:\Users\cbert\Projects\native-gui-rs\target\debug\examples\mock_demo.d: examples\mock_demo.rs
+
+C:\Users\cbert\Projects\native-gui-rs\target\debug\examples\mock_demo.exe: examples\mock_demo.rs
+
+examples\mock_demo.rs:
