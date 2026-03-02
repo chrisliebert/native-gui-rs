@@ -1,6 +1,8 @@
+/// Opaque identifier for a widget instance managed by [`crate::Ui`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WidgetId(pub u64);
 
+/// Cross-platform widget kinds supported by the abstraction layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WidgetKind {
     Window,
@@ -13,35 +15,68 @@ pub enum WidgetKind {
     ProgressBar,
 }
 
+/// Direction used by container widgets to stack their children.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ContainerDirection {
+    /// Stack children top-to-bottom.
+    Vertical,
+    /// Stack children left-to-right.
+    Horizontal,
+}
+
+/// In-memory widget description shared between `Ui` and backends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetSpec {
+    /// Unique widget identifier.
     pub id: WidgetId,
+    /// The type of widget to create.
     pub kind: WidgetKind,
+    /// Optional display text or initial value.
     pub text: Option<String>,
+    /// Parent widget, if attached.
     pub parent: Option<WidgetId>,
+    /// Container orientation (only meaningful for `WidgetKind::Container`).
+    pub container_direction: Option<ContainerDirection>,
 }
 
 impl WidgetSpec {
+    /// Creates a new widget specification.
+    ///
+    /// Container widgets default to vertical stacking.
     pub fn new(id: WidgetId, kind: WidgetKind) -> Self {
         Self {
             id,
             kind,
             text: None,
             parent: None,
+            container_direction: if kind == WidgetKind::Container {
+                Some(ContainerDirection::Vertical)
+            } else {
+                None
+            },
         }
     }
 
+    /// Sets the widget text.
     pub fn with_text(mut self, text: impl Into<String>) -> Self {
         self.text = Some(text.into());
         self
     }
 
+    /// Sets the parent widget identifier.
     pub fn with_parent(mut self, parent: WidgetId) -> Self {
         self.parent = Some(parent);
         self
     }
+
+    /// Sets container direction metadata.
+    pub fn with_container_direction(mut self, direction: ContainerDirection) -> Self {
+        self.container_direction = Some(direction);
+        self
+    }
 }
 
+/// Returns the set of widgets intended to be portable across backends.
 pub fn abstractable_widget_types() -> &'static [WidgetKind] {
     // This list is intentionally limited to controls that map cleanly to both
     // Windows Win32 controls and GTK4 widgets without requiring custom drawing.
@@ -73,6 +108,13 @@ mod tests {
         assert_eq!(spec.kind, WidgetKind::Button);
         assert_eq!(spec.text.as_deref(), Some("Click me"));
         assert_eq!(spec.parent, Some(parent));
+        assert_eq!(spec.container_direction, None);
+    }
+
+    #[test]
+    fn container_defaults_to_vertical_direction() {
+        let spec = WidgetSpec::new(WidgetId(2), WidgetKind::Container);
+        assert_eq!(spec.container_direction, Some(ContainerDirection::Vertical));
     }
 
     #[test]

@@ -45,3 +45,27 @@ As a maintainer, I want unit and functional tests that validate abstraction beha
 - Unit tests verify `WidgetSpec` and `Ui` logic.
 - Functional tests verify end-to-end widget graph flows with a mock backend.
 - Error behavior (`WidgetNotFound`, unsupported operations) is deterministic.
+
+---
+
+## Persona 5: Interactive desktop app developer
+
+### Story
+As a developer building interactive desktop apps, I want a shared event/callback API so I can handle clicks, resize, close, and menu interactions without platform-specific code.
+
+### Acceptance criteria
+- I can poll and dispatch `UiEvent` values through one API.
+- I can register window close and resize callbacks by `WidgetId`.
+- I can create native menus, attach them to windows, and handle menu item selections.
+
+---
+
+## Persona 6: Layout-conscious UI developer
+
+### Story
+As a UI developer, I want containers to support both vertical and horizontal stacking so I can build richer layouts with the shared abstraction layer.
+
+### Acceptance criteria
+- A container defaults to vertical direction.
+- I can explicitly set direction to vertical or horizontal through `Ui::set_container_direction`.
+- Direction is preserved in widget metadata and applied by backends.

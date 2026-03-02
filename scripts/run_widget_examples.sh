@@ -6,12 +6,14 @@ examples=(
   gui_win32_minimal
   gui_widget_window
   gui_widget_container
+  gui_widget_container_directions
   gui_widget_label
   gui_widget_button
   gui_widget_text_input
   gui_widget_checkbox
   gui_widget_combo_box
   gui_widget_progress_bar
+  gui_menu_example
   gui_event_dispatch
 )
 

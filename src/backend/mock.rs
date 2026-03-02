@@ -1,13 +1,23 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::error::{GuiError, GuiResult};
-use crate::{Backend, UiEvent, WidgetId, WidgetSpec};
+use crate::{
+    Backend,
+    ContainerDirection,
+    MenuId,
+    MenuItemId,
+    UiEvent,
+    WidgetId,
+    WidgetKind,
+    WidgetSpec,
+};
 
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
     pub shown: Vec<WidgetId>,
     pub events: VecDeque<UiEvent>,
+    pub menus: HashMap<MenuId, Vec<MenuItemId>>,
 }
 
 impl MockBackend {
@@ -19,6 +29,29 @@ impl MockBackend {
 impl Backend for MockBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         self.created.insert(spec.id, spec.clone());
+        Ok(())
+    }
+
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        self.menus.entry(menu_id).or_default();
+        Ok(())
+    }
+
+    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, _text: &str) -> GuiResult<()> {
+        let Some(items) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        items.push(item_id);
+        Ok(())
+    }
+
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        if !self.created.contains_key(&window_id) {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        }
+        if !self.menus.contains_key(&menu_id) {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        }
         Ok(())
     }
 
@@ -34,6 +67,22 @@ impl Backend for MockBackend {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        Ok(())
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Container {
+            return Err(GuiError::UnsupportedWidget("set_container_direction"));
+        }
+
+        spec.container_direction = Some(direction);
         Ok(())
     }
 

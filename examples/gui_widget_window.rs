@@ -9,6 +9,24 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
+use std::cell::Cell;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use std::rc::Rc;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use std::time::Duration;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use native_gui_rs::{Ui, WidgetKind};
 
 #[cfg(any(
@@ -24,9 +42,26 @@ fn main() {
         .create(WidgetKind::Window, Some("Window widget example"))
         .expect("window should be created");
 
+    ui.on_window_resize(window, |width, height| {
+        println!("Window resized to {width}x{height}");
+    })
+    .expect("register resize callback");
+
+    let closed = Rc::new(Cell::new(false));
+    let closed_for_callback = Rc::clone(&closed);
+    ui.on_window_close(window, move || {
+        println!("Window closed");
+        closed_for_callback.set(true);
+    })
+    .expect("register close callback");
+
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+
+    while !closed.get() {
+        ui.dispatch_events(|_| {})
+            .expect("dispatch should succeed");
+        std::thread::sleep(Duration::from_millis(16));
+    }
 }
 
 #[cfg(not(any(

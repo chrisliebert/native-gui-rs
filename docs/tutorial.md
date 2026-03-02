@@ -1,0 +1,126 @@
+# Tutorial
+
+This tutorial walks through building a small cross-platform UI with:
+
+- a window and container hierarchy
+- horizontal and vertical container layouts
+- text and checkbox updates
+- window and menu callbacks
+- shared event dispatch
+
+The same app structure works with GTK (Linux) and Win32 (Windows).
+
+## Prerequisites
+
+- Rust toolchain (`cargo`, `rustc`)
+- Linux: GTK4 development libraries + `--features gtk-backend`
+- Windows: `--features windows-backend`
+
+## Step 1: Start from a minimal native example
+
+Use the existing shared native example as a baseline:
+
+```bash
+cargo run --features gtk-backend --example gui_win32_minimal
+cargo run --features windows-backend --example gui_win32_minimal
+```
+
+## Step 2: Create a window with two layout sections
+
+Create a window and root container, then split content into a vertical and a horizontal section.
+
+```rust
+use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+
+let mut ui = Ui::new(backend);
+
+let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+let root = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(root, ContainerDirection::Vertical)?;
+
+let top_row = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(top_row, ContainerDirection::Horizontal)?;
+
+let content = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(content, ContainerDirection::Vertical)?;
+
+ui.attach(window, root)?;
+ui.attach(root, top_row)?;
+ui.attach(root, content)?;
+```
+
+## Step 3: Add controls
+
+```rust
+let title = ui.create(WidgetKind::Label, Some("native-gui-rs tutorial"))?;
+let input = ui.create(WidgetKind::TextInput, Some("type here"))?;
+let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
+let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
+let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
+
+ui.attach(top_row, title)?;
+ui.attach(top_row, input)?;
+
+ui.attach(content, enabled)?;
+ui.attach(content, run_button)?;
+ui.attach(content, status)?;
+```
+
+## Step 4: Add a native menu
+
+```rust
+let file_menu = ui.create_menu()?;
+let quit_item = ui.add_menu_item(file_menu, "Quit")?;
+ui.attach_menu_to_window(window, file_menu)?;
+```
+
+## Step 5: Register callbacks
+
+```rust
+ui.on_window_close(window, || {
+    println!("window closed");
+})?;
+
+ui.on_window_resize(window, |w, h| {
+    println!("window resized: {w}x{h}");
+})?;
+
+ui.on_menu_item_selected(quit_item, || {
+    println!("quit menu item selected");
+})?;
+```
+
+## Step 6: Show window and dispatch events
+
+```rust
+ui.show(window)?;
+
+let handled = ui.dispatch_events(|event| {
+    println!("event: {event:?}");
+})?;
+
+println!("dispatched {handled} queued events");
+```
+
+On GTK and Win32, use the platform backend event loop helper from `examples/common/platform_backend.rs` in native examples.
+
+## Complete runnable references
+
+- Minimal native app: `examples/gui_win32_minimal.rs`
+- Event dispatch flow: `examples/gui_event_dispatch.rs`
+- Native menu flow: `examples/gui_menu_example.rs`
+- Container directions side-by-side: `examples/gui_widget_container_directions.rs`
+- All widgets in mock mode: `examples/mock_demo.rs`
+
+## Common mistakes
+
+- Calling native examples without platform feature flags.
+- Attaching children to widgets that are not valid parents.
+- Expecting events before entering a backend loop or dispatch cycle.
+- Registering menu callbacks before creating/adding that menu item.
+
+## Next steps
+
+- Add app-specific event handlers in your dispatch closure.
+- Keep UI tree creation shared; backend selection stays platform-gated.
+- Add CI checks for your own examples with `cargo check --examples`.

@@ -7,15 +7,25 @@ use windows::Win32::Foundation::{GetLastError, HINSTANCE, HWND, LPARAM, LRESULT,
 use windows::Win32::Graphics::Gdi::HBRUSH;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, LoadCursorW, PostQuitMessage,
+    AppendMenuW, CreateMenu, DefWindowProcW, DispatchMessageW, DrawMenuBar, GetMessageW, LoadCursorW, PostQuitMessage,
     RegisterClassW, SendMessageW, SetWindowTextW, ShowWindow, TranslateMessage, UpdateWindow,
     BM_SETCHECK, BST_CHECKED, BST_UNCHECKED, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, HMENU,
     IDC_ARROW, MSG, PM_REMOVE, SW_SHOW, WINDOW_EX_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
-    WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW,
+    WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW, SetMenu,
+    MF_STRING,
 };
 
 use crate::error::{GuiError, GuiResult};
-use crate::{Backend, UiEvent, WidgetId, WidgetKind, WidgetSpec};
+use crate::{
+    Backend,
+    ContainerDirection,
+    MenuId,
+    MenuItemId,
+    UiEvent,
+    WidgetId,
+    WidgetKind,
+    WidgetSpec,
+};
 
 fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     let Some(text) = &spec.text else {
@@ -77,6 +87,9 @@ struct NativeWidget {
 
 pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
+    menus: HashMap<MenuId, HMENU>,
+    menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
+    next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
 }
@@ -108,6 +121,9 @@ impl Win32Backend {
 
             Ok(Self {
                 widgets: HashMap::new(),
+                menus: HashMap::new(),
+                menu_commands: HashMap::new(),
+                next_menu_command: 1000,
                 hinstance,
                 class_name: class_name_w,
             })
@@ -207,6 +223,52 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        unsafe {
+            let handle = CreateMenu();
+            if handle.0 == 0 {
+                return Err(GuiError::Backend("CreateMenu failed".to_owned()));
+            }
+            self.menus.insert(menu_id, handle);
+        }
+        Ok(())
+    }
+
+    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let command_id = self.next_menu_command;
+        self.next_menu_command = self.next_menu_command.saturating_add(1);
+
+        let text_w = to_wide(text);
+        unsafe {
+            let ok = AppendMenuW(*menu, MF_STRING, command_id as usize, PCWSTR(text_w.as_ptr()));
+            if !ok.as_bool() {
+                return Err(GuiError::Backend("AppendMenuW failed".to_owned()));
+            }
+        }
+
+        self.menu_commands.insert(command_id, (menu_id, item_id));
+        Ok(())
+    }
+
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(window) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        unsafe {
+            SetMenu(window.hwnd, *menu).map_err(|e| GuiError::Backend(e.to_string()))?;
+            DrawMenuBar(window.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+
+        Ok(())
+    }
+
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -231,6 +293,21 @@ impl Backend for Win32Backend {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
             SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state.0 as usize), LPARAM(0));
         }
+        Ok(())
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        _direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Container {
+            return Err(GuiError::UnsupportedWidget("set_container_direction"));
+        }
+
         Ok(())
     }
 
@@ -308,11 +385,19 @@ impl Win32Backend {
 
     unsafe fn map_message_to_event(&self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
+        const WM_CLOSE: u32 = 0x0010;
         const WM_DESTROY: u32 = 0x0002;
+        const WM_SIZE: u32 = 0x0005;
         const BN_CLICKED: u16 = 0;
         const CBN_SELCHANGE: u16 = 1;
         const EN_CHANGE: u16 = 0x0300;
         const BM_GETCHECK: u32 = 0x00F0;
+
+        if msg.message == WM_CLOSE {
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                return Some(UiEvent::WindowClosed { widget_id });
+            }
+        }
 
         if msg.message == WM_DESTROY {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
@@ -320,8 +405,28 @@ impl Win32Backend {
             }
         }
 
+        if msg.message == WM_SIZE {
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
+                let height = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
+                return Some(UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                });
+            }
+        }
+
         if msg.message != WM_COMMAND {
             return None;
+        }
+
+        let command_id = (msg.wParam.0 & 0xFFFF) as u16;
+        if let Some((menu_id, item_id)) = self.menu_commands.get(&command_id) {
+            return Some(UiEvent::MenuItemSelected {
+                menu_id: *menu_id,
+                item_id: *item_id,
+            });
         }
 
         let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;

@@ -50,6 +50,16 @@ fn main() {
     ui.attach(container, button).expect("attach button");
     ui.attach(container, checkbox).expect("attach checkbox");
     ui.attach(container, combo_box).expect("attach combo box");
+
+    ui.on_window_resize(window, |width, height| {
+        println!("[callback] resized to {width}x{height}");
+    })
+    .expect("register resize callback");
+    ui.on_window_close(window, || {
+        println!("[callback] window close requested");
+    })
+    .expect("register close callback");
+
     ui.show(window).expect("show window");
 
     println!("Interact with the window; events are printed below.");
