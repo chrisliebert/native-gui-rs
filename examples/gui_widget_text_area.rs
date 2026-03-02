@@ -1,0 +1,53 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{Ui, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsTextAreaWidget")
+        .expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("TextArea widget example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let text_area = ui
+        .create(
+            WidgetKind::TextArea,
+            Some("Type multiple lines here...\nLine 2\nLine 3"),
+        )
+        .expect("text area should be created");
+
+    ui.set_size(text_area, 480, 220)
+        .expect("size should be set");
+    ui.attach(window, container)
+        .expect("attach container");
+    ui.attach(container, text_area)
+        .expect("attach text area");
+    ui.show(window).expect("show window");
+    platform_backend::run_event_loop(ui)
+        .expect("event loop should run");
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

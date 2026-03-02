@@ -1,4 +1,6 @@
-use native_gui_rs::{GuiError, GuiResult, Ui};
+use native_gui_rs::{GuiResult, Ui};
+#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+use native_gui_rs::GuiError;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui_rs::backend::linux_gtk::GtkBackend;

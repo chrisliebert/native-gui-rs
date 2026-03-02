@@ -1,20 +1,26 @@
 #![cfg(all(target_os = "windows", feature = "windows-backend"))]
 
-use std::collections::HashMap;
+use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
+use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::HBRUSH;
+use windows::Win32::Foundation::{COLORREF, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreateMenu, DefWindowProcW, DispatchMessageW, DrawMenuBar, GetMessageW, LoadCursorW, PostQuitMessage,
-    GetKeyState,
-    RegisterClassW, SendMessageW, SetWindowTextW, ShowWindow, TranslateMessage, UpdateWindow,
-    BM_SETCHECK, BST_CHECKED, BST_UNCHECKED, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, HMENU,
-    IDC_ARROW, MSG, PM_REMOVE, SW_SHOW, WINDOW_EX_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
-    WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW, SetMenu,
-    MF_STRING, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, LBS_NOTIFY, WS_VSCROLL,
+    AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
+    ES_MULTILINE, ES_READONLY, GetMessageW, GetWindowTextLengthW, GetWindowTextW, HMENU,
+    IDC_ARROW, LBS_NOTIFY, LoadCursorW, MF_STRING, MSG, PM_REMOVE, PeekMessageW,
+    PostQuitMessage, RegisterClassW, SW_SHOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
+    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
+    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VISIBLE, WS_VSCROLL,
+    GetClientRect,
 };
 
 use crate::error::{GuiError, GuiResult};
@@ -25,6 +31,7 @@ use crate::{
     MenuId,
     MenuItemId,
     UiEvent,
+    VulkanCanvasHandle,
     WidgetId,
     WidgetKind,
     WidgetSpec,
@@ -90,6 +97,10 @@ fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
         .join("\n")
 }
 
+const BM_GETCHECK: u32 = 0x00F0;
+const BST_UNCHECKED: usize = 0;
+const BST_CHECKED: usize = 1;
+
 #[derive(Clone, Copy)]
 struct NativeWidget {
     hwnd: HWND,
@@ -106,6 +117,7 @@ struct ShortcutBinding {
 
 pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
+    demo_cube_widgets: HashSet<WidgetId>,
     widget_background_colors: HashMap<WidgetId, Color>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
@@ -124,11 +136,11 @@ impl Win32Backend {
 
             let wc = WNDCLASSW {
                 hCursor: cursor,
-                hInstance: hinstance,
+                hInstance: hinstance.into(),
                 lpszClassName: PCWSTR(class_name_w.as_ptr()),
                 style: CS_HREDRAW | CS_VREDRAW,
                 lpfnWndProc: Some(window_proc),
-                hbrBackground: HBRUSH(16),
+                hbrBackground: HBRUSH(null_mut()),
                 ..Default::default()
             };
 
@@ -142,12 +154,13 @@ impl Win32Backend {
 
             Ok(Self {
                 widgets: HashMap::new(),
+                demo_cube_widgets: HashSet::new(),
                 widget_background_colors: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
                 next_menu_command: 1000,
-                hinstance,
+                hinstance: hinstance.into(),
                 class_name: class_name_w,
             })
         }
@@ -157,14 +170,14 @@ impl Win32Backend {
         unsafe {
             let mut msg = MSG::default();
             loop {
-                let result = GetMessageW(&mut msg, HWND(0), 0, 0).0;
+                let result = GetMessageW(&mut msg, HWND(null_mut()), 0, 0).0;
                 if result == -1 {
                     return Err(GuiError::Backend("GetMessageW failed".to_owned()));
                 }
                 if result == 0 {
                     break;
                 }
-                TranslateMessage(&msg);
+                let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }
@@ -196,7 +209,7 @@ impl Backend for Win32Backend {
                 WidgetKind::Window => (
                     PCWSTR(self.class_name.as_ptr()),
                     WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                    HWND(0),
+                    HWND(null_mut()),
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
                     640,
@@ -204,7 +217,18 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Container => (
                     w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | if spec.container_scroll_vertical {
+                            WS_VSCROLL
+                        } else {
+                            windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(0)
+                        }
+                        | if spec.container_scroll_horizontal {
+                            WS_HSCROLL
+                        } else {
+                            windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(0)
+                        },
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
@@ -241,6 +265,29 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::TextArea => (
+                    w!("EDIT"),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(ES_MULTILINE as u32)
+                        | WINDOW_STYLE(ES_AUTOVSCROLL as u32),
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::VulkanCanvas => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
                 WidgetKind::Checkbox => (
                     w!("BUTTON"),
                     WS_CHILD | WS_VISIBLE,
@@ -270,7 +317,7 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::DataList => (
                     w!("LISTBOX"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | LBS_NOTIFY,
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
@@ -279,7 +326,13 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::DataGrid => (
                     w!("EDIT"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(ES_MULTILINE as u32)
+                        | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
+                        | WINDOW_STYLE(ES_READONLY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
@@ -298,12 +351,13 @@ impl Backend for Win32Backend {
                 width,
                 height,
                 parent,
-                HMENU(0),
+                HMENU(null_mut()),
                 self.hinstance,
                 None,
-            );
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
 
-            if hwnd.0 == 0 {
+            if hwnd.0 == null_mut() {
                 return Err(GuiError::Backend("CreateWindowExW failed".to_owned()));
             }
 
@@ -342,8 +396,8 @@ impl Backend for Win32Backend {
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
         unsafe {
-            let handle = CreateMenu();
-            if handle.0 == 0 {
+            let handle = CreateMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
+            if handle.0 == null_mut() {
                 return Err(GuiError::Backend("CreateMenu failed".to_owned()));
             }
             self.menus.insert(menu_id, handle);
@@ -371,10 +425,8 @@ impl Backend for Win32Backend {
         };
         let text_w = to_wide(&display_text);
         unsafe {
-            let ok = AppendMenuW(*menu, MF_STRING, command_id as usize, PCWSTR(text_w.as_ptr()));
-            if !ok.as_bool() {
-                return Err(GuiError::Backend("AppendMenuW failed".to_owned()));
-            }
+            AppendMenuW(*menu, MF_STRING, command_id as usize, PCWSTR(text_w.as_ptr()))
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
         self.menu_commands.insert(command_id, (menu_id, item_id));
@@ -425,7 +477,7 @@ impl Backend for Win32Backend {
 
         unsafe {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
-            SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state.0 as usize), LPARAM(0));
+            SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state), LPARAM(0));
         }
         Ok(())
     }
@@ -438,7 +490,7 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowPos(
                 widget.hwnd,
-                HWND(0),
+                HWND(null_mut()),
                 0,
                 0,
                 width,
@@ -488,7 +540,7 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowPos(
                 widget.hwnd,
-                HWND(0),
+                HWND(null_mut()),
                 x,
                 y,
                 0,
@@ -525,6 +577,52 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        _vertical: bool,
+        _horizontal: bool,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Container {
+            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
+        }
+
+        Ok(())
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        }
+
+        self.demo_cube_widgets.insert(widget_id);
+        unsafe {
+            draw_colored_cube_gdi(widget.hwnd)
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"));
+        }
+
+        Ok(VulkanCanvasHandle::Win32 {
+            hwnd: widget.hwnd.0 as usize,
+            hinstance: self.hinstance.0 as usize,
+        })
+    }
+
     fn add_child(&mut self, _parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&child) {
             return Err(GuiError::WidgetNotFound(child.0));
@@ -538,8 +636,16 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
-            ShowWindow(widget.hwnd, SW_SHOW);
-            UpdateWindow(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let _ = ShowWindow(widget.hwnd, SW_SHOW);
+        }
+
+        let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
+        for demo_id in demo_widgets {
+            if let Some(native) = self.widgets.get(&demo_id) {
+                unsafe {
+                    let _ = draw_colored_cube_gdi(native.hwnd);
+                }
+            }
         }
 
         Ok(())
@@ -548,11 +654,11 @@ impl Backend for Win32Backend {
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         unsafe {
             let mut msg = MSG::default();
-            if !PeekMessageW(&mut msg, HWND(0), 0, 0, PM_REMOVE).as_bool() {
+            if !PeekMessageW(&mut msg, HWND(null_mut()), 0, 0, PM_REMOVE).as_bool() {
                 return Ok(None);
             }
 
-            TranslateMessage(&msg);
+            let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
 
             Ok(self.map_message_to_event(&msg))
@@ -602,6 +708,92 @@ unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core:
     SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
 }
 
+unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
+    let mut rect = RECT::default();
+    GetClientRect(hwnd, &mut rect)?;
+    let width = (rect.right - rect.left).max(1) as f64;
+    let height = (rect.bottom - rect.top).max(1) as f64;
+
+    let hdc = GetDC(hwnd);
+    if hdc.0 == null_mut() {
+        return Ok(());
+    }
+
+    let vertices = [
+        [-1.0, -1.0, -1.0],
+        [1.0, -1.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [-1.0, 1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [1.0, -1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 1.0, 1.0],
+    ];
+
+    let yaw = 0.65_f64;
+    let pitch = -0.45_f64;
+    let (sy, cy) = yaw.sin_cos();
+    let (sx, cx) = pitch.sin_cos();
+
+    let transformed: Vec<[f64; 3]> = vertices
+        .iter()
+        .map(|v| {
+            let x1 = v[0] * cy + v[2] * sy;
+            let z1 = -v[0] * sy + v[2] * cy;
+            let y2 = v[1] * cx - z1 * sx;
+            let z2 = v[1] * sx + z1 * cx;
+            [x1, y2, z2]
+        })
+        .collect();
+
+    let projected: Vec<POINT> = transformed
+        .iter()
+        .map(|v| {
+            let depth = v[2] + 4.0;
+            let scale = (width.min(height) * 0.28) / depth;
+            POINT {
+                x: (width * 0.5 + v[0] * scale) as i32,
+                y: (height * 0.52 - v[1] * scale) as i32,
+            }
+        })
+        .collect();
+
+    let mut faces = vec![
+        ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
+        ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
+        ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
+        ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
+        ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
+        ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
+    ];
+
+    faces.sort_by(|(a, _), (b, _)| {
+        let az = a.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
+        let bz = b.iter().map(|idx| transformed[*idx][2]).sum::<f64>() / 4.0;
+        az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
+    });
+
+    for (face, (r, g, b)) in faces {
+        let color = (r as u32) | ((g as u32) << 8) | ((b as u32) << 16);
+        let brush = CreateSolidBrush(COLORREF(color));
+        let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+
+        let points = [
+            projected[face[0]],
+            projected[face[1]],
+            projected[face[2]],
+            projected[face[3]],
+        ];
+        let _ = Polygon(hdc, &points);
+
+        let _ = SelectObject(hdc, old_brush);
+        let _ = DeleteObject(HGDIOBJ(brush.0));
+    }
+
+    let _ = ReleaseDC(hwnd, hdc);
+    Ok(())
+}
+
 impl Win32Backend {
     fn parent_hwnd(&self, parent: Option<WidgetId>) -> GuiResult<HWND> {
         if let Some(parent_id) = parent {
@@ -610,7 +802,7 @@ impl Win32Backend {
             };
             Ok(parent_widget.hwnd)
         } else {
-            Ok(HWND(0))
+            Ok(HWND(null_mut()))
         }
     }
 
@@ -624,7 +816,6 @@ impl Win32Backend {
         const BN_CLICKED: u16 = 0;
         const CBN_SELCHANGE: u16 = 1;
         const EN_CHANGE: u16 = 0x0300;
-        const BM_GETCHECK: u32 = 0x00F0;
 
         if msg.message == WM_CLOSE {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
@@ -652,9 +843,9 @@ impl Win32Backend {
 
         if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
             let key_code = (msg.wParam.0 & 0xFFFF) as u16;
-            let ctrl = (GetKeyState(0x11) as i16) < 0;
-            let alt = (GetKeyState(0x12) as i16) < 0;
-            let shift = (GetKeyState(0x10) as i16) < 0;
+            let ctrl = GetAsyncKeyState(0x11) < 0;
+            let alt = GetAsyncKeyState(0x12) < 0;
+            let shift = GetAsyncKeyState(0x10) < 0;
             let binding = ShortcutBinding {
                 key_code,
                 ctrl,
@@ -682,8 +873,8 @@ impl Win32Backend {
         }
 
         let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;
-        let source_hwnd = HWND(msg.lParam.0);
-        if source_hwnd.0 == 0 {
+        let source_hwnd = HWND(msg.lParam.0 as *mut _);
+        if source_hwnd.0 == null_mut() {
             return None;
         }
 
@@ -699,7 +890,7 @@ impl Win32Backend {
                 let state = SendMessageW(source_hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0));
                 Some(UiEvent::Toggled {
                     widget_id,
-                    checked: state.0 as u32 == BST_CHECKED.0,
+                    checked: state.0 == BST_CHECKED as isize,
                 })
             }
             WidgetKind::TextInput if notification_code == EN_CHANGE => {
@@ -708,6 +899,13 @@ impl Win32Backend {
                     text: window_text(source_hwnd),
                 })
             }
+            WidgetKind::TextArea if notification_code == EN_CHANGE => {
+                Some(UiEvent::TextChanged {
+                    widget_id,
+                    text: window_text(source_hwnd),
+                })
+            }
+            WidgetKind::VulkanCanvas => None,
             WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
                 Some(UiEvent::SelectionChanged {
                     widget_id,

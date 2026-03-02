@@ -57,10 +57,12 @@ cargo run --features gtk-backend --example gui_widget_data_grid
 Checks:
 - App window opens.
 - Label and button appear in container.
+- Text area supports multiline input.
+- Vulkan canvas host surface is created and sized as expected.
 - Container direction examples render with visible vertical/horizontal differences.
 - Data list displays populated rows.
 - Data grid displays tabular rows as expected.
-- Menu bar is visible and menu-item selection events are produced.
+- Menu bar is visible and menu item selection events are produced.
 - No panic during `show` and backend `run`.
 
 #### Windows (Win32)
@@ -75,9 +77,11 @@ cargo run --features windows-backend --example gui_widget_data_grid
 Checks:
 - Native window opens.
 - Label child is visible.
+- Text area renders as multiline edit control.
+- Vulkan canvas host surface is created and visible.
 - Data list renders and accepts populated data.
 - Data grid renders multiline/tabular data text.
-- Menu is attached to window and menu-item selection events are produced.
+- Menu is attached to window and menu item selection events are produced.
 - Message loop exits cleanly when window closes.
 
 ## Regression checklist
@@ -85,7 +89,7 @@ Checks:
 When adding a new shared widget abstraction:
 
 1. Add type to `WidgetKind` and abstraction list.
-2. Implement creation/update behavior in each native backend.
+2. Implement creation/update behavior in each native backend (including multiline text behavior for text-area-like controls).
 3. Add/extend unit tests for builder and manager behaviors.
 4. Add functional test scenario that includes the new widget.
 5. Add manual smoke test expectations for both platforms.

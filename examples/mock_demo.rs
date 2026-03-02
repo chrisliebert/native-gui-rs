@@ -10,7 +10,9 @@ fn main() {
     let label = ui.create(WidgetKind::Label, Some("Hello from mock backend"))
         .unwrap();
     let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
-    let text_input = ui.create(WidgetKind::TextInput, Some("Editable text")).unwrap();
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("Editable text\nmultiline"))
+        .unwrap();
     let checkbox = ui
         .create(WidgetKind::Checkbox, Some("Enable feature"))
         .unwrap();
@@ -22,7 +24,7 @@ fn main() {
     ui.attach(window, container).unwrap();
     ui.attach(container, label).unwrap();
     ui.attach(container, button).unwrap();
-    ui.attach(container, text_input).unwrap();
+    ui.attach(container, text_area).unwrap();
     ui.attach(container, checkbox).unwrap();
     ui.attach(container, combo_box).unwrap();
     ui.attach(container, progress_bar).unwrap();

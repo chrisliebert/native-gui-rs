@@ -5,6 +5,30 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::widgets::{Color, ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
 
+/// Native handle information for a `WidgetKind::VulkanCanvas`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VulkanCanvasHandle {
+    /// Win32 native handles.
+    Win32 {
+        hwnd: usize,
+        hinstance: usize,
+    },
+    /// Wayland native handles.
+    Wayland {
+        surface: usize,
+        display: usize,
+    },
+    /// X11 native handles.
+    X11 {
+        window: u64,
+        display: usize,
+    },
+    /// Mock backend token.
+    Mock {
+        token: usize,
+    },
+}
+
 /// Backend contract implemented by platform-specific renderers.
 pub trait Backend {
     /// Creates a native widget from a shared specification.
@@ -41,6 +65,17 @@ pub trait Backend {
         widget_id: WidgetId,
         direction: ContainerDirection,
     ) -> GuiResult<()>;
+    /// Sets scroll capability for container widgets.
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()>;
+    /// Draws a built-in colored 3D cube demo into a Vulkan canvas widget.
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Returns backend-native handle information for a Vulkan canvas widget.
+    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
     /// Adds a child widget to a parent widget.
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
     /// Makes a widget visible.
@@ -193,6 +228,18 @@ impl<B: Backend> Ui<B> {
         self.backend.set_size(widget_id, width, height)
     }
 
+    /// Returns backend-native handle information for a Vulkan canvas widget.
+    pub fn vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("vulkan_canvas_handle"));
+        }
+
+        self.backend.get_vulkan_canvas_handle(widget_id)
+    }
+
     /// Sets items for a data list widget.
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -290,6 +337,38 @@ impl<B: Backend> Ui<B> {
 
         spec.container_direction = Some(direction);
         self.backend.set_container_direction(widget_id, direction)
+    }
+
+    /// Sets scroll configuration for a container widget.
+    pub fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Container {
+            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
+        }
+
+        spec.container_scroll_vertical = vertical;
+        spec.container_scroll_horizontal = horizontal;
+        self.backend
+            .set_container_scroll(widget_id, vertical, horizontal)
+    }
+
+    /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
+    pub fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        }
+
+        self.backend.draw_demo_cube(widget_id)
     }
 
     /// Attaches `child` beneath `parent` in the UI tree.
@@ -493,6 +572,90 @@ mod tests {
     }
 
     #[test]
+    fn set_text_updates_text_area() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let text_area = ui
+            .create(WidgetKind::TextArea, Some("line 1"))
+            .expect("text area should be created");
+
+        ui.set_text(text_area, "line 1\nline 2")
+            .expect("set_text should update text area");
+
+        assert_eq!(
+            ui.widget(text_area).and_then(|spec| spec.text.as_deref()),
+            Some("line 1\nline 2")
+        );
+    }
+
+    #[test]
+    fn vulkan_canvas_handle_requires_vulkan_canvas_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("button"))
+            .expect("button should be created");
+
+        let err = ui
+            .vulkan_canvas_handle(button)
+            .expect_err("non-vulkan widget should be rejected");
+
+        assert_eq!(err, GuiError::UnsupportedWidget("vulkan_canvas_handle"));
+    }
+
+    #[test]
+    fn vulkan_canvas_handle_returns_backend_handle() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("vulkan canvas should be created");
+
+        let handle = ui
+            .vulkan_canvas_handle(canvas)
+            .expect("vulkan canvas handle should be returned");
+
+        assert_eq!(
+            handle,
+            VulkanCanvasHandle::Mock {
+                token: canvas.0 as usize,
+            }
+        );
+    }
+
+    #[test]
+    fn draw_demo_cube_requires_vulkan_canvas_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .draw_demo_cube(label)
+            .expect_err("non-vulkan widget should be rejected");
+
+        assert_eq!(err, GuiError::UnsupportedWidget("draw_demo_cube"));
+    }
+
+    #[test]
+    fn draw_demo_cube_accepts_vulkan_canvas_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("vulkan canvas should be created");
+
+        ui.draw_demo_cube(canvas)
+            .expect("draw demo cube should succeed for canvas");
+    }
+
+    #[test]
     fn dispatch_events_processes_backend_queue() {
         let mut backend = MockBackend::default();
         backend.push_event(UiEvent::Clicked {
@@ -581,6 +744,41 @@ mod tests {
             .expect_err("non-container should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("set_container_direction"));
+    }
+
+    #[test]
+    fn set_container_scroll_rejects_non_container() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("button"))
+            .expect("button should be created");
+
+        let err = ui
+            .set_container_scroll(button, true, false)
+            .expect_err("non-container should be rejected");
+
+        assert_eq!(err, GuiError::UnsupportedWidget("set_container_scroll"));
+    }
+
+    #[test]
+    fn set_container_scroll_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container should be created");
+
+        ui.set_container_scroll(container, true, true)
+            .expect("set container scroll should succeed");
+
+        let Some(spec) = ui.widget(container) else {
+            panic!("container spec should exist");
+        };
+        assert!(spec.container_scroll_vertical);
+        assert!(spec.container_scroll_horizontal);
     }
 
     #[test]

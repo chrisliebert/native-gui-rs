@@ -8,6 +8,7 @@ use crate::{
     MenuId,
     MenuItemId,
     UiEvent,
+    VulkanCanvasHandle,
     WidgetId,
     WidgetKind,
     WidgetSpec,
@@ -143,6 +144,47 @@ impl Backend for MockBackend {
 
         spec.container_direction = Some(direction);
         Ok(())
+    }
+
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Container {
+            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
+        }
+
+        spec.container_scroll_vertical = vertical;
+        spec.container_scroll_horizontal = horizontal;
+        Ok(())
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        }
+        Ok(())
+    }
+
+    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"));
+        }
+
+        Ok(VulkanCanvasHandle::Mock {
+            token: widget_id.0 as usize,
+        })
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

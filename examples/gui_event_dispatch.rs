@@ -33,7 +33,7 @@ fn main() {
         .create(WidgetKind::Container, None)
         .expect("container should be created");
     let input = ui
-        .create(WidgetKind::TextInput, Some("type here"))
+        .create(WidgetKind::TextArea, Some("type here\nsecond line"))
         .expect("input should be created");
     let button = ui
         .create(WidgetKind::Button, Some("Click me"))

@@ -32,9 +32,9 @@ fn main() {
     let button = ui
         .create(WidgetKind::Button, Some("Button"))
         .expect("button should be created");
-    let text_input = ui
-        .create(WidgetKind::TextInput, Some("Text input"))
-        .expect("text input should be created");
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("Text area\nmultiline"))
+        .expect("text area should be created");
     let checkbox = ui
         .create(WidgetKind::Checkbox, Some("Checkbox"))
         .expect("checkbox should be created");
@@ -48,7 +48,7 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, label).expect("attach label");
     ui.attach(container, button).expect("attach button");
-    ui.attach(container, text_input).expect("attach text input");
+    ui.attach(container, text_area).expect("attach text area");
     ui.attach(container, checkbox).expect("attach checkbox");
     ui.attach(container, combo_box).expect("attach combo box");
     ui.attach(container, progress_bar).expect("attach progress bar");
@@ -61,8 +61,8 @@ fn main() {
         .expect("set label background");
     ui.set_background_color(button, Color::rgb(60, 122, 91))
         .expect("set button background");
-    ui.set_background_color(text_input, Color::rgb(92, 72, 145))
-        .expect("set text input background");
+    ui.set_background_color(text_area, Color::rgb(92, 72, 145))
+        .expect("set text area background");
     ui.set_background_color(checkbox, Color::rgb(140, 88, 58))
         .expect("set checkbox background");
     ui.set_background_color(combo_box, Color::rgb(99, 109, 125))

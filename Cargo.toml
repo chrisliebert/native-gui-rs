@@ -1,6 +1,6 @@
 [package]
 name = "native-gui-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Cross-platform native GUI abstraction for Windows (windows-rs) and Linux (gtk4-rs)."
 license = "MIT"
@@ -11,16 +11,23 @@ path = "src/lib.rs"
 
 [features]
 default = []
-gtk-backend = ["dep:gtk4"]
+gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
 windows-backend = ["dep:windows"]
+vulkan-demo = ["dep:ash"]
+
+[dependencies]
+ash = { version = "0.38", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk4 = { version = "0.9", optional = true }
+gdk4-wayland = { version = "0.9", optional = true }
+gdk4-x11 = { version = "0.9", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.58", optional = true, features = [
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_LibraryLoader",
   "Win32_Graphics_Gdi",
 ] }

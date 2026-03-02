@@ -12,15 +12,67 @@ Define UI once, then run the same widget graph on Linux and Windows.
 
 ## What you get
 
-- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
+- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
 - Container direction control (`Vertical` / `Horizontal`)
-- Data list/grid content APIs (`set_data_list_items`, `set_data_grid_rows`)
-- Cross-widget clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
+- Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
+- Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
+- Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
 
-### Menu shortcut format
+### Text input choices
+
+- Use `TextInput` for single-line values (short fields and compact forms).
+- Use `TextArea` for multiline editing with word wrap (notes, descriptions, and longer text).
+- Both are updated with `Ui::set_text(...)` and emit `UiEvent::TextChanged`.
+
+### Vulkan canvas
+
+- Use `VulkanCanvas` as a native drawable host area for Vulkan rendering.
+- Typical setup: create `VulkanCanvas`, size it with `Ui::set_size(...)`, then attach it to a container/window.
+- Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
+- See `examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
+- Enable the example renderer code with feature flag `vulkan-demo`.
+
+#### ash surface wiring sketch
+
+```rust
+use ash::vk;
+use native_gui_rs::VulkanCanvasHandle;
+
+let handle = ui.vulkan_canvas_handle(canvas_id)?;
+
+match handle {
+  VulkanCanvasHandle::Win32 { hwnd, hinstance } => {
+    let create_info = vk::Win32SurfaceCreateInfoKHR::default()
+      .hwnd(hwnd as vk::HWND)
+      .hinstance(hinstance as vk::HINSTANCE);
+    let _ = create_info;
+  }
+  VulkanCanvasHandle::Wayland { surface, display } => {
+    let create_info = vk::WaylandSurfaceCreateInfoKHR::default()
+      .surface(surface as *mut vk::wl_surface)
+      .display(display as *mut vk::wl_display);
+    let _ = create_info;
+  }
+  VulkanCanvasHandle::X11 { window, display } => {
+    let create_info = vk::XlibSurfaceCreateInfoKHR::default()
+      .window(window as vk::Window)
+      .dpy(display as *mut vk::Display);
+    let _ = create_info;
+  }
+  VulkanCanvasHandle::Mock { .. } => {
+    // No native Vulkan surface on the mock backend.
+  }
+}
+```
+
+Notes:
+- Win32 and Linux (Wayland/X11) are returned explicitly via `VulkanCanvasHandle` variants.
+- The Vulkan demo example (`gui_widget_vulkan_canvas`) now sets up instance/surface/device/swapchain/pipeline and renders an animated cube when `vulkan-demo` is enabled.
+
+### Menu shortcut formats
 
 Use `Ui::add_menu_item_with_shortcut(menu_id, "Label", Some("Shortcut"))`.
 
@@ -97,6 +149,8 @@ cargo run --example mock_widget_container
 cargo run --example mock_widget_label
 cargo run --example mock_widget_button
 cargo run --example mock_widget_text_input
+cargo run --example mock_widget_text_area
+cargo run --example mock_widget_vulkan_canvas
 cargo run --example mock_widget_checkbox
 cargo run --example mock_widget_combo_box
 cargo run --example mock_widget_progress_bar
@@ -124,9 +178,12 @@ Same example source works on both backends. Run with the feature for your platfo
 ```bash
 cargo run --features windows-backend --example gui_widget_window
 cargo run --features windows-backend --example gui_widget_container
+cargo run --features windows-backend --example gui_widget_container_scroll
 cargo run --features windows-backend --example gui_widget_label
 cargo run --features windows-backend --example gui_widget_button
 cargo run --features windows-backend --example gui_widget_text_input
+cargo run --features windows-backend --example gui_widget_text_area
+cargo run --features windows-backend --example gui_widget_vulkan_canvas
 cargo run --features windows-backend --example gui_widget_checkbox
 cargo run --features windows-backend --example gui_widget_combo_box
 cargo run --features windows-backend --example gui_widget_progress_bar
@@ -141,9 +198,12 @@ cargo run --features windows-backend --example gui_calculator
 ```bash
 cargo run --features gtk-backend --example gui_widget_window
 cargo run --features gtk-backend --example gui_widget_container
+cargo run --features gtk-backend --example gui_widget_container_scroll
 cargo run --features gtk-backend --example gui_widget_label
 cargo run --features gtk-backend --example gui_widget_button
 cargo run --features gtk-backend --example gui_widget_text_input
+cargo run --features gtk-backend --example gui_widget_text_area
+cargo run --features gtk-backend --example gui_widget_vulkan_canvas
 cargo run --features gtk-backend --example gui_widget_checkbox
 cargo run --features gtk-backend --example gui_widget_combo_box
 cargo run --features gtk-backend --example gui_widget_progress_bar
@@ -221,6 +281,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 
 ## Additional docs
 
+- [Changelog](CHANGELOG.md)
 - [Tutorial](docs/tutorial.md)
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
+- [Release Checklist](docs/release-checklist.md)

@@ -53,7 +53,7 @@ ui.attach(root, content)?;
 
 ```rust
 let title = ui.create(WidgetKind::Label, Some("native-gui-rs tutorial"))?;
-let input = ui.create(WidgetKind::TextInput, Some("type here"))?;
+let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
 let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
 let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
 let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
@@ -65,6 +65,13 @@ ui.attach(content, enabled)?;
 ui.attach(content, run_button)?;
 ui.attach(content, status)?;
 ```
+
+### Text input choices
+
+- Use `WidgetKind::TextInput` for single-line values (names, short fields, compact forms).
+- Use `WidgetKind::TextArea` for multiline editing (notes, descriptions, larger text blocks).
+- Both widgets are updated through the same API: `Ui::set_text(widget_id, value)`.
+- In event handling, both emit `UiEvent::TextChanged` when their contents change.
 
 ## Step 4: Add a native menu
 
@@ -109,6 +116,7 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 ## Complete runnable references
 
 - Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
+- Vulkan canvas host demo: `examples/gui_widget_vulkan_canvas.rs`
 - DataList widget demo: `examples/gui_widget_data_list.rs`
 - DataGrid widget demo: `examples/gui_widget_data_grid.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
@@ -116,7 +124,7 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
 - All widgets in mock mode: `examples/mock_demo.rs`
 
-Run data-widget demos directly:
+Run data widget demos directly:
 
 ```bash
 cargo run --features gtk-backend --example gui_widget_data_list
@@ -124,6 +132,17 @@ cargo run --features gtk-backend --example gui_widget_data_grid
 cargo run --features windows-backend --example gui_widget_data_list
 cargo run --features windows-backend --example gui_widget_data_grid
 ```
+
+### Vulkan renderer integration note
+
+If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)` to get backend-native surface data.
+
+- `VulkanCanvasHandle::Win32 { hwnd, hinstance }`: use `vk::Win32SurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::Wayland { surface, display }`: use `vk::WaylandSurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::X11 { window, display }`: use `vk::XlibSurfaceCreateInfoKHR`.
+- `VulkanCanvasHandle::Mock { .. }`: mock backend only, no real Vulkan surface.
+
+The `gui_widget_vulkan_canvas` example includes a full Vulkan render path under `--features <backend>,vulkan-demo` and animates a colored cube in the canvas.
 
 ## Common mistakes
 

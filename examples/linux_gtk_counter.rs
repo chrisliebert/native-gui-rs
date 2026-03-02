@@ -28,8 +28,8 @@ fn main() {
         .expect("label should be created");
     let button = ui.create(WidgetKind::Button, Some("Button"))
         .expect("button should be created");
-    let text_input = ui.create(WidgetKind::TextInput, Some("Text input"))
-        .expect("text input should be created");
+    let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))
+        .expect("text area should be created");
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))
         .expect("checkbox should be created");
     let combo_box = ui.create(WidgetKind::ComboBox, None)
@@ -40,7 +40,7 @@ fn main() {
     ui.attach(window, container).expect("attach window->container");
     ui.attach(container, label).expect("attach container->label");
     ui.attach(container, button).expect("attach container->button");
-    ui.attach(container, text_input).expect("attach container->text input");
+    ui.attach(container, text_area).expect("attach container->text area");
     ui.attach(container, checkbox).expect("attach container->checkbox");
     ui.attach(container, combo_box).expect("attach container->combo box");
     ui.attach(container, progress_bar).expect("attach container->progress bar");
