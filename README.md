@@ -12,11 +12,27 @@ Define UI once, then run the same widget graph on Linux and Windows.
 
 ## What you get
 
-- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `Checkbox`, `ComboBox`, `ProgressBar`)
+- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
 - Container direction control (`Vertical` / `Horizontal`)
+- Data list/grid content APIs (`set_data_list_items`, `set_data_grid_rows`)
+- Cross-widget clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
+
+### Menu shortcut format
+
+Use `Ui::add_menu_item_with_shortcut(menu_id, "Label", Some("Shortcut"))`.
+
+Supported patterns:
+
+- `Ctrl+Q`
+- `Ctrl+Shift+S`
+- `Alt+F4`
+- `F5`
+
+Supported modifiers: `Ctrl`, `Shift`, `Alt`.
+Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`Enter`, `Escape`, `Tab`, `Space`, `Delete`).
 
 ## Quick start
 
@@ -53,7 +69,7 @@ cargo run --features windows-backend --example gui_widget_background_colors
 ## Architecture
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
-- `Backend` trait defines native operations (`create_widget`, `set_text`, `set_checked`, `set_container_direction`, `add_child`, `show`, `poll_event`).
+- `Backend` trait defines native operations for widget/menu creation, updates (`set_text`, `set_checked`, `set_size`, `set_position`, data list/grid setters), layout, and event polling.
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
@@ -84,6 +100,8 @@ cargo run --example mock_widget_text_input
 cargo run --example mock_widget_checkbox
 cargo run --example mock_widget_combo_box
 cargo run --example mock_widget_progress_bar
+cargo run --example mock_widget_data_list
+cargo run --example mock_widget_data_grid
 ```
 
 Or run them all in sequence:
@@ -112,6 +130,8 @@ cargo run --features windows-backend --example gui_widget_text_input
 cargo run --features windows-backend --example gui_widget_checkbox
 cargo run --features windows-backend --example gui_widget_combo_box
 cargo run --features windows-backend --example gui_widget_progress_bar
+cargo run --features windows-backend --example gui_widget_data_list
+cargo run --features windows-backend --example gui_widget_data_grid
 cargo run --features windows-backend --example gui_widget_container_directions
 cargo run --features windows-backend --example gui_menu_example
 cargo run --features windows-backend --example gui_event_dispatch
@@ -127,6 +147,8 @@ cargo run --features gtk-backend --example gui_widget_text_input
 cargo run --features gtk-backend --example gui_widget_checkbox
 cargo run --features gtk-backend --example gui_widget_combo_box
 cargo run --features gtk-backend --example gui_widget_progress_bar
+cargo run --features gtk-backend --example gui_widget_data_list
+cargo run --features gtk-backend --example gui_widget_data_grid
 cargo run --features gtk-backend --example gui_widget_container_directions
 cargo run --features gtk-backend --example gui_menu_example
 cargo run --features gtk-backend --example gui_event_dispatch
@@ -141,12 +163,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 
 ```bat
 scripts\run_windows_widget_examples.bat
-```
-
-Or run all native GUI examples on your current platform (opens real windows):
-
-```bash
-./scripts/run_widget_examples.sh
 ```
 
 Or run the event-dispatch example with platform auto-detection:

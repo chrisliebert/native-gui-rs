@@ -69,3 +69,16 @@ As a UI developer, I want containers to support both vertical and horizontal sta
 - A container defaults to vertical direction.
 - I can explicitly set direction to vertical or horizontal through `Ui::set_container_direction`.
 - Direction is preserved in widget metadata and applied by backends.
+
+---
+
+## Persona 7: Data-heavy app developer
+
+### Story
+As a developer building data-centric desktop tools, I want list and grid widgets with shared clipboard operations so users can copy and paste tabular data across views without writing platform-specific code.
+
+### Acceptance criteria
+- I can create `DataList` and `DataGrid` widgets from `WidgetKind`.
+- I can populate list and grid content via `Ui::set_data_list_items` and `Ui::set_data_grid_rows`.
+- I can copy from one data widget and paste into another via `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard`.
+- Data copy/paste behavior is available through the same API across mock, GTK, and Win32 backends.

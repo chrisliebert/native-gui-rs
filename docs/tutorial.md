@@ -70,9 +70,11 @@ ui.attach(content, status)?;
 
 ```rust
 let file_menu = ui.create_menu()?;
-let quit_item = ui.add_menu_item(file_menu, "Quit")?;
+let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
 ui.attach_menu_to_window(window, file_menu)?;
 ```
+
+Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 
 ## Step 5: Register callbacks
 
@@ -107,10 +109,21 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 ## Complete runnable references
 
 - Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
+- DataList widget demo: `examples/gui_widget_data_list.rs`
+- DataGrid widget demo: `examples/gui_widget_data_grid.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
 - Native menu flow: `examples/gui_menu_example.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
 - All widgets in mock mode: `examples/mock_demo.rs`
+
+Run data-widget demos directly:
+
+```bash
+cargo run --features gtk-backend --example gui_widget_data_list
+cargo run --features gtk-backend --example gui_widget_data_grid
+cargo run --features windows-backend --example gui_widget_data_list
+cargo run --features windows-backend --example gui_widget_data_grid
+```
 
 ## Common mistakes
 

@@ -12,7 +12,13 @@ pub trait Backend {
     /// Creates a native menu container.
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
     /// Creates a native menu item under an existing menu.
-    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, text: &str) -> GuiResult<()>;
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()>;
     /// Attaches a menu to a window.
     fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()>;
     /// Sets text/value-like content for a widget.
@@ -21,6 +27,10 @@ pub trait Backend {
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
+    /// Sets items for a data list widget.
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
+    /// Sets row-major cell data for a data grid widget.
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets preferred position for widgets.
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
     /// Sets background color for a widget.
@@ -51,6 +61,7 @@ pub struct Ui<B: Backend> {
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
     on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
+    clipboard: Option<String>,
 }
 
 impl<B: Backend> Ui<B> {
@@ -67,6 +78,7 @@ impl<B: Backend> Ui<B> {
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
             on_menu_item_selected: HashMap::new(),
+            clipboard: None,
         }
     }
 
@@ -114,6 +126,16 @@ impl<B: Backend> Ui<B> {
 
     /// Adds an item to an existing menu.
     pub fn add_menu_item(&mut self, menu_id: MenuId, text: &str) -> GuiResult<MenuItemId> {
+        self.add_menu_item_with_shortcut(menu_id, text, None)
+    }
+
+    /// Adds an item to an existing menu with an optional keyboard shortcut.
+    pub fn add_menu_item_with_shortcut(
+        &mut self,
+        menu_id: MenuId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<MenuItemId> {
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
@@ -121,7 +143,8 @@ impl<B: Backend> Ui<B> {
         let item_id = MenuItemId(self.next_menu_item_id);
         self.next_menu_item_id += 1;
 
-        self.backend.create_menu_item(menu_id, item_id, text)?;
+        self.backend
+            .create_menu_item(menu_id, item_id, text, shortcut)?;
 
         if let Some(items) = self.menus.get_mut(&menu_id) {
             items.push(item_id);
@@ -168,6 +191,68 @@ impl<B: Backend> Ui<B> {
 
         spec.size = Some((width, height));
         self.backend.set_size(widget_id, width, height)
+    }
+
+    /// Sets items for a data list widget.
+    pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DataList {
+            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
+        }
+
+        spec.data_list_items = items.to_vec();
+        self.backend.set_data_list_items(widget_id, items)
+    }
+
+    /// Sets row-major cell values for a data grid widget.
+    pub fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
+        }
+
+        spec.data_grid_rows = rows.to_vec();
+        self.backend.set_data_grid_rows(widget_id, rows)
+    }
+
+    /// Copies list/grid data from a widget into the shared clipboard buffer.
+    pub fn copy_to_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let content = match spec.kind {
+            WidgetKind::DataList => spec.data_list_items.join("\n"),
+            WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
+            _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
+        };
+
+        self.clipboard = Some(content);
+        Ok(())
+    }
+
+    /// Pastes clipboard content into a list/grid widget.
+    pub fn paste_from_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let clipboard = self.clipboard.clone().unwrap_or_default();
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match spec.kind {
+            WidgetKind::DataList => {
+                let items = parse_data_list_items(&clipboard);
+                self.set_data_list_items(widget_id, &items)
+            }
+            WidgetKind::DataGrid => {
+                let rows = parse_data_grid_rows(&clipboard);
+                self.set_data_grid_rows(widget_id, &rows)
+            }
+            _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
+        }
     }
 
     /// Sets preferred position for a widget.
@@ -344,6 +429,31 @@ impl<B: Backend> Ui<B> {
     }
 }
 
+fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
+    rows
+        .iter()
+        .map(|row| row.join("\t"))
+        .collect::<Vec<String>>()
+        .join("\n")
+}
+
+fn parse_data_list_items(content: &str) -> Vec<String> {
+    content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
+    content
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.split('\t').map(ToOwned::to_owned).collect())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use crate::backend::mock::MockBackend;
@@ -439,6 +549,22 @@ mod tests {
             .expect_err("unknown menu item should be rejected");
 
         assert_eq!(err, GuiError::Backend("Menu item not found: 999".to_owned()));
+    }
+
+    #[test]
+    fn add_menu_item_with_shortcut_registers_backend_shortcut() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let menu = ui.create_menu().expect("menu should be created");
+        let item = ui
+            .add_menu_item_with_shortcut(menu, "Quit", Some("Ctrl+Q"))
+            .expect("menu item should be created");
+
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&item).cloned(),
+            Some("Ctrl+Q".to_owned())
+        );
     }
 
     #[test]
@@ -558,5 +684,73 @@ mod tests {
                 .and_then(|spec| spec.background_color),
             Some(color)
         );
+    }
+
+    #[test]
+    fn set_data_list_items_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let data_list = ui
+            .create(WidgetKind::DataList, None)
+            .expect("data list should be created");
+        let items = vec!["Alpha".to_owned(), "Beta".to_owned()];
+
+        ui.set_data_list_items(data_list, &items)
+            .expect("set data list items should succeed");
+
+        assert_eq!(
+            ui.widget(data_list)
+                .map(|spec| spec.data_list_items.clone())
+                .unwrap_or_default(),
+            items
+        );
+    }
+
+    #[test]
+    fn data_grid_clipboard_round_trip() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let source = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("source grid should be created");
+        let target = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("target grid should be created");
+
+        let rows = vec![
+            vec!["A1".to_owned(), "B1".to_owned()],
+            vec!["A2".to_owned(), "B2".to_owned()],
+        ];
+        ui.set_data_grid_rows(source, &rows)
+            .expect("source rows should be set");
+
+        ui.copy_to_clipboard(source)
+            .expect("copy should succeed");
+        ui.paste_from_clipboard(target)
+            .expect("paste should succeed");
+
+        assert_eq!(
+            ui.widget(target)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap_or_default(),
+            rows
+        );
+    }
+
+    #[test]
+    fn clipboard_rejects_non_data_widgets() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("not data"))
+            .expect("label should be created");
+
+        let err = ui
+            .copy_to_clipboard(label)
+            .expect_err("non-data widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("copy_to_clipboard"));
     }
 }

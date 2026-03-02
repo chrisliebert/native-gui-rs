@@ -76,6 +76,108 @@ fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
     ]
 }
 
+fn data_list_items(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.data_list_items.is_empty() {
+        return spec.data_list_items.clone();
+    }
+
+    if let Some(text) = &spec.text {
+        let items: Vec<String> = text
+            .lines()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(ToOwned::to_owned)
+            .collect();
+        if !items.is_empty() {
+            return items;
+        }
+    }
+
+    Vec::new()
+}
+
+fn set_data_list_widget_items(list: &gtk::ListBox, items: &[String]) {
+    while let Some(child) = list.first_child() {
+        list.remove(&child);
+    }
+
+    for item in items {
+        let label = gtk::Label::new(Some(item));
+        label.set_xalign(0.0);
+        list.append(&label);
+    }
+}
+
+fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
+    rows
+        .iter()
+        .map(|row| row.join("\t"))
+        .collect::<Vec<String>>()
+        .join("\n")
+}
+
+fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
+    let mut primary = false;
+    let mut shift = false;
+    let mut alt = false;
+    let mut key: Option<String> = None;
+
+    for token in shortcut.split('+').map(str::trim).filter(|value| !value.is_empty()) {
+        match token.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "cmd" | "command" => primary = true,
+            "shift" => shift = true,
+            "alt" | "option" => alt = true,
+            other => {
+                let parsed = match other {
+                    "enter" | "return" => "Return".to_owned(),
+                    "esc" | "escape" => "Escape".to_owned(),
+                    "tab" => "Tab".to_owned(),
+                    "space" => "space".to_owned(),
+                    "del" | "delete" => "Delete".to_owned(),
+                    _ if other.len() == 1 => other.to_ascii_uppercase(),
+                    _ => {
+                        let upper = other.to_ascii_uppercase();
+                        if let Some(number) = upper.strip_prefix('F') {
+                            if let Ok(value) = number.parse::<u8>() {
+                                if (1..=24).contains(&value) {
+                                    upper
+                                } else {
+                                    return None;
+                                }
+                            } else {
+                                return None;
+                            }
+                        } else {
+                            return None;
+                        }
+                    }
+                };
+                key = Some(parsed);
+            }
+        }
+    }
+
+    let key = key?;
+    let mut accel = String::new();
+    if primary {
+        accel.push_str("<Primary>");
+    }
+    if shift {
+        accel.push_str("<Shift>");
+    }
+    if alt {
+        accel.push_str("<Alt>");
+    }
+    accel.push_str(&key);
+    Some(accel)
+}
+
+fn set_data_grid_widget_rows(grid: &gtk::TextView, rows: &[Vec<String>]) {
+    let text = serialize_data_grid_rows(rows);
+    let buffer = grid.buffer();
+    buffer.set_text(&text);
+}
+
 fn css_class_for_widget(widget_id: WidgetId) -> String {
     format!("ngrs-bg-{}", widget_id.0)
 }
@@ -134,6 +236,8 @@ enum NativeWidget {
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::ComboBoxText),
     ProgressBar(gtk::ProgressBar),
+    DataList(gtk::ListBox),
+    DataGrid(gtk::TextView),
 }
 
 struct NativeMenu {
@@ -152,6 +256,8 @@ impl NativeWidget {
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
+            NativeWidget::DataList(value) => value.upcast_ref(),
+            NativeWidget::DataGrid(value) => value.upcast_ref(),
         }
     }
 }
@@ -294,6 +400,35 @@ impl Backend for GtkBackend {
                 progress_bar.set_fraction(parse_progress_fraction(spec));
                 NativeWidget::ProgressBar(progress_bar)
             }
+            WidgetKind::DataList => {
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let items = data_list_items(spec);
+                set_data_list_widget_items(&list, &items);
+
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                list.connect_row_selected(move |_, row| {
+                    let selected = row
+                        .and_then(|value| value.child())
+                        .and_then(|child| child.downcast::<gtk::Label>().ok())
+                        .map(|label| label.text().to_string());
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected,
+                    });
+                });
+
+                NativeWidget::DataList(list)
+            }
+            WidgetKind::DataGrid => {
+                let grid = gtk::TextView::new();
+                grid.set_editable(false);
+                grid.set_cursor_visible(false);
+                grid.set_monospace(true);
+                set_data_grid_widget_rows(&grid, &spec.data_grid_rows);
+                NativeWidget::DataGrid(grid)
+            }
         };
 
         if let Some(color) = spec.background_color {
@@ -317,7 +452,13 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
         let Some(menu) = self.menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
@@ -335,6 +476,16 @@ impl Backend for GtkBackend {
             });
         });
         self.app.add_action(&action);
+
+        if let Some(value) = shortcut {
+            let Some(accel) = to_gtk_accelerator(value) else {
+                return Err(GuiError::Backend(format!(
+                    "Invalid shortcut format: {value}"
+                )));
+            };
+            self.app.set_accels_for_action(&detailed, &[accel.as_str()]);
+        }
+
         Ok(())
     }
 
@@ -367,7 +518,11 @@ impl Backend for GtkBackend {
             NativeWidget::Button(value) => value.set_label(text),
             NativeWidget::TextInput(value) => value.set_text(text),
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
-            NativeWidget::ComboBox(_) | NativeWidget::ProgressBar(_) | NativeWidget::Container(_) => {
+            NativeWidget::ComboBox(_)
+            | NativeWidget::ProgressBar(_)
+            | NativeWidget::Container(_)
+            | NativeWidget::DataList(_)
+            | NativeWidget::DataGrid(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
@@ -400,6 +555,32 @@ impl Backend for GtkBackend {
 
         widget.widget().set_size_request(width, height);
         Ok(())
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::DataList(list) = widget {
+            set_data_list_widget_items(list, items);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_data_list_items"))
+    }
+
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::DataGrid(grid) = widget {
+            set_data_grid_widget_rows(grid, rows);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {

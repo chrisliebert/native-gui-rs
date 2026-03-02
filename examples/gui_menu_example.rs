@@ -52,8 +52,15 @@ fn main() {
     ui.attach(container, label).expect("attach label");
 
     let menu = ui.create_menu().expect("create menu");
-    let about = ui.add_menu_item(menu, "About").expect("add about item");
-    let quit = ui.add_menu_item(menu, "Quit").expect("add quit item");
+    let about = ui
+        .add_menu_item_with_shortcut(menu, "About", Some("Ctrl+A"))
+        .expect("add about item");
+    let help = ui
+        .add_menu_item_with_shortcut(menu, "Help", Some("Ctrl+Shift+H"))
+        .expect("add help item");
+    let quit = ui
+        .add_menu_item_with_shortcut(menu, "Quit", Some("Ctrl+Q"))
+        .expect("add quit item");
     ui.attach_menu_to_window(window, menu)
         .expect("attach menu to window");
 
@@ -63,6 +70,10 @@ fn main() {
         println!("About selected");
     })
     .expect("register about callback");
+    ui.on_menu_item_selected(help, || {
+        println!("Help selected");
+    })
+    .expect("register help callback");
     ui.on_menu_item_selected(quit, move || {
         println!("Quit selected");
         should_exit_for_cb.set(true);
