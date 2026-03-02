@@ -15,8 +15,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
     CreateWindowExW, DefWindowProcW, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
     ES_MULTILINE, ES_READONLY, GetMessageW, GetWindowLongW, GetWindowTextLengthW,
-    GetWindowTextW, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW, MF_STRING, MSG,
-    PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassW, SetParent, SetWindowLongW,
+    GetWindowTextW, GetParent, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW,
+    MF_STRING, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
+    SetParent, SetWindowLongW,
     SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
@@ -101,6 +102,7 @@ fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
 const BM_GETCHECK: u32 = 0x00F0;
 const BST_UNCHECKED: usize = 0;
 const BST_CHECKED: usize = 1;
+const WM_BRIDGED_COMMAND: u32 = 0x8001;
 
 #[derive(Clone, Copy)]
 struct NativeWidget {
@@ -119,6 +121,11 @@ struct ShortcutBinding {
 pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
     demo_cube_widgets: HashSet<WidgetId>,
+    container_directions: HashMap<WidgetId, ContainerDirection>,
+    child_order: HashMap<WidgetId, Vec<WidgetId>>,
+    widget_parents: HashMap<WidgetId, WidgetId>,
+    explicit_sizes: HashMap<WidgetId, (i32, i32)>,
+    explicit_positions: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
@@ -157,6 +164,11 @@ impl Win32Backend {
             Ok(Self {
                 widgets: HashMap::new(),
                 demo_cube_widgets: HashSet::new(),
+                container_directions: HashMap::new(),
+                child_order: HashMap::new(),
+                widget_parents: HashMap::new(),
+                explicit_sizes: HashMap::new(),
+                explicit_positions: HashMap::new(),
                 widget_background_colors: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
@@ -167,6 +179,170 @@ impl Win32Backend {
                 last_window_hwnd: None,
             })
         }
+    }
+
+    fn default_widget_size(kind: WidgetKind) -> (i32, i32) {
+        match kind {
+            WidgetKind::Window => (640, 480),
+            WidgetKind::Button => (96, 40),
+            WidgetKind::Label => (120, 28),
+            WidgetKind::TextInput => (240, 32),
+            WidgetKind::TextArea => (320, 160),
+            WidgetKind::VulkanCanvas => (640, 480),
+            WidgetKind::Checkbox => (160, 28),
+            WidgetKind::ComboBox => (200, 32),
+            WidgetKind::ProgressBar => (240, 24),
+            WidgetKind::DataList => (320, 200),
+            WidgetKind::DataGrid => (420, 240),
+            WidgetKind::Container => (0, 0),
+        }
+    }
+
+    fn client_size(&self, hwnd: HWND) -> GuiResult<(i32, i32)> {
+        unsafe {
+            let mut rect = RECT::default();
+            GetClientRect(hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
+            Ok(((rect.right - rect.left).max(1), (rect.bottom - rect.top).max(1)))
+        }
+    }
+
+    fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
+        if let Some(size) = self.explicit_sizes.get(&widget_id).copied() {
+            return Ok((size.0.max(1), size.1.max(1)));
+        }
+
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if widget.kind != WidgetKind::Container {
+            return Ok(Self::default_widget_size(widget.kind));
+        }
+
+        let children = self
+            .child_order
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        if children.is_empty() {
+            return Ok((0, 0));
+        }
+
+        let direction = self
+            .container_directions
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(ContainerDirection::Vertical);
+
+        let mut width = 0;
+        let mut height = 0;
+        for child_id in children {
+            let (child_width, child_height) = self.preferred_size(child_id)?;
+            match direction {
+                ContainerDirection::Vertical => {
+                    width = width.max(child_width);
+                    height += child_height;
+                }
+                ContainerDirection::Horizontal => {
+                    width += child_width;
+                    height = height.max(child_height);
+                }
+            }
+        }
+
+        Ok((width.max(1), height.max(1)))
+    }
+
+    fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let mut current = Some(widget_id);
+        while let Some(id) = current {
+            self.reflow_children(id)?;
+            current = self.widget_parents.get(&id).copied();
+        }
+        Ok(())
+    }
+
+    fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
+        let Some(parent_widget) = self.widgets.get(&parent_id).copied() else {
+            return Ok(());
+        };
+        if !matches!(parent_widget.kind, WidgetKind::Window | WidgetKind::Container) {
+            return Ok(());
+        }
+
+        let children = self
+            .child_order
+            .get(&parent_id)
+            .cloned()
+            .unwrap_or_default();
+        if children.is_empty() {
+            return Ok(());
+        }
+
+        let (parent_width, parent_height) = self.client_size(parent_widget.hwnd)?;
+        let flow_direction = if parent_widget.kind == WidgetKind::Container {
+            self.container_directions
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(ContainerDirection::Vertical)
+        } else {
+            ContainerDirection::Vertical
+        };
+
+        let mut cursor = 0;
+        for child_id in children {
+            let Some(child_widget) = self.widgets.get(&child_id).copied() else {
+                continue;
+            };
+
+            let explicit_position = self.explicit_positions.get(&child_id).copied();
+            let explicit_size = self.explicit_sizes.get(&child_id).copied();
+            let mut size = explicit_size.unwrap_or(self.preferred_size(child_id)?);
+
+            if explicit_size.is_none() {
+                match flow_direction {
+                    ContainerDirection::Vertical => size.0 = parent_width.max(1),
+                    ContainerDirection::Horizontal => size.1 = parent_height.max(1),
+                }
+            }
+
+            size.0 = size.0.max(1);
+            size.1 = size.1.max(1);
+
+            let position = if let Some(value) = explicit_position {
+                value
+            } else {
+                match flow_direction {
+                    ContainerDirection::Vertical => (0, cursor),
+                    ContainerDirection::Horizontal => (cursor, 0),
+                }
+            };
+
+            unsafe {
+                SetWindowPos(
+                    child_widget.hwnd,
+                    HWND(null_mut()),
+                    position.0,
+                    position.1,
+                    size.0,
+                    size.1,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            }
+
+            if explicit_position.is_none() {
+                cursor += if flow_direction == ContainerDirection::Vertical {
+                    size.1
+                } else {
+                    size.0
+                };
+            }
+
+            self.reflow_children(child_id)?;
+        }
+
+        Ok(())
     }
 
     pub fn run_message_loop() -> GuiResult<()> {
@@ -194,9 +370,24 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    const WM_COMMAND: u32 = 0x0111;
     const WM_DESTROY: u32 = 0x0002;
+
+    if msg == WM_COMMAND {
+        let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
+        if parent.0 != null_mut() {
+            SendMessageW(parent, msg, wparam, lparam);
+            return LRESULT(0);
+        }
+
+        let _ = PostMessageW(hwnd, WM_BRIDGED_COMMAND, wparam, lparam);
+        return LRESULT(0);
+    }
+
     if msg == WM_DESTROY {
-        PostQuitMessage(0);
+        if GetParent(hwnd).unwrap_or(HWND(null_mut())).0 == null_mut() {
+            PostQuitMessage(0);
+        }
         return LRESULT(0);
     }
     DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -219,7 +410,7 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::Container => (
-                    w!("STATIC"),
+                    PCWSTR(self.class_name.as_ptr()),
                     WS_CHILD
                         | WS_VISIBLE
                         | if spec.container_scroll_vertical {
@@ -233,8 +424,8 @@ impl Backend for Win32Backend {
                             windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(0)
                         },
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -242,8 +433,8 @@ impl Backend for Win32Backend {
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -253,8 +444,8 @@ impl Backend for Win32Backend {
                         w!("BUTTON"),
                         WS_CHILD | WS_VISIBLE,
                         self.parent_hwnd(spec.parent)?,
-                        spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                        spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
                         button_width,
                         button_height,
                     )
@@ -263,8 +454,8 @@ impl Backend for Win32Backend {
                     w!("EDIT"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -277,8 +468,8 @@ impl Backend for Win32Backend {
                         | WINDOW_STYLE(ES_MULTILINE as u32)
                         | WINDOW_STYLE(ES_AUTOVSCROLL as u32),
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -286,8 +477,8 @@ impl Backend for Win32Backend {
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -295,8 +486,8 @@ impl Backend for Win32Backend {
                     w!("BUTTON"),
                     WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -304,8 +495,8 @@ impl Backend for Win32Backend {
                     w!("COMBOBOX"),
                     WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -313,8 +504,8 @@ impl Backend for Win32Backend {
                     w!("msctls_progress32"),
                     WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -322,8 +513,8 @@ impl Backend for Win32Backend {
                     w!("LISTBOX"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -337,8 +528,8 @@ impl Backend for Win32Backend {
                         | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
                         | WINDOW_STYLE(ES_READONLY as u32),
                     self.parent_hwnd(spec.parent)?,
-                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
-                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
                     640,
                     480,
                 ),
@@ -375,6 +566,13 @@ impl Backend for Win32Backend {
                     kind: spec.kind,
                 },
             );
+
+            if spec.kind == WidgetKind::Container {
+                self.container_directions.insert(
+                    spec.id,
+                    spec.container_direction.unwrap_or(ContainerDirection::Vertical),
+                );
+            }
 
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
@@ -507,6 +705,12 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
+        self.explicit_sizes.insert(widget_id, (width, height));
+        self.reflow_from(widget_id)?;
+        if let Some(parent_id) = self.widget_parents.get(&widget_id).copied() {
+            self.reflow_from(parent_id)?;
+        }
+
         Ok(())
     }
 
@@ -557,6 +761,11 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
+        self.explicit_positions.insert(widget_id, (x, y));
+        if let Some(parent_id) = self.widget_parents.get(&widget_id).copied() {
+            self.reflow_from(parent_id)?;
+        }
+
         Ok(())
     }
 
@@ -572,7 +781,7 @@ impl Backend for Win32Backend {
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,
-        _direction: ContainerDirection,
+        direction: ContainerDirection,
     ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -580,6 +789,9 @@ impl Backend for Win32Backend {
         if widget.kind != WidgetKind::Container {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
+
+        self.container_directions.insert(widget_id, direction);
+        self.reflow_from(widget_id)?;
 
         Ok(())
     }
@@ -658,6 +870,14 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
+        self.widget_parents.insert(child, parent);
+        self.child_order
+            .entry(parent)
+            .or_default()
+            .retain(|id| *id != child);
+        self.child_order.entry(parent).or_default().push(child);
+        self.reflow_from(parent)?;
+
         Ok(())
     }
 
@@ -669,6 +889,8 @@ impl Backend for Win32Backend {
         unsafe {
             let _ = ShowWindow(widget.hwnd, SW_SHOW);
         }
+
+        self.reflow_from(widget_id)?;
 
         let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
         for demo_id in demo_widgets {
@@ -910,7 +1132,7 @@ impl Win32Backend {
             }
         }
 
-        if msg.message != WM_COMMAND {
+        if msg.message != WM_COMMAND && msg.message != WM_BRIDGED_COMMAND {
             return None;
         }
 
