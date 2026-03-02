@@ -8,11 +8,13 @@ use windows::Win32::Graphics::Gdi::HBRUSH;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateMenu, DefWindowProcW, DispatchMessageW, DrawMenuBar, GetMessageW, LoadCursorW, PostQuitMessage,
+    GetKeyState,
     RegisterClassW, SendMessageW, SetWindowTextW, ShowWindow, TranslateMessage, UpdateWindow,
     BM_SETCHECK, BST_CHECKED, BST_UNCHECKED, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, HMENU,
     IDC_ARROW, MSG, PM_REMOVE, SW_SHOW, WINDOW_EX_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
     WS_OVERLAPPEDWINDOW, WS_VISIBLE, PeekMessageW, GetWindowTextLengthW, GetWindowTextW, SetMenu,
     MF_STRING, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, LBS_NOTIFY, WS_VSCROLL,
 };
 
 use crate::error::{GuiError, GuiResult};
@@ -80,10 +82,26 @@ fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
+    rows
+        .iter()
+        .map(|row| row.join("\t"))
+        .collect::<Vec<String>>()
+        .join("\n")
+}
+
 #[derive(Clone, Copy)]
 struct NativeWidget {
     hwnd: HWND,
     kind: WidgetKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct ShortcutBinding {
+    key_code: u16,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
 }
 
 pub struct Win32Backend {
@@ -91,6 +109,7 @@ pub struct Win32Backend {
     widget_background_colors: HashMap<WidgetId, Color>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
+    menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
@@ -126,6 +145,7 @@ impl Win32Backend {
                 widget_background_colors: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
+                menu_shortcuts: HashMap::new(),
                 next_menu_command: 1000,
                 hinstance,
                 class_name: class_name_w,
@@ -248,6 +268,24 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::DataList => (
+                    w!("LISTBOX"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | LBS_NOTIFY,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
+                WidgetKind::DataGrid => (
+                    w!("EDIT"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
+                    spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
+                    640,
+                    480,
+                ),
             };
 
             let hwnd = CreateWindowExW(
@@ -285,6 +323,15 @@ impl Backend for Win32Backend {
                 set_progress_bar_value(hwnd, spec);
             }
 
+            if spec.kind == WidgetKind::DataList {
+                set_data_list_items(hwnd, &spec.data_list_items);
+            }
+
+            if spec.kind == WidgetKind::DataGrid {
+                set_data_grid_rows(hwnd, &spec.data_grid_rows)
+                    .map_err(|e| GuiError::Backend(e.to_string()))?;
+            }
+
             if let Some(color) = spec.background_color {
                 self.widget_background_colors.insert(spec.id, color);
             }
@@ -304,14 +351,25 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
         let Some(menu) = self.menus.get(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         let command_id = self.next_menu_command;
         self.next_menu_command = self.next_menu_command.saturating_add(1);
 
-        let text_w = to_wide(text);
+        let display_text = if let Some(value) = shortcut {
+            format!("{text}\t{value}")
+        } else {
+            text.to_owned()
+        };
+        let text_w = to_wide(&display_text);
         unsafe {
             let ok = AppendMenuW(*menu, MF_STRING, command_id as usize, PCWSTR(text_w.as_ptr()));
             if !ok.as_bool() {
@@ -320,6 +378,12 @@ impl Backend for Win32Backend {
         }
 
         self.menu_commands.insert(command_id, (menu_id, item_id));
+        if let Some(value) = shortcut {
+            let Some(binding) = parse_shortcut_binding(value) else {
+                return Err(GuiError::Backend(format!("Invalid shortcut format: {value}")));
+            };
+            self.menu_shortcuts.insert(binding, (menu_id, item_id));
+        }
         Ok(())
     }
 
@@ -384,6 +448,35 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
+        Ok(())
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::DataList {
+            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
+        }
+
+        unsafe {
+            set_data_list_items(widget.hwnd, items);
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
+        }
+
+        unsafe {
+            set_data_grid_rows(widget.hwnd, rows)
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
         Ok(())
     }
 
@@ -492,6 +585,23 @@ unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
     );
 }
 
+unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
+    const LB_RESETCONTENT: u32 = 0x0184;
+    const LB_ADDSTRING: u32 = 0x0180;
+
+    SendMessageW(hwnd, LB_RESETCONTENT, WPARAM(0), LPARAM(0));
+    for item in items {
+        let value = to_wide(item);
+        SendMessageW(hwnd, LB_ADDSTRING, WPARAM(0), LPARAM(value.as_ptr() as isize));
+    }
+}
+
+unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core::Result<()> {
+    let text = serialize_data_grid_rows(rows);
+    let text_w = to_wide(&text);
+    SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+}
+
 impl Win32Backend {
     fn parent_hwnd(&self, parent: Option<WidgetId>) -> GuiResult<HWND> {
         if let Some(parent_id) = parent {
@@ -506,6 +616,8 @@ impl Win32Backend {
 
     unsafe fn map_message_to_event(&self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
+        const WM_KEYDOWN: u32 = 0x0100;
+        const WM_SYSKEYDOWN: u32 = 0x0104;
         const WM_CLOSE: u32 = 0x0010;
         const WM_DESTROY: u32 = 0x0002;
         const WM_SIZE: u32 = 0x0005;
@@ -534,6 +646,25 @@ impl Win32Backend {
                     widget_id,
                     width,
                     height,
+                });
+            }
+        }
+
+        if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
+            let key_code = (msg.wParam.0 & 0xFFFF) as u16;
+            let ctrl = (GetKeyState(0x11) as i16) < 0;
+            let alt = (GetKeyState(0x12) as i16) < 0;
+            let shift = (GetKeyState(0x10) as i16) < 0;
+            let binding = ShortcutBinding {
+                key_code,
+                ctrl,
+                alt,
+                shift,
+            };
+            if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
+                return Some(UiEvent::MenuItemSelected {
+                    menu_id: *menu_id,
+                    item_id: *item_id,
                 });
             }
         }
@@ -598,6 +729,55 @@ impl Win32Backend {
                 }
             })
     }
+}
+
+fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
+    let mut ctrl = false;
+    let mut alt = false;
+    let mut shift = false;
+    let mut key_code: Option<u16> = None;
+
+    for token in shortcut.split('+').map(str::trim).filter(|value| !value.is_empty()) {
+        match token.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "cmd" | "command" => ctrl = true,
+            "alt" | "option" => alt = true,
+            "shift" => shift = true,
+            other => {
+                let code = match other {
+                    "enter" | "return" => 0x0D,
+                    "esc" | "escape" => 0x1B,
+                    "tab" => 0x09,
+                    "space" => 0x20,
+                    "del" | "delete" => 0x2E,
+                    _ if other.len() == 1 => other.as_bytes()[0].to_ascii_uppercase() as u16,
+                    _ => {
+                        let upper = other.to_ascii_uppercase();
+                        if let Some(number) = upper.strip_prefix('F') {
+                            if let Ok(value) = number.parse::<u16>() {
+                                if (1..=24).contains(&value) {
+                                    0x70 + (value - 1)
+                                } else {
+                                    return None;
+                                }
+                            } else {
+                                return None;
+                            }
+                        } else {
+                            return None;
+                        }
+                    }
+                };
+                key_code = Some(code);
+            }
+        }
+    }
+
+    Some(ShortcutBinding {
+        key_code: key_code?,
+        ctrl,
+        alt,
+        shift,
+    })
 }
 
 unsafe fn window_text(hwnd: HWND) -> String {

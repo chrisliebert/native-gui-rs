@@ -13,6 +13,8 @@ pub enum WidgetKind {
     Checkbox,
     ComboBox,
     ProgressBar,
+    DataList,
+    DataGrid,
 }
 
 /// Direction used by container widgets to stack their children.
@@ -56,6 +58,10 @@ pub struct WidgetSpec {
     pub size: Option<(i32, i32)>,
     /// Preferred widget position as `(x, y)` in logical pixels.
     pub position: Option<(i32, i32)>,
+    /// Rows/items for list widgets.
+    pub data_list_items: Vec<String>,
+    /// Row-major cell values for data grid widgets.
+    pub data_grid_rows: Vec<Vec<String>>,
     /// Optional background color.
     pub background_color: Option<Color>,
 }
@@ -77,6 +83,8 @@ impl WidgetSpec {
             },
             size: None,
             position: None,
+            data_list_items: Vec::new(),
+            data_grid_rows: Vec::new(),
             background_color: None,
         }
     }
@@ -111,6 +119,21 @@ impl WidgetSpec {
         self
     }
 
+    /// Sets list items for `WidgetKind::DataList`.
+    pub fn with_data_list_items(mut self, items: impl IntoIterator<Item = String>) -> Self {
+        self.data_list_items = items.into_iter().collect();
+        self
+    }
+
+    /// Sets row-major data for `WidgetKind::DataGrid`.
+    pub fn with_data_grid_rows(
+        mut self,
+        rows: impl IntoIterator<Item = Vec<String>>,
+    ) -> Self {
+        self.data_grid_rows = rows.into_iter().collect();
+        self
+    }
+
     /// Sets optional background color metadata for a widget.
     pub fn with_background_color(mut self, color: Color) -> Self {
         self.background_color = Some(color);
@@ -131,6 +154,8 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Checkbox,
         WidgetKind::ComboBox,
         WidgetKind::ProgressBar,
+        WidgetKind::DataList,
+        WidgetKind::DataGrid,
     ]
 }
 
@@ -153,6 +178,8 @@ mod tests {
         assert_eq!(spec.container_direction, None);
         assert_eq!(spec.size, None);
         assert_eq!(spec.position, None);
+        assert_eq!(spec.data_list_items, Vec::<String>::new());
+        assert_eq!(spec.data_grid_rows, Vec::<Vec<String>>::new());
         assert_eq!(spec.background_color, None);
     }
 
@@ -182,6 +209,26 @@ mod tests {
     }
 
     #[test]
+    fn widget_spec_builder_sets_data_items() {
+        let list_spec = WidgetSpec::new(WidgetId(10), WidgetKind::DataList)
+            .with_data_list_items(vec!["A".to_owned(), "B".to_owned()]);
+        assert_eq!(list_spec.data_list_items, vec!["A".to_owned(), "B".to_owned()]);
+
+        let grid_spec = WidgetSpec::new(WidgetId(11), WidgetKind::DataGrid)
+            .with_data_grid_rows(vec![
+                vec!["r1c1".to_owned(), "r1c2".to_owned()],
+                vec!["r2c1".to_owned(), "r2c2".to_owned()],
+            ]);
+        assert_eq!(
+            grid_spec.data_grid_rows,
+            vec![
+                vec!["r1c1".to_owned(), "r1c2".to_owned()],
+                vec!["r2c1".to_owned(), "r2c2".to_owned()],
+            ]
+        );
+    }
+
+    #[test]
     fn container_defaults_to_vertical_direction() {
         let spec = WidgetSpec::new(WidgetId(2), WidgetKind::Container);
         assert_eq!(spec.container_direction, Some(ContainerDirection::Vertical));
@@ -194,6 +241,8 @@ mod tests {
         assert!(list.contains(&WidgetKind::Button));
         assert!(list.contains(&WidgetKind::Checkbox));
         assert!(list.contains(&WidgetKind::ProgressBar));
-        assert_eq!(list.len(), 8);
+        assert!(list.contains(&WidgetKind::DataList));
+        assert!(list.contains(&WidgetKind::DataGrid));
+        assert_eq!(list.len(), 10);
     }
 }

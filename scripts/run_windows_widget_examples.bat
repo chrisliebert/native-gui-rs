@@ -10,6 +10,8 @@ for %%E in (
   gui_widget_checkbox
   gui_widget_combo_box
   gui_widget_progress_bar
+  gui_widget_data_list
+  gui_widget_data_grid
   gui_widget_background_colors
   gui_calculator
 ) do (

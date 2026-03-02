@@ -19,6 +19,7 @@ pub struct MockBackend {
     pub shown: Vec<WidgetId>,
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
+    pub menu_shortcuts: HashMap<MenuItemId, String>,
 }
 
 impl MockBackend {
@@ -38,11 +39,20 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn create_menu_item(&mut self, menu_id: MenuId, item_id: MenuItemId, _text: &str) -> GuiResult<()> {
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        _text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
         let Some(items) = self.menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         items.push(item_id);
+        if let Some(value) = shortcut {
+            self.menu_shortcuts.insert(item_id, value.to_owned());
+        }
         Ok(())
     }
 
@@ -76,6 +86,30 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.size = Some((width, height));
+        Ok(())
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DataList {
+            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
+        }
+
+        spec.data_list_items = items.to_vec();
+        Ok(())
+    }
+
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
+        }
+
+        spec.data_grid_rows = rows.to_vec();
         Ok(())
     }
 

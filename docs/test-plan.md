@@ -50,12 +50,16 @@ Success criteria:
 Command:
 ```bash
 cargo run --features gtk-backend --example linux_gtk_counter
+cargo run --features gtk-backend --example gui_widget_data_list
+cargo run --features gtk-backend --example gui_widget_data_grid
 ```
 
 Checks:
 - App window opens.
 - Label and button appear in container.
 - Container direction examples render with visible vertical/horizontal differences.
+- Data list displays populated rows.
+- Data grid displays tabular rows as expected.
 - Menu bar is visible and menu-item selection events are produced.
 - No panic during `show` and backend `run`.
 
@@ -64,11 +68,15 @@ Checks:
 Command:
 ```bash
 cargo run --features windows-backend --example gui_widget_background_colors
+cargo run --features windows-backend --example gui_widget_data_list
+cargo run --features windows-backend --example gui_widget_data_grid
 ```
 
 Checks:
 - Native window opens.
 - Label child is visible.
+- Data list renders and accepts populated data.
+- Data grid renders multiline/tabular data text.
 - Menu is attached to window and menu-item selection events are produced.
 - Message loop exits cleanly when window closes.
 

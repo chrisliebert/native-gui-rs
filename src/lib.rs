@@ -6,6 +6,7 @@
 //! - event and callback dispatch (`UiEvent`, `dispatch_events`)
 //! - menu APIs (`create_menu`, `add_menu_item`, `attach_menu_to_window`)
 //! - container orientation control (`ContainerDirection`)
+//! - data list/grid and clipboard operations (`set_data_list_items`, `set_data_grid_rows`, `copy_to_clipboard`, `paste_from_clipboard`)
 //!
 //! # Quick start (mock backend)
 //!
