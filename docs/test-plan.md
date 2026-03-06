@@ -10,6 +10,7 @@ Validate:
 - Event dispatch and callback registration behavior
 - Native menu wiring and selection callback behavior
 - Container orientation behavior (vertical/horizontal)
+- Dialog behavior (`FileChooserDialog`, `AlertDialog`, alert severity)
 
 Out of scope for current phase:
 
@@ -18,6 +19,8 @@ Out of scope for current phase:
 - Performance benchmarking
 
 ## Test levels
+
+Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
 ### 1) Unit tests (`src/**/*.rs`)
 
@@ -62,6 +65,8 @@ Checks:
 - Container direction examples render with visible vertical/horizontal differences.
 - Data list displays populated rows.
 - Data grid displays tabular rows as expected.
+- File chooser dialog opens native file picker and emits selection/cancel event.
+- Alert dialog displays native info/warning/error variants with system icons.
 - Menu bar is visible and menu item selection events are produced.
 - No panic during `show` and backend `run`.
 
@@ -81,6 +86,8 @@ Checks:
 - Vulkan canvas host surface is created and visible.
 - Data list renders and accepts populated data.
 - Data grid renders multiline/tabular data text.
+- File chooser dialog opens native file picker and reports selected path/cancel.
+- Alert dialog uses system `MessageBox` icon variants for info/warning/error.
 - Menu is attached to window and menu item selection events are produced.
 - Message loop exits cleanly when window closes.
 
@@ -89,7 +96,7 @@ Checks:
 When adding a new shared widget abstraction:
 
 1. Add type to `WidgetKind` and abstraction list.
-2. Implement creation/update behavior in each native backend (including multiline text behavior for text-area-like controls).
+2. Implement creation/update behavior in each native backend (including event mapping and severity/metadata support when applicable).
 3. Add/extend unit tests for builder and manager behaviors.
 4. Add functional test scenario that includes the new widget.
 5. Add manual smoke test expectations for both platforms.

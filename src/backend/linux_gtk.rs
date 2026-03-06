@@ -12,6 +12,7 @@ use gtk::glib::translate::ToGlibPtr;
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
+    AlertLevel,
     Backend,
     Color,
     ContainerDirection,
@@ -181,6 +182,22 @@ fn set_data_grid_widget_rows(grid: &gtk::TextView, rows: &[Vec<String>]) {
     buffer.set_text(&text);
 }
 
+fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
+    match level {
+        AlertLevel::Info => gtk::MessageType::Info,
+        AlertLevel::Warning => gtk::MessageType::Warning,
+        AlertLevel::Error => gtk::MessageType::Error,
+    }
+}
+
+fn gtk_alert_title(level: AlertLevel) -> &'static str {
+    match level {
+        AlertLevel::Info => "Information",
+        AlertLevel::Warning => "Warning",
+        AlertLevel::Error => "Error",
+    }
+}
+
 fn css_class_for_widget(widget_id: WidgetId) -> String {
     format!("ngrs-bg-{}", widget_id.0)
 }
@@ -313,8 +330,22 @@ fn move_resize_x11_child_window(
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
+    GroupBox(NativeContainer),
+    SplitPane(gtk::Paned),
     Label(gtk::Label),
     Button(gtk::Button),
+    RadioButton(gtk::CheckButton),
+    Slider(gtk::Scale),
+    SpinBox(gtk::SpinButton),
+    Separator(gtk::Separator),
+    Tabs(gtk::Notebook),
+    Image(gtk::Picture),
+    DatePicker(gtk::Entry),
+    LinkLabel(gtk::LinkButton),
+    ListView(gtk::ListBox),
+    TreeView(gtk::TextView),
+    FileChooserDialog(gtk::Button),
+    AlertDialog(gtk::Button),
     TextInput(gtk::Entry),
     TextArea(gtk::TextView),
     VulkanCanvas(NativeVulkanCanvas),
@@ -335,8 +366,22 @@ impl NativeWidget {
         match self {
             NativeWidget::Window(value) => value.upcast_ref(),
             NativeWidget::Container(value) => value.scroller.upcast_ref(),
+            NativeWidget::GroupBox(value) => value.scroller.upcast_ref(),
+            NativeWidget::SplitPane(value) => value.upcast_ref(),
             NativeWidget::Label(value) => value.upcast_ref(),
             NativeWidget::Button(value) => value.upcast_ref(),
+            NativeWidget::RadioButton(value) => value.upcast_ref(),
+            NativeWidget::Slider(value) => value.upcast_ref(),
+            NativeWidget::SpinBox(value) => value.upcast_ref(),
+            NativeWidget::Separator(value) => value.upcast_ref(),
+            NativeWidget::Tabs(value) => value.upcast_ref(),
+            NativeWidget::Image(value) => value.upcast_ref(),
+            NativeWidget::DatePicker(value) => value.upcast_ref(),
+            NativeWidget::LinkLabel(value) => value.upcast_ref(),
+            NativeWidget::ListView(value) => value.upcast_ref(),
+            NativeWidget::TreeView(value) => value.upcast_ref(),
+            NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
+            NativeWidget::AlertDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
             NativeWidget::TextArea(value) => value.upcast_ref(),
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
@@ -354,6 +399,7 @@ pub struct GtkBackend {
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: HashMap<MenuId, NativeMenu>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
+    alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     css_providers: Vec<gtk::CssProvider>,
 }
 
@@ -367,6 +413,7 @@ impl GtkBackend {
             widgets: HashMap::new(),
             menus: HashMap::new(),
             events: Rc::new(RefCell::new(VecDeque::new())),
+            alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
         }
     }
@@ -430,6 +477,32 @@ impl Backend for GtkBackend {
                 );
                 NativeWidget::Container(container)
             }
+            WidgetKind::GroupBox => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                let content = gtk::Box::new(gtk_orientation(direction), 6);
+                let frame = gtk::Frame::new(spec.text.as_deref());
+                frame.set_child(Some(&content));
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_child(Some(&frame));
+                let container = NativeContainer { scroller, content };
+                set_container_scroll_policy(
+                    &container,
+                    spec.container_scroll_vertical,
+                    spec.container_scroll_horizontal,
+                );
+                NativeWidget::GroupBox(container)
+            }
+            WidgetKind::SplitPane => {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Horizontal);
+                let paned = gtk::Paned::new(gtk_orientation(direction));
+                let ratio = spec.split_ratio.unwrap_or(50) as i32;
+                paned.set_position(ratio.max(0));
+                NativeWidget::SplitPane(paned)
+            }
             WidgetKind::Label => {
                 NativeWidget::Label(gtk::Label::new(spec.text.as_deref()))
             }
@@ -446,6 +519,255 @@ impl Backend for GtkBackend {
                         .push_back(UiEvent::Clicked { widget_id });
                 });
                 NativeWidget::Button(button)
+            }
+            WidgetKind::RadioButton => {
+                let label = spec.text.clone().unwrap_or_else(|| "Option".to_owned());
+                let radio = gtk::CheckButton::with_label(&label);
+                if let Some(checked) = spec.checked {
+                    radio.set_active(checked);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                radio.connect_toggled(move |value| {
+                    events.borrow_mut().push_back(UiEvent::Toggled {
+                        widget_id,
+                        checked: value.is_active(),
+                    });
+                });
+                NativeWidget::RadioButton(radio)
+            }
+            WidgetKind::Slider => {
+                let (min, max) = spec.range.unwrap_or((0, 100));
+                let step = spec.step.unwrap_or(1).max(1);
+                let slider = gtk::Scale::with_range(
+                    gtk::Orientation::Horizontal,
+                    min as f64,
+                    max.max(min + 1) as f64,
+                    step as f64,
+                );
+                slider.set_value(spec.value.unwrap_or(min) as f64);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                slider.connect_value_changed(move |value| {
+                    events.borrow_mut().push_back(UiEvent::ValueChanged {
+                        widget_id,
+                        value: value.value().round() as i32,
+                    });
+                });
+                NativeWidget::Slider(slider)
+            }
+            WidgetKind::SpinBox => {
+                let (min, max) = spec.range.unwrap_or((0, 100));
+                let step = spec.step.unwrap_or(1).max(1);
+                let spin = gtk::SpinButton::with_range(
+                    min as f64,
+                    max.max(min + 1) as f64,
+                    step as f64,
+                );
+                spin.set_value(spec.value.unwrap_or(min) as f64);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                spin.connect_value_changed(move |value| {
+                    events.borrow_mut().push_back(UiEvent::ValueChanged {
+                        widget_id,
+                        value: value.value().round() as i32,
+                    });
+                });
+                NativeWidget::SpinBox(spin)
+            }
+            WidgetKind::Separator => {
+                NativeWidget::Separator(gtk::Separator::new(gtk::Orientation::Horizontal))
+            }
+            WidgetKind::Tabs => {
+                let notebook = gtk::Notebook::new();
+                if let Some(index) = spec.selected_index {
+                    notebook.set_current_page(Some(index as u32));
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                notebook.connect_switch_page(move |_, _, page_num| {
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: Some(page_num.to_string()),
+                    });
+                });
+                NativeWidget::Tabs(notebook)
+            }
+            WidgetKind::Image => {
+                let picture = if let Some(source) = &spec.image_source {
+                    gtk::Picture::for_filename(source)
+                } else {
+                    gtk::Picture::new()
+                };
+                NativeWidget::Image(picture)
+            }
+            WidgetKind::DatePicker => {
+                let entry = gtk::Entry::new();
+                entry.set_placeholder_text(Some("YYYY-MM-DD"));
+                if let Some(text) = &spec.date_value {
+                    entry.set_text(text);
+                }
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                entry.connect_changed(move |value| {
+                    events.borrow_mut().push_back(UiEvent::DateChanged {
+                        widget_id,
+                        iso_date: value.text().to_string(),
+                    });
+                });
+                NativeWidget::DatePicker(entry)
+            }
+            WidgetKind::LinkLabel => {
+                let label = spec.text.clone().unwrap_or_else(|| "Open link".to_owned());
+                let url = spec.link_url.clone().unwrap_or_else(|| "https://example.com".to_owned());
+                let link = gtk::LinkButton::builder().uri(&url).label(&label).build();
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                link.connect_clicked(move |value| {
+                    events.borrow_mut().push_back(UiEvent::LinkActivated {
+                        widget_id,
+                        url: value.uri().to_string(),
+                    });
+                });
+                NativeWidget::LinkLabel(link)
+            }
+            WidgetKind::ListView => {
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let items = data_list_items(spec);
+                set_data_list_widget_items(&list, &items);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                list.connect_row_selected(move |_, row| {
+                    let selected = row
+                        .and_then(|value| value.child())
+                        .and_then(|child| child.downcast::<gtk::Label>().ok())
+                        .map(|label| label.text().to_string());
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected,
+                    });
+                });
+                NativeWidget::ListView(list)
+            }
+            WidgetKind::TreeView => {
+                let tree = gtk::TextView::new();
+                tree.set_editable(false);
+                tree.set_cursor_visible(false);
+                tree.set_monospace(true);
+                if let Some(text) = &spec.text {
+                    tree.buffer().set_text(text);
+                }
+                NativeWidget::TreeView(tree)
+            }
+            WidgetKind::FileChooserDialog => {
+                let label = spec
+                    .text
+                    .clone()
+                    .unwrap_or_else(|| "Choose File…".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                button.connect_clicked(move |value| {
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    let chooser = gtk::FileChooserNative::new(
+                        Some("Select File"),
+                        owner_window.as_ref(),
+                        gtk::FileChooserAction::Open,
+                        Some("Open"),
+                        Some("Cancel"),
+                    );
+
+                    let response_events = Rc::clone(&events);
+                    chooser.connect_response(move |dialog, response| {
+                        let selected = if response == gtk::ResponseType::Accept {
+                            dialog
+                                .file()
+                                .and_then(|file| file.path())
+                                .map(|path| path.to_string_lossy().to_string())
+                        } else {
+                            None
+                        };
+
+                        response_events
+                            .borrow_mut()
+                            .push_back(UiEvent::SelectionChanged { widget_id, selected });
+                    });
+
+                    chooser.show();
+                });
+
+                let auto_open = std::env::var("NGRS_AUTO_OPEN_FILE_CHOOSER")
+                    .ok()
+                    .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                if auto_open {
+                    let opened_once = Rc::new(RefCell::new(false));
+                    let opened_once_map = Rc::clone(&opened_once);
+                    button.connect_map(move |value| {
+                        if *opened_once_map.borrow() {
+                            return;
+                        }
+                        *opened_once_map.borrow_mut() = true;
+                        value.emit_clicked();
+                    });
+                }
+
+                NativeWidget::FileChooserDialog(button)
+            }
+            WidgetKind::AlertDialog => {
+                let label = spec
+                    .text
+                    .clone()
+                    .unwrap_or_else(|| "Show Alert".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+
+                let widget_id = spec.id;
+                let alert_levels = Rc::clone(&self.alert_levels);
+                button.connect_clicked(move |value| {
+                    let level = alert_levels
+                        .borrow()
+                        .get(&widget_id)
+                        .copied()
+                        .unwrap_or(AlertLevel::Info);
+
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    let message = value
+                        .label()
+                        .map(|text| text.to_string())
+                        .filter(|text| !text.is_empty())
+                        .unwrap_or_else(|| "Alert".to_owned());
+
+                    let dialog = gtk::MessageDialog::builder()
+                        .modal(true)
+                        .message_type(gtk_alert_message_type(level))
+                        .buttons(gtk::ButtonsType::Ok)
+                        .text(message)
+                        .title(gtk_alert_title(level))
+                        .build();
+
+                    if let Some(owner) = owner_window.as_ref() {
+                        dialog.set_transient_for(Some(owner));
+                    }
+
+                    dialog.connect_response(|dialog, _| {
+                        dialog.close();
+                    });
+                    dialog.show();
+                });
+
+                NativeWidget::AlertDialog(button)
             }
             WidgetKind::TextInput => {
                 let entry = gtk::Entry::new();
@@ -578,6 +900,12 @@ impl Backend for GtkBackend {
         }
 
         self.widgets.insert(spec.id, native);
+        if spec.kind == WidgetKind::AlertDialog {
+            self.alert_levels.borrow_mut().insert(
+                spec.id,
+                spec.alert_level.unwrap_or(AlertLevel::Info),
+            );
+        }
         Ok(())
     }
 
@@ -654,12 +982,26 @@ impl Backend for GtkBackend {
             NativeWidget::Window(value) => value.set_title(Some(text)),
             NativeWidget::Label(value) => value.set_label(text),
             NativeWidget::Button(value) => value.set_label(text),
+            NativeWidget::RadioButton(value) => value.set_label(Some(text)),
+            NativeWidget::DatePicker(value) => value.set_text(text),
+            NativeWidget::LinkLabel(value) => value.set_label(text),
+            NativeWidget::FileChooserDialog(value) => value.set_label(text),
+            NativeWidget::AlertDialog(value) => value.set_label(text),
             NativeWidget::TextInput(value) => value.set_text(text),
             NativeWidget::TextArea(value) => value.buffer().set_text(text),
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
             NativeWidget::ComboBox(_)
             | NativeWidget::ProgressBar(_)
             | NativeWidget::Container(_)
+            | NativeWidget::GroupBox(_)
+            | NativeWidget::SplitPane(_)
+            | NativeWidget::Slider(_)
+            | NativeWidget::SpinBox(_)
+            | NativeWidget::Separator(_)
+            | NativeWidget::Tabs(_)
+            | NativeWidget::Image(_)
+            | NativeWidget::ListView(_)
+            | NativeWidget::TreeView(_)
             | NativeWidget::VulkanCanvas(_)
             | NativeWidget::DataList(_)
             | NativeWidget::DataGrid(_) => {
@@ -675,12 +1017,99 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if let NativeWidget::Checkbox(value) = widget {
-            value.set_active(checked);
-            return Ok(());
+        match widget {
+            NativeWidget::Checkbox(value) => {
+                value.set_active(checked);
+                Ok(())
+            }
+            NativeWidget::RadioButton(value) => {
+                value.set_active(checked);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_checked")),
         }
+    }
 
-        Err(GuiError::UnsupportedWidget("set_checked"))
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_value(value as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_value(value as f64);
+                Ok(())
+            }
+            NativeWidget::ProgressBar(progress) => {
+                progress.set_fraction((value as f64 / 100.0).clamp(0.0, 1.0));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_value")),
+        }
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_range(min as f64, max as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_range(min as f64, max as f64);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_range")),
+        }
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Slider(slider) => {
+                slider.set_increments(step as f64, step as f64);
+                Ok(())
+            }
+            NativeWidget::SpinBox(spin) => {
+                spin.set_increments(step as f64, step as f64);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_step")),
+        }
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Tabs(notebook) => {
+                notebook.set_current_page(Some(index as u32));
+                Ok(())
+            }
+            NativeWidget::ComboBox(combo_box) => {
+                combo_box.set_active(Some(index as u32));
+                Ok(())
+            }
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                if let Some(row) = list.row_at_index(index as i32) {
+                    list.select_row(Some(&row));
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_selected_index")),
+        }
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
@@ -702,12 +1131,13 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if let NativeWidget::DataList(list) = widget {
-            set_data_list_widget_items(list, items);
-            return Ok(());
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                set_data_list_widget_items(list, items);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
         }
-
-        Err(GuiError::UnsupportedWidget("set_data_list_items"))
     }
 
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
@@ -740,6 +1170,58 @@ impl Backend for GtkBackend {
         apply_widget_background_color(widget.widget(), widget_id, color, &mut self.css_providers)
     }
 
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if !matches!(widget, NativeWidget::AlertDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        self.alert_levels.borrow_mut().insert(widget_id, level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Image(image) = widget {
+            image.set_filename(Some(source));
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_image_source"))
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::DatePicker(date) = widget {
+            date.set_text(iso_date);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_date_value"))
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::LinkLabel(link) = widget {
+            link.set_uri(url);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_link_url"))
+    }
+
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,
@@ -749,12 +1231,17 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if let NativeWidget::Container(container) = widget {
-            container.content.set_orientation(gtk_orientation(direction));
-            return Ok(());
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                container.content.set_orientation(gtk_orientation(direction));
+                Ok(())
+            }
+            NativeWidget::SplitPane(pane) => {
+                pane.set_orientation(gtk_orientation(direction));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_direction")),
         }
-
-        Err(GuiError::UnsupportedWidget("set_container_direction"))
     }
 
     fn set_container_scroll(
@@ -767,12 +1254,13 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if let NativeWidget::Container(container) = widget {
-            set_container_scroll_policy(container, vertical, horizontal);
-            return Ok(());
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                set_container_scroll_policy(container, vertical, horizontal);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_scroll")),
         }
-
-        Err(GuiError::UnsupportedWidget("set_container_scroll"))
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -929,8 +1417,21 @@ impl Backend for GtkBackend {
                 window.set_child(Some(child_widget.widget()));
                 Ok(())
             }
-            NativeWidget::Container(container) => {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
                 container.content.append(child_widget.widget());
+                Ok(())
+            }
+            NativeWidget::Tabs(notebook) => {
+                let tab_label = gtk::Label::new(Some("Tab"));
+                notebook.append_page(child_widget.widget(), Some(&tab_label));
+                Ok(())
+            }
+            NativeWidget::SplitPane(paned) => {
+                if paned.start_child().is_none() {
+                    paned.set_start_child(Some(child_widget.widget()));
+                } else {
+                    paned.set_end_child(Some(child_widget.widget()));
+                }
                 Ok(())
             }
             _ => Err(GuiError::InvalidParentChild {

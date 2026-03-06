@@ -5,6 +5,7 @@ This tutorial walks through building a small cross-platform UI with:
 - a window and container hierarchy
 - horizontal and vertical container layouts
 - text and checkbox updates
+- native file chooser and alert dialogs
 - window and menu callbacks
 - shared event dispatch
 
@@ -83,7 +84,51 @@ ui.attach_menu_to_window(window, file_menu)?;
 
 Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 
-## Step 5: Register callbacks
+## Step 5: Add native dialogs
+
+```rust
+use native_gui_rs::AlertLevel;
+
+let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
+let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
+let warning_alert = ui.create(WidgetKind::AlertDialog, Some("Check your input"))?;
+let error_alert = ui.create(WidgetKind::AlertDialog, Some("Operation failed"))?;
+
+ui.set_alert_level(info_alert, AlertLevel::Info)?;
+ui.set_alert_level(warning_alert, AlertLevel::Warning)?;
+ui.set_alert_level(error_alert, AlertLevel::Error)?;
+
+ui.attach(content, file_picker)?;
+ui.attach(content, info_alert)?;
+ui.attach(content, warning_alert)?;
+ui.attach(content, error_alert)?;
+```
+
+In your event dispatch closure, handle file chooser results:
+
+```rust
+ui.dispatch_events(|event| {
+    if let UiEvent::SelectionChanged { widget_id, selected } = event {
+        if widget_id == file_picker {
+            match selected {
+                Some(path) => println!("selected file: {path}"),
+                None => println!("file chooser canceled"),
+            }
+        }
+    }
+})?;
+```
+
+`AlertDialog` uses system-native info/warning/error icons on GTK and Win32.
+
+### Dialogs quick reference
+
+| Widget | Create | Configure | Event | Native behavior |
+|---|---|---|---|---|
+| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path) }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
+| `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
+
+## Step 6: Register callbacks
 
 ```rust
 ui.on_window_close(window, || {
@@ -99,7 +144,7 @@ ui.on_menu_item_selected(quit_item, || {
 })?;
 ```
 
-## Step 6: Show window and dispatch events
+## Step 7: Show window and dispatch events
 
 ```rust
 ui.show(window)?;
@@ -121,6 +166,8 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 - Spin-control demo (checkbox + speed): `examples/gui_spin_control.rs`
 - DataList widget demo: `examples/gui_widget_data_list.rs`
 - DataGrid widget demo: `examples/gui_widget_data_grid.rs`
+- File chooser dialog widget demo: `examples/gui_widget_file_chooser_dialog.rs`
+- Alert dialog widget demo: `examples/gui_widget_alert_dialog.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
 - Native menu flow: `examples/gui_menu_example.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
@@ -133,6 +180,15 @@ cargo run --features gtk-backend --example gui_widget_data_list
 cargo run --features gtk-backend --example gui_widget_data_grid
 cargo run --features windows-backend --example gui_widget_data_list
 cargo run --features windows-backend --example gui_widget_data_grid
+```
+
+Run dialog demos directly:
+
+```bash
+cargo run --features gtk-backend --example gui_widget_file_chooser_dialog
+cargo run --features gtk-backend --example gui_widget_alert_dialog
+cargo run --features windows-backend --example gui_widget_file_chooser_dialog
+cargo run --features windows-backend --example gui_widget_alert_dialog
 ```
 
 ### Vulkan renderer integration note

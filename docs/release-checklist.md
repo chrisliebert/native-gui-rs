@@ -6,11 +6,13 @@ Use this checklist before tagging a release.
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
+- [ ] If adding new widget families, update `docs/widget-expansion-roadmap.md` before code/examples/tests.
 
 ## 2) Local validation
 - [ ] `cargo test`
 - [ ] `cargo check --examples`
 - [ ] `bash scripts/run_mock_widget_examples.sh`
+- [ ] `bash scripts/capture_gui_widget_screenshots.sh` (docs screenshot refresh)
 
 ### Linux native validation
 - [ ] `cargo test --features gtk-backend`
@@ -27,6 +29,8 @@ Use this checklist before tagging a release.
 - [ ] Spin controls verified in native example (`gui_spin_control`, checkbox + combo speed selection).
 - [ ] Data widgets (`DataList`, `DataGrid`) verified in native and mock examples.
 - [ ] Clipboard copy/paste for data widgets verified (`copy_to_clipboard`, `paste_from_clipboard`).
+- [ ] File chooser dialog verified (`FileChooserDialog` + `UiEvent::SelectionChanged`).
+- [ ] Alert dialog severity verified (`AlertDialog`, `set_alert_level`, info/warning/error system icons).
 - [ ] Menu shortcuts verified (`add_menu_item_with_shortcut`) on target platform.
 
 ## 4) Finalization
