@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::os::raw::{c_int, c_uint, c_ulong, c_void};
 use std::rc::Rc;
 
 use gtk4 as gtk;
@@ -248,6 +249,67 @@ struct NativeContainer {
     content: gtk::Box,
 }
 
+#[derive(Clone, Copy)]
+struct X11ChildWindow {
+    display: usize,
+    window: u64,
+}
+
+struct NativeVulkanCanvas {
+    area: gtk::DrawingArea,
+    x11_child: Rc<RefCell<Option<X11ChildWindow>>>,
+}
+
+#[link(name = "X11")]
+unsafe extern "C" {
+    fn XCreateSimpleWindow(
+        display: *mut c_void,
+        parent: c_ulong,
+        x: c_int,
+        y: c_int,
+        width: c_uint,
+        height: c_uint,
+        border_width: c_uint,
+        border: c_ulong,
+        background: c_ulong,
+    ) -> c_ulong;
+    fn XMapWindow(display: *mut c_void, window: c_ulong) -> c_int;
+    fn XMoveResizeWindow(
+        display: *mut c_void,
+        window: c_ulong,
+        x: c_int,
+        y: c_int,
+        width: c_uint,
+        height: c_uint,
+    ) -> c_int;
+    fn XFlush(display: *mut c_void) -> c_int;
+}
+
+fn move_resize_x11_child_window(
+    area: &gtk::DrawingArea,
+    root_window: &gtk::Window,
+    x11_child: X11ChildWindow,
+) {
+    let allocation = area.allocation();
+    let width = allocation.width().max(1) as c_uint;
+    let height = allocation.height().max(1) as c_uint;
+    let (x, y) = area
+        .translate_coordinates(root_window, 0.0, 0.0)
+        .unwrap_or((0.0, 0.0));
+
+    unsafe {
+        XMoveResizeWindow(
+            x11_child.display as *mut c_void,
+            x11_child.window as c_ulong,
+            x.round() as c_int,
+            y.round() as c_int,
+            width,
+            height,
+        );
+        XFlush(x11_child.display as *mut c_void);
+    }
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -255,7 +317,7 @@ enum NativeWidget {
     Button(gtk::Button),
     TextInput(gtk::Entry),
     TextArea(gtk::TextView),
-    VulkanCanvas(gtk::DrawingArea),
+    VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::ComboBoxText),
     ProgressBar(gtk::ProgressBar),
@@ -277,7 +339,7 @@ impl NativeWidget {
             NativeWidget::Button(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
             NativeWidget::TextArea(value) => value.upcast_ref(),
-            NativeWidget::VulkanCanvas(value) => value.upcast_ref(),
+            NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
@@ -422,7 +484,25 @@ impl Backend for GtkBackend {
                 let canvas = gtk::DrawingArea::new();
                 let (width, height) = spec.size.unwrap_or((640, 360));
                 canvas.set_size_request(width, height);
-                NativeWidget::VulkanCanvas(canvas)
+                let x11_child = Rc::new(RefCell::new(None));
+                let resize_child = Rc::clone(&x11_child);
+                canvas.connect_resize(move |area, _, _| {
+                    let Some(child_window) = *resize_child.borrow() else {
+                        return;
+                    };
+                    let Some(root) = area.root() else {
+                        return;
+                    };
+                    let Ok(root_window) = root.downcast::<gtk::Window>() else {
+                        return;
+                    };
+                    move_resize_x11_child_window(area, &root_window, child_window);
+                });
+
+                NativeWidget::VulkanCanvas(NativeVulkanCanvas {
+                    area: canvas,
+                    x11_child,
+                })
             }
             WidgetKind::Checkbox => {
                 let label = spec.text.clone().unwrap_or_else(|| "Checkbox".to_owned());
@@ -715,7 +795,7 @@ impl Backend for GtkBackend {
         };
 
         if let NativeWidget::VulkanCanvas(canvas) = widget {
-            let Some(root) = canvas.root() else {
+            let Some(root) = canvas.area.root() else {
                 return Err(GuiError::Backend(
                     "VulkanCanvas root window is not available yet".to_owned(),
                 ));
@@ -774,9 +854,57 @@ impl Backend for GtkBackend {
                     ));
                 }
 
-                return Ok(VulkanCanvasHandle::X11 {
-                    window: x11_surface.xid() as u64,
+                if let Some(existing_child) = *canvas.x11_child.borrow() {
+                    move_resize_x11_child_window(&canvas.area, &root_window, existing_child);
+                    return Ok(VulkanCanvasHandle::X11 {
+                        window: existing_child.window,
+                        display: existing_child.display,
+                    });
+                }
+
+                let allocation = canvas.area.allocation();
+                let width = allocation.width().max(1) as c_uint;
+                let height = allocation.height().max(1) as c_uint;
+                let (x, y) = canvas
+                    .area
+                    .translate_coordinates(&root_window, 0.0, 0.0)
+                    .unwrap_or((0.0, 0.0));
+
+                let child_window = unsafe {
+                    XCreateSimpleWindow(
+                        xdisplay as *mut c_void,
+                        x11_surface.xid() as c_ulong,
+                        x.round() as c_int,
+                        y.round() as c_int,
+                        width,
+                        height,
+                        0,
+                        0,
+                        0,
+                    )
+                };
+
+                if child_window == 0 {
+                    return Err(GuiError::Backend(
+                        "Failed to create X11 child window for Vulkan canvas".to_owned(),
+                    ));
+                }
+
+                unsafe {
+                    XMapWindow(xdisplay as *mut c_void, child_window);
+                    XFlush(xdisplay as *mut c_void);
+                }
+
+                let child = X11ChildWindow {
                     display: xdisplay as usize,
+                    window: child_window as u64,
+                };
+                *canvas.x11_child.borrow_mut() = Some(child);
+                move_resize_x11_child_window(&canvas.area, &root_window, child);
+
+                return Ok(VulkanCanvasHandle::X11 {
+                    window: child.window,
+                    display: child.display,
                 });
             }
 
