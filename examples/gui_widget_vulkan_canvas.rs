@@ -98,7 +98,9 @@ mod vulkan_cube {
         index_buffer: vk::Buffer,
         index_buffer_memory: vk::DeviceMemory,
         canvas_handle: VulkanCanvasHandle,
-        started_at: Instant,
+        spin_phase_seconds: f32,
+        last_frame_at: Instant,
+        spinning: bool,
     }
 
     impl VulkanCubeRenderer {
@@ -254,8 +256,15 @@ mod vulkan_cube {
                 index_buffer,
                 index_buffer_memory,
                 canvas_handle,
-                started_at: Instant::now(),
+                spin_phase_seconds: 0.0,
+                last_frame_at: Instant::now(),
+                spinning: true,
             })
+        }
+
+        pub fn set_spinning(&mut self, spinning: bool) {
+            self.spinning = spinning;
+            self.last_frame_at = Instant::now();
         }
 
         pub fn draw_frame(&mut self) -> GuiResult<()> {
@@ -281,8 +290,14 @@ mod vulkan_cube {
                     .map_err(|e| GuiError::Backend(format!("reset_fences failed: {e}")))?;
             }
 
-            let elapsed = self.started_at.elapsed().as_secs_f32();
-            let push_constants = build_push_constants(elapsed, self.swapchain_extent);
+            let now = Instant::now();
+            let delta = now.duration_since(self.last_frame_at).as_secs_f32();
+            self.last_frame_at = now;
+            if self.spinning {
+                self.spin_phase_seconds += delta;
+            }
+
+            let push_constants = build_push_constants(self.spin_phase_seconds, self.swapchain_extent);
 
             let acquired = unsafe {
                 self.swapchain_loader.acquire_next_image(
@@ -1231,20 +1246,35 @@ fn main() {
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
 
+    #[cfg(feature = "vulkan-demo")]
     let title = ui
         .create(
             WidgetKind::Label,
-            Some("Vulkan canvas host surface (render integration handled by app code)"),
+            Some("Vulkan canvas with controls (toggle spin with checkbox)"),
         )
         .expect("label should be created");
+
+    #[cfg(feature = "vulkan-demo")]
+    let spin_checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Spin cube"))
+        .expect("checkbox should be created");
+    #[cfg(feature = "vulkan-demo")]
+    ui.set_checked(spin_checkbox, true)
+        .expect("checkbox state should be set");
+
     let canvas = ui
         .create(WidgetKind::VulkanCanvas, None)
         .expect("vulkan canvas should be created");
-    ui.set_size(canvas, 900, 520)
+    ui.set_size(canvas, 900, 500)
         .expect("canvas size should be set");
 
     ui.attach(window, container).expect("attach container");
+
+    #[cfg(feature = "vulkan-demo")]
     ui.attach(container, title).expect("attach label");
+    #[cfg(feature = "vulkan-demo")]
+    ui.attach(container, spin_checkbox).expect("attach checkbox");
+
     ui.attach(container, canvas).expect("attach canvas");
 
     ui.show(window).expect("show window");
@@ -1286,8 +1316,18 @@ fn main() {
         let mut renderer_failed = false;
         while !closed {
             ui.dispatch_events(|event| {
-                if matches!(event, native_gui_rs::UiEvent::WindowClosed { .. }) {
-                    closed = true;
+                match event {
+                    native_gui_rs::UiEvent::WindowClosed { widget_id } => {
+                        if widget_id == window {
+                            closed = true;
+                        }
+                    }
+                    native_gui_rs::UiEvent::Toggled { widget_id, checked }
+                        if widget_id == spin_checkbox =>
+                    {
+                        renderer.set_spinning(checked);
+                    }
+                    _ => {}
                 }
             })
             .expect("dispatch events should succeed");
