@@ -21,8 +21,8 @@ The same app structure works with GTK (Linux) and Win32 (Windows).
 Use the existing shared native example as a baseline:
 
 ```bash
-cargo run --features gtk-backend --example gui_widget_background_colors
-cargo run --features windows-backend --example gui_widget_background_colors
+cargo run --features gtk-backend --example gui_multi_widget
+cargo run --features windows-backend --example gui_multi_widget
 ```
 
 ## Step 2: Create a window with two layout sections
@@ -116,7 +116,9 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 ## Complete runnable references
 
 - Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
+- Multi-widget baseline demo: `examples/gui_multi_widget.rs`
 - Vulkan canvas host demo: `examples/gui_widget_vulkan_canvas.rs`
+- Spin-control demo (checkbox + speed): `examples/gui_spin_control.rs`
 - DataList widget demo: `examples/gui_widget_data_list.rs`
 - DataGrid widget demo: `examples/gui_widget_data_grid.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`

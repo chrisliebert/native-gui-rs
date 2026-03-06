@@ -99,6 +99,7 @@ mod vulkan_cube {
         index_buffer_memory: vk::DeviceMemory,
         canvas_handle: VulkanCanvasHandle,
         spin_phase_seconds: f32,
+        spin_speed: f32,
         last_frame_at: Instant,
         spinning: bool,
     }
@@ -257,6 +258,7 @@ mod vulkan_cube {
                 index_buffer_memory,
                 canvas_handle,
                 spin_phase_seconds: 0.0,
+                spin_speed: 1.0,
                 last_frame_at: Instant::now(),
                 spinning: true,
             })
@@ -265,6 +267,10 @@ mod vulkan_cube {
         pub fn set_spinning(&mut self, spinning: bool) {
             self.spinning = spinning;
             self.last_frame_at = Instant::now();
+        }
+
+        pub fn set_spin_speed(&mut self, spin_speed: f32) {
+            self.spin_speed = spin_speed.max(0.0);
         }
 
         pub fn draw_frame(&mut self) -> GuiResult<()> {
@@ -294,7 +300,7 @@ mod vulkan_cube {
             let delta = now.duration_since(self.last_frame_at).as_secs_f32();
             self.last_frame_at = now;
             if self.spinning {
-                self.spin_phase_seconds += delta;
+                self.spin_phase_seconds += delta * self.spin_speed;
             }
 
             let push_constants = build_push_constants(self.spin_phase_seconds, self.swapchain_extent);
@@ -1225,6 +1231,21 @@ mod vulkan_cube {
     }
 }
 
+#[cfg(all(
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+    ),
+    feature = "vulkan-demo",
+))]
+fn parse_spin_speed(selection: &str) -> Option<f32> {
+    let normalized = selection.trim().trim_end_matches('x').trim();
+    normalized
+        .parse::<f32>()
+        .ok()
+        .filter(|speed| speed.is_finite() && *speed >= 0.0)
+}
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -1262,6 +1283,11 @@ fn main() {
     ui.set_checked(spin_checkbox, true)
         .expect("checkbox state should be set");
 
+    #[cfg(feature = "vulkan-demo")]
+    let spin_speed = ui
+        .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
+        .expect("spin speed combo should be created");
+
     let canvas = ui
         .create(WidgetKind::VulkanCanvas, None)
         .expect("vulkan canvas should be created");
@@ -1274,6 +1300,8 @@ fn main() {
     ui.attach(container, title).expect("attach label");
     #[cfg(feature = "vulkan-demo")]
     ui.attach(container, spin_checkbox).expect("attach checkbox");
+    #[cfg(feature = "vulkan-demo")]
+    ui.attach(container, spin_speed).expect("attach spin speed combo");
 
     ui.attach(container, canvas).expect("attach canvas");
 
@@ -1326,6 +1354,13 @@ fn main() {
                         if widget_id == spin_checkbox =>
                     {
                         renderer.set_spinning(checked);
+                    }
+                    native_gui_rs::UiEvent::SelectionChanged { widget_id, selected }
+                        if widget_id == spin_speed =>
+                    {
+                        if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {
+                            renderer.set_spin_speed(value);
+                        }
                     }
                     _ => {}
                 }
