@@ -9,6 +9,20 @@ examples=(
   gui_widget_container_scroll
   gui_widget_label
   gui_widget_button
+  gui_widget_radio_button
+  gui_widget_slider
+  gui_widget_spin_box
+  gui_widget_separator
+  gui_widget_group_box
+  gui_widget_tabs
+  gui_widget_image
+  gui_widget_date_picker
+  gui_widget_link_label
+  gui_widget_list_view
+  gui_widget_tree_view
+  gui_widget_split_pane
+  gui_widget_file_chooser_dialog
+  gui_widget_alert_dialog
   gui_widget_text_input
   gui_widget_text_area
   gui_widget_vulkan_canvas

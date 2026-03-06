@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{Color, ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{AlertLevel, Color, ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,14 @@ pub trait Backend {
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
     /// Sets checked state for check-capable widgets.
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
+    /// Sets numeric value for value-capable widgets.
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()>;
+    /// Sets numeric range for widgets supporting min/max semantics.
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()>;
+    /// Sets numeric step for widgets supporting step semantics.
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()>;
+    /// Sets selected index for widgets exposing item/page selection.
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()>;
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets items for a data list widget.
@@ -59,6 +67,14 @@ pub trait Backend {
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
     /// Sets background color for a widget.
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()>;
+    /// Sets alert severity for an alert dialog widget.
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()>;
+    /// Sets image source for image-capable widgets.
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()>;
+    /// Sets date value (`YYYY-MM-DD`) for date-capable widgets.
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()>;
+    /// Sets URL for link-capable widgets.
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()>;
     /// Sets stacking direction for container widgets.
     fn set_container_direction(
         &mut self,
@@ -208,10 +224,72 @@ impl<B: Backend> Ui<B> {
 
     /// Updates checked state for a widget that supports it.
     pub fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        };
+
+        spec.checked = Some(checked);
         self.backend.set_checked(widget_id, checked)
+    }
+
+    /// Sets numeric value for widgets that support it.
+    pub fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+            return Err(GuiError::UnsupportedWidget("set_value"));
+        }
+
+        spec.value = Some(value);
+        self.backend.set_value(widget_id, value)
+    }
+
+    /// Sets numeric range for widgets that support it.
+    pub fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        if min > max {
+            return Err(GuiError::Backend("Widget range min must be <= max".to_owned()));
+        }
+
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_range"));
+        }
+
+        spec.range = Some((min, max));
+        self.backend.set_range(widget_id, min, max)
+    }
+
+    /// Sets step value for widgets that support it.
+    pub fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        if step <= 0 {
+            return Err(GuiError::Backend("Widget step must be positive".to_owned()));
+        }
+
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_step"));
+        }
+
+        spec.step = Some(step);
+        self.backend.set_step(widget_id, step)
+    }
+
+    /// Sets selected index for widgets that support item/page selection.
+    pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList) {
+            return Err(GuiError::UnsupportedWidget("set_selected_index"));
+        }
+
+        spec.selected_index = Some(index);
+        self.backend.set_selected_index(widget_id, index)
     }
 
     /// Sets preferred dimensions for a widget.
@@ -245,7 +323,7 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::DataList {
+        if !matches!(spec.kind, WidgetKind::DataList | WidgetKind::ListView) {
             return Err(GuiError::UnsupportedWidget("set_data_list_items"));
         }
 
@@ -273,7 +351,7 @@ impl<B: Backend> Ui<B> {
         };
 
         let content = match spec.kind {
-            WidgetKind::DataList => spec.data_list_items.join("\n"),
+            WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
             _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
         };
@@ -290,7 +368,7 @@ impl<B: Backend> Ui<B> {
         };
 
         match spec.kind {
-            WidgetKind::DataList => {
+            WidgetKind::DataList | WidgetKind::ListView => {
                 let items = parse_data_list_items(&clipboard);
                 self.set_data_list_items(widget_id, &items)
             }
@@ -322,6 +400,58 @@ impl<B: Backend> Ui<B> {
         self.backend.set_background_color(widget_id, color)
     }
 
+    /// Sets alert severity for an alert dialog widget.
+    pub fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::AlertDialog {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        spec.alert_level = Some(level);
+        self.backend.set_alert_level(widget_id, level)
+    }
+
+    /// Sets image source for an image widget.
+    pub fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_source"));
+        }
+
+        spec.image_source = Some(source.to_owned());
+        self.backend.set_image_source(widget_id, source)
+    }
+
+    /// Sets date value (`YYYY-MM-DD`) for a date picker widget.
+    pub fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DatePicker {
+            return Err(GuiError::UnsupportedWidget("set_date_value"));
+        }
+
+        spec.date_value = Some(iso_date.to_owned());
+        self.backend.set_date_value(widget_id, iso_date)
+    }
+
+    /// Sets URL for a link label widget.
+    pub fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::LinkLabel {
+            return Err(GuiError::UnsupportedWidget("set_link_url"));
+        }
+
+        spec.link_url = Some(url.to_owned());
+        self.backend.set_link_url(widget_id, url)
+    }
+
     /// Sets stacking direction for a container widget.
     pub fn set_container_direction(
         &mut self,
@@ -331,7 +461,7 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Container {
+        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -349,7 +479,7 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Container {
+        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 
@@ -885,6 +1015,47 @@ mod tests {
     }
 
     #[test]
+    fn set_alert_level_rejects_non_alert_dialog() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_alert_level(label, AlertLevel::Warning)
+            .expect_err("non-alert widget should be rejected");
+
+        assert_eq!(err, GuiError::UnsupportedWidget("set_alert_level"));
+    }
+
+    #[test]
+    fn set_alert_level_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let alert = ui
+            .create(WidgetKind::AlertDialog, Some("Something happened"))
+            .expect("alert should be created");
+
+        ui.set_alert_level(alert, AlertLevel::Error)
+            .expect("set alert level should succeed");
+
+        assert_eq!(
+            ui.widget(alert).and_then(|spec| spec.alert_level),
+            Some(AlertLevel::Error)
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&alert)
+                .and_then(|spec| spec.alert_level),
+            Some(AlertLevel::Error)
+        );
+    }
+
+    #[test]
     fn set_data_list_items_updates_widget_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -950,5 +1121,71 @@ mod tests {
             .copy_to_clipboard(label)
             .expect_err("non-data widget should be rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("copy_to_clipboard"));
+    }
+
+    #[test]
+    fn create_all_tier_widget_kinds_on_mock_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let kinds = [
+            WidgetKind::RadioButton,
+            WidgetKind::Slider,
+            WidgetKind::SpinBox,
+            WidgetKind::Separator,
+            WidgetKind::GroupBox,
+            WidgetKind::Tabs,
+            WidgetKind::Image,
+            WidgetKind::DatePicker,
+            WidgetKind::LinkLabel,
+            WidgetKind::ListView,
+            WidgetKind::TreeView,
+            WidgetKind::SplitPane,
+        ];
+
+        for kind in kinds {
+            let id = ui.create(kind, Some("demo"))
+                .expect("new widget kind should be creatable");
+            assert_eq!(ui.widget(id).map(|spec| spec.kind), Some(kind));
+        }
+    }
+
+    #[test]
+    fn numeric_and_metadata_setters_update_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let slider = ui.create(WidgetKind::Slider, Some("slider"))
+            .expect("slider should be created");
+        ui.set_range(slider, 0, 200).expect("range set");
+        ui.set_step(slider, 5).expect("step set");
+        ui.set_value(slider, 55).expect("value set");
+
+        let tabs = ui.create(WidgetKind::Tabs, Some("tabs"))
+            .expect("tabs should be created");
+        ui.set_selected_index(tabs, 0).expect("selected index set");
+
+        let image = ui.create(WidgetKind::Image, None)
+            .expect("image should be created");
+        ui.set_image_source(image, "./assets/icon.png")
+            .expect("image source set");
+
+        let date = ui.create(WidgetKind::DatePicker, None)
+            .expect("date picker should be created");
+        ui.set_date_value(date, "2026-03-06")
+            .expect("date value set");
+
+        let link = ui.create(WidgetKind::LinkLabel, Some("Open docs"))
+            .expect("link label should be created");
+        ui.set_link_url(link, "https://example.com")
+            .expect("link url set");
+
+        assert_eq!(ui.widget(slider).and_then(|spec| spec.range), Some((0, 200)));
+        assert_eq!(ui.widget(slider).and_then(|spec| spec.step), Some(5));
+        assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(55));
+        assert_eq!(ui.widget(tabs).and_then(|spec| spec.selected_index), Some(0));
+        assert_eq!(ui.widget(image).and_then(|spec| spec.image_source.as_deref()), Some("./assets/icon.png"));
+        assert_eq!(ui.widget(date).and_then(|spec| spec.date_value.as_deref()), Some("2026-03-06"));
+        assert_eq!(ui.widget(link).and_then(|spec| spec.link_url.as_deref()), Some("https://example.com"));
     }
 }

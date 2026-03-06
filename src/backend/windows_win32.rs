@@ -2,14 +2,18 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::mem::size_of;
 use std::ptr::null_mut;
 
-use windows::core::{w, PCWSTR};
+use windows::core::{w, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{COLORREF, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::Dialogs::{
+    GetOpenFileNameW, OPENFILENAMEW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
@@ -22,11 +26,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
-    GetClientRect,
+    GetClientRect, MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
 };
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
+    AlertLevel,
     Backend,
     Color,
     ContainerDirection,
@@ -127,6 +132,14 @@ pub struct Win32Backend {
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
+    alert_levels: HashMap<WidgetId, AlertLevel>,
+    widget_values: HashMap<WidgetId, i32>,
+    widget_ranges: HashMap<WidgetId, (i32, i32)>,
+    widget_steps: HashMap<WidgetId, i32>,
+    widget_selected_indices: HashMap<WidgetId, usize>,
+    image_sources: HashMap<WidgetId, String>,
+    date_values: HashMap<WidgetId, String>,
+    link_urls: HashMap<WidgetId, String>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
@@ -170,6 +183,14 @@ impl Win32Backend {
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
                 widget_background_colors: HashMap::new(),
+                alert_levels: HashMap::new(),
+                widget_values: HashMap::new(),
+                widget_ranges: HashMap::new(),
+                widget_steps: HashMap::new(),
+                widget_selected_indices: HashMap::new(),
+                image_sources: HashMap::new(),
+                date_values: HashMap::new(),
+                link_urls: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
@@ -185,6 +206,20 @@ impl Win32Backend {
         match kind {
             WidgetKind::Window => (640, 480),
             WidgetKind::Button => (96, 40),
+            WidgetKind::RadioButton => (180, 28),
+            WidgetKind::Slider => (240, 32),
+            WidgetKind::SpinBox => (120, 32),
+            WidgetKind::Separator => (240, 8),
+            WidgetKind::GroupBox => (280, 180),
+            WidgetKind::Tabs => (320, 220),
+            WidgetKind::Image => (200, 140),
+            WidgetKind::DatePicker => (160, 32),
+            WidgetKind::LinkLabel => (220, 28),
+            WidgetKind::ListView => (360, 220),
+            WidgetKind::TreeView => (360, 220),
+            WidgetKind::SplitPane => (360, 240),
+            WidgetKind::FileChooserDialog => (220, 36),
+            WidgetKind::AlertDialog => (180, 40),
             WidgetKind::Label => (120, 28),
             WidgetKind::TextInput => (240, 32),
             WidgetKind::TextArea => (320, 160),
@@ -215,7 +250,7 @@ impl Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if widget.kind != WidgetKind::Container {
+        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Ok(Self::default_widget_size(widget.kind));
         }
 
@@ -266,7 +301,7 @@ impl Win32Backend {
         let Some(parent_widget) = self.widgets.get(&parent_id).copied() else {
             return Ok(());
         };
-        if !matches!(parent_widget.kind, WidgetKind::Window | WidgetKind::Container) {
+        if !matches!(parent_widget.kind, WidgetKind::Window | WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Ok(());
         }
 
@@ -280,7 +315,7 @@ impl Win32Backend {
         }
 
         let (parent_width, parent_height) = self.client_size(parent_widget.hwnd)?;
-        let flow_direction = if parent_widget.kind == WidgetKind::Container {
+        let flow_direction = if matches!(parent_widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             self.container_directions
                 .get(&parent_id)
                 .copied()
@@ -429,6 +464,24 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::GroupBox => (
+                    w!("BUTTON"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::SplitPane => (
+                    PCWSTR(self.class_name.as_ptr()),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
                 WidgetKind::Label => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE,
@@ -440,6 +493,126 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Button => {
                     let (button_width, button_height) = spec.size.unwrap_or((96, 40));
+                    (
+                        w!("BUTTON"),
+                        WS_CHILD | WS_VISIBLE,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        button_width,
+                        button_height,
+                    )
+                }
+                WidgetKind::RadioButton => (
+                    w!("BUTTON"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::Slider => (
+                    w!("EDIT"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::SpinBox => (
+                    w!("EDIT"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::Separator => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::Tabs => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::Image => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::DatePicker => (
+                    w!("EDIT"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::LinkLabel => (
+                    w!("BUTTON"),
+                    WS_CHILD | WS_VISIBLE,
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::ListView => (
+                    w!("LISTBOX"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::TreeView => (
+                    w!("EDIT"),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(ES_MULTILINE as u32)
+                        | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
+                        | WINDOW_STYLE(ES_READONLY as u32),
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                WidgetKind::FileChooserDialog => {
+                    let (button_width, button_height) = spec.size.unwrap_or((220, 36));
+                    (
+                        w!("BUTTON"),
+                        WS_CHILD | WS_VISIBLE,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        button_width,
+                        button_height,
+                    )
+                }
+                WidgetKind::AlertDialog => {
+                    let (button_width, button_height) = spec.size.unwrap_or((180, 40));
                     (
                         w!("BUTTON"),
                         WS_CHILD | WS_VISIBLE,
@@ -574,6 +747,13 @@ impl Backend for Win32Backend {
                 );
             }
 
+            if matches!(spec.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
+                self.container_directions.insert(
+                    spec.id,
+                    spec.container_direction.unwrap_or(ContainerDirection::Vertical),
+                );
+            }
+
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
             }
@@ -586,13 +766,51 @@ impl Backend for Win32Backend {
                 set_data_list_items(hwnd, &spec.data_list_items);
             }
 
+            if spec.kind == WidgetKind::ListView {
+                set_data_list_items(hwnd, &spec.data_list_items);
+            }
+
             if spec.kind == WidgetKind::DataGrid {
                 set_data_grid_rows(hwnd, &spec.data_grid_rows)
                     .map_err(|e| GuiError::Backend(e.to_string()))?;
             }
 
+            if spec.kind == WidgetKind::TreeView {
+                let text = spec.text.clone().unwrap_or_default();
+                let text_w = to_wide(&text);
+                SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
+                    .map_err(|e| GuiError::Backend(e.to_string()))?;
+            }
+
             if let Some(color) = spec.background_color {
                 self.widget_background_colors.insert(spec.id, color);
+            }
+
+            if spec.kind == WidgetKind::AlertDialog {
+                self.alert_levels
+                    .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
+            }
+
+            if let Some(value) = spec.value {
+                self.widget_values.insert(spec.id, value);
+            }
+            if let Some(range) = spec.range {
+                self.widget_ranges.insert(spec.id, range);
+            }
+            if let Some(step) = spec.step {
+                self.widget_steps.insert(spec.id, step);
+            }
+            if let Some(selected_index) = spec.selected_index {
+                self.widget_selected_indices.insert(spec.id, selected_index);
+            }
+            if let Some(source) = &spec.image_source {
+                self.image_sources.insert(spec.id, source.clone());
+            }
+            if let Some(date_value) = &spec.date_value {
+                self.date_values.insert(spec.id, date_value.clone());
+            }
+            if let Some(link_url) = &spec.link_url {
+                self.link_urls.insert(spec.id, link_url.clone());
             }
         }
 
@@ -676,7 +894,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Checkbox {
+        if !matches!(widget.kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
             return Err(GuiError::UnsupportedWidget("set_checked"));
         }
 
@@ -684,6 +902,67 @@ impl Backend for Win32Backend {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
             SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state), LPARAM(0));
         }
+        Ok(())
+    }
+
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+            return Err(GuiError::UnsupportedWidget("set_value"));
+        }
+
+        self.widget_values.insert(widget_id, value);
+        if widget.kind == WidgetKind::ProgressBar {
+            unsafe {
+                const PBM_SETPOS: u32 = 0x0402;
+                SendMessageW(widget.hwnd, PBM_SETPOS, WPARAM(value.max(0) as usize), LPARAM(0));
+            }
+        } else {
+            let value_w = to_wide(&value.to_string());
+            unsafe {
+                SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
+                    .map_err(|e| GuiError::Backend(e.to_string()))?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_range"));
+        }
+
+        self.widget_ranges.insert(widget_id, (min, max));
+        Ok(())
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_step"));
+        }
+
+        self.widget_steps.insert(widget_id, step);
+        Ok(())
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView) {
+            return Err(GuiError::UnsupportedWidget("set_selected_index"));
+        }
+
+        self.widget_selected_indices.insert(widget_id, index);
         Ok(())
     }
 
@@ -718,7 +997,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::DataList {
+        if !matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
             return Err(GuiError::UnsupportedWidget("set_data_list_items"));
         }
 
@@ -778,6 +1057,64 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::AlertDialog {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        self.alert_levels.insert(widget_id, level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_source"));
+        }
+
+        self.image_sources.insert(widget_id, source.to_owned());
+        let text_w = to_wide(source);
+        unsafe {
+            SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::DatePicker {
+            return Err(GuiError::UnsupportedWidget("set_date_value"));
+        }
+
+        self.date_values.insert(widget_id, iso_date.to_owned());
+        let text_w = to_wide(iso_date);
+        unsafe {
+            SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::LinkLabel {
+            return Err(GuiError::UnsupportedWidget("set_link_url"));
+        }
+
+        self.link_urls.insert(widget_id, url.to_owned());
+        Ok(())
+    }
+
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,
@@ -786,7 +1123,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Container {
+        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -805,7 +1142,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Container {
+        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 
@@ -1158,7 +1495,30 @@ impl Win32Backend {
             WidgetKind::Button if notification_code == BN_CLICKED => {
                 Some(UiEvent::Clicked { widget_id })
             }
+            WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
+                let selected = choose_file_with_dialog(source_hwnd);
+                Some(UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                })
+            }
+            WidgetKind::AlertDialog if notification_code == BN_CLICKED => {
+                let level = self
+                    .alert_levels
+                    .get(&widget_id)
+                    .copied()
+                    .unwrap_or(AlertLevel::Info);
+                show_alert_dialog(source_hwnd, &window_text(source_hwnd), level);
+                None
+            }
             WidgetKind::Checkbox if notification_code == BN_CLICKED => {
+                let state = SendMessageW(source_hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0));
+                Some(UiEvent::Toggled {
+                    widget_id,
+                    checked: state.0 == BST_CHECKED as isize,
+                })
+            }
+            WidgetKind::RadioButton if notification_code == BN_CLICKED => {
                 let state = SendMessageW(source_hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0));
                 Some(UiEvent::Toggled {
                     widget_id,
@@ -1171,11 +1531,25 @@ impl Win32Backend {
                     text: window_text(source_hwnd),
                 })
             }
+            WidgetKind::DatePicker if notification_code == EN_CHANGE => {
+                Some(UiEvent::DateChanged {
+                    widget_id,
+                    iso_date: window_text(source_hwnd),
+                })
+            }
             WidgetKind::TextArea if notification_code == EN_CHANGE => {
                 Some(UiEvent::TextChanged {
                     widget_id,
                     text: window_text(source_hwnd),
                 })
+            }
+            WidgetKind::Slider if notification_code == EN_CHANGE => {
+                let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
+                Some(UiEvent::ValueChanged { widget_id, value })
+            }
+            WidgetKind::SpinBox if notification_code == EN_CHANGE => {
+                let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
+                Some(UiEvent::ValueChanged { widget_id, value })
             }
             WidgetKind::VulkanCanvas => None,
             WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
@@ -1183,6 +1557,14 @@ impl Win32Backend {
                     widget_id,
                     selected: Some(window_text(source_hwnd)),
                 })
+            }
+            WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
+                let url = self
+                    .link_urls
+                    .get(&widget_id)
+                    .cloned()
+                    .unwrap_or_else(|| window_text(source_hwnd));
+                Some(UiEvent::LinkActivated { widget_id, url })
             }
             _ => None,
         }
@@ -1259,4 +1641,70 @@ unsafe fn window_text(hwnd: HWND) -> String {
     let mut buffer = vec![0u16; (len as usize) + 1];
     let copied = GetWindowTextW(hwnd, &mut buffer);
     String::from_utf16_lossy(&buffer[..copied as usize])
+}
+
+unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
+    loop {
+        let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
+        if parent.0 == null_mut() {
+            return hwnd;
+        }
+        hwnd = parent;
+    }
+}
+
+unsafe fn choose_file_with_dialog(owner_hint: HWND) -> Option<String> {
+    let owner = top_level_window(owner_hint);
+    let mut file_buffer = vec![0u16; 4096];
+    let filter: Vec<u16> = "All Files\0*.*\0\0".encode_utf16().collect();
+
+    let mut open = OPENFILENAMEW::default();
+    open.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+    open.hwndOwner = owner;
+    open.lpstrFile = PWSTR(file_buffer.as_mut_ptr());
+    open.nMaxFile = file_buffer.len() as u32;
+    open.lpstrFilter = PCWSTR(filter.as_ptr());
+    open.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+
+    if !GetOpenFileNameW(&mut open).as_bool() {
+        return None;
+    }
+
+    let len = file_buffer
+        .iter()
+        .position(|value| *value == 0)
+        .unwrap_or(0);
+    if len == 0 {
+        return None;
+    }
+
+    Some(String::from_utf16_lossy(&file_buffer[..len]))
+}
+
+unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) {
+    let owner = top_level_window(owner_hint);
+    let text = if message.trim().is_empty() {
+        "Alert".to_owned()
+    } else {
+        message.to_owned()
+    };
+    let title = match level {
+        AlertLevel::Info => "Information",
+        AlertLevel::Warning => "Warning",
+        AlertLevel::Error => "Error",
+    };
+    let icon = match level {
+        AlertLevel::Info => MB_ICONINFORMATION,
+        AlertLevel::Warning => MB_ICONWARNING,
+        AlertLevel::Error => MB_ICONERROR,
+    };
+
+    let text_w = to_wide(&text);
+    let title_w = to_wide(title);
+    let _ = MessageBoxW(
+        owner,
+        PCWSTR(text_w.as_ptr()),
+        PCWSTR(title_w.as_ptr()),
+        MB_OK | icon,
+    );
 }

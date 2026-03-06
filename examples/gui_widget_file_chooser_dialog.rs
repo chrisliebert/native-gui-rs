@@ -1,0 +1,75 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use std::time::Duration;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{Ui, UiEvent, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsFileChooserDialog")
+        .expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("FileChooserDialog widget example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let file_chooser = ui
+        .create(WidgetKind::FileChooserDialog, Some("Choose a file…"))
+        .expect("file chooser should be created");
+
+    ui.attach(window, container)
+        .expect("attach container");
+    ui.attach(container, file_chooser)
+        .expect("attach file chooser");
+    ui.show(window).expect("show window");
+
+    println!("Click the button to open the system file chooser dialog.");
+
+    let mut closed = false;
+    while !closed {
+        ui.dispatch_events(|event| match event {
+            UiEvent::SelectionChanged { widget_id, selected } if widget_id == file_chooser => {
+                match selected {
+                    Some(path) => println!("Selected file: {path}"),
+                    None => println!("File chooser canceled"),
+                }
+            }
+            UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                closed = true;
+            }
+            _ => {}
+        })
+        .expect("dispatch should succeed");
+
+        if !closed {
+            std::thread::sleep(Duration::from_millis(16));
+        }
+    }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

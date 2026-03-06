@@ -9,6 +9,20 @@ pub enum WidgetKind {
     Container,
     Label,
     Button,
+    RadioButton,
+    Slider,
+    SpinBox,
+    Separator,
+    GroupBox,
+    Tabs,
+    Image,
+    DatePicker,
+    LinkLabel,
+    ListView,
+    TreeView,
+    SplitPane,
+    FileChooserDialog,
+    AlertDialog,
     TextInput,
     TextArea,
     VulkanCanvas,
@@ -26,6 +40,14 @@ pub enum ContainerDirection {
     Vertical,
     /// Stack children left-to-right.
     Horizontal,
+}
+
+/// Alert severity for `WidgetKind::AlertDialog`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AlertLevel {
+    Info,
+    Warning,
+    Error,
 }
 
 /// RGB background color used for widget styling.
@@ -70,6 +92,30 @@ pub struct WidgetSpec {
     pub data_grid_rows: Vec<Vec<String>>,
     /// Optional background color.
     pub background_color: Option<Color>,
+    /// Alert severity metadata (only meaningful for `WidgetKind::AlertDialog`).
+    pub alert_level: Option<AlertLevel>,
+    /// Optional checked state metadata.
+    pub checked: Option<bool>,
+    /// Optional numeric range metadata as `(min, max)`.
+    pub range: Option<(i32, i32)>,
+    /// Optional numeric step metadata.
+    pub step: Option<i32>,
+    /// Optional numeric value metadata.
+    pub value: Option<i32>,
+    /// Optional grouping metadata (radio-like widgets).
+    pub group_name: Option<String>,
+    /// Optional tab labels metadata (`WidgetKind::Tabs`).
+    pub tab_items: Vec<String>,
+    /// Optional selected item index metadata.
+    pub selected_index: Option<usize>,
+    /// Optional image source metadata.
+    pub image_source: Option<String>,
+    /// Optional date metadata (`YYYY-MM-DD`).
+    pub date_value: Option<String>,
+    /// Optional link URL metadata.
+    pub link_url: Option<String>,
+    /// Optional split ratio metadata (`0..=100`).
+    pub split_ratio: Option<u8>,
 }
 
 impl WidgetSpec {
@@ -94,6 +140,22 @@ impl WidgetSpec {
             data_list_items: Vec::new(),
             data_grid_rows: Vec::new(),
             background_color: None,
+            alert_level: if kind == WidgetKind::AlertDialog {
+                Some(AlertLevel::Info)
+            } else {
+                None
+            },
+            checked: None,
+            range: None,
+            step: None,
+            value: None,
+            group_name: None,
+            tab_items: Vec::new(),
+            selected_index: None,
+            image_source: None,
+            date_value: None,
+            link_url: None,
+            split_ratio: None,
         }
     }
 
@@ -154,6 +216,78 @@ impl WidgetSpec {
         self.background_color = Some(color);
         self
     }
+
+    /// Sets alert severity metadata for `WidgetKind::AlertDialog`.
+    pub fn with_alert_level(mut self, level: AlertLevel) -> Self {
+        self.alert_level = Some(level);
+        self
+    }
+
+    /// Sets optional checked state metadata.
+    pub fn with_checked(mut self, checked: bool) -> Self {
+        self.checked = Some(checked);
+        self
+    }
+
+    /// Sets numeric range metadata.
+    pub fn with_range(mut self, min: i32, max: i32) -> Self {
+        self.range = Some((min, max));
+        self
+    }
+
+    /// Sets numeric step metadata.
+    pub fn with_step(mut self, step: i32) -> Self {
+        self.step = Some(step);
+        self
+    }
+
+    /// Sets numeric value metadata.
+    pub fn with_value(mut self, value: i32) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    /// Sets grouping metadata.
+    pub fn with_group_name(mut self, name: impl Into<String>) -> Self {
+        self.group_name = Some(name.into());
+        self
+    }
+
+    /// Sets tab labels metadata.
+    pub fn with_tab_items(mut self, items: impl IntoIterator<Item = String>) -> Self {
+        self.tab_items = items.into_iter().collect();
+        self
+    }
+
+    /// Sets selected index metadata.
+    pub fn with_selected_index(mut self, selected_index: usize) -> Self {
+        self.selected_index = Some(selected_index);
+        self
+    }
+
+    /// Sets image source metadata.
+    pub fn with_image_source(mut self, source: impl Into<String>) -> Self {
+        self.image_source = Some(source.into());
+        self
+    }
+
+    /// Sets date metadata (`YYYY-MM-DD`).
+    pub fn with_date_value(mut self, date: impl Into<String>) -> Self {
+        self.date_value = Some(date.into());
+        self
+    }
+
+    /// Sets link URL metadata.
+    pub fn with_link_url(mut self, url: impl Into<String>) -> Self {
+        self.link_url = Some(url.into());
+        self
+    }
+
+    /// Sets split ratio metadata (`0..=100`).
+    pub fn with_split_ratio(mut self, ratio: u8) -> Self {
+        self.split_ratio = Some(ratio.min(100));
+        self
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -165,6 +299,20 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Container,
         WidgetKind::Label,
         WidgetKind::Button,
+        WidgetKind::RadioButton,
+        WidgetKind::Slider,
+        WidgetKind::SpinBox,
+        WidgetKind::Separator,
+        WidgetKind::GroupBox,
+        WidgetKind::Tabs,
+        WidgetKind::Image,
+        WidgetKind::DatePicker,
+        WidgetKind::LinkLabel,
+        WidgetKind::ListView,
+        WidgetKind::TreeView,
+        WidgetKind::SplitPane,
+        WidgetKind::FileChooserDialog,
+        WidgetKind::AlertDialog,
         WidgetKind::TextInput,
         WidgetKind::TextArea,
         WidgetKind::VulkanCanvas,
@@ -200,6 +348,18 @@ mod tests {
         assert_eq!(spec.data_list_items, Vec::<String>::new());
         assert_eq!(spec.data_grid_rows, Vec::<Vec<String>>::new());
         assert_eq!(spec.background_color, None);
+        assert_eq!(spec.alert_level, None);
+        assert_eq!(spec.checked, None);
+        assert_eq!(spec.range, None);
+        assert_eq!(spec.step, None);
+        assert_eq!(spec.value, None);
+        assert_eq!(spec.group_name, None);
+        assert_eq!(spec.tab_items, Vec::<String>::new());
+        assert_eq!(spec.selected_index, None);
+        assert_eq!(spec.image_source, None);
+        assert_eq!(spec.date_value, None);
+        assert_eq!(spec.link_url, None);
+        assert_eq!(spec.split_ratio, None);
     }
 
     #[test]
@@ -268,12 +428,67 @@ mod tests {
         let list = abstractable_widget_types();
         assert!(list.contains(&WidgetKind::Window));
         assert!(list.contains(&WidgetKind::Button));
+        assert!(list.contains(&WidgetKind::RadioButton));
+        assert!(list.contains(&WidgetKind::Slider));
+        assert!(list.contains(&WidgetKind::SpinBox));
+        assert!(list.contains(&WidgetKind::Separator));
+        assert!(list.contains(&WidgetKind::GroupBox));
+        assert!(list.contains(&WidgetKind::Tabs));
+        assert!(list.contains(&WidgetKind::Image));
+        assert!(list.contains(&WidgetKind::DatePicker));
+        assert!(list.contains(&WidgetKind::LinkLabel));
+        assert!(list.contains(&WidgetKind::ListView));
+        assert!(list.contains(&WidgetKind::TreeView));
+        assert!(list.contains(&WidgetKind::SplitPane));
+        assert!(list.contains(&WidgetKind::FileChooserDialog));
+        assert!(list.contains(&WidgetKind::AlertDialog));
         assert!(list.contains(&WidgetKind::TextArea));
         assert!(list.contains(&WidgetKind::VulkanCanvas));
         assert!(list.contains(&WidgetKind::Checkbox));
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
-        assert_eq!(list.len(), 12);
+        assert_eq!(list.len(), 26);
+    }
+
+    #[test]
+    fn alert_dialog_defaults_to_info_level() {
+        let spec = WidgetSpec::new(WidgetId(12), WidgetKind::AlertDialog);
+        assert_eq!(spec.alert_level, Some(AlertLevel::Info));
+    }
+
+    #[test]
+    fn alert_dialog_builder_sets_level() {
+        let spec = WidgetSpec::new(WidgetId(13), WidgetKind::AlertDialog)
+            .with_alert_level(AlertLevel::Error);
+        assert_eq!(spec.alert_level, Some(AlertLevel::Error));
+    }
+
+    #[test]
+    fn extended_builder_metadata_sets_fields() {
+        let spec = WidgetSpec::new(WidgetId(14), WidgetKind::Slider)
+            .with_checked(true)
+            .with_range(1, 10)
+            .with_step(2)
+            .with_value(7)
+            .with_group_name("group-a")
+            .with_tab_items(vec!["One".to_owned(), "Two".to_owned()])
+            .with_selected_index(1)
+            .with_image_source("./assets/icon.png")
+            .with_date_value("2026-03-06")
+            .with_link_url("https://example.com")
+            .with_split_ratio(80);
+
+        assert_eq!(spec.checked, Some(true));
+        assert_eq!(spec.range, Some((1, 10)));
+        assert_eq!(spec.step, Some(2));
+        assert_eq!(spec.value, Some(7));
+        assert_eq!(spec.group_name.as_deref(), Some("group-a"));
+        assert_eq!(spec.tab_items, vec!["One".to_owned(), "Two".to_owned()]);
+        assert_eq!(spec.selected_index, Some(1));
+        assert_eq!(spec.image_source.as_deref(), Some("./assets/icon.png"));
+        assert_eq!(spec.date_value.as_deref(), Some("2026-03-06"));
+        assert_eq!(spec.link_url.as_deref(), Some("https://example.com"));
+        assert_eq!(spec.split_ratio, Some(80));
     }
 }

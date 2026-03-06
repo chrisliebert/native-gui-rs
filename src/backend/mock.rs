@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
+    AlertLevel,
     Backend,
     Color,
     ContainerDirection,
@@ -76,9 +77,58 @@ impl Backend for MockBackend {
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.checked = Some(_checked);
+        Ok(())
+    }
+
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+            return Err(GuiError::UnsupportedWidget("set_value"));
         }
+
+        spec.value = Some(value);
+        Ok(())
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_range"));
+        }
+
+        spec.range = Some((min, max));
+        Ok(())
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+            return Err(GuiError::UnsupportedWidget("set_step"));
+        }
+
+        spec.step = Some(step);
+        Ok(())
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList) {
+            return Err(GuiError::UnsupportedWidget("set_selected_index"));
+        }
+
+        spec.selected_index = Some(index);
         Ok(())
     }
 
@@ -94,7 +144,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::DataList {
+        if !matches!(spec.kind, WidgetKind::DataList | WidgetKind::ListView) {
             return Err(GuiError::UnsupportedWidget("set_data_list_items"));
         }
 
@@ -130,6 +180,54 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::AlertDialog {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        spec.alert_level = Some(level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_source"));
+        }
+
+        spec.image_source = Some(source.to_owned());
+        Ok(())
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DatePicker {
+            return Err(GuiError::UnsupportedWidget("set_date_value"));
+        }
+
+        spec.date_value = Some(iso_date.to_owned());
+        Ok(())
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::LinkLabel {
+            return Err(GuiError::UnsupportedWidget("set_link_url"));
+        }
+
+        spec.link_url = Some(url.to_owned());
+        Ok(())
+    }
+
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,
@@ -138,7 +236,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Container {
+        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -155,7 +253,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Container {
+        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 

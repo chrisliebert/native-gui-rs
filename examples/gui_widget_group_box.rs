@@ -1,0 +1,47 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsGroupBoxWidget")
+        .expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("GroupBox widget example"))
+        .expect("window should be created");
+    let group_box = ui
+        .create(WidgetKind::GroupBox, Some("Settings"))
+        .expect("group box should be created");
+    let checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Enable feature"))
+        .expect("checkbox should be created");
+
+    ui.attach(window, group_box).expect("attach group box");
+    ui.set_container_direction(group_box, ContainerDirection::Vertical)
+        .expect("set group box direction");
+    ui.attach(group_box, checkbox).expect("attach checkbox");
+    ui.show(window).expect("show window");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

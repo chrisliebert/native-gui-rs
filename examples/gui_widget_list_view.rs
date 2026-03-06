@@ -1,0 +1,52 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{Ui, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsListViewWidget")
+        .expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("ListView widget example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let list_view = ui
+        .create(WidgetKind::ListView, None)
+        .expect("list view should be created");
+
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, list_view).expect("attach list view");
+    ui.set_data_list_items(
+        list_view,
+        &["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
+    )
+    .expect("set list view items");
+    ui.set_selected_index(list_view, 1)
+        .expect("set list view selection");
+    ui.show(window).expect("show window");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

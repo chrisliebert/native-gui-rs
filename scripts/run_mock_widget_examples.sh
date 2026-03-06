@@ -6,11 +6,24 @@ examples=(
   mock_widget_container
   mock_widget_label
   mock_widget_button
+  mock_widget_radio_button
+  mock_widget_slider
+  mock_widget_spin_box
+  mock_widget_separator
+  mock_widget_group_box
+  mock_widget_tabs
+  mock_widget_image
+  mock_widget_date_picker
+  mock_widget_link_label
+  mock_widget_list_view
+  mock_widget_tree_view
+  mock_widget_split_pane
   mock_widget_text_input
   mock_widget_text_area
   mock_widget_vulkan_canvas
   mock_widget_checkbox
   mock_widget_combo_box
+  mock_widget_alert_dialog
   mock_widget_progress_bar
   mock_widget_data_list
   mock_widget_data_grid

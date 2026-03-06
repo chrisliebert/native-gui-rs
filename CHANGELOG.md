@@ -9,10 +9,22 @@ The format is based on Keep a Changelog.
 ### Added
 - New `TextArea` widget kind for multiline text input across mock, GTK, and Win32 backends.
 - New `VulkanCanvas` widget kind for a native drawable host surface across mock, GTK, and Win32 backends.
+- New `FileChooserDialog` widget kind with native file selection dialogs in GTK and Win32 backends.
+- New `AlertDialog` widget kind with severity support via `AlertLevel::{Info, Warning, Error}` and native system icons on GTK/Win32.
+- New shared widget kinds across mock, GTK, and Win32 backends: `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, and `SplitPane`.
+- New API `Ui::set_alert_level` for configuring `AlertDialog` severity.
+- New shared setter APIs: `Ui::set_value`, `Ui::set_range`, `Ui::set_step`, `Ui::set_selected_index`, `Ui::set_image_source`, `Ui::set_date_value`, and `Ui::set_link_url`.
+- New event variants: `UiEvent::ValueChanged`, `UiEvent::DateChanged`, and `UiEvent::LinkActivated`.
+- New dialog examples: `gui_widget_file_chooser_dialog`, `gui_widget_alert_dialog`, and `mock_widget_alert_dialog`.
+- New native and mock per-widget examples for all Tier 1/2/3 roadmap widgets.
+- New functional test coverage for end-to-end creation and metadata updates across all tier widgets.
 
 ### Changed
 - Added dedicated text area examples (`gui_widget_text_area`, `mock_widget_text_area`) while retaining text input examples, and updated scripts/docs references to include both.
 - Added dedicated Vulkan canvas examples (`gui_widget_vulkan_canvas`, `mock_widget_vulkan_canvas`) and script coverage.
+- Updated README/tutorial/test-plan/user-stories/release-checklist coverage for dialog widgets and behavior.
+- Added `docs/widget-expansion-roadmap.md` documenting proposed cross-platform widget types, API/event design, backend mappings, and per-widget example/test expectations before implementation.
+- Expanded native/mock runner scripts and README example command lists to include all newly added tier widget examples.
 
 ## [0.1.1] - 2026-03-01
 

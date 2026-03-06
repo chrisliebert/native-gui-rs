@@ -12,14 +12,28 @@ Define UI once, then run the same widget graph on Linux and Windows.
 
 ## What you get
 
-- Shared widget model (`Window`, `Container`, `Label`, `Button`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
+- Shared widget model (`Window`, `Container`, `Label`, `Button`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
 - Container direction control (`Vertical` / `Horizontal`)
 - Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
+- Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)
 - Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
 - Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
+
+### Dialog widgets
+
+- Use `FileChooserDialog` to open the platform file picker.
+- File chooser selection is reported via `UiEvent::SelectionChanged { selected: Option<String> }`.
+- Use `AlertDialog` for native alerts and set severity with `Ui::set_alert_level(...)`.
+- Supported alert levels: `AlertLevel::Info`, `AlertLevel::Warning`, `AlertLevel::Error`.
+- GTK and Win32 backends map alert levels to system-native message types/icons.
+
+| Widget | Create | Configure | Event | Native behavior |
+|---|---|---|---|---|
+| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path) }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
+| `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
 
 ### Text input choices
 
@@ -114,14 +128,28 @@ Windows:
 cargo run --features windows-backend --example gui_widget_background_colors
 ```
 
-### 4) Follow the tutorial
+### 4) Run the GUI builder tool
+
+Linux:
+
+```bash
+cargo run --features gtk-backend --bin gui_builder_app
+```
+
+Windows:
+
+```bash
+cargo run --features windows-backend --bin gui_builder_app
+```
+
+### 5) Follow the tutorial
 
 - [Tutorial](docs/tutorial.md)
 
 ## Architecture
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
-- `Backend` trait defines native operations for widget/menu creation, updates (`set_text`, `set_checked`, `set_size`, `set_position`, data list/grid setters), layout, and event polling.
+- `Backend` trait defines native operations for widget/menu creation, updates (`set_text`, `set_checked`, `set_size`, `set_position`, `set_alert_level`, data list/grid setters), layout, and event polling.
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
@@ -140,6 +168,20 @@ cargo run --features windows-backend --example gui_widget_background_colors
 - `gui_widget_container_directions`
 - `gui_widget_label`
 - `gui_widget_button`
+- `gui_widget_radio_button`
+- `gui_widget_slider`
+- `gui_widget_spin_box`
+- `gui_widget_separator`
+- `gui_widget_group_box`
+- `gui_widget_tabs`
+- `gui_widget_image`
+- `gui_widget_date_picker`
+- `gui_widget_link_label`
+- `gui_widget_list_view`
+- `gui_widget_tree_view`
+- `gui_widget_split_pane`
+- `gui_widget_file_chooser_dialog`
+- `gui_widget_alert_dialog`
 - `gui_widget_text_input`
 - `gui_widget_text_area`
 - `gui_widget_checkbox`
@@ -166,6 +208,11 @@ cargo run --features windows-backend --example gui_widget_background_colors
 
 - `gui_calculator`
 
+### Tool binary
+
+- `gui_builder_app` — MVP WYSIWYG-style builder with live preview, generated code, and JSON save/load
+  - Run: `cargo run --features <backend-feature> --bin gui_builder_app`
+
 ### Styling demo
 
 - `gui_widget_background_colors`
@@ -177,11 +224,24 @@ cargo run --features windows-backend --example gui_widget_background_colors
 - `mock_widget_container`
 - `mock_widget_label`
 - `mock_widget_button`
+- `mock_widget_radio_button`
+- `mock_widget_slider`
+- `mock_widget_spin_box`
+- `mock_widget_separator`
+- `mock_widget_group_box`
+- `mock_widget_tabs`
+- `mock_widget_image`
+- `mock_widget_date_picker`
+- `mock_widget_link_label`
+- `mock_widget_list_view`
+- `mock_widget_tree_view`
+- `mock_widget_split_pane`
 - `mock_widget_text_input`
 - `mock_widget_text_area`
 - `mock_widget_vulkan_canvas`
 - `mock_widget_checkbox`
 - `mock_widget_combo_box`
+- `mock_widget_alert_dialog`
 - `mock_widget_progress_bar`
 - `mock_widget_data_list`
 - `mock_widget_data_grid`
@@ -195,6 +255,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mo
 | `gui_multi_widget` | Generic multi-widget baseline | GTK, Win32 |
 | `gui_spin_control` | Spin checkbox + speed selector pattern | GTK, Win32 |
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
+| `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
@@ -220,11 +281,24 @@ cargo run --example mock_widget_window
 cargo run --example mock_widget_container
 cargo run --example mock_widget_label
 cargo run --example mock_widget_button
+cargo run --example mock_widget_radio_button
+cargo run --example mock_widget_slider
+cargo run --example mock_widget_spin_box
+cargo run --example mock_widget_separator
+cargo run --example mock_widget_group_box
+cargo run --example mock_widget_tabs
+cargo run --example mock_widget_image
+cargo run --example mock_widget_date_picker
+cargo run --example mock_widget_link_label
+cargo run --example mock_widget_list_view
+cargo run --example mock_widget_tree_view
+cargo run --example mock_widget_split_pane
 cargo run --example mock_widget_text_input
 cargo run --example mock_widget_text_area
 cargo run --example mock_widget_vulkan_canvas
 cargo run --example mock_widget_checkbox
 cargo run --example mock_widget_combo_box
+cargo run --example mock_widget_alert_dialog
 cargo run --example mock_widget_progress_bar
 cargo run --example mock_widget_data_list
 cargo run --example mock_widget_data_grid
@@ -235,6 +309,26 @@ Or run them all in sequence:
 ```bash
 ./scripts/run_mock_widget_examples.sh
 ```
+
+### Automated screenshots for docs
+
+Generate screenshots for every native `gui_widget_*` example and save them under `docs/screenshots/widgets`:
+
+```bash
+./scripts/capture_gui_widget_screenshots.sh
+```
+
+Useful options:
+
+```bash
+./scripts/capture_gui_widget_screenshots.sh --output-dir docs/screenshots/widgets --delay 3
+./scripts/capture_gui_widget_screenshots.sh --feature gtk-backend
+```
+
+Notes:
+- On headless Linux CI, the script auto-uses `xvfb-run` when `DISPLAY` is not set.
+- Requires one screenshot tool: `import` (ImageMagick), `scrot`, or `gnome-screenshot`.
+- For each example it runs `cargo run`, captures a screenshot, then sends a graceful stop signal automatically.
 
 ### Native examples (shared code)
 
@@ -254,6 +348,20 @@ cargo run --features windows-backend --example gui_widget_container
 cargo run --features windows-backend --example gui_widget_container_scroll
 cargo run --features windows-backend --example gui_widget_label
 cargo run --features windows-backend --example gui_widget_button
+cargo run --features windows-backend --example gui_widget_radio_button
+cargo run --features windows-backend --example gui_widget_slider
+cargo run --features windows-backend --example gui_widget_spin_box
+cargo run --features windows-backend --example gui_widget_separator
+cargo run --features windows-backend --example gui_widget_group_box
+cargo run --features windows-backend --example gui_widget_tabs
+cargo run --features windows-backend --example gui_widget_image
+cargo run --features windows-backend --example gui_widget_date_picker
+cargo run --features windows-backend --example gui_widget_link_label
+cargo run --features windows-backend --example gui_widget_list_view
+cargo run --features windows-backend --example gui_widget_tree_view
+cargo run --features windows-backend --example gui_widget_split_pane
+cargo run --features windows-backend --example gui_widget_file_chooser_dialog
+cargo run --features windows-backend --example gui_widget_alert_dialog
 cargo run --features windows-backend --example gui_widget_text_input
 cargo run --features windows-backend --example gui_widget_text_area
 cargo run --features windows-backend --example gui_widget_vulkan_canvas
@@ -278,6 +386,20 @@ cargo run --features gtk-backend --example gui_widget_container
 cargo run --features gtk-backend --example gui_widget_container_scroll
 cargo run --features gtk-backend --example gui_widget_label
 cargo run --features gtk-backend --example gui_widget_button
+cargo run --features gtk-backend --example gui_widget_radio_button
+cargo run --features gtk-backend --example gui_widget_slider
+cargo run --features gtk-backend --example gui_widget_spin_box
+cargo run --features gtk-backend --example gui_widget_separator
+cargo run --features gtk-backend --example gui_widget_group_box
+cargo run --features gtk-backend --example gui_widget_tabs
+cargo run --features gtk-backend --example gui_widget_image
+cargo run --features gtk-backend --example gui_widget_date_picker
+cargo run --features gtk-backend --example gui_widget_link_label
+cargo run --features gtk-backend --example gui_widget_list_view
+cargo run --features gtk-backend --example gui_widget_tree_view
+cargo run --features gtk-backend --example gui_widget_split_pane
+cargo run --features gtk-backend --example gui_widget_file_chooser_dialog
+cargo run --features gtk-backend --example gui_widget_alert_dialog
 cargo run --features gtk-backend --example gui_widget_text_input
 cargo run --features gtk-backend --example gui_widget_text_area
 cargo run --features gtk-backend --example gui_widget_vulkan_canvas
@@ -365,4 +487,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [Tutorial](docs/tutorial.md)
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
+- [Widget Reference](docs/widget-reference.md)
+- [Widget Screenshot Gallery](docs/widget-screenshot-gallery.md)
+- [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
 - [Release Checklist](docs/release-checklist.md)

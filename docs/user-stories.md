@@ -82,3 +82,16 @@ As a developer building data-centric desktop tools, I want list and grid widgets
 - I can populate list and grid content via `Ui::set_data_list_items` and `Ui::set_data_grid_rows`.
 - I can copy from one data widget and paste into another via `Ui::copy_to_clipboard` and `Ui::paste_from_clipboard`.
 - Data copy/paste behavior is available through the same API across mock, GTK, and Win32 backends.
+
+---
+
+## Persona 8: Workflow-focused desktop developer
+
+### Story
+As a developer building desktop workflows, I want native file chooser and alert dialogs through the shared API so I can handle file picking and user-facing status/errors without writing platform-specific dialog code.
+
+### Acceptance criteria
+- I can create a `FileChooserDialog` widget and receive selected path/cancel through `UiEvent::SelectionChanged`.
+- I can create an `AlertDialog` widget and configure severity with `Ui::set_alert_level`.
+- Alert severity supports `AlertLevel::Info`, `AlertLevel::Warning`, and `AlertLevel::Error`.
+- GTK and Win32 backends display native alert icons/types matching the selected severity level.
