@@ -49,7 +49,7 @@ Success criteria:
 
 Command:
 ```bash
-cargo run --features gtk-backend --example linux_gtk_counter
+cargo run --features gtk-backend --example gui_multi_widget
 cargo run --features gtk-backend --example gui_widget_data_list
 cargo run --features gtk-backend --example gui_widget_data_grid
 ```

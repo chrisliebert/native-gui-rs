@@ -16,34 +16,46 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("com.example.native_gui_rs.counter")
+    let backend = platform_backend::make_backend("com.example.native_gui_rs.multi_widget")
         .expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("GTK4 Widget Gallery"))
+    let window = ui
+        .create(WidgetKind::Window, Some("Multi-widget example"))
         .expect("window should be created");
-    let container = ui.create(WidgetKind::Container, None)
+    let container = ui
+        .create(WidgetKind::Container, None)
         .expect("container should be created");
-    let label = ui.create(WidgetKind::Label, Some("All abstract widgets"))
+    let label = ui
+        .create(WidgetKind::Label, Some("All abstract widgets"))
         .expect("label should be created");
-    let button = ui.create(WidgetKind::Button, Some("Button"))
+    let button = ui
+        .create(WidgetKind::Button, Some("Button"))
         .expect("button should be created");
-    let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("Text area\nmultiline"))
         .expect("text area should be created");
-    let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))
+    let checkbox = ui
+        .create(WidgetKind::Checkbox, Some("Checkbox"))
         .expect("checkbox should be created");
-    let combo_box = ui.create(WidgetKind::ComboBox, None)
+    let combo_box = ui
+        .create(WidgetKind::ComboBox, None)
         .expect("combo box should be created");
-    let progress_bar = ui.create(WidgetKind::ProgressBar, None)
+    let progress_bar = ui
+        .create(WidgetKind::ProgressBar, None)
         .expect("progress bar should be created");
 
     ui.attach(window, container).expect("attach window->container");
     ui.attach(container, label).expect("attach container->label");
     ui.attach(container, button).expect("attach container->button");
-    ui.attach(container, text_area).expect("attach container->text area");
-    ui.attach(container, checkbox).expect("attach container->checkbox");
-    ui.attach(container, combo_box).expect("attach container->combo box");
-    ui.attach(container, progress_bar).expect("attach container->progress bar");
+    ui.attach(container, text_area)
+        .expect("attach container->text area");
+    ui.attach(container, checkbox)
+        .expect("attach container->checkbox");
+    ui.attach(container, combo_box)
+        .expect("attach container->combo box");
+    ui.attach(container, progress_bar)
+        .expect("attach container->progress bar");
 
     ui.set_checked(checkbox, true)
         .expect("checkbox should be checkable");

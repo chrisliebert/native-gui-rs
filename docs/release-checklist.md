@@ -24,6 +24,7 @@ Use this checklist before tagging a release.
 
 ## 3) Feature spot-checks
 - [ ] Background color + position APIs (`set_background_color`, `set_position`) verified in native examples.
+- [ ] Spin controls verified in native example (`gui_spin_control`, checkbox + combo speed selection).
 - [ ] Data widgets (`DataList`, `DataGrid`) verified in native and mock examples.
 - [ ] Clipboard copy/paste for data widgets verified (`copy_to_clipboard`, `paste_from_clipboard`).
 - [ ] Menu shortcuts verified (`add_menu_item_with_shortcut`) on target platform.
