@@ -61,6 +61,8 @@ if [[ -z "${FEATURE}" ]]; then
     FEATURE="gtk-backend"
   elif [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* || "${OSTYPE:-}" == win32* || "${OS:-}" == "Windows_NT" ]]; then
     FEATURE="windows-backend"
+  elif [[ "${OSTYPE:-}" == darwin* ]]; then
+    FEATURE="macos-backend"
   else
     echo "Unsupported OS for native GUI screenshot capture." >&2
     exit 1
@@ -182,3 +184,29 @@ if [[ "${failures}" -gt 0 ]]; then
 fi
 
 echo "All gui_widget screenshots captured successfully."
+
+#!/bin/bash
+
+# This script captures screenshots of GUI widgets on macOS.
+# Screenshots will be saved in the docs/screenshots/macos directory.
+
+# Ensure the output directory exists
+OUTPUT_DIR="../docs/screenshots/macos"
+mkdir -p "$OUTPUT_DIR"
+
+# Example: Run the GUI examples and capture screenshots
+examples=(
+    "gui_widget_button"
+    "gui_widget_checkbox"
+    "gui_widget_combo_box"
+    # Add more examples as needed
+)
+
+for example in "${examples[@]}"; do
+    OUTPUT_FILE="$OUTPUT_DIR/${example}.png"
+    echo "Running $example and saving screenshot to $OUTPUT_FILE"
+    # Command to run the example and capture a screenshot (replace with actual command)
+    ./run_example "$example" "$OUTPUT_FILE"
+done
+
+echo "Screenshots saved to $OUTPUT_DIR"
