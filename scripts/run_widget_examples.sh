@@ -45,6 +45,8 @@ if [[ "${OSTYPE:-}" == linux* ]]; then
   fi
 elif [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* || "${OSTYPE:-}" == win32* || "${OS:-}" == "Windows_NT" ]]; then
   feature="windows-backend"
+elif [[ "${OSTYPE:-}" == darwin* ]]; then
+  feature="cocoa-backend"
 else
   echo "Unsupported OS for native widget examples."
   echo "Use run_mock_widget_examples.sh for headless/mock runs."
