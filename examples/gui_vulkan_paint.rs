@@ -347,7 +347,7 @@ mod vulkan_cube {
                 self.spin_phase_seconds += delta * self.spin_speed;
             }
 
-            let push_constants = build_push_constants(self.spin_phase_seconds, self.swapchain_extent);
+            let push_constants = build_push_constants(0.0, self.swapchain_extent);
 
             let acquired = unsafe {
                 self.swapchain_loader.acquire_next_image(
