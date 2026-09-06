@@ -296,7 +296,7 @@ impl Win32Backend {
         unsafe {
             let mut msg = MSG::default();
             loop {
-                let result = GetMessageW(&mut msg, HWND(null_mut()), 0, 0).0;
+                let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
                 if result == -1 {
                     return Err(GuiError::Backend("GetMessageW failed".to_owned()));
                 }
@@ -323,11 +323,11 @@ unsafe extern "system" fn window_proc(
     if msg == WM_COMMAND {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
         if parent.0 != null_mut() {
-            SendMessageW(parent, msg, wparam, lparam);
+            SendMessageW(parent, msg, Some(wparam), Some(lparam));
             return LRESULT(0);
         }
 
-        let _ = PostMessageW(hwnd, WM_BRIDGED_COMMAND, wparam, lparam);
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
         return LRESULT(0);
     }
 
@@ -629,9 +629,9 @@ impl Backend for Win32Backend {
                 y,
                 width,
                 height,
-                parent,
-                HMENU(null_mut()),
-                self.hinstance,
+                Some(parent),
+                Some(HMENU(null_mut())),
+                Some(self.hinstance),
                 None,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -804,7 +804,7 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
-            SetMenu(window.hwnd, *menu).map_err(|e| GuiError::Backend(e.to_string()))?;
+            SetMenu(window.hwnd, Some(*menu)).map_err(|e| GuiError::Backend(e.to_string()))?;
             DrawMenuBar(window.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
@@ -833,7 +833,7 @@ impl Backend for Win32Backend {
 
         unsafe {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
-            SendMessageW(widget.hwnd, BM_SETCHECK, WPARAM(state), LPARAM(0));
+            SendMessageW(widget.hwnd, BM_SETCHECK, Some(WPARAM(state)), Some(LPARAM(0)));
         }
         Ok(())
     }
@@ -850,7 +850,7 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::ProgressBar {
             unsafe {
                 const PBM_SETPOS: u32 = 0x0402;
-                SendMessageW(widget.hwnd, PBM_SETPOS, WPARAM(value.max(0) as usize), LPARAM(0));
+                SendMessageW(widget.hwnd, PBM_SETPOS, Some(WPARAM(value.max(0) as usize)), Some(LPARAM(0)));
             }
         } else {
             let value_w = to_wide(&value.to_string());
@@ -907,7 +907,7 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowPos(
                 widget.hwnd,
-                HWND(null_mut()),
+                Some(HWND(null_mut())),
                 0,
                 0,
                 width,
@@ -963,7 +963,7 @@ impl Backend for Win32Backend {
         unsafe {
             SetWindowPos(
                 widget.hwnd,
-                HWND(null_mut()),
+                Some(HWND(null_mut())),
                 x,
                 y,
                 0,
@@ -1125,12 +1125,12 @@ impl Backend for Win32Backend {
             let updated_style = (current_style | WS_CHILD.0) & !WS_POPUP.0;
             SetWindowLongW(child_widget.hwnd, GWL_STYLE, updated_style as i32);
 
-            SetParent(child_widget.hwnd, parent_widget.hwnd)
+            SetParent(child_widget.hwnd, Some(parent_widget.hwnd))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
 
             SetWindowPos(
                 child_widget.hwnd,
-                HWND(null_mut()),
+                Some(HWND(null_mut())),
                 0,
                 0,
                 0,
@@ -1178,7 +1178,7 @@ impl Backend for Win32Backend {
         unsafe {
             const WM_QUIT: u32 = 0x0012;
             let mut msg = MSG::default();
-            if !PeekMessageW(&mut msg, HWND(null_mut()), 0, 0, PM_REMOVE).as_bool() {
+            if !PeekMessageW(&mut msg, Some(HWND(null_mut())), 0, 0, PM_REMOVE).as_bool() {
                 return Ok(None);
             }
 
@@ -1210,22 +1210,22 @@ unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
 
     for item in combo_box_options(spec) {
         let item_w = to_wide(&item);
-        SendMessageW(hwnd, CB_ADDSTRING, WPARAM(0), LPARAM(item_w.as_ptr() as isize));
+        SendMessageW(hwnd, CB_ADDSTRING, Some(WPARAM(0)), Some(LPARAM(item_w.as_ptr() as isize)));
     }
 
-    SendMessageW(hwnd, CB_SETCURSEL, WPARAM(0), LPARAM(0));
+    SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
 }
 
 unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
     const PBM_SETPOS: u32 = 0x0402;
     const PBM_SETRANGE32: u32 = 0x0406;
 
-    SendMessageW(hwnd, PBM_SETRANGE32, WPARAM(0), LPARAM(100));
+    SendMessageW(hwnd, PBM_SETRANGE32, Some(WPARAM(0)), Some(LPARAM(100)));
     SendMessageW(
         hwnd,
         PBM_SETPOS,
-        WPARAM(parse_progress_percent(spec) as usize),
-        LPARAM(0),
+        Some(WPARAM(parse_progress_percent(spec) as usize)),
+        Some(LPARAM(0)),
     );
 }
 
@@ -1233,10 +1233,10 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
     const LB_RESETCONTENT: u32 = 0x0184;
     const LB_ADDSTRING: u32 = 0x0180;
 
-    SendMessageW(hwnd, LB_RESETCONTENT, WPARAM(0), LPARAM(0));
+    SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
     for item in items {
         let value = to_wide(item);
-        SendMessageW(hwnd, LB_ADDSTRING, WPARAM(0), LPARAM(value.as_ptr() as isize));
+        SendMessageW(hwnd, LB_ADDSTRING, Some(WPARAM(0)), Some(LPARAM(value.as_ptr() as isize)));
     }
 }
 
@@ -1252,7 +1252,7 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
     let width = (rect.right - rect.left).max(1) as f64;
     let height = (rect.bottom - rect.top).max(1) as f64;
 
-    let hdc = GetDC(hwnd);
+    let hdc = GetDC(Some(hwnd));
     if hdc.0 == null_mut() {
         return Ok(());
     }
@@ -1328,7 +1328,7 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
         let _ = DeleteObject(HGDIOBJ(brush.0));
     }
 
-    let _ = ReleaseDC(hwnd, hdc);
+    let _ = ReleaseDC(Some(hwnd), hdc);
     Ok(())
 }
 
@@ -1445,14 +1445,14 @@ impl Win32Backend {
                 None
             }
             WidgetKind::Checkbox if notification_code == BN_CLICKED => {
-                let state = SendMessageW(source_hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0));
+                let state = SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
                 Some(UiEvent::Toggled {
                     widget_id,
                     checked: state.0 == BST_CHECKED as isize,
                 })
             }
             WidgetKind::RadioButton if notification_code == BN_CLICKED => {
-                let state = SendMessageW(source_hwnd, BM_GETCHECK, WPARAM(0), LPARAM(0));
+                let state = SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
                 Some(UiEvent::Toggled {
                     widget_id,
                     checked: state.0 == BST_CHECKED as isize,
@@ -1635,9 +1635,11 @@ unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) 
     let text_w = to_wide(&text);
     let title_w = to_wide(title);
     let _ = MessageBoxW(
-        owner,
+        Some(owner),
         PCWSTR(text_w.as_ptr()),
         PCWSTR(title_w.as_ptr()),
         MB_OK | icon,
     );
 }
+
+
