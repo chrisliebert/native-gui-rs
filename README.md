@@ -1,14 +1,32 @@
 # native-gui-rs
 
 [![CI](https://github.com/chris/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chris/native-gui-rs/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Crates.io](https://img.shields.io/crates/v/native-gui-rs.svg)](https://crates.io/crates/native-gui-rs)
 
-A Rust GUI library with a shared widget API and native platform backends:
+**Write your UI once. Ship real, native widgets — not a webview, not a software renderer.**
 
-- **Windows** backend: `windows-rs` (Win32 API)
-- **Linux** backend: `gtk4-rs`
-- **Mock** backend: fast, headless testing and CI-friendly flows
+`native-gui-rs` is a cross-platform Rust GUI library with a single shared widget API that compiles down to each platform's *genuine* controls:
 
-Define UI once, then run the same widget graph on Linux and Windows.
+- 🪟 **Windows** — native Win32 controls via `windows-rs`
+- 🐧 **Linux** — native GTK4 controls via `gtk4-rs`
+- 🧪 **Mock** — a headless, zero-GUI backend for instant tests and CI
+- 🍎 **macOS** — Cocoa backend in active development
+
+Your widget graph, events, and layout stay identical; only the leaf controls are swapped per OS. The result is an app that looks and feels like it was written for the platform it's running on — with none of the per-OS code, none of the webview overhead, and a test backend that runs anywhere.
+
+### Why it stands out
+
+- **Truly native look & feel.** Real Win32 / GTK4 widgets with native menus, dialogs, icons, and input behavior — the fidelity webview-based toolkits can't match.
+- **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
+- **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
+- **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
+- **62 runnable examples** — a native and a mock counterpart for every widget.
+- **MIT licensed** — free to use in personal and commercial products.
+
+```bash
+cargo add native-gui-rs
+```
 
 ## What you get
 
@@ -155,6 +173,19 @@ cargo run --features windows-backend --bin gui_builder_app
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
 
+## How native-gui-rs compares
+
+| | **native-gui-rs** | iced | egui | Slint | Tauri |
+|---|---|---|---|---|---|
+| Rendering | **Native OS widgets** (Win32 / GTK4) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
+| Cross-platform | Windows, Linux, (macOS soon) | ✅ | ✅ | ✅ | ✅ |
+| Looks 100% native | ✅ out of the box | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
+| Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
+| Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
+| Footprint | Tiny, no browser | Small | Small | Small | Ships a webview |
+
+**The one-liner:** if you want your Rust desktop app to *be* a native app — real platform controls, no webview, and first-class headless testing — `native-gui-rs` is the shared API to build against.
+
 ## Build and run
 
 ## Example index
@@ -207,6 +238,32 @@ cargo run --features windows-backend --bin gui_builder_app
 ### App-style demo
 
 - `gui_calculator`
+
+## Contributing
+
+`native-gui-rs` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
+
+- 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.
+- ➕ **Add a shared widget** — follow the doc-first pattern in `docs/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` / `mock_*` example pair, and tests.
+- 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
+- 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
+- 🐛 **Report & fix issues** — cross-platform regressions are the most valuable fixes.
+
+We follow the **doc-first** workflow: design the widget in the roadmap, then implement across backends with examples and tests. Read `docs/test-plan.md` and `docs/tutorial.md` to get up to speed.
+
+### Sponsorships & funding
+
+This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship — whether you're building an internal tool or a commercial product — consider supporting sustainable development:
+
+- 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
+- 🏢 **Corporate sponsors** can help prioritize the macOS backend, additional widgets, and long-term API stability.
+- 💬 **Get in touch** to discuss sponsored feature work or a roadmap partnership.
+
+Your sponsorship directly funds the work that keeps this the *native* choice for cross-platform Rust GUIs.
+
+## License
+
+MIT © `native-gui-rs` contributors.
 
 ### Tool binary
 

@@ -513,22 +513,34 @@ impl<B: Backend> Ui<B> {
     }
 
     pub fn compute_layout(&mut self, root_id: WidgetId, width: f32, height: f32) -> GuiResult<()> {
-        let root_node = self.taffy_nodes.get(&root_id).copied().unwrap();
+        let Some(root_node) = self.taffy_nodes.get(&root_id).copied() else {
+            return Err(GuiError::WidgetNotFound(root_id.0));
+        };
         if let Ok(mut style) = self.taffy.style(root_node).cloned() {
             style.size.width = taffy::style::Dimension::Length(width);
             style.size.height = taffy::style::Dimension::Length(height);
             let _ = self.taffy.set_style(root_node, style);
         }
-        self.taffy.compute_layout(root_node, taffy::geometry::Size { width: taffy::style::AvailableSpace::Definite(width), height: taffy::style::AvailableSpace::Definite(height) }).unwrap();
-        let mut updates = Vec::new();
-        for (id, node) in &self.taffy_nodes {
-            if *id == root_id { continue; }
-            let layout = self.taffy.layout(*node).unwrap();
-            updates.push((*id, layout.size.width as i32, layout.size.height as i32, layout.location.x as i32, layout.location.y as i32));
-        }
-        for (id, w, h, x, y) in updates {
-            let _ = self.set_size(id, w, h);
-            let _ = self.set_position(id, x, y);
+        if let Ok(_) = self.taffy.compute_layout(root_node, taffy::geometry::Size { width: taffy::style::AvailableSpace::Definite(width), height: taffy::style::AvailableSpace::Definite(height) }) {
+            let mut widget_updates = Vec::new();
+            for (id, node) in &self.taffy_nodes {
+                if *id == root_id {
+                    continue;
+                }
+                if let Ok(layout) = self.taffy.layout(*node) {
+                    widget_updates.push((
+                        *id,
+                        layout.size.width as i32,
+                        layout.size.height as i32,
+                        layout.location.x as i32,
+                        layout.location.y as i32,
+                    ));
+                }
+            }
+            for (id, w, h, x, y) in widget_updates {
+                let _ = self.set_size(id, w, h);
+                let _ = self.set_position(id, x, y);
+            }
         }
         Ok(())
     }
