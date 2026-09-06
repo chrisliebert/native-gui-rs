@@ -1,0 +1,45 @@
+name: Backend parity task
+description: Track implementation parity for a widget or API across backends
+title: "[Parity] <widget or API>: <backend>"
+labels:
+  - roadmap
+  - backend-parity
+body:
+  - type: input
+    id: scope
+    attributes:
+      label: Scope
+      description: Widget or API this issue targets
+      placeholder: "Example: WidgetKind::DatePicker"
+    validations:
+      required: true
+  - type: checkboxes
+    id: backend_matrix
+    attributes:
+      label: Backend implementation matrix
+      options:
+        - label: Mock backend
+        - label: GTK backend
+        - label: Win32 backend
+        - label: macOS backend
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected behavior
+      description: Define shared behavior and backend-specific mapping details
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests and examples
+      description: List required tests and example files to add or update
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Completion checklist
+      options:
+        - label: API design documented
+        - label: Backends implemented
+        - label: Tests added and passing
+        - label: Docs updated
