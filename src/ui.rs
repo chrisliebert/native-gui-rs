@@ -35,6 +35,7 @@ pub trait Backend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
     /// Creates a native menu container.
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
+    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()>;
     /// Creates a native menu item under an existing menu.
     fn create_menu_item(
         &mut self,
@@ -113,6 +114,8 @@ pub struct Ui<B: Backend> {
     on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
+    pub taffy: taffy::TaffyTree,
+    pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
 }
 
 impl<B: Backend> Ui<B> {
@@ -130,6 +133,8 @@ impl<B: Backend> Ui<B> {
             on_window_resize: HashMap::new(),
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
+            taffy: taffy::TaffyTree::new(),
+            taffy_nodes: std::collections::HashMap::new(),
         }
     }
 
@@ -162,6 +167,10 @@ impl<B: Backend> Ui<B> {
 
         self.backend.create_widget(&spec)?;
         self.widgets.insert(id, spec);
+        
+        let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
+        self.taffy_nodes.insert(id, node);
+        
         Ok(id)
     }
 
@@ -169,10 +178,17 @@ impl<B: Backend> Ui<B> {
     pub fn create_menu(&mut self) -> GuiResult<MenuId> {
         let menu_id = MenuId(self.next_menu_id);
         self.next_menu_id += 1;
-
         self.backend.create_menu(menu_id)?;
         self.menus.insert(menu_id, Vec::new());
         Ok(menu_id)
+    }
+
+    pub fn add_submenu(&mut self, parent_id: MenuId, text: &str) -> GuiResult<MenuId> {
+        let submenu_id = MenuId(self.next_menu_id);
+        self.next_menu_id += 1;
+        self.backend.add_submenu(parent_id, submenu_id, text)?;
+        self.menus.insert(submenu_id, Vec::new());
+        Ok(submenu_id)
     }
 
     /// Adds an item to an existing menu.
@@ -491,14 +507,30 @@ impl<B: Backend> Ui<B> {
 
     /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
     pub fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
-
+        let Some(spec) = self.widgets.get(&widget_id) else { return Err(GuiError::WidgetNotFound(widget_id.0)); };
+        if spec.kind != WidgetKind::VulkanCanvas { return Err(GuiError::UnsupportedWidget("draw_demo_cube")); }
         self.backend.draw_demo_cube(widget_id)
+    }
+
+    pub fn compute_layout(&mut self, root_id: WidgetId, width: f32, height: f32) -> GuiResult<()> {
+        let root_node = self.taffy_nodes.get(&root_id).copied().unwrap();
+        if let Ok(mut style) = self.taffy.style(root_node).cloned() {
+            style.size.width = taffy::style::Dimension::Length(width);
+            style.size.height = taffy::style::Dimension::Length(height);
+            let _ = self.taffy.set_style(root_node, style);
+        }
+        self.taffy.compute_layout(root_node, taffy::geometry::Size { width: taffy::style::AvailableSpace::Definite(width), height: taffy::style::AvailableSpace::Definite(height) }).unwrap();
+        let mut updates = Vec::new();
+        for (id, node) in &self.taffy_nodes {
+            if *id == root_id { continue; }
+            let layout = self.taffy.layout(*node).unwrap();
+            updates.push((*id, layout.size.width as i32, layout.size.height as i32, layout.location.x as i32, layout.location.y as i32));
+        }
+        for (id, w, h, x, y) in updates {
+            let _ = self.set_size(id, w, h);
+            let _ = self.set_position(id, x, y);
+        }
+        Ok(())
     }
 
     /// Attaches `child` beneath `parent` in the UI tree.
@@ -512,6 +544,9 @@ impl<B: Backend> Ui<B> {
         };
 
         child_spec.parent = Some(parent);
+        if let (Some(&parent_node), Some(&child_node)) = (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child)) {
+            let _ = self.taffy.add_child(parent_node, child_node);
+        }
         self.backend.add_child(parent, child)
     }
 

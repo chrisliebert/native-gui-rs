@@ -33,9 +33,11 @@
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
 pub mod backend;
+pub mod declarative;
 pub mod error;
 pub mod events;
 pub mod menus;
+pub mod state;
 pub mod ui;
 pub mod widgets;
 

@@ -910,11 +910,22 @@ impl Backend for GtkBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
-        let root = gtk::gio::Menu::new();
-        let items = gtk::gio::Menu::new();
-        root.append_submenu(Some("Menu"), &items);
+        let items = gio::Menu::new();
+        let root = gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&root));
         self.menus.insert(menu_id, NativeMenu { items, bar });
+        Ok(())
+    }
+
+    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
+        let Some(parent) = self.menus.get(&parent_id) else {
+            return Err(GuiError::Backend(format!("Parent menu not found: {}", parent_id.0)));
+        };
+        let items = gio::Menu::new();
+        let root = gio::Menu::new();
+        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
+        parent.items.append_submenu(Some(text), &items);
+        self.menus.insert(submenu_id, NativeMenu { items, bar });
         Ok(())
     }
 
