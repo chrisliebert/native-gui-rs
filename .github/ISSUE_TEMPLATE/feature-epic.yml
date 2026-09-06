@@ -1,0 +1,52 @@
+name: Feature epic
+description: Define a multi-step feature milestone from the roadmap
+title: "[Epic] <milestone ID>: <feature name>"
+labels:
+  - roadmap
+  - api-design
+body:
+  - type: input
+    id: milestone
+    attributes:
+      label: Milestone ID
+      placeholder: "M4"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What user problem does this solve and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: In scope
+      description: Functional scope included in this epic
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: Explicit non-goals
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Concrete conditions for completion
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Implementation tasks
+      description: Break down into API, backend, tests, examples, docs
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Release readiness
+      options:
+        - label: Backward compatibility evaluated
+        - label: Tests passing in CI
+        - label: Example coverage updated
+        - label: Documentation complete

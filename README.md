@@ -243,6 +243,13 @@ cargo run --features windows-backend --bin gui_builder_app
 
 `native-gui-rs` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
 
+Start here:
+
+- `CONTRIBUTING.md` for workflow and validation checks.
+- `docs/product-improvements-roadmap.md` for milestone-level implementation plans.
+- `docs/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
+- `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
+
 - 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.
 - ➕ **Add a shared widget** — follow the doc-first pattern in `docs/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` / `mock_*` example pair, and tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
@@ -254,6 +261,8 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 ### Sponsorships & funding
 
 This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship — whether you're building an internal tool or a commercial product — consider supporting sustainable development:
+
+- `docs/marketing-launch-kit.md` includes sponsor outreach copy and campaign collateral.
 
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
 - 🏢 **Corporate sponsors** can help prioritize the macOS backend, additional widgets, and long-term API stability.

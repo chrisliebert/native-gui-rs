@@ -1,0 +1,151 @@
+# Product Improvements Roadmap
+
+This roadmap translates strategic improvements into executable milestones with acceptance criteria.
+
+## Program goals
+
+- Achieve practical cross-platform parity across Windows, Linux, and macOS.
+- Improve developer productivity through stronger declarative UX and testing.
+- Increase production readiness: stability, accessibility, async behavior, and documentation.
+
+## Milestone table
+
+| ID | Theme | Scope | Priority | Effort | Status |
+|---|---|---|---|---|---|
+| M1 | macOS backend parity | Implement Backend trait coverage and parity tests | P0 | XL | Planned |
+| M2 | Theming | Add Theme API, style tokens, and per-widget overrides | P1 | L | Planned |
+| M3 | System theme integration | Light/dark detection plus runtime updates | P1 | M | Planned |
+| M4 | Async bridge | Safe task scheduling and UI-thread message bridge | P1 | L | Planned |
+| M5 | State and data binding | Observable store with widget bindings | P1 | XL | Planned |
+| M6 | Localization | Locale-aware text and formatting APIs | P1 | M | Planned |
+| M7 | Accessibility | Focus order, labels, keyboard navigation | P1 | L | Planned |
+| M8 | Declarative macro | Ergonomic DSL for widget trees and bindings | P2 | L | Planned |
+| M9 | GUI builder round-trip | JSON import/export and live preview improvements | P2 | M | Planned |
+| M10 | Visual regression tests | Deterministic snapshots for Mock backend | P2 | M | Planned |
+| M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | Planned |
+| M12 | Motion system | Basic transitions and animation timing callbacks | P3 | M | Planned |
+| M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Planned |
+| M14 | Window state persistence | Save and restore geometry/state | P3 | S | Planned |
+| M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Planned |
+
+## Milestone details
+
+### M1: macOS backend parity
+
+Deliverables:
+
+- Implement full Backend trait in src/backend/macos_cocoa.rs.
+- Match behavior for core widgets, menus, dialogs, and event polling.
+- Add parity test cases covering create/update/event behavior.
+
+Acceptance criteria:
+
+- cargo test passes with macOS-specific test suite.
+- At least 10 representative examples run on macOS backend.
+
+### M2-M3: Theming and system theme
+
+Deliverables:
+
+- Introduce Theme struct with palette and spacing primitives.
+- Add optional runtime theme update callback/event.
+- Provide backend mappings for light and dark variants.
+
+Acceptance criteria:
+
+- Theme applies consistently across supported widgets.
+- Runtime theme switch updates without process restart.
+
+### M4: Async bridge
+
+Deliverables:
+
+- Add task scheduling API that marshals updates to the UI thread.
+- Document threading contract and error model.
+
+Acceptance criteria:
+
+- Non-blocking network and disk example demonstrates responsive UI.
+
+### M5: State and data binding
+
+Deliverables:
+
+- Introduce observable state container.
+- Bind widget properties to state fields.
+
+Acceptance criteria:
+
+- Counter and form examples demonstrate two-way binding.
+
+### M6-M7: Localization and accessibility
+
+Deliverables:
+
+- Locale injection API and localized text keys.
+- Focus traversal and assistive labels.
+
+Acceptance criteria:
+
+- Keyboard-only navigation across key widget classes.
+
+### M8-M10: DSL, builder, and visual tests
+
+Deliverables:
+
+- Procedural macro for declarative layout.
+- GUI builder JSON round-trip.
+- Snapshot test harness in Mock backend.
+
+Acceptance criteria:
+
+- Snapshot tests prevent regressions for at least 15 widgets.
+
+### M11-M15: polish and reliability
+
+Deliverables:
+
+- DPI scaling and tooltip/icon APIs.
+- Window state persistence helpers.
+- Explicit thread-safety docs and compile-time guarantees where possible.
+
+Acceptance criteria:
+
+- New APIs fully documented with examples and tests.
+
+## Execution order
+
+Phase 1:
+
+- M1, M2, M3
+
+Phase 2:
+
+- M4, M5, M7
+
+Phase 3:
+
+- M8, M9, M10
+
+Phase 4:
+
+- M6, M11, M12, M13, M14, M15
+
+## Tracking
+
+For each milestone, open one umbrella issue plus implementation sub-issues:
+
+- API design
+- Backend implementation (Mock, GTK, Win32, macOS)
+- Tests
+- Examples
+- Documentation
+
+Use labels:
+
+- roadmap
+- backend-parity
+- api-design
+- tests
+- docs
+- good-first-issue
