@@ -46,8 +46,8 @@ impl<'a> Node<'a> {
     }
 
     pub fn size(mut self, width: f32, height: f32) -> Self {
-        self.style.size.width = Dimension::Length(width);
-        self.style.size.height = Dimension::Length(height);
+        self.style.size.width = Dimension::length(width);
+        self.style.size.height = Dimension::length(height);
         self
     }
 
@@ -67,35 +67,35 @@ impl<'a> Node<'a> {
     }
 
     pub fn percent_size(mut self, width_pct: f32, height_pct: f32) -> Self {
-        self.style.size.width = Dimension::Percent(width_pct);
-        self.style.size.height = Dimension::Percent(height_pct);
+        self.style.size.width = Dimension::percent(width_pct);
+        self.style.size.height = Dimension::percent(height_pct);
         self
     }
 
     pub fn gap(mut self, width: f32, height: f32) -> Self {
         self.style.gap = taffy::geometry::Size {
-            width: taffy::style::LengthPercentage::Length(width),
-            height: taffy::style::LengthPercentage::Length(height),
+            width: taffy::style::LengthPercentage::length(width),
+            height: taffy::style::LengthPercentage::length(height),
         };
         self
     }
 
     pub fn padding(mut self, val: f32) -> Self {
         self.style.padding = taffy::geometry::Rect {
-            left: taffy::style::LengthPercentage::Length(val),
-            right: taffy::style::LengthPercentage::Length(val),
-            top: taffy::style::LengthPercentage::Length(val),
-            bottom: taffy::style::LengthPercentage::Length(val),
+            left: taffy::style::LengthPercentage::length(val),
+            right: taffy::style::LengthPercentage::length(val),
+            top: taffy::style::LengthPercentage::length(val),
+            bottom: taffy::style::LengthPercentage::length(val),
         };
         self
     }
 
     pub fn margin(mut self, val: f32) -> Self {
         self.style.margin = taffy::geometry::Rect {
-            left: taffy::style::LengthPercentageAuto::Length(val),
-            right: taffy::style::LengthPercentageAuto::Length(val),
-            top: taffy::style::LengthPercentageAuto::Length(val),
-            bottom: taffy::style::LengthPercentageAuto::Length(val),
+            left: taffy::style::LengthPercentageAuto::length(val),
+            right: taffy::style::LengthPercentageAuto::length(val),
+            top: taffy::style::LengthPercentageAuto::length(val),
+            bottom: taffy::style::LengthPercentageAuto::length(val),
         };
         self
     }

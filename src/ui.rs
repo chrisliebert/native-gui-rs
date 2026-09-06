@@ -517,8 +517,8 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };
         if let Ok(mut style) = self.taffy.style(root_node).cloned() {
-            style.size.width = taffy::style::Dimension::Length(width);
-            style.size.height = taffy::style::Dimension::Length(height);
+            style.size.width = taffy::style::Dimension::length(width);
+            style.size.height = taffy::style::Dimension::length(height);
             let _ = self.taffy.set_style(root_node, style);
         }
         if let Ok(_) = self.taffy.compute_layout(root_node, taffy::geometry::Size { width: taffy::style::AvailableSpace::Definite(width), height: taffy::style::AvailableSpace::Definite(height) }) {
