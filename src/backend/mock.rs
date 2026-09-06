@@ -41,6 +41,14 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, _text: &str) -> GuiResult<()> {
+        self.menus.entry(submenu_id).or_default();
+        if let Some(items) = self.menus.get_mut(&parent_id) {
+            items.push(MenuItemId(submenu_id.0));
+        }
+        Ok(())
+    }
+
     fn create_menu_item(
         &mut self,
         menu_id: MenuId,

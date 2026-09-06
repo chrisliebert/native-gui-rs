@@ -167,3 +167,16 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
     }
 }
 
+pub struct TextArea;
+impl TextArea {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::TextInput).text(text)
+    }
+}
+
+pub struct FileChooserDialog;
+impl FileChooserDialog {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::FileChooserDialog).text(text)
+    }
+}

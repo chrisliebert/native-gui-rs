@@ -1,457 +1,37 @@
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::time::Duration;
+use std::cell::RefCell;
+
+use native_gui_rs::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
+use native_gui_rs::{Color, Ui, UiEvent, WidgetId};
+
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::cell::{Cell, RefCell};
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::collections::HashMap;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::rc::Rc;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::time::Duration;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use native_gui_rs::{Color, ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 #[derive(Default)]
 struct CalculatorState {
-    expression: String,
+    display: String,
 }
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 impl CalculatorState {
+    fn press(&mut self, token: &str) {
+        if token == "C" {
+            self.display.clear();
+        } else {
+            self.display.push_str(token);
+        }
+    }
     fn display_text(&self) -> String {
-        if self.expression.is_empty() {
+        if self.display.is_empty() {
             "0".to_owned()
         } else {
-            self.expression.clone()
-        }
-    }
-
-    fn press(&mut self, token: &str) {
-        let token = token.trim();
-        match token {
-            "C" => self.expression.clear(),
-            "UNDO" => {
-                if self.expression == "Error" {
-                    self.expression.clear();
-                } else {
-                    self.expression.pop();
-                }
-            }
-            "SQR" => {
-                if self.expression.is_empty() {
-                    return;
-                }
-                match evaluate_expression(&self.expression) {
-                    Ok(value) => self.expression = format_number(value * value),
-                    Err(_) => self.expression = "Error".to_owned(),
-                }
-            }
-            "SQRT" => {
-                if self.expression.is_empty() {
-                    return;
-                }
-                match evaluate_expression(&self.expression) {
-                    Ok(value) if value >= 0.0 => self.expression = format_number(value.sqrt()),
-                    _ => self.expression = "Error".to_owned(),
-                }
-            }
-            "%" => {
-                if self.expression.is_empty() {
-                    return;
-                }
-                match evaluate_expression(&self.expression) {
-                    Ok(value) => self.expression = format_number(value / 100.0),
-                    Err(_) => self.expression = "Error".to_owned(),
-                }
-            }
-            "=" => {
-                if self.expression.is_empty() {
-                    return;
-                }
-                match evaluate_expression(&self.expression) {
-                    Ok(result) => self.expression = format_number(result),
-                    Err(_) => self.expression = "Error".to_owned(),
-                }
-            }
-            "." => {
-                if self.expression == "Error" {
-                    self.expression.clear();
-                }
-                if self.expression.is_empty() || ends_with_operator(&self.expression) {
-                    self.expression.push_str("0.");
-                } else if !current_number_segment(&self.expression).contains('.') {
-                    self.expression.push('.');
-                }
-            }
-            "+" | "-" | "*" | "/" => {
-                if self.expression == "Error" {
-                    return;
-                }
-                if self.expression.is_empty() {
-                    if token == "-" {
-                        self.expression.push('-');
-                    }
-                    return;
-                }
-
-                if !ends_with_operator(&self.expression)
-                    && !self.expression.ends_with('(')
-                {
-                    if let Ok(value) = evaluate_expression(&self.expression) {
-                        self.expression = format_number(value);
-                    }
-                }
-
-                if ends_with_operator(&self.expression) {
-                    self.expression.pop();
-                }
-                self.expression.push_str(token);
-            }
-            "(" => {
-                if self.expression == "Error" {
-                    self.expression.clear();
-                }
-                if self.expression.is_empty()
-                    || ends_with_operator(&self.expression)
-                    || self.expression.ends_with('(')
-                {
-                    self.expression.push('(');
-                }
-            }
-            ")" => {
-                if self.expression == "Error" {
-                    return;
-                }
-                let opens = self.expression.chars().filter(|ch| *ch == '(').count();
-                let closes = self.expression.chars().filter(|ch| *ch == ')').count();
-                if opens > closes
-                    && !self.expression.is_empty()
-                    && !ends_with_operator(&self.expression)
-                    && !self.expression.ends_with('(')
-                {
-                    self.expression.push(')');
-
-                    let opens_after = self.expression.chars().filter(|ch| *ch == '(').count();
-                    let closes_after = self.expression.chars().filter(|ch| *ch == ')').count();
-                    if opens_after == closes_after {
-                        if let Ok(value) = evaluate_expression(&self.expression) {
-                            self.expression = format_number(value);
-                        }
-                    }
-                }
-            }
-            digit if digit.chars().all(|ch| ch.is_ascii_digit()) => {
-                if self.expression == "Error" {
-                    self.expression.clear();
-                }
-                self.expression.push_str(digit);
-            }
-            _ => {}
+            self.display.clone()
         }
     }
 }
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn ends_with_operator(text: &str) -> bool {
-    text.chars()
-        .last()
-        .map(|ch| matches!(ch, '+' | '-' | '*' | '/'))
-        .unwrap_or(false)
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn current_number_segment(text: &str) -> &str {
-    let start = text
-        .rfind(|ch: char| matches!(ch, '+' | '-' | '*' | '/'))
-        .map(|idx| idx + 1)
-        .unwrap_or(0);
-    &text[start..]
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn precedence(op: char) -> i32 {
-    match op {
-        '+' | '-' => 1,
-        '*' | '/' => 2,
-        _ => 0,
-    }
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn apply_op(values: &mut Vec<f64>, op: char) -> Result<(), String> {
-    let rhs = values.pop().ok_or_else(|| "missing right-hand value".to_owned())?;
-    let lhs = values.pop().ok_or_else(|| "missing left-hand value".to_owned())?;
-    let result = match op {
-        '+' => lhs + rhs,
-        '-' => lhs - rhs,
-        '*' => lhs * rhs,
-        '/' => {
-            if rhs.abs() < f64::EPSILON {
-                return Err("division by zero".to_owned());
-            }
-            lhs / rhs
-        }
-        _ => return Err("invalid operator".to_owned()),
-    };
-    values.push(result);
-    Ok(())
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn evaluate_expression(expr: &str) -> Result<f64, String> {
-    let chars: Vec<char> = expr.chars().collect();
-    if chars.is_empty() {
-        return Ok(0.0);
-    }
-
-    let mut values = Vec::new();
-    let mut ops = Vec::new();
-    let mut index = 0;
-
-    while index < chars.len() {
-        let ch = chars[index];
-
-        if ch.is_whitespace() {
-            index += 1;
-            continue;
-        }
-
-        let unary_minus = ch == '-' && (index == 0 || matches!(chars[index - 1], '+' | '-' | '*' | '/'));
-        if unary_minus && index + 1 < chars.len() && chars[index + 1] == '(' {
-            values.push(0.0);
-            while let Some(top) = ops.last().copied() {
-                if top == '(' || precedence(top) < precedence('-') {
-                    break;
-                }
-                let op = ops.pop().expect("operator should exist");
-                apply_op(&mut values, op)?;
-            }
-            ops.push('-');
-            index += 1;
-            continue;
-        }
-
-        if ch.is_ascii_digit() || ch == '.' || unary_minus {
-            let mut number = String::new();
-            if unary_minus {
-                number.push('-');
-                index += 1;
-                if index >= chars.len() {
-                    return Err("dangling unary minus".to_owned());
-                }
-            }
-
-            let mut seen_dot = false;
-            while index < chars.len() {
-                let current = chars[index];
-                if current == '.' {
-                    if seen_dot {
-                        break;
-                    }
-                    seen_dot = true;
-                    number.push(current);
-                    index += 1;
-                    continue;
-                }
-                if current.is_ascii_digit() {
-                    number.push(current);
-                    index += 1;
-                    continue;
-                }
-                break;
-            }
-
-            if number == "-" || number == "." || number == "-." {
-                return Err("invalid number".to_owned());
-            }
-
-            let parsed = number
-                .parse::<f64>()
-                .map_err(|_| format!("invalid numeric token: {number}"))?;
-            values.push(parsed);
-            continue;
-        }
-
-        if ch == '(' {
-            ops.push(ch);
-            index += 1;
-            continue;
-        }
-
-        if ch == ')' {
-            let mut found_open = false;
-            while let Some(op) = ops.pop() {
-                if op == '(' {
-                    found_open = true;
-                    break;
-                }
-                apply_op(&mut values, op)?;
-            }
-            if !found_open {
-                return Err("mismatched closing parenthesis".to_owned());
-            }
-            index += 1;
-            continue;
-        }
-
-        if matches!(ch, '+' | '-' | '*' | '/') {
-            while let Some(top) = ops.last().copied() {
-                if top == '(' {
-                    break;
-                }
-                if precedence(top) < precedence(ch) {
-                    break;
-                }
-                let op = ops.pop().expect("operator should exist");
-                apply_op(&mut values, op)?;
-            }
-            ops.push(ch);
-            index += 1;
-            continue;
-        }
-
-        return Err(format!("invalid character: {ch}"));
-    }
-
-    while let Some(op) = ops.pop() {
-        if op == '(' {
-            return Err("mismatched opening parenthesis".to_owned());
-        }
-        apply_op(&mut values, op)?;
-    }
-
-    if values.len() != 1 {
-        return Err("expression evaluation failed".to_owned());
-    }
-
-    Ok(values[0])
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn format_number(value: f64) -> String {
-    if (value.fract()).abs() < f64::EPSILON {
-        return format!("{value:.0}");
-    }
-
-    let mut text = format!("{value:.8}");
-    while text.contains('.') && text.ends_with('0') {
-        text.pop();
-    }
-    if text.ends_with('.') {
-        text.pop();
-    }
-    text
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn add_button(
-    ui: &mut Ui<platform_backend::NativeBackend>,
-    parent: WidgetId,
-    label: &str,
-    token: &str,
-    width: i32,
-    height: i32,
-    color: Color,
-    button_map: &mut HashMap<WidgetId, String>,
-) {
-    let button = ui
-        .create(WidgetKind::Button, Some(label))
-        .expect("button should be created");
-    ui.attach(parent, button).expect("button should attach");
-    ui.set_size(button, width, height)
-        .expect("button size should be set");
-    ui.set_background_color(button, color)
-        .expect("button background color should be set");
-    button_map.insert(button, token.to_owned());
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn add_button_row(
-    ui: &mut Ui<platform_backend::NativeBackend>,
-    parent: WidgetId,
-    buttons: &[(&str, &str, i32)],
-    button_map: &mut HashMap<WidgetId, String>,
-) {
-    let row = ui
-        .create(WidgetKind::Container, None)
-        .expect("row should be created");
-    ui.set_container_direction(row, ContainerDirection::Horizontal)
-        .expect("row direction should be set");
-    ui.attach(parent, row).expect("row should attach");
-
-    for (label, token, width) in buttons {
-        add_button(
-            ui,
-            row,
-            label,
-            token,
-            *width,
-            36,
-            button_color(label),
-            button_map,
-        );
-    }
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 fn button_color(label: &str) -> Color {
     match label {
         "Clear" => Color::rgb(224, 57, 57),
@@ -461,132 +41,155 @@ fn button_color(label: &str) -> Color {
     }
 }
 
+fn add_button_row(
+    ui: &mut Ui<platform_backend::NativeBackend>,
+    parent: WidgetId,
+    buttons: &[(&str, &str, i32)],
+    button_map: &mut HashMap<WidgetId, String>,
+) {
+    let mut row_node = Container::horizontal().gap(6.0, 6.0).flex_grow(1.0);
+    let row_id = ui.render(&mut row_node).expect("row should render");
+    ui.attach(parent, row_id).expect("row should attach");
+
+    for &(label, token, width) in buttons {
+        let mut btn_id = WidgetId(0);
+        let mut btn_node = DeclButton::new(label)
+            .bind_id(&mut btn_id)
+            .flex_grow(width as f32) // Use width as a flex weight
+            .bg_color(button_color(label));
+        
+        ui.render(&mut btn_node).expect("button should render");
+        ui.attach(row_id, btn_id).expect("button should attach");
+        button_map.insert(btn_id, token.to_owned());
+    }
+}
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsCalculator")
-        .expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsCalculator").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui
-        .create(WidgetKind::Window, Some("Calculator"))
-        .expect("window should be created");
-    ui.set_size(window, 318, 322)
-        .expect("set window size");
-    ui.set_background_color(window, Color::rgb(231, 231, 231))
-        .expect("set window background");
-    let root = ui
-        .create(WidgetKind::Container, None)
-        .expect("root container should be created");
-    ui.set_container_direction(root, ContainerDirection::Vertical)
-        .expect("set root direction");
-    ui.set_background_color(root, Color::rgb(231, 231, 231))
-        .expect("set root background");
+    let mut window_id = WidgetId(0);
+    let mut display_id = WidgetId(0);
+    let mut keypad_id = WidgetId(0);
 
-    let display = ui
-        .create(WidgetKind::Label, Some("0"))
-        .expect("display should be created");
-    ui.set_size(display, 294, 78)
-        .expect("set display size");
-    ui.set_background_color(display, Color::rgb(244, 244, 244))
-        .expect("set display background");
+    let mut app = Window::new("Calculator")
+        .bind_id(&mut window_id)
+        .bg_color(Color::rgb(231, 231, 231))
+        .child(
+            Container::vertical()
+                .percent_size(1.0, 1.0)
+                .padding(12.0)
+                .gap(12.0, 12.0)
+                .bg_color(Color::rgb(231, 231, 231))
+                .child(
+                    Label::new("0")
+                        .bind_id(&mut display_id)
+                        .flex_grow(0.2)
+                        .bg_color(Color::rgb(244, 244, 244))
+                )
+                .child(
+                    Container::vertical()
+                        .bind_id(&mut keypad_id)
+                        .flex_grow(0.8)
+                        .gap(6.0, 6.0)
+                        .bg_color(Color::rgb(231, 231, 231))
+                )
+        );
 
-    ui.attach(window, root).expect("attach root");
-    ui.attach(root, display).expect("attach display");
-
-    let keypad = ui
-        .create(WidgetKind::Container, None)
-        .expect("keypad should be created");
-    ui.set_container_direction(keypad, ContainerDirection::Vertical)
-        .expect("set keypad direction");
-    ui.set_background_color(keypad, Color::rgb(231, 231, 231))
-        .expect("set keypad background");
-    ui.attach(root, keypad).expect("attach keypad");
+    ui.render(&mut app).expect("failed to render declarative UI");
 
     let mut button_map = HashMap::new();
-    add_button_row(
-        &mut ui,
-        keypad,
-        &[
-            ("7", "7", 42),
-            ("8", "8", 42),
-            ("9", "9", 42),
-            ("÷", "/", 42),
-            ("Undo", "UNDO", 42),
-            ("Clear", "C", 42),
-        ],
-        &mut button_map,
-    );
-    add_button_row(
-        &mut ui,
-        keypad,
-        &[
-            ("4", "4", 42),
-            ("5", "5", 42),
-            ("6", "6", 42),
-            ("×", "*", 42),
-            ("(", "(", 42),
-            (")", ")", 42),
-        ],
-        &mut button_map,
-    );
-    add_button_row(
-        &mut ui,
-        keypad,
-        &[
-            ("1", "1", 42),
-            ("2", "2", 42),
-            ("3", "3", 42),
-            ("−", "-", 42),
-            ("x²", "SQR", 42),
-            ("√", "SQRT", 42),
-        ],
-        &mut button_map,
-    );
-    add_button_row(
-        &mut ui,
-        keypad,
-        &[
-            ("0", "0", 42),
-            (".", ".", 42),
-            ("%", "%", 42),
-            ("+", "+", 42),
-            ("＝", "=", 90),
-        ],
-        &mut button_map,
-    );
+    add_button_row(&mut ui, keypad_id, &[("7", "7", 42), ("8", "8", 42), ("9", "9", 42), ("÷", "/", 42), ("Undo", "UNDO", 42), ("Clear", "C", 42)], &mut button_map);
+    add_button_row(&mut ui, keypad_id, &[("4", "4", 42), ("5", "5", 42), ("6", "6", 42), ("×", "*", 42), ("(", "(", 42), (")", ")", 42)], &mut button_map);
+    add_button_row(&mut ui, keypad_id, &[("1", "1", 42), ("2", "2", 42), ("3", "3", 42), ("−", "-", 42), ("x²", "SQR", 42), ("√", "SQRT", 42)], &mut button_map);
+    add_button_row(&mut ui, keypad_id, &[("0", "0", 42), (".", ".", 42), ("%", "%", 42), ("+", "+", 42), ("＝", "=", 90)], &mut button_map);
+
+    let menu_id = ui.create_menu().expect("create menu");
+    
+    let view_menu = ui.add_submenu(menu_id, "View").expect("add View");
+    let mi_standard = ui.add_menu_item(view_menu, "Standard").expect("add Standard");
+    let mi_scientific = ui.add_menu_item(view_menu, "Scientific").expect("add Scientific");
+
+    let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit");
+    let mi_copy = ui.add_menu_item(edit_menu, "Copy").expect("add Copy");
+    let mi_paste = ui.add_menu_item(edit_menu, "Paste").expect("add Paste");
+
+    let help_menu = ui.add_submenu(menu_id, "Help").expect("add Help");
+    let mi_about = ui.add_menu_item(help_menu, "About").expect("add About");
+
+    ui.attach_menu_to_window(window_id, menu_id).expect("attach menu");
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
-    ui.on_window_close(window, move || {
+    ui.on_window_close(window_id, move || {
         should_exit_close.set(true);
-    })
-    .expect("register close callback");
+    }).expect("register close callback");
 
-    ui.show(window).expect("show window");
+    ui.set_size(window_id, 318, 322).unwrap();
+    ui.compute_layout(window_id, 318.0, 322.0).unwrap();
+    ui.show(window_id).expect("show window");
 
     let calculator_state = Rc::new(RefCell::new(CalculatorState::default()));
     let pending_display = Rc::new(RefCell::new(None::<String>));
+    let mut my_clipboard = String::new();
 
     while !should_exit.get() {
         let state_for_loop = Rc::clone(&calculator_state);
         let pending_display_for_loop = Rc::clone(&pending_display);
+        let mut resize_pending = None;
+        let mut show_about = false;
+
         ui.dispatch_events(|event| {
-            if let UiEvent::Clicked { widget_id } = event {
-                if let Some(token) = button_map.get(&widget_id) {
-                    let mut state = state_for_loop.borrow_mut();
-                    state.press(token);
-                    let text = state.display_text();
-                    *pending_display_for_loop.borrow_mut() = Some(text);
+            match event {
+                UiEvent::Clicked { widget_id } => {
+                    if let Some(token) = button_map.get(&widget_id) {
+                        let mut state = state_for_loop.borrow_mut();
+                        state.press(token);
+                        let text = state.display_text();
+                        *pending_display_for_loop.borrow_mut() = Some(text);
+                    }
                 }
+                UiEvent::MenuItemSelected { item_id, .. } => {
+                    if item_id == mi_copy {
+                        my_clipboard = state_for_loop.borrow().display_text();
+                        *pending_display_for_loop.borrow_mut() = Some("Copied!".to_owned());
+                    } else if item_id == mi_paste {
+                        if !my_clipboard.is_empty() {
+                            let mut state = state_for_loop.borrow_mut();
+                            state.display = my_clipboard.clone();
+                            *pending_display_for_loop.borrow_mut() = Some(state.display_text());
+                        } else {
+                            *pending_display_for_loop.borrow_mut() = Some("Empty Paste!".to_owned());
+                        }
+                    } else if item_id == mi_about {
+                        *pending_display_for_loop.borrow_mut() = Some("Calc v1.0".to_owned());
+                    } else if item_id == mi_standard {
+                        let mut state = state_for_loop.borrow_mut();
+                        state.display.clear();
+                        *pending_display_for_loop.borrow_mut() = Some(state.display_text());
+                    } else if item_id == mi_scientific {
+                        *pending_display_for_loop.borrow_mut() = Some("Scientific Mode".to_owned());
+                    }
+                }
+                UiEvent::WindowResized { widget_id, width, height } => {
+                    if widget_id == window_id {
+                        resize_pending = Some((width, height));
+                    }
+                }
+                _ => {}
             }
-        })
-        .expect("dispatch should succeed");
+        }).expect("dispatch should succeed");
+
+        if let Some((w, h)) = resize_pending {
+            ui.compute_layout(window_id, w as f32, h as f32).unwrap();
+        }
 
         if let Some(text) = pending_display.borrow_mut().take() {
-            let _ = ui.set_text(display, &text);
+            let _ = ui.set_text(display_id, &text);
         }
 
         if !should_exit.get() {
@@ -600,7 +203,5 @@ fn main() {
     all(target_os = "windows", feature = "windows-backend"),
 )))]
 fn main() {
-    eprintln!(
-        "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
-    );
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
 }

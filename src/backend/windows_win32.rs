@@ -162,7 +162,7 @@ impl Win32Backend {
                 lpszClassName: PCWSTR(class_name_w.as_ptr()),
                 style: CS_HREDRAW | CS_VREDRAW,
                 lpfnWndProc: Some(window_proc),
-                hbrBackground: HBRUSH(null_mut()),
+                hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH((5 + 1) as _),
                 ..Default::default()
             };
 
@@ -288,97 +288,9 @@ impl Win32Backend {
         Ok((width.max(1), height.max(1)))
     }
 
-    fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let mut current = Some(widget_id);
-        while let Some(id) = current {
-            self.reflow_children(id)?;
-            current = self.widget_parents.get(&id).copied();
-        }
-        Ok(())
-    }
+    fn reflow_from(&mut self, _widget_id: WidgetId) -> GuiResult<()> { Ok(()) }
 
-    fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
-        let Some(parent_widget) = self.widgets.get(&parent_id).copied() else {
-            return Ok(());
-        };
-        if !matches!(parent_widget.kind, WidgetKind::Window | WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
-            return Ok(());
-        }
-
-        let children = self
-            .child_order
-            .get(&parent_id)
-            .cloned()
-            .unwrap_or_default();
-        if children.is_empty() {
-            return Ok(());
-        }
-
-        let (parent_width, parent_height) = self.client_size(parent_widget.hwnd)?;
-        let flow_direction = if matches!(parent_widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
-            self.container_directions
-                .get(&parent_id)
-                .copied()
-                .unwrap_or(ContainerDirection::Vertical)
-        } else {
-            ContainerDirection::Vertical
-        };
-
-        let mut cursor = 0;
-        for child_id in children {
-            let Some(child_widget) = self.widgets.get(&child_id).copied() else {
-                continue;
-            };
-
-            let explicit_position = self.explicit_positions.get(&child_id).copied();
-            let explicit_size = self.explicit_sizes.get(&child_id).copied();
-            let mut size = explicit_size.unwrap_or(self.preferred_size(child_id)?);
-
-            if explicit_size.is_none() {
-                match flow_direction {
-                    ContainerDirection::Vertical => size.0 = parent_width.max(1),
-                    ContainerDirection::Horizontal => size.1 = parent_height.max(1),
-                }
-            }
-
-            size.0 = size.0.max(1);
-            size.1 = size.1.max(1);
-
-            let position = if let Some(value) = explicit_position {
-                value
-            } else {
-                match flow_direction {
-                    ContainerDirection::Vertical => (0, cursor),
-                    ContainerDirection::Horizontal => (cursor, 0),
-                }
-            };
-
-            unsafe {
-                SetWindowPos(
-                    child_widget.hwnd,
-                    HWND(null_mut()),
-                    position.0,
-                    position.1,
-                    size.0,
-                    size.1,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                )
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
-            }
-
-            if explicit_position.is_none() {
-                cursor += if flow_direction == ContainerDirection::Vertical {
-                    size.1
-                } else {
-                    size.0
-                };
-            }
-
-            self.reflow_children(child_id)?;
-        }
-
-        Ok(())
-    }
+    fn reflow_children(&mut self, _parent_id: WidgetId) -> GuiResult<()> { Ok(()) }
 
     pub fn run_message_loop() -> GuiResult<()> {
         unsafe {
@@ -824,6 +736,27 @@ impl Backend for Win32Backend {
                 return Err(GuiError::Backend("CreateMenu failed".to_owned()));
             }
             self.menus.insert(menu_id, handle);
+        }
+        Ok(())
+    }
+
+    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
+            let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
+                GuiError::Backend(format!("Parent menu not found: {}", parent_id.0))
+            })?;
+            
+            let submenu_handle = CreatePopupMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
+            if submenu_handle.0 == null_mut() {
+                return Err(GuiError::Backend("CreatePopupMenu failed".to_owned()));
+            }
+            
+            let text_w = to_wide(text);
+            AppendMenuW(parent_handle, MF_POPUP, submenu_handle.0 as usize, PCWSTR(text_w.as_ptr()))
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+                
+            self.menus.insert(submenu_id, submenu_handle);
         }
         Ok(())
     }
