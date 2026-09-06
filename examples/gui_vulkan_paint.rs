@@ -98,8 +98,6 @@ mod vulkan_cube {
         render_finished_semaphore: vk::Semaphore,
         in_flight_fence: vk::Fence,
         vertex_buffer: vk::Buffer,
-        vertex_buffer_memory: vk::DeviceMemory,
-        index_buffer: vk::Buffer,
         pub vertex_buffer_memory: vk::DeviceMemory,
         pub points: Vec<Vertex>,
         pub was_mouse_down: bool,
@@ -294,10 +292,6 @@ mod vulkan_cube {
                     if self.points.len() < 99990 {
                         let new_pt = Vertex { pos: [x_in, y_in, 0.0], color: [0.0, 1.0, 0.0] };
                         
-                        if !self.points.is_empty() && self.points.len() % 2 != 0 {
-                            let last_pt = *self.points.last().unwrap();
-                            self.points.push(last_pt);
-                            self.points.push(new_pt);
                         if self.was_mouse_down {
                             if !self.points.is_empty() && self.points.len() % 2 == 0 {
                                 let last_pt = *self.points.last().unwrap();
@@ -1057,7 +1051,6 @@ mod vulkan_cube {
         graphics_pipeline: vk::Pipeline,
         pipeline_layout: vk::PipelineLayout,
         vertex_buffer: vk::Buffer,
-        pub points: Vec<Vertex>,
         vertex_count: u32,
         push_constants: [f32; 4],
     ) -> GuiResult<()> {
@@ -1302,7 +1295,6 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let window = ui
-        .create(WidgetKind::Window, Some("VulkanCanvas widget example"))
         .create(WidgetKind::Window, Some("Vulkan MS Paint"))
         .expect("window should be created");
     ui.set_size(window, 960, 640)
@@ -1318,7 +1310,6 @@ fn main() {
     let title = ui
         .create(
             WidgetKind::Label,
-            Some("Vulkan canvas with controls (toggle spin with checkbox)"),
             Some("Draw on the canvas using your mouse!"),
         )
         .expect("label should be created");
