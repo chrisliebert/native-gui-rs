@@ -1,0 +1,21 @@
+# macOS Backend Requirements
+
+## Overview
+The macOS backend will provide native GUI rendering for `native-gui-rs` applications running on Apple platforms. It will use the `cocoa` and `objc` crates to interface with AppKit.
+
+## Functional Requirements
+1. **Window Management:** Create, show, and handle events for native macOS windows (`NSWindow`).
+2. **Widget Parity:** Support all `WidgetKind` variants defined in the shared API (Labels, Buttons, TextInputs, etc.) using AppKit equivalents (`NSTextField`, `NSButton`, etc.).
+3. **Event Loop:** Implement `UiEvent` polling and dispatching via the `NSApplication` run loop.
+4. **Layout:** Translate shared container layouts (vertical/horizontal) into macOS coordinate layouts.
+5. **Dialogs:** Implement `FileChooserDialog` using `NSOpenPanel` and `AlertDialog` using `NSAlert`.
+6. **Clipboard:** Implement clipboard operations using `NSPasteboard`.
+
+## Non-Functional Requirements
+1. **Performance:** UI rendering and event handling must not block the main thread unnecessarily.
+2. **Safety:** Encapsulate unsafe Objective-C message passing within safe Rust abstractions.
+3. **Portability:** Building with `cargo build` on a macOS target should seamlessly link AppKit without extra user configuration.
+
+## Scope
+Initial implementation will focus on Tier 1 and Tier 2 widgets, with Tier 3 (complex data grids) stubbed or partially implemented using simple table views.
+
