@@ -640,7 +640,6 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                let list_for_index = list.clone();
                 list.connect_row_selected(move |_, row| {
                     let selected = row
                         .as_ref()
@@ -648,7 +647,7 @@ impl Backend for GtkBackend {
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
                     let index = row.as_ref().and_then(|value| {
-                        let row_index = list_for_index.row_index(value);
+                        let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
@@ -803,20 +802,21 @@ impl Backend for GtkBackend {
                     entry.set_text(text);
                 }
                 let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let changed_events = Rc::clone(&events);
                 entry.connect_changed(move |value| {
-                    events.borrow_mut().push_back(UiEvent::TextChanged {
+                    changed_events.borrow_mut().push_back(UiEvent::TextChanged {
                         widget_id,
                         text: value.text().to_string(),
                     });
                 });
-                let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let submitted_events = Rc::clone(&events);
                 entry.connect_activate(move |value| {
-                    events.borrow_mut().push_back(UiEvent::TextSubmitted {
-                        widget_id,
-                        text: value.text().to_string(),
-                    });
+                    submitted_events
+                        .borrow_mut()
+                        .push_back(UiEvent::TextSubmitted {
+                            widget_id,
+                            text: value.text().to_string(),
+                        });
                 });
                 NativeWidget::TextInput(entry)
             }
@@ -905,7 +905,6 @@ impl Backend for GtkBackend {
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                let list_for_index = list.clone();
                 list.connect_row_selected(move |_, row| {
                     let selected = row
                         .as_ref()
@@ -913,7 +912,7 @@ impl Backend for GtkBackend {
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
                     let index = row.as_ref().and_then(|value| {
-                        let row_index = list_for_index.row_index(value);
+                        let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {

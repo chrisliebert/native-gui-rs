@@ -128,7 +128,7 @@ fn main() {
                         *current_text.borrow_mut() = text;
                     }
                 }
-                UiEvent::SelectionChanged { widget_id, selected } => {
+                UiEvent::SelectionChanged { widget_id, selected, index: _ } => {
                     if widget_id == open_btn {
                         if let Some(path) = selected {
                             load_file = Some(path);

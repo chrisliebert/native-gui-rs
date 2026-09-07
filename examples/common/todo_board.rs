@@ -447,7 +447,7 @@ impl TodoBoard {
             UiEvent::TextChanged { widget_id, text } if widget_id == self.widgets.input => {
                 self.draft = Some(text);
             }
-            UiEvent::SelectionChanged { widget_id, selected } => {
+            UiEvent::SelectionChanged { widget_id, selected, index: _ } => {
                 let column_index = Column::ALL
                     .into_iter()
                     .find(|col| widget_id == self.widgets.column(*col).list)

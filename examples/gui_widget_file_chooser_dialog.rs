@@ -47,7 +47,7 @@ fn main() {
     let mut closed = false;
     while !closed {
         ui.dispatch_events(|event| match event {
-            UiEvent::SelectionChanged { widget_id, selected } if widget_id == file_chooser => {
+            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == file_chooser => {
                 match selected {
                     Some(path) => println!("Selected file: {path}"),
                     None => println!("File chooser canceled"),

@@ -438,7 +438,7 @@ fn main() {
             UiEvent::WindowClosed { widget_id } if widget_id == window => {
                 closed = true;
             }
-            UiEvent::SelectionChanged { widget_id, selected } if widget_id == kind_combo => {
+            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == kind_combo => {
                 if let Some(kind_text) = selected {
                     selected_kind = parse_widget_kind(&kind_text);
                     pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));

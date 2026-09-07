@@ -1406,7 +1406,7 @@ fn main() {
                     {
                         renderer.set_spinning(checked);
                     }
-                    native_gui_rs::UiEvent::SelectionChanged { widget_id, selected }
+                    native_gui_rs::UiEvent::SelectionChanged { widget_id, selected, index: _ }
                         if widget_id == spin_speed =>
                     {
                         if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {

@@ -46,6 +46,7 @@ graph TD
 
 - `Fs` trait: `list`, `exists`, `is_dir`, `create_dir`, `rename`, `trash`, `copy(from, to, &mut dyn FnMut(u64, u64))`, `remove_permanently`, `open_with_default`, `home_dir`.
 - `FileManagerModel::new(fs: Box<dyn Fs>)`, `current_dir()`, `entries()`, `selection()`, `visible_entries() -> Vec<(usize, &Entry)>`, `set_filter`, `set_show_hidden`, `navigate_to`, `up`, `back`, `forward`, `select(Vec<usize>)`, `selected_entries`, `selection_size`, `open_selected -> OpenOutcome`, `new_folder`, `rename_selected`, `delete_selected -> DeleteOutcome`, `delete_selected_permanently`, `copy_selected`, `cut_selected`, `paste(overwrite, &mut dyn FnMut(u64,u64))`, `status_text`, `last_action`, `human_size`.
+- FS-003 additions (confirm-flow variants): `show_hidden`, `go_home`, `rename_path`, `delete_paths`, `delete_paths_permanently`.
 - Selection stores indices into `entries()` (the sorted, unfiltered listing); `visible_entries` returns those indices so UI code can map filtered rows back.
 - Errors: `FsError::{Io, NotFound, NotADir, AlreadyExists, InvalidName, TrashFailed, NothingSelected}`.
 

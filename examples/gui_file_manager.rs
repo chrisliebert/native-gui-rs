@@ -258,6 +258,7 @@ fn main() {
         Refresh,
         ToggleHidden,
         Open,
+        Select(usize),
         SelectByName(String),
         SetFilter(String),
     }
@@ -291,11 +292,19 @@ fn main() {
                         actions.push(Action::Navigate(path.clone()));
                     }
                 }
-                UiEvent::SelectionChanged { widget_id, selected } => {
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    index,
+                } => {
                     if widget_id == places {
                         actions.push(Action::Home);
                     } else if widget_id == grid {
-                        if let Some(name) = selected {
+                        // Prefer the row position the backend reports; fall
+                        // back to name matching when no index is available.
+                        if let Some(index) = index {
+                            actions.push(Action::Select(index));
+                        } else if let Some(name) = selected {
                             actions.push(Action::SelectByName(name));
                         }
                     }
@@ -371,6 +380,9 @@ fn main() {
                         model.last_action = format!("Open failed: {err}");
                     }
                 },
+                Action::Select(index) => {
+                    model.select(vec![index]);
+                }
                 Action::SelectByName(name) => {
                     let index = model
                         .visible_entries()
