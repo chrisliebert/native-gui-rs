@@ -1,6 +1,6 @@
 # WYSIWYG Editor Detailed Design
 
-Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-011`. Library additions described here must land doc-first in `docs/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
+Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in `docs/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
 
 ## Design revisions
 
@@ -206,6 +206,7 @@ pub enum EditorCommand {
 - `apply` and `invert` mirror each other exactly; `invert` is `apply` over the swapped fields.
 - Coalescing: consecutive `MoveNode` or `ResizeNode` for the same node inside one gesture collapse into one command (`from` of the first, `to` of the last), so one undo restores the pre-gesture state.
 - History: 200 entries, dropping the oldest; a new command after undo truncates the redo tail.
+- Cap derivation: 200 entries bounds worst-case undo memory — a `RemoveNode` payload is a full subtree, so at 10,000 nodes and roughly 1 KB per node the ceiling is about 200 MB; typical documents (~100 nodes) stay far below it and get effectively unlimited history.
 
 ### 4.6 JSON format (`json.rs`)
 
