@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
 };
@@ -17,15 +17,16 @@ use windows::Win32::UI::Controls::Dialogs::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
+    AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CallWindowProcW, CreateMenu,
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_READONLY, EnableWindow, GetMessageW, GetWindowLongW, GetWindowTextLengthW,
+    ES_MULTILINE, ES_READONLY, EnableWindow, GWLP_WNDPROC, GetMessageW, GetPropW, GetWindowLongPtrW,
+    GetWindowLongW, GetWindowTextLengthW,
     GetWindowTextW, GetParent, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW,
     MF_STRING, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
-    SetParent, SetWindowLongW,
+    SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
     SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
-    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
+    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
     GetClientRect, MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
 };
@@ -109,6 +110,8 @@ const BM_GETCHECK: u32 = 0x00F0;
 const BST_UNCHECKED: usize = 0;
 const BST_CHECKED: usize = 1;
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
+const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
+const VK_RETURN: usize = 0x0D;
 
 #[derive(Clone, Copy)]
 struct NativeWidget {
@@ -141,6 +144,7 @@ pub struct Win32Backend {
     image_sources: HashMap<WidgetId, String>,
     date_values: HashMap<WidgetId, String>,
     link_urls: HashMap<WidgetId, String>,
+    tooltips: HashMap<WidgetId, String>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
@@ -192,6 +196,7 @@ impl Win32Backend {
                 image_sources: HashMap::new(),
                 date_values: HashMap::new(),
                 link_urls: HashMap::new(),
+                tooltips: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
@@ -677,6 +682,10 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::DataList {
                 set_data_list_items(hwnd, &spec.data_list_items);
+            }
+
+            if spec.kind == WidgetKind::TextInput {
+                install_text_input_subclass(hwnd);
             }
 
             if spec.kind == WidgetKind::ListView {
@@ -1235,6 +1244,47 @@ impl Backend for Win32Backend {
             .unwrap_or_else(std::env::temp_dir))
     }
 
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        // B-018: text is stored but not painted yet. Attaching a native
+        // TOOLTIPS_CLASSW control needs a verified TOOLINFOW layout.
+        self.tooltips.insert(widget_id, text.to_owned());
+        Ok(())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        unsafe {
+            const WM_QUIT: u32 = 0x0012;
+            let mut msg = MSG::default();
+            let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
+            if result == -1 {
+                return Err(GuiError::Backend(format!(
+                    "GetMessageW failed: {}",
+                    GetLastError().0
+                )));
+            }
+            if result == 0 {
+                let window_id = self
+                    .widgets
+                    .iter()
+                    .find_map(|(widget_id, native)| {
+                        if native.kind == WidgetKind::Window {
+                            Some(*widget_id)
+                        } else {
+                            None
+                        }
+                    });
+                return Ok(window_id.map(|widget_id| UiEvent::WindowClosed { widget_id }));
+            }
+
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+            Ok(self.map_message_to_event(&msg))
+        }
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         unsafe {
             const WM_QUIT: u32 = 0x0012;
@@ -1433,6 +1483,17 @@ impl Win32Backend {
             }
         }
 
+        if msg.message == WM_BRIDGED_TEXT_SUBMIT {
+            if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
+                if native.kind == WidgetKind::TextInput {
+                    return Some(UiEvent::TextSubmitted {
+                        widget_id,
+                        text: window_text(msg.hwnd),
+                    });
+                }
+            }
+        }
+
         if msg.message == WM_SIZE {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                 let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
@@ -1495,6 +1556,7 @@ impl Win32Backend {
                 Some(UiEvent::SelectionChanged {
                     widget_id,
                     selected,
+                    index: None,
                 })
             }
             WidgetKind::AlertDialog if notification_code == BN_CLICKED => {
@@ -1548,9 +1610,12 @@ impl Win32Backend {
             }
             WidgetKind::VulkanCanvas => None,
             WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
+                const CB_GETCURSEL: u32 = 0x0147;
+                let index = SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
                 Some(UiEvent::SelectionChanged {
                     widget_id,
                     selected: Some(window_text(source_hwnd)),
+                    index: (index >= 0).then_some(index as usize),
                 })
             }
             WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
@@ -1564,9 +1629,11 @@ impl Win32Backend {
             WidgetKind::DataList | WidgetKind::ListView
                 if notification_code == LBN_SELCHANGE =>
             {
+                let (selected, index) = list_box_selection(source_hwnd);
                 Some(UiEvent::SelectionChanged {
                     widget_id,
-                    selected: list_box_selected_text(source_hwnd),
+                    selected,
+                    index,
                 })
             }
             _ => None,
@@ -1635,14 +1702,14 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
     })
 }
 
-unsafe fn list_box_selected_text(hwnd: HWND) -> Option<String> {
+unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
     const LB_GETCURSEL: u32 = 0x0188;
     const LB_GETTEXTLEN: u32 = 0x018A;
     const LB_GETTEXT: u32 = 0x0189;
 
     let index = SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
     if index < 0 {
-        return None;
+        return (None, None);
     }
 
     let length =
@@ -1655,7 +1722,52 @@ unsafe fn list_box_selected_text(hwnd: HWND) -> Option<String> {
         Some(WPARAM(index as usize)),
         Some(LPARAM(buffer.as_mut_ptr() as isize)),
     );
-    Some(String::from_utf16_lossy(&buffer[..length]))
+    (
+        Some(String::from_utf16_lossy(&buffer[..length])),
+        Some(index as usize),
+    )
+}
+
+/// Subclasses a text input so pressing Enter emits `TextSubmitted` through
+/// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
+unsafe fn install_text_input_subclass(hwnd: HWND) {
+    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, edit_subclass_proc as usize as isize);
+    let _ = SetPropW(
+        hwnd,
+        w!("NGRS_ORIG_PROC"),
+        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+    );
+}
+
+unsafe extern "system" fn edit_subclass_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_KEYDOWN: u32 = 0x0100;
+    if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_TEXT_SUBMIT,
+            Some(WPARAM(0)),
+            Some(LPARAM(0)),
+        );
+        // Swallow Enter so the control doesn't beep; the submit event
+        // carries the text and the backend maps it to `TextSubmitted`.
+        return LRESULT(0);
+    }
+
+    let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+    if original.0.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let original_fn: WNDPROC = Some(std::mem::transmute::<
+        usize,
+        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    >(original.0 as usize));
+    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 unsafe fn window_text(hwnd: HWND) -> String {
