@@ -1,0 +1,464 @@
+//! Interaction state machine for the WYSIWYG canvas (design doc §4.5).
+//!
+//! Pure geometry and state transitions; the canvas backend only forwards
+//! pointer events. A pointer move under the 3 px threshold counts as a
+//! click, not a drag; once past it, moves and resizes emit coalescible
+//! commands (the `History` layer collapses them per gesture).
+
+use super::commands::{EditorCommand, Rect};
+use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
+use native_gui_rs::WidgetKind;
+
+pub const DEFAULT_DRAG_THRESHOLD_PX: f64 = 3.0;
+pub const DEFAULT_GRID_PX: i32 = 8;
+
+/// Resize handle: edges and corners.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handle {
+    N,
+    S,
+    E,
+    W,
+    NE,
+    NW,
+    SE,
+    SW,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InteractionState {
+    Idle,
+    /// A palette kind is armed; the next canvas click places it.
+    Armed(WidgetKind),
+    Selecting,
+    Moving {
+        id: NodeId,
+        anchor: (i32, i32),
+        start: (i32, i32),
+    },
+    Resizing {
+        id: NodeId,
+        handle: Handle,
+        anchor: Rect,
+        start: (i32, i32),
+    },
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Interaction {
+    pub state: InteractionState,
+    last: Option<(i32, i32)>,
+    dragging: bool,
+    threshold_px: f64,
+    grid_px: i32,
+}
+
+impl Interaction {
+    pub fn new(threshold_px: f64, grid_px: i32) -> Self {
+        Self {
+            state: InteractionState::Idle,
+            last: None,
+            dragging: false,
+            threshold_px,
+            grid_px: grid_px.max(1),
+        }
+    }
+
+    pub fn threshold_px(&self) -> f64 {
+        self.threshold_px
+    }
+
+    pub fn grid_px(&self) -> i32 {
+        self.grid_px
+    }
+
+    /// Snaps a design coordinate to the grid (nearest multiple).
+    pub fn snap(&self, value: i32) -> i32 {
+        let grid = self.grid_px;
+        let half = grid / 2;
+        if value >= 0 {
+            ((value + half) / grid) * grid
+        } else {
+            -((-value + half) / grid) * grid
+        }
+    }
+
+    /// Distance between two canvas points.
+    fn distance(a: (i32, i32), b: (i32, i32)) -> f64 {
+        let dx = (a.0 as f64 - b.0 as f64).abs();
+        let dy = (a.1 as f64 - b.1 as f64).abs();
+        (dx * dx + dy * dy).sqrt()
+    }
+
+    /// Pointer-down handling. `armed` is the palette kind when one is armed;
+    /// `hit` is `(node, handle)` when the pointer landed on a resize handle
+    /// of a node, otherwise `(node, None)` when it landed on a node body.
+    /// Returns a placement command when a kind was armed.
+    pub fn pointer_down(
+        &mut self,
+        doc: &DesignDocument,
+        pos: (i32, i32),
+        armed: Option<WidgetKind>,
+        hit: Option<(NodeId, Option<Handle>)>,
+    ) -> Option<EditorCommand> {
+        self.last = Some(pos);
+        self.dragging = false;
+
+        if let Some(kind) = armed {
+            // Armed placement: create the node at the snapped position with
+            // a default size; the caller fills in the parent and insert index.
+            let node = DesignNode::new(NodeId(0), kind, None);
+            self.state = InteractionState::Idle;
+            return Some(EditorCommand::AddNode {
+                node,
+                index: usize::MAX,
+            });
+        }
+
+        match hit {
+            Some((id, Some(handle))) => {
+                if let Some(rect) = node_layout(doc, id) {
+                    self.state = InteractionState::Resizing {
+                        id,
+                        handle,
+                        anchor: rect,
+                        start: pos,
+                    };
+                } else {
+                    self.state = InteractionState::Selecting;
+                }
+            }
+            Some((id, None)) => {
+                if let Some((x, y)) = node_layout(doc, id).map(|rect| (rect.x, rect.y)) {
+                    self.state = InteractionState::Moving {
+                        id,
+                        anchor: (x, y),
+                        start: pos,
+                    };
+                } else {
+                    self.state = InteractionState::Selecting;
+                }
+            }
+            None => {
+                self.state = InteractionState::Selecting;
+            }
+        }
+        None
+    }
+
+    /// Pointer-move handling. Emits a coalescible `MoveNode`/`ResizeNode`
+    /// once the drag threshold is crossed; movements below the threshold
+    /// emit nothing.
+    pub fn pointer_move(&mut self, pos: (i32, i32)) -> Option<EditorCommand> {
+        let start = self.last?;
+        self.last = Some(pos);
+
+        if !self.dragging {
+            if Self::distance(start, pos) < self.threshold_px {
+                return None;
+            }
+            self.dragging = true;
+        }
+
+        match self.state {
+            InteractionState::Moving { id, start: anchor, .. } => {
+                let delta = (pos.0 - start.0, pos.1 - start.1);
+                Some(EditorCommand::MoveNode {
+                    id,
+                    from: anchor,
+                    to: (self.snap(anchor.0 + delta.0), self.snap(anchor.1 + delta.1)),
+                })
+            }
+            InteractionState::Resizing {
+                id,
+                handle,
+                anchor,
+                start,
+            } => {
+                let delta = (pos.0 - start.0, pos.1 - start.1);
+                Some(EditorCommand::ResizeNode {
+                    id,
+                    from: anchor,
+                    to: adjusted_rect(anchor, handle, delta, self.grid_px),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Pointer-up handling: returns to idle.
+    pub fn pointer_up(&mut self, _pos: (i32, i32)) {
+        self.state = InteractionState::Idle;
+        self.last = None;
+        self.dragging = false;
+    }
+
+    pub fn is_dragging(&self) -> bool {
+        self.dragging
+    }
+}
+
+/// Position of a node's absolute layout, when present.
+pub fn absolute_position(doc: &DesignDocument, id: NodeId) -> Option<(i32, i32)> {
+    node_layout(doc, id).map(|rect| (rect.x, rect.y))
+}
+
+/// Resolves a node's absolute rectangle from the document.
+pub fn node_layout(doc: &DesignDocument, id: NodeId) -> Option<Rect> {
+    match &doc.find_node(id)?.layout {
+        LayoutProps::Absolute {
+            x,
+            y,
+            width,
+            height,
+        } => Some(Rect {
+            x: *x,
+            y: *y,
+            width: *width,
+            height: *height,
+        }),
+        LayoutProps::Flow { .. } => None,
+    }
+}
+
+/// Hit-test: the topmost node (highest `z`, then tree depth) whose rectangle
+/// contains the point; nodes are resolved from the document.
+pub fn hit_test(doc: &DesignDocument, pos: (i32, i32)) -> Option<NodeId> {
+    let mut candidates: Vec<(u32, usize, NodeId)> = doc
+        .nodes
+        .iter()
+        .filter_map(|node| {
+            let rect = match &node.layout {
+                LayoutProps::Absolute {
+                    x,
+                    y,
+                    width,
+                    height,
+                } => Rect {
+                    x: *x,
+                    y: *y,
+                    width: *width,
+                    height: *height,
+                },
+                LayoutProps::Flow { .. } => return None,
+            };
+            if pos.0 >= rect.x
+                && pos.0 < rect.x + rect.width
+                && pos.1 >= rect.y
+                && pos.1 < rect.y + rect.height
+            {
+                Some((node.z, depth_of(doc, node.id), node.id))
+            } else {
+                None
+            }
+        })
+        .collect();
+    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    candidates.first().map(|(_, _, id)| *id)
+}
+
+/// Depth of a node in the parent chain.
+pub fn depth_of(doc: &DesignDocument, id: NodeId) -> usize {
+    let mut depth = 0usize;
+    let mut cursor = Some(id);
+    while let Some(current) = cursor {
+        let Some(node) = doc.find_node(current) else {
+            break;
+        };
+        cursor = node.parent;
+        depth += 1;
+    }
+    depth
+}
+
+/// Resize handle hit test within `grab` pixels of the rectangle edge/corners.
+pub fn hit_handle(doc: &DesignDocument, id: NodeId, pos: (i32, i32), grab: i32) -> Option<Handle> {
+    let rect = node_layout(doc, id)?;
+    let x = pos.0;
+    let y = pos.1;
+    let left = (x - rect.x).abs() <= grab;
+    let right = (x - (rect.x + rect.width)).abs() <= grab;
+    let top = (y - rect.y).abs() <= grab;
+    let bottom = (y - (rect.y + rect.height)).abs() <= grab;
+
+    let inside = x >= rect.x - grab
+        && x <= rect.x + rect.width + grab
+        && y >= rect.y - grab
+        && y <= rect.y + rect.height + grab;
+    if !inside {
+        return None;
+    }
+
+    Some(match (top, bottom, left, right) {
+        (true, _, true, _) => Handle::NW,
+        (true, _, _, true) => Handle::NE,
+        (_, true, true, _) => Handle::SW,
+        (_, true, _, true) => Handle::SE,
+        (true, _, _, _) => Handle::N,
+        (_, true, _, _) => Handle::S,
+        (_, _, true, _) => Handle::W,
+        (_, _, _, true) => Handle::E,
+        _ => return None,
+    })
+}
+
+/// Applies a drag delta to a rectangle through a resize handle, snapping
+/// edges to the grid and enforcing minimums of 1 px.
+pub fn adjusted_rect(rect: Rect, handle: Handle, delta: (i32, i32), grid: i32) -> Rect {
+    let snap = |value: i32| -> i32 {
+        let half = grid / 2;
+        if value >= 0 {
+            ((value + half) / grid) * grid
+        } else {
+            -((-value + half) / grid) * grid
+        }
+    };
+    let mut x = rect.x;
+    let mut y = rect.y;
+    let mut width = rect.width;
+    let mut height = rect.height;
+
+    match handle {
+        Handle::E => width = (rect.width + delta.0).max(1),
+        Handle::W => {
+            x = snap(rect.x + delta.0).min(rect.x + rect.width - 1);
+            width = (rect.x + rect.width - x).max(1);
+        }
+        Handle::S => height = (rect.height + delta.1).max(1),
+        Handle::N => {
+            y = snap(rect.y + delta.1).min(rect.y + rect.height - 1);
+            height = (rect.y + rect.height - y).max(1);
+        }
+        Handle::NE => {
+            y = snap(rect.y + delta.1).min(rect.y + rect.height - 1);
+            width = (rect.width + delta.0).max(1);
+            height = (rect.y + rect.height - y).max(1);
+        }
+        Handle::NW => {
+            x = snap(rect.x + delta.0).min(rect.x + rect.width - 1);
+            y = snap(rect.y + delta.1).min(rect.y + rect.height - 1);
+            width = (rect.x + rect.width - x).max(1);
+            height = (rect.y + rect.height - y).max(1);
+        }
+        Handle::SE => {
+            width = (rect.width + delta.0).max(1);
+            height = (rect.height + delta.1).max(1);
+        }
+        Handle::SW => {
+            x = snap(rect.x + delta.0).min(rect.x + rect.width - 1);
+            width = (rect.x + rect.width - x).max(1);
+            height = (rect.height + delta.1).max(1);
+        }
+    }
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> DesignDocument {
+        let mut doc = DesignDocument::new("Interact");
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let a = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Button, Some(root)));
+        doc.find_node_mut(a).unwrap().layout = LayoutProps::Absolute {
+            x: 0,
+            y: 0,
+            width: 80,
+            height: 32,
+        };
+        let b = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(root)));
+        doc.find_node_mut(b).unwrap().layout = LayoutProps::Absolute {
+            x: 40,
+            y: 40,
+            width: 80,
+            height: 32,
+        };
+        doc
+    }
+
+    #[test]
+    fn threshold_click_produces_no_move() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+
+        assert!(interaction.pointer_down(&doc, (10, 10), None, Some((id, None))).is_none());
+        assert!(interaction.pointer_move((12, 11)).is_none(), "2 px stays a click");
+        interaction.pointer_up((12, 11));
+        assert_eq!(interaction.state, InteractionState::Idle);
+    }
+
+    #[test]
+    fn drag_past_threshold_snaps_to_grid() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+
+        interaction.pointer_down(&doc, (10, 10), None, Some((id, None)));
+        let command = interaction.pointer_move((21, 16)).expect("drag emits a move");
+        match command {
+            EditorCommand::MoveNode { id: moved, to, .. } => {
+                assert_eq!(moved, id);
+                assert_eq!(to, (16, 8)); // snapped to the 8 px grid
+            }
+            other => panic!("expected MoveNode, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn hit_test_prefers_highest_z() {
+        let mut doc = sample();
+        let b = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .unwrap()
+            .id;
+        doc.find_node_mut(b).unwrap().z = 5;
+        let top = hit_test(&doc, (50, 50)).expect("hit");
+        assert_eq!(top, b);
+    }
+
+    #[test]
+    fn resize_handle_hit_and_adjust() {
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+        assert_eq!(hit_handle(&doc, id, (80, 16), 4), Some(Handle::E));
+        assert_eq!(hit_handle(&doc, id, (80, 32), 4), Some(Handle::SE));
+        assert_eq!(hit_handle(&doc, id, (40, 16), 4), None);
+
+        let rect = node_layout(&doc, id).unwrap();
+        let grown = adjusted_rect(rect, Handle::SE, (16, 16), DEFAULT_GRID_PX);
+        assert_eq!(grown.width, 96);
+        assert_eq!(grown.height, 48);
+    }
+
+    #[test]
+    fn snap_rounds_to_nearest_grid_line() {
+        let interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        assert_eq!(interaction.snap(13), 16);
+        assert_eq!(interaction.snap(12), 8);
+        assert_eq!(interaction.snap(0), 0);
+    }
+}

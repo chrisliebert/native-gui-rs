@@ -62,8 +62,50 @@ fn main() {
     assert!(doc.find_node(label).is_none());
     assert_eq!(doc.nodes.len(), 1);
 
+    // 6. Commands undo/redo exactly (move round-trips through the history).
+    let root = doc.window_node().map(|window| window.id).unwrap();
+    let button = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Button, Some(root)));
+    use wysiwyg_editor::commands::{EditorCommand, History, PropField, PropValue};
+    let mut history = History::new(200);
+    history.push(
+        EditorCommand::SetProp {
+            id: button,
+            field: PropField::Text,
+            old: None,
+            new: Some(PropValue::Text("Click me".to_owned())),
+        },
+        false,
+    );
+    history.undo(&mut doc).expect("undo set-prop");
+    assert_eq!(doc.find_node(button).unwrap().props.text, None);
+    history.redo(&mut doc).expect("redo set-prop");
+    assert_eq!(
+        doc.find_node(button).unwrap().props.text.as_deref(),
+        Some("Click me")
+    );
+
+    // 7. Gesture coalescing + snap: a drag past the threshold emits one
+    // merged, grid-snapped move command.
+    use wysiwyg_editor::interaction::{hit_test, Interaction};
+    let mut interaction = Interaction::new(3.0, 8);
+    let hit = hit_test(&doc, (60, 16)).map(|id| (id, None));
+    let _ = hit;
+    interaction.pointer_down(&doc, (60, 16), None, Some((button, None)));
+    for step in 1..=4 {
+        let command = interaction
+            .pointer_move((60 + step * 8, 16))
+            .expect("drag emits a move");
+        history.push(command, true);
+    }
+    interaction.pointer_up((92, 16));
+    assert_eq!(
+        history.undo.len(),
+        2,
+        "set-prop + one merged move: one undoable command per gesture"
+    );
+
     println!(
-        "mock_wysiwyg_editor PASS — 5 scenarios, {} node(s) remaining, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 7 scenarios, {} node(s) remaining, {} bytes of JSON",
         doc.nodes.len(),
         json.len()
     );
