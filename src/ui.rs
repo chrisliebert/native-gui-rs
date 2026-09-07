@@ -106,6 +106,14 @@ pub trait Backend {
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
     /// Returns the platform-specific application data directory.
     fn data_dir(&self) -> GuiResult<PathBuf>;
+    /// Sets tooltip text for a widget.
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
+    /// Blocks until the next UI event is available.
+    ///
+    /// Unlike `poll_event`, this parks the thread inside the platform's
+    /// event system instead of busy-polling. Returns `None` when the
+    /// application should exit.
+    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>>;
     /// Polls the next pending UI event.
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
 }
@@ -629,6 +637,38 @@ impl<B: Backend> Ui<B> {
     /// subdirectory of this path instead of the current working directory.
     pub fn app_data_dir(&self) -> GuiResult<PathBuf> {
         self.backend.data_dir()
+    }
+
+    /// Sets tooltip text for a widget.
+    pub fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.tooltip = Some(text.to_owned());
+        self.backend.set_tooltip(widget_id, text)
+    }
+
+    /// Blocks until the next UI event is available, keeping the registered
+    /// layout root and callbacks in sync before returning it.
+    ///
+    /// Returns `None` when the application should exit (e.g. the last
+    /// window was closed).
+    pub fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        let event = self.backend.wait_event()?;
+        if let Some(event) = &event {
+            if let UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = event
+            {
+                if self.layout_root == Some(*widget_id) {
+                    let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
+                }
+            }
+            self.dispatch_registered_callbacks(event);
+        }
+        Ok(event)
     }
 
     /// Polls one event from the backend.

@@ -116,6 +116,8 @@ pub struct WidgetSpec {
     pub date_value: Option<String>,
     /// Optional link URL metadata.
     pub link_url: Option<String>,
+    /// Optional tooltip text metadata.
+    pub tooltip: Option<String>,
     /// Optional split ratio metadata (`0..=100`).
     pub split_ratio: Option<u8>,
 }
@@ -158,6 +160,7 @@ impl WidgetSpec {
             image_source: None,
             date_value: None,
             link_url: None,
+            tooltip: None,
             split_ratio: None,
         }
     }
@@ -289,6 +292,12 @@ impl WidgetSpec {
     /// Sets link URL metadata.
     pub fn with_link_url(mut self, url: impl Into<String>) -> Self {
         self.link_url = Some(url.into());
+        self
+    }
+
+    /// Sets tooltip text metadata.
+    pub fn with_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        self.tooltip = Some(tooltip.into());
         self
     }
 

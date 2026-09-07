@@ -39,6 +39,10 @@ fn main() {
 
         ui.show(root_id).unwrap();
 
+        // Library-managed resize: the declarative root re-lays out itself on
+        // window resize; no manual plumbing needed.
+        ui.set_layout_root(root_id).expect("register layout root");
+
         let mut counter = 0;
 
         let mut closed = false;
