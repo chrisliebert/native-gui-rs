@@ -20,6 +20,11 @@ use std::path::{Component, Path, PathBuf};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
+use std::collections::HashSet;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::rc::Rc;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -31,7 +36,7 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetKind, WidgetId};
+use native_gui_rs::{ContainerDirection, TreeItem, Ui, UiEvent, WidgetKind, WidgetId};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -91,6 +96,60 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<Vec<String>> {
             vec![entry.name.clone(), size, modified]
         })
         .collect()
+}
+
+/// Collects folder-tree nodes, one level per expanded directory. Row order
+/// matches `TreeItem::indented_rows`, with `paths` kept in parallel.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn collect_tree(
+    path: &Path,
+    node_label: String,
+    expanded: &HashSet<PathBuf>,
+    items: &mut Vec<TreeItem>,
+    paths: &mut Vec<PathBuf>,
+) {
+    paths.push(path.to_path_buf());
+    let mut item = TreeItem::new(node_label);
+    if expanded.contains(path) {
+        if let Ok(read) = std::fs::read_dir(path) {
+            let mut dirs: Vec<PathBuf> = read
+                .filter_map(|entry| entry.ok())
+                .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
+                .map(|entry| entry.path())
+                .collect();
+            dirs.sort();
+            let mut children = Vec::new();
+            for dir in dirs {
+                let label = dir
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("/")
+                    .to_owned();
+                collect_tree(&dir, label, expanded, &mut children, paths);
+            }
+            item.children = children;
+        }
+    }
+    items.push(item);
+}
+
+/// Rebuilds the sidebar folder tree rooted at `root`.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn rebuild_tree(
+    root: &Path,
+    expanded: &HashSet<PathBuf>,
+    items: &mut Vec<TreeItem>,
+    paths: &mut Vec<PathBuf>,
+) {
+    items.clear();
+    paths.clear();
+    collect_tree(root, "Home".to_owned(), expanded, items, paths);
 }
 
 /// Replaces the breadcrumb buttons for `dir`. One button per path component;
@@ -165,6 +224,12 @@ fn main() {
     let places = ui
         .create(WidgetKind::DataList, None)
         .expect("create places");
+    let left_col = ui
+        .create(WidgetKind::Container, None)
+        .expect("create left column");
+    let tree = ui
+        .create(WidgetKind::TreeView, None)
+        .expect("create tree");
     let grid = ui
         .create(WidgetKind::DataGrid, None)
         .expect("create grid");
@@ -201,7 +266,11 @@ fn main() {
     ui.attach(toolbar, home_btn).expect("attach home");
     ui.attach(toolbar, path_input).expect("attach path");
     ui.attach(toolbar, filter_input).expect("attach filter");
-    ui.attach(split, places).expect("attach places");
+    ui.set_container_direction(left_col, ContainerDirection::Vertical)
+        .expect("left column direction");
+    ui.attach(left_col, places).expect("attach places");
+    ui.attach(left_col, tree).expect("attach tree");
+    ui.attach(split, left_col).expect("attach left column");
     ui.attach(split, grid).expect("attach grid");
 
     // --- Menu bar ------------------------------------------------------
@@ -242,6 +311,15 @@ fn main() {
     ui.set_data_list_items(places, &[home_dir.display().to_string()])
         .expect("seed places");
 
+    let mut expanded: HashSet<PathBuf> = HashSet::new();
+    for ancestor in home_dir.ancestors() {
+        expanded.insert(ancestor.to_path_buf());
+    }
+    let mut tree_items: Vec<TreeItem> = Vec::new();
+    let mut tree_paths: Vec<PathBuf> = Vec::new();
+    rebuild_tree(&home_dir, &expanded, &mut tree_items, &mut tree_paths);
+    let _ = ui.set_tree_items(tree, &tree_items);
+
     let mut crumbs: Vec<(WidgetId, PathBuf)> = Vec::new();
     rebuild_breadcrumbs(&mut ui, toolbar, &mut crumbs, model.current_dir(), &home_dir);
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
@@ -261,6 +339,7 @@ fn main() {
         Select(usize),
         SelectByName(String),
         SetFilter(String),
+        TreeSelect(usize),
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -299,6 +378,10 @@ fn main() {
                 } => {
                     if widget_id == places {
                         actions.push(Action::Home);
+                    } else if widget_id == tree {
+                        if let Some(index) = index {
+                            actions.push(Action::TreeSelect(index));
+                        }
                     } else if widget_id == grid {
                         // Prefer the row position the backend reports; fall
                         // back to name matching when no index is available.
@@ -396,6 +479,21 @@ fn main() {
                     model.set_filter(filter);
                     entries_dirty = true;
                 }
+                Action::TreeSelect(index) => {
+                    if let Some(path) = tree_paths.get(index).cloned() {
+                        if path.is_dir() {
+                            if expanded.contains(&path) {
+                                expanded.remove(&path);
+                            } else {
+                                expanded.insert(path.clone());
+                            }
+                            if model.navigate_to(path).is_ok() {
+                                entries_dirty = true;
+                                dir_dirty = true;
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -409,6 +507,8 @@ fn main() {
             );
             let _ = ui.set_text(path_input, &model.current_dir().display().to_string());
             entries_dirty = true;
+            rebuild_tree(&home_dir, &expanded, &mut tree_items, &mut tree_paths);
+            let _ = ui.set_tree_items(tree, &tree_items);
         }
         if entries_dirty {
             let _ = ui.set_data_grid_rows(grid, &grid_rows(&model));

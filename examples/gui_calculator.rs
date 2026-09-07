@@ -51,31 +51,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-#[derive(Default)]
-struct CalculatorState {
-    display: String,
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-impl CalculatorState {
-    fn press(&mut self, token: &str) {
-        if token == "C" {
-            self.display.clear();
-        } else {
-            self.display.push_str(token);
-        }
-    }
-    fn display_text(&self) -> String {
-        if self.display.is_empty() {
-            "0".to_owned()
-        } else {
-            self.display.clone()
-        }
-    }
-}
+#[path = "common/calculator_core.rs"]
+mod calculator_core;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -127,6 +104,7 @@ fn main() {
 
     let mut window_id = WidgetId(0);
     let mut display_id = WidgetId(0);
+    let mut status_id = WidgetId(0);
     let mut keypad_id = WidgetId(0);
 
     let mut app = Window::new("Calculator")
@@ -141,13 +119,26 @@ fn main() {
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
-                        .flex_grow(0.2)
+                        .flex_grow(0.22)
                         .bg_color(Color::rgb(244, 244, 244))
+                )
+                .child(
+                    // Status line: transient menu feedback lives here, never
+                    // in the calculator display (B-036).
+                    Container::horizontal()
+                        .flex_grow(0.08)
+                        .bg_color(Color::rgb(231, 231, 231))
+                        .child(
+                            Label::new("")
+                                .bind_id(&mut status_id)
+                                .flex_grow(1.0)
+                                .bg_color(Color::rgb(244, 244, 244))
+                        )
                 )
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
-                        .flex_grow(0.8)
+                        .flex_grow(0.7)
                         .gap(6.0, 6.0)
                         .bg_color(Color::rgb(231, 231, 231))
                 )
@@ -160,6 +151,13 @@ fn main() {
     add_button_row(&mut ui, keypad_id, &[("4", "4", 42), ("5", "5", 42), ("6", "6", 42), ("×", "*", 42), ("(", "(", 42), (")", ")", 42)], &mut button_map);
     add_button_row(&mut ui, keypad_id, &[("1", "1", 42), ("2", "2", 42), ("3", "3", 42), ("−", "-", 42), ("x²", "SQR", 42), ("√", "SQRT", 42)], &mut button_map);
     add_button_row(&mut ui, keypad_id, &[("0", "0", 42), (".", ".", 42), ("%", "%", 42), ("+", "+", 42), ("＝", "=", 90)], &mut button_map);
+
+    // Scientific keys are hidden in Standard mode (View menu, B-036).
+    let scientific_ids: Vec<WidgetId> = button_map
+        .iter()
+        .filter(|(_, token)| matches!(token.as_str(), "(" | ")" | "%" | "SQR" | "SQRT"))
+        .map(|(id, _)| *id)
+        .collect();
 
     let menu_id = ui.create_menu().expect("create menu");
     
@@ -189,13 +187,19 @@ fn main() {
     // the window is resized. No manual resize plumbing.
     ui.set_layout_root(window_id).expect("register layout root");
 
-    let calculator_state = Rc::new(RefCell::new(CalculatorState::default()));
+    let calculator_state = Rc::new(RefCell::new(calculator_core::Calculator::new()));
     let pending_display = Rc::new(RefCell::new(None::<String>));
+    // Interim app-local clipboard: the library clipboard API only supports
+    // data widgets (B-052 tracks OS clipboard support for text widgets).
     let mut my_clipboard = String::new();
+    let mut scientific_mode = true;
+    let mut window_size: (i32, i32) = (318, 322);
 
     while !should_exit.get() {
         let state_for_loop = Rc::clone(&calculator_state);
         let pending_display_for_loop = Rc::clone(&pending_display);
+        let mut mode_toggle: Option<bool> = None;
+        let mut pending_status: Option<String> = None;
 
         ui.dispatch_events(|event| {
             match event {
@@ -203,39 +207,66 @@ fn main() {
                     if let Some(token) = button_map.get(&widget_id) {
                         let mut state = state_for_loop.borrow_mut();
                         state.press(token);
-                        let text = state.display_text();
-                        *pending_display_for_loop.borrow_mut() = Some(text);
+                        *pending_display_for_loop.borrow_mut() = Some(state.display());
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     if item_id == mi_copy {
-                        my_clipboard = state_for_loop.borrow().display_text();
-                        *pending_display_for_loop.borrow_mut() = Some("Copied!".to_owned());
+                        my_clipboard = state_for_loop.borrow().display();
+                        pending_status = Some("Copied".to_owned());
                     } else if item_id == mi_paste {
                         if !my_clipboard.is_empty() {
                             let mut state = state_for_loop.borrow_mut();
-                            state.display = my_clipboard.clone();
-                            *pending_display_for_loop.borrow_mut() = Some(state.display_text());
+                            state.set_display(my_clipboard.clone());
+                            *pending_display_for_loop.borrow_mut() = Some(state.display());
+                            pending_status = Some("Pasted".to_owned());
                         } else {
-                            *pending_display_for_loop.borrow_mut() = Some("Empty Paste!".to_owned());
+                            pending_status = Some("Clipboard is empty".to_owned());
                         }
                     } else if item_id == mi_about {
-                        *pending_display_for_loop.borrow_mut() = Some("Calc v1.0".to_owned());
+                        pending_status =
+                            Some("Calculator — native-gui-rs demo (v0.1.1)".to_owned());
                     } else if item_id == mi_standard {
-                        let mut state = state_for_loop.borrow_mut();
-                        state.display.clear();
-                        *pending_display_for_loop.borrow_mut() = Some(state.display_text());
+                        mode_toggle = Some(false);
                     } else if item_id == mi_scientific {
-                        *pending_display_for_loop.borrow_mut() = Some("Scientific Mode".to_owned());
+                        mode_toggle = Some(true);
                     }
                 }
-                UiEvent::WindowResized { .. } => {
-                    // Handled by the library: the registered layout root is
-                    // recomputed automatically on resize.
+                UiEvent::WindowResized { width, height, .. } => {
+                    // The layout itself is library-managed (`set_layout_root`);
+                    // the size is tracked so mode toggles can relayout.
+                    window_size = (width, height);
                 }
                 _ => {}
             }
         }).expect("dispatch should succeed");
+
+        if let Some(scientific) = mode_toggle {
+            if scientific != scientific_mode {
+                scientific_mode = scientific;
+                for id in &scientific_ids {
+                    if scientific {
+                        let _ = ui.show(*id);
+                    } else {
+                        let _ = ui.hide(*id);
+                    }
+                }
+                let _ = ui.compute_layout(
+                    window_id,
+                    window_size.0 as f32,
+                    window_size.1 as f32,
+                );
+            }
+            pending_status = Some(if scientific {
+                "Scientific mode".to_owned()
+            } else {
+                "Standard mode".to_owned()
+            });
+        }
+
+        if let Some(status) = pending_status {
+            let _ = ui.set_text(status_id, &status);
+        }
 
         if let Some(text) = pending_display.borrow_mut().take() {
             let _ = ui.set_text(display_id, &text);

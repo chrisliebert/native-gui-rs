@@ -28,6 +28,7 @@ examples=(
   mock_widget_data_list
   mock_widget_data_grid
   mock_todo_board
+  mock_file_manager
 )
 
 for example in "${examples[@]}"; do

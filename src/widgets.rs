@@ -65,6 +65,46 @@ impl Color {
     }
 }
 
+/// Hierarchical item for `WidgetKind::TreeView` content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeItem {
+    /// Display label for this node.
+    pub label: String,
+    /// Child nodes (empty for leaves).
+    pub children: Vec<TreeItem>,
+}
+
+impl TreeItem {
+    /// Creates a leaf node.
+    pub fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            children: Vec::new(),
+        }
+    }
+
+    /// Appends a child node.
+    pub fn with_child(mut self, child: TreeItem) -> Self {
+        self.children.push(child);
+        self
+    }
+
+    /// Flattens the tree into display rows, indented by depth (first cut:
+    /// tree views render as selectable indented rows).
+    pub fn indented_rows(&self) -> Vec<String> {
+        let mut rows = Vec::new();
+        self.collect_rows(0, &mut rows);
+        rows
+    }
+
+    fn collect_rows(&self, depth: usize, rows: &mut Vec<String>) {
+        rows.push(format!("{}{}", "  ".repeat(depth), self.label));
+        for child in &self.children {
+            child.collect_rows(depth + 1, rows);
+        }
+    }
+}
+
 /// In-memory widget description shared between `Ui` and backends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetSpec {
@@ -90,6 +130,8 @@ pub struct WidgetSpec {
     pub data_list_items: Vec<String>,
     /// Row-major cell values for data grid widgets.
     pub data_grid_rows: Vec<Vec<String>>,
+    /// Hierarchical items for `WidgetKind::TreeView`.
+    pub tree_items: Vec<TreeItem>,
     /// Optional background color.
     pub background_color: Option<Color>,
     /// Alert severity metadata (only meaningful for `WidgetKind::AlertDialog`).
@@ -110,6 +152,8 @@ pub struct WidgetSpec {
     pub tab_items: Vec<String>,
     /// Optional selected item index metadata.
     pub selected_index: Option<usize>,
+    /// Optional multi-selection indices metadata (list/tree widgets).
+    pub selected_indices: Vec<usize>,
     /// Optional image source metadata.
     pub image_source: Option<String>,
     /// Optional date metadata (`YYYY-MM-DD`).
@@ -143,6 +187,7 @@ impl WidgetSpec {
             position: None,
             data_list_items: Vec::new(),
             data_grid_rows: Vec::new(),
+            tree_items: Vec::new(),
             background_color: None,
             alert_level: if kind == WidgetKind::AlertDialog {
                 Some(AlertLevel::Info)
@@ -157,6 +202,7 @@ impl WidgetSpec {
             group_name: None,
             tab_items: Vec::new(),
             selected_index: None,
+            selected_indices: Vec::new(),
             image_source: None,
             date_value: None,
             link_url: None,
@@ -217,6 +263,12 @@ impl WidgetSpec {
         self
     }
 
+    /// Sets hierarchical items for `WidgetKind::TreeView`.
+    pub fn with_tree_items(mut self, items: impl IntoIterator<Item = TreeItem>) -> Self {
+        self.tree_items = items.into_iter().collect();
+        self
+    }
+
     /// Sets optional background color metadata for a widget.
     pub fn with_background_color(mut self, color: Color) -> Self {
         self.background_color = Some(color);
@@ -256,6 +308,12 @@ impl WidgetSpec {
     /// Sets numeric value metadata.
     pub fn with_value(mut self, value: i32) -> Self {
         self.value = Some(value);
+        self
+    }
+
+    /// Sets multi-selection indices metadata.
+    pub fn with_selected_indices(mut self, indices: impl IntoIterator<Item = usize>) -> Self {
+        self.selected_indices = indices.into_iter().collect();
         self
     }
 
@@ -377,7 +435,11 @@ mod tests {
         assert_eq!(spec.image_source, None);
         assert_eq!(spec.date_value, None);
         assert_eq!(spec.link_url, None);
+        assert_eq!(spec.tooltip, None);
         assert_eq!(spec.split_ratio, None);
+
+        let spec = spec.with_tooltip("Helpful hint");
+        assert_eq!(spec.tooltip.as_deref(), Some("Helpful hint"));
     }
 
     #[test]

@@ -196,3 +196,35 @@ fn functional_app_data_dir_is_temp_dir_on_mock() {
 
     assert_eq!(ui.app_data_dir().unwrap(), std::env::temp_dir());
 }
+
+#[test]
+fn functional_tree_items_populate_on_mock() {
+    use native_gui_rs::TreeItem;
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Tree")).unwrap();
+    let tree = ui.create(WidgetKind::TreeView, None).unwrap();
+    ui.attach(window, tree).unwrap();
+
+    let items = vec![
+        TreeItem::new("Documents")
+            .with_child(TreeItem::new("Archive").with_child(TreeItem::new("Old"))),
+        TreeItem::new("Downloads"),
+    ];
+    ui.set_tree_items(tree, &items).unwrap();
+    assert_eq!(ui.widget(tree).unwrap().tree_items, items);
+    assert_eq!(
+        items[0].indented_rows(),
+        vec![
+            "Documents".to_owned(),
+            "  Archive".to_owned(),
+            "    Old".to_owned()
+        ]
+    );
+
+    let button = ui.create(WidgetKind::Button, Some("b")).unwrap();
+    let err = ui.set_tree_items(button, &items).expect_err("button should be rejected");
+    assert_eq!(err, GuiError::UnsupportedWidget("set_tree_items"));
+}

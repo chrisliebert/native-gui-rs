@@ -30,6 +30,7 @@ Widget-family-specific APIs:
 - Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`, `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
+- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK paint natively; Win32 stores only — B-031)
 
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
@@ -41,6 +42,11 @@ Event surface (`UiEvent`) relevant to widgets:
 - `DateChanged`
 - `LinkActivated`
 - `ProgressChanged`
+
+Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
+(GTK main context / Win32 `GetMessageW`) until the next event, then returns it
+after running the layout-root and callback hooks; `Ui::poll_event()` stays
+non-blocking for legacy busy loops.
 
 ## Category index
 
@@ -257,7 +263,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_list_items(...)`
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`.
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`).
 - Example: `examples/gui_widget_list_view.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_list_view.png`
 
@@ -266,10 +272,12 @@ Use this quick index to jump directly to a widget section.
 ### TreeView
 
 - Kind: `WidgetKind::TreeView`
-- Purpose: hierarchical/tree-like content display (first-cut abstraction currently text-oriented in examples).
-- Key options: `text`.
-- Common APIs: `Ui::set_text(...)`.
-- Events: backend-dependent; no dedicated shared tree event variant today.
+- Purpose: hierarchical/tree-like content. First cut renders the tree as selectable indented rows (single-select); expansion is app-driven by re-populating the items.
+- Key options:
+  - `tree_items` (`TreeItem { label, children }`)
+- Common APIs:
+  - `Ui::set_tree_items(...)`
+- Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`.
 - Example: `examples/gui_widget_tree_view.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_tree_view.png`
 
@@ -404,7 +412,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_list_items(...)`
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`.
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`).
 - Example: `examples/gui_widget_data_list.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_data_list.png`
 

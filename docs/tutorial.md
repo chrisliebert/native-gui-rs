@@ -108,7 +108,7 @@ In your event dispatch closure, handle file chooser results:
 
 ```rust
 ui.dispatch_events(|event| {
-    if let UiEvent::SelectionChanged { widget_id, selected } = event {
+    if let UiEvent::SelectionChanged { widget_id, selected, .. } = event {
         if widget_id == file_picker {
             match selected {
                 Some(path) => println!("selected file: {path}"),

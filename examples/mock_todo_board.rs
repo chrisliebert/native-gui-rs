@@ -163,7 +163,12 @@ fn main() {
     let (mutations, quit) = board.apply(&pending);
     assert_eq!((mutations, quit), (0, false));
     board.render(&mut ui).expect("render");
-    let status_text_shown = ui.widget(status).unwrap().text.unwrap_or_default();
+    let status_text_shown = ui.widget(status)
+        .unwrap()
+        .text
+        .as_deref()
+        .unwrap_or_default()
+        .to_owned();
     assert!(
         status_text_shown.contains("Select a task first"),
         "status was: {status_text_shown}"

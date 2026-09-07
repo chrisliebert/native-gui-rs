@@ -41,8 +41,7 @@ fn main() {
     let real = file_manager_core::RealFs::new();
     println!("Real home directory: {}", real.home_dir().display());
 
-    let fs = std::rc::Rc::new(fixture());
-    let mut model = FileManagerModel::new(Box::new(fs.clone()));
+    let mut model = FileManagerModel::new(Box::new(fixture()));
 
     // 1. Initial listing: home folder, hidden entries excluded.
     assert_eq!(model.current_dir(), std::path::Path::new("/home/test"));
@@ -72,7 +71,15 @@ fn main() {
     let idx = model.entries().iter().position(|entry| entry.name == "Invoices").unwrap();
     model.select(vec![idx]);
     model.rename_selected("Invoices-2026").expect("rename");
-    model.delete_selected().expect("delete to trash");
+    match model.delete_selected().expect("delete to trash") {
+        DeleteOutcome::Trashed => {}
+        other => panic!("expected Trashed, got {other:?}"),
+    }
+    model.refresh().expect("refresh after trash");
+    assert!(!model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == "Invoices-2026"));
 
     // 5. Copy a file into the parent folder.
     let idx = model.entries().iter().position(|entry| entry.name == "budget.csv").unwrap();
@@ -86,6 +93,92 @@ fn main() {
     model.set_filter("bud".to_string());
     assert_eq!(model.visible_entries().len(), 1);
     model.set_filter(String::new());
+
+    // 7. Show hidden reveals the dotfile; toggling back hides it again.
+    model.set_show_hidden(true);
+    assert!(model
+        .visible_entries()
+        .iter()
+        .any(|(_, entry)| entry.name == ".hidden"));
+    model.set_show_hidden(false);
+    assert!(model
+        .visible_entries()
+        .iter()
+        .all(|(_, entry)| entry.name != ".hidden"));
+
+    // 8. Cut + paste moves a file (it must not remain in the source folder).
+    let idx = model
+        .entries()
+        .iter()
+        .position(|entry| entry.name == "budget.csv")
+        .expect("budget.csv in home");
+    model.select(vec![idx]);
+    model.cut_selected().expect("cut");
+    let archive = PathBuf::from("/home/test/Documents/Archive");
+    model.navigate_to(archive.clone()).expect("into Archive");
+    model.paste(false, &mut |_, _| {}).expect("paste move");
+    assert!(model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == "budget.csv"));
+    model.up().expect("up to Documents");
+    model.up().expect("up to home");
+    assert!(!model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == "budget.csv"));
+
+    // 9. Back/forward history navigation.
+    model.navigate_to(docs.clone()).expect("into Documents");
+    model.back().expect("back to home");
+    assert_eq!(model.current_dir(), std::path::Path::new("/home/test"));
+    model.forward().expect("forward to Documents");
+    assert_eq!(model.current_dir(), docs.as_path());
+    model.up().expect("back up to home");
+
+    // 10. Permanent delete bypasses the trash.
+    let temp_fs = file_manager_core::MockFs::new();
+    temp_fs
+        .add_dir(std::path::Path::new("/home"))
+        .expect("add /home");
+    temp_fs
+        .add_dir(std::path::Path::new("/home/test"))
+        .expect("add /home/test");
+    temp_fs
+        .add_file(std::path::Path::new("/home/test/temp.txt"), 64)
+        .expect("add temp.txt");
+    let mut temp_model = FileManagerModel::new(Box::new(temp_fs));
+    temp_model
+        .navigate_to(PathBuf::from("/home/test"))
+        .expect("navigate");
+    let idx = temp_model
+        .entries()
+        .iter()
+        .position(|entry| entry.name == "temp.txt")
+        .expect("temp.txt listed");
+    temp_model.select(vec![idx]);
+    match temp_model
+        .delete_selected_permanently()
+        .expect("permanent delete")
+    {
+        DeleteOutcome::PermanentlyDeleted => {}
+        other => panic!("expected PermanentlyDeleted, got {other:?}"),
+    }
+    assert!(!temp_model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == "temp.txt"));
+
+    // 11. Multi-select reports the combined size in the status text.
+    let visible_indices: Vec<usize> = model.visible_entries().iter().map(|(index, _)| *index).collect();
+    model.select(visible_indices);
+    assert!(model.selection_size() > 0);
+    assert!(model.status_text().contains("2 selected"));
+    model.select(Vec::new());
+
+    // 12. Operations on an empty selection fail cleanly.
+    assert!(model.copy_selected().is_err());
+    assert!(model.delete_selected().is_err());
 
     // 7. Mirror the widget graph through the Mock backend (headless UI proof).
     let mut ui = Ui::new(MockBackend::default());
@@ -108,7 +201,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     println!(
-        "mock_file_manager PASS — {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 12 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
