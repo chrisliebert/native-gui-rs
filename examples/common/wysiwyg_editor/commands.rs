@@ -323,7 +323,7 @@ impl History {
     pub fn push(&mut self, command: EditorCommand, coalesce: bool) {
         if coalesce {
             if let Some(last) = self.undo.last_mut() {
-                match (last, &command) {
+                match (&*last, &command) {
                     (
                         EditorCommand::MoveNode { id, .. },
                         EditorCommand::MoveNode { id: new_id, to, .. },
@@ -370,7 +370,7 @@ impl History {
     pub fn redo(&mut self, doc: &mut DesignDocument) -> Option<EditorCommand> {
         let command = self.redo.pop()?;
         command.apply(doc);
-        self.undo.push(command);
+        self.undo.push(command.clone());
         Some(command)
     }
 
@@ -380,6 +380,11 @@ impl History {
 
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
+    }
+
+    /// Number of undoable entries (for tests and status displays).
+    pub fn undo_len(&self) -> usize {
+        self.undo.len()
     }
 }
 

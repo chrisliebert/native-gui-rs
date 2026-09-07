@@ -25,8 +25,9 @@ pub enum Handle {
     SW,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InteractionState {
+    #[default]
     Idle,
     /// A palette kind is armed; the next canvas click places it.
     Armed(WidgetKind),

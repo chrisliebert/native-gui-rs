@@ -99,7 +99,7 @@ fn main() {
     }
     interaction.pointer_up((92, 16));
     assert_eq!(
-        history.undo.len(),
+        history.undo_len(),
         2,
         "set-prop + one merged move: one undoable command per gesture"
     );
