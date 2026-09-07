@@ -518,8 +518,12 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 ### 5) Parity gaps discovered while building FS-003/FS-004 (Sprint 1)
 
 - `DataGrid` emits no selection events on any backend (GTK renders it as a read-only `TextView`), so the file manager file list uses `ListView`. Recommendation: extend the B-017 index work to `DataGrid` row selection (tracked as a backlog item) and add an activation/double-click event (`UiEvent::Activated { widget_id, index }` — GTK `row-activated`, Win32 `LBN_DBLCLK`/`NM_DBLCLK`).
+
+**Delivered (B-031, 2026-09-07):** `UiEvent::Activated { widget_id, index }` + `DataGrid` row selection at Mock/GTK/Win32 parity. GTK: `ListBox::connect_row_activated` on `ListView`/`DataList`/`TreeView`; the `DataGrid` `TextView` resolves the clicked line via `window_to_buffer_coords` + `get_iter_at_location` and emits `SelectionChanged` on button release (first-column text + line index) and `Activated` on double-click. Win32: `LBN_DBLCLK` on non-drag-source listboxes emits `Activated` (caret index); the multiline EDIT `DataGrid` is subclassed (`WM_LBUTTONUP`/`WM_LBUTTONDBLCLK` → `EM_CHARFROMPOS`/`EM_LINEFROMCHAR` line index, `EM_GETLINE` first-column text) bridged through `WM_BRIDGED_GRID_SELECT`/`WM_BRIDGED_GRID_ACTIVATE`. Mock: event flows through the dispatch pipeline (unit-tested). The file manager may now switch its file list from `ListView` to `DataGrid` when it wants a shared grid event model.
 - `Ui::set_range` accepts only `Slider`/`SpinBox`; copy progress uses percent-based `set_value` on `ProgressBar`, which is sufficient for the example (no library change needed).
 - `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
+
+**Delivered (B-032, 2026-09-07):** `Ui::show_confirm_dialog(title, message) -> GuiResult<u64>` shows a modal Yes/No dialog and returns a token; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`. Mock records the request (tests push the response); GTK uses a modal `gtk::MessageDialog` (`YesNo`, `Question`, transient for the first window) whose `connect_response` emits the event; Win32 uses blocking `MessageBoxW` (`MB_YESNO | MB_ICONQUESTION`) and queues the response through a new backend `pending_events` queue surfaced by `poll_event`/`wait_event`. The file manager's prompt/confirm flow can migrate to this API when desired.
 - GTK `remove` detaches from the parent but does not destroy a top-level window, so the dialog lifecycle is show/hide rather than create/remove.
 
 ### 6) Text clipboard API (defense review 2026-09-07, B-052)
@@ -528,6 +532,6 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - New `Backend` methods `set_clipboard_text(&mut self, text: &str)` and `clipboard_text(&mut self) -> Option<String>` with default no-op / `None` impls so existing backends keep compiling.
   - Mock: in-memory shared buffer (mirrors the `Ui` buffer).
   - GTK: `gtk::gdk::Display::default().clipboard()` — real OS write via `set_text`; real OS read via `read_text_async` driven by a bounded `MainContext::iteration(false)` loop (headless falls back to `None`).
-  - Win32: deferred to B-053 — `OpenClipboard` / `CF_UNICODETEXT` needs windows-rs 0.62 signature verification on a Windows host.
-- `Ui` paste prefers the backend's platform clipboard and falls back to the in-memory mirror, so Win32 and Mock keep working until B-053 lands.
+  - Win32: delivered by B-053 (2026-09-07) — `OpenClipboard`/`EmptyClipboard`/`SetClipboardData`/`CloseClipboard` with `CF_UNICODETEXT` and `GlobalAlloc(GMEM_MOVEABLE)`/`GlobalLock` on write; `GetClipboardData`/`GlobalSize`/`GlobalLock`/`GlobalUnlock` on read (null-terminated utf-16). Compile-verified on Windows CI only.
+- `Ui` paste prefers the backend's platform clipboard and falls back to the in-memory mirror (Mock parity).
 - Coverage: `clipboard_round_trips_text_widgets_and_labels` (ui.rs); the calculator Copy/Paste menu now uses the shared clipboard API.

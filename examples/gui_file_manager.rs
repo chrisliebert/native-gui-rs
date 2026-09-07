@@ -59,6 +59,13 @@ mod file_manager_core;
 #[path = "common/file_manager_ops.rs"]
 mod file_manager_ops;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/file_manager_bookmarks.rs"]
+mod file_manager_bookmarks;
+
 /// Days-since-epoch → `YYYY-MM-DD` (no chrono dependency).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -104,7 +111,8 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
                 .modified
                 .map(format_epoch)
                 .unwrap_or_else(|| "—".to_owned());
-            format!("{kind:<4} {size:>10}  {modified}  {}", entry.name)
+            let glyph = file_manager_ops::type_glyph(&entry.name, entry.is_dir);
+            format!("{glyph} {kind:<4} {size:>10}  {modified}  {}", entry.name)
         })
         .collect()
 }
@@ -161,6 +169,39 @@ fn rebuild_tree(
     items.clear();
     paths.clear();
     collect_tree(root, "Home".to_owned(), expanded, items, paths);
+}
+
+/// Rebuilds the places list: Home first, then the saved bookmarks (deduped).
+/// `paths` is kept parallel to the list rows for selection lookups.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn refresh_places<B: native_gui_rs::Backend>(
+    ui: &mut Ui<B>,
+    places: WidgetId,
+    paths: &mut Vec<PathBuf>,
+    bookmarks: &file_manager_bookmarks::Bookmarks,
+    home: &Path,
+) {
+    paths.clear();
+    paths.push(home.to_path_buf());
+    for path in &bookmarks.paths {
+        if path != home && !paths.contains(path) {
+            paths.push(path.clone());
+        }
+    }
+    let labels: Vec<String> = paths
+        .iter()
+        .map(|path| {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_else(|| path.to_str().unwrap_or("/"));
+            format!("📌 {name}")
+        })
+        .collect();
+    let _ = ui.set_data_list_items(places, &labels);
 }
 
 /// Replaces the tab-bar buttons. One button per tab (active tab is marked
@@ -290,6 +331,14 @@ fn main() {
     let grid = ui
         .create(WidgetKind::ListView, None)
         .expect("create grid");
+    let grid2 = ui
+        .create(WidgetKind::ListView, None)
+        .expect("create grid2");
+    let right_area = ui
+        .create(WidgetKind::Container, None)
+        .expect("create right area");
+    ui.set_container_direction(right_area, ContainerDirection::Horizontal)
+        .expect("right area direction");
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
@@ -333,7 +382,10 @@ fn main() {
     ui.attach(left_col, places).expect("attach places");
     ui.attach(left_col, tree).expect("attach tree");
     ui.attach(split, left_col).expect("attach left column");
-    ui.attach(split, grid).expect("attach grid");
+    ui.attach(split, right_area).expect("attach right area");
+    ui.attach(right_area, grid).expect("attach grid");
+    ui.attach(right_area, grid2).expect("attach grid2");
+    ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
 
     // --- Menu bar ------------------------------------------------------
     let menu = ui.create_menu().expect("create menu");
@@ -367,11 +419,20 @@ fn main() {
         .add_menu_item(view, "Show Hidden")
         .expect("add Show Hidden");
     let mi_find = ui.add_menu_item(view, "Find...").expect("add Find");
+    let mi_dual_pane = ui
+        .add_menu_item(view, "Dual Pane")
+        .expect("add Dual Pane");
     let go = ui.add_submenu(menu, "Go").expect("add Go");
     let mi_up = ui.add_menu_item(go, "Up").expect("add Up");
     let mi_back = ui.add_menu_item(go, "Back").expect("add Back");
     let mi_forward = ui.add_menu_item(go, "Forward").expect("add Forward");
     let mi_home = ui.add_menu_item(go, "Home").expect("add Home");
+    let mi_bookmark_add = ui
+        .add_menu_item(go, "Bookmark This Folder")
+        .expect("add bookmark");
+    let mi_bookmark_remove = ui
+        .add_menu_item(go, "Remove Bookmark")
+        .expect("add remove bookmark");
     let help = ui.add_submenu(menu, "Help").expect("add Help");
     let _ = ui.add_menu_item(help, "About").expect("add About");
     ui.attach_menu_to_window(window, menu).expect("attach menu");
@@ -388,11 +449,13 @@ fn main() {
         .add_menu_item(ctx, "Properties")
         .expect("add ctx Properties");
     ui.attach_context_menu(grid, ctx).expect("attach ctx to grid");
+    ui.attach_context_menu(grid2, ctx).expect("attach ctx to grid2");
     ui.attach_context_menu(places, ctx).expect("attach ctx to places");
     ui.attach_context_menu(tree, ctx).expect("attach ctx to tree");
 
     // --- Row drag-and-drop: drag grid rows onto folder rows to move -----
     ui.set_row_drag(grid, true, false).expect("grid drag source");
+    ui.set_row_drag(grid2, true, false).expect("grid2 drag source");
     ui.set_row_drag(tree, false, true).expect("tree drop target");
     ui.set_row_drag(places, false, true).expect("places drop target");
 
@@ -409,8 +472,25 @@ fn main() {
     let mut tabs = vec![FileManagerModel::new(Box::new(RealFs::new()))];
     let mut active_tab = 0usize;
     let home_dir = tabs[0].current_dir().to_path_buf();
-    ui.set_data_list_items(places, &[home_dir.display().to_string()])
-        .expect("seed places");
+
+    // Bookmarked folders (versioned JSON under the app-data dir).
+    let bookmarks_file = ui
+        .app_data_dir()
+        .map(|dir| {
+            dir.join("native-gui-rs")
+                .join("file-manager")
+                .join("bookmarks.json")
+        })
+        .unwrap_or_else(|_| PathBuf::from("bookmarks.json"));
+    let mut bookmarks = file_manager_bookmarks::Bookmarks::load(&bookmarks_file);
+
+    let mut places_paths: Vec<PathBuf> = Vec::new();
+    refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
+
+    // Dual-pane state: the right grid is a folder browser with its own model.
+    let mut dual_pane = false;
+    let mut right_model: Option<FileManagerModel> = None;
+    let mut right_dirty = false;
 
     let mut expanded: HashSet<PathBuf> = HashSet::new();
     for ancestor in home_dir.ancestors() {
@@ -461,6 +541,11 @@ fn main() {
         CloseTab,
         DropToTree(usize, Vec<usize>),
         DropToPlaces(Vec<usize>),
+        ToggleDualPane,
+        BookmarkAdd,
+        BookmarkRemove,
+        SelectPlace(usize),
+        RightSelect(usize),
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -471,7 +556,7 @@ fn main() {
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut show_hidden = false;
     let mut searching = false;
-    let mut search_rows: Vec<Vec<String>> = Vec::new();
+    let mut search_rows: Vec<String> = Vec::new();
 
     enum Pending {
         None,
@@ -520,7 +605,9 @@ fn main() {
                     index,
                 } => {
                     if widget_id == places {
-                        actions.push(Action::Home);
+                        if let Some(index) = index {
+                            actions.push(Action::SelectPlace(index));
+                        }
                     } else if widget_id == tree {
                         if let Some(index) = index {
                             actions.push(Action::TreeSelect(index));
@@ -532,6 +619,10 @@ fn main() {
                             actions.push(Action::Select(index));
                         } else if let Some(name) = selected {
                             actions.push(Action::SelectByName(name));
+                        }
+                    } else if widget_id == grid2 {
+                        if let Some(index) = index {
+                            actions.push(Action::RightSelect(index));
                         }
                     }
                 }
@@ -559,6 +650,12 @@ fn main() {
                         actions.push(Action::Forward);
                     } else if item_id == mi_home {
                         actions.push(Action::Home);
+                    } else if item_id == mi_bookmark_add {
+                        actions.push(Action::BookmarkAdd);
+                    } else if item_id == mi_bookmark_remove {
+                        actions.push(Action::BookmarkRemove);
+                    } else if item_id == mi_dual_pane {
+                        actions.push(Action::ToggleDualPane);
                     } else if item_id == mi_new_folder {
                         actions.push(Action::NewFolderRequest);
                     } else if item_id == mi_rename {
@@ -597,12 +694,9 @@ fn main() {
                         actions.push(Action::PropertiesRequest);
                     }
                 }
-                UiEvent::DragStarted { widget_id, indices } => {
-                    // Only the file grid is a drag source; keep the picked-up
-                    // rows so the drop can move exactly those entries.
-                    if widget_id == grid {
-                        let _ = indices;
-                    }
+                UiEvent::DragStarted { .. } => {
+                    // The drag payload carries the source indices to the drop
+                    // target (Dropped.source_indices); nothing to do here.
                 }
                 UiEvent::Dropped {
                     widget_id,
@@ -867,15 +961,17 @@ fn main() {
                                 search_rows = matches
                                     .iter()
                                     .map(|entry| {
-                                        vec![
-                                            entry.name.clone(),
-                                            entry.path.display().to_string(),
-                                            if entry.is_dir {
-                                                "dir".to_owned()
-                                            } else {
-                                                file_manager_core::human_size(entry.size)
-                                            },
-                                        ]
+                                        let size = if entry.is_dir {
+                                            "dir".to_owned()
+                                        } else {
+                                            file_manager_core::human_size(entry.size)
+                                        };
+                                        format!(
+                                            "{:<8} {:<60} {}",
+                                            size,
+                                            entry.name,
+                                            entry.path.display()
+                                        )
                                     })
                                     .collect();
                                 searching = true;
@@ -937,6 +1033,119 @@ fn main() {
                     };
                     let _ = show_dialog(&mut ui, &dialog, "Properties", &message, "");
                 }
+                Action::DropToTree(index, source_indices) => {
+                    if let Some(target) = tree_paths.get(index).cloned() {
+                        let visible = model.visible_entries();
+                        let sources: Vec<PathBuf> = source_indices
+                            .iter()
+                            .filter_map(|&row| visible.get(row))
+                            .map(|(_, entry)| entry.path.clone())
+                            .collect();
+                        let progress_widget = progress;
+                        match model.move_paths_to(&target, &sources, &mut |done, total| {
+                            let _ = ui.set_value(
+                                progress_widget,
+                                progress_percent(done, total) as i32,
+                            );
+                        }) {
+                            Ok(()) => {
+                                entries_dirty = true;
+                                dir_dirty = true;
+                            }
+                            Err(err) => {
+                                model.last_action = format!("Move failed: {err}");
+                            }
+                        }
+                    }
+                }
+                Action::DropToPlaces(source_indices) => {
+                    let visible = model.visible_entries();
+                    let sources: Vec<PathBuf> = source_indices
+                        .iter()
+                        .filter_map(|&row| visible.get(row))
+                        .map(|(_, entry)| entry.path.clone())
+                        .collect();
+                    let target = home_dir.clone();
+                    let progress_widget = progress;
+                    match model.move_paths_to(&target, &sources, &mut |done, total| {
+                        let _ = ui.set_value(
+                            progress_widget,
+                            progress_percent(done, total) as i32,
+                        );
+                    }) {
+                        Ok(()) => {
+                            entries_dirty = true;
+                            dir_dirty = true;
+                        }
+                        Err(err) => {
+                            model.last_action = format!("Move failed: {err}");
+                        }
+                    }
+                }
+                Action::ToggleDualPane => {
+                    dual_pane = !dual_pane;
+                    if dual_pane {
+                        let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
+                        let _ = fresh.navigate_to(home_dir.clone());
+                        right_model = Some(fresh);
+                        let _ = ui.show(grid2);
+                        right_dirty = true;
+                        model.last_action = "Dual pane on".to_owned();
+                    } else {
+                        right_model = None;
+                        let _ = ui.hide(grid2);
+                        model.last_action = "Dual pane off".to_owned();
+                    }
+                }
+                Action::BookmarkAdd => {
+                    let path = model.current_dir().to_path_buf();
+                    bookmarks.add(&path);
+                    if let Err(err) = bookmarks.save(&bookmarks_file) {
+                        model.last_action = format!("Bookmark save failed: {err}");
+                    } else {
+                        model.last_action = format!("Bookmarked {}", path.display());
+                    }
+                    refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
+                }
+                Action::BookmarkRemove => {
+                    let path = model.current_dir().to_path_buf();
+                    if bookmarks.contains(&path) {
+                        bookmarks.remove(&path);
+                        if let Err(err) = bookmarks.save(&bookmarks_file) {
+                            model.last_action = format!("Bookmark save failed: {err}");
+                        } else {
+                            model.last_action = format!("Removed bookmark {}", path.display());
+                        }
+                    } else {
+                        model.last_action = "Current folder is not bookmarked".to_owned();
+                    }
+                    refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
+                }
+                Action::SelectPlace(index) => {
+                    if let Some(path) = places_paths.get(index).cloned() {
+                        if model.navigate_to(path).is_ok() {
+                            dir_dirty = true;
+                            entries_dirty = true;
+                        }
+                    }
+                }
+                Action::RightSelect(index) => {
+                    if let Some(right) = right_model.as_mut() {
+                        let target = right
+                            .visible_entries()
+                            .get(index)
+                            .map(|(entry_index, entry)| (*entry_index, entry.path.clone()));
+                        if let Some((entry_index, path)) = target {
+                            if path.is_dir() {
+                                if right.navigate_to(path).is_ok() {
+                                    right_dirty = true;
+                                }
+                            } else {
+                                right.select(vec![entry_index]);
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -955,10 +1164,16 @@ fn main() {
         }
         if entries_dirty {
             if searching {
-                let _ = ui.set_data_grid_rows(grid, &search_rows);
+                let _ = ui.set_data_list_items(grid, &search_rows);
             } else {
-                let _ = ui.set_data_grid_rows(grid, &grid_rows(&model));
+                let _ = ui.set_data_list_items(grid, &grid_rows(model));
             }
+        }
+        if right_dirty {
+            if let Some(right) = right_model.as_ref() {
+                let _ = ui.set_data_list_items(grid2, &grid_rows(right));
+            }
+            right_dirty = false;
         }
         let _ = ui.set_text(status, &model.status_text());
 

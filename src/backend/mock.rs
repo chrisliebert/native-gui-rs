@@ -25,6 +25,8 @@ pub struct MockBackend {
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
     pub context_menus: HashMap<WidgetId, MenuId>,
+    /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
+    pub confirm_requests: Vec<(u64, String, String)>,
 }
 
 impl MockBackend {
@@ -87,6 +89,19 @@ impl Backend for MockBackend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
         self.context_menus.insert(widget_id, menu_id);
+        Ok(())
+    }
+
+    fn show_confirm_dialog(
+        &mut self,
+        token: u64,
+        title: &str,
+        message: &str,
+    ) -> GuiResult<()> {
+        // Headless backend: record the request; tests push the matching
+        // `UiEvent::DialogResponse` to simulate the user's answer.
+        self.confirm_requests
+            .push((token, title.to_owned(), message.to_owned()));
         Ok(())
     }
 

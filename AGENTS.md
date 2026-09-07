@@ -41,7 +41,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **Tests.** Mock tests in `#[cfg(test)]` modules (`src/widgets.rs`, `src/ui.rs`) and `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`). `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must enumerate every `WidgetKind` variant.
 - **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
 
-- Win32 `set_background_color` is currently stored but not painted on child controls (GTK paints via CSS) — visual parity is tracked in the backlog; keep example styling tolerant of both behaviors.
+- Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
 ## Gotchas
 
 - Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) is configured with `--features gtk-backend` (Linux-specific).
