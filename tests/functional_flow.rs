@@ -87,3 +87,104 @@ fn functional_all_tier_widgets_create_and_update() {
     ui.show(window).unwrap();
     assert_eq!(ui.widget_count(), 14);
 }
+
+#[test]
+fn functional_all_widget_kinds_create_attach_show() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Matrix")).unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(window, root).unwrap();
+
+    let all_kinds = [
+        WidgetKind::Window,
+        WidgetKind::Container,
+        WidgetKind::Label,
+        WidgetKind::Button,
+        WidgetKind::RadioButton,
+        WidgetKind::Slider,
+        WidgetKind::SpinBox,
+        WidgetKind::Separator,
+        WidgetKind::GroupBox,
+        WidgetKind::Tabs,
+        WidgetKind::Image,
+        WidgetKind::DatePicker,
+        WidgetKind::LinkLabel,
+        WidgetKind::ListView,
+        WidgetKind::TreeView,
+        WidgetKind::SplitPane,
+        WidgetKind::FileChooserDialog,
+        WidgetKind::AlertDialog,
+        WidgetKind::TextInput,
+        WidgetKind::TextArea,
+        WidgetKind::VulkanCanvas,
+        WidgetKind::Checkbox,
+        WidgetKind::ComboBox,
+        WidgetKind::ProgressBar,
+        WidgetKind::DataList,
+        WidgetKind::DataGrid,
+    ];
+
+    for kind in all_kinds {
+        let id = ui.create(kind, Some("matrix")).unwrap();
+        assert_eq!(ui.widget(id).map(|spec| spec.kind), Some(kind));
+        if kind != WidgetKind::Window {
+            ui.attach(root, id).unwrap();
+            assert_eq!(ui.widget(id).and_then(|spec| spec.parent), Some(root));
+        }
+    }
+
+    ui.show(window).unwrap();
+    assert_eq!(ui.backend().shown, vec![window]);
+    // One `window`, one `root` container, plus every kind created in the loop.
+    assert_eq!(ui.widget_count(), all_kinds.len() + 2);
+}
+
+#[test]
+fn functional_widget_lifecycle_remove_hide_enable() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Lifecycle")).unwrap();
+    let container = ui.create(WidgetKind::Container, None).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Press")).unwrap();
+    ui.attach(window, container).unwrap();
+    ui.attach(container, button).unwrap();
+    ui.show(window).unwrap();
+
+    // Hiding removes the widget from the shown set without deleting it.
+    ui.hide(window).unwrap();
+    assert!(ui.backend().shown.is_empty());
+    assert_eq!(ui.widget(window).map(|spec| spec.kind), Some(WidgetKind::Window));
+
+    ui.show(window).unwrap();
+    assert_eq!(ui.backend().shown, vec![window]);
+
+    // set_enabled stores metadata on the shared spec.
+    ui.set_enabled(button, false).unwrap();
+    assert_eq!(ui.widget(button).and_then(|spec| spec.enabled), Some(false));
+    ui.set_enabled(button, true).unwrap();
+    assert_eq!(ui.widget(button).and_then(|spec| spec.enabled), Some(true));
+
+    // Removing a leaf detaches it from the tree.
+    ui.remove(button).unwrap();
+    assert!(ui.widget(button).is_none());
+    assert_eq!(ui.widget_count(), 2);
+
+    // Removing a container cascades to its descendants.
+    let label = ui.create(WidgetKind::Label, Some("L")).unwrap();
+    ui.attach(container, label).unwrap();
+    ui.remove(container).unwrap();
+    assert!(ui.widget(container).is_none());
+    assert!(ui.widget(label).is_none());
+    assert_eq!(ui.widget_count(), 1);
+
+    // Removing an unknown widget fails.
+    let err = ui.remove(WidgetId(9999)).expect_err("remove should fail");
+    assert_eq!(err, GuiError::WidgetNotFound(9999));
+
+    // Hiding an unknown widget fails.
+    let err = ui.hide(WidgetId(9999)).expect_err("hide should fail");
+    assert_eq!(err, GuiError::WidgetNotFound(9999));
+}

@@ -17,14 +17,14 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 
 ## Build & test
 
-- `cargo test` — run tests (Mock backend, works headless).
-- `cargo check --examples` — type-check every example.
+- `cargo nextest run --profile ci` — L1–L2 tests (Mock backend, works headless); `cargo test` also works.
+- `cargo check --examples` — type-check every example (default features).
 - `cargo check --features gtk-backend --lib` — check the Linux backend.
-- `cargo run --example mock_demo` — headless demo.
+- `cargo check --examples --features gtk-backend` — type-check native examples against GTK.
 - `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
 - `cargo run --features windows-backend --example gui_widget_button` — Windows only.
-- `bash scripts/run_mock_widget_examples.sh` — run all mock examples.
-- `bash scripts/capture_gui_widget_screenshots.sh` — GTK screenshots (needs `libgtk-4-dev`, `xvfb`, `imagemagick`).
+- `bash scripts/run_widget_examples_headless.sh` — headless GTK smoke run (Xvfb + per-example timeouts).
+- `bash scripts/capture_gui_widget_screenshots.sh` — GTK screenshots + manifest (needs `libgtk-4-dev`, `xvfb`, `imagemagick`); then `bash scripts/verify_screenshot_manifest.sh`.
 
 Full CI matrix: `.github/workflows/ci.yml`.
 
@@ -33,12 +33,12 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **Mock first, then parity.** New behavior must work in `mock.rs` + at least one native backend. `CONTRIBUTING.md` expects Mock + GTK + Win32 parity before a widget is considered done.
 - **`Ui::set_*` pattern.** Look up the `WidgetSpec`, validate the widget kind, update the field, then forward to `self.backend.set_*(...)`. Backend methods repeat the kind guard and return `GuiError::UnsupportedWidget`.
 - **Additive changes.** Keep the public API small and backend-agnostic; prefer new `WidgetKind` variants + `WidgetSpec` metadata over per-backend APIs.
-- **Examples come in pairs.** `examples/gui_widget_<name>.rs` (native) and `examples/mock_widget_<name>.rs` (headless), one capability per file.
+- **Native examples + headless tests.** One native example per capability (`examples/gui_widget_<name>.rs`); headless coverage lives in `#[cfg(test)]` modules and `tests/functional_flow.rs` (Mock backend) — no `mock_*` example binaries.
 - **Platform work lives in the library, never in examples.** Example code may only use the shared `Ui`/`Backend` API. If an app needs behavior the API doesn't provide (Win32 message handling, GTK CSS, layout-on-resize, …), build it into the library with Mock + GTK + Win32 parity first, then consume it from the example. No `#[cfg(target_os = ...)]` workarounds inside examples.
 - **App examples share a backend-agnostic core in `examples/common/`.** Put state, layout, rendering, and persistence in a shared module (e.g. `common/todo_board.rs`), with thin native (`gui_*`) and headless (`mock_*`) entry points — the same pattern as `common/platform_backend.rs`. This separates infrastructure/native concerns from application concerns.
 - **Examples must compile with default features.** CI runs `cargo check --examples` with no features enabled; fully `#[cfg]`-gate native code behind backend features and keep a fallback `fn main()`.
 - **Improvement loop.** Treat every example/doc edit as an API audit: whenever you notice a parity gap or missing capability, prefer fixing it in the library, file a `docs/backlog.md` item for anything deferred, and surface these suggestions to the user proactively.
-- **Tests.** Mock functional tests in `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`).
+- **Tests.** Mock tests in `#[cfg(test)]` modules (`src/widgets.rs`, `src/ui.rs`) and `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`). `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must enumerate every `WidgetKind` variant.
 - **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
 
 - Win32 `set_background_color` is currently stored but not painted on child controls (GTK paints via CSS) — visual parity is tracked in the backlog; keep example styling tolerant of both behaviors.
@@ -55,4 +55,5 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - `docs/widget-reference.md` — per-widget API reference.
 - `docs/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
+- `docs/testing-matrix.md` — canonical live matrix + per-widget screenshot gallery (source of truth once the plan is fully implemented).
 - `CONTRIBUTING.md` — workflow and PR checklist.

@@ -171,7 +171,7 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
 - Native menu flow: `examples/gui_menu_example.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
-- All widgets in mock mode: `examples/mock_demo.rs`
+- Headless widget coverage: `tests/functional_flow.rs` (Mock backend)
 
 Run data widget demos directly:
 

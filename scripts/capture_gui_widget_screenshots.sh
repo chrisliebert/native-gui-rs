@@ -141,41 +141,6 @@ graceful_stop() {
   kill -KILL "${pid}" >/dev/null 2>&1 || true
 }
 
-write_manifest() {
-  local manifest_file="${OUTPUT_DIR}/manifest.json"
-  local entries=()
-  local entry=""
-  local status=""
-
-  for example in "${examples[@]}"; do
-    if [[ -f "${OUTPUT_DIR}/${example}.png" ]]; then
-      status="captured"
-    else
-      status="missing"
-    fi
-    entry="    { \"feature\": \"${example}\", \"screenshot\": \"screenshots/widgets/${example}.png\", \"status\": \"${status}\" }"
-    entries+=("${entry}")
-  done
-
-  {
-    echo "{"
-    echo "  \"features\": ["
-    if [[ "${#entries[@]}" -gt 0 ]]; then
-      local last=$(( ${#entries[@]} - 1 ))
-      for i in "${!entries[@]}"; do
-        if [[ "$i" -eq "$last" ]]; then
-          printf '%s\n' "${entries[$i]}"
-        else
-          printf '%s,\n' "${entries[$i]}"
-        fi
-      done
-    fi
-    echo "  ]"
-    echo "}"
-  } > "${manifest_file}"
-  echo "[manifest] wrote ${manifest_file} (${#entries[@]} features)"
-}
-
 failures=0
 
 for example in "${examples[@]}"; do

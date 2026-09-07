@@ -17,12 +17,12 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateMenu,
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_READONLY, GetMessageW, GetWindowLongW, GetWindowTextLengthW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
+    ES_MULTILINE, ES_READONLY, EnableWindow, GetMessageW, GetWindowLongW, GetWindowTextLengthW,
     GetWindowTextW, GetParent, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW,
     MF_STRING, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
     SetParent, SetWindowLongW,
-    SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
@@ -1182,6 +1182,48 @@ impl Backend for Win32Backend {
             }
         }
 
+        Ok(())
+    }
+
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            let _ = ShowWindow(widget.hwnd, SW_HIDE);
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let hwnd = match self.widgets.get(&widget_id) {
+            Some(widget) => widget.hwnd,
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+
+        self.widgets.remove(&widget_id);
+        self.widget_parents.remove(&widget_id);
+        self.child_order.remove(&widget_id);
+        for children in self.child_order.values_mut() {
+            children.retain(|&id| id != widget_id);
+        }
+        self.demo_cube_widgets.remove(&widget_id);
+        Ok(())
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            let _ = EnableWindow(widget.hwnd, BOOL::from(enabled));
+        }
         Ok(())
     }
 
