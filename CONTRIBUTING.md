@@ -9,6 +9,17 @@ Thank you for helping improve native-gui-rs.
 - Documentation: improve examples, tutorial clarity, and widget reference coverage.
 - Tests: add Mock backend functional tests for new behavior.
 
+## Good First Issues
+
+If you're new to the project, look for issues tagged with the `good first issue` label on GitHub. 
+These are typically:
+- Simple bug fixes or API cleanups
+- Adding new properties to existing widgets (e.g., adding `set_text_color` to `Label`)
+- Porting an existing widget from one backend to another
+- Writing a new example in the `examples/` directory
+
+Leave a comment on the issue saying you'd like to work on it, and the maintainers will help guide you!
+
 ## Development workflow
 
 1. Open or reference an issue describing scope and expected behavior.

@@ -33,7 +33,7 @@ fn main() {
         .create(WidgetKind::Container, None)
         .expect("container should be created");
     let file_chooser = ui
-        .create(WidgetKind::FileChooserDialog, Some("Choose a file…"))
+        .create(WidgetKind::FileChooserDialog, Some("Choose a file..."))
         .expect("file chooser should be created");
 
     ui.attach(window, container)
