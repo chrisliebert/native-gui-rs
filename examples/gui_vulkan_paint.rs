@@ -1356,6 +1356,7 @@ fn main() {
         native_gui_rs::VulkanCanvasHandle::Win32 { hwnd, .. } => hwnd as isize,
         _ => panic!("Not supported"),
     };
+    #[cfg(feature = "vulkan-demo")]
     let mut renderer = match vulkan_cube::create_cube_renderer(handle) {
         Ok(value) => {
             value.print_summary();
