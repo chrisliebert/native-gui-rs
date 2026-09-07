@@ -654,7 +654,7 @@ impl Backend for GtkBackend {
                 let items = data_list_items(spec);
                 set_data_list_widget_items(&list, &items);
                 let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let selection_events = Rc::clone(&events);
                 list.connect_row_selected(move |_, row| {
                     let selected = row
                         .as_ref()
@@ -665,13 +665,13 @@ impl Backend for GtkBackend {
                         let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
-                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
                         index,
                     });
                 });
-                let events_multi = Rc::clone(&events);
+                let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
@@ -679,7 +679,7 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
                             widget_id,
                             indices,
                         });
@@ -693,20 +693,20 @@ impl Backend for GtkBackend {
                 let items = tree_rows(spec);
                 set_data_list_widget_items(&list, &items);
                 let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let selection_events = Rc::clone(&events);
                 list.connect_row_selected(move |_, row| {
                     let selected = row
                         .and_then(|value| value.child())
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
                     let index = row.map(|value| value.index() as usize);
-                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
                         index,
                     });
                 });
-                let events_multi = Rc::clone(&events);
+                let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
@@ -714,7 +714,7 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
                             widget_id,
                             indices,
                         });
@@ -958,7 +958,7 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items);
 
                 let widget_id = spec.id;
-                let events = Rc::clone(&events);
+                let selection_events = Rc::clone(&events);
                 list.connect_row_selected(move |_, row| {
                     let selected = row
                         .as_ref()
@@ -969,14 +969,14 @@ impl Backend for GtkBackend {
                         let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
-                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
                         index,
                     });
                 });
 
-                let events_multi = Rc::clone(&events);
+                let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
@@ -984,7 +984,7 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
                             widget_id,
                             indices,
                         });

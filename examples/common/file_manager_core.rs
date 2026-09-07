@@ -870,6 +870,47 @@ impl FileManagerModel {
         self.last_action = format!("{verb} {} item(s)", clipboard.sources.len());
         self.refresh()
     }
+
+    /// Recursively searches the current directory for entries whose name
+    /// contains `needle` (case-insensitive), reporting `(visited, matches)`.
+    /// Traversal is bounded at 100,000 entries to avoid runaway walks.
+    pub fn search(
+        &self,
+        needle: &str,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<Vec<Entry>, FsError> {
+        let needle = needle.trim().to_lowercase();
+        if needle.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut results = Vec::new();
+        let mut visited = 0u64;
+        search_dir(self.fs.as_ref(), &self.current_dir, &needle, &mut visited, &mut results)?;
+        on_progress(visited, results.len() as u64);
+        Ok(results)
+    }
+}
+
+fn search_dir(
+    fs: &dyn Fs,
+    dir: &Path,
+    needle: &str,
+    visited: &mut u64,
+    results: &mut Vec<Entry>,
+) -> Result<(), FsError> {
+    if *visited >= 100_000 {
+        return Ok(());
+    }
+    for entry in fs.list(dir)? {
+        *visited += 1;
+        if entry.name.to_lowercase().contains(needle) {
+            results.push(entry);
+        }
+        if entry.is_dir {
+            search_dir(fs, &entry.path, needle, visited, results)?;
+        }
+    }
+    Ok(())
 }
 
 fn selected_paths(selection: &[usize], entries: &[Entry]) -> Vec<PathBuf> {
@@ -1193,6 +1234,21 @@ mod tests {
         model.go_home().unwrap();
         assert_eq!(model.current_dir(), Path::new("/home/test"));
         assert!(!model.show_hidden());
+    }
+
+    #[test]
+    fn search_finds_matches_recursively() {
+        let mut model = test_model();
+        model.navigate_to(PathBuf::from("/home/test")).unwrap();
+        let mut progress = Vec::new();
+        let matches = model
+            .search("pdf", &mut |visited, found| progress.push((visited, found)))
+            .unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].name, "old.pdf");
+        assert!(!progress.is_empty());
+        let none = model.search("zzz", &mut |_, _| {}).unwrap();
+        assert!(none.is_empty());
     }
 
     #[test]
