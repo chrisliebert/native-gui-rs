@@ -6,7 +6,15 @@ pub enum UiEvent {
     Clicked { widget_id: WidgetId },
     Toggled { widget_id: WidgetId, checked: bool },
     TextChanged { widget_id: WidgetId, text: String },
-    SelectionChanged { widget_id: WidgetId, selected: Option<String> },
+    SelectionChanged {
+        widget_id: WidgetId,
+        selected: Option<String>,
+        /// Position of the selection within the widget (list/combo/tab),
+        /// when the backend can report it. Prefer this over matching by
+        /// `selected` text, which is not unique.
+        index: Option<usize>,
+    },
+    TextSubmitted { widget_id: WidgetId, text: String },
     ValueChanged { widget_id: WidgetId, value: i32 },
     DateChanged { widget_id: WidgetId, iso_date: String },
     LinkActivated { widget_id: WidgetId, url: String },

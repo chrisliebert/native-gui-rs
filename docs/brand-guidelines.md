@@ -137,6 +137,8 @@ A rounded-square window outline. The title bar carries three color chips:
 per backend. The widget glyph `▣` sits in the body. Reads instantly as
 "native window" and encodes the three-backend architecture.
 
+File: `docs/screenshots/brand/mark.svg`.
+
 **Concept B — Wordmark only**
 
 `native-gui-rs` in JetBrains Mono, with the `-rs` suffix in Platform Blue and
@@ -146,6 +148,8 @@ a small green terminal prompt `❯` prefix: `❯ native-gui-rs`.
 
 The same window glyph, but the body fill is **Premium Gold** — used only on
 commercial/pricing material.
+
+File: `docs/screenshots/brand/logo.svg`.
 
 ### 5.4 Iconography
 
@@ -217,5 +221,5 @@ desktop UI testable in CI. Write once. Ship native. Test anywhere.
 - [ ] Update README hero + badges (MIT core + Premium gold badge).
 - [ ] Apply palette to `docs/business-plan-deck.md` (Marp theme variables).
 - [ ] Create social profiles with the bios above.
-- [ ] Add a `docs/screenshots/brand/` folder with the logo in SVG (Concept A).
+- [x] Add brand SVGs: `mark.svg` (Concept A, primary) and `logo.svg` (Concept C, premium).
 - [ ] Trademark search before the paid launch.

@@ -590,6 +590,7 @@ impl Backend for GtkBackend {
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected: Some(page_num.to_string()),
+                        index: Some(page_num as usize),
                     });
                 });
                 NativeWidget::Tabs(notebook)
@@ -639,14 +640,21 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let list_for_index = list.clone();
                 list.connect_row_selected(move |_, row| {
                     let selected = row
+                        .as_ref()
                         .and_then(|value| value.child())
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
+                    let index = row.as_ref().and_then(|value| {
+                        let row_index = list_for_index.row_index(value);
+                        (row_index >= 0).then_some(row_index as usize)
+                    });
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
+                        index,
                     });
                 });
                 NativeWidget::ListView(list)
@@ -706,7 +714,11 @@ impl Backend for GtkBackend {
 
                         response_events
                             .borrow_mut()
-                            .push_back(UiEvent::SelectionChanged { widget_id, selected });
+                            .push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected,
+                                index: None,
+                            });
 
                         if let Some(state) = chooser_state_response.upgrade() {
                             state.borrow_mut().take();
@@ -798,6 +810,14 @@ impl Backend for GtkBackend {
                         text: value.text().to_string(),
                     });
                 });
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                entry.connect_activate(move |value| {
+                    events.borrow_mut().push_back(UiEvent::TextSubmitted {
+                        widget_id,
+                        text: value.text().to_string(),
+                    });
+                });
                 NativeWidget::TextInput(entry)
             }
             WidgetKind::TextArea => {
@@ -867,6 +887,7 @@ impl Backend for GtkBackend {
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected: value.active_text().map(|text| text.to_string()),
+                        index: value.active().map(|index| index as usize),
                     });
                 });
                 NativeWidget::ComboBox(combo_box)
@@ -884,14 +905,21 @@ impl Backend for GtkBackend {
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let list_for_index = list.clone();
                 list.connect_row_selected(move |_, row| {
                     let selected = row
+                        .as_ref()
                         .and_then(|value| value.child())
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
+                    let index = row.as_ref().and_then(|value| {
+                        let row_index = list_for_index.row_index(value);
+                        (row_index >= 0).then_some(row_index as usize)
+                    });
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
                         selected,
+                        index,
                     });
                 });
 
@@ -1530,6 +1558,29 @@ impl Backend for GtkBackend {
     fn data_dir(&self) -> GuiResult<PathBuf> {
         // XDG data home, e.g. ~/.local/share — per-user application data.
         Ok(gtk::glib::user_data_dir())
+    }
+
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_tooltip_text(Some(text));
+        Ok(())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        let context = gtk::glib::MainContext::default();
+        loop {
+            while context.pending() {
+                context.iteration(false);
+            }
+            if let Some(event) = self.events.borrow_mut().pop_front() {
+                return Ok(Some(event));
+            }
+            // Block inside the platform event system until something fires.
+            context.iteration(true);
+        }
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {

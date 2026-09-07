@@ -359,7 +359,7 @@ L0 unit tests additionally prove `apply` then `invert` is the identity for every
   - Key deliverables: native editor on GTK and Win32 with the full interaction set.
 - M16.4 live preview and polish, about 2 weeks.
   - Key deliverables: native preview window, snap/grid settings UI, status bar, docs and screenshots.
-- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start. `prd.md` Phase 3 now reads about 10 weeks; treat 10–12 weeks as the planning buffer.
+- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start. `prd.md` Phase 3 now reads about 12 weeks; treat 12–14 weeks as the planning buffer.
 - Dependencies: the bottom pane's `TreeView` upgrade waits on `set_tree_items` from the file-manager PRD, and drag-onto-container reparenting waits on M13 drag-and-drop. Both are v2 upgrades, not v1 blockers.
 
 ## 8. Risks and mitigations

@@ -185,6 +185,9 @@ fn main() {
     ui.set_size(window_id, 318, 322).unwrap();
     ui.compute_layout(window_id, 318.0, 322.0).unwrap();
     ui.show(window_id).expect("show window");
+    // Library-managed resize: `dispatch_events` recomputes the layout whenever
+    // the window is resized. No manual resize plumbing.
+    ui.set_layout_root(window_id).expect("register layout root");
 
     let calculator_state = Rc::new(RefCell::new(CalculatorState::default()));
     let pending_display = Rc::new(RefCell::new(None::<String>));
@@ -193,8 +196,6 @@ fn main() {
     while !should_exit.get() {
         let state_for_loop = Rc::clone(&calculator_state);
         let pending_display_for_loop = Rc::clone(&pending_display);
-        let mut resize_pending = None;
-        let mut show_about = false;
 
         ui.dispatch_events(|event| {
             match event {
@@ -228,18 +229,13 @@ fn main() {
                         *pending_display_for_loop.borrow_mut() = Some("Scientific Mode".to_owned());
                     }
                 }
-                UiEvent::WindowResized { widget_id, width, height } => {
-                    if widget_id == window_id {
-                        resize_pending = Some((width, height));
-                    }
+                UiEvent::WindowResized { .. } => {
+                    // Handled by the library: the registered layout root is
+                    // recomputed automatically on resize.
                 }
                 _ => {}
             }
         }).expect("dispatch should succeed");
-
-        if let Some((w, h)) = resize_pending {
-            ui.compute_layout(window_id, w as f32, h as f32).unwrap();
-        }
 
         if let Some(text) = pending_display.borrow_mut().take() {
             let _ = ui.set_text(display_id, &text);

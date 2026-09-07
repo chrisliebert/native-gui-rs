@@ -61,6 +61,8 @@ fn main() {
     .expect("register close callback");
 
     ui.show(window).expect("show window");
+    // Library-managed resize: layout recomputes automatically for this root.
+    ui.set_layout_root(window).expect("register layout root");
 
     println!("Interact with the window; events are printed below.");
     let mut closed = false;

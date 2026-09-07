@@ -341,6 +341,19 @@ impl Backend for MockBackend {
         Ok(std::env::temp_dir())
     }
 
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.tooltip = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        // Headless backend: nothing to block on; drain the queue.
+        Ok(self.events.pop_front())
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         Ok(self.events.pop_front())
     }
