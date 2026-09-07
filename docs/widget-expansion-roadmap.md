@@ -406,3 +406,114 @@ If scope is constrained, implement only:
 - `Tabs`
 
 Then reassess usage and parity gaps before Tier 2/3.
+
+---
+
+## File manager epic designs (FS-006)
+
+These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired examples/tests → release checklist + changelog).
+
+### 1) `TreeItem` + `Ui::set_tree_items` (GH-027)
+
+`TreeView` exists in `WidgetKind` but has no population API (`WidgetSpec.text` only), so the sidebar folder tree cannot be built yet.
+
+**Shared model additions**
+
+- `WidgetSpec.tree_items: Vec<TreeItem>` metadata.
+- `pub struct TreeItem { pub label: String, pub children: Vec<TreeItem> }` — nested, no depth limit; keep it value-oriented so it serializes/compares trivially.
+
+**Shared API additions (`Ui`)**
+
+- `set_tree_items(widget_id, items: &[TreeItem])` — replaces the whole tree content.
+- `set_tree_expanded(widget_id, index: usize, expanded: bool)` — flat pre-order index; backends expand/collapse the node.
+
+**Event model**
+
+- Selection reuses `UiEvent::SelectionChanged { selected: Some(label), index: Some(pre_order_index) }`.
+- New `UiEvent::TreeExpanded { widget_id, index: usize, expanded: bool }` — emitted when the user expands/collapses a node; the app lazy-loads children by re-calling `set_tree_items`.
+
+**Backend mappings (first cut delivered by FS-201, backlog B-039)**
+
+- Shared: `TreeItem { label, children }` flattens into indented display rows; selection reuses `UiEvent::SelectionChanged { selected, index }` (single-select rows; expansion is app-driven by re-calling `set_tree_items`).
+- GTK4: `gtk::ListBox` with indented label rows (same machinery as `DataList`).
+- Win32: `LISTBOX` with `LBS_NOTIFY` (same machinery as `ListView`).
+- Mock: stores the `tree_items` metadata.
+
+**Later upgrade (optional)**: replace the indented rows with true native trees (`gtk::TreeView` + `gtk::TreeStore`, Win32 `SysTreeView32` with `TVM_INSERTITEM`/`TVM_EXPAND`) and add `Ui::set_tree_expanded` + `UiEvent::TreeExpanded { widget_id, index, expanded }` for native expand/collapse.
+
+**Coverage**
+
+- Unit: nested model round-trip; Mock functional: populate, select by index, expand event, lazy reload.
+- Example pair: `gui_widget_tree_view` extended (or the file manager tree sidebar) + mock test in `tests/functional_flow.rs`.
+
+### 2) Multi-select metadata + event (GH-028)
+
+Bulk copy/move/delete needs selection of several rows. This builds on B-017 (index-carrying `SelectionChanged`).
+
+**Delivered by FS-202 (B-040)**: `WidgetSpec.selected_indices`, `Ui::set_selected_indices`, and `UiEvent::MultiSelectionChanged { indices }` at Mock + GTK (`SelectionMode::Multiple` + `selected_rows_changed`) + Win32 (`LBS_MULTIPLESEL` + `LB_GETSELITEMS` on `LBN_SELCHANGE`) parity.
+
+**Shared model additions**
+
+- `WidgetSpec.selected_indices: Vec<usize>`.
+
+**Shared API additions (`Ui`)**
+
+- `set_selected_indices(widget_id, indices: &[usize])` for `ListView`, `DataList`, `DataGrid`, `TreeView`.
+
+**Event model**
+
+- New `UiEvent::MultiSelectionChanged { widget_id, indices: Vec<usize> }` for multi-select widgets; single-select widgets keep `SelectionChanged`.
+
+**Backend mappings**
+
+- GTK4: `gtk::SelectionMode::Multiple` on the `ListBox`; `selected_rows()` → indices.
+- Win32: `LBS_MULTIPLESEL` for list boxes; `LVM_GETSELECTIONMARK`/`LVM_GETNEXTITEM` for list views; `TVS`-style multi-select for tree views.
+- Mock: state-managed; tests push the event directly.
+
+**Coverage**
+
+- Mock functional: select several, verify `selected_indices` metadata and the bulk-operation path in the file manager core.
+
+### 3) Context/popup menus (GH-030)
+
+Menus today attach to windows only. Right-click context menus need a per-widget association.
+
+**Shared API additions (`Ui`)**
+
+- `attach_context_menu(widget_id, menu_id)` — reuses the existing `MenuId`/`MenuItemId` machinery; selection callbacks stay `UiEvent::MenuItemSelected`.
+
+**Backend mappings**
+
+- GTK4: `gtk::GestureClick` (button 3) → `gtk::PopoverMenu` or `GtkMenu` popup at pointer.
+- Win32: `WM_CONTEXTMENU` → `TrackPopupMenu` with the menu handle already built for the window.
+- Mock: records the association; tests assert it and push `MenuItemSelected` events.
+
+**Coverage**
+
+- Mock functional: attach menu to a list, assert the association; native examples: right-click opens the same actions as the menu bar.
+
+### 4) Drag-and-drop events (GH-031)
+
+Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut payload-agnostic and app-level.
+
+**Event model**
+
+- `UiEvent::DragStarted { widget_id, indices: Vec<usize> }` — drag began with the selected row indices.
+- `UiEvent::Dropped { widget_id, target_index: usize, source_indices: Vec<usize> }` — a row was dropped onto `target_index`; the app performs the move through the core model and refreshes.
+
+**Backend mappings**
+
+- GTK4: `gtk::DragSource` (custom mime `application/x-native-gui-rs-row`) + `gtk::DropTarget` on rows.
+- Win32: first cut is in-app only — `LVN_BEGINDRAG` + `WM_LBUTTONUP` hit-testing to compute the target row; OS-level file URI drag (`CF_HDROP`) is a stretch goal behind a later gate.
+- Mock: state; tests push the event pair.
+
+**Coverage**
+
+- Mock functional: `DragStarted` → app core moves → `Dropped` refresh; native: drag a row onto a folder row in the file manager.
+
+### 5) Parity gaps discovered while building FS-003/FS-004 (Sprint 1)
+
+- `DataGrid` emits no selection events on any backend (GTK renders it as a read-only `TextView`), so the file manager file list uses `ListView`. Recommendation: extend the B-017 index work to `DataGrid` row selection (tracked as a backlog item) and add an activation/double-click event (`UiEvent::Activated { widget_id, index }` — GTK `row-activated`, Win32 `LBN_DBLCLK`/`NM_DBLCLK`).
+- `Ui::set_range` accepts only `Slider`/`SpinBox`; copy progress uses percent-based `set_value` on `ProgressBar`, which is sufficient for the example (no library change needed).
+- `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
+- GTK `remove` detaches from the parent but does not destroy a top-level window, so the dialog lifecycle is show/hide rather than create/remove.

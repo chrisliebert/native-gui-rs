@@ -141,6 +141,18 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView) {
+            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
+        }
+
+        spec.selected_indices = indices.to_vec();
+        Ok(())
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -170,6 +182,18 @@ impl Backend for MockBackend {
         }
 
         spec.data_grid_rows = rows.to_vec();
+        Ok(())
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::TreeView {
+            return Err(GuiError::UnsupportedWidget("set_tree_items"));
+        }
+
+        spec.tree_items = items.to_vec();
         Ok(())
     }
 
@@ -334,6 +358,14 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.enabled = Some(enabled);
+        Ok(())
+    }
+
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.events.push_back(UiEvent::Clicked { widget_id });
         Ok(())
     }
 

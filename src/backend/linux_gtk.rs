@@ -101,6 +101,21 @@ fn data_list_items(spec: &WidgetSpec) -> Vec<String> {
     Vec::new()
 }
 
+fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.tree_items.is_empty() {
+        let mut rows = Vec::new();
+        for item in &spec.tree_items {
+            rows.extend(item.indented_rows());
+        }
+        return rows;
+    }
+
+    spec.text
+        .iter()
+        .flat_map(|text| text.lines().map(ToOwned::to_owned))
+        .collect()
+}
+
 fn set_data_list_widget_items(list: &gtk::ListBox, items: &[String]) {
     while let Some(child) = list.first_child() {
         list.remove(&child);
@@ -344,7 +359,7 @@ enum NativeWidget {
     DatePicker(gtk::Entry),
     LinkLabel(gtk::LinkButton),
     ListView(gtk::ListBox),
-    TreeView(gtk::TextView),
+    TreeView(gtk::ListBox),
     FileChooserDialog(gtk::Button),
     AlertDialog(gtk::Button),
     TextInput(gtk::Entry),
@@ -656,17 +671,56 @@ impl Backend for GtkBackend {
                         index,
                     });
                 });
+                let events_multi = Rc::clone(&events);
+                list.connect_selected_rows_changed(move |list| {
+                    if list.selection_mode() == gtk::SelectionMode::Multiple {
+                        let indices: Vec<usize> = list
+                            .selected_rows()
+                            .iter()
+                            .map(|row| row.index() as usize)
+                            .collect();
+                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                            widget_id,
+                            indices,
+                        });
+                    }
+                });
                 NativeWidget::ListView(list)
             }
             WidgetKind::TreeView => {
-                let tree = gtk::TextView::new();
-                tree.set_editable(false);
-                tree.set_cursor_visible(false);
-                tree.set_monospace(true);
-                if let Some(text) = &spec.text {
-                    tree.buffer().set_text(text);
-                }
-                NativeWidget::TreeView(tree)
+                let list = gtk::ListBox::new();
+                list.set_selection_mode(gtk::SelectionMode::Single);
+                let items = tree_rows(spec);
+                set_data_list_widget_items(&list, &items);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                list.connect_row_selected(move |_, row| {
+                    let selected = row
+                        .and_then(|value| value.child())
+                        .and_then(|child| child.downcast::<gtk::Label>().ok())
+                        .map(|label| label.text().to_string());
+                    let index = row.map(|value| value.index() as usize);
+                    events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected,
+                        index,
+                    });
+                });
+                let events_multi = Rc::clone(&events);
+                list.connect_selected_rows_changed(move |list| {
+                    if list.selection_mode() == gtk::SelectionMode::Multiple {
+                        let indices: Vec<usize> = list
+                            .selected_rows()
+                            .iter()
+                            .map(|row| row.index() as usize)
+                            .collect();
+                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                            widget_id,
+                            indices,
+                        });
+                    }
+                });
+                NativeWidget::TreeView(list)
             }
             WidgetKind::FileChooserDialog => {
                 let label = spec
@@ -922,6 +976,21 @@ impl Backend for GtkBackend {
                     });
                 });
 
+                let events_multi = Rc::clone(&events);
+                list.connect_selected_rows_changed(move |list| {
+                    if list.selection_mode() == gtk::SelectionMode::Multiple {
+                        let indices: Vec<usize> = list
+                            .selected_rows()
+                            .iter()
+                            .map(|row| row.index() as usize)
+                            .collect();
+                        events_multi.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                            widget_id,
+                            indices,
+                        });
+                    }
+                });
+
                 NativeWidget::DataList(list)
             }
             WidgetKind::DataGrid => {
@@ -1156,13 +1225,37 @@ impl Backend for GtkBackend {
                 combo_box.set_active(Some(index as u32));
                 Ok(())
             }
-            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
                 }
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_selected_index")),
+        }
+    }
+
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                if !indices.is_empty() {
+                    list.set_selection_mode(gtk::SelectionMode::Multiple);
+                }
+                list.unselect_all();
+                for index in indices {
+                    if let Some(row) = list.row_at_index(*index as i32) {
+                        list.select_row(Some(&row));
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_selected_indices")),
         }
     }
 
@@ -1205,6 +1298,20 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::TreeView(list) = widget {
+            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+            set_data_list_widget_items(list, &rows);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
@@ -1552,6 +1659,24 @@ impl Backend for GtkBackend {
 
         widget.widget().set_sensitive(enabled);
         Ok(())
+    }
+
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::Button(button) | NativeWidget::FileChooserDialog(button) => {
+                button.emit_clicked();
+                Ok(())
+            }
+            NativeWidget::LinkLabel(link) => {
+                link.emit_clicked();
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("activate")),
+        }
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {

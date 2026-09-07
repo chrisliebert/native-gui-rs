@@ -17,7 +17,7 @@ use windows::Win32::UI::Controls::Dialogs::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CallWindowProcW, CreateMenu,
+    AppendMenuW, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CallWindowProcW, CreateMenu,
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
     ES_MULTILINE, ES_READONLY, EnableWindow, GWLP_WNDPROC, GetMessageW, GetPropW, GetWindowLongPtrW,
     GetWindowLongW, GetWindowTextLengthW,
@@ -503,14 +503,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::TreeView => (
-                    w!("EDIT"),
-                    WS_CHILD
-                        | WS_VISIBLE
-                        | WS_BORDER
-                        | WS_VSCROLL
-                        | WINDOW_STYLE(ES_MULTILINE as u32)
-                        | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
-                        | WINDOW_STYLE(ES_READONLY as u32),
+                    w!("LISTBOX"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -698,10 +692,7 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::TreeView {
-                let text = spec.text.clone().unwrap_or_default();
-                let text_w = to_wide(&text);
-                SetWindowTextW(hwnd, PCWSTR(text_w.as_ptr()))
-                    .map_err(|e| GuiError::Backend(e.to_string()))?;
+                set_data_list_items(hwnd, &tree_rows(spec));
             }
 
             if let Some(color) = spec.background_color {
@@ -920,6 +911,37 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView) {
+            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
+        }
+
+        unsafe {
+            const LBS_MULTIPLESEL: u32 = 0x0008;
+            const LB_SETSEL: u32 = 0x0185;
+
+            let style = GetWindowLongW(widget.hwnd, GWL_STYLE) as u32;
+            if style & LBS_MULTIPLESEL == 0 {
+                SetWindowLongPtrW(widget.hwnd, GWL_STYLE, (style | LBS_MULTIPLESEL) as isize);
+            }
+
+            // Clear the current selection, then apply the requested set.
+            SendMessageW(widget.hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+            for index in indices {
+                SendMessageW(
+                    widget.hwnd,
+                    LB_SETSEL,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(*index as isize)),
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -972,6 +994,21 @@ impl Backend for Win32Backend {
         unsafe {
             set_data_grid_rows(widget.hwnd, rows)
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::TreeView {
+            return Err(GuiError::UnsupportedWidget("set_tree_items"));
+        }
+
+        let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+        unsafe {
+            set_data_list_items(widget.hwnd, &rows);
         }
         Ok(())
     }
@@ -1237,6 +1274,17 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            let _ = SendMessageW(widget.hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+        }
+        Ok(())
+    }
+
     fn data_dir(&self) -> GuiResult<PathBuf> {
         // Roaming app data, e.g. C:\Users\<name>\AppData\Roaming.
         Ok(std::env::var_os("APPDATA")
@@ -1338,6 +1386,21 @@ unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
         Some(WPARAM(parse_progress_percent(spec) as usize)),
         Some(LPARAM(0)),
     );
+}
+
+fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.tree_items.is_empty() {
+        let mut rows = Vec::new();
+        for item in &spec.tree_items {
+            rows.extend(item.indented_rows());
+        }
+        return rows;
+    }
+
+    spec.text
+        .iter()
+        .flat_map(|text| text.lines().map(ToOwned::to_owned))
+        .collect()
 }
 
 unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
@@ -1626,15 +1689,22 @@ impl Win32Backend {
                     .unwrap_or_else(|| window_text(source_hwnd));
                 Some(UiEvent::LinkActivated { widget_id, url })
             }
-            WidgetKind::DataList | WidgetKind::ListView
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_SELCHANGE =>
             {
-                let (selected, index) = list_box_selection(source_hwnd);
-                Some(UiEvent::SelectionChanged {
-                    widget_id,
-                    selected,
-                    index,
-                })
+                const LBS_MULTIPLESEL: u32 = 0x0008;
+                let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
+                if style & LBS_MULTIPLESEL != 0 {
+                    let indices = list_box_selected_indices(source_hwnd);
+                    Some(UiEvent::MultiSelectionChanged { widget_id, indices })
+                } else {
+                    let (selected, index) = list_box_selection(source_hwnd);
+                    Some(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected,
+                        index,
+                    })
+                }
             }
             _ => None,
         }
@@ -1700,6 +1770,25 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
         alt,
         shift,
     })
+}
+
+unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
+    const LB_GETSELCOUNT: u32 = 0x0190;
+    const LB_GETSELITEMS: u32 = 0x0191;
+
+    let count = SendMessageW(hwnd, LB_GETSELCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+    if count <= 0 {
+        return Vec::new();
+    }
+
+    let mut buffer = vec![0i32; count as usize];
+    SendMessageW(
+        hwnd,
+        LB_GETSELITEMS,
+        Some(WPARAM(count as usize)),
+        Some(LPARAM(buffer.as_mut_ptr() as isize)),
+    );
+    buffer.into_iter().map(|value| value as usize).collect()
 }
 
 unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {

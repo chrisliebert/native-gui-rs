@@ -53,4 +53,5 @@ pub use widgets::{
 	WidgetId,
 	WidgetKind,
 	WidgetSpec,
+	TreeItem,
 };

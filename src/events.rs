@@ -14,6 +14,11 @@ pub enum UiEvent {
         /// `selected` text, which is not unique.
         index: Option<usize>,
     },
+    /// Multi-select list/tree widgets report their selection set by row index.
+    MultiSelectionChanged {
+        widget_id: WidgetId,
+        indices: Vec<usize>,
+    },
     TextSubmitted { widget_id: WidgetId, text: String },
     ValueChanged { widget_id: WidgetId, value: i32 },
     DateChanged { widget_id: WidgetId, iso_date: String },

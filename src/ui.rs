@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{AlertLevel, Color, ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,12 +59,16 @@ pub trait Backend {
     fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()>;
     /// Sets selected index for widgets exposing item/page selection.
     fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()>;
+    /// Sets multiple selected indices for multi-select list/tree widgets.
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
     /// Sets row-major cell data for a data grid widget.
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
+    /// Sets hierarchical items for a tree view widget.
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
     /// Sets preferred position for widgets.
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
     /// Sets background color for a widget.
@@ -104,6 +108,8 @@ pub trait Backend {
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Enables or disables a widget.
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
+    /// Programmatically activates a clickable widget, as if it were clicked.
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Returns the platform-specific application data directory.
     fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Sets tooltip text for a widget.
@@ -328,6 +334,19 @@ impl<B: Backend> Ui<B> {
         self.backend.set_selected_index(widget_id, index)
     }
 
+    /// Sets multiple selected indices for multi-select list/tree widgets.
+    pub fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView) {
+            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
+        }
+
+        spec.selected_indices = indices.to_vec();
+        self.backend.set_selected_indices(widget_id, indices)
+    }
+
     /// Sets preferred dimensions for a widget.
     pub fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width <= 0 || height <= 0 {
@@ -380,6 +399,19 @@ impl<B: Backend> Ui<B> {
         self.backend.set_data_grid_rows(widget_id, rows)
     }
 
+    /// Sets hierarchical items for a tree view widget.
+    pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::TreeView {
+            return Err(GuiError::UnsupportedWidget("set_tree_items"));
+        }
+
+        spec.tree_items = items.to_vec();
+        self.backend.set_tree_items(widget_id, items)
+    }
+
     /// Copies list/grid data from a widget into the shared clipboard buffer.
     pub fn copy_to_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(spec) = self.widgets.get(&widget_id) else {
@@ -389,6 +421,9 @@ impl<B: Backend> Ui<B> {
         let content = match spec.kind {
             WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
+            WidgetKind::TextInput | WidgetKind::TextArea => {
+                spec.text.clone().unwrap_or_default()
+            }
             _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
         };
 
@@ -411,6 +446,13 @@ impl<B: Backend> Ui<B> {
             WidgetKind::DataGrid => {
                 let rows = parse_data_grid_rows(&clipboard);
                 self.set_data_grid_rows(widget_id, &rows)
+            }
+            WidgetKind::TextInput | WidgetKind::TextArea => {
+                let Some(spec) = self.widgets.get_mut(&widget_id) else {
+                    return Err(GuiError::WidgetNotFound(widget_id.0));
+                };
+                spec.text = Some(clipboard.clone());
+                self.backend.set_text(widget_id, &clipboard)
             }
             _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
         }
@@ -629,6 +671,15 @@ impl<B: Backend> Ui<B> {
 
         spec.enabled = Some(enabled);
         self.backend.set_enabled(widget_id, enabled)
+    }
+
+    /// Programmatically activates a clickable widget (button, file chooser,
+    /// link label) exactly as if the user clicked it.
+    pub fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend.activate(widget_id)
     }
 
     /// Returns the platform-specific application data directory
@@ -1073,6 +1124,42 @@ mod tests {
             ui.backend().menu_shortcuts.get(&item).cloned(),
             Some("Ctrl+Q".to_owned())
         );
+    }
+
+    #[test]
+    fn set_selected_indices_supports_multi_select_lists() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui.create(WidgetKind::ListView, None).expect("list created");
+        ui.set_selected_indices(list, &[0, 2]).expect("multi select set");
+        assert_eq!(ui.widget(list).unwrap().selected_indices, vec![0, 2]);
+
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        let err = ui.set_selected_indices(button, &[0]).expect_err("button rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_selected_indices"));
+    }
+
+    #[test]
+    fn set_tree_items_populates_tree_view_and_rejects_others() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let tree = ui.create(WidgetKind::TreeView, None).expect("tree created");
+        let items = vec![
+            TreeItem::new("Documents").with_child(TreeItem::new("Archive")),
+            TreeItem::new("Downloads"),
+        ];
+        ui.set_tree_items(tree, &items).expect("tree items set");
+        assert_eq!(ui.widget(tree).unwrap().tree_items, items);
+        assert_eq!(
+            items[0].indented_rows(),
+            vec!["Documents".to_owned(), "  Archive".to_owned()]
+        );
+
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        let err = ui.set_tree_items(button, &items).expect_err("button rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_tree_items"));
     }
 
     #[test]
@@ -1592,5 +1679,42 @@ mod tests {
             ui.widget(container).and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Horizontal)
         );
+    }
+
+    #[test]
+    fn set_tooltip_updates_spec_and_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("Run"))
+            .expect("button should be created");
+
+        ui.set_tooltip(button, "Run the build")
+            .expect("set_tooltip should succeed");
+
+        assert_eq!(
+            ui.widget(button).and_then(|spec| spec.tooltip.as_deref()),
+            Some("Run the build")
+        );
+        assert_eq!(
+            ui.backend().created.get(&button).and_then(|spec| spec.tooltip.as_deref()),
+            Some("Run the build")
+        );
+    }
+
+    #[test]
+    fn wait_event_returns_pushed_events_in_order() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+
+        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+
+        assert_eq!(ui.wait_event().expect("wait should succeed"), Some(UiEvent::Clicked { widget_id: window }));
+        assert_eq!(ui.wait_event().expect("empty queue"), None);
     }
 }

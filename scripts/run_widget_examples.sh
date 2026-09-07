@@ -37,6 +37,7 @@ examples=(
   gui_event_dispatch
   gui_calculator
   gui_todo_board
+  gui_file_manager
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

@@ -13,11 +13,6 @@ use std::rc::Rc;
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 use std::time::Duration;
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::fs;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -36,6 +31,13 @@ use native_gui_rs::{Color, Ui, UiEvent, WidgetId};
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/notepad_core.rs"]
+mod notepad_core;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -86,14 +88,14 @@ fn main() {
     let menu_id = ui.create_menu().expect("create menu");
     
     let file_menu = ui.add_submenu(menu_id, "File").expect("add File submenu");
-    let _ = ui.add_menu_item(file_menu, "New").expect("add New");
-    let _ = ui.add_menu_item(file_menu, "Open").expect("add Open");
-    let _ = ui.add_menu_item(file_menu, "Save").expect("add Save");
-    let _ = ui.add_menu_item(file_menu, "Exit").expect("add Exit");
+    let mi_new = ui.add_menu_item(file_menu, "New").expect("add New");
+    let mi_open = ui.add_menu_item(file_menu, "Open").expect("add Open");
+    let mi_save = ui.add_menu_item(file_menu, "Save").expect("add Save");
+    let mi_exit = ui.add_menu_item(file_menu, "Exit").expect("add Exit");
 
     let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit submenu");
-    let _ = ui.add_menu_item(edit_menu, "Copy").expect("add Copy");
-    let _ = ui.add_menu_item(edit_menu, "Paste").expect("add Paste");
+    let mi_copy = ui.add_menu_item(edit_menu, "Copy").expect("add Copy");
+    let mi_paste = ui.add_menu_item(edit_menu, "Paste").expect("add Paste");
 
     ui.attach_menu_to_window(window_id, menu_id).expect("attach menu");
 
@@ -108,13 +110,16 @@ fn main() {
     })
     .expect("register close callback");
 
-    let current_file: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
-    let current_text: Rc<RefCell<String>> = Rc::new(RefCell::new(String::new()));
+    let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(notepad_core::Document::new()));
 
     while !should_exit.get() {
         let mut resize_pending = None;
         let mut load_file = None;
         let mut save_file = false;
+        let mut new_document = false;
+        let mut open_chooser = false;
+        let mut copy_request = false;
+        let mut paste_request = false;
 
         ui.dispatch_events(|event| {
             match event {
@@ -125,7 +130,7 @@ fn main() {
                 }
                 UiEvent::TextChanged { widget_id, text } => {
                     if widget_id == text_area {
-                        *current_text.borrow_mut() = text;
+                        doc.borrow_mut().set_text(text);
                     }
                 }
                 UiEvent::SelectionChanged { widget_id, selected, index: _ } => {
@@ -140,6 +145,22 @@ fn main() {
                         save_file = true;
                     }
                 }
+                UiEvent::MenuItemSelected { item_id, .. } => {
+                    if item_id == mi_new {
+                        new_document = true;
+                    } else if item_id == mi_open {
+                        // Reuses the toolbar's file-chooser flow.
+                        open_chooser = true;
+                    } else if item_id == mi_save {
+                        save_file = true;
+                    } else if item_id == mi_exit {
+                        should_exit.set(true);
+                    } else if item_id == mi_copy {
+                        copy_request = true;
+                    } else if item_id == mi_paste {
+                        paste_request = true;
+                    }
+                }
                 _ => {}
             }
         })
@@ -149,30 +170,46 @@ fn main() {
             ui.compute_layout(window_id, w as f32, h as f32).unwrap();
         }
 
-        if let Some(path) = load_file {
-            match fs::read_to_string(&path) {
-                Ok(content) => {
-                    let _ = ui.set_text(text_area, &content);
-                    *current_text.borrow_mut() = content;
-                    *current_file.borrow_mut() = Some(path.clone());
-                    println!("Loaded file: {}", path);
-                }
-                Err(e) => {
-                    eprintln!("Failed to read file: {}", e);
-                }
+        if new_document {
+            doc.borrow_mut().new_document();
+            let _ = ui.set_text(text_area, "");
+        }
+
+        if open_chooser {
+            let _ = ui.activate(open_btn);
+        }
+
+        if copy_request {
+            let _ = ui.copy_to_clipboard(text_area);
+        }
+
+        if paste_request {
+            let _ = ui.paste_from_clipboard(text_area);
+            if let Some(text) = ui.widget(text_area).and_then(|spec| spec.text.clone()) {
+                doc.borrow_mut().set_text(text);
             }
         }
 
-        if save_file {
-            let path_opt = current_file.borrow().clone();
-            if let Some(path) = path_opt {
-                let content = current_text.borrow().clone();
-                match fs::write(&path, &content) {
-                    Ok(_) => println!("Saved to {}", path),
-                    Err(e) => eprintln!("Failed to save file: {}", e),
+        if let Some(path) = load_file {
+            let result = doc.borrow_mut().open(std::path::Path::new(&path));
+            let content = match result {
+                Ok(()) => {
+                    println!("Loaded file: {}", path);
+                    doc.borrow().text().to_owned()
                 }
-            } else {
-                println!("No file currently open to save to.");
+                Err(err) => {
+                    eprintln!("Failed to read file: {err}");
+                    continue; // keep the current document untouched
+                }
+            };
+            let _ = ui.set_text(text_area, &content);
+        }
+
+        if save_file {
+            match doc.borrow_mut().save() {
+                Ok(Some(path)) => println!("Saved to {}", path.display()),
+                Ok(None) => println!("No file currently open to save to."),
+                Err(err) => eprintln!("Failed to save file: {err}"),
             }
         }
 

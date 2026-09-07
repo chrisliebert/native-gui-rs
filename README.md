@@ -25,7 +25,7 @@ Your widget graph, events, and layout stay identical; only the leaf controls are
 - **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
 - **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
 - **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
-- **31 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
+- **32 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
 - **MIT licensed** — free to use in personal and commercial products.
 
 ```bash
@@ -47,14 +47,14 @@ cargo add native-gui-rs
 ### Dialog widgets
 
 - Use `FileChooserDialog` to open the platform file picker.
-- File chooser selection is reported via `UiEvent::SelectionChanged { selected: Option<String> }`.
+- File chooser selection is reported via `UiEvent::SelectionChanged { selected: Option<String>, index: Option<usize> }`.
 - Use `AlertDialog` for native alerts and set severity with `Ui::set_alert_level(...)`.
 - Supported alert levels: `AlertLevel::Info`, `AlertLevel::Warning`, `AlertLevel::Error`.
 - GTK and Win32 backends map alert levels to system-native message types/icons.
 
 | Widget | Create | Configure | Event | Native behavior |
 |---|---|---|---|---|
-| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path) }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
+| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path), index: None }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
 | `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
 
 ### Text input choices
@@ -243,6 +243,7 @@ cargo run --features windows-backend --bin gui_builder_app
 
 - `gui_calculator`
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
+- `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
 
 ## Contributing
 
@@ -302,7 +303,8 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_spin_control` | Spin checkbox + speed selector pattern | GTK, Win32 |
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
 | `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, gene
-| `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |rated Rust UI code, and JSON save/load | GTK, Win32 |
+| `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |
+| `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |rated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
