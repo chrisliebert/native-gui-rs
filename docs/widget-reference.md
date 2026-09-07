@@ -35,7 +35,8 @@ Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
 - `Toggled`
 - `TextChanged`
-- `SelectionChanged`
+- `TextSubmitted` (TextInput, Enter pressed)
+- `SelectionChanged` — carries `selected: Option<String>` plus `index: Option<usize>`; prefer `index` for row identity (titles are not unique)
 - `ValueChanged`
 - `DateChanged`
 - `LinkActivated`
