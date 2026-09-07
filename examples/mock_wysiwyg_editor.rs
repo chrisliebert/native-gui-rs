@@ -86,10 +86,8 @@ fn main() {
 
     // 7. Gesture coalescing + snap: a drag past the threshold emits one
     // merged, grid-snapped move command.
-    use wysiwyg_editor::interaction::{hit_test, Interaction};
+    use wysiwyg_editor::interaction::Interaction;
     let mut interaction = Interaction::new(3.0, 8);
-    let hit = hit_test(&doc, (60, 16)).map(|id| (id, None));
-    let _ = hit;
     interaction.pointer_down(&doc, (60, 16), None, Some((button, None)));
     for step in 1..=4 {
         let command = interaction
