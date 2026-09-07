@@ -45,11 +45,11 @@ The strategy has three pillars: (1) a single **testing matrix document** (`docs/
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-001 | Create `docs/testing-matrix.md` with two mandatory parts: (a) the platform/backend matrix table below, and (b) a per-feature screenshot gallery table (columns: `Feature`, `Screenshot`, `Status`). |  |  |
-| TASK-002 | Enumerate matrix cells `MATRIX-001` through `MATRIX-007` exactly as defined in the canonical matrix below. |  |  |
+| TASK-001 | Create `docs/testing-matrix.md` with two mandatory parts: (a) the platform/backend matrix table below, and (b) a per-feature screenshot gallery table (columns: `Feature`, `Screenshot`, `Status`). | ✅ | 2026-09-07 |
+| TASK-002 | Enumerate matrix cells `MATRIX-001` through `MATRIX-007` exactly as defined in the canonical matrix below. | ✅ | 2026-09-07 |
 | TASK-003 | Define the test-level taxonomy: `L0` compile-only, `L1` unit tests, `L2` Mock functional tests, `L3` native backend smoke (compile + headless run), `L4` automated screenshot capture (one image per feature). Reference these levels in `docs/test-plan.md`. | ✅ | 2026-09-07 |
-| TASK-004 | Define the screenshot manifest schema consumed by `docs/testing-matrix.md`: `docs/screenshots/widgets/manifest.json` with `{ "features": [ { "feature": "<example_name>", "screenshot": "screenshots/widgets/<example_name>.png", "status": "captured" } ] }`. The gallery table must embed `![<example_name>](screenshots/widgets/<example_name>.png)` per row. |  |  |
-| TASK-005 | Add a "How to add a feature screenshot" procedure to `docs/testing-matrix.md`: add a `gui_widget_<name>.rs` example, run `scripts/capture_gui_widget_screenshots.sh`, and regenerate the gallery row. |  |  |
+| TASK-004 | Define the screenshot manifest schema consumed by `docs/testing-matrix.md`: `docs/screenshots/widgets/manifest.json` with `{ "features": [ { "feature": "<example_name>", "screenshot": "screenshots/widgets/<example_name>.png", "status": "captured" } ] }`. The gallery table must embed `![<example_name>](screenshots/widgets/<example_name>.png)` per row. | ✅ | 2026-09-07 |
+| TASK-005 | Add a "How to add a feature screenshot" procedure to `docs/testing-matrix.md`: add a `gui_widget_<name>.rs` example, run `scripts/capture_gui_widget_screenshots.sh`, and regenerate the gallery row. | ✅ | 2026-09-07 |
 
 **Canonical matrix (target state)**
 
@@ -85,7 +85,7 @@ The strategy has three pillars: (1) a single **testing matrix document** (`docs/
 | TASK-012 | Add the Linux GTK compile + test steps: `cargo check --examples --features gtk-backend` and `cargo nextest run --profile ci --no-default-features --features gtk-backend`, guarded by `if: matrix.backend == 'gtk'`. | ✅ | 2026-09-07 |
 | TASK-013 | Create `scripts/run_widget_examples_headless.sh`: wrap each `gui_*` example in `timeout --signal=INT --kill-after=5s 20s cargo run --features gtk-backend --example <name>` under `xvfb-run -a`, treat exit code `124` (timeout) as success and any early non-zero exit as failure, and print a `[pass]`/`[fail]` line per example. Reuse the example list from `scripts/run_widget_examples.sh`. | ✅ | 2026-09-07 |
 | TASK-014 | Extend `scripts/capture_gui_widget_screenshots.sh` to (a) write `docs/screenshots/widgets/manifest.json` with one entry per `gui_widget_*` example recording `feature`, `screenshot`, and `status`, and (b) exit non-zero if any feature lacks a captured PNG. | ✅ | 2026-09-07 |
-| TASK-015 | Create `scripts/verify_screenshot_manifest.sh`: parse `docs/screenshots/widgets/manifest.json`, assert every `gui_widget_*.rs` example has exactly one `status == "captured"` entry, assert each PNG path exists, and assert every gallery image reference in `docs/testing-matrix.md` resolves to a manifest entry. Exit non-zero on mismatch. |  |  |
+| TASK-015 | Create `scripts/verify_screenshot_manifest.sh`: parse `docs/screenshots/widgets/manifest.json`, assert every `gui_widget_*.rs` example has exactly one `status == "captured"` entry, assert each PNG path exists, and assert every gallery image reference in `docs/testing-matrix.md` resolves to a manifest entry. Exit non-zero on mismatch. | ✅ | 2026-09-07 |
 | TASK-016 | Add the Windows Win32 steps: `cargo check --examples --features windows-backend`, `cargo nextest run --profile ci --no-default-features --features windows-backend`, and `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`, guarded by `if: matrix.backend == 'win32'`. | ✅ | 2026-09-07 |
 | TASK-017 | Add the macOS Cocoa step: `cargo check --examples --features cocoa-backend`, guarded by `if: matrix.backend == 'cocoa'`. Keep the job parameterized so MATRIX-007 upgrades to `cargo nextest run --profile ci --no-default-features --features cocoa-backend` when the Cocoa backend is implemented. | ✅ | 2026-09-07 |
 
@@ -263,7 +263,7 @@ path = "junit.xml"
 | -------- | --------------------- | --------- | ---- |
 | TASK-023 | Create `scripts/run_local_test_matrix.sh` that runs, in order: `cargo nextest run --profile ci`, `cargo check --examples`, then `cargo check --examples --features gtk-backend` + `bash scripts/run_widget_examples_headless.sh` + `bash scripts/capture_gui_widget_screenshots.sh` + `bash scripts/verify_screenshot_manifest.sh` (Linux only), and on Windows/macOS the equivalent native-feature checks. Print a summary table of pass/fail per cell. |  |  |
 | TASK-024 | Update `CONTRIBUTING.md` "Local validation" and "Pull request checklist" to reference `bash scripts/run_local_test_matrix.sh` and `docs/testing-matrix.md`, and remove the Mock-example run command. |  |  |
-| TASK-025 | Add a `docs/testing-matrix.md` "How to add a new platform/backend" procedure: add a `matrix.include` entry, add native-feature compile/test steps, add a matrix row, add a screenshot gallery row, and link the new required status check. |  |  |
+| TASK-025 | Add a `docs/testing-matrix.md` "How to add a new platform/backend" procedure: add a `matrix.include` entry, add native-feature compile/test steps, add a matrix row, add a screenshot gallery row, and link the new required status check. | ✅ | 2026-09-07 |
 | TASK-026 | Validate `ci.yml` locally with `actionlint` and open a PR that exercises all seven matrix cells; require a green run before merge. |  |  |
 
 ## 3. Alternatives
