@@ -26,6 +26,42 @@ pub enum UiEvent {
         widget_id: WidgetId,
         index: Option<usize>,
     },
+    /// Pointer pressed on a `Canvas` widget (v1 scope), logical coordinates.
+    PointerDown {
+        widget_id: WidgetId,
+        x: f32,
+        y: f32,
+        button: u8,
+    },
+    /// Pointer moved over a `Canvas` widget while captured.
+    PointerMove {
+        widget_id: WidgetId,
+        x: f32,
+        y: f32,
+    },
+    /// Pointer released on a `Canvas` widget, logical coordinates.
+    PointerUp {
+        widget_id: WidgetId,
+        x: f32,
+        y: f32,
+        button: u8,
+    },
+    /// Key pressed while a `Canvas` widget has focus.
+    KeyDown {
+        widget_id: WidgetId,
+        key: String,
+        ctrl: bool,
+        shift: bool,
+        alt: bool,
+    },
+    /// Key released while a `Canvas` widget has focus.
+    KeyUp {
+        widget_id: WidgetId,
+        key: String,
+        ctrl: bool,
+        shift: bool,
+        alt: bool,
+    },
     TextSubmitted { widget_id: WidgetId, text: String },
     ValueChanged { widget_id: WidgetId, value: i32 },
     DateChanged { widget_id: WidgetId, iso_date: String },

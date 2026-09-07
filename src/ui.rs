@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{AlertLevel, CanvasScene, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +73,10 @@ pub trait Backend {
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets hierarchical items for a tree view widget.
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
+    /// Sets logical drawing content for a canvas widget.
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()>;
+    /// Re-parents a widget under a new parent widget.
+    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()>;
     /// Sets preferred position for widgets.
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
     /// Sets background color for a widget.
@@ -472,6 +476,18 @@ impl<B: Backend> Ui<B> {
         self.backend.set_data_grid_rows(widget_id, rows)
     }
 
+    /// Sets logical drawing content for a `WidgetKind::Canvas`.
+    pub fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        }
+        spec.canvas_scene = Some(scene.clone());
+        self.backend.set_canvas_scene(widget_id, scene)
+    }
+
     /// Sets hierarchical items for a tree view widget.
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -707,6 +723,52 @@ impl<B: Backend> Ui<B> {
             let _ = self.taffy.add_child(parent_node, child_node);
         }
         self.backend.add_child(parent, child)
+    }
+
+    /// Moves `widget_id` from its current parent beneath `new_parent`.
+    pub fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        if widget_id == new_parent {
+            return Err(GuiError::Backend(
+                "cannot reparent a widget onto itself".to_owned(),
+            ));
+        }
+        if !self.widgets.contains_key(&new_parent) {
+            return Err(GuiError::WidgetNotFound(new_parent.0));
+        }
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.parent == Some(new_parent) {
+            return Ok(());
+        }
+        // Reject cycles: the new parent must not be a descendant of the widget.
+        let mut cursor = Some(new_parent);
+        while let Some(id) = cursor {
+            if id == widget_id {
+                return Err(GuiError::Backend(
+                    "reparent would create a parent cycle".to_owned(),
+                ));
+            }
+            cursor = self.widgets.get(&id).and_then(|value| value.parent);
+        }
+
+        let old_parent = spec.parent;
+        if let (Some(&child_node), Some(&old_node)) = (
+            self.taffy_nodes.get(&widget_id),
+            old_parent.and_then(|parent| self.taffy_nodes.get(&parent)),
+        ) {
+            let _ = self.taffy.remove_child(old_node, child_node);
+        }
+        if let (Some(&parent_node), Some(&child_node)) = (
+            self.taffy_nodes.get(&new_parent),
+            self.taffy_nodes.get(&widget_id),
+        ) {
+            let _ = self.taffy.add_child(parent_node, child_node);
+        }
+
+        let spec = self.widgets.get_mut(&widget_id).expect("checked above");
+        spec.parent = Some(new_parent);
+        self.backend.reparent(widget_id, new_parent)
     }
 
     /// Shows a widget, typically a top-level window.

@@ -321,6 +321,13 @@ impl DataGrid {
     }
 }
 
+pub struct Canvas;
+impl Canvas {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::Canvas)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,6 +362,7 @@ mod tests {
             ProgressBar::new().kind,
             DataList::new().kind,
             DataGrid::new().kind,
+            Canvas::new().kind,
         ];
 
         let all = vec![
@@ -384,6 +392,7 @@ mod tests {
             WidgetKind::ProgressBar,
             WidgetKind::DataList,
             WidgetKind::DataGrid,
+            WidgetKind::Canvas,
         ];
 
         for kind in all {

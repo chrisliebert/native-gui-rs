@@ -102,9 +102,25 @@ fn main() {
         "set-prop + one merged move: one undoable command per gesture"
     );
 
+    // 8. Preview pipeline: the document lowers to an ordered operation list
+    // and builds the same widget graph on the Mock backend.
+    let mut ui = native_gui_rs::Ui::new(
+        native_gui_rs::backend::mock::MockBackend::default(),
+    );
+    let ids = wysiwyg_editor::preview::apply_preview(&mut ui, &doc)
+        .expect("preview applies");
+    assert_eq!(ids.len(), doc.nodes.len());
+    assert_eq!(ui.widget_count(), doc.nodes.len());
+    let ops = wysiwyg_editor::preview::preview_ops(&doc);
+    assert!(
+        ops.iter()
+            .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. }))
+    );
+
     println!(
-        "mock_wysiwyg_editor PASS — 7 scenarios, {} node(s) remaining, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 8 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
+        ops.len(),
         json.len()
     );
 }

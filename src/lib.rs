@@ -48,6 +48,9 @@ pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
 	abstractable_widget_types,
 	AlertLevel,
+	CanvasPrimitive,
+	CanvasRect,
+	CanvasScene,
 	Color,
 	ContainerDirection,
 	WidgetId,
