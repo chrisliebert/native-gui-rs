@@ -102,6 +102,9 @@ fn main() {
     ui.set_size(window_id, 600, 480).unwrap();
     ui.compute_layout(window_id, 600.0, 480.0).unwrap();
     ui.show(window_id).expect("show window");
+    // Library-managed resize: `dispatch_events` recomputes the layout whenever
+    // the window is resized. No manual resize plumbing.
+    ui.set_layout_root(window_id).expect("register layout root");
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
@@ -113,7 +116,6 @@ fn main() {
     let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(notepad_core::Document::new()));
 
     while !should_exit.get() {
-        let mut resize_pending = None;
         let mut load_file = None;
         let mut save_file = false;
         let mut new_document = false;
@@ -123,10 +125,9 @@ fn main() {
 
         ui.dispatch_events(|event| {
             match event {
-                UiEvent::WindowResized { widget_id, width, height } => {
-                    if widget_id == window_id {
-                        resize_pending = Some((width, height));
-                    }
+                UiEvent::WindowResized { .. } => {
+                    // Handled by the library: the registered layout root is
+                    // recomputed automatically on resize.
                 }
                 UiEvent::TextChanged { widget_id, text } => {
                     if widget_id == text_area {
@@ -165,10 +166,6 @@ fn main() {
             }
         })
         .expect("dispatch should succeed");
-
-        if let Some((w, h)) = resize_pending {
-            ui.compute_layout(window_id, w as f32, h as f32).unwrap();
-        }
 
         if new_document {
             doc.borrow_mut().new_document();

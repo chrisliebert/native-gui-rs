@@ -52,6 +52,13 @@ mod platform_backend;
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/file_manager_ops.rs"]
+mod file_manager_ops;
+
 /// Days-since-epoch → `YYYY-MM-DD` (no chrono dependency).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -152,6 +159,47 @@ fn rebuild_tree(
     collect_tree(root, "Home".to_owned(), expanded, items, paths);
 }
 
+/// Replaces the tab-bar buttons. One button per tab (active tab is marked
+/// `▶`), plus a `+` button whose id is returned.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn rebuild_tab_bar<B: native_gui_rs::Backend>(
+    ui: &mut Ui<B>,
+    tab_bar: WidgetId,
+    buttons: &mut Vec<WidgetId>,
+    tabs: &[file_manager_core::FileManagerModel],
+    active: usize,
+) -> WidgetId {
+    for id in buttons.drain(..) {
+        let _ = ui.remove(id);
+    }
+
+    for (index, tab) in tabs.iter().enumerate() {
+        let name = tab
+            .current_dir()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("root");
+        let label = if index == active {
+            format!("▶ {name}")
+        } else {
+            format!("  {name}")
+        };
+        if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
+            let _ = ui.attach(tab_bar, button);
+            buttons.push(button);
+        }
+    }
+
+    let plus = ui
+        .create(WidgetKind::Button, Some("+"))
+        .expect("create plus button");
+    let _ = ui.attach(tab_bar, plus);
+    plus
+}
+
 /// Replaces the breadcrumb buttons for `dir`. One button per path component;
 /// clicking button N navigates to the path built from components 0..=N.
 #[cfg(any(
@@ -213,6 +261,11 @@ fn main() {
         .expect("create column");
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("column direction");
+    let tab_bar = ui
+        .create(WidgetKind::Container, None)
+        .expect("create tab bar");
+    ui.set_container_direction(tab_bar, ContainerDirection::Horizontal)
+        .expect("tab bar direction");
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("create toolbar");
@@ -236,6 +289,9 @@ fn main() {
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
+    let progress = ui
+        .create(WidgetKind::ProgressBar, None)
+        .expect("create progress");
 
     let back_btn = ui
         .create(WidgetKind::Button, Some("←"))
@@ -257,8 +313,10 @@ fn main() {
         .expect("filter input");
 
     ui.attach(window, column).expect("attach column");
+    ui.attach(column, tab_bar).expect("attach tab bar");
     ui.attach(column, toolbar).expect("attach toolbar");
     ui.attach(column, split).expect("attach split");
+    ui.attach(column, progress).expect("attach progress");
     ui.attach(column, status).expect("attach status");
     ui.attach(toolbar, back_btn).expect("attach back");
     ui.attach(toolbar, forward_btn).expect("attach forward");
@@ -277,21 +335,34 @@ fn main() {
     let menu = ui.create_menu().expect("create menu");
     let file = ui.add_submenu(menu, "File").expect("add File");
     let mi_open = ui.add_menu_item(file, "Open").expect("add Open");
-    // New Folder / Rename / Delete / Copy / Cut / Paste are added now so the
-    // bar is complete; their prompts + confirmation dialogs land in FS-004.
-    let _ = ui.add_menu_item(file, "New Folder").expect("add New Folder");
-    let _ = ui.add_menu_item(file, "Rename").expect("add Rename");
-    let _ = ui.add_menu_item(file, "Delete").expect("add Delete");
+    let mi_new_folder = ui
+        .add_menu_item(file, "New Folder")
+        .expect("add New Folder");
+    let mi_rename = ui.add_menu_item(file, "Rename").expect("add Rename");
+    let mi_delete = ui.add_menu_item(file, "Delete").expect("add Delete");
+    let mi_properties = ui
+        .add_menu_item(file, "Properties")
+        .expect("add Properties");
+    let mi_new_tab = ui
+        .add_menu_item_with_shortcut(file, "New Tab", Some("Ctrl+T"))
+        .expect("add New Tab");
+    let mi_duplicate_tab = ui
+        .add_menu_item(file, "Duplicate Tab")
+        .expect("add Duplicate Tab");
+    let mi_close_tab = ui
+        .add_menu_item_with_shortcut(file, "Close Tab", Some("Ctrl+W"))
+        .expect("add Close Tab");
     let mi_exit = ui.add_menu_item(file, "Exit").expect("add Exit");
     let edit = ui.add_submenu(menu, "Edit").expect("add Edit");
-    let _ = ui.add_menu_item(edit, "Copy").expect("add Copy");
-    let _ = ui.add_menu_item(edit, "Cut").expect("add Cut");
-    let _ = ui.add_menu_item(edit, "Paste").expect("add Paste");
+    let mi_copy = ui.add_menu_item(edit, "Copy").expect("add Copy");
+    let mi_cut = ui.add_menu_item(edit, "Cut").expect("add Cut");
+    let mi_paste = ui.add_menu_item(edit, "Paste").expect("add Paste");
     let view = ui.add_submenu(menu, "View").expect("add View");
     let mi_refresh = ui.add_menu_item(view, "Refresh").expect("add Refresh");
     let mi_hidden = ui
         .add_menu_item(view, "Show Hidden")
         .expect("add Show Hidden");
+    let mi_find = ui.add_menu_item(view, "Find...").expect("add Find");
     let go = ui.add_submenu(menu, "Go").expect("add Go");
     let mi_up = ui.add_menu_item(go, "Up").expect("add Up");
     let mi_back = ui.add_menu_item(go, "Back").expect("add Back");
@@ -303,6 +374,11 @@ fn main() {
 
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
+
+    // Shared prompt/confirm dialog (created once; shown on demand).
+    use file_manager_ops::{build_dialog, hide_dialog, progress_percent, show_dialog, DialogWidgets};
+    let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
+
     ui.show(window).expect("show window");
 
     // --- Core model + initial state ------------------------------------
@@ -340,6 +416,21 @@ fn main() {
         SelectByName(String),
         SetFilter(String),
         TreeSelect(usize),
+        NewFolderRequest,
+        RenameRequest,
+        DeleteRequest,
+        Copy,
+        Cut,
+        Paste,
+        DialogOk,
+        DialogCancel,
+        SetDialogInput(String),
+        FindRequest,
+        PropertiesRequest,
+        TabSelect(usize),
+        NewTab,
+        DuplicateTab,
+        CloseTab,
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -349,6 +440,20 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut show_hidden = false;
+    let mut searching = false;
+    let mut search_rows: Vec<Vec<String>> = Vec::new();
+
+    enum Pending {
+        None,
+        NewFolder,
+        Rename(PathBuf),
+        ConfirmDelete(Vec<PathBuf>),
+        ConfirmPermanentDelete(Vec<PathBuf>),
+        ConfirmOverwrite,
+        Search,
+    }
+    let mut pending = Pending::None;
+    let mut dialog_input = String::new();
 
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
@@ -365,6 +470,14 @@ fn main() {
                         actions.push(Action::Up);
                     } else if widget_id == home_btn {
                         actions.push(Action::Home);
+                    } else if widget_id == dialog.ok {
+                        actions.push(Action::DialogOk);
+                    } else if widget_id == dialog.cancel {
+                        actions.push(Action::DialogCancel);
+                    } else if widget_id == plus_btn {
+                        actions.push(Action::NewTab);
+                    } else if let Some(index) = tab_buttons.iter().position(|id| *id == widget_id) {
+                        actions.push(Action::TabSelect(index));
                     } else if let Some((_, path)) =
                         crumbs_snapshot.iter().find(|(id, _)| *id == widget_id)
                     {
@@ -395,6 +508,8 @@ fn main() {
                 UiEvent::TextChanged { widget_id, text } => {
                     if widget_id == filter_input {
                         actions.push(Action::SetFilter(text));
+                    } else if widget_id == dialog.input {
+                        actions.push(Action::SetDialogInput(text));
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
@@ -404,6 +519,8 @@ fn main() {
                         actions.push(Action::Refresh);
                     } else if item_id == mi_hidden {
                         actions.push(Action::ToggleHidden);
+                    } else if item_id == mi_find {
+                        actions.push(Action::FindRequest);
                     } else if item_id == mi_up {
                         actions.push(Action::Up);
                     } else if item_id == mi_back {
@@ -412,6 +529,26 @@ fn main() {
                         actions.push(Action::Forward);
                     } else if item_id == mi_home {
                         actions.push(Action::Home);
+                    } else if item_id == mi_new_folder {
+                        actions.push(Action::NewFolderRequest);
+                    } else if item_id == mi_rename {
+                        actions.push(Action::RenameRequest);
+                    } else if item_id == mi_delete {
+                        actions.push(Action::DeleteRequest);
+                    } else if item_id == mi_properties {
+                        actions.push(Action::PropertiesRequest);
+                    } else if item_id == mi_new_tab {
+                        actions.push(Action::NewTab);
+                    } else if item_id == mi_duplicate_tab {
+                        actions.push(Action::DuplicateTab);
+                    } else if item_id == mi_close_tab {
+                        actions.push(Action::CloseTab);
+                    } else if item_id == mi_copy {
+                        actions.push(Action::Copy);
+                    } else if item_id == mi_cut {
+                        actions.push(Action::Cut);
+                    } else if item_id == mi_paste {
+                        actions.push(Action::Paste);
                     } else if item_id == mi_exit {
                         should_exit.set(true);
                     }
@@ -444,6 +581,7 @@ fn main() {
                         Ok(()) => "Refreshed".to_owned(),
                         Err(err) => format!("Refresh failed: {err}"),
                     };
+                    searching = false;
                     entries_dirty = true;
                 }
                 Action::ToggleHidden => {
@@ -494,6 +632,203 @@ fn main() {
                         }
                     }
                 }
+                Action::NewFolderRequest => {
+                    pending = Pending::NewFolder;
+                    let _ = show_dialog(&mut ui, &dialog, "New folder", "Folder name:", "");
+                }
+                Action::RenameRequest => {
+                    let selected = model.selected_entries();
+                    if selected.len() == 1 {
+                        let name = selected[0].name.clone();
+                        pending = Pending::Rename(selected[0].path.clone());
+                        let _ = show_dialog(&mut ui, &dialog, "Rename", "New name:", &name);
+                    } else {
+                        model.last_action = "Select exactly one item to rename".to_owned();
+                    }
+                }
+                Action::DeleteRequest => {
+                    let paths: Vec<PathBuf> = model
+                        .selected_entries()
+                        .iter()
+                        .map(|entry| entry.path.clone())
+                        .collect();
+                    if paths.is_empty() {
+                        model.last_action = "Nothing selected to delete".to_owned();
+                    } else {
+                        let message = format!("Move {} item(s) to the trash?", paths.len());
+                        pending = Pending::ConfirmDelete(paths);
+                        let _ = show_dialog(&mut ui, &dialog, "Delete", &message, "");
+                    }
+                }
+                Action::Copy => {
+                    model.last_action = match model.copy_selected() {
+                        Ok(()) => "Copied to clipboard".to_owned(),
+                        Err(err) => format!("Copy failed: {err}"),
+                    };
+                }
+                Action::Cut => {
+                    model.last_action = match model.cut_selected() {
+                        Ok(()) => "Cut to clipboard".to_owned(),
+                        Err(err) => format!("Cut failed: {err}"),
+                    };
+                }
+                Action::Paste => {
+                    let progress_widget = progress;
+                    match model.paste(false, &mut |done, total| {
+                        let _ = ui.set_value(progress_widget, progress_percent(done, total) as i32);
+                    }) {
+                        Ok(()) => entries_dirty = true,
+                        Err(file_manager_core::FsError::AlreadyExists) => {
+                            pending = Pending::ConfirmOverwrite;
+                            let _ = show_dialog(
+                                &mut ui,
+                                &dialog,
+                                "Overwrite?",
+                                "An entry with the same name exists. Overwrite it?",
+                                "",
+                            );
+                        }
+                        Err(err) => model.last_action = format!("Paste failed: {err}"),
+                    }
+                }
+                Action::DialogOk => match std::mem::replace(&mut pending, Pending::None) {
+                    Pending::NewFolder => {
+                        model.last_action = match model.new_folder(&dialog_input) {
+                            Ok(()) => format!("Created {dialog_input}"),
+                            Err(err) => format!("New folder failed: {err}"),
+                        };
+                        entries_dirty = true;
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                    Pending::Rename(path) => {
+                        model.last_action = match model.rename_path(&path, &dialog_input) {
+                            Ok(()) => format!("Renamed to {dialog_input}"),
+                            Err(err) => format!("Rename failed: {err}"),
+                        };
+                        entries_dirty = true;
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                    Pending::ConfirmDelete(paths) => match model.delete_paths(&paths) {
+                        Ok(_) => {
+                            entries_dirty = true;
+                            let _ = hide_dialog(&mut ui, &dialog);
+                        }
+                        Err(file_manager_core::FsError::TrashFailed(_)) => {
+                            pending = Pending::ConfirmPermanentDelete(paths);
+                            let _ = show_dialog(
+                                &mut ui,
+                                &dialog,
+                                "Trash unavailable",
+                                "Permanently delete these item(s)? This cannot be undone.",
+                                "",
+                            );
+                        }
+                        Err(err) => {
+                            model.last_action = format!("Delete failed: {err}");
+                            let _ = hide_dialog(&mut ui, &dialog);
+                        }
+                    },
+                    Pending::ConfirmPermanentDelete(paths) => {
+                        model.last_action = match model.delete_paths_permanently(&paths) {
+                            Ok(_) => "Deleted permanently".to_owned(),
+                            Err(err) => format!("Delete failed: {err}"),
+                        };
+                        entries_dirty = true;
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                    Pending::ConfirmOverwrite => {
+                        let progress_widget = progress;
+                        match model.paste(true, &mut |done, total| {
+                            let _ =
+                                ui.set_value(progress_widget, progress_percent(done, total) as i32);
+                        }) {
+                            Ok(()) => entries_dirty = true,
+                            Err(err) => model.last_action = format!("Paste failed: {err}"),
+                        }
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                    Pending::Search => {
+                        let progress_widget = progress;
+                        match model.search(&dialog_input, &mut |visited, found| {
+                            let _ = ui.set_value(
+                                progress_widget,
+                                progress_percent(visited, visited.max(found)) as i32,
+                            );
+                        }) {
+                            Ok(matches) => {
+                                search_rows = matches
+                                    .iter()
+                                    .map(|entry| {
+                                        vec![
+                                            entry.name.clone(),
+                                            entry.path.display().to_string(),
+                                            if entry.is_dir {
+                                                "dir".to_owned()
+                                            } else {
+                                                file_manager_core::human_size(entry.size)
+                                            },
+                                        ]
+                                    })
+                                    .collect();
+                                searching = true;
+                                model.last_action = format!(
+                                    "{} match(es) for \"{}\"",
+                                    search_rows.len(),
+                                    dialog_input
+                                );
+                            }
+                            Err(err) => model.last_action = format!("Search failed: {err}"),
+                        }
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                    Pending::None => {
+                        let _ = hide_dialog(&mut ui, &dialog);
+                    }
+                },
+                Action::DialogCancel => {
+                    pending = Pending::None;
+                    let _ = hide_dialog(&mut ui, &dialog);
+                }
+                Action::SetDialogInput(text) => {
+                    dialog_input = text;
+                }
+                Action::FindRequest => {
+                    pending = Pending::Search;
+                    let _ = show_dialog(&mut ui, &dialog, "Find", "Search for:", "");
+                }
+                Action::PropertiesRequest => {
+                    let selected = model.selected_entries();
+                    let message = if selected.is_empty() {
+                        format!("Folder: {}", model.current_dir().display())
+                    } else if selected.len() == 1 {
+                        let entry = selected[0];
+                        let size = if entry.is_dir {
+                            "—".to_owned()
+                        } else {
+                            file_manager_core::human_size(entry.size)
+                        };
+                        let modified = entry
+                            .modified
+                            .map(format_epoch)
+                            .unwrap_or_else(|| "—".to_owned());
+                        format!(
+                            "Name: {}\nPath: {}\nType: {}\nSize: {}\nModified: {}",
+                            entry.name,
+                            entry.path.display(),
+                            if entry.is_dir { "Folder" } else { "File" },
+                            size,
+                            modified,
+                        )
+                    } else {
+                        let total: u64 = selected.iter().map(|entry| entry.size).sum();
+                        format!(
+                            "{} items selected\nTotal size: {}",
+                            selected.len(),
+                            file_manager_core::human_size(total)
+                        )
+                    };
+                    let _ = show_dialog(&mut ui, &dialog, "Properties", &message, "");
+                }
             }
         }
 
@@ -511,7 +846,11 @@ fn main() {
             let _ = ui.set_tree_items(tree, &tree_items);
         }
         if entries_dirty {
-            let _ = ui.set_data_grid_rows(grid, &grid_rows(&model));
+            if searching {
+                let _ = ui.set_data_grid_rows(grid, &search_rows);
+            } else {
+                let _ = ui.set_data_grid_rows(grid, &grid_rows(&model));
+            }
         }
         let _ = ui.set_text(status, &model.status_text());
 
