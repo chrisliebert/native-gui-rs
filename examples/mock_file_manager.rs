@@ -13,7 +13,7 @@ use native_gui_rs::{Ui, WidgetKind};
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
 
-use file_manager_core::{FileManagerModel, Fs, MockFs, OpenOutcome};
+use file_manager_core::{DeleteOutcome, FileManagerModel, Fs, MockFs, OpenOutcome};
 
 /// Shared fixture: `/home/test` with Documents, a hidden file, and a file.
 fn fixture() -> MockFs {
@@ -41,7 +41,8 @@ fn main() {
     let real = file_manager_core::RealFs::new();
     println!("Real home directory: {}", real.home_dir().display());
 
-    let mut model = FileManagerModel::new(Box::new(fixture()));
+    let fs = std::rc::Rc::new(fixture());
+    let mut model = FileManagerModel::new(Box::new(fs.clone()));
 
     // 1. Initial listing: home folder, hidden entries excluded.
     assert_eq!(model.current_dir(), std::path::Path::new("/home/test"));

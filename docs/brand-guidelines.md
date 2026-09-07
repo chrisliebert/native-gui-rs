@@ -105,9 +105,10 @@ provably correct before it ships.*
 | Accent 1 | **Platform Blue** | `#0B6EFD` | Win32 story, links, primary CTA |
 | Accent 2 | **Mock Green** | `#1FBE7C` | Mock/testing story, "free/MIT" badges |
 | Accent 3 | **Premium Gold** | `#C8963E` | Paid tier only (Pro/Enterprise) |
+| Accent 4 | **Rust Orange** | `#CE422B` | Rust story, gear hub, code accents |
 
-Usage ratio: **70% Ink/Paper · 20% Platform Blue · 10% Green/Gold.**
-Green = free/testable. Gold = commercial. Never mix meanings.
+Usage ratio: **70% Ink/Paper · 20% Platform Blue · 10% Green/Gold/Rust.**
+Green = free/testable. Gold = commercial. Orange = the Rust core. Never mix meanings.
 
 ### 5.2 Typography (all free, open-source)
 
@@ -121,23 +122,28 @@ The product name is always set in **JetBrains Mono**, code-block style.
 
 ### 5.3 Logo concepts
 
-**Concept A — "Cascading Windows"** (recommended)
+**Concept A — "The Rust Gear Window"** (recommended)
 
 ```
-▛▀▀▀▀▀▀▀▜
- ▛▀▀▀▀▀▀▀▜   three native windows, one green widget
-  ▛▀▀▀▀▀▀▀▜
+╭──────────────────╮
+│ ▣ ▣ ▣            │   backend chips: Win32 · GTK4 · Mock
+│      ⚙  ⚙        │
+│    ⚙  ◉  ⚙       │   rust-orange gear = the Rust core
+│      ⚙  ⚙        │
+╰──────────────────╯
 ```
 
-Three overlapping window frames cascade diagonally — one per native backend:
+A dark window frame carries a **rust-orange gear** at its center — the Rust
+core of the toolkit — while three square chips in the title bar stand for the
+backends:
 
-- **Back window — Win32**: sharp corners, Platform Blue, flat title strip.
-- **Middle window — GTK4**: rounded corners, Ink body, header bar with buttons.
-- **Front window — Cocoa**: fully rounded, Paper body.
-- **The green widget glyph** on the front window = the Mock backend (the testable core).
+- **Platform Blue chip** — Win32
+- **Slate chip** — GTK4
+- **Mock Green chip** — Mock
 
-Corner radius + header geometry carry the platform meaning, so no OS logos
-are reproduced. File: `docs/screenshots/brand/mark.svg`.
+Square chips (never circles) keep the mark free of any macOS traffic-light
+reading. The gear is generic geometry — not the official Rust logo — which is
+trademark-safe. File: `docs/screenshots/brand/mark.svg`.
 
 **Concept B — Wordmark only**
 
@@ -146,19 +152,21 @@ a small green terminal prompt `❯` prefix: `❯ native-gui-rs`.
 
 **Concept C — Split mark (premium use)**
 
-The same cascading windows, but the front window body is **Premium Gold** and
-the widget glyph turns Ink — used only on commercial/pricing material.
+The same gear window, but the gear and title-bar chips turn **Premium Gold** —
+used only on commercial/pricing material.
 
 File: `docs/screenshots/brand/logo.svg`.
 
 ### 5.3a Trademark safety
 
-- We never reproduce the Windows flag, the GTK logo, the GNOME foot, or the
-  Apple logo — using them would imply endorsement by their owners.
+- We never reproduce the Windows flag, the GTK logo, the GNOME foot, the
+  Apple logo, the official Rust logo, or the Ferris mascot — using them would
+  imply endorsement by their owners.
 - Platform identity is carried by **generic UI geometry** (corner radius,
-  header bars) and **our own palette**, which is legally safe.
-- Written names ("Windows", "macOS", "GTK") in descriptive/nominative use
-  ("runs on Windows") are fine; never place them next to OS logos.
+  header bars) and **our own palette**; the Rust story is carried by a
+  **generic gear + rust-orange color** — both legally safe.
+- Written names ("Windows", "macOS", "GTK", "Rust") in descriptive/nominative
+  use ("runs on Windows") are fine; never place them next to official logos.
 
 ### 5.4 Iconography
 
