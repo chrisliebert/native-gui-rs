@@ -5,5 +5,7 @@
 //! touches native handles; every editing operation must stay testable
 //! headlessly.
 
+pub mod commands;
 pub mod document;
+pub mod interaction;
 pub mod json;
