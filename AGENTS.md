@@ -1,0 +1,51 @@
+# native-gui-rs — Agent Guidelines
+
+Cross-platform native GUI library in Rust. One shared widget API compiles down to native Win32 (Windows), GTK4 (Linux), and Cocoa (macOS, in development) controls, plus a headless `Mock` backend for tests and CI.
+
+## Architecture
+
+- **Shared, backend-agnostic model** lives in `src/`:
+  - `src/widgets.rs` — `WidgetKind`, `WidgetSpec` (all widget metadata), `WidgetId`, `Color`, `ContainerDirection`, `AlertLevel`.
+  - `src/ui.rs` — `Ui<B: Backend>` manager and the `Backend` trait contract.
+  - `src/events.rs` — `UiEvent`; `src/error.rs` — `GuiError`/`GuiResult`; `src/menus.rs` — menu IDs; `src/declarative.rs` and `src/state.rs`.
+- **Backends** implement `Backend` in `src/backend/`:
+  - `mock.rs` — always compiled, headless, the test backend.
+  - `linux_gtk.rs` — gated by `cfg(target_os = "linux")` + feature `gtk-backend`.
+  - `windows_win32.rs` — gated by `cfg(target_os = "windows")` + feature `windows-backend`.
+  - `macos_cocoa.rs` — gated by `cfg(target_os = "macos")`, in development.
+- **Cargo features** (`Cargo.toml`): `default = []`; `gtk-backend`, `windows-backend`, `vulkan-demo`, `cocoa-backend`. No backend is enabled by default — only the Mock backend compiles.
+
+## Build & test
+
+- `cargo test` — run tests (Mock backend, works headless).
+- `cargo check --examples` — type-check every example.
+- `cargo check --features gtk-backend --lib` — check the Linux backend.
+- `cargo run --example mock_demo` — headless demo.
+- `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
+- `cargo run --features windows-backend --example gui_widget_button` — Windows only.
+- `bash scripts/run_mock_widget_examples.sh` — run all mock examples.
+- `bash scripts/capture_gui_widget_screenshots.sh` — GTK screenshots (needs `libgtk-4-dev`, `xvfb`, `imagemagick`).
+
+Full CI matrix: `.github/workflows/ci.yml`.
+
+## Conventions
+
+- **Mock first, then parity.** New behavior must work in `mock.rs` + at least one native backend. `CONTRIBUTING.md` expects Mock + GTK + Win32 parity before a widget is considered done.
+- **`Ui::set_*` pattern.** Look up the `WidgetSpec`, validate the widget kind, update the field, then forward to `self.backend.set_*(...)`. Backend methods repeat the kind guard and return `GuiError::UnsupportedWidget`.
+- **Additive changes.** Keep the public API small and backend-agnostic; prefer new `WidgetKind` variants + `WidgetSpec` metadata over per-backend APIs.
+- **Examples come in pairs.** `examples/gui_widget_<name>.rs` (native) and `examples/mock_widget_<name>.rs` (headless), one capability per file.
+- **Tests.** Mock functional tests in `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`).
+- **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
+
+## Gotchas
+
+- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) is configured with `--features gtk-backend` (Linux-specific).
+- `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
+- Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
+
+## Key docs
+
+- `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
+- `docs/widget-reference.md` — per-widget API reference.
+- `docs/test-plan.md` — test conventions.
+- `CONTRIBUTING.md` — workflow and PR checklist.
