@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
+use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
@@ -1225,6 +1226,13 @@ impl Backend for Win32Backend {
             let _ = EnableWindow(widget.hwnd, BOOL::from(enabled));
         }
         Ok(())
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        // Roaming app data, e.g. C:\Users\<name>\AppData\Roaming.
+        Ok(std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir))
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {

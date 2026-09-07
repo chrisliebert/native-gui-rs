@@ -188,3 +188,11 @@ fn functional_widget_lifecycle_remove_hide_enable() {
     let err = ui.hide(WidgetId(9999)).expect_err("hide should fail");
     assert_eq!(err, GuiError::WidgetNotFound(9999));
 }
+
+#[test]
+fn functional_app_data_dir_is_temp_dir_on_mock() {
+    let backend = MockBackend::default();
+    let ui = Ui::new(backend);
+
+    assert_eq!(ui.app_data_dir().unwrap(), std::env::temp_dir());
+}

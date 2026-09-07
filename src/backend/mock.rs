@@ -1,4 +1,5 @@
 use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
@@ -334,6 +335,10 @@ impl Backend for MockBackend {
         };
         spec.enabled = Some(enabled);
         Ok(())
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        Ok(std::env::temp_dir())
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {

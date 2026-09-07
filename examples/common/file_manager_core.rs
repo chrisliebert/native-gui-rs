@@ -1,0 +1,1128 @@
+//! Backend-agnostic core model for the file manager example pair.
+//!
+//! Both `gui_file_manager` (native) and `mock_file_manager` (headless) drive
+//! this module. It deliberately imports nothing from `native_gui_rs`: it is a
+//! plain state machine over an [`Fs`] trait, so the complete file-management
+//! workflow is testable without a display (PRD story GH-033).
+//!
+//! # Selection contract
+//!
+//! [`FileManagerModel::selection`] stores indices into
+//! [`FileManagerModel::entries`] — the sorted, unfiltered listing.
+//! [`FileManagerModel::visible_entries`] returns `(index, &Entry)` pairs so UI
+//! code can map filtered rows back to those stable indices.
+//!
+//! This module is included by several example crates, each of which uses a
+//! different subset (native vs. headless), hence the lint allowance.
+
+#![allow(dead_code)]
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt;
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// One row of a folder listing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    pub path: PathBuf,
+    pub is_dir: bool,
+    /// File size in bytes; `0` for directories.
+    pub size: u64,
+    /// Seconds since the Unix epoch, when the platform reports it.
+    pub modified: Option<u64>,
+}
+
+/// Errors surfaced by the core model and the [`Fs`] implementations.
+#[derive(Debug)]
+pub enum FsError {
+    Io(io::Error),
+    NotFound,
+    NotADir,
+    AlreadyExists,
+    InvalidName,
+    /// The OS trash rejected the operation (message attached).
+    TrashFailed(String),
+    NothingSelected,
+}
+
+impl fmt::Display for FsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FsError::Io(err) => write!(f, "i/o error: {err}"),
+            FsError::NotFound => write!(f, "path not found"),
+            FsError::NotADir => write!(f, "path is not a directory"),
+            FsError::AlreadyExists => write!(f, "an entry with that name already exists"),
+            FsError::InvalidName => write!(f, "invalid name"),
+            FsError::TrashFailed(msg) => write!(f, "could not move to trash: {msg}"),
+            FsError::NothingSelected => write!(f, "nothing selected"),
+        }
+    }
+}
+
+impl std::error::Error for FsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            FsError::Io(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for FsError {
+    fn from(err: io::Error) -> Self {
+        match err.kind() {
+            io::ErrorKind::NotFound => FsError::NotFound,
+            io::ErrorKind::AlreadyExists => FsError::AlreadyExists,
+            io::ErrorKind::NotADirectory => FsError::NotADir,
+            _ => FsError::Io(err),
+        }
+    }
+}
+
+/// File-system operations used by [`FileManagerModel`].
+///
+/// The real implementation wraps `std::fs` plus cross-platform helpers
+/// (trash, default-app opener, user directories); the mock implementation is
+/// an in-memory tree so every workflow runs headlessly in tests and CI.
+pub trait Fs {
+    fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError>;
+    fn exists(&self, path: &Path) -> bool;
+    fn is_dir(&self, path: &Path) -> bool;
+    fn create_dir(&self, path: &Path) -> Result<(), FsError>;
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError>;
+    /// Move a path to the operating system trash (recoverable deletion).
+    fn trash(&self, path: &Path) -> Result<(), FsError>;
+    /// Recursively copy `from` to `to`, reporting `(done, total)` byte counts.
+    fn copy(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), FsError>;
+    /// Permanently remove a file or directory tree.
+    fn remove_permanently(&self, path: &Path) -> Result<(), FsError>;
+    /// Launch the operating system's default handler for a file.
+    fn open_with_default(&self, path: &Path) -> Result<(), FsError>;
+    fn home_dir(&self) -> PathBuf;
+}
+
+/// Real file system backed by `std::fs` and cross-platform helpers.
+#[derive(Default)]
+pub struct RealFs;
+
+impl RealFs {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Fs for RealFs {
+    fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError> {
+        let mut entries = Vec::new();
+        for item in fs::read_dir(dir)? {
+            let item = item?;
+            let file_type = item.file_type()?;
+            let metadata = item.metadata().ok();
+            let is_dir = file_type.is_dir();
+            let (size, modified) = match &metadata {
+                Some(meta) if meta.is_file() => {
+                    let modified = meta
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs());
+                    (meta.len(), modified)
+                }
+                _ => (0, None),
+            };
+            entries.push(Entry {
+                name: item.file_name().to_string_lossy().into_owned(),
+                path: item.path(),
+                is_dir,
+                size,
+                modified,
+            });
+        }
+        Ok(entries)
+    }
+
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn is_dir(&self, path: &Path) -> bool {
+        path.is_dir()
+    }
+
+    fn create_dir(&self, path: &Path) -> Result<(), FsError> {
+        fs::create_dir(path)?;
+        Ok(())
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError> {
+        fs::rename(from, to)?;
+        Ok(())
+    }
+
+    fn trash(&self, path: &Path) -> Result<(), FsError> {
+        trash::delete(path).map_err(|err| FsError::TrashFailed(err.to_string()))
+    }
+
+    fn copy(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), FsError> {
+        if from == to {
+            return Err(FsError::AlreadyExists);
+        }
+        let metadata = fs::metadata(from)?;
+        if metadata.is_dir() {
+            fs::create_dir_all(to)?;
+            for item in fs::read_dir(from)? {
+                let item = item?;
+                self.copy(&item.path(), &to.join(item.file_name()), on_progress)?;
+            }
+            Ok(())
+        } else {
+            let total = metadata.len();
+            let mut source = fs::File::open(from)?;
+            let mut target = fs::File::create(to)?;
+            let mut buffer = [0u8; 64 * 1024];
+            let mut done = 0u64;
+            loop {
+                let read = source.read(&mut buffer)?;
+                if read == 0 {
+                    break;
+                }
+                target.write_all(&buffer[..read])?;
+                done += read as u64;
+                on_progress(done, total);
+            }
+            Ok(())
+        }
+    }
+
+    fn remove_permanently(&self, path: &Path) -> Result<(), FsError> {
+        let metadata = fs::symlink_metadata(path)?;
+        if metadata.is_dir() {
+            fs::remove_dir_all(path)?;
+        } else {
+            fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    fn open_with_default(&self, path: &Path) -> Result<(), FsError> {
+        open::that(path).map_err(FsError::from)
+    }
+
+    fn home_dir(&self) -> PathBuf {
+        dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
+    }
+}
+
+#[derive(Debug, Clone)]
+enum MockNode {
+    File { size: u64, modified: u64 },
+    Dir { modified: u64 },
+}
+
+/// In-memory file system for headless tests and the mock example.
+///
+/// Directories are plain nodes; a directory exists once a node with its exact
+/// path is present, and its children are the nodes whose parent equals it.
+/// The root `/` always exists.
+#[derive(Debug, Default)]
+pub struct MockFs {
+    nodes: RefCell<HashMap<PathBuf, MockNode>>,
+    /// Paths that have been moved to the trash (recorded, not stored).
+    pub trashed: RefCell<Vec<PathBuf>>,
+    /// Paths opened with the default-app handler (recorded, not launched).
+    pub opened: RefCell<Vec<PathBuf>>,
+}
+
+impl MockFs {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a directory node. The parent directory must already exist.
+    pub fn add_dir(&self, path: &Path) -> Result<(), FsError> {
+        self.check_available(path)?;
+        self.nodes
+            .borrow_mut()
+            .insert(path.to_path_buf(), MockNode::Dir { modified: 1 });
+        Ok(())
+    }
+
+    /// Adds a file node. The parent directory must already exist.
+    pub fn add_file(&self, path: &Path, size: u64) -> Result<(), FsError> {
+        self.check_available(path)?;
+        self.nodes.borrow_mut().insert(
+            path.to_path_buf(),
+            MockNode::File { size, modified: 1 },
+        );
+        Ok(())
+    }
+
+    fn check_available(&self, path: &Path) -> Result<(), FsError> {
+        if self.exists(path) {
+            return Err(FsError::AlreadyExists);
+        }
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() && !self.exists(parent) {
+                return Err(FsError::NotFound);
+            }
+        }
+        Ok(())
+    }
+
+    fn children(&self, dir: &Path) -> Vec<PathBuf> {
+        self.nodes
+            .borrow()
+            .keys()
+            .filter(|path| path.parent() == Some(dir))
+            .cloned()
+            .collect()
+    }
+
+    fn remove_subtree(&self, path: &Path) -> bool {
+        let prefix = path.to_path_buf();
+        let keys: Vec<PathBuf> = self
+            .nodes
+            .borrow()
+            .keys()
+            .filter(|key| key.starts_with(&prefix))
+            .cloned()
+            .collect();
+        let mut nodes = self.nodes.borrow_mut();
+        let mut removed = false;
+        for key in keys {
+            if nodes.remove(&key).is_some() {
+                removed = true;
+            }
+        }
+        removed
+    }
+
+    fn copy_subtree(&self, from: &Path, to: &Path, total: &mut u64) -> Result<(), FsError> {
+        let node = self
+            .nodes
+            .borrow()
+            .get(from)
+            .cloned()
+            .ok_or(FsError::NotFound)?;
+        match node {
+            MockNode::File { size, modified } => {
+                self.nodes
+                    .borrow_mut()
+                    .insert(to.to_path_buf(), MockNode::File { size, modified });
+                *total += size;
+            }
+            MockNode::Dir { modified } => {
+                self.nodes
+                    .borrow_mut()
+                    .insert(to.to_path_buf(), MockNode::Dir { modified });
+                for child in self.children(from) {
+                    let name = child.file_name().ok_or(FsError::InvalidName)?;
+                    self.copy_subtree(&child, &to.join(name), total)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Fs for MockFs {
+    fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError> {
+        if !self.is_dir(dir) {
+            return Err(if self.exists(dir) {
+                FsError::NotADir
+            } else {
+                FsError::NotFound
+            });
+        }
+        let nodes = self.nodes.borrow();
+        let mut entries = Vec::new();
+        for (path, node) in nodes.iter() {
+            if path.parent() == Some(dir) {
+                entries.push(mock_entry(path, node));
+            }
+        }
+        Ok(entries)
+    }
+
+    fn exists(&self, path: &Path) -> bool {
+        path.as_os_str().is_empty()
+            || path == Path::new("/")
+            || self.nodes.borrow().contains_key(path)
+    }
+
+    fn is_dir(&self, path: &Path) -> bool {
+        path.as_os_str().is_empty()
+            || path == Path::new("/")
+            || matches!(self.nodes.borrow().get(path), Some(MockNode::Dir { .. }))
+    }
+
+    fn create_dir(&self, path: &Path) -> Result<(), FsError> {
+        self.add_dir(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError> {
+        if !self.exists(from) {
+            return Err(FsError::NotFound);
+        }
+        if self.exists(to) {
+            return Err(FsError::AlreadyExists);
+        }
+        let keys: Vec<PathBuf> = self
+            .nodes
+            .borrow()
+            .keys()
+            .filter(|key| key.starts_with(from))
+            .cloned()
+            .collect();
+        let mut nodes = self.nodes.borrow_mut();
+        for key in keys {
+            if let Some(node) = nodes.remove(&key) {
+                let suffix = key.strip_prefix(from).unwrap_or_else(|_| Path::new(""));
+                nodes.insert(to.join(suffix), node);
+            }
+        }
+        Ok(())
+    }
+
+    fn trash(&self, path: &Path) -> Result<(), FsError> {
+        if !self.exists(path) {
+            return Err(FsError::NotFound);
+        }
+        self.remove_subtree(path);
+        self.trashed.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    }
+
+    fn copy(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), FsError> {
+        if !self.exists(from) {
+            return Err(FsError::NotFound);
+        }
+        if self.exists(to) {
+            return Err(FsError::AlreadyExists);
+        }
+        let mut total = 0u64;
+        self.copy_subtree(from, to, &mut total)?;
+        on_progress(total, total);
+        Ok(())
+    }
+
+    fn remove_permanently(&self, path: &Path) -> Result<(), FsError> {
+        if !self.exists(path) {
+            return Err(FsError::NotFound);
+        }
+        self.remove_subtree(path);
+        Ok(())
+    }
+
+    fn open_with_default(&self, path: &Path) -> Result<(), FsError> {
+        self.opened.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    }
+
+    fn home_dir(&self) -> PathBuf {
+        PathBuf::from("/home/test")
+    }
+}
+
+fn mock_entry(path: &Path, node: &MockNode) -> Entry {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match node {
+        MockNode::File { size, modified } => Entry {
+            name,
+            path: path.to_path_buf(),
+            is_dir: false,
+            size: *size,
+            modified: Some(*modified),
+        },
+        MockNode::Dir { modified } => Entry {
+            name,
+            path: path.to_path_buf(),
+            is_dir: true,
+            size: 0,
+            modified: Some(*modified),
+        },
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClipboardMode {
+    Copy,
+    Cut,
+}
+
+#[derive(Debug, Clone)]
+pub struct Clipboard {
+    pub mode: ClipboardMode,
+    pub sources: Vec<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenOutcome {
+    EnteredDir,
+    Launched(PathBuf),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeleteOutcome {
+    Trashed,
+    PermanentlyDeleted,
+}
+
+/// Backend-agnostic state machine for the file manager.
+pub struct FileManagerModel {
+    fs: Box<dyn Fs>,
+    current_dir: PathBuf,
+    entries: Vec<Entry>,
+    back: Vec<PathBuf>,
+    forward: Vec<PathBuf>,
+    selection: Vec<usize>,
+    filter: String,
+    show_hidden: bool,
+    clipboard: Option<Clipboard>,
+    /// Human-readable result of the last operation (status-bar text).
+    pub last_action: String,
+}
+
+impl FileManagerModel {
+    /// Creates a model rooted at the file system's home directory.
+    pub fn new(fs: Box<dyn Fs>) -> Self {
+        let current_dir = fs.home_dir();
+        let mut model = Self {
+            fs,
+            current_dir,
+            entries: Vec::new(),
+            back: Vec::new(),
+            forward: Vec::new(),
+            selection: Vec::new(),
+            filter: String::new(),
+            show_hidden: false,
+            clipboard: None,
+            last_action: String::new(),
+        };
+        if let Err(err) = model.refresh() {
+            model.last_action = format!("Cannot open {}: {err}", model.current_dir.display());
+        }
+        model
+    }
+
+    pub fn current_dir(&self) -> &Path {
+        &self.current_dir
+    }
+
+    /// The sorted, unfiltered listing. Selection indices refer to this slice.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn selection(&self) -> &[usize] {
+        &self.selection
+    }
+
+    pub fn clipboard(&self) -> Option<&Clipboard> {
+        self.clipboard.as_ref()
+    }
+
+    /// Re-reads the current directory and re-sorts (directories first, then
+    /// case-insensitive name order).
+    pub fn refresh(&mut self) -> Result<(), FsError> {
+        self.entries = self.fs.list(&self.current_dir)?;
+        sort_entries(&mut self.entries);
+        self.selection.retain(|index| *index < self.entries.len());
+        Ok(())
+    }
+
+    /// Entries after applying the hidden-file and filter rules, paired with
+    /// their stable index into [`Self::entries`].
+    pub fn visible_entries(&self) -> Vec<(usize, &Entry)> {
+        let needle = self.filter.to_lowercase();
+        self.entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| self.show_hidden || !entry.name.starts_with('.'))
+            .filter(|(_, entry)| needle.is_empty() || entry.name.to_lowercase().contains(&needle))
+            .collect()
+    }
+
+    pub fn set_filter(&mut self, filter: String) {
+        self.filter = filter;
+        self.selection.clear();
+    }
+
+    pub fn set_show_hidden(&mut self, show: bool) {
+        self.show_hidden = show;
+        self.selection.clear();
+    }
+
+    /// Navigates to another directory, pushing history.
+    pub fn navigate_to(&mut self, dir: PathBuf) -> Result<(), FsError> {
+        if !self.fs.is_dir(&dir) {
+            return Err(if self.fs.exists(&dir) {
+                FsError::NotADir
+            } else {
+                FsError::NotFound
+            });
+        }
+        self.back.push(self.current_dir.clone());
+        self.forward.clear();
+        self.current_dir = dir;
+        self.selection.clear();
+        self.refresh()?;
+        self.last_action = format!("Opened {}", self.current_dir.display());
+        Ok(())
+    }
+
+    pub fn up(&mut self) -> Result<(), FsError> {
+        match self.current_dir.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => {
+                self.navigate_to(parent.to_path_buf())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub fn back(&mut self) -> Result<(), FsError> {
+        if let Some(previous) = self.back.pop() {
+            self.forward.push(self.current_dir.clone());
+            self.current_dir = previous;
+            self.selection.clear();
+            self.refresh()?;
+        }
+        Ok(())
+    }
+
+    pub fn forward(&mut self) -> Result<(), FsError> {
+        if let Some(next) = self.forward.pop() {
+            self.back.push(self.current_dir.clone());
+            self.current_dir = next;
+            self.selection.clear();
+            self.refresh()?;
+        }
+        Ok(())
+    }
+
+    /// Replaces the selection with the given entry indices (validated).
+    pub fn select(&mut self, indices: Vec<usize>) {
+        self.selection = indices
+            .into_iter()
+            .filter(|index| *index < self.entries.len())
+            .collect();
+    }
+
+    pub fn selected_entries(&self) -> Vec<&Entry> {
+        self.selection
+            .iter()
+            .filter_map(|index| self.entries.get(*index))
+            .collect()
+    }
+
+    pub fn selection_size(&self) -> u64 {
+        self.selected_entries()
+            .iter()
+            .map(|entry| entry.size)
+            .sum()
+    }
+
+    pub fn status_text(&self) -> String {
+        let shown = self.visible_entries().len();
+        let mut text = format!("{} items", self.entries.len());
+        if shown != self.entries.len() {
+            text.push_str(&format!(" · {shown} shown"));
+        }
+        if !self.selection.is_empty() {
+            text.push_str(&format!(
+                " · {} selected ({})",
+                self.selection.len(),
+                human_size(self.selection_size())
+            ));
+        }
+        if !self.last_action.is_empty() {
+            text.push_str(&format!(" · {}", self.last_action));
+        }
+        text
+    }
+
+    /// Opens the selection: a lone directory is entered; files launch with
+    /// the operating system's default handler.
+    pub fn open_selected(&mut self) -> Result<OpenOutcome, FsError> {
+        let selected = self.selected_entries();
+        if selected.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        if selected.len() == 1 && selected[0].is_dir {
+            let dir = selected[0].path.clone();
+            self.navigate_to(dir)?;
+            return Ok(OpenOutcome::EnteredDir);
+        }
+        let mut first = None;
+        for entry in &selected {
+            if !entry.is_dir {
+                self.fs.open_with_default(&entry.path)?;
+                if first.is_none() {
+                    first = Some(entry.path.clone());
+                }
+            }
+        }
+        match first {
+            Some(path) => {
+                self.last_action = format!("Opened {}", path.display());
+                Ok(OpenOutcome::Launched(path))
+            }
+            None => Err(FsError::NothingSelected),
+        }
+    }
+
+    pub fn new_folder(&mut self, name: &str) -> Result<(), FsError> {
+        validate_name(name)?;
+        let target = self.current_dir.join(name);
+        self.fs.create_dir(&target)?;
+        self.last_action = format!("Created {}", target.display());
+        self.refresh()
+    }
+
+    pub fn rename_selected(&mut self, new_name: &str) -> Result<(), FsError> {
+        validate_name(new_name)?;
+        if self.selection.len() != 1 {
+            return Err(FsError::NothingSelected);
+        }
+        let entry = self
+            .entries
+            .get(self.selection[0])
+            .ok_or(FsError::NothingSelected)?;
+        let target = entry
+            .path
+            .parent()
+            .unwrap_or(&self.current_dir)
+            .join(new_name);
+        self.fs.rename(&entry.path, &target)?;
+        self.last_action = format!("Renamed to {new_name}");
+        self.refresh()
+    }
+
+    /// Moves the selection to the OS trash (recoverable).
+    pub fn delete_selected(&mut self) -> Result<DeleteOutcome, FsError> {
+        let paths = selected_paths(&self.selection, &self.entries);
+        if paths.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        for path in &paths {
+            self.fs.trash(path)?;
+        }
+        self.selection.clear();
+        self.last_action = format!("Moved {} item(s) to trash", paths.len());
+        self.refresh()?;
+        Ok(DeleteOutcome::Trashed)
+    }
+
+    /// Permanently removes the selection; used only after explicit
+    /// confirmation when the trash is unavailable.
+    pub fn delete_selected_permanently(&mut self) -> Result<DeleteOutcome, FsError> {
+        let paths = selected_paths(&self.selection, &self.entries);
+        if paths.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        for path in &paths {
+            self.fs.remove_permanently(path)?;
+        }
+        self.selection.clear();
+        self.last_action = format!("Deleted {} item(s) permanently", paths.len());
+        self.refresh()?;
+        Ok(DeleteOutcome::PermanentlyDeleted)
+    }
+
+    pub fn copy_selected(&mut self) -> Result<(), FsError> {
+        let sources = selected_paths(&self.selection, &self.entries);
+        if sources.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        self.clipboard = Some(Clipboard {
+            mode: ClipboardMode::Copy,
+            sources,
+        });
+        self.last_action = "Copied to clipboard".to_string();
+        Ok(())
+    }
+
+    pub fn cut_selected(&mut self) -> Result<(), FsError> {
+        let sources = selected_paths(&self.selection, &self.entries);
+        if sources.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        self.clipboard = Some(Clipboard {
+            mode: ClipboardMode::Cut,
+            sources,
+        });
+        self.last_action = "Cut to clipboard".to_string();
+        Ok(())
+    }
+
+    /// Pastes the clipboard into the current directory. `overwrite` replaces
+    /// name collisions; progress reports `(done, total)` bytes.
+    pub fn paste(
+        &mut self,
+        overwrite: bool,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), FsError> {
+        let clipboard = self.clipboard.clone().ok_or(FsError::NothingSelected)?;
+        for source in &clipboard.sources {
+            // Refuse to paste a directory into itself or one of its children.
+            if self.current_dir.starts_with(source) {
+                return Err(FsError::InvalidName);
+            }
+            let name = source.file_name().ok_or(FsError::InvalidName)?;
+            let target = self.current_dir.join(name);
+            if &target == source {
+                continue;
+            }
+            if self.fs.exists(&target) {
+                if !overwrite {
+                    return Err(FsError::AlreadyExists);
+                }
+                self.fs.remove_permanently(&target)?;
+            }
+            match clipboard.mode {
+                ClipboardMode::Copy => self.fs.copy(source, &target, on_progress)?,
+                ClipboardMode::Cut => {
+                    if self.fs.rename(source, &target).is_err() {
+                        // Cross-device move: copy, then remove the source.
+                        self.fs.copy(source, &target, on_progress)?;
+                        self.fs.remove_permanently(source)?;
+                    }
+                }
+            }
+        }
+        self.clipboard = None;
+        let verb = match clipboard.mode {
+            ClipboardMode::Copy => "Copied",
+            ClipboardMode::Cut => "Moved",
+        };
+        self.last_action = format!("{verb} {} item(s)", clipboard.sources.len());
+        self.refresh()
+    }
+}
+
+fn selected_paths(selection: &[usize], entries: &[Entry]) -> Vec<PathBuf> {
+    selection
+        .iter()
+        .filter_map(|index| entries.get(*index))
+        .map(|entry| entry.path.clone())
+        .collect()
+}
+
+fn validate_name(name: &str) -> Result<(), FsError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+    {
+        return Err(FsError::InvalidName);
+    }
+    Ok(())
+}
+
+fn sort_entries(entries: &mut [Entry]) {
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+}
+
+/// Formats a byte count in a compact human-readable way.
+pub fn human_size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut value = bytes as f64;
+    let mut unit = 0usize;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_fs() -> MockFs {
+        let fs = MockFs::new();
+        fs.add_dir(Path::new("/home")).unwrap();
+        let home = PathBuf::from("/home/test");
+        fs.add_dir(&home).unwrap();
+        fs.add_dir(&home.join("Documents")).unwrap();
+        fs.add_file(&home.join("Documents").join("notes.txt"), 120)
+            .unwrap();
+        fs.add_file(&home.join("Documents").join("budget.csv"), 4096)
+            .unwrap();
+        fs.add_dir(&home.join("Documents").join("Archive")).unwrap();
+        fs.add_file(&home.join("Documents").join("Archive").join("old.pdf"), 1024)
+            .unwrap();
+        fs.add_file(&home.join("alpha.txt"), 30).unwrap();
+        fs.add_file(&home.join(".hidden"), 10).unwrap();
+        fs
+    }
+
+    fn test_model() -> FileManagerModel {
+        FileManagerModel::new(Box::new(test_fs()))
+    }
+
+    fn index_of(model: &FileManagerModel, name: &str) -> usize {
+        model
+            .entries()
+            .iter()
+            .position(|entry| entry.name == name)
+            .unwrap()
+    }
+
+    #[test]
+    fn listing_sorts_directories_first() {
+        let model = test_model();
+        let names: Vec<&str> = model
+            .entries()
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Documents", ".hidden", "alpha.txt"]);
+    }
+
+    #[test]
+    fn hidden_files_are_hidden_by_default() {
+        let model = test_model();
+        assert!(
+            !model
+                .visible_entries()
+                .iter()
+                .any(|(_, entry)| entry.name == ".hidden")
+        );
+        let mut model = model;
+        model.set_show_hidden(true);
+        assert!(
+            model
+                .visible_entries()
+                .iter()
+                .any(|(_, entry)| entry.name == ".hidden")
+        );
+    }
+
+    #[test]
+    fn filter_narrows_visible_entries() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.set_filter("csv".to_string());
+        let visible = model.visible_entries();
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].1.name, "budget.csv");
+    }
+
+    #[test]
+    fn navigate_up_back_and_forward() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.up().unwrap();
+        assert_eq!(model.current_dir(), Path::new("/home/test"));
+        model.back().unwrap();
+        assert_eq!(model.current_dir(), Path::new("/home/test/Documents"));
+        model.forward().unwrap();
+        assert_eq!(model.current_dir(), Path::new("/home/test"));
+    }
+
+    #[test]
+    fn navigate_to_file_is_rejected() {
+        let mut model = test_model();
+        let err = model
+            .navigate_to(PathBuf::from("/home/test/alpha.txt"))
+            .unwrap_err();
+        assert!(matches!(err, FsError::NotADir));
+    }
+
+    #[test]
+    fn opening_a_folder_enters_it() {
+        let mut model = test_model();
+        model.select(vec![index_of(&model, "Documents")]);
+        assert_eq!(model.open_selected().unwrap(), OpenOutcome::EnteredDir);
+        assert_eq!(model.current_dir(), Path::new("/home/test/Documents"));
+    }
+
+    #[test]
+    fn opening_a_file_reports_the_launched_path() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "notes.txt")]);
+        let outcome = model.open_selected().unwrap();
+        assert_eq!(
+            outcome,
+            OpenOutcome::Launched(PathBuf::from("/home/test/Documents/notes.txt"))
+        );
+    }
+
+    #[test]
+    fn open_with_default_records_the_path() {
+        let fs = test_fs();
+        fs.open_with_default(Path::new("/home/test/alpha.txt"))
+            .unwrap();
+        assert_eq!(
+            fs.opened.borrow().as_slice(),
+            &[PathBuf::from("/home/test/alpha.txt")]
+        );
+    }
+
+    #[test]
+    fn new_folder_creates_and_rejects_bad_names() {
+        let mut model = test_model();
+        model.new_folder("Invoices").unwrap();
+        assert!(model.entries().iter().any(|entry| entry.name == "Invoices"));
+        assert!(matches!(
+            model.new_folder("Invoices"),
+            Err(FsError::AlreadyExists)
+        ));
+        assert!(matches!(
+            model.new_folder("bad/name"),
+            Err(FsError::InvalidName)
+        ));
+    }
+
+    #[test]
+    fn rename_selected_updates_the_entry() {
+        let mut model = test_model();
+        model.select(vec![index_of(&model, "alpha.txt")]);
+        model.rename_selected("beta.txt").unwrap();
+        assert!(model.entries().iter().any(|entry| entry.name == "beta.txt"));
+        assert!(!model.entries().iter().any(|entry| entry.name == "alpha.txt"));
+    }
+
+    #[test]
+    fn delete_moves_to_trash() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "Archive")]);
+        assert_eq!(model.delete_selected().unwrap(), DeleteOutcome::Trashed);
+        assert!(!model.entries().iter().any(|entry| entry.name == "Archive"));
+        assert!(model.status_text().contains("Moved 1 item(s) to trash"));
+    }
+
+    #[test]
+    fn permanent_delete_is_a_separate_confirmed_action() {
+        let mut model = test_model();
+        model.select(vec![index_of(&model, "alpha.txt")]);
+        assert_eq!(
+            model.delete_selected_permanently().unwrap(),
+            DeleteOutcome::PermanentlyDeleted
+        );
+        assert!(!model.entries().iter().any(|entry| entry.name == "alpha.txt"));
+    }
+
+    #[test]
+    fn copy_paste_respects_collision_and_overwrite() {
+        let fs = test_fs();
+        fs.add_file(Path::new("/home/test/notes.txt"), 7).unwrap();
+        let mut model = FileManagerModel::new(Box::new(fs));
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "notes.txt")]);
+        model.copy_selected().unwrap();
+        model.up().unwrap();
+        assert!(matches!(
+            model.paste(false, &mut |_, _| {}),
+            Err(FsError::AlreadyExists)
+        ));
+        assert!(model.clipboard().is_some());
+        model.paste(true, &mut |_, _| {}).unwrap();
+        let home_note = model
+            .entries()
+            .iter()
+            .find(|entry| entry.name == "notes.txt")
+            .unwrap();
+        assert_eq!(home_note.size, 120);
+        assert!(model.clipboard().is_none());
+    }
+
+    #[test]
+    fn cut_paste_moves_across_directories() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "budget.csv")]);
+        model.cut_selected().unwrap();
+        model.up().unwrap();
+        model.paste(false, &mut |_, _| {}).unwrap();
+        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        assert!(!model.entries().iter().any(|entry| entry.name == "budget.csv"));
+    }
+
+    #[test]
+    fn pasting_a_folder_into_itself_is_rejected() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "Archive")]);
+        model.cut_selected().unwrap();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents/Archive"))
+            .unwrap();
+        assert!(matches!(
+            model.paste(false, &mut |_, _| {}),
+            Err(FsError::InvalidName)
+        ));
+        assert!(model.clipboard().is_some());
+    }
+
+    #[test]
+    fn status_text_reports_counts_and_selection_size() {
+        let mut model = test_model();
+        assert!(model.status_text().contains("3 items"));
+        assert!(model.status_text().contains("2 shown"));
+        model.select(vec![index_of(&model, "alpha.txt")]);
+        assert!(model.status_text().contains("1 selected (30 B)"));
+    }
+
+    #[test]
+    fn human_size_formats_binary_units() {
+        assert_eq!(human_size(0), "0 B");
+        assert_eq!(human_size(1023), "1023 B");
+        assert_eq!(human_size(1024), "1.0 KiB");
+        assert_eq!(human_size(5 * 1024 * 1024), "5.0 MiB");
+    }
+}

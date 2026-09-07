@@ -43,3 +43,6 @@ windows = { version = "0.62.2", optional = true, features = [
 
 [dev-dependencies]
 pretty_assertions = "1.4"
+dirs = "6.0"
+open = "5"
+trash = "5"

@@ -17,6 +17,12 @@ Most widgets can use these shared APIs:
 - `Ui::set_background_color(widget_id, Color::rgb(r, g, b))`
 - `Ui::set_text(widget_id, text)`
 
+Widget lifecycle APIs (all widgets, all backends):
+- `Ui::hide(widget_id)` — hides a widget without removing it (`Ui::show(...)` shows it again)
+- `Ui::remove(widget_id)` — removes a widget and, recursively, its descendants
+- `Ui::set_enabled(widget_id, enabled)` — enables/disables interaction (`WidgetSpec::enabled` records the state)
+- `Ui::app_data_dir()` — platform app-data directory (XDG data home / `%APPDATA%` / temp dir on Mock) for persisting app state
+
 Widget-family-specific APIs:
 - Checkable: `Ui::set_checked(...)`
 - Numeric/range: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`
