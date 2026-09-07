@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
@@ -103,6 +104,8 @@ pub trait Backend {
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Enables or disables a widget.
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
+    /// Returns the platform-specific application data directory.
+    fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Polls the next pending UI event.
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
 }
@@ -618,6 +621,14 @@ impl<B: Backend> Ui<B> {
 
         spec.enabled = Some(enabled);
         self.backend.set_enabled(widget_id, enabled)
+    }
+
+    /// Returns the platform-specific application data directory
+    /// (XDG data home on Linux, `%APPDATA%` on Windows, the temp directory on
+    /// the Mock backend). Apps should persist their state under a
+    /// subdirectory of this path instead of the current working directory.
+    pub fn app_data_dir(&self) -> GuiResult<PathBuf> {
+        self.backend.data_dir()
     }
 
     /// Polls one event from the backend.

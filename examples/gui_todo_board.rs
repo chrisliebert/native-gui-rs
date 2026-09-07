@@ -31,11 +31,6 @@ use std::cell::{Cell, RefCell};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use std::path::Path;
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 use std::rc::Rc;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -72,9 +67,20 @@ fn main() {
 
     // Seed sample tasks on first run so the board opens with content,
     // then restore + persist state across sessions.
-    let data_path = Path::new("kanban_tasks.json");
+    //
+    // Persist under the platform app-data dir (never the CWD) so the example
+    // behaves the same from any launch location.
+    let data_dir = ui
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join("native-gui-rs")
+        .join("todo-board");
+    if let Err(err) = std::fs::create_dir_all(&data_dir) {
+        eprintln!("warning: could not create data dir {data_dir:?}: {err}");
+    }
+    let data_path = data_dir.join("kanban_tasks.json");
     if data_path.exists() {
-        board.load_from(data_path);
+        board.load_from(&data_path);
     } else {
         board.state.todo = vec![
             todo_board::Task {
@@ -125,7 +131,7 @@ fn main() {
             should_exit.set(true);
         }
         if mutations > 0 {
-            if let Err(err) = board.save_to(data_path) {
+            if let Err(err) = board.save_to(&data_path) {
                 eprintln!("warning: save failed: {err}");
             }
         }
@@ -136,7 +142,7 @@ fn main() {
         }
     }
 
-    let _ = board.save_to(data_path);
+    let _ = board.save_to(&data_path);
 }
 
 #[cfg(not(any(

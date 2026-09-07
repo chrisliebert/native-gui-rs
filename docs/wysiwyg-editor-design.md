@@ -7,6 +7,8 @@ Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-011`. Library additions des
 - r1 (draft): two-renderer approach — a full native live preview plus a software canvas for editing. Rejected: two coordinate/state systems to keep in sync, and no testable surface for the editing view.
 - r2: single retained scene rendered to a library-provided `Canvas` widget; hit-testing moved into the editor core. Raised new issues: no pointer/keyboard events exist in the library, and `WidgetSpec` is not serde-serializable.
 - r3 (this document): absolute-position editing with an optional taffy flow mode measured through the library's own `compute_layout`; explicit library additions (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives on metadata enums); undo/redo command model with gesture coalescing; re-sequenced M16 sub-milestones and revised Phase 3 estimate.
+- r4: deepened every area — drag-threshold rules, per-widget inspector field mapping, node model invariants, command coalescing and history, complete JSON schema with validation errors and migrations, editor event wiring with scene throttling, accessibility contract, performance bounds, a scripted mock scenario, and expanded risks and open questions.
+- r5 (this document): two polish passes — reordered the Canvas API sketch and merged duplicate Mock bullets, added the JSON `props` camelCase convention and the flow-layout schema row, and re-checked all cross-references after renumbering.
 
 ## 1. Overview and goals
 
@@ -39,7 +41,7 @@ Non-goals for v1:
 ### 3.1 Window layout
 
 - Menu bar and toolbar: run preview, zoom in/out/reset, snap and grid toggles, undo/redo.
-- Left pane: widget palette, a `DataList` of the 26 `WidgetKind` values grouped by category. Clicking arms a kind; clicking the canvas places it.
+- Left pane: widget palette, a `DataList` of the 25 placeable `WidgetKind` values grouped by category (all kinds except `Window`, which is the document root). Clicking arms a kind; clicking the canvas places it. Dialog widgets and `VulkanCanvas` are placeable and render as button/hatched glyph placeholders; their real behavior shows only in the live preview.
 - Center pane: the design canvas, a library `Canvas` widget showing the wireframe scene with grid dots, snap guides, selection frame, and resize handles.
 - Right pane: property inspector built from library widgets (`TextInput`, `Checkbox`, `ComboBox`, `SpinBox`, `Slider`), context-aware for the selected widget's editable fields.
 - Bottom pane: widget tree (`DataList` with indentation in v1; migrates to `TreeView` when `set_tree_items` lands, shared with the file-manager PRD) and a status bar with zoom level, document state, and canvas size.
@@ -54,10 +56,35 @@ Non-goals for v1:
 - Reparent: v1 uses cut/paste plus tree-reorder actions; drag-onto-container highlighting arrives with M13 drag-and-drop in v2.
 - Delete, cut, copy, paste, duplicate: paste and duplicate assign fresh stable node IDs.
 - Undo/redo: full gesture history capped at 200 entries; move and resize gestures coalesce into single commands.
+- Drag threshold: pointer moves under 3 px count as clicks; beyond that the gesture becomes a move or resize.
 
 ### 3.3 Property editing
 
-The inspector edits every meaningful `WidgetSpec` field for the selected widget: text, checked, range, step, value, group name, tab items, selected index, image source, date value, link URL, split ratio, background color, and container direction/scroll. Invalid values (for example `min > max`) are rejected inline with the same error semantics as the library (`GuiError`).
+The inspector edits every meaningful `WidgetSpec` field for the selected widget. Invalid values (for example `min > max`) are rejected inline with the same error semantics as the library (`GuiError`).
+
+| Field | Applies to | Inspector control | Validation |
+|---|---|---|---|
+| text | `Window`, `Label`, `Button`, `TextInput`, `TextArea`, `GroupBox`, `Checkbox`, `RadioButton`, `LinkLabel`, `FileChooserDialog`, `AlertDialog` | `TextInput` (`TextArea` for `TextArea`) | free text |
+| checked | `Checkbox`, `RadioButton` | `Checkbox` | boolean |
+| range | `Slider`, `SpinBox` | two `SpinBox` (min, max) | min <= max |
+| step | `Slider`, `SpinBox` | `SpinBox` | > 0 |
+| value | `Slider`, `SpinBox`, `ProgressBar` | `SpinBox` | within range when set |
+| group name | `RadioButton` | `TextInput` | free text |
+| tab items | `Tabs` | `TextInput`, comma-separated in v1 | at least one item |
+| selected index | `Tabs`, `ComboBox`, `DataList` | `SpinBox` | within item count |
+| data list items | `DataList`, `ListView` | `TextArea`, one item per line | any lines |
+| data grid rows | `DataGrid` | `TextArea`, tab-separated cells per line | rectangular rows |
+| image source | `Image` | `TextInput` | path or URI |
+| date value | `DatePicker` | `TextInput` | `YYYY-MM-DD` |
+| link URL | `LinkLabel` | `TextInput` | URL shape |
+| split ratio | `SplitPane` | `Slider` 0–100 | clamped |
+| background color | any widget | three `SpinBox` (r/g/b) or palette `ComboBox` | 0–255 each |
+| container direction | `Container`, `GroupBox`, `SplitPane` | `ComboBox` (vertical/horizontal) | one of the two |
+| container scroll | `Container`, `GroupBox`, `SplitPane` | two `Checkbox` (vertical, horizontal) | boolean |
+| size | any widget | two `SpinBox` (width, height) | > 0 logical px |
+| position | any widget | two `SpinBox` (x, y) | >= 0 logical px |
+
+For multi-select, the inspector shows only fields common to all selected nodes, and edits apply to all of them as one `SetProp` command per node.
 
 ### 3.4 Live preview
 
@@ -116,7 +143,32 @@ pub enum LayoutProps {
 }
 ```
 
-`NodeId` values are stable within a document and survive copy/paste (fresh IDs are minted), so undo history and selections never alias `WidgetId` values that the preview `Ui` owns. `NodeProps` mirrors the editable `WidgetSpec` fields (text, checked, range, step, value, group name, tab items, selected index, image source, date value, link URL, split ratio, background color, container direction/scroll).
+`NodeId` values are stable within a document and survive copy/paste (fresh IDs are minted), so undo history and selections never alias `WidgetId` values that the preview `Ui` owns. `NodeProps` mirrors the editable `WidgetSpec` fields.
+
+```rust
+pub struct NodeProps {
+    pub text: Option<String>,
+    pub checked: Option<bool>,
+    pub range: Option<(i32, i32)>,
+    pub step: Option<i32>,
+    pub value: Option<i32>,
+    pub group_name: Option<String>,
+    pub tab_items: Vec<String>,
+    pub selected_index: Option<usize>,
+    pub data_list_items: Vec<String>,
+    pub data_grid_rows: Vec<Vec<String>>,
+    pub image_source: Option<String>,
+    pub date_value: Option<String>,
+    pub link_url: Option<String>,
+    pub split_ratio: Option<u8>,
+    pub background_color: Option<Color>,
+    pub container_direction: Option<ContainerDirection>,
+    pub container_scroll_vertical: bool,
+    pub container_scroll_horizontal: bool,
+}
+```
+
+Model invariants, checked on load and before every command applies: exactly one `Window` node with no parent; every other node has a parent; no cycles; every `NodeProps` field may only be set on widget kinds that accept it (mirroring the library's kind guards); `z` values are unique within each sibling group.
 
 ### 4.3 Measuring flow layouts with the library
 
@@ -126,7 +178,7 @@ Absolute mode is authoritative for canvas rectangles. For flow mode, the editor 
 
 `scene.rs` projects the model into a `CanvasScene`:
 
-- Widget frames: filled/outlined rectangles with the widget title or value as a text primitive; placeholder glyphs for `Image` and `DatePicker`.
+- Widget frames: filled/outlined rectangles with the widget title or value as a text primitive; placeholder glyphs for `Image`, `DatePicker`, `VulkanCanvas` (hatched), and dialog widgets (button glyph).
 - Containers: dashed outlines with direction arrows.
 - Selection: accent-colored frame plus eight handles; multi-select shows per-node frames.
 - Guides: snap lines at grid, container, and sibling alignment positions; grid dots at the configured spacing.
@@ -137,7 +189,23 @@ Absolute mode is authoritative for canvas rectangles. For flow mode, the editor 
 - States: `Idle`, `Armed(kind)`, `Placing`, `Selecting`, `Moving`, `Resizing`.
 - Pointer capture: once a canvas receives `PointerDown`, the backend keeps delivering `PointerMove` to that canvas until `PointerUp`, even outside its bounds.
 - Hit-testing picks the topmost node by `z`, then tree depth; it is pure geometry over the current rects and runs in the core.
-- Commands: `AddNode`, `RemoveNode`, `MoveNode { from, to }`, `ResizeNode { from, to }`, `SetProp { id, field, old, new }`, `ReparentNode`, `ReorderZ`. Each implements `apply` and `invert`; move/resize gestures coalesce so one undo restores the pre-gesture state.
+- Commands:
+
+```rust
+pub enum EditorCommand {
+    AddNode { node: DesignNode },
+    RemoveNode { node: DesignNode, index: usize },
+    MoveNode { id: NodeId, from: (i32, i32), to: (i32, i32) },
+    ResizeNode { id: NodeId, from: Rect, to: Rect },
+    SetProp { id: NodeId, field: PropField, old: Option<PropValue>, new: Option<PropValue> },
+    ReparentNode { id: NodeId, old_parent: Option<NodeId>, new_parent: Option<NodeId>, old_index: usize, new_index: usize },
+    ReorderZ { id: NodeId, old_z: u32, new_z: u32 },
+}
+```
+
+- `apply` and `invert` mirror each other exactly; `invert` is `apply` over the swapped fields.
+- Coalescing: consecutive `MoveNode` or `ResizeNode` for the same node inside one gesture collapse into one command (`from` of the first, `to` of the last), so one undo restores the pre-gesture state.
+- History: 200 entries, dropping the oldest; a new command after undo truncates the redo tail.
 
 ### 4.6 JSON format (`json.rs`)
 
@@ -161,17 +229,73 @@ Absolute mode is authoritative for canvas rectangles. For flow mode, the editor 
 
 Unknown fields and kinds produce errors that name the JSON path; `version` enables forward-compatible migrations.
 
+| Field | JSON type | Validation |
+|---|---|---|
+| `schema` | string | must equal `ngrs-design` |
+| `version` | u32 | 1 for this milestone |
+| `window.title` | string | non-empty, <= 256 characters |
+| `window.width` / `window.height` | u32 | 1..=16384 |
+| `nodes[]` | array | <= 10,000 entries |
+| `node.id` | u64 | unique, non-zero |
+| `node.kind` | string | exact `WidgetKind` variant name (for example `TextInput`, `VulkanCanvas`) |
+| `node.parent` | u64 or null | existing node id; null only for the `Window` |
+| `node.props.*` | per-kind optionals | same kind guards as the library |
+| `node.layout.absolute.*` | i32 | width/height > 0 |
+| `node.layout.flow.*` | per field | `flex_grow` >= 0; `gap`, `padding`, `margin` >= 0 |
+| `node.z` | u32 | unique within the sibling group |
+
+`props` keys use camelCase JSON names (for example `containerDirection`, `splitRatio`); the mapping between those names and `NodeProps` is defined once in `json.rs`.
+
+Validation errors use one shape:
+
+```json
+{ "error": { "path": "nodes[3].props.range", "message": "min must be <= max" } }
+```
+
+Migrations run sequentially from the file's version to the current one; files with a newer, unknown version are refused with a clear dialog rather than opened lossily.
+
 ### 4.7 Preview pipeline (`preview.rs`)
 
 `preview.rs` lowers a `DesignDocument` into an ordered operation list (`create` windows and widgets, apply `set_*` properties, `attach` children, `show` the window) applied to a `Ui<B>`. The editor owns a preview `Ui` with the same backend type it runs on; on the headless mock example, the same operation list is applied to `Ui<MockBackend>` and asserted instead of shown.
+
+### 4.8 Editor event wiring
+
+The editor shell owns two `Ui` instances of the same backend type: the editor `Ui` (chrome) and the preview `Ui` (design). One `poll_event` loop dispatches events to either instance by `WidgetId`.
+
+- Canvas `PointerDown` enters the interaction state machine; `PointerMove` drives hover and the active gesture; `PointerUp` commits the command.
+- Inspector widgets emit `TextChanged`, `ValueChanged`, and `Toggled`; each maps to a `SetProp` command, coalesced per field while it stays focused.
+- Scene rebuilds are dirty-flagged: edits mark the document dirty, and the scene is rebuilt once per frame tick (at most 60 Hz) only when dirty, so a drag never triggers per-event scene churn.
+
+### 4.9 Accessibility of the editor itself
+
+- Pane tab order: menu, toolbar, palette, canvas, inspector, tree, status bar.
+- Keyboard-only editing: arrow keys move the selection, Shift+arrow resizes from a corner, Tab and Shift+Tab cycle selection in tree order, F2 focuses the selected widget's text field, Delete removes the selection.
+- Every pane carries assistive labels; the canvas announces the focused node kind and rectangle.
+- The editor is reviewed against the M7 accessibility acceptance criteria together with the library's own accessibility work.
+
+### 4.10 Performance bounds
+
+- Documents cap at 10,000 nodes; scene rebuilds run at most 60 Hz behind the dirty flag; `PointerMove` events are coalesced per frame tick.
+- Text primitives use a single font cache; above 5,000 primitives the grid-dot overlay switches off automatically.
+- Preview refresh is a full rebuild on Run; per-edit diffing (only `set_*` for changed nodes) is v2.
 
 ## 5. Library additions (doc-first, Mock + GTK + Win32 parity)
 
 ### 5.1 Canvas widget
 
 - `WidgetKind::Canvas` plus `Ui::set_canvas_scene(widget_id, &CanvasScene)` and `Backend::set_canvas_scene`.
-- `CanvasPrimitive::{ Rect { rect, fill, stroke, stroke_width }, Line { from, to, color, width }, Text { pos, text, color, size }, Image { rect, source } }` with `CanvasScene { primitives, logical_width, logical_height }`.
-- Mock stores the last scene, making L3 snapshot tests possible without pixels.
+- `CanvasPrimitive::{ Rect { rect, fill, stroke, stroke_width }, Line { from, to, color, width }, Text { pos, text, color, size }, Image { rect, source } }`.
+
+```rust
+pub struct CanvasScene {
+    pub primitives: Vec<CanvasPrimitive>,
+    pub logical_width: f32,
+    pub logical_height: f32,
+}
+```
+
+- Coordinates are logical px with a top-left origin; backends multiply by the device scale factor for DPI-correct rendering.
+- Mock stores the last scene; `MockBackend::last_canvas_scene(&self) -> Option<&CanvasScene>` exposes it for L3 snapshot assertions without pixels.
 - GTK renders via a `GtkDrawingArea` draw callback (cairo); Win32 uses a custom-drawn child window class with a double-buffered `WM_PAINT` (GDI); macOS later via an `NSView` `drawRect` override.
 - Kind guards: `set_canvas_scene` returns `GuiError::UnsupportedWidget` for non-canvas widgets.
 
@@ -209,6 +333,22 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 - L4 manual: `gui_wysiwyg_editor` on GTK and Win32, with screenshots added to `docs/widget-screenshot-gallery.md`.
 - CI: `cargo check --examples` with default features keeps both editor examples compiling.
 
+### 6.1 Scripted mock scenario (L1)
+
+`mock_wysiwyg_editor` runs this script, asserts every step, and prints a pass line:
+
+1. New document (480x360, title "Sign in").
+2. Arm `Label` and place at (16,16): the document gains one label node and the scene contains one text primitive.
+3. Select the label and `SetProp text = "Username"`: the scene text primitive updates.
+4. Arm `TextInput` and place at (140,16) sized (220,24).
+5. Drag the label from (16,16) to (24,24): history holds exactly one coalesced `MoveNode`.
+6. Undo returns the label to (16,16); redo re-applies the move.
+7. JSON round-trip: serialize, parse, and compare documents; the golden file `mock_wysiwyg_editor.golden.json` matches byte-for-byte.
+8. Preview pipeline on `Ui<MockBackend>`: `widget_count()` and parent-child specs match the design model.
+9. Schema error case: a file setting `props.range` on a `Label` yields `SchemaError { path: "nodes[1].props.range", message }`.
+
+L0 unit tests additionally prove `apply` then `invert` is the identity for every command, and that hit-testing respects `z` order then tree depth.
+
 ## 7. Sequencing (refines PRD Phase 3)
 
 - M16.1 library foundations (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives), about 3 weeks.
@@ -219,7 +359,8 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
   - Key deliverables: native editor on GTK and Win32 with the full interaction set.
 - M16.4 live preview and polish, about 2 weeks.
   - Key deliverables: native preview window, snap/grid settings UI, status bar, docs and screenshots.
-- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start, and revising PRD Phase 3 from about 8 weeks to about 10–12 weeks.
+- Total about 10 weeks. Recommend pulling M10 (visual regression) immediately after M16.1 so snapshots cover the canvas from the start. `prd.md` Phase 3 now reads about 10 weeks; treat 10–12 weeks as the planning buffer.
+- Dependencies: the bottom pane's `TreeView` upgrade waits on `set_tree_items` from the file-manager PRD, and drag-onto-container reparenting waits on M13 drag-and-drop. Both are v2 upgrades, not v1 blockers.
 
 ## 8. Risks and mitigations
 
@@ -228,6 +369,11 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 - Event model growth affecting every backend: scope new events to `Canvas` only; keep `UiEvent` additions purely additive.
 - Multi-window preview unsupported on some backend: verify early; fallback is a View mode that swaps the editor window's content for the preview.
 - Scope creep: the section 3 interaction list is the v1 contract; everything else is explicitly marked v2.
+- DPI scale differences across backends: one logical px convention multiplied by device scale; verify on a 2x display during L4.
+- Pointer event floods from high-rate input devices: coalesce `PointerMove` per frame tick in the shell, never per event.
+- Win32 custom window class lifecycle: register the canvas class once per process and clean up on `WM_DESTROY`.
+- GTK canvas focus loss: enable focus on the drawing area and grab it on click so `KeyDown`/`KeyUp` keep flowing.
+- Schema evolution breaking old files: the `version` field plus sequential migrations (section 4.6); never open a newer version lossily.
 
 ## 9. Open questions
 
@@ -235,3 +381,7 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 - Should the editor support multiple documents in tabs? (recommended: v2)
 - Should the editor be promoted to its own workspace crate? (recommended: no, keep the example pair per repo conventions)
 - Should pointer/keyboard events also fire for `VulkanCanvas`? (recommended: v2, as part of the M13 drag-and-drop work)
+- Where do per-kind default widget sizes live? (recommended: a fixed table in `document.rs`, tunable later without schema changes)
+- Should the editor UI be localizable through the M6 locale APIs once they land? (recommended: yes, as a follow-up)
+- Where are recent files and editor settings persisted? (recommended: the OS config directory, v2)
+- How does a design containing `VulkanCanvas` preview? (recommended: hatched placeholder on canvas and in preview in v1; real surface passthrough is v2)

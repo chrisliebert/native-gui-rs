@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk4 as gtk;
@@ -1524,6 +1525,11 @@ impl Backend for GtkBackend {
 
         widget.widget().set_sensitive(enabled);
         Ok(())
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        // XDG data home, e.g. ~/.local/share — per-user application data.
+        Ok(gtk::glib::user_data_dir())
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
