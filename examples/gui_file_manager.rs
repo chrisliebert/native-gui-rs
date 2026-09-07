@@ -459,6 +459,8 @@ fn main() {
         NewTab,
         DuplicateTab,
         CloseTab,
+        DropToTree(usize, Vec<usize>),
+        DropToPlaces(Vec<usize>),
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -579,6 +581,38 @@ fn main() {
                         actions.push(Action::Paste);
                     } else if item_id == mi_exit {
                         should_exit.set(true);
+                    } else if item_id == ctx_open {
+                        actions.push(Action::Open);
+                    } else if item_id == ctx_rename {
+                        actions.push(Action::RenameRequest);
+                    } else if item_id == ctx_copy {
+                        actions.push(Action::Copy);
+                    } else if item_id == ctx_cut {
+                        actions.push(Action::Cut);
+                    } else if item_id == ctx_paste {
+                        actions.push(Action::Paste);
+                    } else if item_id == ctx_delete {
+                        actions.push(Action::DeleteRequest);
+                    } else if item_id == ctx_properties {
+                        actions.push(Action::PropertiesRequest);
+                    }
+                }
+                UiEvent::DragStarted { widget_id, indices } => {
+                    // Only the file grid is a drag source; keep the picked-up
+                    // rows so the drop can move exactly those entries.
+                    if widget_id == grid {
+                        let _ = indices;
+                    }
+                }
+                UiEvent::Dropped {
+                    widget_id,
+                    target_index,
+                    source_indices,
+                } => {
+                    if widget_id == tree {
+                        actions.push(Action::DropToTree(target_index, source_indices));
+                    } else if widget_id == places {
+                        actions.push(Action::DropToPlaces(source_indices));
                     }
                 }
                 UiEvent::WindowClosed { widget_id } => {
