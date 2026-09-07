@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "rustAnalyzer": {
+      "type": "stdio",
+      "command": "/home/chris/.cargo/bin/rust-analyzer-mcp",
+      "args": ["--features", "gtk-backend"],
+      "cwd": "${workspaceFolder}"
+    }
+  }
+}

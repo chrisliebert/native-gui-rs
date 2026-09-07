@@ -1,0 +1,20 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2021"
+description = "A native GUI application built with native-gui-rs"
+
+[dependencies]
+native-gui-rs = "0.1" # Update with the latest version
+native-gui-rs = { version = "0.1", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk4 = { version = "0.11", optional = true }
+
+[features]
+default = ["mock-backend"]
+mock-backend = ["native-gui-rs/mock-backend"]
+default = []
+windows-backend = ["native-gui-rs/windows-backend"]
+gtk-backend = ["native-gui-rs/gtk-backend"]
+gtk-backend = ["native-gui-rs/gtk-backend", "dep:gtk4"]

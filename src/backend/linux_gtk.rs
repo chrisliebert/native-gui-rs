@@ -671,10 +671,17 @@ impl Backend for GtkBackend {
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let chooser_state = Rc::new(RefCell::new(None::<gtk::FileChooserNative>));
+                let chooser_state_click = Rc::clone(&chooser_state);
                 button.connect_clicked(move |value| {
                     let owner_window = value
                         .root()
                         .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    if let Some(chooser) = chooser_state_click.borrow().as_ref() {
+                        chooser.show();
+                        return;
+                    }
 
                     let chooser = gtk::FileChooserNative::new(
                         Some("Select File"),
@@ -685,6 +692,7 @@ impl Backend for GtkBackend {
                     );
 
                     let response_events = Rc::clone(&events);
+                    let chooser_state_response = Rc::downgrade(&chooser_state_click);
                     chooser.connect_response(move |dialog, response| {
                         let selected = if response == gtk::ResponseType::Accept {
                             dialog
@@ -698,8 +706,15 @@ impl Backend for GtkBackend {
                         response_events
                             .borrow_mut()
                             .push_back(UiEvent::SelectionChanged { widget_id, selected });
+
+                        if let Some(state) = chooser_state_response.upgrade() {
+                            state.borrow_mut().take();
+                        }
                     });
 
+                    *chooser_state_click.borrow_mut() = Some(chooser);
+                    let chooser = chooser_state_click.borrow();
+                    let chooser = chooser.as_ref().expect("file chooser should be retained");
                     chooser.show();
                 });
 
@@ -910,8 +925,8 @@ impl Backend for GtkBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
-        let items = gio::Menu::new();
-        let root = gio::Menu::new();
+        let items = gtk::gio::Menu::new();
+        let root = gtk::gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&root));
         self.menus.insert(menu_id, NativeMenu { items, bar });
         Ok(())
@@ -921,8 +936,8 @@ impl Backend for GtkBackend {
         let Some(parent) = self.menus.get(&parent_id) else {
             return Err(GuiError::Backend(format!("Parent menu not found: {}", parent_id.0)));
         };
-        let items = gio::Menu::new();
-        let root = gio::Menu::new();
+        let items = gtk::gio::Menu::new();
+        let root = gtk::gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&root));
         parent.items.append_submenu(Some(text), &items);
         self.menus.insert(submenu_id, NativeMenu { items, bar });
