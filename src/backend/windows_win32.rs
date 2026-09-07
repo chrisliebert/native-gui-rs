@@ -48,6 +48,7 @@ use crate::error::{GuiError, GuiResult};
 use crate::{
     AlertLevel,
     Backend,
+    CanvasScene,
     Color,
     ContainerDirection,
     MenuId,
@@ -170,6 +171,7 @@ pub struct Win32Backend {
     row_drop_targets: HashSet<WidgetId>,
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
+    canvas_scenes: HashMap<WidgetId, CanvasScene>,
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
@@ -228,6 +230,7 @@ impl Win32Backend {
                 row_drop_targets: HashSet::new(),
                 active_drag: None,
                 pending_events: VecDeque::new(),
+                canvas_scenes: HashMap::new(),
                 next_menu_command: 1000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
@@ -715,6 +718,18 @@ impl Backend for Win32Backend {
                         | WINDOW_STYLE(ES_MULTILINE as u32)
                         | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
                         | WINDOW_STYLE(ES_READONLY as u32),
+                    self.parent_hwnd(spec.parent)?,
+                    spec.position.map(|value| value.0).unwrap_or(0),
+                    spec.position.map(|value| value.1).unwrap_or(0),
+                    640,
+                    480,
+                ),
+                // First cut: a plain child surface; `set_canvas_scene` stores
+                // the scene. Custom-drawn `WM_PAINT` rendering (double-buffered
+                // GDI) follows in the B-057 rendering pass.
+                WidgetKind::Canvas => (
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1404,6 +1419,29 @@ impl Backend for Win32Backend {
         self.reflow_from(parent)?;
 
         Ok(())
+    }
+
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        }
+        self.canvas_scenes.insert(widget_id, scene.clone());
+        Ok(())
+    }
+
+    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        // Drop the old child-order entry, then re-attach (SetParent moves the
+        // native window without destroying it).
+        if let Some(old_parent) = self.widget_parents.get(&widget_id).copied() {
+            self.child_order
+                .entry(old_parent)
+                .or_default()
+                .retain(|id| *id != widget_id);
+        }
+        self.add_child(new_parent, widget_id)
     }
 
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {

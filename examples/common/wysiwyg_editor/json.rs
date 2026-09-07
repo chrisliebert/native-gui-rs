@@ -43,6 +43,7 @@ pub fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
         WidgetKind::DataGrid => "DataGrid",
+        WidgetKind::Canvas => "Canvas",
     }
 }
 
@@ -74,6 +75,7 @@ pub fn kind_from_str(value: &str) -> Option<WidgetKind> {
         "ProgressBar" => WidgetKind::ProgressBar,
         "DataList" => WidgetKind::DataList,
         "DataGrid" => WidgetKind::DataGrid,
+        "Canvas" => WidgetKind::Canvas,
         _ => return None,
     })
 }

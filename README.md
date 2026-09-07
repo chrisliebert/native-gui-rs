@@ -25,7 +25,7 @@ Your widget graph, events, and layout stay identical; only the leaf controls are
 - **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
 - **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
 - **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
-- **33 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
+- **34 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
 - **MIT licensed** — free to use in personal and commercial products.
 
 ```bash
@@ -245,6 +245,7 @@ cargo run --features windows-backend --bin gui_builder_app
 - `gui_notepad` — minimal notepad clone (backend-agnostic document core, File/Edit menus, open/save). Headless twin: `mock_notepad`.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
 - `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
+- `gui_wysiwyg_editor` — WYSIWYG visual designer shell (palette, widget tree, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 
 ## Contributing
 
@@ -292,7 +293,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -307,6 +308,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |
 | `gui_notepad` | Minimal notepad app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
+| `gui_wysiwyg_editor` | WYSIWYG designer shell (palette, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |

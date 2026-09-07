@@ -79,6 +79,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
   - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
+  - `Ui::reparent(widget_id, new_parent)` — moves a widget under another parent without destroying it (self- and cycle-parenting are rejected)
 - Events:
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`

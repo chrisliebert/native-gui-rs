@@ -50,6 +50,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | File manager | `gui_file_manager` | `mock_file_manager` |
 | Notepad | `gui_notepad` | `mock_notepad` |
 | Calculator | `gui_calculator` | `mock_calculator` |
+| WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 
 ## Per-feature screenshot gallery
 

@@ -1986,6 +1986,51 @@ mod tests {
     }
 
     #[test]
+    fn reparent_moves_widget_and_rejects_cycles() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Root"))
+            .expect("window");
+        let a = ui
+            .create(WidgetKind::Container, None)
+            .expect("container a");
+        let b = ui
+            .create(WidgetKind::Container, None)
+            .expect("container b");
+        let label = ui
+            .create(WidgetKind::Label, Some("Move me"))
+            .expect("label");
+        ui.attach(window, a).expect("attach a");
+        ui.attach(window, b).expect("attach b");
+        ui.attach(a, label).expect("attach label");
+
+        ui.reparent(label, b).expect("reparent succeeds");
+        assert_eq!(ui.widget(label).unwrap().parent, Some(b));
+        assert_eq!(ui.backend().created.get(&label).unwrap().parent, Some(b));
+
+        ui.reparent(label, window).expect("reparent to window");
+        assert_eq!(ui.widget(label).unwrap().parent, Some(window));
+
+        // No-op when already there.
+        ui.reparent(label, window).expect("no-op reparent");
+
+        // Self-parenting is rejected.
+        assert!(ui.reparent(label, label).is_err());
+
+        // Moving a sibling under the label is legal…
+        ui.reparent(a, label).expect("sibling can move under label");
+        assert_eq!(ui.widget(a).unwrap().parent, Some(label));
+
+        // …but moving a parent under its own child is rejected as a cycle.
+        assert!(
+            ui.reparent(label, a).is_err(),
+            "reparent would create a parent cycle"
+        );
+    }
+
+    #[test]
     fn wait_event_returns_pushed_events_in_order() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
