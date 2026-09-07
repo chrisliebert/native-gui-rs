@@ -1,6 +1,6 @@
 # Critical Analysis of the native-gui-rs v1.0 PRD (Defense Review)
 
-A thesis-defense style review of `prd.md` (version 1.0, as amended through 2026-09-07). Every finding is reproducible from a cited location and paired with a remediation. Severity scale: Critical (factual error or internal contradiction that would mislead implementation), Major (planning or measurement gap that could cause wrong decisions), Minor (clarity or verifiability issue).
+A thesis-defense style review of `prd.md` (version 1.1, as amended through 2026-09-07). Every finding is reproducible from a cited location and paired with a remediation. Severity scale: Critical (factual error or internal contradiction that would mislead implementation), Major (planning or measurement gap that could cause wrong decisions), Minor (clarity or verifiability issue).
 
 ## Method
 
@@ -87,15 +87,15 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 | R-05 | F-05 | Define parity coverage via `docs/testing-matrix.md` cells; add measurement protocols; introduce `ADOPTERS.md` as the tracking artifact | Applied |
 | R-06 | F-06 | Rewrite GH-006, GH-013, GH-017, GH-019 criteria to be observable and CI-checkable | Applied |
 | R-07 | F-07 | Add 7.4 release criteria; add performance budgets to 8.3; scope localization; reference the accessibility checklist in `docs/test-plan.md` | Applied |
-| R-08 | F-08 | Add the story map to section 10; record capacity and dependency notes in the roadmap and backlog | Applied; capacity decision remains open |
+| R-08 | F-08 | Add the story map to section 10; record capacity and dependency notes in the roadmap and backlog | Applied; capacity decision recorded in `prd.md` 9.2 |
 | R-09 | F-09 | Bump PRD to version 1.1 with date and review pointer | Applied |
-| R-10 | F-10 | Tie GH-005's example count to tier coverage; defer full threshold derivations to owning docs | Partially applied |
+| R-10 | F-10 | Tie GH-005's example count to tier coverage and derive the remaining thresholds in their owning docs | Applied (2026-09-07) |
 | R-11 | F-11 | Soften the narrative claim; convert static metric snapshots to ratios | Applied |
 
 ### Follow-ups resolved in this revision
 
 - Threshold derivations: 10 examples (`docs/macos-requirements.md`), 15 snapshot widgets (`docs/product-improvements-roadmap.md`), 200 history entries (`docs/wysiwyg-editor-design.md` 4.5).
-- Capacity decision: `prd.md` 9.2 now sequences the three epics — macOS backend first, then the editor, then the file-manager example — with contributor work allowed on the backend-agnostic cores.
+- Capacity decision: `prd.md` 9.2 now sequences the primary engineer's epics — the macOS backend first, then the WYSIWYG editor — while the already-active file-manager workstreams continue in parallel via contributors; shared library gaps (canvas and drag-and-drop events) are designed once and consumed by both.
 - `ADOPTERS.md` created and added to `docs/release-checklist.md`.
 - Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/wysiwyg-editor-design.md`.
 

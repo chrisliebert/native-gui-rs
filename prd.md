@@ -227,7 +227,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 ### 9.2 Team size & composition
 
 - Core team of one Rust engineer plus a part-time reviewer, with occasional contributors for macOS and accessibility work.
-- Capacity decision (2026-09-07): the three v1.0 epics run sequentially — the macOS backend (M1) first, then the WYSIWYG editor (M16), then the file-manager example; contributors may parallelize the backend-agnostic cores (editor core, file-manager core) without reordering the sequence.
+- Capacity decision (2026-09-07): the primary engineer's epic order is the macOS backend (M1) first, then the WYSIWYG editor (M16). The file-manager example (GH-020–GH-034) is already in flight through contributor workstreams (`docs/backlog.md` B-022–B-028) and continues in parallel because its core is backend-agnostic; its library-gap designs (B-027) feed the same doc-first backlog as M16.1, so canvas and drag-and-drop event work is designed once and shared.
 
 ### 9.3 Suggested phases
 

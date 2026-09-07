@@ -26,7 +26,7 @@ mod todo_board;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -36,7 +36,7 @@ use std::rc::Rc;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -111,34 +111,53 @@ fn main() {
     ui.on_window_close(board.widgets.window, move || should_exit_close.set(true))
         .expect("close callback");
 
-    // Event loop. The dispatch handler cannot call `ui.set_*` (the ui is
-    // borrowed), so it collects actions; the loop applies and re-renders
-    // afterwards. This is the canonical native-gui-rs app pattern.
-    let pending = Rc::new(RefCell::new(Vec::new()));
+    // Event loop. `wait_event` blocks inside the platform event system
+    // (GTK main context / Win32 GetMessage) instead of busy-sleeping.
+    // The handler cannot call `ui.set_*` (the ui is borrowed), so it
+    // returns actions and the loop applies + re-renders afterwards.
+    let mut pending: Vec<todo_board::Action> = Vec::new();
+    let mut dirty_since: Option<Instant> = None;
 
     while !should_exit.get() {
-        let pending_loop = Rc::clone(&pending);
-        ui.dispatch_events(|event| {
-            pending_loop
-                .borrow_mut()
-                .append(&mut board.handle_event(event));
-        })
-        .expect("dispatch");
+        let Some(event) = ui.wait_event().expect("wait for event") else {
+            should_exit.set(true);
+            break;
+        };
 
-        let actions: Vec<todo_board::Action> = pending.borrow_mut().drain(..).collect();
+        pending.append(&mut board.handle_event(event));
+        let actions: Vec<todo_board::Action> = pending.drain(..).collect();
         let (mutations, quit) = board.apply(&actions);
         if quit {
             should_exit.set(true);
         }
         if mutations > 0 {
-            if let Err(err) = board.save_to(&data_path) {
-                eprintln!("warning: save failed: {err}");
-            }
+            dirty_since = Some(Instant::now());
         }
         board.render(&mut ui).expect("render");
 
-        if !should_exit.get() {
-            std::thread::sleep(Duration::from_millis(16));
+        // Debounced persistence: wait until the board has been idle for a
+        // moment, serialize on the main thread, then write in the
+        // background. Save errors surface in the status line.
+        if let Some(since) = dirty_since {
+            if since.elapsed() >= Duration::from_millis(500) {
+                dirty_since = None;
+                let json = serde_json::to_string_pretty(&board.state)
+                    .map_err(|err| err.to_string());
+                match json {
+                    Ok(json) => {
+                        let path = data_path.clone();
+                        std::thread::spawn(move || {
+                            let temp = path.with_extension("json.tmp");
+                            let _ = std::fs::write(&temp, &json);
+                            let _ = std::fs::rename(&temp, &path);
+                        });
+                    }
+                    Err(err) => {
+                        board.note = Some(format!("save failed: {err}"));
+                        board.render(&mut ui).expect("render note");
+                    }
+                }
+            }
         }
     }
 

@@ -239,13 +239,27 @@ enum MockNode {
 /// Directories are plain nodes; a directory exists once a node with its exact
 /// path is present, and its children are the nodes whose parent equals it.
 /// The root `/` always exists.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct MockFs {
     nodes: RefCell<HashMap<PathBuf, MockNode>>,
     /// Paths that have been moved to the trash (recorded, not stored).
     pub trashed: RefCell<Vec<PathBuf>>,
     /// Paths opened with the default-app handler (recorded, not launched).
     pub opened: RefCell<Vec<PathBuf>>,
+    /// When `false`, [`Fs::trash`] fails as if the OS trash were unavailable,
+    /// exercising the permanent-delete confirmation fallback headlessly.
+    pub trash_enabled: bool,
+}
+
+impl Default for MockFs {
+    fn default() -> Self {
+        Self {
+            nodes: RefCell::new(HashMap::new()),
+            trashed: RefCell::new(Vec::new()),
+            opened: RefCell::new(Vec::new()),
+            trash_enabled: true,
+        }
+    }
 }
 
 impl MockFs {
@@ -402,6 +416,9 @@ impl Fs for MockFs {
     fn trash(&self, path: &Path) -> Result<(), FsError> {
         if !self.exists(path) {
             return Err(FsError::NotFound);
+        }
+        if !self.trash_enabled {
+            return Err(FsError::TrashFailed("trash unavailable (mock)".to_string()));
         }
         self.remove_subtree(path);
         self.trashed.borrow_mut().push(path.to_path_buf());
@@ -1067,6 +1084,24 @@ mod tests {
         assert_eq!(model.delete_selected().unwrap(), DeleteOutcome::Trashed);
         assert!(!model.entries().iter().any(|entry| entry.name == "Archive"));
         assert!(model.status_text().contains("Moved 1 item(s) to trash"));
+    }
+
+    #[test]
+    fn trash_unavailable_falls_back_to_permanent_delete() {
+        let fs = test_fs();
+        fs.trash_enabled = false;
+        let mut model = FileManagerModel::new(Box::new(fs));
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "Archive")]);
+        assert!(matches!(model.delete_selected(), Err(FsError::TrashFailed(_))));
+        assert!(model.entries().iter().any(|entry| entry.name == "Archive"));
+        assert_eq!(
+            model.delete_selected_permanently().unwrap(),
+            DeleteOutcome::PermanentlyDeleted
+        );
+        assert!(!model.entries().iter().any(|entry| entry.name == "Archive"));
     }
 
     #[test]
