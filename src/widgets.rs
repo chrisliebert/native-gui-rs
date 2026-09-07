@@ -1,9 +1,11 @@
+use serde::{Deserialize, Serialize};
+
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WidgetId(pub u64);
 
 /// Cross-platform widget kinds supported by the abstraction layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WidgetKind {
     Window,
     Container,
@@ -26,6 +28,7 @@ pub enum WidgetKind {
     TextInput,
     TextArea,
     VulkanCanvas,
+    Canvas,
     Checkbox,
     ComboBox,
     ProgressBar,
@@ -34,7 +37,7 @@ pub enum WidgetKind {
 }
 
 /// Direction used by container widgets to stack their children.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ContainerDirection {
     /// Stack children top-to-bottom.
     Vertical,
@@ -43,7 +46,7 @@ pub enum ContainerDirection {
 }
 
 /// Alert severity for `WidgetKind::AlertDialog`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AlertLevel {
     Info,
     Warning,
@@ -51,11 +54,68 @@ pub enum AlertLevel {
 }
 
 /// RGB background color used for widget styling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Color {
     pub r: u8,
     pub g: u8,
     pub b: u8,
+}
+
+/// Axis-aligned rectangle in logical canvas coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CanvasRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// A single drawable element in a [`CanvasScene`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum CanvasPrimitive {
+    Rect {
+        rect: CanvasRect,
+        fill: Option<Color>,
+        stroke: Option<Color>,
+        stroke_width: f32,
+    },
+    Line {
+        from: (f32, f32),
+        to: (f32, f32),
+        color: Color,
+        width: f32,
+    },
+    Text {
+        pos: (f32, f32),
+        text: String,
+        color: Color,
+        size: f32,
+    },
+    Image {
+        rect: CanvasRect,
+        source: String,
+    },
+}
+
+/// Logical drawing content for `WidgetKind::Canvas`.
+///
+/// Coordinates use logical pixels with a top-left origin; backends multiply by
+/// the device scale factor for DPI-correct rendering.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CanvasScene {
+    pub primitives: Vec<CanvasPrimitive>,
+    pub logical_width: f32,
+    pub logical_height: f32,
+}
+
+impl CanvasScene {
+    pub fn new(logical_width: f32, logical_height: f32) -> Self {
+        Self {
+            primitives: Vec::new(),
+            logical_width,
+            logical_height,
+        }
+    }
 }
 
 impl Color {
@@ -132,6 +192,8 @@ pub struct WidgetSpec {
     pub data_grid_rows: Vec<Vec<String>>,
     /// Hierarchical items for `WidgetKind::TreeView`.
     pub tree_items: Vec<TreeItem>,
+    /// Logical drawing content (only meaningful for `WidgetKind::Canvas`).
+    pub canvas_scene: Option<CanvasScene>,
     /// Optional background color.
     pub background_color: Option<Color>,
     /// Alert severity metadata (only meaningful for `WidgetKind::AlertDialog`).
@@ -192,6 +254,7 @@ impl WidgetSpec {
             data_list_items: Vec::new(),
             data_grid_rows: Vec::new(),
             tree_items: Vec::new(),
+            canvas_scene: None,
             background_color: None,
             alert_level: if kind == WidgetKind::AlertDialog {
                 Some(AlertLevel::Info)
@@ -272,6 +335,12 @@ impl WidgetSpec {
     /// Sets hierarchical items for `WidgetKind::TreeView`.
     pub fn with_tree_items(mut self, items: impl IntoIterator<Item = TreeItem>) -> Self {
         self.tree_items = items.into_iter().collect();
+        self
+    }
+
+    /// Sets logical drawing content for `WidgetKind::Canvas`.
+    pub fn with_canvas_scene(mut self, scene: CanvasScene) -> Self {
+        self.canvas_scene = Some(scene);
         self
     }
 

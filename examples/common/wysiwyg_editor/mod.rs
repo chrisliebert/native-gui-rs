@@ -9,3 +9,4 @@ pub mod commands;
 pub mod document;
 pub mod interaction;
 pub mod json;
+pub mod preview;
