@@ -1578,7 +1578,10 @@ impl Backend for GtkBackend {
                 return Ok(Some(event));
             }
             // Block inside the platform event system until something fires.
-            context.iteration(true);
+            if !context.iteration(true) {
+                // No sources left (e.g. the last window is gone): don't spin.
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
         }
     }
 
