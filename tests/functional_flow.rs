@@ -1,5 +1,5 @@
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{GuiError, Ui, WidgetId, WidgetKind};
+use native_gui_rs::{GuiError, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[test]
 fn functional_builds_widget_tree() {
@@ -195,6 +195,43 @@ fn functional_app_data_dir_is_temp_dir_on_mock() {
     let ui = Ui::new(backend);
 
     assert_eq!(ui.app_data_dir().unwrap(), std::env::temp_dir());
+}
+
+#[test]
+fn functional_activate_emits_click_and_text_clipboard() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Activate")).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Go")).unwrap();
+    ui.attach(window, button).unwrap();
+    ui.show(window).unwrap();
+
+    // Activating a button behaves like a click.
+    ui.activate(button).unwrap();
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::Clicked { widget_id: button })
+    );
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    // Text widgets participate in the shared clipboard.
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("hello"))
+        .unwrap();
+    ui.copy_to_clipboard(text_area).unwrap();
+    ui.set_text(text_area, "changed").unwrap();
+    ui.paste_from_clipboard(text_area).unwrap();
+    assert_eq!(
+        ui.widget(text_area).and_then(|spec| spec.text.clone()),
+        Some("hello".to_owned())
+    );
+
+    // Unknown widgets fail cleanly.
+    assert_eq!(
+        ui.activate(WidgetId(9999)).unwrap_err(),
+        GuiError::WidgetNotFound(9999)
+    );
 }
 
 #[test]
