@@ -235,6 +235,34 @@ fn functional_activate_emits_click_and_text_clipboard() {
 }
 
 #[test]
+fn functional_wait_event_and_run_until_closed() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Runner")).unwrap();
+    ui.show(window).unwrap();
+
+    // wait_event blocks until an event is pushed, then returns it.
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: window });
+    assert_eq!(
+        ui.wait_event().unwrap(),
+        UiEvent::Clicked { widget_id: window }
+    );
+
+    // run_until_closed dispatches everything until WindowClosed.
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: window });
+    ui.backend_mut()
+        .push_event(UiEvent::WindowClosed { widget_id: window });
+    let mut seen = Vec::new();
+    ui.run_until_closed(|event| seen.push(event)).unwrap();
+    assert_eq!(seen.len(), 2);
+    assert!(matches!(seen[0], UiEvent::Clicked { .. }));
+    assert!(matches!(seen[1], UiEvent::WindowClosed { .. }));
+}
+
+#[test]
 fn functional_tree_items_populate_on_mock() {
     use native_gui_rs::TreeItem;
 

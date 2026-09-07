@@ -31,6 +31,7 @@ $examples = @(
   'gui_widget_data_grid'
   'gui_widget_background_colors'
   'gui_calculator'
+  'gui_notepad'
 )
 
 foreach ($example in $examples) {

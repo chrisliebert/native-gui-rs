@@ -42,6 +42,7 @@ examples=(
   gui_event_dispatch
   gui_calculator
   gui_file_manager
+  gui_notepad
 )
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"

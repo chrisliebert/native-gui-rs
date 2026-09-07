@@ -1,6 +1,7 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
@@ -116,7 +117,11 @@ fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
         .collect()
 }
 
-fn set_data_list_widget_items(list: &gtk::ListBox, items: &[String]) {
+fn set_data_list_widget_items(
+    list: &gtk::ListBox,
+    items: &[String],
+    drop: Option<(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
@@ -124,8 +129,65 @@ fn set_data_list_widget_items(list: &gtk::ListBox, items: &[String]) {
     for item in items {
         let label = gtk::Label::new(Some(item));
         label.set_xalign(0.0);
+        if let Some((events, target_widget)) = drop.as_ref() {
+            // Each row is its own drop target, so the hit-tested target index
+            // is simply this row's position in the list box.
+            let drop_events = Rc::clone(events);
+            let target_widget = *target_widget;
+            let drop_target =
+                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+            drop_target.connect_drop(move |target, value, _x, _y| {
+                let Ok(text) = value.get::<String>() else {
+                    return false;
+                };
+                let Some(source_indices) = deserialize_row_indices(&text) else {
+                    return false;
+                };
+                let target_index = target
+                    .widget()
+                    .and_then(|row_label| row_label.parent())
+                    .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
+                    .map(|row| row.index() as usize)
+                    .unwrap_or(0);
+                drop_events.borrow_mut().push_back(UiEvent::Dropped {
+                    widget_id: target_widget,
+                    target_index,
+                    source_indices,
+                });
+                true
+            });
+            label.add_controller(drop_target);
+        }
         list.append(&label);
     }
+}
+
+fn serialize_row_indices(indices: &[usize]) -> String {
+    indices
+        .iter()
+        .map(|index| index.to_string())
+        .collect::<Vec<String>>()
+        .join(",")
+}
+
+fn deserialize_row_indices(text: &str) -> Option<Vec<usize>> {
+    text.split(',')
+        .filter(|part| !part.is_empty())
+        .map(str::parse::<usize>)
+        .collect::<Result<Vec<usize>, _>>()
+        .ok()
+}
+
+fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
+    widget
+        .and_then(|value| value.downcast_ref::<gtk::ListBox>())
+        .map(|list| {
+            list.selected_rows()
+                .iter()
+                .map(|row| row.index() as usize)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
@@ -414,6 +476,10 @@ pub struct GtkBackend {
     app: gtk::Application,
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: HashMap<MenuId, NativeMenu>,
+    context_menus: HashMap<WidgetId, MenuId>,
+    context_gestures: HashMap<WidgetId, gtk::GestureClick>,
+    row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
+    row_drop_targets: HashSet<WidgetId>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     css_providers: Vec<gtk::CssProvider>,
@@ -428,6 +494,10 @@ impl GtkBackend {
             app,
             widgets: HashMap::new(),
             menus: HashMap::new(),
+            context_menus: HashMap::new(),
+            context_gestures: HashMap::new(),
+            row_drag_sources: HashMap::new(),
+            row_drop_targets: HashSet::new(),
             events: Rc::new(RefCell::new(VecDeque::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
@@ -652,7 +722,10 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = data_list_items(spec);
-                set_data_list_widget_items(&list, &items);
+                let drop_config = spec
+                    .row_drop_target
+                    .then(|| (Rc::clone(&events), spec.id));
+                set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
                 list.connect_row_selected(move |_, row| {
@@ -691,7 +764,10 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = tree_rows(spec);
-                set_data_list_widget_items(&list, &items);
+                let drop_config = spec
+                    .row_drop_target
+                    .then(|| (Rc::clone(&events), spec.id));
+                set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
                 list.connect_row_selected(move |_, row| {
@@ -955,7 +1031,10 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = data_list_items(spec);
-                set_data_list_widget_items(&list, &items);
+                let drop_config = spec
+                    .row_drop_target
+                    .then(|| (Rc::clone(&events), spec.id));
+                set_data_list_widget_items(&list, &items, drop_config);
 
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
@@ -1017,6 +1096,12 @@ impl Backend for GtkBackend {
                 spec.id,
                 spec.alert_level.unwrap_or(AlertLevel::Info),
             );
+        }
+        if spec.row_drop_target {
+            self.row_drop_targets.insert(spec.id);
+        }
+        if spec.row_drag_source {
+            let _ = self.set_row_drag(spec.id, true, false);
         }
         Ok(())
     }
@@ -1093,6 +1178,40 @@ impl Backend for GtkBackend {
             layout.append(&child);
         }
         window.set_child(Some(&layout));
+        Ok(())
+    }
+
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        // Reuse the same gio::Menu model the menu bar was built from; items
+        // already carry `app.<action>` entries, so selecting one emits the
+        // same `UiEvent::MenuItemSelected` as the menu bar.
+        let model = menu.items.clone();
+        let native = widget.widget().clone();
+        let native_ref = native.clone();
+
+        let gesture = gtk::GestureClick::new();
+        gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+        gesture.connect_pressed(move |_gesture, n_press, x, y| {
+            if n_press != 1 {
+                return;
+            }
+            let popover = gtk::PopoverMenu::from_model(Some(&model));
+            popover.set_parent(&native_ref);
+            popover.set_has_arrow(false);
+            popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+            popover.popup();
+        });
+        native.add_controller(gesture.clone());
+
+        self.context_menus.insert(widget_id, menu_id);
+        self.context_gestures.insert(widget_id, gesture);
         Ok(())
     }
 
@@ -1259,6 +1378,55 @@ impl Backend for GtkBackend {
         }
     }
 
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let Some(list) = (match widget {
+            NativeWidget::ListView(list)
+            | NativeWidget::DataList(list)
+            | NativeWidget::TreeView(list) => Some(list.clone()),
+            _ => None,
+        }) else {
+            return Err(GuiError::UnsupportedWidget("set_row_drag"));
+        };
+
+        if source {
+            let events = Rc::clone(&self.events);
+            let drag_source = gtk::DragSource::new();
+            drag_source.set_actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE);
+            drag_source.connect_prepare(move |source, _x, _y| {
+                let indices = selected_indices_of(source.widget().as_ref());
+                if indices.is_empty() {
+                    return None;
+                }
+                let text = serialize_row_indices(&indices);
+                Some(gtk::gdk::ContentProvider::for_value(&gtk::glib::Value::from(text)))
+            });
+            let begin_events = Rc::clone(&events);
+            drag_source.connect_drag_begin(move |source, _drag| {
+                let indices = selected_indices_of(source.widget().as_ref());
+                if !indices.is_empty() {
+                    begin_events
+                        .borrow_mut()
+                        .push_back(UiEvent::DragStarted { widget_id, indices });
+                }
+            });
+            list.add_controller(drag_source.clone());
+            self.row_drag_sources.insert(widget_id, drag_source);
+        } else {
+            self.row_drag_sources.remove(&widget_id);
+        }
+
+        if target {
+            self.row_drop_targets.insert(widget_id);
+        } else {
+            self.row_drop_targets.remove(&widget_id);
+        }
+        Ok(())
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1278,9 +1446,14 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+
         match widget {
             NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
-                set_data_list_widget_items(list, items);
+                set_data_list_widget_items(list, items, drop_config);
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
@@ -1307,7 +1480,11 @@ impl Backend for GtkBackend {
 
         if let NativeWidget::TreeView(list) = widget {
             let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
-            set_data_list_widget_items(list, &rows);
+            let drop_config = self
+                .row_drop_targets
+                .contains(&widget_id)
+                .then(|| (Rc::clone(&self.events), widget_id));
+            set_data_list_widget_items(list, &rows, drop_config);
             return Ok(());
         }
 
@@ -1684,6 +1861,44 @@ impl Backend for GtkBackend {
         Ok(gtk::glib::user_data_dir())
     }
 
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        // Headless runs have no default display; the Ui-level mirror still
+        // carries the text so paste keeps working.
+        if let Some(display) = gtk::gdk::Display::default() {
+            display.clipboard().set_text(text);
+        }
+        Ok(())
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Ok(None);
+        };
+        let clipboard = display.clipboard();
+        let result: Rc<RefCell<Option<Option<String>>>> = Rc::new(RefCell::new(None));
+        let slot = Rc::clone(&result);
+        clipboard.read_text_async(None::<&gtk::gio::Cancellable>, move |res| {
+            *slot.borrow_mut() = Some(match res {
+                Ok(Some(text)) => Some(text.to_string()),
+                Ok(None) | Err(_) => None,
+            });
+        });
+
+        // Drive the main context until the async read lands (bounded).
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..1000 {
+            if result.borrow().is_some() {
+                return Ok(result.borrow_mut().take().flatten());
+            }
+            context.iteration(false);
+            if result.borrow().is_some() {
+                return Ok(result.borrow_mut().take().flatten());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        Ok(None)
+    }
+
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1693,28 +1908,28 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        let context = gtk::glib::MainContext::default();
-        loop {
-            while context.pending() {
-                context.iteration(false);
-            }
-            if let Some(event) = self.events.borrow_mut().pop_front() {
-                return Ok(Some(event));
-            }
-            // Block inside the platform event system until something fires.
-            if !context.iteration(true) {
-                // No sources left (e.g. the last window is gone): don't spin.
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-        }
-    }
-
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         let context = gtk::glib::MainContext::default();
         while context.pending() {
             context.iteration(false);
         }
         Ok(self.events.borrow_mut().pop_front())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        let context = gtk::glib::MainContext::default();
+        loop {
+            while context.pending() {
+                context.iteration(false);
+            }
+            if let Some(event) = self.events.borrow_mut().pop_front() {
+                return Ok(event);
+            }
+            // Block until the next GTK source is ready (no busy wait).
+            if !context.iteration(true) {
+                // No sources left (e.g. the last window is gone): don't spin.
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
     }
 }

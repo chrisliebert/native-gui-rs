@@ -47,6 +47,8 @@ pub trait Backend {
     ) -> GuiResult<()>;
     /// Attaches a menu to a window.
     fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()>;
+    /// Attaches a menu as a right-click context menu on a widget.
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()>;
     /// Sets text/value-like content for a widget.
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
     /// Sets checked state for check-capable widgets.
@@ -61,6 +63,8 @@ pub trait Backend {
     fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()>;
     /// Sets multiple selected indices for multi-select list/tree widgets.
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
+    /// Enables/disables row drag-source and drop-target behavior on a row widget.
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()>;
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets items for a data list widget.
@@ -110,6 +114,20 @@ pub trait Backend {
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
     /// Programmatically activates a clickable widget, as if it were clicked.
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Writes text to the platform clipboard.
+    ///
+    /// Default: no-op — the `Ui` layer keeps an in-memory mirror so paste
+    /// still works. Native backends override this with real OS clipboard
+    /// writes (GTK today; Win32 tracked in B-053).
+    fn set_clipboard_text(&mut self, _text: &str) -> GuiResult<()> {
+        Ok(())
+    }
+    /// Reads text from the platform clipboard, when the backend can provide
+    /// it synchronously. `Ok(None)` means "unavailable" — callers fall back
+    /// to the `Ui`-level in-memory mirror.
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        Ok(None)
+    }
     /// Returns the platform-specific application data directory.
     fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Sets tooltip text for a widget.
@@ -117,11 +135,10 @@ pub trait Backend {
     /// Blocks until the next UI event is available.
     ///
     /// Unlike `poll_event`, this parks the thread inside the platform's
-    /// event system instead of busy-polling. Returns `None` when the
-    /// application should exit.
-    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>>;
-    /// Polls the next pending UI event.
+    /// event system instead of busy-polling.
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
+    /// Blocks until the next UI event is available and returns it.
+    fn wait_event(&mut self) -> GuiResult<UiEvent>;
 }
 
 /// Cross-platform UI manager over a concrete backend implementation.
@@ -255,6 +272,20 @@ impl<B: Backend> Ui<B> {
         self.backend.attach_menu_to_window(window_id, menu_id)
     }
 
+    /// Attaches a menu as a right-click context menu on any widget.
+    ///
+    /// Selecting an entry emits the usual `UiEvent::MenuItemSelected` with the
+    /// same `MenuId`/`MenuItemId` pair that the menu bar would produce.
+    pub fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if !self.menus.contains_key(&menu_id) {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        }
+        self.backend.attach_context_menu(widget_id, menu_id)
+    }
+
     /// Updates text content for a widget.
     pub fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -347,6 +378,28 @@ impl<B: Backend> Ui<B> {
         self.backend.set_selected_indices(widget_id, indices)
     }
 
+    /// Enables/disables row drag-source and drop-target behavior on a row
+    /// widget (ListView/DataList/DataGrid/TreeView).
+    ///
+    /// Drags started from a source widget emit `UiEvent::DragStarted` with the
+    /// dragged row indices; dropping onto a target emits `UiEvent::Dropped`
+    /// with the hit-tested `target_index` and the `source_indices`.
+    pub fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(
+            spec.kind,
+            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::DataGrid | WidgetKind::TreeView
+        ) {
+            return Err(GuiError::UnsupportedWidget("set_row_drag"));
+        }
+
+        spec.row_drag_source = source;
+        spec.row_drop_target = target;
+        self.backend.set_row_drag(widget_id, source, target)
+    }
+
     /// Sets preferred dimensions for a widget.
     pub fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width <= 0 || height <= 0 {
@@ -412,7 +465,13 @@ impl<B: Backend> Ui<B> {
         self.backend.set_tree_items(widget_id, items)
     }
 
-    /// Copies list/grid data from a widget into the shared clipboard buffer.
+    /// Copies a widget's content into the shared clipboard.
+    ///
+    /// Supported kinds: `DataList`/`ListView` (rows joined with newlines),
+    /// `DataGrid` (rows serialized), and text widgets (`TextInput`,
+    /// `TextArea`, `Label`). The text is mirrored in the `Ui` and forwarded
+    /// to the backend's platform clipboard where supported (GTK today;
+    /// Win32 tracked in B-053).
     pub fn copy_to_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(spec) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -421,24 +480,34 @@ impl<B: Backend> Ui<B> {
         let content = match spec.kind {
             WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
             WidgetKind::DataGrid => serialize_data_grid_rows(&spec.data_grid_rows),
-            WidgetKind::TextInput | WidgetKind::TextArea => {
+            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::Label => {
                 spec.text.clone().unwrap_or_default()
             }
             _ => return Err(GuiError::UnsupportedWidget("copy_to_clipboard")),
         };
 
-        self.clipboard = Some(content);
-        Ok(())
+        self.clipboard = Some(content.clone());
+        self.backend.set_clipboard_text(&content)
     }
 
-    /// Pastes clipboard content into a list/grid widget.
+    /// Pastes the shared clipboard into a widget.
+    ///
+    /// Supported kinds: `DataList`/`ListView`, `DataGrid`, and text widgets
+    /// (`TextInput`, `TextArea`, `Label` — a label's text is replaced).
+    /// Prefers the backend's platform clipboard (GTK reads the OS
+    /// clipboard); falls back to the in-memory `Ui` mirror.
     pub fn paste_from_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let clipboard = self.clipboard.clone().unwrap_or_default();
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        let platform_text = self.backend.clipboard_text()?;
+        let clipboard = platform_text
+            .filter(|text| !text.is_empty())
+            .unwrap_or_else(|| self.clipboard.clone().unwrap_or_default());
+
+        let kind = match self.widgets.get(&widget_id) {
+            Some(spec) => spec.kind,
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
 
-        match spec.kind {
+        match kind {
             WidgetKind::DataList | WidgetKind::ListView => {
                 let items = parse_data_list_items(&clipboard);
                 self.set_data_list_items(widget_id, &items)
@@ -447,12 +516,8 @@ impl<B: Backend> Ui<B> {
                 let rows = parse_data_grid_rows(&clipboard);
                 self.set_data_grid_rows(widget_id, &rows)
             }
-            WidgetKind::TextInput | WidgetKind::TextArea => {
-                let Some(spec) = self.widgets.get_mut(&widget_id) else {
-                    return Err(GuiError::WidgetNotFound(widget_id.0));
-                };
-                spec.text = Some(clipboard.clone());
-                self.backend.set_text(widget_id, &clipboard)
+            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::Label => {
+                self.set_text(widget_id, &clipboard)
             }
             _ => Err(GuiError::UnsupportedWidget("paste_from_clipboard")),
         }
@@ -699,27 +764,9 @@ impl<B: Backend> Ui<B> {
         self.backend.set_tooltip(widget_id, text)
     }
 
-    /// Blocks until the next UI event is available, keeping the registered
-    /// layout root and callbacks in sync before returning it.
-    ///
-    /// Returns `None` when the application should exit (e.g. the last
-    /// window was closed).
-    pub fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        let event = self.backend.wait_event()?;
-        if let Some(event) = &event {
-            if let UiEvent::WindowResized {
-                widget_id,
-                width,
-                height,
-            } = event
-            {
-                if self.layout_root == Some(*widget_id) {
-                    let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
-                }
-            }
-            self.dispatch_registered_callbacks(event);
-        }
-        Ok(event)
+    /// Blocks until the next UI event arrives, without busy-looping.
+    pub fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        self.backend.wait_event()
     }
 
     /// Polls one event from the backend.
@@ -736,21 +783,48 @@ impl<B: Backend> Ui<B> {
     {
         let mut dispatched = 0;
         while let Some(event) = self.backend.poll_event()? {
-            if let UiEvent::WindowResized {
-                widget_id,
-                width,
-                height,
-            } = &event
-            {
-                if self.layout_root == Some(*widget_id) {
-                    let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
-                }
-            }
-            self.dispatch_registered_callbacks(&event);
-            handler(event);
+            self.dispatch_event(event, &mut handler);
             dispatched += 1;
         }
         Ok(dispatched)
+    }
+
+    /// Runs the application event loop until a `WindowClosed` event arrives.
+    ///
+    /// Blocks efficiently (no 16 ms sleep loop): `wait_event` parks the
+    /// backend until an event is ready. Each event gets the same treatment
+    /// as in [`Self::dispatch_events`] — layout-root recompute, registered
+    /// callbacks, then `handler`.
+    pub fn run_until_closed<F>(&mut self, mut handler: F) -> GuiResult<()>
+    where
+        F: FnMut(UiEvent),
+    {
+        loop {
+            let event = self.backend.wait_event()?;
+            let closed = matches!(event, UiEvent::WindowClosed { .. });
+            self.dispatch_event(event, &mut handler);
+            if closed {
+                return Ok(());
+            }
+        }
+    }
+
+    fn dispatch_event<F>(&mut self, event: UiEvent, handler: &mut F)
+    where
+        F: FnMut(UiEvent),
+    {
+        if let UiEvent::WindowResized {
+            widget_id,
+            width,
+            height,
+        } = &event
+        {
+            if self.layout_root == Some(*widget_id) {
+                let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
+            }
+        }
+        self.dispatch_registered_callbacks(&event);
+        handler(event);
     }
 
     /// Registers a callback triggered when the given window closes.
@@ -1411,18 +1485,51 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_rejects_non_data_widgets() {
+    fn clipboard_rejects_unsupported_widgets() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("nope"))
+            .expect("button should be created");
+
+        let err = ui
+            .copy_to_clipboard(button)
+            .expect_err("non-clipboard widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("copy_to_clipboard"));
+    }
+
+    #[test]
+    fn clipboard_round_trips_text_widgets_and_labels() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
         let label = ui
-            .create(WidgetKind::Label, Some("not data"))
+            .create(WidgetKind::Label, Some("0"))
             .expect("label should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, None)
+            .expect("input should be created");
 
-        let err = ui
-            .copy_to_clipboard(label)
-            .expect_err("non-data widget should be rejected");
-        assert_eq!(err, GuiError::UnsupportedWidget("copy_to_clipboard"));
+        ui.set_text(label, "42 + 7").expect("label text");
+
+        ui.copy_to_clipboard(label).expect("copy should succeed");
+        ui.paste_from_clipboard(input)
+            .expect("paste should succeed");
+        assert_eq!(
+            ui.widget(input).and_then(|spec| spec.text.clone()),
+            Some("42 + 7".to_owned())
+        );
+
+        // Pasting back into a label replaces its text (calculator use case).
+        ui.set_text(input, "clear").expect("input text");
+        ui.copy_to_clipboard(input).expect("copy from input");
+        ui.paste_from_clipboard(label)
+            .expect("paste into label");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.clone()),
+            Some("clear".to_owned())
+        );
     }
 
     #[test]
@@ -1704,6 +1811,64 @@ mod tests {
     }
 
     #[test]
+    fn attach_context_menu_binds_menu_to_widget_and_validates() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui
+            .create(WidgetKind::DataList, Some("Files"))
+            .expect("list should be created");
+        let menu = ui.create_menu().expect("menu should be created");
+        let item = ui
+            .add_menu_item(menu, "Open")
+            .expect("item should be created");
+
+        ui.attach_context_menu(list, menu)
+            .expect("attach should succeed");
+        assert_eq!(ui.backend().context_menus.get(&list), Some(&menu));
+        assert_eq!(ui.backend().menus.get(&menu), Some(&vec![item]));
+
+        // Unknown widget and unknown menu are rejected cleanly.
+        assert_eq!(
+            ui.attach_context_menu(WidgetId(9999), menu).unwrap_err(),
+            GuiError::WidgetNotFound(9999)
+        );
+        assert!(matches!(
+            ui.attach_context_menu(list, MenuId(9999)),
+            Err(GuiError::Backend(_))
+        ));
+    }
+
+    #[test]
+    fn set_row_drag_updates_spec_and_backend_and_validates() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui
+            .create(WidgetKind::ListView, Some("Files"))
+            .expect("list should be created");
+
+        ui.set_row_drag(list, true, true)
+            .expect("set_row_drag should succeed");
+
+        assert!(ui.widget(list).unwrap().row_drag_source);
+        assert!(ui.widget(list).unwrap().row_drop_target);
+        assert!(ui.backend().created.get(&list).unwrap().row_drag_source);
+        assert!(ui.backend().created.get(&list).unwrap().row_drop_target);
+
+        ui.set_row_drag(list, false, false)
+            .expect("disable should succeed");
+        assert!(!ui.widget(list).unwrap().row_drag_source);
+        assert!(!ui.widget(list).unwrap().row_drop_target);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("nope"))
+            .expect("button should be created");
+        let err = ui.set_row_drag(button, true, false).expect_err("button rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_row_drag"));
+    }
+
+    #[test]
     fn wait_event_returns_pushed_events_in_order() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -1714,7 +1879,16 @@ mod tests {
 
         ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
 
-        assert_eq!(ui.wait_event().expect("wait should succeed"), Some(UiEvent::Clicked { widget_id: window }));
-        assert_eq!(ui.wait_event().expect("empty queue"), None);
+        assert_eq!(
+            ui.wait_event().expect("wait should succeed"),
+            UiEvent::Clicked { widget_id: window }
+        );
+        // The mock backend blocks until an event is pushed; pushing a second
+        // event and waiting for it must return exactly that event.
+        ui.backend_mut().push_event(UiEvent::WindowClosed { widget_id: window });
+        assert_eq!(
+            ui.wait_event().expect("wait should succeed"),
+            UiEvent::WindowClosed { widget_id: window }
+        );
     }
 }

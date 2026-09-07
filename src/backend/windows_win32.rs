@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
     SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuW,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
     GetClientRect, MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
@@ -111,6 +112,7 @@ const BST_UNCHECKED: usize = 0;
 const BST_CHECKED: usize = 1;
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
 const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
+const WM_BRIDGED_DROP: u32 = 0x8003;
 const VK_RETURN: usize = 0x0D;
 
 #[derive(Clone, Copy)]
@@ -148,6 +150,10 @@ pub struct Win32Backend {
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
+    context_menus: HashMap<WidgetId, MenuId>,
+    row_drag_sources: HashSet<WidgetId>,
+    row_drop_targets: HashSet<WidgetId>,
+    active_drag: Option<(WidgetId, Vec<usize>)>,
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
@@ -200,6 +206,10 @@ impl Win32Backend {
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
+                context_menus: HashMap::new(),
+                row_drag_sources: HashSet::new(),
+                row_drop_targets: HashSet::new(),
+                active_drag: None,
                 next_menu_command: 1000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
@@ -324,6 +334,7 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     const WM_COMMAND: u32 = 0x0111;
+    const WM_CONTEXTMENU: u32 = 0x007B;
     const WM_DESTROY: u32 = 0x0002;
 
     if msg == WM_COMMAND {
@@ -334,6 +345,53 @@ unsafe extern "system" fn window_proc(
         }
 
         let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
+        return LRESULT(0);
+    }
+
+    if msg == WM_CONTEXTMENU {
+        // Pop up the menu attached via `attach_context_menu`. The chosen
+        // command is bridged through WM_BRIDGED_COMMAND so the backend maps
+        // it to `UiEvent::MenuItemSelected` like any other menu selection.
+        let prop = GetPropW(hwnd, w!("NGRS_CONTEXT_MENU"));
+        if !prop.0.is_null() {
+            let menu = HMENU(prop.0);
+            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+            let y = ((lparam.0 as u32) >> 16) as i32;
+            let command = TrackPopupMenuW(
+                menu,
+                TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD,
+                x,
+                y,
+                0,
+                hwnd,
+                None,
+            );
+            if let Ok(command) = command {
+                if command.0 != 0 {
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_BRIDGED_COMMAND,
+                        Some(WPARAM(command.0 as usize)),
+                        Some(LPARAM(0)),
+                    );
+                }
+            }
+            return LRESULT(0);
+        }
+    }
+
+    if msg == WM_LBUTTONUP {
+        // Bridge the release to the backend: if a row drag is in progress
+        // this becomes a `UiEvent::Dropped` hit-tested against the widget
+        // under the pointer; otherwise it is ignored.
+        let x = (lparam.0 as u32) & 0xFFFF;
+        let y = ((lparam.0 as u32) >> 16) & 0xFFFF;
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_DROP,
+            Some(WPARAM((x | (y << 16)) as usize)),
+            Some(LPARAM(hwnd.0 as isize)),
+        );
         return LRESULT(0);
     }
 
@@ -812,6 +870,27 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        // Store the menu handle as a window prop so the shared `window_proc`
+        // can pop it up on WM_CONTEXTMENU without global state.
+        unsafe {
+            let _ = SetPropW(
+                widget.hwnd,
+                w!("NGRS_CONTEXT_MENU"),
+                Some(HANDLE(menu.0)),
+            );
+        }
+        self.context_menus.insert(widget_id, menu_id);
+        Ok(())
+    }
+
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -938,6 +1017,30 @@ impl Backend for Win32Backend {
                     Some(LPARAM(*index as isize)),
                 );
             }
+        }
+        Ok(())
+    }
+
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(
+            widget.kind,
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+        ) {
+            return Err(GuiError::UnsupportedWidget("set_row_drag"));
+        }
+
+        if source {
+            self.row_drag_sources.insert(widget_id);
+        } else {
+            self.row_drag_sources.remove(&widget_id);
+        }
+        if target {
+            self.row_drop_targets.insert(widget_id);
+        } else {
+            self.row_drop_targets.remove(&widget_id);
         }
         Ok(())
     }
@@ -1302,34 +1405,42 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        unsafe {
-            const WM_QUIT: u32 = 0x0012;
-            let mut msg = MSG::default();
-            let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
-            if result == -1 {
-                return Err(GuiError::Backend(format!(
-                    "GetMessageW failed: {}",
-                    GetLastError().0
-                )));
-            }
-            if result == 0 {
-                let window_id = self
-                    .widgets
-                    .iter()
-                    .find_map(|(widget_id, native)| {
-                        if native.kind == WidgetKind::Window {
-                            Some(*widget_id)
-                        } else {
-                            None
-                        }
-                    });
-                return Ok(window_id.map(|widget_id| UiEvent::WindowClosed { widget_id }));
-            }
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        loop {
+            unsafe {
+                const WM_QUIT: u32 = 0x0012;
+                let mut msg = MSG::default();
+                let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
+                if result == -1 {
+                    return Err(GuiError::Backend(format!(
+                        "GetMessageW failed: {}",
+                        GetLastError().0
+                    )));
+                }
+                if result == 0 {
+                    let window_id = self
+                        .widgets
+                        .iter()
+                        .find_map(|(widget_id, native)| {
+                            if native.kind == WidgetKind::Window {
+                                Some(*widget_id)
+                            } else {
+                                None
+                            }
+                        });
+                    return window_id
+                        .map(|widget_id| UiEvent::WindowClosed { widget_id })
+                        .ok_or_else(|| {
+                            GuiError::Backend("No window registered".to_owned())
+                        });
+                }
 
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-            Ok(self.map_message_to_event(&msg))
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+                if let Some(event) = self.map_message_to_event(&msg) {
+                    return Ok(event);
+                }
+            }
         }
     }
 
@@ -1522,7 +1633,7 @@ impl Win32Backend {
         }
     }
 
-    unsafe fn map_message_to_event(&self, msg: &MSG) -> Option<UiEvent> {
+    unsafe fn map_message_to_event(&mut self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
         const WM_SYSKEYDOWN: u32 = 0x0104;
@@ -1532,6 +1643,7 @@ impl Win32Backend {
         const BN_CLICKED: u16 = 0;
         const CBN_SELCHANGE: u16 = 1;
         const LBN_SELCHANGE: u16 = 1;
+        const LBN_DBLCLK: u16 = 3;
         const EN_CHANGE: u16 = 0x0300;
 
         if msg.message == WM_CLOSE {
@@ -1555,6 +1667,29 @@ impl Win32Backend {
                     });
                 }
             }
+        }
+
+        if msg.message == WM_BRIDGED_DROP {
+            // WM_LBUTTONUP bridge: if a row drag is in progress and the
+            // release happened over a drop target, hit-test the row and emit.
+            if let Some((source_widget, source_indices)) = self.active_drag.take() {
+                let target_hwnd = HWND(msg.lParam.0 as *mut _);
+                if let Some((target_widget, _)) = self.find_widget_by_hwnd(target_hwnd) {
+                    if self.row_drop_targets.contains(&target_widget) {
+                        let x = (msg.wParam.0 & 0xFFFF) as i32;
+                        let y = ((msg.wParam.0 >> 16) & 0xFFFF) as i32;
+                        let target_index =
+                            list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
+                        let _ = source_widget;
+                        return Some(UiEvent::Dropped {
+                            widget_id: target_widget,
+                            target_index,
+                            source_indices,
+                        });
+                    }
+                }
+            }
+            return None;
         }
 
         if msg.message == WM_SIZE {
@@ -1690,6 +1825,19 @@ impl Win32Backend {
                 Some(UiEvent::LinkActivated { widget_id, url })
             }
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                if notification_code == LBN_DBLCLK && self.row_drag_sources.contains(&widget_id) =>
+            {
+                // Listbox-based first cut: double-click picks up the selected
+                // rows; the drop lands on WM_LBUTTONUP over a drop target.
+                let indices = list_box_selected_indices(source_hwnd);
+                if indices.is_empty() {
+                    None
+                } else {
+                    self.active_drag = Some((widget_id, indices.clone()));
+                    Some(UiEvent::DragStarted { widget_id, indices })
+                }
+            }
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_SELCHANGE =>
             {
                 const LBS_MULTIPLESEL: u32 = 0x0008;
@@ -1789,6 +1937,21 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
         Some(LPARAM(buffer.as_mut_ptr() as isize)),
     );
     buffer.into_iter().map(|value| value as usize).collect()
+}
+
+/// Hit-tests client coordinates against a listbox, returning the row index.
+unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    const LB_ITEMFROMPOINT: u32 = 0x0199;
+
+    let packed = ((x as u16) as usize) | (((y as u16) as usize) << 16);
+    let index = SendMessageW(
+        hwnd,
+        LB_ITEMFROMPOINT,
+        Some(WPARAM(0)),
+        Some(LPARAM(packed as isize)),
+    )
+    .0 as i32;
+    (index >= 0).then_some(index as usize)
 }
 
 unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {

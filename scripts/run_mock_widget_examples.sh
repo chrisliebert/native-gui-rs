@@ -29,6 +29,8 @@ examples=(
   mock_widget_data_grid
   mock_todo_board
   mock_file_manager
+  mock_notepad
+  mock_calculator
 )
 
 for example in "${examples[@]}"; do

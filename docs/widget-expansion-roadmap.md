@@ -484,9 +484,11 @@ Menus today attach to windows only. Right-click context menus need a per-widget 
 
 **Backend mappings**
 
-- GTK4: `gtk::GestureClick` (button 3) → `gtk::PopoverMenu` or `GtkMenu` popup at pointer.
+- GTK4: `gtk::GestureClick` (button 3) → `gtk::PopoverMenu` popup at pointer.
 - Win32: `WM_CONTEXTMENU` → `TrackPopupMenu` with the menu handle already built for the window.
 - Mock: records the association; tests assert it and push `MenuItemSelected` events.
+
+**Delivered (B-046, 2026-09-07):** `Backend::attach_context_menu` + `Ui::attach_context_menu` across Mock (association map), GTK (`GestureClick` button 3 → `PopoverMenu::from_model` reusing the menu-bar `gio::Menu`, so items fire the same `app.<action>` `MenuItemSelected` events), and Win32 (menu HMENU stored as an `NGRS_CONTEXT_MENU` window prop; `WM_CONTEXTMENU` pops it via `TrackPopupMenuW` with `TPM_RETURNCMD` and bridges the chosen command through `WM_BRIDGED_COMMAND`).
 
 **Coverage**
 
@@ -507,6 +509,8 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - Win32: first cut is in-app only — `LVN_BEGINDRAG` + `WM_LBUTTONUP` hit-testing to compute the target row; OS-level file URI drag (`CF_HDROP`) is a stretch goal behind a later gate.
 - Mock: state; tests push the event pair.
 
+**Delivered (B-047, 2026-09-07):** `UiEvent::DragStarted`/`UiEvent::Dropped` + `WidgetSpec.row_drag_source`/`row_drop_target` (+ builders) + `Backend::set_row_drag` + `Ui::set_row_drag` (kind-guarded to `ListView`/`DataList`/`DataGrid`/`TreeView` at the `Ui` layer). Mock stores the flags. GTK: `gtk::DragSource` on the list (prepare serializes the selected row indices as a comma string in a STRING `ContentProvider`; drag-begin emits `DragStarted`) and a per-row `gtk::DropTarget` attached at item population time (each row emits `Dropped` with its own `ListBoxRow::index()` as `target_index` and the deserialized source indices). Win32 first cut: listbox-based — `LBN_DBLCLK` on a drag source picks up `LB_GETSELITEMS` and emits `DragStarted` (stored as the active drag); `WM_LBUTTONUP` bridges to `WM_BRIDGED_DROP` and the backend hit-tests via `LB_ITEMFROMPOINT` to emit `Dropped` on a drop-target widget. OS-level file URI drag (`CF_HDROP`) remains a stretch goal behind a later gate.
+
 **Coverage**
 
 - Mock functional: `DragStarted` → app core moves → `Dropped` refresh; native: drag a row onto a folder row in the file manager.
@@ -517,3 +521,13 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - `Ui::set_range` accepts only `Slider`/`SpinBox`; copy progress uses percent-based `set_value` on `ProgressBar`, which is sufficient for the example (no library change needed).
 - `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
 - GTK `remove` detaches from the parent but does not destroy a top-level window, so the dialog lifecycle is show/hide rather than create/remove.
+
+### 6) Text clipboard API (defense review 2026-09-07, B-052)
+
+- `Ui::copy_to_clipboard` / `Ui::paste_from_clipboard` extended to text widgets (`TextInput`, `TextArea`, `Label`) alongside the data widgets.
+- New `Backend` methods `set_clipboard_text(&mut self, text: &str)` and `clipboard_text(&mut self) -> Option<String>` with default no-op / `None` impls so existing backends keep compiling.
+  - Mock: in-memory shared buffer (mirrors the `Ui` buffer).
+  - GTK: `gtk::gdk::Display::default().clipboard()` — real OS write via `set_text`; real OS read via `read_text_async` driven by a bounded `MainContext::iteration(false)` loop (headless falls back to `None`).
+  - Win32: deferred to B-053 — `OpenClipboard` / `CF_UNICODETEXT` needs windows-rs 0.62 signature verification on a Windows host.
+- `Ui` paste prefers the backend's platform clipboard and falls back to the in-memory mirror, so Win32 and Mock keep working until B-053 lands.
+- Coverage: `clipboard_round_trips_text_widgets_and_labels` (ui.rs); the calculator Copy/Paste menu now uses the shared clipboard API.
