@@ -1,20 +1,65 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::cell::Cell;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::collections::HashMap;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::rc::Rc;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::time::Duration;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::cell::RefCell;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use native_gui_rs::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
-use native_gui_rs::{Color, Ui, UiEvent, WidgetId};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::Color;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{Ui, UiEvent, WidgetId};
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 #[derive(Default)]
 struct CalculatorState {
     display: String,
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 impl CalculatorState {
     fn press(&mut self, token: &str) {
         if token == "C" {
@@ -32,6 +77,10 @@ impl CalculatorState {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 fn button_color(label: &str) -> Color {
     match label {
         "Clear" => Color::rgb(224, 57, 57),
@@ -41,6 +90,10 @@ fn button_color(label: &str) -> Color {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 fn add_button_row(
     ui: &mut Ui<platform_backend::NativeBackend>,
     parent: WidgetId,
