@@ -180,6 +180,28 @@ fn main() {
     assert!(model.copy_selected().is_err());
     assert!(model.delete_selected().is_err());
 
+    // 13. Drag-and-drop move: a grid row drops onto a folder row (the same
+    // `move_paths_to` path the native shell runs on `UiEvent::Dropped`).
+    let documents = PathBuf::from("/home/test/Documents");
+    model.navigate_to(documents.clone()).expect("into Documents");
+    let (dragged_name, dragged_path) = {
+        let visible = model.visible_entries();
+        let (_, entry) = visible
+            .iter()
+            .find(|(_, entry)| entry.name == "notes.txt")
+            .expect("notes.txt row");
+        (entry.name.clone(), entry.path.clone())
+    };
+    let archive = documents.join("Archive");
+    model
+        .move_paths_to(&archive, &[dragged_path], &mut |_, _| {})
+        .expect("drag move");
+    model.navigate_to(archive).expect("into Archive");
+    assert!(model.entries().iter().any(|entry| entry.name == dragged_name));
+    model.up().expect("up to Documents");
+    assert!(!model.entries().iter().any(|entry| entry.name == dragged_name));
+    model.up().expect("up to home");
+
     // 7. Mirror the widget graph through the Mock backend (headless UI proof).
     let mut ui = Ui::new(MockBackend::default());
     let window = ui
@@ -198,10 +220,18 @@ fn main() {
         .collect();
     ui.set_data_grid_rows(grid, &rows).expect("populate grid");
     ui.set_text(status, &model.status_text()).expect("status text");
+    // Sprint-3 wiring: context menu + row drag, all on the Mock backend.
+    let ctx = ui.create_menu().expect("context menu");
+    let _ = ui.add_menu_item(ctx, "Open").expect("context item");
+    ui.attach_context_menu(grid, ctx).expect("attach context menu");
+    assert_eq!(ui.backend().context_menus.get(&grid), Some(&ctx));
+    ui.set_row_drag(grid, true, true).expect("enable row drag");
+    assert!(ui.widget(grid).unwrap().row_drag_source);
+    assert!(ui.widget(grid).unwrap().row_drop_target);
     ui.show(window).expect("show window");
 
     println!(
-        "mock_file_manager PASS — 12 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 13 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()

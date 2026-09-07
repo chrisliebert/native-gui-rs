@@ -14,7 +14,7 @@ It covers:
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
 - `Ui::set_position(widget_id, x, y)`
-- `Ui::set_background_color(widget_id, Color::rgb(r, g, b))`
+- `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011)
 - `Ui::set_text(widget_id, text)`
 
 Widget lifecycle APIs (all widgets, all backends):
@@ -28,10 +28,10 @@ Widget-family-specific APIs:
 - Numeric/range: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`
 - Selection: `Ui::set_selected_index(...)`
 - Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`
-- Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK routes through the OS clipboard, Win32 falls back to the in-memory mirror (B-053)
+- Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK and Win32 route through the OS clipboard (Win32 `CF_UNICODETEXT` via `OpenClipboard`/`GlobalAlloc`, B-053), with an in-memory `Ui` mirror fallback
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
-- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK paint natively; Win32 stores only — B-051)
+- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK/Win32 paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls, B-051 — compile-verified on Windows CI)
 
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
@@ -39,6 +39,7 @@ Event surface (`UiEvent`) relevant to widgets:
 - `TextChanged`
 - `TextSubmitted` (TextInput, Enter pressed)
 - `SelectionChanged` — carries `selected: Option<String>` plus `index: Option<usize>`; prefer `index` for row identity (titles are not unique)
+- `Activated` — `{ widget_id, index }` row/line activation (double-click on `ListView`/`DataList`/`TreeView` rows and `DataGrid` lines)
 - `ValueChanged`
 - `DateChanged`
 - `LinkActivated`
@@ -77,6 +78,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach_menu_to_window(window_id, menu_id)`
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
+  - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
 - Events:
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`
@@ -266,7 +268,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_list_items(...)`
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`).
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
 - Example: `examples/gui_widget_list_view.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_list_view.png`
 
@@ -280,7 +282,7 @@ Use this quick index to jump directly to a widget section.
   - `tree_items` (`TreeItem { label, children }`)
 - Common APIs:
   - `Ui::set_tree_items(...)`
-- Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`.
+- Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`; `UiEvent::Activated` (double-click).
 - Example: `examples/gui_widget_tree_view.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_tree_view.png`
 
@@ -415,7 +417,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_list_items(...)`
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`).
+- Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
 - Example: `examples/gui_widget_data_list.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_data_list.png`
 
@@ -429,7 +431,7 @@ Use this quick index to jump directly to a widget section.
 - Common APIs:
   - `Ui::set_data_grid_rows(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
-- Events: backend-dependent selection/edit semantics; no dedicated shared grid event variant today.
+- Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
 - Example: `examples/gui_widget_data_grid.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_data_grid.png`
 

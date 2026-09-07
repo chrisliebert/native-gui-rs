@@ -98,6 +98,28 @@ pub fn progress_percent(done: u64, total: u64) -> u8 {
     }
 }
 
+/// File-type glyph for the file grid (first-cut icon substitute; native
+/// per-type icons remain a later enhancement, PRD GH "native file-type
+/// icons" P2).
+pub fn type_glyph(name: &str, is_dir: bool) -> &'static str {
+    if is_dir {
+        return "📁";
+    }
+    let lower = name.to_lowercase();
+    if let Some(ext) = lower.rsplit('.').next() {
+        match ext {
+            "png" | "jpg" | "jpeg" | "gif" | "svg" | "bmp" | "webp" => return "🖼",
+            "txt" | "md" | "rs" | "toml" | "json" | "yaml" | "yml" => return "📄",
+            "zip" | "tar" | "gz" | "xz" | "7z" => return "🗜",
+            "mp3" | "wav" | "flac" | "ogg" => return "🎵",
+            "mp4" | "mkv" | "webm" | "mov" => return "🎬",
+            "pdf" => return "📕",
+            _ => {}
+        }
+    }
+    "📄"
+}
+
 /// Widgets of the shared prompt/confirm dialog window.
 ///
 /// The dialog is created once and shown/hidden on demand: on GTK, `remove`

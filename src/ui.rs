@@ -139,6 +139,14 @@ pub trait Backend {
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
     /// Blocks until the next UI event is available and returns it.
     fn wait_event(&mut self) -> GuiResult<UiEvent>;
+    /// Shows a modal Yes/No confirm dialog; the answer is delivered as
+    /// `UiEvent::DialogResponse { token, confirmed }`.
+    fn show_confirm_dialog(
+        &mut self,
+        token: u64,
+        title: &str,
+        message: &str,
+    ) -> GuiResult<()>;
 }
 
 /// Cross-platform UI manager over a concrete backend implementation.
@@ -150,6 +158,7 @@ pub struct Ui<B: Backend> {
     next_id: u64,
     next_menu_id: u64,
     next_menu_item_id: u64,
+    next_dialog_token: u64,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
     on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
@@ -171,6 +180,7 @@ impl<B: Backend> Ui<B> {
             next_id: 1,
             next_menu_id: 1,
             next_menu_item_id: 1,
+            next_dialog_token: 1,
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
             layout_root: None,
@@ -284,6 +294,16 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
         self.backend.attach_context_menu(widget_id, menu_id)
+    }
+
+    /// Shows a modal Yes/No confirm dialog and returns a token identifying
+    /// it. The answer arrives as `UiEvent::DialogResponse { token, confirmed }`
+    /// from the event queue.
+    pub fn show_confirm_dialog(&mut self, title: &str, message: &str) -> GuiResult<u64> {
+        let token = self.next_dialog_token;
+        self.next_dialog_token = self.next_dialog_token.saturating_add(1);
+        self.backend.show_confirm_dialog(token, title, message)?;
+        Ok(token)
     }
 
     /// Updates text content for a widget.
@@ -1869,6 +1889,41 @@ mod tests {
     }
 
     #[test]
+    fn show_confirm_dialog_returns_token_and_records_request() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let token1 = ui
+            .show_confirm_dialog("Delete?", "Move to trash?")
+            .expect("first dialog");
+        let token2 = ui
+            .show_confirm_dialog("Exit?", "Really quit?")
+            .expect("second dialog");
+        assert!(token2 > token1);
+
+        assert_eq!(
+            ui.backend().confirm_requests,
+            vec![
+                (token1, "Delete?".to_owned(), "Move to trash?".to_owned()),
+                (token2, "Exit?".to_owned(), "Really quit?".to_owned()),
+            ]
+        );
+
+        // The answer arrives as an event carrying the same token.
+        ui.backend_mut().push_event(UiEvent::DialogResponse {
+            token: token1,
+            confirmed: true,
+        });
+        assert_eq!(
+            ui.poll_event().unwrap(),
+            Some(UiEvent::DialogResponse {
+                token: token1,
+                confirmed: true
+            })
+        );
+    }
+
+    #[test]
     fn wait_event_returns_pushed_events_in_order() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -1889,6 +1944,30 @@ mod tests {
         assert_eq!(
             ui.wait_event().expect("wait should succeed"),
             UiEvent::WindowClosed { widget_id: window }
+        );
+    }
+
+    #[test]
+    fn activated_event_dispatches_to_handler_with_index() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+
+        let mut seen: Vec<UiEvent> = Vec::new();
+        ui.backend_mut().push_event(UiEvent::Activated {
+            widget_id: window,
+            index: Some(2),
+        });
+        ui.dispatch_events(|event| seen.push(event));
+        assert_eq!(
+            seen,
+            vec![UiEvent::Activated {
+                widget_id: window,
+                index: Some(2),
+            }]
         );
     }
 }

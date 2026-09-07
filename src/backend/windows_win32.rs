@@ -1,19 +1,30 @@
 #![cfg(all(target_os = "windows", feature = "windows-backend"))]
 
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::size_of;
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
+    CF_UNICODETEXT,
+};
+use windows::Win32::System::Memory::{
+    GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
+};
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OPENFILENAMEW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST,
+};
+use windows::Win32::UI::Controls::{
+    TOOLTIPS_CLASSW, TOOLTIP_FLAGS, TTTOOLINFOW, TTF_IDISHWND, TTF_SUBCLASS,
+    TTM_ADDTOOLW, TTM_ACTIVATE, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -29,7 +40,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuW,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
-    GetClientRect, MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
+    GetClientRect, IDNO, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW,
 };
 
 use crate::error::{GuiError, GuiResult};
@@ -113,6 +125,8 @@ const BST_CHECKED: usize = 1;
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
 const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
 const WM_BRIDGED_DROP: u32 = 0x8003;
+const WM_BRIDGED_GRID_SELECT: u32 = 0x8004;
+const WM_BRIDGED_GRID_ACTIVATE: u32 = 0x8005;
 const VK_RETURN: usize = 0x0D;
 
 #[derive(Clone, Copy)]
@@ -147,6 +161,7 @@ pub struct Win32Backend {
     date_values: HashMap<WidgetId, String>,
     link_urls: HashMap<WidgetId, String>,
     tooltips: HashMap<WidgetId, String>,
+    tooltip_controls: HashMap<WidgetId, HWND>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
@@ -154,6 +169,7 @@ pub struct Win32Backend {
     row_drag_sources: HashSet<WidgetId>,
     row_drop_targets: HashSet<WidgetId>,
     active_drag: Option<(WidgetId, Vec<usize>)>,
+    pending_events: VecDeque<UiEvent>,
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
@@ -203,6 +219,7 @@ impl Win32Backend {
                 date_values: HashMap::new(),
                 link_urls: HashMap::new(),
                 tooltips: HashMap::new(),
+                tooltip_controls: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
@@ -210,6 +227,7 @@ impl Win32Backend {
                 row_drag_sources: HashSet::new(),
                 row_drop_targets: HashSet::new(),
                 active_drag: None,
+                pending_events: VecDeque::new(),
                 next_menu_command: 1000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
@@ -336,6 +354,12 @@ unsafe extern "system" fn window_proc(
     const WM_COMMAND: u32 = 0x0111;
     const WM_CONTEXTMENU: u32 = 0x007B;
     const WM_DESTROY: u32 = 0x0002;
+    const WM_CTLCOLORBTN: u32 = 0x0135;
+    const WM_CTLCOLORDLG: u32 = 0x0136;
+    const WM_CTLCOLOREDIT: u32 = 0x0133;
+    const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+    const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
+    const WM_CTLCOLORSTATIC: u32 = 0x0138;
 
     if msg == WM_COMMAND {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
@@ -380,6 +404,22 @@ unsafe extern "system" fn window_proc(
         }
     }
 
+    if msg == WM_CTLCOLORBTN
+        || msg == WM_CTLCOLORDLG
+        || msg == WM_CTLCOLOREDIT
+        || msg == WM_CTLCOLORLISTBOX
+        || msg == WM_CTLCOLORSCROLLBAR
+        || msg == WM_CTLCOLORSTATIC
+    {
+        // The child control about to paint is in lParam; answer with its
+        // background brush when `set_background_color` attached one.
+        let child = HWND(lparam.0 as *mut _);
+        let prop = GetPropW(child, w!("NGRS_BG_BRUSH"));
+        if !prop.0.is_null() {
+            return LRESULT(prop.0 as isize);
+        }
+    }
+
     if msg == WM_LBUTTONUP {
         // Bridge the release to the backend: if a row drag is in progress
         // this becomes a `UiEvent::Dropped` hit-tested against the widget
@@ -396,6 +436,11 @@ unsafe extern "system" fn window_proc(
     }
 
     if msg == WM_DESTROY {
+        // Release the background brush attached by `set_background_color`.
+        let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        if !prop.0.is_null() {
+            let _ = DeleteObject(HGDIOBJ(prop.0));
+        }
         if GetParent(hwnd).unwrap_or(HWND(null_mut())).0 == null_mut() {
             PostQuitMessage(0);
         }
@@ -747,6 +792,7 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::DataGrid {
                 set_data_grid_rows(hwnd, &spec.data_grid_rows)
                     .map_err(|e| GuiError::Backend(e.to_string()))?;
+                install_data_grid_subclass(hwnd);
             }
 
             if spec.kind == WidgetKind::TreeView {
@@ -754,7 +800,7 @@ impl Backend for Win32Backend {
             }
 
             if let Some(color) = spec.background_color {
-                self.widget_background_colors.insert(spec.id, color);
+                self.set_background_color(spec.id, color)?;
             }
 
             if spec.kind == WidgetKind::AlertDialog {
@@ -888,6 +934,31 @@ impl Backend for Win32Backend {
             );
         }
         self.context_menus.insert(widget_id, menu_id);
+        Ok(())
+    }
+
+    fn show_confirm_dialog(
+        &mut self,
+        token: u64,
+        title: &str,
+        message: &str,
+    ) -> GuiResult<()> {
+        // MessageBoxW is modal and returns the button that was pressed; the
+        // response is queued and surfaced through `poll_event`/`wait_event`.
+        let parent = self.last_window_hwnd.unwrap_or(HWND(null_mut()));
+        let title_w = to_wide(title);
+        let message_w = to_wide(message);
+        let result = unsafe {
+            MessageBoxW(
+                parent,
+                PCWSTR(message_w.as_ptr()),
+                PCWSTR(title_w.as_ptr()),
+                MB_YESNO | MB_ICONQUESTION,
+            )
+        };
+        let confirmed = result == IDYES;
+        self.pending_events
+            .push_back(UiEvent::DialogResponse { token, confirmed });
         Ok(())
     }
 
@@ -1143,11 +1214,34 @@ impl Backend for Win32Backend {
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        };
+        let hwnd = widget.hwnd;
 
         self.widget_background_colors.insert(widget_id, color);
+
+        unsafe {
+            // Replace any previous background brush stored on the window prop
+            // so the shared `window_proc` can answer WM_CTLCOLOR* without any
+            // backend state.
+            if let Some(old) = GetPropW(hwnd, w!("NGRS_BG_BRUSH")) {
+                if !old.0.is_null() {
+                    let _ = DeleteObject(HGDIOBJ(old.0));
+                }
+            }
+            let brush = CreateSolidBrush(COLORREF(
+                (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
+            ));
+            if brush.0 == null_mut() {
+                return Err(GuiError::Backend("CreateSolidBrush failed".to_owned()));
+            }
+            let _ = SetPropW(
+                hwnd,
+                w!("NGRS_BG_BRUSH"),
+                Some(HANDLE(brush.0 as *mut core::ffi::c_void)),
+            );
+        }
         Ok(())
     }
 
@@ -1353,6 +1447,12 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
+            // Child controls do not run `window_proc`, so release their
+            // background brush here before the window dies.
+            let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(prop.0));
+            }
             let _ = DestroyWindow(hwnd);
         }
 
@@ -1363,6 +1463,8 @@ impl Backend for Win32Backend {
             children.retain(|&id| id != widget_id);
         }
         self.demo_cube_widgets.remove(&widget_id);
+        self.tooltips.remove(&widget_id);
+        self.tooltip_controls.remove(&widget_id);
         Ok(())
     }
 
@@ -1395,12 +1497,136 @@ impl Backend for Win32Backend {
             .unwrap_or_else(std::env::temp_dir))
     }
 
-    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        if text.is_empty() {
+            return Ok(());
         }
-        // B-018: text is stored but not painted yet. Attaching a native
-        // TOOLTIPS_CLASSW control needs a verified TOOLINFOW layout.
+
+        unsafe {
+            OpenClipboard(self.last_window_hwnd)
+                .map_err(|e| GuiError::Backend(format!("OpenClipboard failed: {e}")))?;
+            let result = (|| {
+                EmptyClipboard()
+                    .map_err(|e| GuiError::Backend(format!("EmptyClipboard failed: {e}")))?;
+                let wide = to_wide(text);
+                let global = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2)
+                    .map_err(|e| GuiError::Backend(format!("GlobalAlloc failed: {e}")))?;
+                let ptr = GlobalLock(global)
+                    .map_err(|e| GuiError::Backend(format!("GlobalLock failed: {e}")))?;
+                if !ptr.is_null() {
+                    std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr as *mut u16, wide.len());
+                    let _ = GlobalUnlock(global);
+                }
+                SetClipboardData(CF_UNICODETEXT, Some(HANDLE(global.0)))
+                    .map_err(|e| GuiError::Backend(format!("SetClipboardData failed: {e}")))?;
+                Ok(())
+            })();
+            let _ = CloseClipboard();
+            result
+        }
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        unsafe {
+            OpenClipboard(self.last_window_hwnd)
+                .map_err(|e| GuiError::Backend(format!("OpenClipboard failed: {e}")))?;
+            let result = (|| {
+                let handle = GetClipboardData(CF_UNICODETEXT)
+                    .map_err(|e| GuiError::Backend(format!("GetClipboardData failed: {e}")))?;
+                if handle.0.is_null() {
+                    return Ok(None);
+                }
+                let bytes = GlobalSize(HGLOBAL(handle.0)) as usize;
+                if bytes < 2 {
+                    return Ok(None);
+                }
+                let ptr = GlobalLock(HGLOBAL(handle.0))
+                    .map_err(|e| GuiError::Backend(format!("GlobalLock failed: {e}")))?;
+                if ptr.is_null() {
+                    return Ok(None);
+                }
+                let slice = std::slice::from_raw_parts(ptr as *const u16, bytes / 2);
+                let len = slice.iter().position(|&value| value == 0).unwrap_or(slice.len());
+                let text = String::from_utf16_lossy(&slice[..len]);
+                let _ = GlobalUnlock(HGLOBAL(handle.0));
+                Ok(Some(text))
+            })();
+            let _ = CloseClipboard();
+            result
+        }
+    }
+
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = widget.hwnd;
+        let wide = to_wide(text);
+
+        unsafe {
+            // Re-use an existing per-widget tooltip control when possible; the
+            // control is a child of the tool window, so it dies with it.
+            let control = match self.tooltip_controls.get(&widget_id) {
+                Some(&control) => {
+                    let tool = TTTOOLINFOW {
+                        cbSize: size_of::<TTTOOLINFOW>() as u32,
+                        uFlags: TOOLTIP_FLAGS(TTF_IDISHWND | TTF_SUBCLASS),
+                        hwnd,
+                        uId: hwnd.0 as usize,
+                        lpszText: PWSTR(wide.as_ptr() as *mut u16),
+                        ..Default::default()
+                    };
+                    let _ = SendMessageW(
+                        control,
+                        TTM_SETTOOLINFOW,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
+                    );
+                    control
+                }
+                None => {
+                    let control = CreateWindowExW(
+                        WINDOW_EX_STYLE(0),
+                        TOOLTIPS_CLASSW,
+                        None,
+                        WS_POPUP | WINDOW_STYLE(TTS_ALWAYSTIP),
+                        0,
+                        0,
+                        0,
+                        0,
+                        Some(hwnd),
+                        None,
+                        Some(self.hinstance),
+                        None,
+                    )
+                    .map_err(|e| GuiError::Backend(format!("tooltip control failed: {e}")))?;
+                    let _ = SendMessageW(control, TTM_ACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+                    let _ = SendMessageW(
+                        control,
+                        TTM_SETMAXTIPWIDTH,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(300)),
+                    );
+                    let tool = TTTOOLINFOW {
+                        cbSize: size_of::<TTTOOLINFOW>() as u32,
+                        uFlags: TOOLTIP_FLAGS(TTF_IDISHWND | TTF_SUBCLASS),
+                        hwnd,
+                        uId: hwnd.0 as usize,
+                        lpszText: PWSTR(wide.as_ptr() as *mut u16),
+                        ..Default::default()
+                    };
+                    let _ = SendMessageW(
+                        control,
+                        TTM_ADDTOOLW,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&tool as *const TTTOOLINFOW as isize)),
+                    );
+                    control
+                }
+            };
+            self.tooltip_controls.insert(widget_id, control);
+        }
+
         self.tooltips.insert(widget_id, text.to_owned());
         Ok(())
     }
@@ -1445,6 +1671,10 @@ impl Backend for Win32Backend {
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        // Queued responses (e.g. from modal confirm dialogs) come first.
+        if let Some(event) = self.pending_events.pop_front() {
+            return Ok(Some(event));
+        }
         unsafe {
             const WM_QUIT: u32 = 0x0012;
             let mut msg = MSG::default();
@@ -1669,6 +1899,21 @@ impl Win32Backend {
             }
         }
 
+        if msg.message == WM_BRIDGED_GRID_SELECT || msg.message == WM_BRIDGED_GRID_ACTIVATE {
+            // DataGrid subclass bridge: wParam carries the clicked line index.
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                let index = Some(msg.wParam.0 as usize);
+                if msg.message == WM_BRIDGED_GRID_SELECT {
+                    return Some(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: Some(edit_line_text(msg.hwnd, msg.wParam.0 as usize)),
+                        index,
+                    });
+                }
+                return Some(UiEvent::Activated { widget_id, index });
+            }
+        }
+
         if msg.message == WM_BRIDGED_DROP {
             // WM_LBUTTONUP bridge: if a row drag is in progress and the
             // release happened over a drop target, hit-test the row and emit.
@@ -1836,6 +2081,13 @@ impl Win32Backend {
                     self.active_drag = Some((widget_id, indices.clone()));
                     Some(UiEvent::DragStarted { widget_id, indices })
                 }
+            }
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                if notification_code == LBN_DBLCLK =>
+            {
+                // Non-drag-source double-click activates the row.
+                let (_, index) = list_box_selection(source_hwnd);
+                Some(UiEvent::Activated { widget_id, index })
             }
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_SELCHANGE =>
@@ -2020,6 +2272,98 @@ unsafe extern "system" fn edit_subclass_proc(
         unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
     >(original.0 as usize));
     CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
+}
+
+/// Subclasses a read-only multiline DataGrid EDIT so clicks report the
+/// clicked row: `WM_LBUTTONUP` → `WM_BRIDGED_GRID_SELECT` (SelectionChanged)
+/// and `WM_LBUTTONDBLCLK` → `WM_BRIDGED_GRID_ACTIVATE` (Activated); the line
+/// index is carried in wParam. All other messages pass through untouched.
+unsafe fn install_data_grid_subclass(hwnd: HWND) {
+    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, data_grid_subclass_proc as usize as isize);
+    let _ = SetPropW(
+        hwnd,
+        w!("NGRS_ORIG_PROC"),
+        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+    );
+}
+
+unsafe extern "system" fn data_grid_subclass_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_LBUTTONUP: u32 = 0x0202;
+    const WM_LBUTTONDBLCLK: u32 = 0x0203;
+    if msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK {
+        let x = (lparam.0 as u32 & 0xFFFF) as i32;
+        let y = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
+        if let Some(line) = edit_line_at(hwnd, x, y) {
+            let message = if msg == WM_LBUTTONUP {
+                WM_BRIDGED_GRID_SELECT
+            } else {
+                WM_BRIDGED_GRID_ACTIVATE
+            };
+            let _ = PostMessageW(
+                Some(hwnd),
+                message,
+                Some(WPARAM(line)),
+                Some(LPARAM(0)),
+            );
+        }
+    }
+
+    let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+    if original.0.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let original_fn: WNDPROC = Some(std::mem::transmute::<
+        usize,
+        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    >(original.0 as usize));
+    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
+}
+
+/// Resolves a client-coordinate click in a multiline EDIT to its line index.
+unsafe fn edit_line_at(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    const EM_CHARFROMPOS: u32 = 0x00D7;
+    const EM_LINEFROMCHAR: u32 = 0x00C9;
+    let packed = ((x as u32 & 0xFFFF) | ((y as u32 & 0xFFFF) << 16)) as isize;
+    let char_index =
+        SendMessageW(hwnd, EM_CHARFROMPOS, Some(WPARAM(0)), Some(LPARAM(packed))).0 as i32;
+    if char_index < 0 {
+        return None;
+    }
+    let line = SendMessageW(
+        hwnd,
+        EM_LINEFROMCHAR,
+        Some(WPARAM(char_index as usize)),
+        Some(LPARAM(0)),
+    )
+    .0 as i32;
+    (line >= 0).then_some(line as usize)
+}
+
+/// Reads the text of a multiline EDIT line (first column of a DataGrid row).
+unsafe fn edit_line_text(hwnd: HWND, line: usize) -> String {
+    const EM_LINEINDEX: u32 = 0x00BB;
+    const EM_LINELENGTH: u32 = 0x00C1;
+    const EM_GETLINE: u32 = 0x00C4;
+    let line_start =
+        SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0 as i32;
+    if line_start < 0 {
+        return String::new();
+    }
+    let length =
+        SendMessageW(hwnd, EM_LINELENGTH, Some(WPARAM(line_start as usize)), Some(LPARAM(0))).0
+            as usize;
+    let mut buffer = vec![0u16; length + 1];
+    buffer[0] = length as u16;
+    let copied =
+        SendMessageW(hwnd, EM_GETLINE, Some(WPARAM(line)), Some(LPARAM(buffer.as_mut_ptr() as isize)))
+            .0 as usize;
+    String::from_utf16_lossy(&buffer[..copied.min(length)])
 }
 
 unsafe fn window_text(hwnd: HWND) -> String {

@@ -19,12 +19,23 @@ pub enum UiEvent {
         widget_id: WidgetId,
         indices: Vec<usize>,
     },
+    /// A row (list/tree widgets) or line (DataGrid) was activated via
+    /// double-click; `index` is the row/line position when the backend can
+    /// report it.
+    Activated {
+        widget_id: WidgetId,
+        index: Option<usize>,
+    },
     TextSubmitted { widget_id: WidgetId, text: String },
     ValueChanged { widget_id: WidgetId, value: i32 },
     DateChanged { widget_id: WidgetId, iso_date: String },
     LinkActivated { widget_id: WidgetId, url: String },
     ProgressChanged { widget_id: WidgetId, value: f64 },
     MenuItemSelected { menu_id: MenuId, item_id: MenuItemId },
+    /// A programmatic confirm dialog (`Ui::show_confirm_dialog`) was answered;
+    /// `token` matches the value returned when the dialog was shown and
+    /// `confirmed` is the Yes/No outcome.
+    DialogResponse { token: u64, confirmed: bool },
     /// A row drag began on a drag-enabled widget carrying the dragged row
     /// indices (usually the current selection).
     DragStarted { widget_id: WidgetId, indices: Vec<usize> },

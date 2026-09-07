@@ -1,0 +1,9 @@
+//! Backend-agnostic core of the WYSIWYG visual designer (backlog B-029/B-055).
+//!
+//! Pure-Rust design model (`document`) and versioned JSON round-trip (`json`)
+//! per `docs/wysiwyg-editor-design.md` §4.2/§4.6. Nothing in this module
+//! touches native handles; every editing operation must stay testable
+//! headlessly.
+
+pub mod document;
+pub mod json;

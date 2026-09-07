@@ -260,6 +260,25 @@ fn set_data_grid_widget_rows(grid: &gtk::TextView, rows: &[Vec<String>]) {
     buffer.set_text(&text);
 }
 
+/// Resolves the DataGrid line under the given widget coordinates to its row
+/// index and first-column text; `None` when the click is past the text.
+fn data_grid_row_at(grid: &gtk::TextView, x: f64, y: f64) -> Option<(usize, String)> {
+    let (buffer_x, buffer_y) =
+        grid.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
+    let buffer = grid.buffer();
+    let iter = grid.iter_at_location(buffer_x, buffer_y)?;
+    let line = iter.line();
+    if line < 0 {
+        return None;
+    }
+    let Some(start) = buffer.iter_at_line(line) else {
+        return None;
+    };
+    let mut end = start;
+    end.forward_to_line_end();
+    Some((line as usize, buffer.text(&start, &end, false).to_string()))
+}
+
 fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
     match level {
         AlertLevel::Info => gtk::MessageType::Info,
@@ -758,6 +777,14 @@ impl Backend for GtkBackend {
                         });
                     }
                 });
+                let activated_events = Rc::clone(&events);
+                list.connect_row_activated(move |_, row| {
+                    let index = row.index();
+                    activated_events.borrow_mut().push_back(UiEvent::Activated {
+                        widget_id,
+                        index: (index >= 0).then_some(index as usize),
+                    });
+                });
                 NativeWidget::ListView(list)
             }
             WidgetKind::TreeView => {
@@ -795,6 +822,14 @@ impl Backend for GtkBackend {
                             indices,
                         });
                     }
+                });
+                let activated_events = Rc::clone(&events);
+                list.connect_row_activated(move |_, row| {
+                    let index = row.index();
+                    activated_events.borrow_mut().push_back(UiEvent::Activated {
+                        widget_id,
+                        index: (index >= 0).then_some(index as usize),
+                    });
                 });
                 NativeWidget::TreeView(list)
             }
@@ -1070,6 +1105,15 @@ impl Backend for GtkBackend {
                     }
                 });
 
+                let activated_events = Rc::clone(&events);
+                list.connect_row_activated(move |_, row| {
+                    let index = row.index();
+                    activated_events.borrow_mut().push_back(UiEvent::Activated {
+                        widget_id,
+                        index: (index >= 0).then_some(index as usize),
+                    });
+                });
+
                 NativeWidget::DataList(list)
             }
             WidgetKind::DataGrid => {
@@ -1078,6 +1122,47 @@ impl Backend for GtkBackend {
                 grid.set_cursor_visible(false);
                 grid.set_monospace(true);
                 set_data_grid_widget_rows(&grid, &spec.data_grid_rows);
+
+                // Row selection: a click resolves the line under the pointer
+                // and reports it with the row's first-column text; a
+                // double-click reports it as an activation.
+                let widget_id = spec.id;
+                let selection_events = Rc::clone(&events);
+                let click = gtk::GestureClick::new();
+                click.connect_released(move |gesture, _n_press, x, y| {
+                    let Some(grid) = gesture
+                        .widget()
+                        .and_then(|widget| widget.downcast::<gtk::TextView>().ok())
+                    else {
+                        return;
+                    };
+                    if let Some((index, text)) = data_grid_row_at(&grid, x, y) {
+                        selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected: Some(text),
+                            index: Some(index),
+                        });
+                    }
+                });
+                let activated_events = Rc::clone(&events);
+                click.connect_pressed(move |gesture, n_press, x, y| {
+                    if n_press != 2 {
+                        return;
+                    }
+                    let Some(grid) = gesture
+                        .widget()
+                        .and_then(|widget| widget.downcast::<gtk::TextView>().ok())
+                    else {
+                        return;
+                    };
+                    if let Some((index, _)) = data_grid_row_at(&grid, x, y) {
+                        activated_events.borrow_mut().push_back(UiEvent::Activated {
+                            widget_id,
+                            index: Some(index),
+                        });
+                    }
+                });
+                grid.add_controller(click);
                 NativeWidget::DataGrid(grid)
             }
         };
@@ -1212,6 +1297,40 @@ impl Backend for GtkBackend {
 
         self.context_menus.insert(widget_id, menu_id);
         self.context_gestures.insert(widget_id, gesture);
+        Ok(())
+    }
+
+    fn show_confirm_dialog(
+        &mut self,
+        token: u64,
+        title: &str,
+        message: &str,
+    ) -> GuiResult<()> {
+        let parent = self.widgets.values().find_map(|widget| match widget {
+            NativeWidget::Window(window) => Some(window.clone()),
+            _ => None,
+        });
+
+        let mut builder = gtk::MessageDialog::builder()
+            .modal(true)
+            .message_type(gtk::MessageType::Question)
+            .buttons(gtk::ButtonsType::YesNo)
+            .text(title)
+            .secondary_text(message);
+        if let Some(window) = &parent {
+            builder = builder.transient_for(window);
+        }
+        let dialog = builder.build();
+
+        let events = Rc::clone(&self.events);
+        dialog.connect_response(move |dialog, response| {
+            events.borrow_mut().push_back(UiEvent::DialogResponse {
+                token,
+                confirmed: response == gtk::ResponseType::Yes,
+            });
+            dialog.destroy();
+        });
+        dialog.show();
         Ok(())
     }
 

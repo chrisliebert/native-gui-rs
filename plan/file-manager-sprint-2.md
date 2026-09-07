@@ -34,7 +34,7 @@ FS-201 → FS-202 (library, independent) → FS-203 → FS-208 → FS-204 → FS
 
 Sprint 2 COMPLETE: FS-201 (B-039 done), FS-202 (B-040 done), FS-203 (B-041 done), FS-204 (B-042 done), FS-205 (B-043 done), FS-206 (B-044 done), FS-208 (B-045 done).
 
-Sprint 3 remaining: FS-301 (B-046), FS-302 (B-047), FS-303 (B-048), FS-304 (B-049). These are library additions with Win32 popup/drag-event plumbing (`WM_CONTEXTMENU`/`TrackPopupMenu`, in-app drag messages) that should be compile-verified on Windows CI before they land; the GTK popover path (`PopoverMenu::from_model` + secondary-button gesture) likewise needs a compile pass. See the FS-006 designs in `docs/widget-expansion-roadmap.md` sections 3 and 4 for the full API sketches.
+Sprint 3: FS-301 (B-046 done, verified), FS-302 (B-047 done, verified), FS-303 shell wiring (B-048 claimed by another agent), FS-304 polish library parts (B-049 done — bookmarks module + type glyphs), shell integration (bookmarks UI, glyph prefixes, dual-pane) tracked as B-050. Epic B-022 closes when B-048 + B-050 land and the cargo gates are verified.
 
 ## File ownership
 
