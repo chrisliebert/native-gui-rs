@@ -1,6 +1,10 @@
 # native-gui-rs
 
 [![CI](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
+[![CI: mock](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=mock-ubuntu)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
+[![CI: gtk](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=gtk-ubuntu)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
+[![CI: win32](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=win32-windows)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
+[![CI: cocoa](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=cocoa-macos)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Crates.io](https://img.shields.io/crates/v/native-gui-rs.svg)](https://crates.io/crates/native-gui-rs)
 
@@ -21,7 +25,7 @@ Your widget graph, events, and layout stay identical; only the leaf controls are
 - **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
 - **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
 - **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
-- **62 runnable examples** — a native and a mock counterpart for every widget.
+- **31 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
 - **MIT licensed** — free to use in personal and commercial products.
 
 ```bash
@@ -126,10 +130,10 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 cargo test
 ```
 
-### 2) Run portable mock demo
+### 2) Run the headless test matrix
 
 ```bash
-cargo run --example mock_demo
+cargo nextest run --profile ci   # or: cargo test
 ```
 
 ### 3) Run native GUI examples
@@ -238,7 +242,7 @@ cargo run --features windows-backend --bin gui_builder_app
 ### App-style demo
 
 - `gui_calculator`
-- `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless twin: `mock_todo_board`.
+- `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
 
 ## Contributing
 
@@ -252,7 +256,7 @@ Start here:
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
 - 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.
-- ➕ **Add a shared widget** — follow the doc-first pattern in `docs/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` / `mock_*` example pair, and tests.
+- ➕ **Add a shared widget** — follow the doc-first pattern in `docs/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
 - 🐛 **Report & fix issues** — cross-platform regressions are the most valuable fixes.
@@ -284,37 +288,11 @@ MIT © `native-gui-rs` contributors.
 
 - `gui_widget_background_colors`
 
-### Mock / headless examples
+### Headless coverage
 
-- `mock_demo`
-- `mock_widget_window`
-- `mock_widget_container`
-- `mock_widget_label`
-- `mock_widget_button`
-- `mock_widget_radio_button`
-- `mock_widget_slider`
-- `mock_widget_spin_box`
-- `mock_widget_separator`
-- `mock_widget_group_box`
-- `mock_widget_tabs`
-- `mock_widget_image`
-- `mock_widget_date_picker`
-- `mock_widget_link_label`
-- `mock_widget_list_view`
-- `mock_widget_tree_view`
-- `mock_widget_split_pane`
-- `mock_widget_text_input`
-- `mock_widget_text_area`
-- `mock_widget_vulkan_canvas`
-- `mock_widget_checkbox`
-- `mock_widget_combo_box`
-- `mock_widget_alert_dialog`
-- `mock_widget_progress_bar`
-- `mock_widget_data_list`
-- `mock_widget_data_grid`
-- `mock_todo_board`
+Headless coverage for every widget lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs` — not in separate mock example binaries.
 
-Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mock examples with `./scripts/run_mock_widget_examples.sh`.
+Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
 ### Example matrix
 
@@ -329,7 +307,6 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mo
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
 | `gui_widget_data_grid` | Data grid row updates | GTK, Win32 |
-| `mock_demo` | Headless shared API smoke/demo | Mock |
 
 ### Run tests (portable)
 
@@ -337,47 +314,13 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mo
 cargo test
 ```
 
-### Run mock example (all widget types)
+### Run the headless widget matrix
 
 ```bash
-cargo run --example mock_demo
+cargo nextest run --profile ci
 ```
 
-### Per-widget mock examples
-
-```bash
-cargo run --example mock_widget_window
-cargo run --example mock_widget_container
-cargo run --example mock_widget_label
-cargo run --example mock_widget_button
-cargo run --example mock_widget_radio_button
-cargo run --example mock_widget_slider
-cargo run --example mock_widget_spin_box
-cargo run --example mock_widget_separator
-cargo run --example mock_widget_group_box
-cargo run --example mock_widget_tabs
-cargo run --example mock_widget_image
-cargo run --example mock_widget_date_picker
-cargo run --example mock_widget_link_label
-cargo run --example mock_widget_list_view
-cargo run --example mock_widget_tree_view
-cargo run --example mock_widget_split_pane
-cargo run --example mock_widget_text_input
-cargo run --example mock_widget_text_area
-cargo run --example mock_widget_vulkan_canvas
-cargo run --example mock_widget_checkbox
-cargo run --example mock_widget_combo_box
-cargo run --example mock_widget_alert_dialog
-cargo run --example mock_widget_progress_bar
-cargo run --example mock_widget_data_list
-cargo run --example mock_widget_data_grid
-```
-
-Or run them all in sequence:
-
-```bash
-./scripts/run_mock_widget_examples.sh
-```
+This runs the Mock-backend unit and functional tests that cover every widget kind (see `docs/testing-matrix.md`).
 
 ### Automated screenshots for docs
 
@@ -508,39 +451,45 @@ Or run the event-dispatch example with platform auto-detection:
 ./scripts/run_widget_examples.sh
 ```
 
-### Run all per-widget mock examples
-
-```bash
-./scripts/run_mock_widget_examples.sh
-```
-
 ## CI coverage
 
-The GitHub Actions matrix runs on Linux and Windows:
+CI runs a platform/backend matrix on GitHub Actions (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
 
-- **Linux**: `cargo test`, `cargo check --examples`, and `bash scripts/run_mock_widget_examples.sh`.
-- **Windows**: `cargo test`, `cargo check --examples`, `cargo check --examples --features windows-backend`, and `cargo test --no-default-features --features windows-backend`.
+| Cell | OS | Backend | Levels |
+|---|---|---|---|
+| `mock-ubuntu` / `mock-windows` / `mock-macos` | hosted runners | Mock | L0–L2 |
+| `gtk-ubuntu` | Ubuntu | GTK4 (X11, headless) | L0–L4 |
+| `win32-windows` | Windows | Win32 | L0–L3 |
+| `cocoa-macos` | macOS | Cocoa | L0 |
+
+- Tests run with `cargo nextest`; JUnit XML is published as per-cell check annotations on pull requests.
+- The GTK cell compiles and runs the GTK backend, runs every `gui_*` example headlessly, captures one screenshot per widget, and validates the screenshot manifest.
+- Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check.
+- Full details and the per-widget screenshot gallery: [`docs/testing-matrix.md`](docs/testing-matrix.md).
 
 ## Contributing
 
-Before opening a pull request, run the same checks locally where possible:
+Before opening a pull request, run the same checks locally:
 
 ```bash
-cargo test
+cargo nextest run --profile ci
 cargo check --examples
-bash scripts/run_mock_widget_examples.sh
+cargo fmt --all -- --check
+cargo clippy --all-targets
+```
+
+Linux (GTK backend), when GTK4 dev libs are available:
+
+```bash
+cargo check --examples --features gtk-backend
+bash scripts/run_widget_examples_headless.sh
 ```
 
 On Windows, also run:
 
 ```bash
 cargo check --examples --features windows-backend
-cargo test --no-default-features --features windows-backend
-```
-
-And run all Windows per-widget examples:
-
-```powershell
+cargo nextest run --profile ci --no-default-features --features windows-backend
 powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1
 ```
 

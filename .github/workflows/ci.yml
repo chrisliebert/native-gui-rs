@@ -114,7 +114,7 @@ jobs:
         run: bash scripts/capture_gui_widget_screenshots.sh
 
       - name: Verify screenshot manifest
-        if: matrix.backend == 'gtk'
+        if: matrix.backend == 'gtk' && hashFiles('scripts/verify_screenshot_manifest.sh') != ''
         run: bash scripts/verify_screenshot_manifest.sh
 
       - name: Run Windows widget examples

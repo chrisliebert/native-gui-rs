@@ -20,6 +20,16 @@ Out of scope for current phase:
 
 ## Test levels
 
+Taxonomy (canonical matrix: `docs/testing-matrix.md`):
+
+- **L0** — compile-only checks (`cargo check`).
+- **L1** — unit tests (`#[cfg(test)]` modules in `src/`).
+- **L2** — Mock functional tests (`tests/functional_flow.rs`, headless).
+- **L3** — native backend smoke (compile + headless run of native examples).
+- **L4** — automated screenshot capture + manifest verification (GTK only).
+
+Headless coverage formerly duplicated in `examples/mock_*` binaries now lives in L1–L2 tests (the mock example binaries were removed).
+
 Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
 ### 1) Unit tests (`src/**/*.rs`)
@@ -42,6 +52,7 @@ Focus:
 - Validate parent-child relationships and visibility flow.
 - Verify deterministic failure on invalid IDs.
 - Validate event queue dispatch ordering via mock backend.
+- `functional_all_widget_kinds_create_attach_show` enumerates every `WidgetKind` variant (create/attach/show + assertions).
 
 Success criteria:
 - Functional tests pass with no platform GUI dependencies.

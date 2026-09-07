@@ -1496,13 +1496,15 @@ impl Backend for GtkBackend {
 
         let child = widget.widget().clone();
         if let Some(parent) = child.parent() {
-            if let Ok(parent_box) = parent.downcast::<gtk::Box>() {
+            if let Some(parent_box) = parent.downcast_ref::<gtk::Box>() {
                 parent_box.remove(&child);
-            } else if let Ok(window) = parent.downcast::<gtk::Window>() {
+            } else if let Some(window) = parent.downcast_ref::<gtk::Window>() {
                 window.set_child(gtk::Widget::NONE);
-            } else if let Ok(notebook) = parent.downcast::<gtk::Notebook>() {
-                notebook.remove_page(Some(&child));
-            } else if let Ok(paned) = parent.downcast::<gtk::Paned>() {
+            } else if let Some(notebook) = parent.downcast_ref::<gtk::Notebook>() {
+                if let Some(page) = notebook.page_num(&child) {
+                    notebook.remove_page(Some(page));
+                }
+            } else if let Some(paned) = parent.downcast_ref::<gtk::Paned>() {
                 if paned.start_child().as_ref() == Some(&child) {
                     paned.set_start_child(gtk::Widget::NONE);
                 } else {

@@ -33,13 +33,19 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 
 - Run all tests:
 
-  cargo test
+  cargo nextest run --profile ci   # or: cargo test
 
-- Run examples:
+- Compile and lint everything:
 
-  cargo run --example mock_demo
+  cargo check --examples
+  cargo fmt --all -- --check
+  cargo clippy --all-targets
+
+- Run native examples:
+
   cargo run --features windows-backend --example gui_widget_button
   cargo run --features gtk-backend --example gui_widget_button
+  bash scripts/run_widget_examples_headless.sh   # Linux, headless
 
 ## Code style
 
@@ -54,7 +60,7 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 - [ ] Tests added or updated.
 - [ ] Native and Mock examples updated when relevant.
 - [ ] Documentation updated.
-- [ ] cargo test passes locally.
+- [ ] cargo nextest run --profile ci passes locally.
 
 ## Community and sponsorship
 
