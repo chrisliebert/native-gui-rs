@@ -90,7 +90,7 @@ fn main() {
                 spinning = checked;
                 status_changed = true;
             }
-            UiEvent::SelectionChanged { widget_id, selected } if widget_id == spin_speed => {
+            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == spin_speed => {
                 if let Some(value) = selected.as_deref().and_then(parse_speed) {
                     speed = value;
                     status_changed = true;

@@ -121,23 +121,23 @@ The product name is always set in **JetBrains Mono**, code-block style.
 
 ### 5.3 Logo concepts
 
-**Concept A — "The Native Window"** (recommended)
+**Concept A — "Cascading Windows"** (recommended)
 
 ```
-┌─────────────────┐
-│ ● ● ●           │  ← title-bar dots
-├─────────────────┤
-│ ▣  native       │  ← window body with widget glyph
-│    gui-rs       │
-└─────────────────┘
+▛▀▀▀▀▀▀▀▜
+ ▛▀▀▀▀▀▀▀▜   three native windows, one green widget
+  ▛▀▀▀▀▀▀▀▜
 ```
 
-A rounded-square window outline. The title bar carries three color chips:
-**Platform Blue** (Win32), **Ink** (GTK4), **Mock Green** (Mock) — one chip
-per backend. The widget glyph `▣` sits in the body. Reads instantly as
-"native window" and encodes the three-backend architecture.
+Three overlapping window frames cascade diagonally — one per native backend:
 
-File: `docs/screenshots/brand/mark.svg`.
+- **Back window — Win32**: sharp corners, Platform Blue, flat title strip.
+- **Middle window — GTK4**: rounded corners, Ink body, header bar with buttons.
+- **Front window — Cocoa**: fully rounded, Paper body.
+- **The green widget glyph** on the front window = the Mock backend (the testable core).
+
+Corner radius + header geometry carry the platform meaning, so no OS logos
+are reproduced. File: `docs/screenshots/brand/mark.svg`.
 
 **Concept B — Wordmark only**
 
@@ -146,10 +146,19 @@ a small green terminal prompt `❯` prefix: `❯ native-gui-rs`.
 
 **Concept C — Split mark (premium use)**
 
-The same window glyph, but the body fill is **Premium Gold** — used only on
-commercial/pricing material.
+The same cascading windows, but the front window body is **Premium Gold** and
+the widget glyph turns Ink — used only on commercial/pricing material.
 
 File: `docs/screenshots/brand/logo.svg`.
+
+### 5.3a Trademark safety
+
+- We never reproduce the Windows flag, the GTK logo, the GNOME foot, or the
+  Apple logo — using them would imply endorsement by their owners.
+- Platform identity is carried by **generic UI geometry** (corner radius,
+  header bars) and **our own palette**, which is legally safe.
+- Written names ("Windows", "macOS", "GTK") in descriptive/nominative use
+  ("runs on Windows") are fine; never place them next to OS logos.
 
 ### 5.4 Iconography
 
@@ -213,7 +222,7 @@ desktop UI testable in CI. Write once. Ship native. Test anywhere.
 | Use webview/browser imagery | Use window + control glyphs |
 | Put the gold color on free/MIT assets | Gold = paid tier only |
 | Use multiple logos in one asset | One logo concept per asset (A for repo, C for pricing) |
-| Show Windows logo glyphs (® issues) | Use abstract color chips, not OS trademarks |
+| Reproduce the Windows flag / GTK logo / GNOME foot / Apple logo | Use generic window geometry (corner radius, header bars) in brand colors |
 
 ## 9. Rollout checklist
 

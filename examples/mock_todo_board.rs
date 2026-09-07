@@ -37,6 +37,7 @@ fn main() {
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: todo_list,
         selected: Some("Design the backend contract".to_owned()),
+        index: Some(0),
     });
     ui.backend_mut().push_event(UiEvent::Clicked {
         widget_id: board.widgets.column(Column::ToDo).move_right,
@@ -66,6 +67,7 @@ fn main() {
     // Delete a task via the column button.
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: todo_list,
+        index: Some(0),
         selected: Some("Write the widget reference".to_owned()),
     });
     ui.backend_mut().push_event(UiEvent::Clicked {

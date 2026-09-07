@@ -576,6 +576,16 @@ impl FileManagerModel {
         self.selection.clear();
     }
 
+    pub fn show_hidden(&self) -> bool {
+        self.show_hidden
+    }
+
+    /// Navigates back to the file system's home directory.
+    pub fn go_home(&mut self) -> Result<(), FsError> {
+        let home = self.fs.home_dir();
+        self.navigate_to(home)
+    }
+
     /// Navigates to another directory, pushing history.
     pub fn navigate_to(&mut self, dir: PathBuf) -> Result<(), FsError> {
         if !self.fs.is_dir(&dir) {
@@ -721,13 +731,30 @@ impl FileManagerModel {
         self.refresh()
     }
 
+    /// Renames a specific path (used by the confirm prompt flow).
+    pub fn rename_path(&mut self, from: &Path, new_name: &str) -> Result<(), FsError> {
+        validate_name(new_name)?;
+        let target = from
+            .parent()
+            .ok_or(FsError::InvalidName)?
+            .join(new_name);
+        self.fs.rename(from, &target)?;
+        self.last_action = format!("Renamed to {new_name}");
+        self.refresh()
+    }
+
     /// Moves the selection to the OS trash (recoverable).
     pub fn delete_selected(&mut self) -> Result<DeleteOutcome, FsError> {
         let paths = selected_paths(&self.selection, &self.entries);
+        self.delete_paths(&paths)
+    }
+
+    /// Moves the given paths to the OS trash (recoverable).
+    pub fn delete_paths(&mut self, paths: &[PathBuf]) -> Result<DeleteOutcome, FsError> {
         if paths.is_empty() {
             return Err(FsError::NothingSelected);
         }
-        for path in &paths {
+        for path in paths {
             self.fs.trash(path)?;
         }
         self.selection.clear();
@@ -740,10 +767,15 @@ impl FileManagerModel {
     /// confirmation when the trash is unavailable.
     pub fn delete_selected_permanently(&mut self) -> Result<DeleteOutcome, FsError> {
         let paths = selected_paths(&self.selection, &self.entries);
+        self.delete_paths_permanently(&paths)
+    }
+
+    /// Permanently removes the given paths (confirmed fallback flow).
+    pub fn delete_paths_permanently(&mut self, paths: &[PathBuf]) -> Result<DeleteOutcome, FsError> {
         if paths.is_empty() {
             return Err(FsError::NothingSelected);
         }
-        for path in &paths {
+        for path in paths {
             self.fs.remove_permanently(path)?;
         }
         self.selection.clear();
@@ -1107,6 +1139,25 @@ mod tests {
             Err(FsError::InvalidName)
         ));
         assert!(model.clipboard().is_some());
+    }
+
+    #[test]
+    fn path_based_operations_support_the_confirm_flow() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model
+            .rename_path(Path::new("/home/test/Documents/notes.txt"), "memo.txt")
+            .unwrap();
+        assert!(model.entries().iter().any(|entry| entry.name == "memo.txt"));
+        model
+            .delete_paths(&[PathBuf::from("/home/test/Documents/memo.txt")])
+            .unwrap();
+        assert!(!model.entries().iter().any(|entry| entry.name == "memo.txt"));
+        model.go_home().unwrap();
+        assert_eq!(model.current_dir(), Path::new("/home/test"));
+        assert!(!model.show_hidden());
     }
 
     #[test]
