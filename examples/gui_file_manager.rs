@@ -376,6 +376,26 @@ fn main() {
     let _ = ui.add_menu_item(help, "About").expect("add About");
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
+    // --- Context menu (same actions as the menu bar, at the pointer) ----
+    let ctx = ui.create_menu().expect("create context menu");
+    let ctx_open = ui.add_menu_item(ctx, "Open").expect("add ctx Open");
+    let ctx_rename = ui.add_menu_item(ctx, "Rename").expect("add ctx Rename");
+    let ctx_copy = ui.add_menu_item(ctx, "Copy").expect("add ctx Copy");
+    let ctx_cut = ui.add_menu_item(ctx, "Cut").expect("add ctx Cut");
+    let ctx_paste = ui.add_menu_item(ctx, "Paste").expect("add ctx Paste");
+    let ctx_delete = ui.add_menu_item(ctx, "Delete").expect("add ctx Delete");
+    let ctx_properties = ui
+        .add_menu_item(ctx, "Properties")
+        .expect("add ctx Properties");
+    ui.attach_context_menu(grid, ctx).expect("attach ctx to grid");
+    ui.attach_context_menu(places, ctx).expect("attach ctx to places");
+    ui.attach_context_menu(tree, ctx).expect("attach ctx to tree");
+
+    // --- Row drag-and-drop: drag grid rows onto folder rows to move -----
+    ui.set_row_drag(grid, true, false).expect("grid drag source");
+    ui.set_row_drag(tree, false, true).expect("tree drop target");
+    ui.set_row_drag(places, false, true).expect("places drop target");
+
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
 
@@ -404,7 +424,7 @@ fn main() {
     let mut crumbs: Vec<(WidgetId, PathBuf)> = Vec::new();
     rebuild_breadcrumbs(&mut ui, toolbar, &mut crumbs, tabs[0].current_dir(), &home_dir);
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    let _ = ui.set_data_grid_rows(grid, &grid_rows(&tabs[0]));
+    let _ = ui.set_data_list_items(grid, &grid_rows(&tabs[0]));
     let _ = ui.set_text(status, &tabs[0].status_text());
 
     let mut tab_buttons: Vec<WidgetId> = Vec::new();
