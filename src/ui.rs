@@ -97,6 +97,12 @@ pub trait Backend {
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
     /// Makes a widget visible.
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Hides a widget without removing it.
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Removes a widget and its native counterpart.
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Enables or disables a widget.
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()>;
     /// Polls the next pending UI event.
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
 }
@@ -114,6 +120,8 @@ pub struct Ui<B: Backend> {
     on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
+    /// Window whose declarative layout is recomputed on resize events.
+    layout_root: Option<WidgetId>,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
 }
@@ -131,6 +139,7 @@ impl<B: Backend> Ui<B> {
             next_menu_item_id: 1,
             on_window_close: HashMap::new(),
             on_window_resize: HashMap::new(),
+            layout_root: None,
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
             taffy: taffy::TaffyTree::new(),
@@ -222,7 +231,7 @@ impl<B: Backend> Ui<B> {
 
     /// Attaches a menu to a window widget.
     pub fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
-        self.ensure_window(window_id)?;
+        self.ensure_window(window_id, "window_callback")?;
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
@@ -570,6 +579,47 @@ impl<B: Backend> Ui<B> {
         self.backend.show(widget_id)
     }
 
+    /// Hides a widget without removing it from the tree.
+    pub fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend.hide(widget_id)
+    }
+
+    /// Removes a widget (and, recursively, its descendants) from the UI tree.
+    pub fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+
+        // Descendants are removed first so no child outlives its parent.
+        let descendants: Vec<WidgetId> = self
+            .widgets
+            .iter()
+            .filter(|(_, spec)| spec.parent == Some(widget_id))
+            .map(|(&id, _)| id)
+            .collect();
+        for child_id in descendants {
+            self.remove(child_id)?;
+        }
+
+        self.backend.remove(widget_id)?;
+        self.widgets.remove(&widget_id);
+        self.taffy_nodes.remove(&widget_id);
+        Ok(())
+    }
+
+    /// Enables or disables a widget.
+    pub fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        spec.enabled = Some(enabled);
+        self.backend.set_enabled(widget_id, enabled)
+    }
+
     /// Polls one event from the backend.
     pub fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.backend.poll_event()
@@ -584,6 +634,16 @@ impl<B: Backend> Ui<B> {
     {
         let mut dispatched = 0;
         while let Some(event) = self.backend.poll_event()? {
+            if let UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = &event
+            {
+                if self.layout_root == Some(*widget_id) {
+                    let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
+                }
+            }
             self.dispatch_registered_callbacks(&event);
             handler(event);
             dispatched += 1;
@@ -596,7 +656,7 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut() + 'static,
     {
-        self.ensure_window(window_id)?;
+        self.ensure_window(window_id, "window_callback")?;
         self.on_window_close
             .entry(window_id)
             .or_default()
@@ -609,11 +669,24 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut(i32, i32) + 'static,
     {
-        self.ensure_window(window_id)?;
+        self.ensure_window(window_id, "window_callback")?;
         self.on_window_resize
             .entry(window_id)
             .or_default()
             .push(Box::new(callback));
+        Ok(())
+    }
+
+    /// Registers a window whose declarative layout is kept in sync with the
+    /// native window automatically.
+    ///
+    /// Whenever `dispatch_events` sees a `UiEvent::WindowResized` for
+    /// `window_id`, `compute_layout` runs with the new dimensions before
+    /// user handlers. App code no longer needs manual resize plumbing to
+    /// keep taffy-based layouts correct.
+    pub fn set_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
+        self.ensure_window(window_id, "set_layout_root")?;
+        self.layout_root = Some(window_id);
         Ok(())
     }
 
@@ -633,12 +706,12 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    fn ensure_window(&self, widget_id: WidgetId) -> GuiResult<()> {
+    fn ensure_window(&self, widget_id: WidgetId, operation: &'static str) -> GuiResult<()> {
         let Some(spec) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         if spec.kind != WidgetKind::Window {
-            return Err(GuiError::UnsupportedWidget("window_callback"));
+            return Err(GuiError::UnsupportedWidget(operation));
         }
         Ok(())
     }
@@ -877,6 +950,50 @@ mod tests {
             .expect_err("non-window should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("window_callback"));
+    }
+
+    #[test]
+    fn set_layout_root_recomputes_layout_on_window_resize() {
+        use taffy::style::{Dimension, Style};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window created");
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        ui.attach(window, button).expect("attached");
+
+        if let Some(&node) = ui.taffy_nodes.get(&button) {
+            let style = Style {
+                size: taffy::geometry::Size {
+                    width: Dimension::length(40.0),
+                    height: Dimension::length(20.0),
+                },
+                ..Default::default()
+            };
+            let _ = ui.taffy.set_style(node, style);
+        }
+
+        ui.set_layout_root(window).expect("layout root set");
+
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 640,
+            height: 480,
+        });
+        let count = ui.dispatch_events(|_| {}).expect("dispatch");
+        assert_eq!(count, 1);
+        assert_eq!(ui.widget(button).and_then(|spec| spec.size), Some((40, 20)));
+    }
+
+    #[test]
+    fn set_layout_root_rejects_non_window_widget() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        let err = ui.set_layout_root(button).expect_err("non-window rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
     }
 
     #[test]
@@ -1234,5 +1351,195 @@ mod tests {
         assert_eq!(ui.widget(image).and_then(|spec| spec.image_source.as_deref()), Some("./assets/icon.png"));
         assert_eq!(ui.widget(date).and_then(|spec| spec.date_value.as_deref()), Some("2026-03-06"));
         assert_eq!(ui.widget(link).and_then(|spec| spec.link_url.as_deref()), Some("https://example.com"));
+    }
+
+    #[test]
+    fn set_checked_updates_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let checkbox = ui
+            .create(WidgetKind::Checkbox, Some("I agree"))
+            .expect("checkbox should be created");
+
+        ui.set_checked(checkbox, true)
+            .expect("set_checked should succeed");
+
+        assert_eq!(ui.widget(checkbox).and_then(|spec| spec.checked), Some(true));
+    }
+
+    #[test]
+    fn set_value_rejects_unsupported_kind() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_value(label, 5)
+            .expect_err("non-value widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_value"));
+    }
+
+    #[test]
+    fn set_value_updates_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let progress = ui
+            .create(WidgetKind::ProgressBar, None)
+            .expect("progress bar should be created");
+
+        ui.set_value(progress, 42)
+            .expect("set_value should succeed");
+
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.value), Some(42));
+    }
+
+    #[test]
+    fn set_range_rejects_inverted_bounds() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let slider = ui
+            .create(WidgetKind::Slider, None)
+            .expect("slider should be created");
+
+        let err = ui
+            .set_range(slider, 10, 5)
+            .expect_err("inverted range should be rejected");
+        assert_eq!(
+            err,
+            GuiError::Backend("Widget range min must be <= max".to_owned())
+        );
+    }
+
+    #[test]
+    fn set_step_rejects_non_positive_value() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let slider = ui
+            .create(WidgetKind::Slider, None)
+            .expect("slider should be created");
+
+        let err = ui
+            .set_step(slider, 0)
+            .expect_err("non-positive step should be rejected");
+        assert_eq!(err, GuiError::Backend("Widget step must be positive".to_owned()));
+    }
+
+    #[test]
+    fn set_selected_index_rejects_unsupported_kind() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_selected_index(label, 0)
+            .expect_err("non-selection widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_selected_index"));
+    }
+
+    #[test]
+    fn set_data_grid_rows_rejects_non_grid() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_data_grid_rows(label, &[vec!["x".to_owned()]])
+            .expect_err("non-grid widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_data_grid_rows"));
+    }
+
+    #[test]
+    fn set_data_grid_rows_updates_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid should be created");
+
+        let rows = vec![vec!["A".to_owned(), "B".to_owned()]];
+        ui.set_data_grid_rows(grid, &rows)
+            .expect("set_data_grid_rows should succeed");
+
+        assert_eq!(
+            ui.widget(grid).map(|spec| spec.data_grid_rows.clone()).unwrap_or_default(),
+            rows
+        );
+    }
+
+    #[test]
+    fn set_image_source_rejects_non_image() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_image_source(label, "./icon.png")
+            .expect_err("non-image widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_image_source"));
+    }
+
+    #[test]
+    fn set_date_value_rejects_non_date_picker() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_date_value(label, "2026-09-07")
+            .expect_err("non-date widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_date_value"));
+    }
+
+    #[test]
+    fn set_link_url_rejects_non_link_label() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        let err = ui
+            .set_link_url(label, "https://example.com")
+            .expect_err("non-link widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_link_url"));
+    }
+
+    #[test]
+    fn set_container_direction_updates_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container should be created");
+
+        ui.set_container_direction(container, ContainerDirection::Horizontal)
+            .expect("set_container_direction should succeed");
+
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_direction),
+            Some(ContainerDirection::Horizontal)
+        );
     }
 }

@@ -312,6 +312,30 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.shown.retain(|&id| id != widget_id);
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.created
+            .remove(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        self.shown.retain(|&id| id != widget_id);
+        Ok(())
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.enabled = Some(enabled);
+        Ok(())
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         Ok(self.events.pop_front())
     }

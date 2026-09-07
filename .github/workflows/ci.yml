@@ -6,13 +6,50 @@ on:
   pull_request:
     branches: ["main"]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  rust:
+  test:
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - name: mock-ubuntu
+            os: ubuntu-latest
+            backend: mock
+            features: ""
+          - name: mock-windows
+            os: windows-latest
+            backend: mock
+            features: ""
+          - name: mock-macos
+            os: macos-latest
+            backend: mock
+            features: ""
+          - name: gtk-ubuntu
+            os: ubuntu-latest
+            backend: gtk
+            features: "gtk-backend"
+          - name: win32-windows
+            os: windows-latest
+            backend: win32
+            features: "windows-backend"
+          - name: cocoa-macos
+            os: macos-latest
+            backend: cocoa
+            features: "cocoa-backend"
 
     steps:
       - name: Checkout
@@ -24,17 +61,10 @@ jobs:
       - name: Cache cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Run tests
-        run: cargo test
+      - name: Install nextest
+        uses: taiki-e/install-action@nextest
 
-      - name: Check examples
-        run: cargo check --examples
-
-      - name: Run per-widget mock examples
-        if: runner.os == 'Linux'
-        run: bash scripts/run_mock_widget_examples.sh
-
-      - name: Install Linux GUI screenshot dependencies
+      - name: Install Linux GTK dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -45,24 +75,119 @@ jobs:
             xvfb \
             imagemagick
 
-      - name: Capture gui_widget screenshots
-        if: runner.os == 'Linux'
+      - name: Run tests (Mock)
+        if: matrix.backend == 'mock'
+        run: cargo nextest run --profile ci
+
+      - name: Run tests (native feature)
+        if: matrix.backend != 'mock'
+        run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
+
+      - name: Check examples (default)
+        if: matrix.backend == 'mock'
+        run: cargo check --examples
+
+      - name: Check examples (native feature)
+        if: matrix.backend != 'mock'
+        run: cargo check --examples --features ${{ matrix.features }}
+
+      - name: Clippy (default features)
+        if: matrix.backend == 'mock'
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Clippy (native feature)
+        if: matrix.backend != 'mock'
+        run: cargo clippy --all-targets --features ${{ matrix.features }} -- -D warnings
+
+      - name: Run doctests
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo test --doc
+
+      - name: Run GTK widget examples headless
+        if: matrix.backend == 'gtk'
+        timeout-minutes: 30
+        run: bash scripts/run_widget_examples_headless.sh
+
+      - name: Capture GTK widget screenshots
+        if: matrix.backend == 'gtk'
+        timeout-minutes: 30
         run: bash scripts/capture_gui_widget_screenshots.sh
 
+      - name: Verify screenshot manifest
+        if: matrix.backend == 'gtk'
+        run: bash scripts/verify_screenshot_manifest.sh
+
+      - name: Run Windows widget examples
+        if: matrix.backend == 'win32'
+        timeout-minutes: 30
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.name }}
+          path: target/nextest/ci/junit.xml
+          if-no-files-found: warn
+
       - name: Upload GUI screenshots
-        if: runner.os == 'Linux' && always()
+        if: matrix.backend == 'gtk' && always()
         uses: actions/upload-artifact@v4
         with:
           name: gui-widget-screenshots
           path: |
             docs/screenshots/widgets/*.png
             docs/screenshots/widgets/*.log
-          if-no-files-found: error
+            docs/screenshots/widgets/manifest.json
+          if-no-files-found: warn
 
-      - name: Check windows-backend examples
-        if: runner.os == 'Windows'
-        run: cargo check --examples --features windows-backend
+      - name: Publish test results
+        if: always() && hashFiles('target/nextest/ci/junit.xml') != ''
+        uses: dorny/test-reporter@v1
+        with:
+          name: ${{ matrix.name }} results
+          path: target/nextest/ci/junit.xml
+          reporter: java-junit
 
-      - name: Test windows-backend feature
-        if: runner.os == 'Windows'
-        run: cargo test --no-default-features --features windows-backend
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Install llvm-tools
+        run: rustup component add llvm-tools-preview
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Measure coverage (Mock backend)
+        run: cargo llvm-cov --lcov --output-path lcov.info
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v4
+        with:
+          files: lcov.info
+
+  msrv:
+    name: msrv
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install MSRV toolchain
+        uses: dtolnay/rust-toolchain@1.81
+      - name: Check with MSRV (default features)
+        run: cargo check --lib
