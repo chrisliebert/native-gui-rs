@@ -5,6 +5,7 @@ use crate::error::{GuiError, GuiResult};
 use crate::{
     AlertLevel,
     Backend,
+    CanvasScene,
     Color,
     ContainerDirection,
     MenuId,
@@ -27,11 +28,48 @@ pub struct MockBackend {
     pub context_menus: HashMap<WidgetId, MenuId>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
+    /// Most recent scene pushed via `set_canvas_scene` (L3 assertion hook).
+    pub last_canvas_scene: Option<CanvasScene>,
 }
 
 impl MockBackend {
     pub fn push_event(&mut self, event: UiEvent) {
         self.events.push_back(event);
+    }
+
+    /// Injects a pointer press/release as if the native canvas emitted it.
+    pub fn mock_send_pointer_event(&mut self, widget_id: WidgetId, x: f32, y: f32, button: u8, down: bool) {
+        self.events.push_back(if down {
+            UiEvent::PointerDown { widget_id, x, y, button }
+        } else {
+            UiEvent::PointerUp { widget_id, x, y, button }
+        });
+    }
+
+    /// Injects a pointer move as if the native canvas emitted it.
+    pub fn mock_send_pointer_move(&mut self, widget_id: WidgetId, x: f32, y: f32) {
+        self.events.push_back(UiEvent::PointerMove { widget_id, x, y });
+    }
+
+    /// Injects a key press/release as if the native canvas emitted it.
+    pub fn mock_send_key_event(&mut self, widget_id: WidgetId, key: &str, down: bool) {
+        self.events.push_back(if down {
+            UiEvent::KeyDown {
+                widget_id,
+                key: key.to_owned(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            }
+        } else {
+            UiEvent::KeyUp {
+                widget_id,
+                key: key.to_owned(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            }
+        });
     }
 }
 
@@ -238,6 +276,30 @@ impl Backend for MockBackend {
         }
 
         spec.tree_items = items.to_vec();
+        Ok(())
+    }
+
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        }
+
+        spec.canvas_scene = Some(scene.clone());
+        self.last_canvas_scene = Some(scene.clone());
+        Ok(())
+    }
+
+    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&new_parent) {
+            return Err(GuiError::WidgetNotFound(new_parent.0));
+        }
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.parent = Some(new_parent);
         Ok(())
     }
 

@@ -235,6 +235,29 @@ fn functional_activate_emits_click_and_text_clipboard() {
 }
 
 #[test]
+fn functional_reparent_moves_child_between_parents() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+    let left = ui.create(WidgetKind::Container, None).unwrap();
+    let right = ui.create(WidgetKind::Container, None).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Move")).unwrap();
+    ui.attach(window, left).unwrap();
+    ui.attach(window, right).unwrap();
+    ui.attach(left, button).unwrap();
+
+    ui.reparent(button, right).expect("reparent across containers");
+    let spec = ui.widget(button).unwrap();
+    assert_eq!(spec.parent, Some(right));
+    assert_ne!(spec.parent, Some(left), "old parent released the child");
+
+    // Parent-cycle and self-reparent attempts fail cleanly.
+    assert!(ui.reparent(button, button).is_err());
+    assert!(ui.reparent(right, button).is_err());
+}
+
+#[test]
 fn functional_wait_event_and_run_until_closed() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);

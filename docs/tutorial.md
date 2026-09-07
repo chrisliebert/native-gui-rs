@@ -173,6 +173,34 @@ On GTK and Win32, use the platform backend event loop helper from `examples/comm
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `tests/functional_flow.rs` (Mock backend)
 
+### Loading WYSIWYG design documents
+
+Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
+Any app can load one through the backend-agnostic editor core:
+
+```rust
+//! `examples/common/wysiwyg_editor` is an example module; in an app, copy the
+//! module (or the needed files) and declare it the same way.
+#[path = "common/wysiwyg_editor/mod.rs"]
+mod wysiwyg_editor;
+
+fn load_design(path: &std::path::Path) {
+    let source = std::fs::read_to_string(path).expect("read design");
+    match wysiwyg_editor::json::load(&source) {
+        Ok(doc) => println!("{} node(s) in \"{}\"", doc.nodes.len(), doc.window.title),
+        Err(errors) => {
+            for error in errors {
+                eprintln!("{}: {}", error.path, error.message);
+            }
+        }
+    }
+}
+```
+
+The loader refuses unknown kinds, unknown fields, and unsupported schema
+versions with path-addressed errors, so files from newer editor builds fail
+loudly instead of being opened lossily.
+
 Run data widget demos directly:
 
 ```bash

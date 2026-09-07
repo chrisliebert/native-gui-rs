@@ -42,6 +42,7 @@ examples=(
   gui_event_dispatch
   gui_calculator
   gui_file_manager
+  gui_wysiwyg_editor
   gui_notepad
 )
 

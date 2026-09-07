@@ -16,6 +16,9 @@ use crate::error::{GuiError, GuiResult};
 use crate::{
     AlertLevel,
     Backend,
+    CanvasPrimitive,
+    CanvasRect,
+    CanvasScene,
     Color,
     ContainerDirection,
     MenuId,
@@ -26,6 +29,71 @@ use crate::{
     WidgetKind,
     WidgetSpec,
 };
+
+/// Renders a canvas scene through cairo: white background, 8 px grid dots,
+/// then the primitives in order (wireframe first cut — `Image` is skipped).
+fn draw_canvas_scene(ctx: &gtk::cairo::Context, scene: &Option<CanvasScene>) {
+    let channel = |value: u8| value as f64 / 255.0;
+    ctx.set_source_rgb(1.0, 1.0, 1.0);
+    let _ = ctx.paint();
+
+    let Some(scene) = scene else {
+        return;
+    };
+
+    ctx.set_source_rgb(0.85, 0.85, 0.85);
+    let mut dot_y = 8.0f64;
+    while dot_y < scene.logical_height as f64 {
+        let mut dot_x = 8.0f64;
+        while dot_x < scene.logical_width as f64 {
+            ctx.rectangle(dot_x, dot_y, 1.0, 1.0);
+            dot_x += 8.0;
+        }
+        dot_y += 8.0;
+    }
+    let _ = ctx.fill();
+
+    for primitive in &scene.primitives {
+        match primitive {
+            CanvasPrimitive::Rect {
+                rect: CanvasRect { x, y, width, height },
+                fill,
+                stroke,
+                stroke_width,
+            } => {
+                let (x, y, width, height) = (*x as f64, *y as f64, *width as f64, *height as f64);
+                if let Some(color) = fill {
+                    ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                    ctx.rectangle(x, y, width, height);
+                    let _ = ctx.fill();
+                }
+                if let Some(color) = stroke {
+                    ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                    ctx.set_line_width(*stroke_width as f64);
+                    ctx.rectangle(x, y, width, height);
+                    let _ = ctx.stroke();
+                }
+            }
+            CanvasPrimitive::Line { from, to, color, width } => {
+                ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                ctx.set_line_width(*width as f64);
+                ctx.move_to(from.0 as f64, from.1 as f64);
+                ctx.line_to(to.0 as f64, to.1 as f64);
+                let _ = ctx.stroke();
+            }
+            CanvasPrimitive::Text { pos, text, color, size } => {
+                ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
+                ctx.set_font_size(*size as f64);
+                ctx.move_to(pos.0 as f64, pos.1 as f64);
+                let _ = ctx.show_text(text);
+            }
+            CanvasPrimitive::Image { .. } => {
+                // Wireframe first cut: images render as placeholder glyphs in
+                // the editor core's scene projection.
+            }
+        }
+    }
+}
 
 fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
     match direction {
@@ -451,6 +519,7 @@ enum NativeWidget {
     ProgressBar(gtk::ProgressBar),
     DataList(gtk::ListBox),
     DataGrid(gtk::TextView),
+    Canvas(gtk::DrawingArea),
 }
 
 struct NativeMenu {
@@ -487,6 +556,7 @@ impl NativeWidget {
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
             NativeWidget::DataList(value) => value.upcast_ref(),
             NativeWidget::DataGrid(value) => value.upcast_ref(),
+            NativeWidget::Canvas(value) => value.upcast_ref(),
         }
     }
 }
@@ -499,6 +569,7 @@ pub struct GtkBackend {
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
     row_drop_targets: HashSet<WidgetId>,
+    canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     css_providers: Vec<gtk::CssProvider>,
@@ -517,6 +588,7 @@ impl GtkBackend {
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
+            canvas_scenes: HashMap::new(),
             events: Rc::new(RefCell::new(VecDeque::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
@@ -1165,6 +1237,20 @@ impl Backend for GtkBackend {
                 grid.add_controller(click);
                 NativeWidget::DataGrid(grid)
             }
+            WidgetKind::Canvas => {
+                // Custom-painted wireframe surface; the scene comes from
+                // `set_canvas_scene` (grid dots + primitives via cairo).
+                let area = gtk::DrawingArea::new();
+                area.set_content_width(320);
+                area.set_content_height(200);
+                let scene_cell = Rc::new(RefCell::new(spec.canvas_scene.clone()));
+                let draw_cell = Rc::clone(&scene_cell);
+                area.set_draw_func(move |_area, ctx, _width, _height| {
+                    draw_canvas_scene(ctx, &draw_cell.borrow());
+                });
+                self.canvas_scenes.insert(spec.id, scene_cell);
+                NativeWidget::Canvas(area)
+            }
         };
 
         if let Some(color) = spec.background_color {
@@ -1365,7 +1451,8 @@ impl Backend for GtkBackend {
             | NativeWidget::TreeView(_)
             | NativeWidget::VulkanCanvas(_)
             | NativeWidget::DataList(_)
-            | NativeWidget::DataGrid(_) => {
+            | NativeWidget::DataGrid(_)
+            | NativeWidget::Canvas(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
@@ -1859,6 +1946,26 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"))
+    }
+
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::Canvas(area) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        };
+        if let Some(cell) = self.canvas_scenes.get(&widget_id) {
+            *cell.borrow_mut() = Some(scene.clone());
+            area.queue_draw();
+        }
+        Ok(())
+    }
+
+    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        // gtk4 container APIs steal a widget's parent automatically, so
+        // reparenting is the same operation as attaching.
+        self.add_child(new_parent, widget_id)
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

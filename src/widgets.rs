@@ -166,7 +166,8 @@ impl TreeItem {
 }
 
 /// In-memory widget description shared between `Ui` and backends.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// (Not `Eq`: `CanvasScene` contains `f32` geometry.)
+#[derive(Debug, Clone, PartialEq)]
 pub struct WidgetSpec {
     /// Unique widget identifier.
     pub id: WidgetId,

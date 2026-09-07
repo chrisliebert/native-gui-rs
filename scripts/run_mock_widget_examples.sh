@@ -31,6 +31,7 @@ examples=(
   mock_file_manager
   mock_notepad
   mock_calculator
+  mock_wysiwyg_editor
 )
 
 for example in "${examples[@]}"; do

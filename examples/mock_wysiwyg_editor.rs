@@ -117,8 +117,50 @@ fn main() {
             .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. }))
     );
 
+    // 9. Shell-level placement: the palette arms a kind, the shell pushes an
+    // `AddNode` command, and undo removes it again — exactly like
+    // `gui_wysiwyg_editor` does.
+    let mut shell_doc = doc.clone();
+    let mut shell_history = wysiwyg_editor::commands::History::new(200);
+    let shell_root = shell_doc
+        .window_node()
+        .map(|window| window.id)
+        .unwrap();
+    let mut placed = DesignNode::new(NodeId(0), WidgetKind::Button, Some(shell_root));
+    placed.layout = LayoutProps::Absolute {
+        x: 16,
+        y: 16,
+        width: 120,
+        height: 32,
+    };
+    let placed_id = shell_doc.add_node(placed.clone());
+    shell_history.push(
+        wysiwyg_editor::commands::EditorCommand::AddNode {
+            node: shell_doc.find_node(placed_id).unwrap().clone(),
+            index: shell_doc.nodes.len() - 1,
+        },
+        false,
+    );
+    shell_history.undo(&mut shell_doc).expect("undo placement");
+    assert!(shell_doc.find_node(placed_id).is_none());
+    shell_history.redo(&mut shell_doc).expect("redo placement");
+    assert!(shell_doc.find_node(placed_id).is_some());
+
+    // 10. Save → load round-trip through a real temp file (the File > Save
+    // path), then structural validation stays clean.
+    let temp_file = std::env::temp_dir().join(format!(
+        "ngrs-wysiwyg-test-{}.ngrs-design.json",
+        std::process::id()
+    ));
+    let saved_json = json::save(&shell_doc).expect("shell doc saves");
+    std::fs::write(&temp_file, &saved_json).expect("write design file");
+    let reloaded = json::load(&std::fs::read_to_string(&temp_file).expect("read back"))
+        .expect("reload design file");
+    assert_eq!(reloaded, shell_doc);
+    let _ = std::fs::remove_file(&temp_file);
+
     println!(
-        "mock_wysiwyg_editor PASS — 8 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 10 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()
