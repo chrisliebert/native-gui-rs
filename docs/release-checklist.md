@@ -7,6 +7,7 @@ Use this checklist before tagging a release.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
 - [ ] If adding new widget families, update `docs/widget-expansion-roadmap.md` before code/examples/tests.
+- [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 
 ## 2) Local validation
 - [ ] `cargo nextest run --profile ci`

@@ -1,6 +1,6 @@
 # File Manager Sprint Plan — Sprint 1 (Phase 1: Browsing Core)
 
-Sprint plan for the file manager epic (`docs/prd-file-manager.md`, backlog epic `B-010`). Sprint 1 delivers the P0 scope; Sprint 2 covers P1 (Phase 2) and Sprint 3 covers P2 (Phase 3).
+Sprint plan for the file manager epic (`docs/prd-file-manager.md`, backlog epic `B-022`). Sprint 1 delivers the P0 scope; Sprint 2 covers P1 (Phase 2) and Sprint 3 covers P2 (Phase 3).
 
 ## 1. Sprint goal
 
@@ -9,7 +9,7 @@ Ship a daily-usable v0.1 file manager on GTK4 (Linux) and Win32 (Windows) plus a
 ## 2. Inputs
 
 - PRD: `docs/prd-file-manager.md` (approved 2026-09-07), stories `GH-020`–`GH-034`.
-- Backlog: `docs/backlog.md` — epic `B-010`, workstreams `B-011`–`B-016` (claiming rules at the bottom of that file).
+- Backlog: `docs/backlog.md` — epic `B-022`, workstreams `B-023`–`B-028` (claiming rules at the bottom of that file).
 - Conventions: `AGENTS.md` (Mock-first parity, `gui_*`/`mock_*` example pairs, shared app core in `examples/common/`).
 
 ## 3. Scope
@@ -22,14 +22,14 @@ Out of scope until Sprint 2: tabs (GH-026), folder tree (GH-027), multi-select m
 
 | Workstream | Backlog | Scope | Stories | Depends on | Status |
 |------------|---------|-------|---------|------------|--------|
-| FS-001 core model | B-011 | `Fs` trait, `RealFs`, `MockFs`, `FileManagerModel`, unit tests, dev-deps, example skeletons | GH-021, GH-023, GH-033 | — | done (backlog-dev) |
-| FS-003 GUI shell | B-012 | `gui_file_manager.rs`: window, menu bar, split-pane layout, breadcrumbs, path/filter inputs, status label, event loop wiring | GH-020, GH-025, GH-032 | FS-001 | open |
-| FS-004 ops UI | B-013 | `examples/common/file_manager_ops.rs`: open, prompts, trash confirm + permanent fallback, copy/cut/paste with progress, collision dialog, hidden toggle, sorting | GH-021–GH-024 | FS-001 (UI merge after FS-003) | open |
-| FS-005 headless walkthrough + tests | B-014 | Full `mock_file_manager.rs` walkthrough, ≥10 core scenarios | GH-033 | FS-001 | open |
-| FS-006 doc-first library gaps | B-015 | Roadmap designs for tree data, multi-select, context menus, drag-and-drop | GH-027, GH-028, GH-030, GH-031 | — | open |
-| FS-007 docs & CI | B-016 | README table, screenshot gallery, script lists, reference sync | GH-034 | FS-003 (gallery) | open |
+| FS-001 core model | B-023 | `Fs` trait, `RealFs`, `MockFs`, `FileManagerModel`, unit tests, dev-deps, example skeletons | GH-021, GH-023, GH-033 | — | done (backlog-dev) |
+| FS-003 GUI shell | B-024 | `gui_file_manager.rs`: window, menu bar, split-pane layout, breadcrumbs, path/filter inputs, status label, event loop wiring | GH-020, GH-025, GH-032 | FS-001 | open |
+| FS-004 ops UI | B-025 | `examples/common/file_manager_ops.rs`: open, prompts, trash confirm + permanent fallback, copy/cut/paste with progress, collision dialog, hidden toggle, sorting | GH-021–GH-024 | FS-001 (UI merge after FS-003) | open |
+| FS-005 headless walkthrough + tests | B-026 | Full `mock_file_manager.rs` walkthrough, ≥10 core scenarios | GH-033 | FS-001 | open |
+| FS-006 doc-first library gaps | B-027 | Roadmap designs for tree data, multi-select, context menus, drag-and-drop | GH-027, GH-028, GH-030, GH-031 | — | open |
+| FS-007 docs & CI | B-028 | README table, screenshot gallery, script lists, reference sync | GH-034 | FS-003 (gallery) | open |
 
-Four agents can work fully in parallel right now: FS-003, FS-004, FS-005, FS-006 (plus FS-007 after FS-003). FS-004 and FS-003 both touch the GUI, so they split by file: FS-003 owns `gui_file_manager.rs`, FS-004 owns `examples/common/file_manager_ops.rs` and integrates after B-012 lands.
+Four agents can work fully in parallel right now: FS-003, FS-004, FS-005, FS-006 (plus FS-007 after FS-003). FS-004 and FS-003 both touch the GUI, so they split by file: FS-003 owns `gui_file_manager.rs`, FS-004 owns `examples/common/file_manager_ops.rs` and integrates after B-024 lands.
 
 ## 5. Dependency graph
 
@@ -49,11 +49,11 @@ graph TD
 - Selection stores indices into `entries()` (the sorted, unfiltered listing); `visible_entries` returns those indices so UI code can map filtered rows back.
 - Errors: `FsError::{Io, NotFound, NotADir, AlreadyExists, InvalidName, TrashFailed, NothingSelected}`.
 
-Do not change these signatures without updating the contract here and the `B-011` notes; every other workstream codes against them.
+Do not change these signatures without updating the contract here and the `B-023` notes; every other workstream codes against them.
 
 ## 7. File ownership & conflict rules
 
-- FS-003 owns `examples/gui_file_manager.rs`. FS-004 must not edit it until B-012 is done.
+- FS-003 owns `examples/gui_file_manager.rs`. FS-004 must not edit it until B-024 is done.
 - FS-004 owns `examples/common/file_manager_ops.rs` (new).
 - FS-005 owns `examples/mock_file_manager.rs`.
 - FS-006 owns `docs/widget-expansion-roadmap.md` (+ `docs/widget-reference.md` if API sketches land).
@@ -83,7 +83,7 @@ Do not change these signatures without updating the contract here and the `B-011
 - Coordinator session has no terminal; CI and the claiming agents run the verification commands above.
 - FS-003/FS-004 overlap: mitigated by file ownership and the frozen API contract.
 - Windows-only review for Win32 parity: any agent finishing a workstream must note Win32 caveats in the backlog result, matching the project's parity gate.
-- Dependency versions (`open` 5, `trash` 5, `dirs` 6) are unverified locally; if resolution fails, bump versions and note it on B-011.
+- Dependency versions (`open` 5, `trash` 5, `dirs` 6) are unverified locally; if resolution fails, bump versions and note it on B-023.
 
 ## 11. Sprint 2/3 preview
 

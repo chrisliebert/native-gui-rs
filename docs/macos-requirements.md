@@ -21,3 +21,5 @@ The macOS backend will provide native GUI rendering for `native-gui-rs` applicat
 ## Scope
 Initial implementation will focus on Tier 1 and Tier 2 widgets, with Tier 3 (complex data grids) stubbed or partially implemented using simple table views.
 
+The 10-example acceptance threshold (`GH-005`) derives from coverage: each native example exercises one or more widget kinds, and 10 examples are the minimum to exercise every Tier 1 and Tier 2 kind while keeping examples focused and maintainable.
+

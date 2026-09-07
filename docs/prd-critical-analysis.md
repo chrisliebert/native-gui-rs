@@ -92,12 +92,12 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 | R-10 | F-10 | Tie GH-005's example count to tier coverage; defer full threshold derivations to owning docs | Partially applied |
 | R-11 | F-11 | Soften the narrative claim; convert static metric snapshots to ratios | Applied |
 
-### Follow-ups not yet applied
+### Follow-ups resolved in this revision
 
-- Derive the thresholds (10 examples, 15 widgets, 200 entries) in their owning docs before implementation.
-- Make a capacity decision for v1.0: rescope, sequence the three epics, or expand the team. Recorded in `docs/backlog.md`.
-- Create `ADOPTERS.md` as part of the release checklist in `docs/release-checklist.md`.
-- Backlog ID hygiene: `docs/backlog.md` currently contains duplicated `B-xxx` IDs from concurrent workstreams (observed 2026-09-07); audit and renumber before any agent claims work.
+- Threshold derivations: 10 examples (`docs/macos-requirements.md`), 15 snapshot widgets (`docs/product-improvements-roadmap.md`), 200 history entries (`docs/wysiwyg-editor-design.md` 4.5).
+- Capacity decision: `prd.md` 9.2 now sequences the three epics — macOS backend first, then the editor, then the file-manager example — with contributor work allowed on the backend-agnostic cores.
+- `ADOPTERS.md` created and added to `docs/release-checklist.md`.
+- Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/wysiwyg-editor-design.md`.
 
 ## Verification protocol
 

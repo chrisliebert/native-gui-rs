@@ -227,6 +227,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 ### 9.2 Team size & composition
 
 - Core team of one Rust engineer plus a part-time reviewer, with occasional contributors for macOS and accessibility work.
+- Capacity decision (2026-09-07): the three v1.0 epics run sequentially — the macOS backend (M1) first, then the WYSIWYG editor (M16), then the file-manager example; contributors may parallelize the backend-agnostic cores (editor core, file-manager core) without reordering the sequence.
 
 ### 9.3 Suggested phases
 

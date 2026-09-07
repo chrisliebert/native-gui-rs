@@ -115,6 +115,7 @@ Deliverables:
 - Local WYSIWYG desktop editor with palette, canvas, property inspector, and live preview (M16).
 - Detailed design: `docs/wysiwyg-editor-design.md` (M16.1–M16.4 sequencing, about 10 weeks).
 - Snapshot test harness in Mock backend.
+- Snapshot threshold derivation (15 widgets): one snapshot per visual widget family — Tier 1 (4) plus Tier 2 (5) plus six core controls (`Window`, `Container`, `TextInput`, `TextArea`, `DataList`, `DataGrid`) = 15; dialogs, menus, and `VulkanCanvas` are covered by functional tests rather than snapshots.
 
 Acceptance criteria:
 
