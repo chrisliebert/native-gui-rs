@@ -1,12 +1,23 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use native_gui_rs::{
     declarative::{Button, Container, DeclarativeUi, Label, Window},
     Ui, UiEvent,
 };
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
-use platform_backend::NativeBackend;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 fn main() {
     let backend = platform_backend::make_backend("Declarative Demo").unwrap();
     let mut ui = Ui::new(backend);
@@ -49,4 +60,12 @@ fn main() {
                 }
             }).unwrap();
         }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
 }
