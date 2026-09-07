@@ -1,6 +1,6 @@
 ---
 goal: Cross-Platform Testing Strategy and CI Test Matrix for native-gui-rs
-version: 1.0
+version: 1.1
 date_created: 2026-09-07
 last_updated: 2026-09-07
 owner: native-gui-rs maintainers
@@ -12,23 +12,27 @@ tags: [infrastructure, testing, ci, feature]
 
 ![Status: Planned](https://img.shields.io/badge/status-Planned-blue)
 
-This plan establishes a well-defined, multi-level testing strategy for `native-gui-rs` and encodes it into the GitHub Actions pipeline as a platform/backend test matrix. The driving problem: code that passed on Windows failed on the GTK backend, and the current CI did not catch it because the Linux job only runs Mock-backend tests (`cargo test`) and `cargo check --examples` **without** any backend feature flag — so the GTK4 backend is never compiled or executed in CI. This plan makes every backend that can run on hosted runners a first-class matrix cell, and makes pass/fail results machine-readable and visible in pull requests.
+This plan establishes a well-defined, multi-level testing strategy for `native-gui-rs` and encodes it into the GitHub Actions pipeline as a platform/backend test matrix. The driving problem: code that passed on Windows failed on the GTK backend, and the current CI did not catch it because the Linux job only runs Mock-backend tests (`cargo test`) and `cargo check --examples` **without** any backend feature flag — so the GTK4 backend is never compiled or executed in CI.
+
+The strategy has three pillars: (1) a single **testing matrix document** (`docs/testing-matrix.md`) that lists every tested platform/backend cell **and embeds a screenshot for every widget/feature**; (2) an **automated screenshot capture step** in CI that produces one screenshot per feature and validates the set against a manifest; and (3) **removal of the Mock example binaries** — their coverage is promoted into unit tests and functional tests instead of duplicated example code.
 
 ## 1. Requirements & Constraints
 
 - **REQ-001**: Every backend that can compile on GitHub-hosted runners must be compiled and executed on its native OS on every `push` to `main` and every `pull_request`.
 - **REQ-002**: Test results (pass/fail per platform × backend × test level) must be machine-readable (JUnit XML) and surfaced in pull requests as check annotations, not just as terminal logs.
-- **REQ-003**: A canonical testing matrix document must enumerate every tested cell (OS runner, backend, feature flag, test level, commands, artifact, status).
-- **REQ-004**: A Linux GTK4 job must compile **and run** GTK examples headlessly (Xvfb), so Windows-to-GTK regressions are caught automatically.
-- **REQ-005**: Mock-backend tests remain portable and run on all three OS runners (Linux, Windows, macOS) with no GUI dependencies.
+- **REQ-003**: The canonical testing matrix must live in a single Markdown file (`docs/testing-matrix.md`) that contains the platform/backend matrix table **and one screenshot per widget/feature**, so each feature's visual state is auditable from the document itself.
+- **REQ-004**: CI must include an automated screenshot-capture test that runs the GTK backend headlessly (Xvfb), captures one screenshot per `gui_widget_*` feature, writes a `manifest.json`, and fails if any feature is missing a screenshot.
+- **REQ-005**: Mock-example binaries (`examples/mock_widget_*.rs`, `examples/mock_demo.rs`) and `scripts/run_mock_widget_examples.sh` are **removed**. Their coverage is promoted to unit tests (`#[cfg(test)]` modules) and functional tests (`tests/functional_flow.rs`) using `MockBackend`.
 - **REQ-006**: The matrix must be extensible to the macOS Cocoa backend without restructuring the workflow.
 - **REQ-007**: CI must remain green-verifiable locally via a single documented command sequence.
+- **REQ-008**: The screenshot manifest and gallery must be machine-checkable: every `gui_widget_*` example must have exactly one screenshot entry, and every gallery image reference must resolve to a captured file.
 - **SEC-001**: No secrets or self-hosted runners; use only GitHub-provided hosted runners and public marketplace actions pinned to major versions.
 - **CON-001**: Linux GTK4 requires system packages (`pkg-config`, `libgtk-4-dev`, `libx11-dev`, `xvfb`, `imagemagick`) installed in the job.
 - **CON-002**: Windows GUI examples cannot be screenshot-verified headlessly without an interactive desktop; Windows native smoke verification is limited to compile + launch-to-completion via PowerShell scripts.
 - **CON-003**: macOS Cocoa is currently feature-gated as an empty `cocoa-backend` feature (`src/backend/macos_cocoa.rs` compiles under `#[cfg(target_os = "macos")]`), so a macOS job verifies compilation and Mock tests only until the backend is implemented.
 - **CON-004**: Default `cargo test` must not require GUI libraries (preserve the portable Mock-backend default).
 - **CON-005**: `run_widget_examples.sh` currently blocks until a window closes; headless CI execution requires per-example timeouts, not bare script invocation.
+- **CON-006**: Removing Mock examples must not reduce coverage — the `tests/functional_flow.rs` table-driven test must exercise every `WidgetKind` variant through `MockBackend`.
 - **GUD-001**: Use `fail-fast: false` so a failure on one OS does not hide results from other OSes.
 - **GUD-002**: Use `cargo nextest` instead of `cargo test` for structured JUnit output and retries.
 - **PAT-001**: Follow the existing doc-first convention: update `docs/test-plan.md` and `README.md` whenever test behavior changes.
@@ -37,21 +41,22 @@ This plan establishes a well-defined, multi-level testing strategy for `native-g
 
 ### Implementation Phase 1
 
-- GOAL-001: Create the canonical testing matrix document and fix the documented test levels so the strategy is auditable and unambiguous.
+- GOAL-001: Create the canonical testing matrix document that contains the matrix table and a per-feature screenshot gallery, and define the test-level taxonomy.
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-001 | Create `docs/testing-matrix.md` with the canonical matrix table (columns: `Matrix Cell ID`, `OS Runner`, `Backend`, `Feature Flag`, `Test Level`, `Commands`, `Artifact`, `Status`). |  |  |
+| TASK-001 | Create `docs/testing-matrix.md` with two mandatory parts: (a) the platform/backend matrix table below, and (b) a per-feature screenshot gallery table (columns: `Feature`, `Screenshot`, `Status`). |  |  |
 | TASK-002 | Enumerate matrix cells `MATRIX-001` through `MATRIX-007` exactly as defined in the canonical matrix below. |  |  |
-| TASK-003 | Define the test-level taxonomy: `L0` compile-only, `L1` unit tests, `L2` Mock functional tests, `L3` native backend smoke (compile + headless run), `L4` visual screenshot capture. Reference these levels in `docs/test-plan.md`. |  |  |
-| TASK-004 | Add a "CI test matrix" row/column mapping in `docs/testing-matrix.md` linking each cell to its GitHub Actions job name and required status check. |  |  |
+| TASK-003 | Define the test-level taxonomy: `L0` compile-only, `L1` unit tests, `L2` Mock functional tests, `L3` native backend smoke (compile + headless run), `L4` automated screenshot capture (one image per feature). Reference these levels in `docs/test-plan.md`. |  |  |
+| TASK-004 | Define the screenshot manifest schema consumed by `docs/testing-matrix.md`: `docs/screenshots/widgets/manifest.json` with `{ "features": [ { "feature": "<example_name>", "screenshot": "screenshots/widgets/<example_name>.png", "status": "captured" } ] }`. The gallery table must embed `![<example_name>](screenshots/widgets/<example_name>.png)` per row. |  |  |
+| TASK-005 | Add a "How to add a feature screenshot" procedure to `docs/testing-matrix.md`: add a `gui_widget_<name>.rs` example, run `scripts/capture_gui_widget_screenshots.sh`, and regenerate the gallery row. |  |  |
 
 **Canonical matrix (target state)**
 
 | Matrix Cell ID | OS Runner | Backend | Feature Flag | Test Level | Commands | Artifact | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| MATRIX-001 | ubuntu-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples`; `bash scripts/run_mock_widget_examples.sh` | `target/nextest/ci/junit.xml` | Planned |
-| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh` | junit + `docs/screenshots/widgets/*.png` | Planned |
+| MATRIX-001 | ubuntu-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | `target/nextest/ci/junit.xml` | Planned |
+| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh` | junit + `docs/screenshots/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Planned |
 | MATRIX-003 | ubuntu-latest | GTK4 (Wayland) | `gtk-backend` | L0–L3 | `cargo check --examples --features gtk-backend` under `weston`/`wayland` headless | junit | Planned (deferred) |
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Planned |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Planned |
@@ -60,16 +65,29 @@ This plan establishes a well-defined, multi-level testing strategy for `native-g
 
 ### Implementation Phase 2
 
-- GOAL-002: Rewrite `.github/workflows/ci.yml` into a single matrix workflow where each cell compiles and exercises its backend on its native OS.
+- GOAL-002: Remove Mock example binaries and promote their coverage into unit tests and functional tests.
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-005 | Replace `.github/workflows/ci.yml` with the matrix workflow defined in the reference below. Use `strategy.fail-fast: false` and `matrix.include` entries for `mock-ubuntu`, `mock-windows`, `mock-macos`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`. |  |  |
-| TASK-006 | Add a Linux GTK step that installs `pkg-config libgtk-4-dev libx11-dev xvfb imagemagick` via `sudo apt-get`, guarded by `if: runner.os == 'Linux'`. |  |  |
-| TASK-007 | Add the Linux GTK compile + test steps: `cargo check --examples --features gtk-backend` and `cargo nextest run --profile ci --no-default-features --features gtk-backend`, guarded by `if: matrix.backend == 'gtk'`. |  |  |
-| TASK-008 | Create `scripts/run_widget_examples_headless.sh`: wrap each `gui_*` example in `timeout --signal=INT --kill-after=5s 20s cargo run --features gtk-backend --example <name>` under `xvfb-run -a`, treat exit code `124` (timeout) as success and any early non-zero exit as failure, and print a `[pass]`/`[fail]` line per example. Reuse the example list from `scripts/run_widget_examples.sh`. |  |  |
-| TASK-009 | Add the Windows Win32 steps: `cargo check --examples --features windows-backend`, `cargo nextest run --profile ci --no-default-features --features windows-backend`, and `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`, guarded by `if: matrix.backend == 'win32'`. |  |  |
-| TASK-010 | Add the macOS Cocoa step: `cargo check --examples --features cocoa-backend`, guarded by `if: matrix.backend == 'cocoa'`. Keep the job parameterized so MATRIX-007 upgrades to `cargo nextest run --profile ci --no-default-features --features cocoa-backend` when the Cocoa backend is implemented. |  |  |
+| TASK-006 | Delete `examples/mock_demo.rs`, every `examples/mock_widget_*.rs` file, and `scripts/run_mock_widget_examples.sh`. Remove their references from `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, and `docs/test-plan.md`. |  |  |
+| TASK-007 | Extend `tests/functional_flow.rs` with a table-driven test `functional_all_widget_kinds_create_attach_show` that iterates every `WidgetKind` variant (`Window`, `Container`, `Label`, `Button`, `Checkbox`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `TextInput`, `TextArea`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `BackgroundColors`, `FileChooserDialog`, `AlertDialog`, `VulkanCanvas`), calling `Ui::new(MockBackend::default())`, `create`, `attach`, `show`, and asserting `widget_count()` and `backend().shown`. |  |  |
+| TASK-008 | Add `#[cfg(test)]` unit modules to `src/widgets.rs` and `src/ui.rs` covering `WidgetSpec` builder fields, `WidgetKind` abstractable list, and each `Ui::set_*` accessor (positive + `WidgetNotFound`/`UnsupportedWidget` error paths) on `MockBackend`. |  |  |
+| TASK-009 | Verify `cargo nextest run --profile ci` covers the former Mock-example scenarios (one capability per widget) without any `mock_*` example binary existing. |  |  |
+
+### Implementation Phase 3
+
+- GOAL-003: Rewrite `.github/workflows/ci.yml` into a single matrix workflow where each cell compiles and exercises its backend on its native OS, and the GTK cell automatically captures one screenshot per feature.
+
+| Task     | Description           | Completed | Date |
+| -------- | --------------------- | --------- | ---- |
+| TASK-010 | Replace `.github/workflows/ci.yml` with the matrix workflow in the reference below. Use `strategy.fail-fast: false` and `matrix.include` entries for `mock-ubuntu`, `mock-windows`, `mock-macos`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`. Do **not** include any Mock-example runner step. |  |  |
+| TASK-011 | Add a Linux GTK step that installs `pkg-config libgtk-4-dev libx11-dev xvfb imagemagick` via `sudo apt-get`, guarded by `if: runner.os == 'Linux'`. |  |  |
+| TASK-012 | Add the Linux GTK compile + test steps: `cargo check --examples --features gtk-backend` and `cargo nextest run --profile ci --no-default-features --features gtk-backend`, guarded by `if: matrix.backend == 'gtk'`. |  |  |
+| TASK-013 | Create `scripts/run_widget_examples_headless.sh`: wrap each `gui_*` example in `timeout --signal=INT --kill-after=5s 20s cargo run --features gtk-backend --example <name>` under `xvfb-run -a`, treat exit code `124` (timeout) as success and any early non-zero exit as failure, and print a `[pass]`/`[fail]` line per example. Reuse the example list from `scripts/run_widget_examples.sh`. |  |  |
+| TASK-014 | Extend `scripts/capture_gui_widget_screenshots.sh` to (a) write `docs/screenshots/widgets/manifest.json` with one entry per `gui_widget_*` example recording `feature`, `screenshot`, and `status`, and (b) exit non-zero if any feature lacks a captured PNG. |  |  |
+| TASK-015 | Create `scripts/verify_screenshot_manifest.sh`: parse `docs/screenshots/widgets/manifest.json`, assert every `gui_widget_*.rs` example has exactly one `status == "captured"` entry, assert each PNG path exists, and assert every gallery image reference in `docs/testing-matrix.md` resolves to a manifest entry. Exit non-zero on mismatch. |  |  |
+| TASK-016 | Add the Windows Win32 steps: `cargo check --examples --features windows-backend`, `cargo nextest run --profile ci --no-default-features --features windows-backend`, and `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`, guarded by `if: matrix.backend == 'win32'`. |  |  |
+| TASK-017 | Add the macOS Cocoa step: `cargo check --examples --features cocoa-backend`, guarded by `if: matrix.backend == 'cocoa'`. Keep the job parameterized so MATRIX-007 upgrades to `cargo nextest run --profile ci --no-default-features --features cocoa-backend` when the Cocoa backend is implemented. |  |  |
 
 **Reference: target `.github/workflows/ci.yml`**
 
@@ -157,10 +175,6 @@ jobs:
         if: matrix.backend != 'mock'
         run: cargo check --examples --features ${{ matrix.features }}
 
-      - name: Run mock widget examples
-        if: matrix.backend == 'mock' && runner.os == 'Linux'
-        run: bash scripts/run_mock_widget_examples.sh
-
       - name: Run GTK widget examples headless
         if: matrix.backend == 'gtk'
         run: bash scripts/run_widget_examples_headless.sh
@@ -168,6 +182,10 @@ jobs:
       - name: Capture GTK widget screenshots
         if: matrix.backend == 'gtk'
         run: bash scripts/capture_gui_widget_screenshots.sh
+
+      - name: Verify screenshot manifest
+        if: matrix.backend == 'gtk'
+        run: bash scripts/verify_screenshot_manifest.sh
 
       - name: Run Windows widget examples
         if: matrix.backend == 'win32'
@@ -186,7 +204,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gui-widget-screenshots
-          path: docs/screenshots/widgets/*
+          path: |
+            docs/screenshots/widgets/*.png
+            docs/screenshots/widgets/manifest.json
           if-no-files-found: warn
 
       - name: Publish test results
@@ -198,17 +218,17 @@ jobs:
           reporter: java-junit
 ```
 
-### Implementation Phase 3
+### Implementation Phase 4
 
-- GOAL-003: Make test results a first-class pipeline artifact (JUnit XML + PR annotations + per-backend badges).
+- GOAL-004: Make test results and the per-feature screenshot gallery first-class pipeline artifacts (JUnit XML + PR annotations + per-backend badges + gallery publication).
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-011 | Create `.config/nextest.toml` with a `ci` profile: `fail-fast = false`, `retries = 1`, and `[profile.ci.junit] path = "junit.xml"` (emits `target/nextest/ci/junit.xml`). |  |  |
-| TASK-012 | Wire the `Publish test results` step to `dorny/test-reporter@v1` using `reporter: java-junit` and a per-matrix `name`, so every cell appears as an annotated check run on pull requests. |  |  |
-| TASK-013 | Add the `Upload test results` step using `actions/upload-artifact@v4` with per-cell names `test-results-${{ matrix.name }}` and `if-no-files-found: warn`. |  |  |
-| TASK-014 | Add per-backend status badges to `README.md` (one shield per matrix cell: `mock-ubuntu`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`) using the `actions/workflows/ci.yml/badge.svg?job=test` pattern is insufficient — use `runs-on`-based per-job badges only if jobs are split; otherwise document a single CI badge plus the live matrix table link. |  |  |
-| TASK-015 | Update the README "CI coverage" section to list the full matrix (MATRIX-001..007) and the exact commands each cell runs, replacing the current Linux/Windows two-bullet description. |  |  |
+| TASK-018 | Create `.config/nextest.toml` with a `ci` profile: `fail-fast = false`, `retries = 1`, and `[profile.ci.junit] path = "junit.xml"` (emits `target/nextest/ci/junit.xml`). |  |  |
+| TASK-019 | Wire the `Publish test results` step to `dorny/test-reporter@v1` using `reporter: java-junit` and a per-matrix `name`, so every cell appears as an annotated check run on pull requests. |  |  |
+| TASK-020 | Add the `Upload GUI screenshots` step using `actions/upload-artifact@v4` with paths `docs/screenshots/widgets/*.png` and `docs/screenshots/widgets/manifest.json`, guarded by `if: matrix.backend == 'gtk' && always()`. |  |  |
+| TASK-021 | Add per-backend status badges to `README.md` (one shield per matrix cell: `mock-ubuntu`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`) plus a link to `docs/testing-matrix.md` as the single source of truth for the live matrix and screenshot gallery. |  |  |
+| TASK-022 | Update the README "CI coverage" section to list the full matrix (MATRIX-001..007) and note that screenshots per feature are captured automatically in the GTK cell and published to `docs/testing-matrix.md`. |  |  |
 
 **Reference: target `.config/nextest.toml`**
 
@@ -221,23 +241,38 @@ retries = 1
 path = "junit.xml"
 ```
 
-### Implementation Phase 4
+**Reference: target `docs/screenshots/widgets/manifest.json` schema**
 
-- GOAL-004: Provide local parity with the CI matrix and validate the workflow before merge.
+```json
+{
+  "features": [
+    {
+      "feature": "gui_widget_button",
+      "screenshot": "screenshots/widgets/gui_widget_button.png",
+      "status": "captured"
+    }
+  ]
+}
+```
+
+### Implementation Phase 5
+
+- GOAL-005: Provide local parity with the CI matrix and validate the workflow before merge.
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-016 | Create `scripts/run_local_test_matrix.sh` that runs, in order: `cargo nextest run --profile ci`, `cargo check --examples`, `bash scripts/run_mock_widget_examples.sh`, then `cargo check --examples --features gtk-backend` + `bash scripts/run_widget_examples_headless.sh` (Linux only), and on Windows/macOS the equivalent native-feature checks. Print a summary table of pass/fail per cell. |  |  |
-| TASK-017 | Update `CONTRIBUTING.md` "Local validation" and "Pull request checklist" to reference `bash scripts/run_local_test_matrix.sh` and the matrix document. |  |  |
-| TASK-018 | Add a `docs/testing-matrix.md` "How to add a new platform/backend" procedure: add a `matrix.include` entry, add native-feature compile/test steps, add a matrix row, and link the new required status check. |  |  |
-| TASK-019 | Validate `ci.yml` locally with `actionlint` and open a PR that exercises all seven matrix cells; require a green run before merge. |  |  |
+| TASK-023 | Create `scripts/run_local_test_matrix.sh` that runs, in order: `cargo nextest run --profile ci`, `cargo check --examples`, then `cargo check --examples --features gtk-backend` + `bash scripts/run_widget_examples_headless.sh` + `bash scripts/capture_gui_widget_screenshots.sh` + `bash scripts/verify_screenshot_manifest.sh` (Linux only), and on Windows/macOS the equivalent native-feature checks. Print a summary table of pass/fail per cell. |  |  |
+| TASK-024 | Update `CONTRIBUTING.md` "Local validation" and "Pull request checklist" to reference `bash scripts/run_local_test_matrix.sh` and `docs/testing-matrix.md`, and remove the Mock-example run command. |  |  |
+| TASK-025 | Add a `docs/testing-matrix.md` "How to add a new platform/backend" procedure: add a `matrix.include` entry, add native-feature compile/test steps, add a matrix row, add a screenshot gallery row, and link the new required status check. |  |  |
+| TASK-026 | Validate `ci.yml` locally with `actionlint` and open a PR that exercises all seven matrix cells; require a green run before merge. |  |  |
 
 ## 3. Alternatives
 
 - **ALT-001**: Keep a single Linux job with Mock-only tests and document native backends as manual smoke tests. Rejected: it is the exact gap that allowed the Windows-passes/GTK-fails regression to ship unnoticed.
-- **ALT-002**: Add visual diff/screenshot-based assertions across backends. Rejected: pixel-perfect cross-platform diffs are flaky and explicitly out of scope in `docs/test-plan.md`.
-- **ALT-003**: Use self-hosted Windows/macOS runners for richer native automation. Rejected: operational overhead and secret management for no immediate gain over hosted runners.
-- **ALT-004**: Run `cargo test --all-features` on a single OS. Rejected: backend features are target-gated (`gtk-backend` deps only exist on Linux, `windows-backend` deps only on Windows), so `--all-features` is not portable.
+- **ALT-002**: Add pixel-perfect cross-backend visual diff assertions. Rejected: diffs across GTK/Win32/Cocoa are flaky. This plan keeps automated screenshots on a single reference backend (GTK) as evidence, not as a cross-backend diff oracle.
+- **ALT-003**: Keep Mock examples and just add more tests. Rejected: Mock examples duplicate what unit/functional tests already assert and add an extra build surface; converting them to tests removes redundancy without losing coverage.
+- **ALT-004**: Use self-hosted Windows/macOS runners for richer native automation. Rejected: operational overhead and secret management for no immediate gain over hosted runners.
+- **ALT-005**: Run `cargo test --all-features` on a single OS. Rejected: backend features are target-gated (`gtk-backend` deps only exist on Linux, `windows-backend` deps only on Windows), so `--all-features` is not portable.
 
 ## 4. Dependencies
 
@@ -246,29 +281,38 @@ path = "junit.xml"
 - **DEP-003**: Linux system packages: `pkg-config`, `libgtk-4-dev`, `libx11-dev`, `xvfb`, `imagemagick`.
 - **DEP-004**: `dorny/test-reporter@v1` (or `EnricoMi/publish-unit-test-result-action@v2`) for PR annotations.
 - **DEP-005**: `actionlint` for local workflow validation.
-- **DEP-006**: Existing scripts `scripts/run_mock_widget_examples.sh`, `scripts/capture_gui_widget_screenshots.sh`, `scripts/run_windows_widget_examples.ps1`.
+- **DEP-006**: Existing scripts `scripts/capture_gui_widget_screenshots.sh` and `scripts/run_windows_widget_examples.ps1`; new scripts `scripts/run_widget_examples_headless.sh` and `scripts/verify_screenshot_manifest.sh`.
 
 ## 5. Files
 
-- **FILE-001**: `.github/workflows/ci.yml` — rewrite into the platform/backend matrix workflow.
-- **FILE-002**: `docs/testing-matrix.md` — new canonical matrix and test-level taxonomy.
-- **FILE-003**: `.config/nextest.toml` — new nextest CI profile with JUnit output.
-- **FILE-004**: `scripts/run_widget_examples_headless.sh` — new headless GTK example runner with per-example timeout.
-- **FILE-005**: `scripts/run_local_test_matrix.sh` — new local matrix parity runner.
-- **FILE-006**: `README.md` — update "CI coverage" section and badges.
-- **FILE-007**: `CONTRIBUTING.md` — update local validation and PR checklist.
-- **FILE-008**: `docs/test-plan.md` — add test-level taxonomy (`L0`–`L4`) cross-reference.
+- **FILE-001**: `.github/workflows/ci.yml` — rewrite into the platform/backend matrix workflow (no Mock-example step; adds screenshot capture + manifest verification).
+- **FILE-002**: `docs/testing-matrix.md` — new canonical matrix, test-level taxonomy, and per-feature screenshot gallery.
+- **FILE-003**: `docs/screenshots/widgets/manifest.json` — generated screenshot manifest consumed by the gallery and the verification step.
+- **FILE-004**: `.config/nextest.toml` — new nextest CI profile with JUnit output.
+- **FILE-005**: `scripts/run_widget_examples_headless.sh` — new headless GTK example runner with per-example timeout.
+- **FILE-006**: `scripts/verify_screenshot_manifest.sh` — new manifest-vs-gallery validation script.
+- **FILE-007**: `scripts/capture_gui_widget_screenshots.sh` — extend to emit `manifest.json` and fail on missing screenshots.
+- **FILE-008**: `scripts/run_local_test_matrix.sh` — new local matrix parity runner.
+- **FILE-009**: `tests/functional_flow.rs` — add the table-driven all-`WidgetKind` Mock functional test.
+- **FILE-010**: `src/widgets.rs` and `src/ui.rs` — add `#[cfg(test)]` unit modules for builder/setter parity.
+- **FILE-011**: `examples/mock_demo.rs`, `examples/mock_widget_*.rs`, `scripts/run_mock_widget_examples.sh` — delete.
+- **FILE-012**: `README.md` — update "CI coverage" section and badges; remove Mock-example references.
+- **FILE-013**: `CONTRIBUTING.md` — update local validation and PR checklist; remove Mock-example references.
+- **FILE-014**: `docs/test-plan.md` — add test-level taxonomy (`L0`–`L4`) and note Mock examples are replaced by unit/functional tests.
 
 ## 6. Testing
 
-- **TEST-001**: `cargo nextest run --profile ci` passes on `ubuntu-latest`, `windows-latest`, and `macos-latest` (Mock backend, no GUI).
+- **TEST-001**: `cargo nextest run --profile ci` passes on `ubuntu-latest`, `windows-latest`, and `macos-latest` (Mock backend via unit + functional tests, no GUI, no Mock examples).
 - **TEST-002**: `cargo nextest run --profile ci --no-default-features --features gtk-backend` passes on Linux, proving the GTK backend compiles and all Mock tests still pass under the feature.
 - **TEST-003**: `bash scripts/run_widget_examples_headless.sh` exits 0 on Linux CI, with every `gui_*` example either running for the full timeout or exiting cleanly.
-- **TEST-004**: `cargo nextest run --profile ci --no-default-features --features windows-backend` passes on Windows.
-- **TEST-005**: `cargo check --examples --features cocoa-backend` passes on macOS.
-- **TEST-006**: A pull request shows one annotated check per matrix cell via `dorny/test-reporter` and exposes `test-results-<cell>` artifacts.
-- **TEST-007**: `actionlint .github/workflows/ci.yml` reports no errors.
-- **TEST-008**: The Windows-passes/GTK-fails regression scenario is reproduced: a change that breaks only `src/backend/linux_gtk.rs` fails the `gtk-ubuntu` cell while `win32-windows` remains green.
+- **TEST-004**: `bash scripts/capture_gui_widget_screenshots.sh` produces exactly one PNG per `gui_widget_*` example and writes a `manifest.json` with `status == "captured"` for every feature.
+- **TEST-005**: `bash scripts/verify_screenshot_manifest.sh` exits 0 and confirms every feature in `docs/testing-matrix.md` has a resolving screenshot entry; it exits non-zero when a screenshot is missing or orphaned.
+- **TEST-006**: `cargo nextest run --profile ci --no-default-features --features windows-backend` passes on Windows.
+- **TEST-007**: `cargo check --examples --features cocoa-backend` passes on macOS.
+- **TEST-008**: A pull request shows one annotated check per matrix cell via `dorny/test-reporter` and exposes `test-results-<cell>` and `gui-widget-screenshots` artifacts.
+- **TEST-009**: `actionlint .github/workflows/ci.yml` reports no errors.
+- **TEST-010**: The Windows-passes/GTK-fails regression scenario is reproduced: a change that breaks only `src/backend/linux_gtk.rs` fails the `gtk-ubuntu` cell while `win32-windows` remains green.
+- **TEST-011**: `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` enumerates every `WidgetKind` variant, replacing the coverage formerly provided by Mock examples.
 
 ## 7. Risks & Assumptions
 
@@ -276,12 +320,15 @@ path = "junit.xml"
 - **RISK-002**: macOS hosted-runner availability or billing may block MATRIX-006/007. Mitigation: the workflow is parameterized so macOS cells can be temporarily disabled without restructuring.
 - **RISK-003**: `run_windows_widget_examples.ps1` may hang on a dialog-driven example (file chooser). Mitigation: keep Windows native runs compile-focused and gate interactive examples individually.
 - **RISK-004**: Backend feature-gating drift can cause a cell to compile a stale module. Mitigation: the native-feature `cargo check --examples` step compiles the exact gated backend module each run.
+- **RISK-005**: Screenshot capture may produce a blank image if an example exits after capture but before rendering. Mitigation: the capture script already fails when the process exits before screenshot; add a non-blank pixel check to `verify_screenshot_manifest.sh` (file size > 1 KB).
+- **RISK-006**: Deleting Mock examples may silently drop coverage if the replacement tests are incomplete. Mitigation: `TEST-011` requires enumeration of all `WidgetKind` variants, and `CON-006` gates the deletion on that coverage.
 - **ASSUMPTION-001**: GitHub-hosted macOS runners are available on the target repository.
 - **ASSUMPTION-002**: `cargo nextest` supports the pinned stable Rust toolchain.
 - **ASSUMPTION-003**: The GTK4 system packages listed are sufficient for `gtk4` v0.11.4 and `gdk4-x11`/`gdk4-wayland` v0.11.4.
 
 ## 8. Related Specifications / Further Reading
 
+- [docs/testing-matrix.md](../../docs/testing-matrix.md)
 - [docs/test-plan.md](../../docs/test-plan.md)
 - [docs/macos-test-plan.md](../../docs/macos-test-plan.md)
 - [README.md CI coverage](../../README.md)

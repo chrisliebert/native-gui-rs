@@ -48,4 +48,5 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
 - `docs/widget-reference.md` — per-widget API reference.
 - `docs/test-plan.md` — test conventions.
+- `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
 - `CONTRIBUTING.md` — workflow and PR checklist.
