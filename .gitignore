@@ -1,1 +1,3 @@
 target/*
+target/debug/examples/mock_demo
+target

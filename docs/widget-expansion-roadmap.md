@@ -95,6 +95,36 @@ Prefer reusing existing events (`SelectionChanged`, `Toggled`) when semantics ma
 
 ---
 
+## Editor (WYSIWYG) support additions
+
+Proposed library additions backing `prd.md` (GH-035) and the WYSIWYG editor (`docs/wysiwyg-editor-design.md`). The design doc is the source of truth for the editor; implement these with Mock + GTK + Win32 parity before editor code consumes them.
+
+### `WidgetKind` candidates
+
+- `Canvas` (retained draw-list surface for app-drawn scenes)
+
+### Shared API candidates (`Ui` / `Backend`)
+
+- `set_canvas_scene(widget_id, &CanvasScene)` — replaces the canvas draw list (`CanvasPrimitive::{Rect, Line, Text, Image}`)
+- `remove_widget(widget_id)` — destroy a widget and detach it from its parent
+- `reparent(widget_id, new_parent)` — detach and re-attach a child
+
+### Event model candidates (`UiEvent`)
+
+- `PointerDown { widget_id, x, y, button }`
+- `PointerMove { widget_id, x, y }`
+- `PointerUp { widget_id, x, y, button }`
+- `KeyDown { widget_id, key, ctrl, shift, alt }`
+- `KeyUp { widget_id, key, ctrl, shift, alt }`
+
+Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock_send_pointer_event` / `mock_send_key_event` injection helpers. These events are also the foundation for M13 drag-and-drop and the file-manager context-menu work, so keep them generic.
+
+### Metadata serde derives
+
+- `WidgetKind`, `ContainerDirection`, `AlertLevel`, and `Color` gain `Serialize`/`Deserialize` derives (additive; `WidgetSpec` stays non-serde).
+
+---
+
 ## Per-widget design notes
 
 ## 1) `RadioButton`

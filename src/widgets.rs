@@ -96,6 +96,8 @@ pub struct WidgetSpec {
     pub alert_level: Option<AlertLevel>,
     /// Optional checked state metadata.
     pub checked: Option<bool>,
+    /// Optional enabled/disabled state metadata.
+    pub enabled: Option<bool>,
     /// Optional numeric range metadata as `(min, max)`.
     pub range: Option<(i32, i32)>,
     /// Optional numeric step metadata.
@@ -146,6 +148,7 @@ impl WidgetSpec {
                 None
             },
             checked: None,
+            enabled: None,
             range: None,
             step: None,
             value: None,
@@ -226,6 +229,12 @@ impl WidgetSpec {
     /// Sets optional checked state metadata.
     pub fn with_checked(mut self, checked: bool) -> Self {
         self.checked = Some(checked);
+        self
+    }
+
+    /// Sets optional enabled/disabled state metadata.
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = Some(enabled);
         self
     }
 

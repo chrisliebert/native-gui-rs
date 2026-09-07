@@ -2,6 +2,8 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
+This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories.
+
 ## Program goals
 
 - Achieve practical cross-platform parity across Windows, Linux, and macOS.
@@ -27,6 +29,21 @@ This roadmap translates strategic improvements into executable milestones with a
 | M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Planned |
 | M14 | Window state persistence | Save and restore geometry/state | P3 | S | Planned |
 | M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Planned |
+| M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Planned |
+
+### PRD story mapping
+
+- M1 → GH-005 (macOS Cocoa backend parity)
+- M2, M3 → GH-013 (theming and system theme)
+- M4 → GH-016 (async bridge)
+- M5 → GH-012 (state and data binding)
+- M6 → GH-015 (localization)
+- M7 → GH-014 (accessibility)
+- M8, M9 → GH-012 (declarative authoring and JSON round-trip)
+- M10 → GH-018 (visual regression and parity gates)
+- M11–M14 → GH-019 (polish APIs)
+- M15 → GH-016 (threading contract)
+- M16 → GH-035 (WYSIWYG visual designer)
 
 ## Milestone details
 
@@ -89,12 +106,14 @@ Acceptance criteria:
 
 - Keyboard-only navigation across key widget classes.
 
-### M8-M10: DSL, builder, and visual tests
+### M8-M10, M16: DSL, builder, WYSIWYG editor, and visual tests
 
 Deliverables:
 
 - Procedural macro for declarative layout.
 - GUI builder JSON round-trip.
+- Local WYSIWYG desktop editor with palette, canvas, property inspector, and live preview (M16).
+- Detailed design: `docs/wysiwyg-editor-design.md` (M16.1–M16.4 sequencing, about 10 weeks).
 - Snapshot test harness in Mock backend.
 
 Acceptance criteria:
@@ -124,7 +143,7 @@ Phase 2:
 - M4, M5, M7
 
 Phase 3:
-
+, M16
 - M8, M9, M10
 
 Phase 4:

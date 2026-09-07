@@ -32,9 +32,13 @@ mod vulkan_cube {
     use std::io::Cursor;
     use std::mem::size_of;
     use std::time::Instant;
+    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     use windows::Win32::Graphics::Gdi::ScreenToClient;
+    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     use windows::Win32::Foundation::{HWND, POINT};
 
     #[repr(C)]
@@ -270,6 +274,8 @@ mod vulkan_cube {
         }
 
         pub fn draw_frame(&mut self, hwnd: isize) -> GuiResult<()> {
+        let _ = hwnd;
+        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
         unsafe {
             if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
                 let mut pt = POINT::default();
@@ -1354,7 +1360,8 @@ fn main() {
     #[cfg(feature = "vulkan-demo")]
     let hwnd = match handle {
         native_gui_rs::VulkanCanvasHandle::Win32 { hwnd, .. } => hwnd as isize,
-        _ => panic!("Not supported"),
+        // Non-Win32 surfaces have no HWND; the Win32-only mouse input path is disabled there.
+        _ => 0,
     };
     #[cfg(feature = "vulkan-demo")]
     let mut renderer = match vulkan_cube::create_cube_renderer(handle) {

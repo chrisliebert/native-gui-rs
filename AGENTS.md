@@ -34,9 +34,14 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **`Ui::set_*` pattern.** Look up the `WidgetSpec`, validate the widget kind, update the field, then forward to `self.backend.set_*(...)`. Backend methods repeat the kind guard and return `GuiError::UnsupportedWidget`.
 - **Additive changes.** Keep the public API small and backend-agnostic; prefer new `WidgetKind` variants + `WidgetSpec` metadata over per-backend APIs.
 - **Examples come in pairs.** `examples/gui_widget_<name>.rs` (native) and `examples/mock_widget_<name>.rs` (headless), one capability per file.
+- **Platform work lives in the library, never in examples.** Example code may only use the shared `Ui`/`Backend` API. If an app needs behavior the API doesn't provide (Win32 message handling, GTK CSS, layout-on-resize, …), build it into the library with Mock + GTK + Win32 parity first, then consume it from the example. No `#[cfg(target_os = ...)]` workarounds inside examples.
+- **App examples share a backend-agnostic core in `examples/common/`.** Put state, layout, rendering, and persistence in a shared module (e.g. `common/todo_board.rs`), with thin native (`gui_*`) and headless (`mock_*`) entry points — the same pattern as `common/platform_backend.rs`. This separates infrastructure/native concerns from application concerns.
+- **Examples must compile with default features.** CI runs `cargo check --examples` with no features enabled; fully `#[cfg]`-gate native code behind backend features and keep a fallback `fn main()`.
+- **Improvement loop.** Treat every example/doc edit as an API audit: whenever you notice a parity gap or missing capability, prefer fixing it in the library, file a `docs/backlog.md` item for anything deferred, and surface these suggestions to the user proactively.
 - **Tests.** Mock functional tests in `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`).
 - **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
 
+- Win32 `set_background_color` is currently stored but not painted on child controls (GTK paints via CSS) — visual parity is tracked in the backlog; keep example styling tolerant of both behaviors.
 ## Gotchas
 
 - Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) is configured with `--features gtk-backend` (Linux-specific).
@@ -45,6 +50,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 
 ## Key docs
 
+- `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
 - `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
 - `docs/widget-reference.md` — per-widget API reference.
 - `docs/test-plan.md` — test conventions.

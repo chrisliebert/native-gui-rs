@@ -141,6 +141,41 @@ graceful_stop() {
   kill -KILL "${pid}" >/dev/null 2>&1 || true
 }
 
+write_manifest() {
+  local manifest_file="${OUTPUT_DIR}/manifest.json"
+  local entries=()
+  local entry=""
+  local status=""
+
+  for example in "${examples[@]}"; do
+    if [[ -f "${OUTPUT_DIR}/${example}.png" ]]; then
+      status="captured"
+    else
+      status="missing"
+    fi
+    entry="    { \"feature\": \"${example}\", \"screenshot\": \"screenshots/widgets/${example}.png\", \"status\": \"${status}\" }"
+    entries+=("${entry}")
+  done
+
+  {
+    echo "{"
+    echo "  \"features\": ["
+    if [[ "${#entries[@]}" -gt 0 ]]; then
+      local last=$(( ${#entries[@]} - 1 ))
+      for i in "${!entries[@]}"; do
+        if [[ "$i" -eq "$last" ]]; then
+          printf '%s\n' "${entries[$i]}"
+        else
+          printf '%s,\n' "${entries[$i]}"
+        fi
+      done
+    fi
+    echo "  ]"
+    echo "}"
+  } > "${manifest_file}"
+  echo "[manifest] wrote ${manifest_file} (${#entries[@]} features)"
+}
+
 failures=0
 
 for example in "${examples[@]}"; do
@@ -178,35 +213,55 @@ for example in "${examples[@]}"; do
   wait "${app_pid}" >/dev/null 2>&1 || true
 done
 
+# Writes manifest.json (one entry per example) and counts missing PNGs in
+# manifest_failures. Kept as a function so CI tooling can exercise it standalone.
+write_manifest() {
+  local manifest="${OUTPUT_DIR}/manifest.json"
+  manifest_failures=0
+  local entries=()
+  local example png status
+  for example in "${examples[@]}"; do
+    png="${OUTPUT_DIR}/${example}.png"
+    if [[ -s "${png}" ]]; then
+      status="captured"
+    else
+      status="missing"
+      manifest_failures=$((manifest_failures + 1))
+    fi
+    entries+=("$(printf '    {\n      "feature": "%s",\n      "screenshot": "screenshots/widgets/%s.png",\n      "status": "%s"\n    }' \
+      "${example}" "${example}" "${status}")")
+  done
+  {
+    echo '{'
+    echo '  "features": ['
+    local i=0
+    local total=${#entries[@]}
+    local entry
+    for entry in "${entries[@]}"; do
+      printf '%s' "${entry}"
+      if [[ $((i + 1)) -lt "${total}" ]]; then
+        echo ','
+      else
+        echo
+      fi
+      i=$((i + 1))
+    done
+    echo '  ]'
+    echo '}'
+  } > "${manifest}"
+  echo "Wrote screenshot manifest: ${manifest}"
+}
+
+write_manifest
+
 if [[ "${failures}" -gt 0 ]]; then
   echo "Completed with ${failures} failures." >&2
   exit 1
 fi
 
+if [[ "${manifest_failures}" -gt 0 ]]; then
+  echo "Completed: ${manifest_failures} feature(s) missing captured screenshots." >&2
+  exit 1
+fi
+
 echo "All gui_widget screenshots captured successfully."
-
-#!/bin/bash
-
-# This script captures screenshots of GUI widgets on macOS.
-# Screenshots will be saved in the docs/screenshots/macos directory.
-
-# Ensure the output directory exists
-OUTPUT_DIR="../docs/screenshots/macos"
-mkdir -p "$OUTPUT_DIR"
-
-# Example: Run the GUI examples and capture screenshots
-examples=(
-    "gui_widget_button"
-    "gui_widget_checkbox"
-    "gui_widget_combo_box"
-    # Add more examples as needed
-)
-
-for example in "${examples[@]}"; do
-    OUTPUT_FILE="$OUTPUT_DIR/${example}.png"
-    echo "Running $example and saving screenshot to $OUTPUT_FILE"
-    # Command to run the example and capture a screenshot (replace with actual command)
-    ./run_example "$example" "$OUTPUT_FILE"
-done
-
-echo "Screenshots saved to $OUTPUT_DIR"

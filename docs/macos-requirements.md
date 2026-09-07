@@ -1,5 +1,7 @@
 # macOS Backend Requirements
 
+Canonical v1.0 requirements and user stories live in `prd.md` (`GH-005`); this document details the Cocoa backend specifically.
+
 ## Overview
 The macOS backend will provide native GUI rendering for `native-gui-rs` applications running on Apple platforms. It will use the `cocoa` and `objc` crates to interface with AppKit.
 

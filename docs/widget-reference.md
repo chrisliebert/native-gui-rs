@@ -423,6 +423,7 @@ Use this quick index to jump directly to a widget section.
 - Styling showcase: `examples/gui_widget_background_colors.rs`
 - Menu flow: `examples/gui_menu_example.rs`
 - Event polling flow: `examples/gui_event_dispatch.rs`
+- App template (kanban board): `examples/gui_todo_board.rs` (+ `examples/mock_todo_board.rs`)
 - Tutorial: `docs/tutorial.md`
 - Screenshot gallery: `docs/widget-screenshot-gallery.md`
 - Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`

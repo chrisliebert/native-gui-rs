@@ -170,7 +170,7 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 pub struct TextArea;
 impl TextArea {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
-        Node::new(WidgetKind::TextInput).text(text)
+        Node::new(WidgetKind::TextArea).text(text)
     }
 }
 
@@ -178,5 +178,225 @@ pub struct FileChooserDialog;
 impl FileChooserDialog {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::FileChooserDialog).text(text)
+    }
+}
+
+pub struct TextInput;
+impl TextInput {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::TextInput).text(text)
+    }
+}
+
+pub struct Checkbox;
+impl Checkbox {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::Checkbox).text(text)
+    }
+}
+
+pub struct RadioButton;
+impl RadioButton {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::RadioButton).text(text)
+    }
+}
+
+pub struct Slider;
+impl Slider {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::Slider)
+    }
+}
+
+pub struct SpinBox;
+impl SpinBox {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::SpinBox)
+    }
+}
+
+pub struct Separator;
+impl Separator {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::Separator)
+    }
+}
+
+pub struct GroupBox;
+impl GroupBox {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::GroupBox).text(text)
+    }
+}
+
+pub struct Tabs;
+impl Tabs {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::Tabs)
+    }
+}
+
+pub struct Image;
+impl Image {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::Image)
+    }
+}
+
+pub struct DatePicker;
+impl DatePicker {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::DatePicker)
+    }
+}
+
+pub struct LinkLabel;
+impl LinkLabel {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::LinkLabel).text(text)
+    }
+}
+
+pub struct ListView;
+impl ListView {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::ListView)
+    }
+}
+
+pub struct TreeView;
+impl TreeView {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::TreeView)
+    }
+}
+
+pub struct SplitPane;
+impl SplitPane {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::SplitPane)
+    }
+}
+
+pub struct AlertDialog;
+impl AlertDialog {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::AlertDialog).text(text)
+    }
+}
+
+pub struct VulkanCanvas;
+impl VulkanCanvas {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::VulkanCanvas)
+    }
+}
+
+pub struct ComboBox;
+impl ComboBox {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::ComboBox).text(text)
+    }
+}
+
+pub struct ProgressBar;
+impl ProgressBar {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::ProgressBar)
+    }
+}
+
+pub struct DataList;
+impl DataList {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::DataList)
+    }
+}
+
+pub struct DataGrid;
+impl DataGrid {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::DataGrid)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every `WidgetKind` must be constructible through a declarative builder.
+    #[test]
+    fn every_widget_kind_has_a_builder() {
+        let built = vec![
+            Window::new("").kind,
+            Container::vertical().kind,
+            Label::new("").kind,
+            Button::new("").kind,
+            Checkbox::new("").kind,
+            RadioButton::new("").kind,
+            Slider::new().kind,
+            SpinBox::new().kind,
+            Separator::new().kind,
+            GroupBox::new("").kind,
+            Tabs::new().kind,
+            Image::new().kind,
+            DatePicker::new().kind,
+            LinkLabel::new("").kind,
+            ListView::new().kind,
+            TreeView::new().kind,
+            SplitPane::new().kind,
+            FileChooserDialog::new("").kind,
+            AlertDialog::new("").kind,
+            TextInput::new("").kind,
+            TextArea::new("").kind,
+            VulkanCanvas::new().kind,
+            ComboBox::new("").kind,
+            ProgressBar::new().kind,
+            DataList::new().kind,
+            DataGrid::new().kind,
+        ];
+
+        let all = vec![
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::Label,
+            WidgetKind::Button,
+            WidgetKind::RadioButton,
+            WidgetKind::Slider,
+            WidgetKind::SpinBox,
+            WidgetKind::Separator,
+            WidgetKind::GroupBox,
+            WidgetKind::Tabs,
+            WidgetKind::Image,
+            WidgetKind::DatePicker,
+            WidgetKind::LinkLabel,
+            WidgetKind::ListView,
+            WidgetKind::TreeView,
+            WidgetKind::SplitPane,
+            WidgetKind::FileChooserDialog,
+            WidgetKind::AlertDialog,
+            WidgetKind::TextInput,
+            WidgetKind::TextArea,
+            WidgetKind::VulkanCanvas,
+            WidgetKind::Checkbox,
+            WidgetKind::ComboBox,
+            WidgetKind::ProgressBar,
+            WidgetKind::DataList,
+            WidgetKind::DataGrid,
+        ];
+
+        for kind in all {
+            assert!(
+                built.contains(&kind),
+                "missing declarative builder for {kind:?}"
+            );
+        }
+    }
+
+    /// Regression test: `TextArea` must build a `TextArea`, not a `TextInput`.
+    #[test]
+    fn text_area_builder_uses_text_area_kind() {
+        assert_eq!(TextArea::new("").kind, WidgetKind::TextArea);
     }
 }

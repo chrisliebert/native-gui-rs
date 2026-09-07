@@ -80,14 +80,14 @@ The strategy has three pillars: (1) a single **testing matrix document** (`docs/
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-010 | Replace `.github/workflows/ci.yml` with the matrix workflow in the reference below. Use `strategy.fail-fast: false` and `matrix.include` entries for `mock-ubuntu`, `mock-windows`, `mock-macos`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`. Do **not** include any Mock-example runner step. |  |  |
-| TASK-011 | Add a Linux GTK step that installs `pkg-config libgtk-4-dev libx11-dev xvfb imagemagick` via `sudo apt-get`, guarded by `if: runner.os == 'Linux'`. |  |  |
-| TASK-012 | Add the Linux GTK compile + test steps: `cargo check --examples --features gtk-backend` and `cargo nextest run --profile ci --no-default-features --features gtk-backend`, guarded by `if: matrix.backend == 'gtk'`. |  |  |
-| TASK-013 | Create `scripts/run_widget_examples_headless.sh`: wrap each `gui_*` example in `timeout --signal=INT --kill-after=5s 20s cargo run --features gtk-backend --example <name>` under `xvfb-run -a`, treat exit code `124` (timeout) as success and any early non-zero exit as failure, and print a `[pass]`/`[fail]` line per example. Reuse the example list from `scripts/run_widget_examples.sh`. |  |  |
+| TASK-010 | Replace `.github/workflows/ci.yml` with the matrix workflow in the reference below. Use `strategy.fail-fast: false` and `matrix.include` entries for `mock-ubuntu`, `mock-windows`, `mock-macos`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`. Do **not** include any Mock-example runner step. | ✅ | 2026-09-07 |
+| TASK-011 | Add a Linux GTK step that installs `pkg-config libgtk-4-dev libx11-dev xvfb imagemagick` via `sudo apt-get`, guarded by `if: runner.os == 'Linux'`. | ✅ | 2026-09-07 |
+| TASK-012 | Add the Linux GTK compile + test steps: `cargo check --examples --features gtk-backend` and `cargo nextest run --profile ci --no-default-features --features gtk-backend`, guarded by `if: matrix.backend == 'gtk'`. | ✅ | 2026-09-07 |
+| TASK-013 | Create `scripts/run_widget_examples_headless.sh`: wrap each `gui_*` example in `timeout --signal=INT --kill-after=5s 20s cargo run --features gtk-backend --example <name>` under `xvfb-run -a`, treat exit code `124` (timeout) as success and any early non-zero exit as failure, and print a `[pass]`/`[fail]` line per example. Reuse the example list from `scripts/run_widget_examples.sh`. | ✅ | 2026-09-07 |
 | TASK-014 | Extend `scripts/capture_gui_widget_screenshots.sh` to (a) write `docs/screenshots/widgets/manifest.json` with one entry per `gui_widget_*` example recording `feature`, `screenshot`, and `status`, and (b) exit non-zero if any feature lacks a captured PNG. |  |  |
 | TASK-015 | Create `scripts/verify_screenshot_manifest.sh`: parse `docs/screenshots/widgets/manifest.json`, assert every `gui_widget_*.rs` example has exactly one `status == "captured"` entry, assert each PNG path exists, and assert every gallery image reference in `docs/testing-matrix.md` resolves to a manifest entry. Exit non-zero on mismatch. |  |  |
-| TASK-016 | Add the Windows Win32 steps: `cargo check --examples --features windows-backend`, `cargo nextest run --profile ci --no-default-features --features windows-backend`, and `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`, guarded by `if: matrix.backend == 'win32'`. |  |  |
-| TASK-017 | Add the macOS Cocoa step: `cargo check --examples --features cocoa-backend`, guarded by `if: matrix.backend == 'cocoa'`. Keep the job parameterized so MATRIX-007 upgrades to `cargo nextest run --profile ci --no-default-features --features cocoa-backend` when the Cocoa backend is implemented. |  |  |
+| TASK-016 | Add the Windows Win32 steps: `cargo check --examples --features windows-backend`, `cargo nextest run --profile ci --no-default-features --features windows-backend`, and `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`, guarded by `if: matrix.backend == 'win32'`. | ✅ | 2026-09-07 |
+| TASK-017 | Add the macOS Cocoa step: `cargo check --examples --features cocoa-backend`, guarded by `if: matrix.backend == 'cocoa'`. Keep the job parameterized so MATRIX-007 upgrades to `cargo nextest run --profile ci --no-default-features --features cocoa-backend` when the Cocoa backend is implemented. | ✅ | 2026-09-07 |
 
 **Reference: target `.github/workflows/ci.yml`**
 
@@ -224,9 +224,9 @@ jobs:
 
 | Task     | Description           | Completed | Date |
 | -------- | --------------------- | --------- | ---- |
-| TASK-018 | Create `.config/nextest.toml` with a `ci` profile: `fail-fast = false`, `retries = 1`, and `[profile.ci.junit] path = "junit.xml"` (emits `target/nextest/ci/junit.xml`). |  |  |
-| TASK-019 | Wire the `Publish test results` step to `dorny/test-reporter@v1` using `reporter: java-junit` and a per-matrix `name`, so every cell appears as an annotated check run on pull requests. |  |  |
-| TASK-020 | Add the `Upload GUI screenshots` step using `actions/upload-artifact@v4` with paths `docs/screenshots/widgets/*.png` and `docs/screenshots/widgets/manifest.json`, guarded by `if: matrix.backend == 'gtk' && always()`. |  |  |
+| TASK-018 | Create `.config/nextest.toml` with a `ci` profile: `fail-fast = false`, `retries = 1`, and `[profile.ci.junit] path = "junit.xml"` (emits `target/nextest/ci/junit.xml`). | ✅ | 2026-09-07 |
+| TASK-019 | Wire the `Publish test results` step to `dorny/test-reporter@v1` using `reporter: java-junit` and a per-matrix `name`, so every cell appears as an annotated check run on pull requests. | ✅ | 2026-09-07 |
+| TASK-020 | Add the `Upload GUI screenshots` step using `actions/upload-artifact@v4` with paths `docs/screenshots/widgets/*.png` and `docs/screenshots/widgets/manifest.json`, guarded by `if: matrix.backend == 'gtk' && always()`. | ✅ | 2026-09-07 |
 | TASK-021 | Add per-backend status badges to `README.md` (one shield per matrix cell: `mock-ubuntu`, `gtk-ubuntu`, `win32-windows`, `cocoa-macos`) plus a link to `docs/testing-matrix.md` as the single source of truth for the live matrix and screenshot gallery. |  |  |
 | TASK-022 | Update the README "CI coverage" section to list the full matrix (MATRIX-001..007) and note that screenshots per feature are captured automatically in the GTK cell and published to `docs/testing-matrix.md`. |  |  |
 

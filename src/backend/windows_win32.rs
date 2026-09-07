@@ -6,7 +6,7 @@ use std::mem::size_of;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{COLORREF, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
 };
@@ -896,6 +896,17 @@ impl Backend for Win32Backend {
         }
 
         self.widget_selected_indices.insert(widget_id, index);
+        if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
+            const LB_SETCURSEL: u32 = 0x0186;
+            unsafe {
+                SendMessageW(
+                    widget.hwnd,
+                    LB_SETCURSEL,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(0)),
+                );
+            }
+        }
         Ok(())
     }
 
@@ -1357,6 +1368,7 @@ impl Win32Backend {
         const WM_SIZE: u32 = 0x0005;
         const BN_CLICKED: u16 = 0;
         const CBN_SELCHANGE: u16 = 1;
+        const LBN_SELCHANGE: u16 = 1;
         const EN_CHANGE: u16 = 0x0300;
 
         if msg.message == WM_CLOSE {
@@ -1499,6 +1511,14 @@ impl Win32Backend {
                     .unwrap_or_else(|| window_text(source_hwnd));
                 Some(UiEvent::LinkActivated { widget_id, url })
             }
+            WidgetKind::DataList | WidgetKind::ListView
+                if notification_code == LBN_SELCHANGE =>
+            {
+                Some(UiEvent::SelectionChanged {
+                    widget_id,
+                    selected: list_box_selected_text(source_hwnd),
+                })
+            }
             _ => None,
         }
     }
@@ -1563,6 +1583,29 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
         alt,
         shift,
     })
+}
+
+unsafe fn list_box_selected_text(hwnd: HWND) -> Option<String> {
+    const LB_GETCURSEL: u32 = 0x0188;
+    const LB_GETTEXTLEN: u32 = 0x018A;
+    const LB_GETTEXT: u32 = 0x0189;
+
+    let index = SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+    if index < 0 {
+        return None;
+    }
+
+    let length =
+        SendMessageW(hwnd, LB_GETTEXTLEN, Some(WPARAM(index as usize)), Some(LPARAM(0))).0
+            as usize;
+    let mut buffer = vec![0u16; length + 1];
+    SendMessageW(
+        hwnd,
+        LB_GETTEXT,
+        Some(WPARAM(index as usize)),
+        Some(LPARAM(buffer.as_mut_ptr() as isize)),
+    );
+    Some(String::from_utf16_lossy(&buffer[..length]))
 }
 
 unsafe fn window_text(hwnd: HWND) -> String {

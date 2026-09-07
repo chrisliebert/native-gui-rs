@@ -1480,6 +1480,50 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_visible(false);
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let child = widget.widget().clone();
+        if let Some(parent) = child.parent() {
+            if let Ok(parent_box) = parent.downcast::<gtk::Box>() {
+                parent_box.remove(&child);
+            } else if let Ok(window) = parent.downcast::<gtk::Window>() {
+                window.set_child(gtk::Widget::NONE);
+            } else if let Ok(notebook) = parent.downcast::<gtk::Notebook>() {
+                notebook.remove_page(Some(&child));
+            } else if let Ok(paned) = parent.downcast::<gtk::Paned>() {
+                if paned.start_child().as_ref() == Some(&child) {
+                    paned.set_start_child(gtk::Widget::NONE);
+                } else {
+                    paned.set_end_child(gtk::Widget::NONE);
+                }
+            }
+        }
+
+        self.widgets.remove(&widget_id);
+        Ok(())
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.widget().set_sensitive(enabled);
+        Ok(())
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         let context = gtk::glib::MainContext::default();
         while context.pending() {

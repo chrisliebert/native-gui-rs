@@ -238,6 +238,7 @@ cargo run --features windows-backend --bin gui_builder_app
 ### App-style demo
 
 - `gui_calculator`
+- `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless twin: `mock_todo_board`.
 
 ## Contributing
 
@@ -311,6 +312,7 @@ MIT © `native-gui-rs` contributors.
 - `mock_widget_progress_bar`
 - `mock_widget_data_list`
 - `mock_widget_data_grid`
+- `mock_todo_board`
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mock examples with `./scripts/run_mock_widget_examples.sh`.
 
@@ -321,7 +323,8 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`, and all mo
 | `gui_multi_widget` | Generic multi-widget baseline | GTK, Win32 |
 | `gui_spin_control` | Spin checkbox + speed selector pattern | GTK, Win32 |
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
-| `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32 |
+| `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, gene
+| `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |rated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
