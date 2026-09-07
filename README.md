@@ -25,7 +25,7 @@ Your widget graph, events, and layout stay identical; only the leaf controls are
 - **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
 - **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
 - **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
-- **32 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
+- **33 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
 - **MIT licensed** — free to use in personal and commercial products.
 
 ```bash
@@ -242,6 +242,7 @@ cargo run --features windows-backend --bin gui_builder_app
 ### App-style demo
 
 - `gui_calculator`
+- `gui_notepad` — minimal notepad clone (backend-agnostic document core, File/Edit menus, open/save). Headless twin: `mock_notepad`.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
 - `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
 
@@ -291,7 +292,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Headless coverage for every widget lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs` — not in separate mock example binaries.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -302,9 +303,10 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_multi_widget` | Generic multi-widget baseline | GTK, Win32 |
 | `gui_spin_control` | Spin checkbox + speed selector pattern | GTK, Win32 |
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
-| `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, gene
+| `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |
-| `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |rated Rust UI code, and JSON save/load | GTK, Win32 |
+| `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |
+| `gui_notepad` | Minimal notepad app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |

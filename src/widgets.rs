@@ -154,6 +154,10 @@ pub struct WidgetSpec {
     pub selected_index: Option<usize>,
     /// Optional multi-selection indices metadata (list/tree widgets).
     pub selected_indices: Vec<usize>,
+    /// Row drag source metadata: rows of this list/tree can be dragged out.
+    pub row_drag_source: bool,
+    /// Row drop target metadata: rows can be dropped onto this list/tree.
+    pub row_drop_target: bool,
     /// Optional image source metadata.
     pub image_source: Option<String>,
     /// Optional date metadata (`YYYY-MM-DD`).
@@ -203,6 +207,8 @@ impl WidgetSpec {
             tab_items: Vec::new(),
             selected_index: None,
             selected_indices: Vec::new(),
+            row_drag_source: false,
+            row_drop_target: false,
             image_source: None,
             date_value: None,
             link_url: None,
@@ -314,6 +320,18 @@ impl WidgetSpec {
     /// Sets multi-selection indices metadata.
     pub fn with_selected_indices(mut self, indices: impl IntoIterator<Item = usize>) -> Self {
         self.selected_indices = indices.into_iter().collect();
+        self
+    }
+
+    /// Marks this widget's rows as a drag source.
+    pub fn with_row_drag_source(mut self, enabled: bool) -> Self {
+        self.row_drag_source = enabled;
+        self
+    }
+
+    /// Marks this widget's rows as a drop target.
+    pub fn with_row_drop_target(mut self, enabled: bool) -> Self {
+        self.row_drop_target = enabled;
         self
     }
 

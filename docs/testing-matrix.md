@@ -40,6 +40,17 @@ bash scripts/verify_screenshot_manifest.sh              # L4 verify
 
 Windows/macOS cells are CI-only on this machine; run their equivalents on the native OS.
 
+## App-style example coverage
+
+App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` twins run under default features in CI via `scripts/run_mock_widget_examples.sh`; the `gui_*` entries run in L3 via the native run scripts.
+
+| App | Native | Mock walkthrough |
+|---|---|---|
+| TODO board | `gui_todo_board` | `mock_todo_board` |
+| File manager | `gui_file_manager` | `mock_file_manager` |
+| Notepad | `gui_notepad` | `mock_notepad` |
+| Calculator | `gui_calculator` | `mock_calculator` |
+
 ## Per-feature screenshot gallery
 
 One row per `gui_widget_*` example. Screenshots are captured automatically by the GTK cell (`MATRIX-002`, L4) and committed here; rows show `pending` until the first capture run.

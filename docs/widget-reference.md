@@ -27,10 +27,11 @@ Widget-family-specific APIs:
 - Checkable: `Ui::set_checked(...)`
 - Numeric/range: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`
 - Selection: `Ui::set_selected_index(...)`
-- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`, `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
+- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`
+- Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK routes through the OS clipboard, Win32 falls back to the in-memory mirror (B-053)
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
-- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK paint natively; Win32 stores only — B-031)
+- Tooltips: `Ui::set_tooltip(...)` (Mock/GTK paint natively; Win32 stores only — B-051)
 
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
@@ -74,6 +75,8 @@ Use this quick index to jump directly to a widget section.
   - `Ui::on_window_close(window_id, callback)`
   - `Ui::on_window_resize(window_id, callback)`
   - `Ui::attach_menu_to_window(window_id, menu_id)`
+  - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
+  - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
 - Events:
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`

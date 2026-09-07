@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::Ui;
+use native_gui_rs::{Ui, UiEvent};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -119,10 +119,11 @@ fn main() {
     let mut dirty_since: Option<Instant> = None;
 
     while !should_exit.get() {
-        let Some(event) = ui.wait_event().expect("wait for event") else {
+        let event = ui.wait_event().expect("wait for event");
+        if matches!(event, UiEvent::WindowClosed { .. }) {
             should_exit.set(true);
             break;
-        };
+        }
 
         pending.append(&mut board.handle_event(event));
         let actions: Vec<todo_board::Action> = pending.drain(..).collect();

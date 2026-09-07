@@ -871,6 +871,40 @@ impl FileManagerModel {
         self.refresh()
     }
 
+    /// Moves `sources` into `dest` (cut-style move, e.g. drag-and-drop),
+    /// reporting progress as `(done, total)` bytes for cross-device falls.
+    pub fn move_paths_to(
+        &mut self,
+        dest: &Path,
+        sources: &[PathBuf],
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), FsError> {
+        if sources.is_empty() {
+            return Err(FsError::NothingSelected);
+        }
+        for source in sources {
+            // Refuse to move a directory into itself or one of its children.
+            if dest.starts_with(source) {
+                return Err(FsError::InvalidName);
+            }
+            let name = source.file_name().ok_or(FsError::InvalidName)?;
+            let target = dest.join(name);
+            if &target == source {
+                continue;
+            }
+            if self.fs.exists(&target) {
+                return Err(FsError::AlreadyExists);
+            }
+            if self.fs.rename(source, &target).is_err() {
+                // Cross-device move: copy, then remove the source.
+                self.fs.copy(source, &target, on_progress)?;
+                self.fs.remove_permanently(source)?;
+            }
+        }
+        self.last_action = format!("Moved {} item(s)", sources.len());
+        self.refresh()
+    }
+
     /// Recursively searches the current directory for entries whose name
     /// contains `needle` (case-insensitive), reporting `(visited, matches)`.
     /// Traversal is bounded at 100,000 entries to avoid runaway walks.
@@ -904,7 +938,7 @@ fn search_dir(
     for entry in fs.list(dir)? {
         *visited += 1;
         if entry.name.to_lowercase().contains(needle) {
-            results.push(entry);
+            results.push(entry.clone());
         }
         if entry.is_dir {
             search_dir(fs, &entry.path, needle, visited, results)?;
@@ -962,6 +996,32 @@ pub fn human_size(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn move_paths_to_moves_entries_into_target() {
+        let fs = test_fs();
+        let mut model = FileManagerModel::new(Box::new(fs));
+        let home = PathBuf::from("/home/test");
+        model.navigate_to(home.clone()).unwrap();
+
+        let sources = vec![home.join("Documents").join("notes.txt")];
+        let archive = home.join("Documents").join("Archive");
+        model
+            .move_paths_to(&archive, &sources, &mut |_, _| {})
+            .unwrap();
+
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.path == home.join("Documents").join("Archive").join("notes.txt")));
+        assert!(!model.fs.exists(&home.join("Documents").join("notes.txt")));
+
+        // Moving a folder into itself is refused.
+        let err = model
+            .move_paths_to(&archive, &[archive.clone()], &mut |_, _| {})
+            .unwrap_err();
+        assert_eq!(err, FsError::InvalidName);
+    }
 
     fn test_fs() -> MockFs {
         let fs = MockFs::new();

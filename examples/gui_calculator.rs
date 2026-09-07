@@ -189,9 +189,8 @@ fn main() {
 
     let calculator_state = Rc::new(RefCell::new(calculator_core::Calculator::new()));
     let pending_display = Rc::new(RefCell::new(None::<String>));
-    // Interim app-local clipboard: the library clipboard API only supports
-    // data widgets (B-052 tracks OS clipboard support for text widgets).
-    let mut my_clipboard = String::new();
+    let mut copy_requested = false;
+    let mut paste_requested = false;
     let mut scientific_mode = true;
     let mut window_size: (i32, i32) = (318, 322);
 
@@ -212,17 +211,9 @@ fn main() {
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     if item_id == mi_copy {
-                        my_clipboard = state_for_loop.borrow().display();
-                        pending_status = Some("Copied".to_owned());
+                        copy_requested = true;
                     } else if item_id == mi_paste {
-                        if !my_clipboard.is_empty() {
-                            let mut state = state_for_loop.borrow_mut();
-                            state.set_display(my_clipboard.clone());
-                            *pending_display_for_loop.borrow_mut() = Some(state.display());
-                            pending_status = Some("Pasted".to_owned());
-                        } else {
-                            pending_status = Some("Clipboard is empty".to_owned());
-                        }
+                        paste_requested = true;
                     } else if item_id == mi_about {
                         pending_status =
                             Some("Calculator — native-gui-rs demo (v0.1.1)".to_owned());
@@ -262,6 +253,33 @@ fn main() {
             } else {
                 "Standard mode".to_owned()
             });
+        }
+
+        if copy_requested {
+            pending_status = Some(if ui.copy_to_clipboard(display_id).is_ok() {
+                "Copied".to_owned()
+            } else {
+                "Copy failed".to_owned()
+            });
+        }
+
+        if paste_requested {
+            if ui.paste_from_clipboard(display_id).is_ok() {
+                let pasted = ui
+                    .widget(display_id)
+                    .and_then(|spec| spec.text.clone())
+                    .unwrap_or_default();
+                if pasted.is_empty() {
+                    pending_status = Some("Clipboard is empty".to_owned());
+                } else {
+                    let mut state = calculator_state.borrow_mut();
+                    state.set_display(pasted);
+                    *pending_display.borrow_mut() = Some(state.display());
+                    pending_status = Some("Pasted".to_owned());
+                }
+            } else {
+                pending_status = Some("Paste failed".to_owned());
+            }
         }
 
         if let Some(status) = pending_status {

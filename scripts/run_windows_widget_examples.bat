@@ -32,6 +32,7 @@ for %%E in (
   gui_widget_data_grid
   gui_widget_background_colors
   gui_calculator
+  gui_notepad
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

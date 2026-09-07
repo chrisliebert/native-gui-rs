@@ -82,15 +82,19 @@ fn format_epoch(secs: u64) -> String {
 }
 
 /// `Name | Size | Modified` rows for the file grid, from the filtered listing.
+/// Rendered as single fixed-width strings because the grid is a `ListView`
+/// (row widgets support selection events and drag-and-drop; `DataGrid` row
+/// support is tracked as backlog item B-031).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<Vec<String>> {
+fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
     model
         .visible_entries()
         .iter()
         .map(|(_, entry)| {
+            let kind = if entry.is_dir { "dir" } else { "file" };
             let size = if entry.is_dir {
                 "—".to_owned()
             } else {
@@ -100,7 +104,7 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<Vec<String>> {
                 .modified
                 .map(format_epoch)
                 .unwrap_or_else(|| "—".to_owned());
-            vec![entry.name.clone(), size, modified]
+            format!("{kind:<4} {size:>10}  {modified}  {}", entry.name)
         })
         .collect()
 }
@@ -284,7 +288,7 @@ fn main() {
         .create(WidgetKind::TreeView, None)
         .expect("create tree");
     let grid = ui
-        .create(WidgetKind::DataGrid, None)
+        .create(WidgetKind::ListView, None)
         .expect("create grid");
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
@@ -382,8 +386,9 @@ fn main() {
     ui.show(window).expect("show window");
 
     // --- Core model + initial state ------------------------------------
-    let mut model = FileManagerModel::new(Box::new(RealFs::new()));
-    let home_dir = model.current_dir().to_path_buf();
+    let mut tabs = vec![FileManagerModel::new(Box::new(RealFs::new()))];
+    let mut active_tab = 0usize;
+    let home_dir = tabs[0].current_dir().to_path_buf();
     ui.set_data_list_items(places, &[home_dir.display().to_string()])
         .expect("seed places");
 
@@ -397,10 +402,13 @@ fn main() {
     let _ = ui.set_tree_items(tree, &tree_items);
 
     let mut crumbs: Vec<(WidgetId, PathBuf)> = Vec::new();
-    rebuild_breadcrumbs(&mut ui, toolbar, &mut crumbs, model.current_dir(), &home_dir);
+    rebuild_breadcrumbs(&mut ui, toolbar, &mut crumbs, tabs[0].current_dir(), &home_dir);
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    let _ = ui.set_data_grid_rows(grid, &grid_rows(&model));
-    let _ = ui.set_text(status, &model.status_text());
+    let _ = ui.set_data_grid_rows(grid, &grid_rows(&tabs[0]));
+    let _ = ui.set_text(status, &tabs[0].status_text());
+
+    let mut tab_buttons: Vec<WidgetId> = Vec::new();
+    let mut plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
 
     // --- Event loop ----------------------------------------------------
     enum Action {
@@ -452,7 +460,7 @@ fn main() {
         ConfirmOverwrite,
         Search,
     }
-    let mut pending = Pending::None;
+    let mut pending_dialog = Pending::None;
     let mut dialog_input = String::new();
 
     while !should_exit.get() {
@@ -567,8 +575,54 @@ fn main() {
         let mut entries_dirty = false;
         let mut dir_dirty = false;
 
+        let mut rest: Vec<Action> = Vec::new();
         for action in actions {
             match action {
+                Action::TabSelect(index) => {
+                    if index < tabs.len() && index != active_tab {
+                        active_tab = index;
+                        dir_dirty = true;
+                        entries_dirty = true;
+                    }
+                }
+                Action::NewTab => {
+                    tabs.push(FileManagerModel::new(Box::new(RealFs::new())));
+                    active_tab = tabs.len() - 1;
+                    dir_dirty = true;
+                    entries_dirty = true;
+                }
+                Action::DuplicateTab => {
+                    let current = tabs[active_tab].current_dir().to_path_buf();
+                    let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
+                    let _ = fresh.navigate_to(current);
+                    tabs.push(fresh);
+                    active_tab = tabs.len() - 1;
+                    dir_dirty = true;
+                    entries_dirty = true;
+                }
+                Action::CloseTab => {
+                    if tabs.len() > 1 {
+                        tabs.remove(active_tab);
+                        active_tab = active_tab.min(tabs.len() - 1);
+                        dir_dirty = true;
+                        entries_dirty = true;
+                    }
+                }
+                other => rest.push(other),
+            }
+        }
+        if dir_dirty || entries_dirty {
+            plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
+        }
+
+        let model = &mut tabs[active_tab];
+        for action in rest {
+            match action {
+                // Tab actions are consumed by the first pass above.
+                Action::TabSelect(_)
+                | Action::NewTab
+                | Action::DuplicateTab
+                | Action::CloseTab => {}
                 Action::Navigate(path) => {
                     dir_dirty |= model.navigate_to(path).is_ok();
                 }
@@ -633,14 +687,14 @@ fn main() {
                     }
                 }
                 Action::NewFolderRequest => {
-                    pending = Pending::NewFolder;
+                    pending_dialog = Pending::NewFolder;
                     let _ = show_dialog(&mut ui, &dialog, "New folder", "Folder name:", "");
                 }
                 Action::RenameRequest => {
                     let selected = model.selected_entries();
                     if selected.len() == 1 {
                         let name = selected[0].name.clone();
-                        pending = Pending::Rename(selected[0].path.clone());
+                        pending_dialog = Pending::Rename(selected[0].path.clone());
                         let _ = show_dialog(&mut ui, &dialog, "Rename", "New name:", &name);
                     } else {
                         model.last_action = "Select exactly one item to rename".to_owned();
@@ -656,7 +710,7 @@ fn main() {
                         model.last_action = "Nothing selected to delete".to_owned();
                     } else {
                         let message = format!("Move {} item(s) to the trash?", paths.len());
-                        pending = Pending::ConfirmDelete(paths);
+                        pending_dialog = Pending::ConfirmDelete(paths);
                         let _ = show_dialog(&mut ui, &dialog, "Delete", &message, "");
                     }
                 }
@@ -679,7 +733,7 @@ fn main() {
                     }) {
                         Ok(()) => entries_dirty = true,
                         Err(file_manager_core::FsError::AlreadyExists) => {
-                            pending = Pending::ConfirmOverwrite;
+                            pending_dialog = Pending::ConfirmOverwrite;
                             let _ = show_dialog(
                                 &mut ui,
                                 &dialog,
@@ -691,7 +745,7 @@ fn main() {
                         Err(err) => model.last_action = format!("Paste failed: {err}"),
                     }
                 }
-                Action::DialogOk => match std::mem::replace(&mut pending, Pending::None) {
+                Action::DialogOk => match std::mem::replace(&mut pending_dialog, Pending::None) {
                     Pending::NewFolder => {
                         model.last_action = match model.new_folder(&dialog_input) {
                             Ok(()) => format!("Created {dialog_input}"),
@@ -714,7 +768,7 @@ fn main() {
                             let _ = hide_dialog(&mut ui, &dialog);
                         }
                         Err(file_manager_core::FsError::TrashFailed(_)) => {
-                            pending = Pending::ConfirmPermanentDelete(paths);
+                            pending_dialog = Pending::ConfirmPermanentDelete(paths);
                             let _ = show_dialog(
                                 &mut ui,
                                 &dialog,
@@ -786,14 +840,14 @@ fn main() {
                     }
                 },
                 Action::DialogCancel => {
-                    pending = Pending::None;
+                    pending_dialog = Pending::None;
                     let _ = hide_dialog(&mut ui, &dialog);
                 }
                 Action::SetDialogInput(text) => {
                     dialog_input = text;
                 }
                 Action::FindRequest => {
-                    pending = Pending::Search;
+                    pending_dialog = Pending::Search;
                     let _ = show_dialog(&mut ui, &dialog, "Find", "Search for:", "");
                 }
                 Action::PropertiesRequest => {

@@ -25,6 +25,16 @@ pub enum UiEvent {
     LinkActivated { widget_id: WidgetId, url: String },
     ProgressChanged { widget_id: WidgetId, value: f64 },
     MenuItemSelected { menu_id: MenuId, item_id: MenuItemId },
+    /// A row drag began on a drag-enabled widget carrying the dragged row
+    /// indices (usually the current selection).
+    DragStarted { widget_id: WidgetId, indices: Vec<usize> },
+    /// Rows were dropped onto `target_index` of the receiving widget; the
+    /// app performs the move through its core model and refreshes.
+    Dropped {
+        widget_id: WidgetId,
+        target_index: usize,
+        source_indices: Vec<usize>,
+    },
     WindowResized { widget_id: WidgetId, width: i32, height: i32 },
     WindowClosed { widget_id: WidgetId },
 }

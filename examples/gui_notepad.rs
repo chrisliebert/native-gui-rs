@@ -18,7 +18,7 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::declarative::{Button, Container, DeclarativeUi, FileChooserDialog, TextArea, Window};
+use native_gui_rs::declarative::{Button, Container, DeclarativeUi, FileChooserDialog, Label, TextArea, Window};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -50,7 +50,9 @@ fn main() {
     let mut window_id = WidgetId(0);
     let mut open_btn = WidgetId(0);
     let mut save_btn = WidgetId(0);
+    let mut save_as_btn = WidgetId(0);
     let mut text_area = WidgetId(0);
+    let mut status_label = WidgetId(0);
 
     let mut app = Window::new("Notepad Clone")
         .bind_id(&mut window_id)
@@ -74,11 +76,21 @@ fn main() {
                                 .bind_id(&mut save_btn)
                                 .size(100.0, 32.0)
                         )
+                        .child(
+                            FileChooserDialog::new("Save As...")
+                                .bind_id(&mut save_as_btn)
+                                .size(120.0, 32.0)
+                        )
                 )
                 .child(
                     TextArea::new("")
                         .bind_id(&mut text_area)
                         .flex_grow(1.0)
+                )
+                .child(
+                    Label::new("")
+                        .bind_id(&mut status_label)
+                        .padding(6.0)
                 )
         );
 
@@ -91,6 +103,7 @@ fn main() {
     let mi_new = ui.add_menu_item(file_menu, "New").expect("add New");
     let mi_open = ui.add_menu_item(file_menu, "Open").expect("add Open");
     let mi_save = ui.add_menu_item(file_menu, "Save").expect("add Save");
+    let mi_save_as = ui.add_menu_item(file_menu, "Save As...").expect("add Save As");
     let mi_exit = ui.add_menu_item(file_menu, "Exit").expect("add Exit");
 
     let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit submenu");
@@ -117,9 +130,11 @@ fn main() {
 
     while !should_exit.get() {
         let mut load_file = None;
+        let mut save_as_path = None;
         let mut save_file = false;
         let mut new_document = false;
         let mut open_chooser = false;
+        let mut save_as_chooser = false;
         let mut copy_request = false;
         let mut paste_request = false;
 
@@ -139,6 +154,8 @@ fn main() {
                         if let Some(path) = selected {
                             load_file = Some(path);
                         }
+                    } else if widget_id == save_as_btn {
+                        save_as_path = selected;
                     }
                 }
                 UiEvent::Clicked { widget_id } => {
@@ -154,6 +171,8 @@ fn main() {
                         open_chooser = true;
                     } else if item_id == mi_save {
                         save_file = true;
+                    } else if item_id == mi_save_as {
+                        save_as_chooser = true;
                     } else if item_id == mi_exit {
                         should_exit.set(true);
                     } else if item_id == mi_copy {
@@ -167,48 +186,92 @@ fn main() {
         })
         .expect("dispatch should succeed");
 
+        // Dirty guard: New and Open refuse to lose unsaved changes. A
+        // response-capable confirmation dialog is the open library gap B-032;
+        // until then the status line explains the refusal.
+        let dirty = doc.borrow().is_dirty();
+
         if new_document {
-            doc.borrow_mut().new_document();
-            let _ = ui.set_text(text_area, "");
+            if dirty {
+                let _ = ui.set_text(status_label, "Unsaved changes — save or Save As before New");
+            } else {
+                doc.borrow_mut().new_document();
+                let _ = ui.set_text(text_area, "");
+                let _ = ui.set_text(status_label, "New document");
+            }
         }
 
         if open_chooser {
-            let _ = ui.activate(open_btn);
+            if dirty {
+                let _ = ui.set_text(status_label, "Unsaved changes — save or Save As before Open");
+            } else {
+                let _ = ui.activate(open_btn);
+            }
+        }
+
+        if save_as_chooser {
+            let _ = ui.activate(save_as_btn);
         }
 
         if copy_request {
             let _ = ui.copy_to_clipboard(text_area);
+            let _ = ui.set_text(status_label, "Copied");
         }
 
         if paste_request {
             let _ = ui.paste_from_clipboard(text_area);
             if let Some(text) = ui.widget(text_area).and_then(|spec| spec.text.clone()) {
                 doc.borrow_mut().set_text(text);
+                let _ = ui.set_text(status_label, "Pasted");
             }
         }
 
         if let Some(path) = load_file {
             let result = doc.borrow_mut().open(std::path::Path::new(&path));
-            let content = match result {
+            match result {
                 Ok(()) => {
-                    println!("Loaded file: {}", path);
-                    doc.borrow().text().to_owned()
+                    let content = doc.borrow().text().to_owned();
+                    let _ = ui.set_text(text_area, &content);
+                    let _ = ui.set_text(status_label, &format!("Loaded {}", path));
                 }
                 Err(err) => {
-                    eprintln!("Failed to read file: {err}");
-                    continue; // keep the current document untouched
+                    let _ = ui.set_text(status_label, &format!("Failed to open file: {err}"));
                 }
-            };
-            let _ = ui.set_text(text_area, &content);
+            }
+        }
+
+        if let Some(path) = save_as_path {
+            match doc.borrow_mut().save_as(std::path::Path::new(&path)) {
+                Ok(saved) => {
+                    let _ = ui.set_text(status_label, &format!("Saved to {}", saved.display()));
+                }
+                Err(err) => {
+                    let _ = ui.set_text(status_label, &format!("Failed to save file: {err}"));
+                }
+            }
         }
 
         if save_file {
             match doc.borrow_mut().save() {
-                Ok(Some(path)) => println!("Saved to {}", path.display()),
-                Ok(None) => println!("No file currently open to save to."),
-                Err(err) => eprintln!("Failed to save file: {err}"),
+                Ok(Some(path)) => {
+                    let _ = ui.set_text(status_label, &format!("Saved to {}", path.display()));
+                }
+                Ok(None) => {
+                    let _ = ui.set_text(status_label, "No file to save to — use Save As");
+                }
+                Err(err) => {
+                    let _ = ui.set_text(status_label, &format!("Failed to save file: {err}"));
+                }
             }
         }
+
+        // Reflect the dirty state in the window title.
+        let title = if doc.borrow().is_dirty() {
+            "Notepad Clone *".to_owned()
+        } else {
+            "Notepad Clone".to_owned()
+        };
+        let _ = ui.set_text(window_id, &title);
 
         if !should_exit.get() {
             std::thread::sleep(Duration::from_millis(16));

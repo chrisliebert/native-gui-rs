@@ -23,6 +23,8 @@ pub struct MockBackend {
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
+    pub clipboard: Option<String>,
+    pub context_menus: HashMap<WidgetId, MenuId>,
 }
 
 impl MockBackend {
@@ -74,6 +76,17 @@ impl Backend for MockBackend {
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
+        Ok(())
+    }
+
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if !self.menus.contains_key(&menu_id) {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        }
+        self.context_menus.insert(widget_id, menu_id);
         Ok(())
     }
 
@@ -150,6 +163,22 @@ impl Backend for MockBackend {
         }
 
         spec.selected_indices = indices.to_vec();
+        Ok(())
+    }
+
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(
+            spec.kind,
+            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::DataGrid | WidgetKind::TreeView
+        ) {
+            return Err(GuiError::UnsupportedWidget("set_row_drag"));
+        }
+
+        spec.row_drag_source = source;
+        spec.row_drop_target = target;
         Ok(())
     }
 
@@ -373,6 +402,15 @@ impl Backend for MockBackend {
         Ok(std::env::temp_dir())
     }
 
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        self.clipboard = Some(text.to_owned());
+        Ok(())
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        Ok(self.clipboard.clone())
+    }
+
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -381,12 +419,16 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn wait_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        // Headless backend: nothing to block on; drain the queue.
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         Ok(self.events.pop_front())
     }
 
-    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        Ok(self.events.pop_front())
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        loop {
+            if let Some(event) = self.events.pop_front() {
+                return Ok(event);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
     }
 }

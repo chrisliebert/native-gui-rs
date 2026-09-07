@@ -30,9 +30,15 @@ Replacement polish: context menus (GH-030), drag-and-drop (GH-031), dual-pane mo
 
 FS-201 → FS-202 (library, independent) → FS-203 → FS-208 → FS-204 → FS-205 → FS-206 → FS-301 → FS-302 → FS-303 → FS-304.
 
+## Status (2026-09-08)
+
+Sprint 2 COMPLETE: FS-201 (B-039 done), FS-202 (B-040 done), FS-203 (B-041 done), FS-204 (B-042 done), FS-205 (B-043 done), FS-206 (B-044 done), FS-208 (B-045 done).
+
+Sprint 3 remaining: FS-301 (B-046), FS-302 (B-047), FS-303 (B-048), FS-304 (B-049). These are library additions with Win32 popup/drag-event plumbing (`WM_CONTEXTMENU`/`TrackPopupMenu`, in-app drag messages) that should be compile-verified on Windows CI before they land; the GTK popover path (`PopoverMenu::from_model` + secondary-button gesture) likewise needs a compile pass. See the FS-006 designs in `docs/widget-expansion-roadmap.md` sections 3 and 4 for the full API sketches.
+
 ## File ownership
 
-- Library files (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/backend/*`) — one claim at a time via the backlog.
+- Library files (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/backend/*`) — one claim at a time via the backlog. For FS-301/FS-302, Mock-first then GTK then Win32, and mark Win32 compile-verified on CI in the result note.
 - `examples/gui_file_manager.rs` — the agent implementing FS-203/204/205/206/208/303/304 (one claim at a time).
 - `examples/common/file_manager_core.rs` / `file_manager_ops.rs` — additive edits only; update the frozen contract section in `plan/file-manager-sprint-1.md` for every signature change.
 - `examples/mock_file_manager.rs` — owned by FS-005 (done); new scenarios go into core unit tests.
