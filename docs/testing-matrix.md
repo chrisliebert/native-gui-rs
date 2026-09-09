@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what CI runs and what each feature looks like on the reference backend (GTK4 on Linux). The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`.
+Canonical platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what CI runs and what each feature looks like on the reference backend (GTK4 on Linux). The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. See the [documentation map](README.md) for the boundaries between this matrix, the test plan, and the widget reference.
 
 ## Test levels
 
@@ -84,7 +84,7 @@ One row per `gui_widget_*` example. Screenshots are captured automatically by th
 | gui_widget_image | ![gui_widget_image](screenshots/widgets/gui_widget_image.png) | captured |
 | gui_widget_label | ![gui_widget_label](screenshots/widgets/gui_widget_label.png) | captured |
 | gui_widget_link_label | ![gui_widget_link_label](screenshots/widgets/gui_widget_link_label.png) | captured |
-| gui_widget_list_view | ![gui_widget_list_view](screenshots/widgets/gui_widget_list_view.png) | pending |
+| gui_widget_list_view | Pending native capture | pending |
 | gui_widget_progress_bar | ![gui_widget_progress_bar](screenshots/widgets/gui_widget_progress_bar.png) | captured |
 | gui_widget_radio_button | ![gui_widget_radio_button](screenshots/widgets/gui_widget_radio_button.png) | captured |
 | gui_widget_separator | ![gui_widget_separator](screenshots/widgets/gui_widget_separator.png) | captured |
@@ -95,7 +95,7 @@ One row per `gui_widget_*` example. Screenshots are captured automatically by th
 | gui_widget_text_area | ![gui_widget_text_area](screenshots/widgets/gui_widget_text_area.png) | captured |
 | gui_widget_text_input | ![gui_widget_text_input](screenshots/widgets/gui_widget_text_input.png) | captured |
 | gui_widget_tree_view | ![gui_widget_tree_view](screenshots/widgets/gui_widget_tree_view.png) | captured |
-| gui_widget_vulkan_canvas | ![gui_widget_vulkan_canvas](screenshots/widgets/gui_widget_vulkan_canvas.png) | pending |
+| gui_widget_vulkan_canvas | Pending native capture | pending |
 | gui_widget_window | ![gui_widget_window](screenshots/widgets/gui_widget_window.png) | captured |
 
 ## Screenshot manifest
@@ -125,7 +125,7 @@ Rules:
 
 1. Add the example `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
 2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, and ImageMagick. It writes the PNG and updates `manifest.json`.
-3. Add a gallery row above with the same `![<name>](screenshots/widgets/<name>.png)` embed and set `Status` to `captured`.
+3. Add a gallery row above with the feature's `screenshots/widgets/` PNG path and set `Status` to `captured`.
 4. Re-run `bash scripts/verify_screenshot_manifest.sh` until it passes.
 
 ## How to add a new platform/backend

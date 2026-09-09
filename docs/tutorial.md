@@ -11,6 +11,9 @@ This tutorial walks through building a small cross-platform UI with:
 
 The same app structure works with GTK (Linux) and Win32 (Windows).
 
+For the full documentation map and source-of-truth rules, see
+[docs/README.md](README.md).
+
 ## Prerequisites
 
 - Rust toolchain (`cargo`, `rustc`)
@@ -157,6 +160,26 @@ println!("dispatched {handled} queued events");
 ```
 
 On GTK and Win32, use the platform backend event loop helper from `examples/common/platform_backend.rs` in native examples.
+
+## Step 8: Pick a complete workflow
+
+Once the small tutorial app works, use the executable examples as your next
+layer of documentation:
+
+```bash
+# A sortable/filterable DataGrid with indexed selection and activation.
+cargo run --features gtk-backend --example gui_widget_data_grid
+cargo run --example mock_widget_data_grid
+
+# The editor built on native-gui-rs itself.
+cargo run --features gtk-backend --example gui_wysiwyg_editor
+cargo run --example mock_wysiwyg_editor
+```
+
+The [example gallery](example-gallery.md) maps each workflow to its native and
+Mock entry point. The [widget reference](widget-reference.md) documents the
+shared setters and events; the [testing matrix](testing-matrix.md) shows which
+commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 ## Complete runnable references
 
