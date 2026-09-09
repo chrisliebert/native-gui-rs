@@ -52,6 +52,16 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Calculator | `gui_calculator` | `mock_calculator` |
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 
+The WYSIWYG pair specifically covers the editor loop: select a palette row,
+place the armed widget on the Canvas, select an existing node by hit-test,
+render its selection frame and handles, undo/redo the document command, and
+round-trip the result through `.ngrs-design.json`. The focused checks are:
+
+```bash
+cargo check --example gui_wysiwyg_editor --features gtk-backend
+cargo run --example mock_wysiwyg_editor
+```
+
 ## Per-feature screenshot gallery
 
 One row per `gui_widget_*` example. Screenshots are captured automatically by the GTK cell (`MATRIX-002`, L4) and committed here; rows show `pending` until the first capture run.
