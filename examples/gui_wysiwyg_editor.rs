@@ -4,8 +4,8 @@
 //! on Windows. First-cut editor shell on the existing library APIs:
 //! menu bar (File/Edit/View), undo/redo toolbar, grouped widget palette,
 //! widget tree, status bar, and a live preview window built from the same
-//! `DesignDocument`. The canvas surface and pointer editing land with the
-//! B-057/B-058 library work; the center pane shows a placeholder until then.
+//! `DesignDocument`. The center pane is a retained Canvas scene projected from
+//! the document and accepts palette placement and node selection clicks.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -27,7 +27,10 @@ use std::rc::Rc;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetKind, WidgetId};
+use native_gui_rs::{
+    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, Ui, UiEvent, WidgetId,
+    WidgetKind,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -98,12 +101,8 @@ fn main() {
         .expect("create center");
     ui.set_container_direction(center, ContainerDirection::Vertical)
         .expect("center direction");
-    let canvas_note = ui
-        .create(
-            WidgetKind::Label,
-            Some("Canvas surface lands with the B-057 library work.\nUse the palette on the left; View > Run Preview shows the design."),
-        )
-        .expect("canvas note");
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("create canvas");
+    ui.set_size(canvas, 720, 480).expect("canvas size");
 
     let inspector = ui
         .create(WidgetKind::Label, Some("Select a node in the widget tree"))
@@ -121,7 +120,7 @@ fn main() {
     ui.attach(left_col, palette).expect("attach palette");
     ui.attach(left_col, tree_list).expect("attach widget tree");
     ui.attach(split, center).expect("attach center");
-    ui.attach(center, canvas_note).expect("attach canvas note");
+    ui.attach(center, canvas).expect("attach canvas");
     ui.attach(center, inspector).expect("attach inspector");
     ui.attach(column, status).expect("attach status");
 

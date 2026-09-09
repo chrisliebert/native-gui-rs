@@ -39,7 +39,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
     TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuW,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
-    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE, WS_VSCROLL,
+    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
     GetClientRect, IDNO, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
     MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW,
 };
@@ -128,6 +128,11 @@ const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
 const WM_BRIDGED_DROP: u32 = 0x8003;
 const WM_BRIDGED_GRID_SELECT: u32 = 0x8004;
 const WM_BRIDGED_GRID_ACTIVATE: u32 = 0x8005;
+const WM_BRIDGED_POINTER_DOWN: u32 = 0x8006;
+const WM_BRIDGED_POINTER_MOVE: u32 = 0x8007;
+const WM_BRIDGED_POINTER_UP: u32 = 0x8008;
+const WM_BRIDGED_KEY_DOWN: u32 = 0x8009;
+const WM_BRIDGED_KEY_UP: u32 = 0x800A;
 const VK_RETURN: usize = 0x0D;
 
 #[derive(Clone, Copy)]
@@ -355,6 +360,15 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     const WM_COMMAND: u32 = 0x0111;
+    const WM_LBUTTONDOWN: u32 = 0x0201;
+    const WM_LBUTTONUP: u32 = 0x0202;
+    const WM_MOUSEMOVE: u32 = 0x0200;
+    const WM_RBUTTONDOWN: u32 = 0x0204;
+    const WM_RBUTTONUP: u32 = 0x0205;
+    const WM_MBUTTONDOWN: u32 = 0x0207;
+    const WM_MBUTTONUP: u32 = 0x0208;
+    const WM_KEYDOWN: u32 = 0x0100;
+    const WM_KEYUP: u32 = 0x0101;
     const WM_CONTEXTMENU: u32 = 0x007B;
     const WM_DESTROY: u32 = 0x0002;
     const WM_CTLCOLORBTN: u32 = 0x0135;
@@ -372,6 +386,53 @@ unsafe extern "system" fn window_proc(
         }
 
         let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
+        return LRESULT(0);
+    }
+
+    if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
+        let _ = SetCapture(hwnd);
+        let button = match msg {
+            WM_RBUTTONDOWN => 2,
+            WM_MBUTTONDOWN => 3,
+            _ => 1,
+        };
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_POINTER_DOWN,
+            Some(WPARAM(button)),
+            Some(lparam),
+        );
+        return LRESULT(0);
+    }
+
+    if msg == WM_MOUSEMOVE {
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, Some(wparam), Some(lparam));
+        return LRESULT(0);
+    }
+
+    if matches!(msg, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP) {
+        let button = match msg {
+            WM_RBUTTONUP => 2,
+            WM_MBUTTONUP => 3,
+            _ => 1,
+        };
+        let _ = ReleaseCapture();
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_POINTER_UP,
+            Some(WPARAM(button)),
+            Some(lparam),
+        );
+        return LRESULT(0);
+    }
+
+    if msg == WM_KEYDOWN || msg == WM_KEYUP {
+        let bridge = if msg == WM_KEYDOWN {
+            WM_BRIDGED_KEY_DOWN
+        } else {
+            WM_BRIDGED_KEY_UP
+        };
+        let _ = PostMessageW(Some(hwnd), bridge, Some(wparam), Some(lparam));
         return LRESULT(0);
     }
 
@@ -724,12 +785,9 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
-                // First cut: a plain child surface; `set_canvas_scene` stores
-                // the scene. Custom-drawn `WM_PAINT` rendering (double-buffered
-                // GDI) follows in the B-057 rendering pass.
                 WidgetKind::Canvas => (
-                    w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE,
+                    PCWSTR(self.class_name.as_ptr()),
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1950,6 +2008,50 @@ impl Win32Backend {
                 }
                 return Some(UiEvent::Activated { widget_id, index });
             }
+        }
+
+        if matches!(
+            msg.message,
+            WM_BRIDGED_POINTER_DOWN
+                | WM_BRIDGED_POINTER_MOVE
+                | WM_BRIDGED_POINTER_UP
+                | WM_BRIDGED_KEY_DOWN
+                | WM_BRIDGED_KEY_UP
+        ) {
+            let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) else {
+                return None;
+            };
+            if native.kind != WidgetKind::Canvas {
+                return None;
+            }
+            if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
+                let event_key = format!("U+{:04X}", msg.wParam.0 & 0xFFFF);
+                let ctrl = GetAsyncKeyState(0x11) < 0;
+                let shift = GetAsyncKeyState(0x10) < 0;
+                let alt = GetAsyncKeyState(0x12) < 0;
+                return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
+                    UiEvent::KeyDown { widget_id, key: event_key, ctrl, shift, alt }
+                } else {
+                    UiEvent::KeyUp { widget_id, key: event_key, ctrl, shift, alt }
+                });
+            }
+            let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
+            let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as f32;
+            return Some(match msg.message {
+                WM_BRIDGED_POINTER_DOWN => UiEvent::PointerDown {
+                    widget_id,
+                    x,
+                    y,
+                    button: msg.wParam.0 as u8,
+                },
+                WM_BRIDGED_POINTER_UP => UiEvent::PointerUp {
+                    widget_id,
+                    x,
+                    y,
+                    button: msg.wParam.0 as u8,
+                },
+                _ => UiEvent::PointerMove { widget_id, x, y },
+            });
         }
 
         if msg.message == WM_BRIDGED_DROP {

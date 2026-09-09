@@ -1238,16 +1238,72 @@ impl Backend for GtkBackend {
                 NativeWidget::DataGrid(grid)
             }
             WidgetKind::Canvas => {
-                // Custom-painted wireframe surface; the scene comes from
-                // `set_canvas_scene` (grid dots + primitives via cairo).
                 let area = gtk::DrawingArea::new();
                 area.set_content_width(320);
                 area.set_content_height(200);
+                area.set_focusable(true);
                 let scene_cell = Rc::new(RefCell::new(spec.canvas_scene.clone()));
                 let draw_cell = Rc::clone(&scene_cell);
                 area.set_draw_func(move |_area, ctx, _width, _height| {
                     draw_canvas_scene(ctx, &draw_cell.borrow());
                 });
+                let widget_id = spec.id;
+                let pointer_events = Rc::clone(&events);
+                let pointer = gtk::GestureClick::new();
+                pointer.connect_pressed(move |gesture, _n_press, x, y| {
+                    gesture.widget().map(|widget| widget.grab_focus());
+                    pointer_events.borrow_mut().push_back(UiEvent::PointerDown {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                        button: gesture.current_button() as u8,
+                    });
+                });
+                let release_events = Rc::clone(&events);
+                pointer.connect_released(move |gesture, _n_press, x, y| {
+                    release_events.borrow_mut().push_back(UiEvent::PointerUp {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                        button: gesture.current_button() as u8,
+                    });
+                });
+                area.add_controller(pointer);
+
+                let motion_events = Rc::clone(&events);
+                let motion = gtk::EventControllerMotion::new();
+                motion.connect_motion(move |_controller, x, y| {
+                    motion_events.borrow_mut().push_back(UiEvent::PointerMove {
+                        widget_id,
+                        x: x as f32,
+                        y: y as f32,
+                    });
+                });
+                area.add_controller(motion);
+
+                let key_events = Rc::clone(&events);
+                let keys = gtk::EventControllerKey::new();
+                keys.connect_key_pressed(move |_controller, key, _keycode, state| {
+                    key_events.borrow_mut().push_back(UiEvent::KeyDown {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                    gtk::glib::Propagation::Proceed
+                });
+                let key_up_events = Rc::clone(&events);
+                keys.connect_key_released(move |_controller, key, _keycode, state| {
+                    key_up_events.borrow_mut().push_back(UiEvent::KeyUp {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                });
+                area.add_controller(keys);
                 self.canvas_scenes.insert(spec.id, scene_cell);
                 NativeWidget::Canvas(area)
             }

@@ -198,6 +198,45 @@ fn functional_app_data_dir_is_temp_dir_on_mock() {
 }
 
 #[test]
+fn functional_canvas_input_events_preserve_order() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Canvas")).unwrap();
+    let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+    ui.attach(window, canvas).unwrap();
+
+    ui.backend_mut().push_event(UiEvent::PointerDown {
+        widget_id: canvas,
+        x: 4.0,
+        y: 8.0,
+        button: 1,
+    });
+    ui.backend_mut().push_event(UiEvent::PointerMove {
+        widget_id: canvas,
+        x: 12.0,
+        y: 16.0,
+    });
+    ui.backend_mut().push_event(UiEvent::KeyDown {
+        widget_id: canvas,
+        key: "Enter".to_owned(),
+        ctrl: false,
+        shift: true,
+        alt: false,
+    });
+    ui.backend_mut().push_event(UiEvent::PointerUp {
+        widget_id: canvas,
+        x: 12.0,
+        y: 16.0,
+        button: 1,
+    });
+
+    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerDown { .. })));
+    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerMove { .. })));
+    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::KeyDown { .. })));
+    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerUp { .. })));
+}
+
+#[test]
 fn functional_activate_emits_click_and_text_clipboard() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
