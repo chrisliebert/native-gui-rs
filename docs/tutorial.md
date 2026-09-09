@@ -199,7 +199,21 @@ fn load_design(path: &std::path::Path) {
 
 The loader refuses unknown kinds, unknown fields, and unsupported schema
 versions with path-addressed errors, so files from newer editor builds fail
-loudly instead of being opened lossily.
+loudly instead of being opened lossily. To import a design produced by the
+editor, pass its `.ngrs-design.json` path to your application and apply the
+returned `DesignDocument` through the shared preview pipeline:
+
+```rust
+let source = std::fs::read_to_string("design.ngrs-design.json")?;
+let document = wysiwyg_editor::json::load(&source)
+    .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
+let widget_ids = wysiwyg_editor::preview::apply_preview(&mut ui, &document)?;
+println!("imported {} node(s)", widget_ids.len());
+```
+
+The native shell writes designs under the application data directory when you
+choose **File > Save**. The headless import/export path is exercised by
+`cargo run --example mock_wysiwyg_editor`.
 
 Run data widget demos directly:
 

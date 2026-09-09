@@ -10,7 +10,7 @@ mod wysiwyg_editor;
 
 use wysiwyg_editor::document::{validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId};
 use wysiwyg_editor::json;
-use native_gui_rs::WidgetKind;
+use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
 
 fn main() {
     // 1. A fresh document has exactly one Window root and passes invariants.
@@ -117,7 +117,36 @@ fn main() {
             .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. }))
     );
 
-    // 9. Shell-level placement: the palette arms a kind, the shell pushes an
+    // 9. The editor surface is a real shared Canvas on Mock: scenes and
+    // pointer events use the same public API as the native shell.
+    let canvas_window = ui
+        .create(WidgetKind::Window, Some("Editor Mock"))
+        .expect("canvas window creates");
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas creates");
+    ui.attach(canvas_window, canvas).expect("canvas attaches");
+    let mut scene = CanvasScene::new(320.0, 200.0);
+    scene.primitives.push(CanvasPrimitive::Rect {
+        rect: CanvasRect {
+            x: 16,
+            y: 16,
+            width: 120,
+            height: 32,
+        },
+        fill: Some(Color::rgb(225, 239, 255)),
+        stroke: Some(Color::rgb(28, 105, 190)),
+        stroke_width: 2,
+    });
+    ui.set_canvas_scene(canvas, &scene).expect("canvas scene sets");
+    ui.backend_mut().push_event(UiEvent::PointerDown {
+        widget_id: canvas,
+        x: 16.0,
+        y: 16.0,
+        button: 1,
+    });
+    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerDown { widget_id, .. }) if widget_id == canvas));
+    assert_eq!(ui.backend().last_canvas_scene(), Some(&scene));
+
+    // 10. Shell-level placement: the palette arms a kind, the shell pushes an
     // `AddNode` command, and undo removes it again — exactly like
     // `gui_wysiwyg_editor` does.
     let mut shell_doc = doc.clone();
@@ -146,7 +175,7 @@ fn main() {
     shell_history.redo(&mut shell_doc).expect("redo placement");
     assert!(shell_doc.find_node(placed_id).is_some());
 
-    // 10. Save → load round-trip through a real temp file (the File > Save
+    // 11. Save → load round-trip through a real temp file (the File > Save
     // path), then structural validation stays clean.
     let temp_file = std::env::temp_dir().join(format!(
         "ngrs-wysiwyg-test-{}.ngrs-design.json",
@@ -160,7 +189,7 @@ fn main() {
     let _ = std::fs::remove_file(&temp_file);
 
     println!(
-        "mock_wysiwyg_editor PASS — 10 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 11 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()
