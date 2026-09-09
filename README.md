@@ -194,6 +194,9 @@ cargo run --features windows-backend --bin gui_builder_app
 
 ## Example index
 
+See the [example application gallery](docs/example-gallery.md) for
+descriptions, native reference screenshots, and headless counterparts.
+
 ### Widget basics
 
 - `gui_multi_widget` — generic multi-widget baseline
@@ -312,7 +315,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
-| `gui_widget_data_grid` | Data grid row updates | GTK, Win32 |
+| `gui_widget_data_grid` | Interactive task table with filtering, sorting, selection, and activation | GTK, Win32 (+ Mock twin) |
 
 ### Run tests (portable)
 

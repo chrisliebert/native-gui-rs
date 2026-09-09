@@ -1,60 +1,126 @@
-# Why We Built `native-gui-rs`: True Native UIs in Rust (Without the Webview)
+# `native-gui-rs`: Rust Desktop Apps That Belong on the Desktop
 
-If you're building a desktop app in Rust today, you usually have to make a tough choice:
-1. Ship a massive embedded browser (webview) just to render some buttons.
-2. Use a custom GPU renderer (like Iced or egui) that draws its own widgets, meaning your app looks "custom" (and often out of place) on every OS, missing native accessibility and system behaviors.
-3. Write platform-specific code three times (Win32, GTK, Cocoa) and maintain three separate codebases.
+> **Native controls. Rust ergonomics. A project worth backing.**
 
-We didn't like any of those options. That's why we built `native-gui-rs`.
+There is a particular kind of desktop app that feels instantly right.
 
-## What is `native-gui-rs`?
+Its menus behave like menus. Its text fields select text the way the operating system taught you to expect. Its dialogs, lists, keyboard shortcuts, resize behavior, and window chrome do not feel like a website wearing a desktop costume.
 
-`native-gui-rs` is a cross-platform Rust GUI library that lets you write your UI once, and compiles down to the *genuine* platform controls of the OS it runs on. 
+That feeling is what `native-gui-rs` is built around.
 
-- On **Windows**, it uses Win32 controls via `windows-rs`.
-- On **Linux**, it uses GTK4 via `gtk4-rs`.
-- On **macOS**, Cocoa support is actively in development.
+## One UI model, real controls underneath
 
-Your widget graph, events, and layout stay exactly the same. Only the leaf controls are swapped under the hood. The result? An app that feels like it was written for the platform it's running on, with zero webview overhead.
+`native-gui-rs` gives Rust applications one shared widget and event API while keeping the platform implementation native:
 
-## The Webview Tax
+- **Windows** uses Win32 controls through `windows-rs`.
+- **Linux** uses GTK4 through `gtk4-rs`.
+- **macOS** has a Cocoa backend in active development.
+- **Mock** provides the same shared surface without opening a window.
 
-Electron and Tauri are incredible tools, but they come with an unavoidable tax: RAM usage, binary size, and startup time. By using real native controls, `native-gui-rs` drops memory usage to a fraction of a webview app. 
+The application describes a widget graph. It creates windows, containers, buttons, text inputs, lists, data grids, dialogs, menus, canvases, and more. The backend owns the platform details. That boundary is the whole point: application code stays portable while the controls remain native.
 
-More importantly, it *feels* right. Your app gets native context menus, system-native text selection, real OS-level dialogs, and platform-specific accessibility integrations completely out of the box.
+This is not a browser shell pretending to be a desktop application, and it is not a software renderer trying to imitate every operating system at once. It is a compact Rust abstraction over the controls the operating system already knows how to render and operate.
 
-## Testing Desktop UIs is Finally Easy
+![A cropped native window screenshot framed with a native-controls message](screenshots/blog/native-window.png)
 
-One of the hardest parts of GUI development is CI/CD. How do you test a UI without a display server?
+*The project starts with the thing users actually see: a real desktop window, not a simulated one.*
 
-`native-gui-rs` ships with a first-class **Mock backend**. It’s a headless, zero-GUI backend that implements the exact same widget API as the native backends. 
+![Architecture diagram showing one shared UI model flowing to GTK4, Win32, Mock, and Cocoa](screenshots/blog/architecture-diagram.png)
 
-```bash
-# Runs deterministically on any CI runner. No Xvfb required.
-cargo test --features mock-backend
-```
+*One model. Multiple destinations. A portability boundary contributors can understand and strengthen.*
 
-You can instantiate a full widget graph, simulate clicks, assert text values, and run your entire event loop headless. 
+## The surprisingly powerful part: the Mock backend
 
-## Embedding Vulkan (The Best of Both Worlds)
+Desktop UI tests are often forced into an awkward choice. They either run with a display server and become slow and brittle, or they stop testing the UI and test only isolated helper functions.
 
-What if you need high-performance custom rendering for a specific part of your app, like a game viewport, a CAD canvas, or a data visualization?
-
-We included the `VulkanCanvas` widget. It provides a native drawable host area for Vulkan rendering, seamlessly integrated into your native widget layout. You don't have to choose between "native OS controls" and "high-performance GPU rendering"—you can have both in the same window.
-
-## Get Started in 30 Seconds
-
-We've created a zero-configuration starter template so you can get a native app running immediately.
+The Mock backend gives `native-gui-rs` a better third option. The same `Ui` API can build a complete widget tree in memory, attach children, update properties, inject events, exercise clipboard and dialog flows, and run event dispatch without GTK, Win32, or a display.
 
 ```bash
-cargo generate --git https://github.com/chrisliebert/native-gui-rs-template
-cd my-app
-cargo run --features windows-backend # or gtk-backend
+cargo test
+cargo run --example mock_file_manager
+cargo run --example mock_wysiwyg_editor
 ```
 
-## Join the Project
+That means a file manager can test navigation and copy/move behavior headlessly. A notepad can test its document lifecycle. A calculator can test expression evaluation. The WYSIWYG editor can test JSON round-trips, commands, history, Canvas scenes, and pointer events. Native smoke tests still matter, but they no longer have to carry the entire weight of correctness.
 
-`native-gui-rs` is fully open-source (MIT) and built in the open. If you want to help us finish the macOS backend, expand our widget library, or just build an awesome native app, check out the repository:
+![A cropped DataGrid screenshot framed as a native task-table message](screenshots/blog/data-grid.png)
 
-**[GitHub - chrisliebert/native-gui-rs](https://github.com/chrisliebert/native-gui-rs)**
+*Data does not stop being important because the UI is native. Tables, selection, activation, and updates belong in the same testable model.*
+
+## A library that grows with the application
+
+The project is not stopping at buttons and labels. The shared API includes data lists, data grids, tree views, split panes, tabs, file choosers, alert dialogs, progress bars, text areas, clipboard operations, context menus, row drag-and-drop, and native application data directories.
+
+There is also a retained `Canvas` for application-drawn scenes and an embedded `VulkanCanvas` for high-performance rendering. That makes it possible to combine a native settings panel, a real file browser, and a GPU-backed visualization in one coherent application instead of forcing the entire product into one rendering strategy.
+
+## The screenshot tour
+
+This is the part of the project that is easiest to feel. Here is a small tour through the controls already represented in the repository's visual gallery.
+
+![A cropped split-pane and tabs collage with a native desktop composition message](screenshots/blog/desktop-composition.png)
+
+*Split panes and tabs for applications that have more than one useful surface.*
+
+![A cropped collage of input and progress controls with a growing widget vocabulary message](screenshots/blog/widget-vocabulary.png)
+
+*Dialogs, inputs, progress, and hierarchy are not afterthoughts. They are the product.*
+
+## The project uses itself
+
+The strongest demo is the WYSIWYG designer because it is built on the library it exercises.
+
+The editor has a grouped widget palette, a retained Canvas with a grid, click-to-place widget creation, hit-test selection, selection frames and handles, a widget tree, an inspector, undo/redo history, live preview, and versioned `.ngrs-design.json` documents. Its headless twin runs the same core scenarios through Mock.
+
+That is a useful standard for a GUI library: the abstraction should be capable enough to build tools for its own future.
+
+The editor and application surfaces are built from the same expanding vocabulary, visible in the gallery above.
+
+## A small API with real leverage
+
+A native UI still starts with ordinary Rust code:
+
+```rust
+use native_gui_rs::{Ui, WidgetKind};
+
+let window = ui.create(WidgetKind::Window, Some("Tasks"))?;
+let button = ui.create(WidgetKind::Button, Some("Add task"))?;
+ui.attach(window, button)?;
+ui.show(window)?;
+```
+
+The same application model can then be checked with Mock, compiled for GTK4, and compiled for Win32 on its native CI runner. Events flow through one `UiEvent` model. Layout roots, menus, dialogs, clipboard, context menus, and lifecycle operations remain part of the shared contract rather than leaking into every example.
+
+The result is not a giant framework with a second programming language hidden inside it. It is a deliberately small bridge between Rust application logic and native desktop behavior.
+
+## Why back this project?
+
+Because the hard part of desktop software is not making one more button appear. The hard part is making the whole product coherent: native enough to feel right, portable enough to maintain, testable enough to trust, and open enough that the people who depend on it can see where it is going.
+
+`native-gui-rs` is building that foundation in public. Every screenshot above represents more than a control: it represents shared API design, backend mapping, event semantics, examples, and tests moving together.
+
+That is leverage. A contribution to the project does not fund a single cosmetic demo. It helps turn a reusable native foundation into a stronger platform for every application built on top of it.
+
+## What support unlocks
+
+Support goes toward concrete work on the public roadmap:
+
+- **Backend parity:** keep GTK4 and Win32 behavior aligned, and move the Cocoa backend from development toward dependable coverage.
+- **Release confidence:** keep Mock tests, native compile checks, headless smoke runs, and screenshot coverage working as the widget surface grows.
+- **More complete desktop building blocks:** deepen data widgets, dialogs, drag-and-drop, clipboard behavior, accessibility-sensitive interactions, and layout behavior.
+- **Tools that make the library easier to adopt:** improve the WYSIWYG designer, examples, tutorials, and starter workflows.
+- **Sponsored milestones:** let production teams fund the parity or platform work that matters most to their users while the improvements remain part of the open project.
+
+For individuals, a recurring contribution keeps the work moving between releases. For teams, a larger sponsorship can buy down a real roadmap risk: a backend gap, a missing widget family, or the engineering time needed to make a feature production-ready.
+
+**[Back the project through GitHub Sponsors](https://github.com/sponsors/chrisliebert)** or **[start a roadmap conversation on GitHub](https://github.com/chrisliebert/native-gui-rs)**.
+
+The ask is simple: if native Rust desktop software matters to you, help make it durable. Fund the boring infrastructure, the difficult parity work, and the ambitious tools. That is how this becomes the toolkit people reach for first.
+
+## What is next
+
+There is plenty left to build. The Cocoa backend needs to mature. More widgets need deeper parity across platforms. The editor needs more property controls and richer drag/resize workflows. Those are good problems: the core is concrete, the examples are executable, and the test story is already part of the architecture.
+
+`native-gui-rs` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
+
+**[Explore `native-gui-rs` on GitHub](https://github.com/chrisliebert/native-gui-rs)**
 

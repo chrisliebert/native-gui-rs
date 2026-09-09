@@ -15,6 +15,12 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
+const IMAGE_SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/assets/image.png");
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsImageWidget")
         .expect("create backend");
@@ -32,7 +38,7 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, image).expect("attach image");
-    ui.set_image_source(image, "examples/shaders/cube.vert")
+    ui.set_image_source(image, IMAGE_SOURCE)
         .expect("set image source");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
