@@ -28,12 +28,12 @@ pub enum WidgetKind {
     TextInput,
     TextArea,
     VulkanCanvas,
-    Canvas,
     Checkbox,
     ComboBox,
     ProgressBar,
     DataList,
     DataGrid,
+    Canvas,
 }
 
 /// Direction used by container widgets to stack their children.
@@ -61,46 +61,23 @@ pub struct Color {
     pub b: u8,
 }
 
-/// Axis-aligned rectangle in logical canvas coordinates.
-#[derive(Debug, Clone, Copy, PartialEq)]
+impl Color {
+    /// Creates a color from red, green, and blue channels.
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+}
+
+/// Rectangle geometry used by `CanvasScene` primitives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CanvasRect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
 }
 
-/// A single drawable element in a [`CanvasScene`].
-#[derive(Debug, Clone, PartialEq)]
-pub enum CanvasPrimitive {
-    Rect {
-        rect: CanvasRect,
-        fill: Option<Color>,
-        stroke: Option<Color>,
-        stroke_width: f32,
-    },
-    Line {
-        from: (f32, f32),
-        to: (f32, f32),
-        color: Color,
-        width: f32,
-    },
-    Text {
-        pos: (f32, f32),
-        text: String,
-        color: Color,
-        size: f32,
-    },
-    Image {
-        rect: CanvasRect,
-        source: String,
-    },
-}
-
-/// Logical drawing content for `WidgetKind::Canvas`.
-///
-/// Coordinates use logical pixels with a top-left origin; backends multiply by
-/// the device scale factor for DPI-correct rendering.
+/// A canvas scene is a logical drawing surface of primitives.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CanvasScene {
     pub primitives: Vec<CanvasPrimitive>,
@@ -118,11 +95,31 @@ impl CanvasScene {
     }
 }
 
-impl Color {
-    /// Creates a color from red, green, and blue channels.
-    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
-        Self { r, g, b }
-    }
+/// A primitive in a canvas scene.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CanvasPrimitive {
+    Rect {
+        rect: CanvasRect,
+        fill: Option<Color>,
+        stroke: Option<Color>,
+        stroke_width: u8,
+    },
+    Line {
+        from: (i32, i32),
+        to: (i32, i32),
+        color: Color,
+        width: u8,
+    },
+    Text {
+        pos: (i32, i32),
+        text: String,
+        color: Color,
+        size: u8,
+    },
+    Image {
+        rect: CanvasRect,
+        source: String,
+    },
 }
 
 /// Hierarchical item for `WidgetKind::TreeView` content.
@@ -166,7 +163,6 @@ impl TreeItem {
 }
 
 /// In-memory widget description shared between `Ui` and backends.
-/// (Not `Eq`: `CanvasScene` contains `f32` geometry.)
 #[derive(Debug, Clone, PartialEq)]
 pub struct WidgetSpec {
     /// Unique widget identifier.
@@ -193,8 +189,6 @@ pub struct WidgetSpec {
     pub data_grid_rows: Vec<Vec<String>>,
     /// Hierarchical items for `WidgetKind::TreeView`.
     pub tree_items: Vec<TreeItem>,
-    /// Logical drawing content (only meaningful for `WidgetKind::Canvas`).
-    pub canvas_scene: Option<CanvasScene>,
     /// Optional background color.
     pub background_color: Option<Color>,
     /// Alert severity metadata (only meaningful for `WidgetKind::AlertDialog`).
@@ -231,6 +225,8 @@ pub struct WidgetSpec {
     pub tooltip: Option<String>,
     /// Optional split ratio metadata (`0..=100`).
     pub split_ratio: Option<u8>,
+    /// Optional scene data for `WidgetKind::Canvas`.
+    pub canvas_scene: Option<CanvasScene>,
 }
 
 impl WidgetSpec {
@@ -255,7 +251,6 @@ impl WidgetSpec {
             data_list_items: Vec::new(),
             data_grid_rows: Vec::new(),
             tree_items: Vec::new(),
-            canvas_scene: None,
             background_color: None,
             alert_level: if kind == WidgetKind::AlertDialog {
                 Some(AlertLevel::Info)
@@ -278,6 +273,7 @@ impl WidgetSpec {
             link_url: None,
             tooltip: None,
             split_ratio: None,
+            canvas_scene: None,
         }
     }
 
@@ -336,12 +332,6 @@ impl WidgetSpec {
     /// Sets hierarchical items for `WidgetKind::TreeView`.
     pub fn with_tree_items(mut self, items: impl IntoIterator<Item = TreeItem>) -> Self {
         self.tree_items = items.into_iter().collect();
-        self
-    }
-
-    /// Sets logical drawing content for `WidgetKind::Canvas`.
-    pub fn with_canvas_scene(mut self, scene: CanvasScene) -> Self {
-        self.canvas_scene = Some(scene);
         self
     }
 
@@ -452,6 +442,12 @@ impl WidgetSpec {
         self.split_ratio = Some(ratio.min(100));
         self
     }
+
+    /// Sets the canvas drawing scene for `WidgetKind::Canvas`.
+    pub fn with_canvas_scene(mut self, scene: CanvasScene) -> Self {
+        self.canvas_scene = Some(scene);
+        self
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -485,6 +481,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::ProgressBar,
         WidgetKind::DataList,
         WidgetKind::DataGrid,
+        WidgetKind::Canvas,
     ]
 }
 
@@ -616,7 +613,8 @@ mod tests {
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
-        assert_eq!(list.len(), 26);
+        assert!(list.contains(&WidgetKind::Canvas));
+        assert_eq!(list.len(), 27);
     }
 
     #[test]

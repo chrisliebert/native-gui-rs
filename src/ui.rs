@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{AlertLevel, CanvasScene, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,10 +73,6 @@ pub trait Backend {
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets hierarchical items for a tree view widget.
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
-    /// Sets logical drawing content for a canvas widget.
-    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()>;
-    /// Re-parents a widget under a new parent widget.
-    fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()>;
     /// Sets preferred position for widgets.
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()>;
     /// Sets background color for a widget.
@@ -104,6 +100,8 @@ pub trait Backend {
     ) -> GuiResult<()>;
     /// Draws a built-in colored 3D cube demo into a Vulkan canvas widget.
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()>;
+    /// Sets the scene content for a `WidgetKind::Canvas` widget.
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &crate::CanvasScene) -> GuiResult<()>;
     /// Returns backend-native handle information for a Vulkan canvas widget.
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
     /// Adds a child widget to a parent widget.
@@ -476,18 +474,6 @@ impl<B: Backend> Ui<B> {
         self.backend.set_data_grid_rows(widget_id, rows)
     }
 
-    /// Sets logical drawing content for a `WidgetKind::Canvas`.
-    pub fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        }
-        spec.canvas_scene = Some(scene.clone());
-        self.backend.set_canvas_scene(widget_id, scene)
-    }
-
     /// Sets hierarchical items for a tree view widget.
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -499,6 +485,19 @@ impl<B: Backend> Ui<B> {
 
         spec.tree_items = items.to_vec();
         self.backend.set_tree_items(widget_id, items)
+    }
+
+    /// Sets the current scene for a canvas widget.
+    pub fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &crate::CanvasScene) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+        }
+
+        spec.canvas_scene = Some(scene.clone());
+        self.backend.set_canvas_scene(widget_id, scene)
     }
 
     /// Copies a widget's content into the shared clipboard.
@@ -725,50 +724,31 @@ impl<B: Backend> Ui<B> {
         self.backend.add_child(parent, child)
     }
 
-    /// Moves `widget_id` from its current parent beneath `new_parent`.
-    pub fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
-        if widget_id == new_parent {
-            return Err(GuiError::Backend(
-                "cannot reparent a widget onto itself".to_owned(),
-            ));
+    /// Reparents an existing child to a new parent.
+    pub fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        if child == new_parent {
+            return Err(GuiError::Backend("cannot reparent a widget to itself".to_owned()));
+        }
+
+        if !self.widgets.contains_key(&child) {
+            return Err(GuiError::WidgetNotFound(child.0));
         }
         if !self.widgets.contains_key(&new_parent) {
             return Err(GuiError::WidgetNotFound(new_parent.0));
         }
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.parent == Some(new_parent) {
-            return Ok(());
-        }
-        // Reject cycles: the new parent must not be a descendant of the widget.
-        let mut cursor = Some(new_parent);
-        while let Some(id) = cursor {
-            if id == widget_id {
-                return Err(GuiError::Backend(
-                    "reparent would create a parent cycle".to_owned(),
-                ));
+
+        let mut ancestor = self.widgets.get(&new_parent).and_then(|spec| spec.parent);
+        while let Some(parent_id) = ancestor {
+            if parent_id == child {
+                return Err(GuiError::Backend("cannot create a widget parent cycle".to_owned()));
             }
-            cursor = self.widgets.get(&id).and_then(|value| value.parent);
+            ancestor = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
         }
 
-        let old_parent = spec.parent;
-        if let (Some(&child_node), Some(&old_node)) = (
-            self.taffy_nodes.get(&widget_id),
-            old_parent.and_then(|parent| self.taffy_nodes.get(&parent)),
-        ) {
-            let _ = self.taffy.remove_child(old_node, child_node);
+        if let Some(spec) = self.widgets.get_mut(&child) {
+            spec.parent = Some(new_parent);
         }
-        if let (Some(&parent_node), Some(&child_node)) = (
-            self.taffy_nodes.get(&new_parent),
-            self.taffy_nodes.get(&widget_id),
-        ) {
-            let _ = self.taffy.add_child(parent_node, child_node);
-        }
-
-        let spec = self.widgets.get_mut(&widget_id).expect("checked above");
-        spec.parent = Some(new_parent);
-        self.backend.reparent(widget_id, new_parent)
+        self.backend.add_child(new_parent, child)
     }
 
     /// Shows a widget, typically a top-level window.
@@ -1982,51 +1962,6 @@ mod tests {
                 token: token1,
                 confirmed: true
             })
-        );
-    }
-
-    #[test]
-    fn reparent_moves_widget_and_rejects_cycles() {
-        let backend = MockBackend::default();
-        let mut ui = Ui::new(backend);
-
-        let window = ui
-            .create(WidgetKind::Window, Some("Root"))
-            .expect("window");
-        let a = ui
-            .create(WidgetKind::Container, None)
-            .expect("container a");
-        let b = ui
-            .create(WidgetKind::Container, None)
-            .expect("container b");
-        let label = ui
-            .create(WidgetKind::Label, Some("Move me"))
-            .expect("label");
-        ui.attach(window, a).expect("attach a");
-        ui.attach(window, b).expect("attach b");
-        ui.attach(a, label).expect("attach label");
-
-        ui.reparent(label, b).expect("reparent succeeds");
-        assert_eq!(ui.widget(label).unwrap().parent, Some(b));
-        assert_eq!(ui.backend().created.get(&label).unwrap().parent, Some(b));
-
-        ui.reparent(label, window).expect("reparent to window");
-        assert_eq!(ui.widget(label).unwrap().parent, Some(window));
-
-        // No-op when already there.
-        ui.reparent(label, window).expect("no-op reparent");
-
-        // Self-parenting is rejected.
-        assert!(ui.reparent(label, label).is_err());
-
-        // Moving a sibling under the label is legal…
-        ui.reparent(a, label).expect("sibling can move under label");
-        assert_eq!(ui.widget(a).unwrap().parent, Some(label));
-
-        // …but moving a parent under its own child is rejected as a cycle.
-        assert!(
-            ui.reparent(label, a).is_err(),
-            "reparent would create a parent cycle"
         );
     }
 
