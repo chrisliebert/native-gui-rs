@@ -1,32 +1,29 @@
 # native-gui-rs
 
 [![CI](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
-[![CI: mock](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=mock-ubuntu)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
-[![CI: gtk](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=gtk-ubuntu)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
-[![CI: win32](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=win32-windows)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
-[![CI: cocoa](https://img.shields.io/github/actions/workflow/status/chrisliebert/native-gui-rs/ci.yml?label=cocoa-macos)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Crates.io](https://img.shields.io/crates/v/native-gui-rs.svg)](https://crates.io/crates/native-gui-rs)
 
-**Write your UI once. Ship real, native widgets — not a webview, not a software renderer.**
+**Ship real native UIs in Rust without the webview tax or the uncanny valley.**
 
-`native-gui-rs` is a cross-platform Rust GUI library with a single shared widget API that compiles down to each platform's *genuine* controls:
+If you are building a desktop app in Rust, you usually have to compromise:
+1. **The Webview Tax:** Ship a 200MB embedded browser just to render a few buttons (Tauri/Electron).
+2. **The Uncanny Valley:** Use a custom GPU renderer that draws its own pixels, breaking system accessibility and never quite looking like a native Windows or macOS app (Egui/Iced).
 
-- 🪟 **Windows** — native Win32 controls via `windows-rs`
-- 🐧 **Linux** — native GTK4 controls via `gtk4-rs`
-- 🧪 **Mock** — a headless, zero-GUI backend for instant tests and CI
+`native-gui-rs` is the antidote. It is a cross-platform GUI library with a single shared widget API that compiles down to each platform's *genuine* OS controls:
+
+- 🪟 **Windows** — real Win32 controls via `windows-rs`
+- 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
+- 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
 - 🍎 **macOS** — Cocoa backend in active development
 
-Your widget graph, events, and layout stay identical; only the leaf controls are swapped per OS. The result is an app that looks and feels like it was written for the platform it's running on — with none of the per-OS code, none of the webview overhead, and a test backend that runs anywhere.
+### Why native-gui-rs?
 
-### Why it stands out
-
-- **Truly native look & feel.** Real Win32 / GTK4 widgets with native menus, dialogs, icons, and input behavior — the fidelity webview-based toolkits can't match.
-- **One API, many backends.** Define a `Container`, `Button`, `DataGrid`, or `VulkanCanvas` once and it renders natively on both target OSes.
-- **Testable by default.** The `Mock` backend gives you a full, headless widget graph for unit tests, snapshot tests, and CI — no display required.
-- **25+ shared widgets** and a unified `UiEvent` model, from `Label` to `DataGrid` to an embedded **Vulkan** surface.
-- **34 native examples** plus headless coverage — every widget is exercised by `MockBackend` unit and functional tests in CI.
-- **MIT licensed** — free to use in personal and commercial products.
+- **Zero Webview Tax:** Your binaries stay tiny. Your RAM usage stays in the megabytes, not gigabytes. 
+- **100% Native Fidelity:** Because we use actual OS widgets, you get native context menus, perfect text selection, and OS-level accessibility tools (screen readers) completely out of the box.
+- **Headless by Design:** The `Mock` backend gives you a full widget graph for unit tests, snapshot tests, and CI. Test your entire UI flow in GitHub Actions without `Xvfb` or a display server.
+- **Embedded Vulkan:** Need high performance? Drop a `VulkanCanvas` widget into your layout and get a native drawable host area for custom GPU rendering, surrounded by real OS menus.
+- **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
 cargo add native-gui-rs
@@ -150,18 +147,23 @@ Windows:
 cargo run --features windows-backend --example gui_widget_background_colors
 ```
 
-### 4) Run the GUI builder tool
+### 4) Use the visual GUI builder tool
 
-Linux:
+You can run the WYSIWYG builder directly from the repo, or install it globally to use anywhere.
 
+Install globally (Linux):
 ```bash
-cargo run --features gtk-backend --bin gui_builder_app
+cargo install --path . --bin gui_builder_app --features gtk-backend
 ```
 
-Windows:
-
+Install globally (Windows):
 ```bash
-cargo run --features windows-backend --bin gui_builder_app
+cargo install --path . --bin gui_builder_app --features windows-backend
+```
+
+Run from source:
+```bash
+cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 ```
 
 ### 5) Follow the tutorial
@@ -271,13 +273,11 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 ### Sponsorships & funding
 
-This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship — whether you're building an internal tool or a commercial product — consider supporting sustainable development:
+This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship, consider supporting sustainable development:
 
-- `docs/marketing-launch-kit.md` includes sponsor outreach copy and campaign collateral.
-
+- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/macos-bounty.md) to contribute or sponsor.
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
-- 🏢 **Corporate sponsors** can help prioritize the macOS backend, additional widgets, and long-term API stability.
-- 💬 **Get in touch** to discuss sponsored feature work or a roadmap partnership.
+- 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/marketing-launch-kit.md` for sponsor outreach copy.
 
 Your sponsorship directly funds the work that keeps this the *native* choice for cross-platform Rust GUIs.
 
