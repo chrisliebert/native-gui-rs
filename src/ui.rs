@@ -106,6 +106,10 @@ pub trait Backend {
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
     /// Adds a child widget to a parent widget.
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
+    /// Reparents an existing child to a new parent.
+    fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        self.add_child(new_parent, child)
+    }
     /// Makes a widget visible.
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Hides a widget without removing it.
@@ -748,7 +752,7 @@ impl<B: Backend> Ui<B> {
         if let Some(spec) = self.widgets.get_mut(&child) {
             spec.parent = Some(new_parent);
         }
-        self.backend.add_child(new_parent, child)
+        self.backend.reparent(child, new_parent)
     }
 
     /// Shows a widget, typically a top-level window.
