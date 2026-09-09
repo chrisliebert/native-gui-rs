@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/widgets"
+LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE=""
 XVFB_ARGS="-a -s -screen 0 1440x900x24"
@@ -79,6 +80,7 @@ if [[ "${FEATURE}" == "gtk-backend" && -z "${DISPLAY:-}" && -z "${NGRS_SCREENSHO
 fi
 
 mkdir -p "${OUTPUT_DIR}"
+mkdir -p "${LOG_DIR}"
 
 if [[ "${FEATURE}" == "gtk-backend" ]]; then
   export GTK_THEME="${GTK_THEME:-Adwaita}"
@@ -145,7 +147,7 @@ failures=0
 
 for example in "${examples[@]}"; do
   output_file="${OUTPUT_DIR}/${example}.png"
-  log_file="${OUTPUT_DIR}/${example}.log"
+  log_file="${LOG_DIR}/${example}.log"
   auto_open_file_chooser="0"
   if [[ "${example}" == "gui_widget_file_chooser_dialog" ]]; then
     auto_open_file_chooser="1"

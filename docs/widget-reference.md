@@ -44,6 +44,8 @@ Event surface (`UiEvent`) relevant to widgets:
 - `DateChanged`
 - `LinkActivated`
 - `ProgressChanged`
+- `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input with local coordinates and button identity.
+- `KeyDown`, `KeyUp` — Canvas keyboard input with key name and modifier state.
 
 Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 (GTK main context / Win32 `GetMessageW`) until the next event, then returns it
@@ -59,7 +61,7 @@ Use this quick index to jump directly to a widget section.
 | Core layout | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator) |
 | Text and actions | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [TextInput](#textinput), [TextArea](#textarea) |
 | Choice and value controls | [Checkbox](#checkbox), [RadioButton](#radiobutton), [ComboBox](#combobox), [Slider](#slider), [SpinBox](#spinbox), [ProgressBar](#progressbar), [DatePicker](#datepicker) |
-| Data and views | [DataList](#datalist), [DataGrid](#datagrid), [ListView](#listview), [TreeView](#treeview), [Image](#image) |
+| Data and views | [DataList](#datalist), [DataGrid](#datagrid), [ListView](#listview), [TreeView](#treeview), [Image](#image), [Canvas](#canvas) |
 | Dialogs and graphics | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog), [VulkanCanvas](#vulkancanvas) |
 
 ## Widget details
@@ -271,9 +273,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
 - Example: `examples/gui_widget_list_view.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_list_view.png`
-
-![ListView](screenshots/widgets/gui_widget_list_view.png)
+- Screenshot: pending native capture (`docs/screenshots/widgets/gui_widget_list_view.png` is not committed yet)
 
 ### TreeView
 
@@ -365,9 +365,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::draw_demo_cube(...)`
 - Events: none canvas-specific.
 - Example: `examples/gui_widget_vulkan_canvas.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_vulkan_canvas.png`
-
-![VulkanCanvas](screenshots/widgets/gui_widget_vulkan_canvas.png)
+- Screenshot: pending native capture (`docs/screenshots/widgets/gui_widget_vulkan_canvas.png` is not committed yet)
 
 ### Checkbox
 
@@ -438,6 +436,17 @@ Use this quick index to jump directly to a widget section.
 
 ![DataGrid](screenshots/widgets/gui_widget_data_grid.png)
 
+### Canvas
+
+- Kind: `WidgetKind::Canvas`
+- Purpose: retained custom-drawing surface for editor overlays, diagrams, and application scenes.
+- Key options: `CanvasScene { logical_width, logical_height, primitives }`.
+- Primitive types: `Rect`, `Line`, `Text`, and `Image` placeholders.
+- Common APIs: `Ui::set_canvas_scene(...)`.
+- Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, and `KeyUp`.
+- Example consumer: `examples/gui_wysiwyg_editor.rs`.
+- Backend coverage: Mock stores the scene; GTK draws it through Cairo; Win32 stores it on the custom Canvas surface and bridges input events.
+
 ## Related examples and docs
 
 - Composite baseline: `examples/gui_multi_widget.rs`
@@ -448,3 +457,4 @@ Use this quick index to jump directly to a widget section.
 - Tutorial: `docs/tutorial.md`
 - Screenshot gallery: `docs/widget-screenshot-gallery.md`
 - Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`
+- Documentation map: `docs/README.md`

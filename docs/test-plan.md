@@ -1,5 +1,7 @@
 # Test Plan
 
+Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md)
+
 ## Scope
 
 Validate:
@@ -28,7 +30,7 @@ Taxonomy (canonical matrix: `docs/testing-matrix.md`):
 - **L3** — native backend smoke (compile + headless run of native examples).
 - **L4** — automated screenshot capture + manifest verification (GTK only).
 
-Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`; the earlier blanket claim that mock binaries were removed applies only to per-widget coverage.
+Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage.
 
 Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
@@ -66,6 +68,7 @@ Command:
 cargo run --features gtk-backend --example gui_multi_widget
 cargo run --features gtk-backend --example gui_widget_data_list
 cargo run --features gtk-backend --example gui_widget_data_grid
+cargo run --features gtk-backend --example gui_wysiwyg_editor
 ```
 
 Checks:
@@ -97,10 +100,24 @@ Checks:
 - Vulkan canvas host surface is created and visible.
 - Data list renders and accepts populated data.
 - Data grid renders multiline/tabular data text.
+- Data grid filter/sort controls update rows; selection reports an indexed row and double-click activation advances the task status.
+- WYSIWYG palette selection arms a widget, Canvas clicks place or select nodes, and the scene shows frames and handles.
 - File chooser dialog opens native file picker and reports selected path/cancel.
 - Alert dialog uses system `MessageBox` icon variants for info/warning/error.
 - Menu is attached to window and menu item selection events are produced.
 - Message loop exits cleanly when window closes.
+
+### Headless app walkthroughs
+
+Run the application-level workflows without a display:
+
+```bash
+cargo run --example mock_widget_data_grid
+cargo run --example mock_wysiwyg_editor
+```
+
+These checks exercise state transitions and shared events; they complement, but
+do not replace, the native smoke checks above.
 
 ## Regression checklist
 
