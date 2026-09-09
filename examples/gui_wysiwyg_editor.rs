@@ -263,11 +263,81 @@ fn main() {
         doc.add_node(node)
     }
 
+    fn scene_for(doc: &DesignDocument, selected: Option<NodeId>) -> CanvasScene {
+        let mut scene = CanvasScene::new(720.0, 480.0);
+        let grid = Color::rgb(226, 230, 235);
+        for x in (8..720).step_by(8) {
+            scene.primitives.push(CanvasPrimitive::Line {
+                from: (x, 0),
+                to: (x, 480),
+                color: grid,
+                width: 1,
+            });
+        }
+        for y in (8..480).step_by(8) {
+            scene.primitives.push(CanvasPrimitive::Line {
+                from: (0, y),
+                to: (720, y),
+                color: grid,
+                width: 1,
+            });
+        }
+        for node in doc.nodes.iter().filter(|node| node.parent.is_some()) {
+            let LayoutProps::Absolute { x, y, width, height } = node.layout else {
+                continue;
+            };
+            let is_selected = selected == Some(node.id);
+            scene.primitives.push(CanvasPrimitive::Rect {
+                rect: CanvasRect { x, y, width, height },
+                fill: is_selected.then(|| Color::rgb(225, 239, 255)),
+                stroke: Some(if is_selected {
+                    Color::rgb(28, 105, 190)
+                } else {
+                    Color::rgb(90, 105, 120)
+                }),
+                stroke_width: if is_selected { 2 } else { 1 },
+            });
+            scene.primitives.push(CanvasPrimitive::Text {
+                pos: (x + 6, y + 18),
+                text: format!("{:?} #{}", node.kind, node.id.0),
+                color: Color::rgb(30, 40, 52),
+                size: 12,
+            });
+            if is_selected {
+                for (handle_x, handle_y) in [
+                    (x, y),
+                    (x + width / 2, y),
+                    (x + width, y),
+                    (x, y + height / 2),
+                    (x + width, y + height / 2),
+                    (x, y + height),
+                    (x + width / 2, y + height),
+                    (x + width, y + height),
+                ] {
+                    scene.primitives.push(CanvasPrimitive::Rect {
+                        rect: CanvasRect {
+                            x: handle_x - 3,
+                            y: handle_y - 3,
+                            width: 6,
+                            height: 6,
+                        },
+                        fill: Some(Color::rgb(255, 255, 255)),
+                        stroke: Some(Color::rgb(28, 105, 190)),
+                        stroke_width: 1,
+                    });
+                }
+            }
+        }
+        scene
+    }
+
     enum Action {
         Undo,
         Redo,
         Arm(usize),
         TreeSelect(usize),
+        PlaceAt(WidgetKind, (i32, i32)),
+        CanvasSelect(Option<NodeId>),
         Save,
         New,
         Exit,
@@ -275,6 +345,8 @@ fn main() {
     }
 
     rebuild_tree(&mut ui, tree_list, &doc);
+    ui.set_canvas_scene(canvas, &scene_for(&doc, None))
+        .expect("seed canvas scene");
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
@@ -283,6 +355,7 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut tree_dirty = true;
+    let mut armed: Option<WidgetKind> = None;
 
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
@@ -309,6 +382,16 @@ fn main() {
                         if let Some(index) = index {
                             actions.push(Action::TreeSelect(index));
                         }
+                    }
+                }
+                UiEvent::PointerDown { widget_id, x, y, .. } if widget_id == canvas => {
+                    let position = (x.round() as i32, y.round() as i32);
+                    if let Some(kind) = armed {
+                        actions.push(Action::PlaceAt(kind, position));
+                    } else {
+                        actions.push(Action::CanvasSelect(
+                            wysiwyg_editor::interaction::hit_test(&doc, position),
+                        ));
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
@@ -357,26 +440,44 @@ fn main() {
                 }
                 Action::Arm(index) => {
                     if let Some(kind) = palette_kinds.get(index).copied() {
-                        // First cut: placing happens immediately (canvas click
-                        // placement lands with the pointer events).
-                        let node_id = place_node(&mut doc, kind);
-                        history.push(
-                            EditorCommand::AddNode {
-                                node: doc.find_node(node_id).expect("just added").clone(),
-                                index: doc.nodes.len() - 1,
-                            },
-                            false,
-                        );
-                        selected = Some(node_id);
-                        tree_dirty = true;
-                        let _ = ui.set_text(status, &format!("Placed {kind:?}"));
+                        armed = Some(kind);
+                        let _ = ui.set_text(status, &format!("Armed {kind:?}; click canvas to place"));
                     }
+                }
+                Action::PlaceAt(kind, (x, y)) => {
+                    let node_id = place_node(&mut doc, kind);
+                    if let Some(node) = doc.find_node_mut(node_id) {
+                        if let LayoutProps::Absolute {
+                            x: node_x,
+                            y: node_y,
+                            ..
+                        } = &mut node.layout
+                        {
+                            *node_x = x.max(0);
+                            *node_y = y.max(0);
+                        }
+                    }
+                    history.push(
+                        EditorCommand::AddNode {
+                            node: doc.find_node(node_id).expect("just added").clone(),
+                            index: doc.nodes.len() - 1,
+                        },
+                        false,
+                    );
+                    selected = Some(node_id);
+                    armed = None;
+                    tree_dirty = true;
+                    let _ = ui.set_text(status, &format!("Placed {kind:?}"));
                 }
                 Action::TreeSelect(index) => {
                     if let Some(node) = doc.nodes.get(index) {
                         selected = Some(node.id);
                         let _ = ui.set_text(inspector, &inspector_text(&doc, selected));
                     }
+                }
+                Action::CanvasSelect(node_id) => {
+                    selected = node_id;
+                    tree_dirty = true;
                 }
                 Action::Save => {
                     match json::save(&doc) {
@@ -430,6 +531,7 @@ fn main() {
         if tree_dirty {
             rebuild_tree(&mut ui, tree_list, &doc);
             let _ = ui.set_text(inspector, &inspector_text(&doc, selected));
+            let _ = ui.set_canvas_scene(canvas, &scene_for(&doc, selected));
             let _ = ui.set_text(
                 status,
                 &format!(
