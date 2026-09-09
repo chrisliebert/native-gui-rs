@@ -1,5 +1,8 @@
+#[path = "common/data_grid_demo.rs"]
+mod data_grid_demo;
+
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use native_gui_rs::{Ui, UiEvent, WidgetKind};
 
 fn main() {
     let backend = MockBackend::default();
@@ -11,36 +14,45 @@ fn main() {
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
-    let source_grid = ui
+    let grid = ui
         .create(WidgetKind::DataGrid, None)
-        .expect("source grid should be created");
-    let target_grid = ui
-        .create(WidgetKind::DataGrid, None)
-        .expect("target grid should be created");
+        .expect("grid should be created");
 
     ui.attach(window, container)
         .expect("container should be attached to window");
-    ui.attach(container, source_grid)
-        .expect("source grid should be attached to container");
-    ui.attach(container, target_grid)
-        .expect("target grid should be attached to container");
+    ui.attach(container, grid)
+        .expect("grid should be attached to container");
 
-    ui.set_data_grid_rows(
-        source_grid,
-        &[
-            vec!["City".to_owned(), "Country".to_owned()],
-            vec!["Paris".to_owned(), "France".to_owned()],
-            vec!["Tokyo".to_owned(), "Japan".to_owned()],
-        ],
-    )
-    .expect("source grid rows should be set");
-
-    ui.copy_to_clipboard(source_grid)
-        .expect("data grid copy should succeed");
-    ui.paste_from_clipboard(target_grid)
-        .expect("data grid paste should succeed");
+    let mut table = data_grid_demo::TaskTable::sample();
+    ui.set_data_grid_rows(grid, &table.rows())
+        .expect("task rows should be set");
+    ui.backend_mut().push_event(UiEvent::SelectionChanged {
+        widget_id: grid,
+        selected: Some("Ship native menus".to_owned()),
+        index: Some(1),
+    });
+    ui.backend_mut().push_event(UiEvent::Activated {
+        widget_id: grid,
+        index: Some(1),
+    });
+    if let Some(UiEvent::SelectionChanged { index: Some(index), .. }) = ui.poll_event().unwrap() {
+        table.select(index.saturating_sub(1));
+    }
+    if let Some(UiEvent::Activated { index: Some(index), .. }) = ui.poll_event().unwrap() {
+        table.activate(index.saturating_sub(1));
+    }
+    assert_eq!(table.selected_id(), Some(101));
+    assert!(table.message().contains("Advanced #101"));
+    table.set_filter("mina");
+    table.toggle_sort(data_grid_demo::SortColumn::Title);
+    assert_eq!(table.visible_count(), 2);
 
     ui.show(window).expect("window should be shown");
 
-    println!("DataGrid example created {} widgets", ui.widget_count());
+    println!(
+        "mock_widget_data_grid PASS — {} widgets, {} filtered tasks, {}",
+        ui.widget_count(),
+        table.visible_count(),
+        table.message()
+    );
 }
