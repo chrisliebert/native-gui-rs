@@ -445,7 +445,7 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_canvas_scene(...)`.
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, and `KeyUp`.
 - Example consumer: `examples/gui_wysiwyg_editor.rs`.
-- Backend coverage: Mock stores the scene; GTK draws it through Cairo; Win32 stores it on the custom Canvas surface and bridges input events.
+- Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NGRSCanvasView` `drawRect:` override (B-191).
 
 ## Related examples and docs
 

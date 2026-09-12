@@ -436,7 +436,10 @@ impl<B: Backend> Ui<B> {
         };
         if !matches!(
             spec.kind,
-            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
+            WidgetKind::Tabs
+                | WidgetKind::ComboBox
+                | WidgetKind::DataList
+                | WidgetKind::ListView
         ) {
             return Err(GuiError::UnsupportedWidget("set_selected_index"));
         }

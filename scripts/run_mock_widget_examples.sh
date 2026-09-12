@@ -35,6 +35,7 @@ examples=(
   mock_controls_lab
   mock_preferences
   mock_background_tasks
+  mock_ui_macro
 )
 
 for example in "${examples[@]}"; do

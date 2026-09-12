@@ -293,8 +293,14 @@ foreach ($ex in $TargetExamples) {
 
     if (-not $SkipBuild) {
         Write-Host "  Building $ex (windows-backend)..."
-        $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features windows-backend --example $ex" -Wait -NoNewWindow -PassThru
-        if ($buildProc.ExitCode -ne 0) {
+        try {
+            $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features windows-backend --example $ex" -Wait -NoNewWindow -PassThru
+            $buildExitCode = $buildProc.ExitCode
+        }
+        catch {
+            $buildExitCode = -1
+        }
+        if ($buildExitCode -ne 0) {
             Write-Host "  [FAIL] Failed to build $ex" -ForegroundColor Red
             $FailCount++
             continue
@@ -309,7 +315,14 @@ foreach ($ex in $TargetExamples) {
     }
 
     Write-Host "  Launching $ex..."
-    $proc = Start-Process -FilePath $exePath -PassThru
+    try {
+        $proc = Start-Process -FilePath $exePath -PassThru
+    }
+    catch {
+        Write-Host "  [FAIL] Could not launch $ex : $($_.Exception.Message)" -ForegroundColor Red
+        $FailCount++
+        continue
+    }
 
     try {
         # Locate the example's own top-level window. The foreground window is
@@ -357,6 +370,13 @@ foreach ($ex in $TargetExamples) {
                 $extRect = [Win32Capture]::ToPhysical($extRect, $scale)
             }
 
+            # Drop the one-pixel DWM frame/shadow artifact at the bounds so no
+            # desktop pixel can leak into the capture.
+            $extRect.Left += 1
+            $extRect.Top += 1
+            $extRect.Right -= 1
+            $extRect.Bottom -= 1
+
             $width = $extRect.Right - $extRect.Left
             $height = $extRect.Bottom - $extRect.Top
 
@@ -374,13 +394,23 @@ foreach ($ex in $TargetExamples) {
                 if (Test-UniformBitmap $bmp) {
                     # Copying failed (locked or fully occluded screen); render
                     # the window itself instead of ever saving the desktop.
+                    # PrintWindow paints at the window's native size, so size
+                    # the bitmap without this thread's DPI override.
                     $bmp.Dispose()
-                    $bmp = New-Object System.Drawing.Bitmap $width, $height
+                    if ($prevContext -ne [IntPtr]::Zero) {
+                        [Win32Capture]::SetThreadDpiAwarenessContext($prevContext) | Out-Null
+                    }
+                    $nativeRect = New-Object RECT
+                    [Win32Capture]::GetWindowRect($hWnd, [ref]$nativeRect) | Out-Null
+                    $bmp = New-Object System.Drawing.Bitmap ($nativeRect.Right - $nativeRect.Left), ($nativeRect.Bottom - $nativeRect.Top)
                     $graphics = [System.Drawing.Graphics]::FromImage($bmp)
                     $hdc = $graphics.GetHdc()
                     [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
                     $graphics.ReleaseHdc($hdc)
                     $graphics.Dispose()
+                    if ($prevContext -ne [IntPtr]::Zero) {
+                        [Win32Capture]::EnablePhysicalPixels() | Out-Null
+                    }
                 }
 
                 [Win32Capture]::ReleaseTopMost($hWnd)

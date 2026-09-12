@@ -70,9 +70,23 @@ ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker, LinkLabel) with real
 AppKit controls and their setters, including tab pages from attached children
 and a link registry feeding `LinkActivated`.
 
-Remaining work: B-191 (collections/dialogs/canvas: ListView, TreeView, DataList,
-DataGrid, SplitPane, FileChooserDialog, AlertDialog, Canvas, VulkanCanvas and
-their setters), B-181 (parity evidence, `platform_backend.rs` macOS arm,
-docs/support matrix), and B-189 (context menus and row drag/drop). B-177
-resolved the clippy lane; the legacy `cocoa`/`objc` stack stays with a
+B-191 added the dialog/canvas catalog: `SplitPane` (`NSSplitView`, with
+`set_container_direction` driving `NSSplitView.vertical`), `FileChooserDialog`
+(a native button that runs an app-modal `NSOpenPanel` and reports the chosen
+path as `SelectionChanged`), `AlertDialog` (a native button that shows the
+registered message as an `NSAlert` with an `NSAlertStyle` per level;
+`set_alert_level` updates the severity and `set_text` keeps the message in
+sync), and `Canvas` (an `NGRSCanvasView` ObjC subclass registered at runtime;
+`isFlipped` gives top-left scene coordinates and `drawRect:` replays
+`CanvasScene` Rect/Line/Text/Image primitives with
+`NSBezierPath`/`NSColor`/`NSString`/`NSImage`; `set_canvas_scene` stores the
+scene and requests a redraw). `set_background_color` paints through a
+layer-backed view, and `VulkanCanvas` returns a structured `UnsupportedWidget`
+because macOS has no portable Vulkan equivalent.
+
+Remaining work: B-200 (the selector-sensitive `NSTableView`/`NSOutlineView`
+collection bridge — ListView, TreeView, DataList, DataGrid and their setters —
+which needs a live macOS smoke), B-181 (parity evidence, `platform_backend.rs`
+macOS arm, docs/support matrix), and B-189 (context menus and row drag/drop).
+B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays with a
 module-scoped `#![allow(deprecated)]`.

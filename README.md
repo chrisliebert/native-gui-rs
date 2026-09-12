@@ -423,7 +423,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`, `mock_ui_macro`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 

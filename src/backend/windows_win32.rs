@@ -11,7 +11,11 @@ use windows::Win32::Foundation::{
     GetLastError, COLORREF, HANDLE, HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    CreateSolidBrush, DeleteObject, GetDC, Polygon, ReleaseDC, SelectObject, HGDIOBJ,
+    BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetDC,
+    GetStockObject, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC, SelectObject,
+    SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
+    DEFAULT_CHARSET, DEFAULT_PITCH, FW_NORMAL, HBRUSH, HDC, HGDIOBJ, NULL_BRUSH,
+    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -48,8 +52,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel, Backend, CanvasScene, Color, ContainerDirection, MenuId, MenuItemId, UiEvent,
-    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Backend, CanvasPrimitive, CanvasScene, Color, ContainerDirection, MenuId,
+    MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -417,6 +421,7 @@ unsafe extern "system" fn window_proc(
     const WM_KEYUP: u32 = 0x0101;
     const WM_CONTEXTMENU: u32 = 0x007B;
     const WM_DESTROY: u32 = 0x0002;
+    const WM_PAINT: u32 = 0x000F;
     const WM_CTLCOLORBTN: u32 = 0x0135;
     const WM_CTLCOLORDLG: u32 = 0x0136;
     const WM_CTLCOLOREDIT: u32 = 0x0133;
@@ -533,11 +538,29 @@ unsafe extern "system" fn window_proc(
         return LRESULT(0);
     }
 
+    if msg == WM_PAINT {
+        // Canvas widgets replay their stored scene; only scenes applied
+        // through `set_canvas_scene` attach this property.
+        let prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+        if !prop.0.is_null() {
+            let mut ps = PAINTSTRUCT::default();
+            let hdc = BeginPaint(hwnd, &mut ps);
+            paint_canvas_scene(hdc, &*(prop.0 as *const CanvasScene));
+            let _ = EndPaint(hwnd, &ps);
+            return LRESULT(0);
+        }
+    }
+
     if msg == WM_DESTROY {
         // Release the background brush attached by `set_background_color`.
         let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
+        }
+        // Release the canvas scene attached by `set_canvas_scene`.
+        let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+        if !scene_prop.0.is_null() {
+            drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
         }
         if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
             PostQuitMessage(0);
@@ -890,6 +913,22 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
+            }
+
+            if spec.kind == WidgetKind::Canvas {
+                // Seed from a declarative spec so the first paint already has
+                // the scene; `set_canvas_scene` handles later replacements.
+                if let Some(scene) = &spec.canvas_scene {
+                    if !scene
+                        .primitives
+                        .iter()
+                        .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+                    {
+                        let boxed = Box::into_raw(Box::new(scene.clone()));
+                        let _ =
+                            SetPropW(hwnd, w!("NGRS_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+                    }
+                }
             }
 
             if spec.kind == WidgetKind::DataList {
@@ -1705,7 +1744,29 @@ impl Backend for Win32Backend {
         if widget.kind != WidgetKind::Canvas {
             return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
         }
+        if scene
+            .primitives
+            .iter()
+            .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+        {
+            // GDI cannot decode image files; report the gap instead of
+            // silently skipping the primitive (typed canvas images are owned
+            // by the drawing epic, B-125).
+            return Err(GuiError::UnsupportedWidget("canvas_image"));
+        }
+        let hwnd = widget.hwnd;
         self.canvas_scenes.insert(widget_id, scene.clone());
+        unsafe {
+            // The native window owns the painted scene through a property so
+            // `window_proc` can replay it during `WM_PAINT`.
+            let existing = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+            if !existing.0.is_null() {
+                drop(Box::from_raw(existing.0 as *mut CanvasScene));
+            }
+            let boxed = Box::into_raw(Box::new(scene.clone()));
+            let _ = SetPropW(hwnd, w!("NGRS_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
         Ok(())
     }
 
@@ -1778,6 +1839,7 @@ impl Backend for Win32Backend {
             children.retain(|&id| id != widget_id);
         }
         self.demo_cube_widgets.remove(&widget_id);
+        self.canvas_scenes.remove(&widget_id);
         self.tooltips.remove(&widget_id);
         self.tooltip_controls.remove(&widget_id);
         Ok(())
@@ -2186,6 +2248,122 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
 
     let _ = ReleaseDC(Some(hwnd), hdc);
     Ok(())
+}
+
+/// Packs a shared-model color into a GDI `COLORREF`.
+fn colorref(color: Color) -> COLORREF {
+    COLORREF((color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16))
+}
+
+/// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
+/// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
+/// carrying the `NGRS_CANVAS_SCENE` property (see `set_canvas_scene`).
+///
+/// Scenes containing `CanvasPrimitive::Image` are rejected before they are
+/// stored, because GDI cannot decode image files.
+unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene) {
+    // Deterministic white background, matching the other backends.
+    let bounds = RECT {
+        left: 0,
+        top: 0,
+        right: scene.logical_width.max(0.0) as i32,
+        bottom: scene.logical_height.max(0.0) as i32,
+    };
+    let white = GetStockObject(WHITE_BRUSH);
+    FillRect(hdc, &bounds, HBRUSH(white.0));
+
+    for primitive in &scene.primitives {
+        match primitive {
+            CanvasPrimitive::Rect {
+                rect,
+                fill,
+                stroke,
+                stroke_width,
+            } => {
+                let gdi_rect = RECT {
+                    left: rect.x,
+                    top: rect.y,
+                    right: rect.x + rect.width,
+                    bottom: rect.y + rect.height,
+                };
+                if let Some(fill) = fill {
+                    let brush = CreateSolidBrush(colorref(*fill));
+                    FillRect(hdc, &gdi_rect, brush);
+                    let _ = DeleteObject(HGDIOBJ(brush.0));
+                }
+                if let Some(stroke) = stroke {
+                    let pen = CreatePen(
+                        PS_SOLID,
+                        i32::from((*stroke_width).max(1)),
+                        colorref(*stroke),
+                    );
+                    let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+                    // Hollow interior so only the frame is stroked.
+                    let old_brush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+                    let _ = Rectangle(
+                        hdc,
+                        gdi_rect.left,
+                        gdi_rect.top,
+                        gdi_rect.right,
+                        gdi_rect.bottom,
+                    );
+                    let _ = SelectObject(hdc, old_brush);
+                    let _ = SelectObject(hdc, old_pen);
+                    let _ = DeleteObject(HGDIOBJ(pen.0));
+                }
+            }
+            CanvasPrimitive::Line {
+                from,
+                to,
+                color,
+                width,
+            } => {
+                let pen = CreatePen(PS_SOLID, i32::from((*width).max(1)), colorref(*color));
+                let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+                let _ = MoveToEx(hdc, from.0, from.1, None);
+                let _ = LineTo(hdc, to.0, to.1);
+                let _ = SelectObject(hdc, old_pen);
+                let _ = DeleteObject(HGDIOBJ(pen.0));
+            }
+            CanvasPrimitive::Text {
+                pos,
+                text,
+                color,
+                size,
+            } => {
+                let face = to_wide("Segoe UI");
+                let font = CreateFontW(
+                    -i32::from((*size).max(1)), // negative height = character height
+                    0,
+                    0,
+                    0,
+                    FW_NORMAL.0 as i32,
+                    0,
+                    0,
+                    0,
+                    DEFAULT_CHARSET,
+                    OUT_DEFAULT_PRECIS,
+                    CLIP_DEFAULT_PRECIS,
+                    CLEARTYPE_QUALITY,
+                    u32::from(DEFAULT_PITCH.0),
+                    PCWSTR(face.as_ptr()),
+                );
+                let old_font = SelectObject(hdc, HGDIOBJ(font.0));
+                let old_color = SetTextColor(hdc, colorref(*color));
+                let old_mode = SetBkMode(hdc, TRANSPARENT);
+                let chars: Vec<u16> = text.encode_utf16().collect();
+                let _ = TextOutW(hdc, pos.0, pos.1, &chars);
+                let _ = SetBkMode(hdc, BACKGROUND_MODE(old_mode as u32));
+                let _ = SetTextColor(hdc, old_color);
+                let _ = SelectObject(hdc, old_font);
+                let _ = DeleteObject(HGDIOBJ(font.0));
+            }
+            CanvasPrimitive::Image { .. } => {
+                // Rejected in `set_canvas_scene`; kept unreachable so a
+                // future paint path cannot silently skip images.
+            }
+        }
+    }
 }
 
 impl Win32Backend {

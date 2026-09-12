@@ -48,6 +48,23 @@ impl<T: Clone + PartialEq> Signal<T> {
         }
     }
 
+    /// Mutates the value in place and notifies listeners once if it changed.
+    ///
+    /// This is the main entry point for the observable store: views subscribe
+    /// with [`Signal::subscribe`] and rebuild the affected widgets when the
+    /// value they depend on changes.
+    pub fn update(&self, mutate: impl FnOnce(&mut T)) {
+        let mut inner = self.inner.borrow_mut();
+        let mut candidate = inner.value.clone();
+        mutate(&mut candidate);
+        if inner.value != candidate {
+            inner.value = candidate.clone();
+            for listener in &inner.listeners {
+                listener(&candidate);
+            }
+        }
+    }
+
     /// Registers a callback to be invoked when the value changes.
     pub fn subscribe<F: Fn(&T) + 'static>(&self, callback: F) {
         self.inner.borrow_mut().listeners.push(Box::new(callback));

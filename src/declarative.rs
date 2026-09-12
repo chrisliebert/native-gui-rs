@@ -323,6 +323,135 @@ impl DataGrid {
     }
 }
 
+/// Builds and attaches widgets imperatively from a terse declarative block.
+///
+/// The macro expands to `Ui::create` + `Ui::attach` calls (plus `set_text`
+/// where text is given), so it adds no runtime machinery: the widget ids it
+/// binds are ordinary `WidgetId` values in the caller's scope, creation runs
+/// depth-first, and failures panic with a `ui!:` prefixed message (creation of
+/// an unknown kind is a programming error, not a runtime condition).
+///
+/// Grammar:
+/// - `window <id>: <title-expr> => { ...children... }` — the root window;
+///   the title may be any expression.
+/// - `label|button|checkbox|text_input|text_area <id>: "<literal>"`
+/// - `progress_bar|slider <id>`
+/// - `container <id>: { ...children... }`
+/// - `any <id>: [<WidgetKind expr>]` — any widget kind without text.
+///
+/// ```
+/// use native_gui_rs::backend::mock::MockBackend;
+/// use native_gui_rs::{Ui, WidgetKind};
+///
+/// let mut ui = Ui::new(MockBackend::default());
+///
+/// native_gui_rs::ui! { ui =>
+///     window root: "Demo" => {
+///         label greeting: "Hello",
+///         button go: "Click",
+///         container form: {
+///             text_input name: "Ada",
+///             progress_bar progress,
+///         },
+///     }
+/// }
+///
+/// assert_eq!(ui.widget_count(), 6);
+/// assert_eq!(ui.widget(go).and_then(|spec| spec.text.as_deref()), Some("Click"));
+/// assert_eq!(ui.widget(progress).and_then(|spec| spec.parent), Some(form));
+/// # let _ = (root, greeting, name);
+/// ```
+#[macro_export]
+macro_rules! ui {
+    ( $ui:expr => window $root:ident : $title:expr => { $($children:tt)* } ) => {
+        let $root = $ui
+            .create($crate::WidgetKind::Window, Some($title))
+            .expect("ui!: create Window");
+        $crate::__ngrs_ui_children!($ui, $root, $($children)*);
+    };
+}
+
+/// Internal recursion for [`ui!`]; not part of the public API.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_ui_children {
+    // Nothing left (empty list or a trailing comma).
+    ( $ui:expr, $parent:ident ) => {};
+    ( $ui:expr, $parent:ident, ) => {};
+    // Consume the comma between two children.
+    ( $ui:expr, $parent:ident, , $($rest:tt)* ) => {
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Leaf widgets with literal text.
+    ( $ui:expr, $parent:ident, label $name:ident : $text:literal $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Label, Some($text))
+            .expect("ui!: create Label");
+        $ui.attach($parent, $name).expect("ui!: attach Label");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, button $name:ident : $text:literal $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Button, Some($text))
+            .expect("ui!: create Button");
+        $ui.attach($parent, $name).expect("ui!: attach Button");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, checkbox $name:ident : $text:literal $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Checkbox, Some($text))
+            .expect("ui!: create Checkbox");
+        $ui.attach($parent, $name).expect("ui!: attach Checkbox");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, text_input $name:ident : $text:literal $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::TextInput, Some($text))
+            .expect("ui!: create TextInput");
+        $ui.attach($parent, $name).expect("ui!: attach TextInput");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, text_area $name:ident : $text:literal $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::TextArea, Some($text))
+            .expect("ui!: create TextArea");
+        $ui.attach($parent, $name).expect("ui!: attach TextArea");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Leaf widgets without text.
+    ( $ui:expr, $parent:ident, progress_bar $name:ident $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::ProgressBar, None)
+            .expect("ui!: create ProgressBar");
+        $ui.attach($parent, $name).expect("ui!: attach ProgressBar");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, slider $name:ident $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Slider, None)
+            .expect("ui!: create Slider");
+        $ui.attach($parent, $name).expect("ui!: attach Slider");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Containers recurse into their own children first.
+    ( $ui:expr, $parent:ident, container $name:ident : { $($children:tt)* } $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Container, None)
+            .expect("ui!: create Container");
+        $ui.attach($parent, $name).expect("ui!: attach Container");
+        $crate::__ngrs_ui_children!($ui, $name, $($children)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Escape hatch: any widget kind without text.
+    ( $ui:expr, $parent:ident, any $name:ident : [ $kind:expr ] $($rest:tt)* ) => {
+        let $name = $ui
+            .create($kind, None)
+            .expect("ui!: create widget");
+        $ui.attach($parent, $name).expect("ui!: attach widget");
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -400,5 +529,90 @@ mod tests {
     #[test]
     fn text_area_builder_uses_text_area_kind() {
         assert_eq!(TextArea::new("").kind, WidgetKind::TextArea);
+    }
+
+    #[test]
+    fn ui_macro_builds_attaches_and_binds_a_tree() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui =>
+            window root: "Demo" => {
+                label greeting: "Hello",
+                button go: "Click",
+                container form: {
+                    text_input name: "Ada",
+                    progress_bar progress,
+                },
+            }
+        }
+
+        assert_eq!(ui.widget_count(), 6);
+        assert_eq!(
+            ui.widget(root).map(|spec| spec.kind),
+            Some(WidgetKind::Window)
+        );
+        assert_eq!(
+            ui.widget(greeting).and_then(|spec| spec.text.as_deref()),
+            Some("Hello")
+        );
+        assert_eq!(
+            ui.widget(go).and_then(|spec| spec.text.as_deref()),
+            Some("Click")
+        );
+        assert_eq!(
+            ui.widget(form).map(|spec| spec.kind),
+            Some(WidgetKind::Container)
+        );
+        assert_eq!(
+            ui.widget(name).and_then(|spec| spec.text.as_deref()),
+            Some("Ada")
+        );
+        assert_eq!(
+            ui.widget(progress).map(|spec| spec.kind),
+            Some(WidgetKind::ProgressBar)
+        );
+
+        assert_eq!(ui.widget(greeting).and_then(|spec| spec.parent), Some(root));
+        assert_eq!(ui.widget(go).and_then(|spec| spec.parent), Some(root));
+        assert_eq!(ui.widget(form).and_then(|spec| spec.parent), Some(root));
+        assert_eq!(ui.widget(name).and_then(|spec| spec.parent), Some(form));
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.parent), Some(form));
+    }
+
+    #[test]
+    fn ui_macro_supports_generic_kinds_and_empty_containers() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui =>
+            window root: "Demo" => {
+                any sep: [WidgetKind::Separator],
+                any slider: [WidgetKind::Slider],
+                container empty: {},
+                checkbox dark: "Dark mode",
+            }
+        }
+
+        assert_eq!(ui.widget_count(), 5);
+        assert_eq!(
+            ui.widget(sep).map(|spec| spec.kind),
+            Some(WidgetKind::Separator)
+        );
+        assert_eq!(
+            ui.widget(slider).map(|spec| spec.kind),
+            Some(WidgetKind::Slider)
+        );
+        assert_eq!(
+            ui.widget(empty).map(|spec| spec.kind),
+            Some(WidgetKind::Container)
+        );
+        assert_eq!(
+            ui.widget(dark).and_then(|spec| spec.text.as_deref()),
+            Some("Dark mode")
+        );
+        assert_eq!(ui.widget(sep).and_then(|spec| spec.parent), Some(root));
     }
 }
