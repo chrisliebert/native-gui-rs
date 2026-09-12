@@ -7,6 +7,7 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Native Windows accessibility bridge (CAP-001c, B-206): `Window`, `Container`, `SplitPane`, `Canvas`, and `DataGrid` answer `WM_GETOBJECT` with an `IAccessible` object serving accessible name/description/role/state/default action (plus location and hit-testing) from live shared metadata, so `Ui::set_accessible_name`/`set_accessible_description` apply immediately; standard controls keep the system object and return the typed `GuiError::UnsupportedCapability` error (override tracked in B-221). Verified at runtime via `cargo test --features windows-backend --lib accessible` (`AccessibleObjectFromWindow`).
 - Portable desktop accessibility model (CAP-001a, B-204): `AccessibleRole` roles for every `WidgetKind`, `AccessibilitySpec` (name/description/role) on `WidgetSpec`, derived `AccessibilityState`, per-role `AccessibleAction` metadata, `Ui::set_accessible_name` / `set_accessible_description` / `accessibility` accessors, and a typed `GuiError::UnsupportedCapability` default so backends without a native accessibility bridge fail loudly; GTK/Win32/Cocoa application is tracked in B-205/B-206/B-207.
 - Fully native `DataGrid` support in GTK and Win32 mirroring `wxGrid` capabilities:
   - Custom 2D rendering loop (Cairo in GTK, GDI in Win32) supporting million-row virtual scrolling.

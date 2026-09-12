@@ -43,7 +43,7 @@ cargo check --examples                                  # L0 (default)
 cargo check --examples --features gtk-backend           # L0 GTK
 cargo nextest run --profile ci --no-default-features --features gtk-backend  # L2 under the GTK feature
 bash scripts/run_widget_examples_headless.sh            # L3 (needs xvfb)
-bash scripts/capture_gui_widget_screenshots.sh          # L4 (needs xvfb + ImageMagick)
+bash scripts/capture_gui_widget_screenshots.sh          # L4 (needs xvfb + ImageMagick + xdotool/wmctrl)
 bash scripts/verify_screenshot_manifest.sh              # L4 verify
 ```
 
@@ -165,7 +165,7 @@ Rules:
 ## How to add a feature screenshot
 
 1. Add the example `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
-2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, and ImageMagick. It writes the PNG and updates `manifest.json`.
+2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, ImageMagick, and `xdotool` (or `wmctrl`). The script refuses to run outside Xvfb and captures only the launched example's own window (located by PID), so editor/desktop windows can never leak into a capture. It writes the PNG and updates `manifest.json`.
 3. Add a gallery row above with the feature's `screenshots/widgets/` PNG path and set `Status` to `captured`.
 4. Re-run `bash scripts/verify_screenshot_manifest.sh` until it passes.
 

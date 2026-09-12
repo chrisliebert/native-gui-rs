@@ -15,7 +15,7 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 |---|---|---|---|---|
 | **Windows** | Win32 | Live / In-Progress | 42 / 43 | 97.7% |
 | **macOS** | Cocoa | In Development | 0 / 43 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 27 / 43 | 62.8% |
+| **Linux** | GTK4 | Live Reference | 26 / 43 | 60.5% |
 | **Android** | Android View | Planned (v2 Mobile) | 0 / 43 | 0.0% |
 | **iOS** | UIKit | Planned (v2 Mobile) | 0 / 43 | 0.0% |
 
@@ -53,7 +53,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |
 |---|---|---|---|---|---|---|
-| [AlertDialog](widget-reference.md#alertdialog)<br/>`gui_widget_alert_dialog` | Modal message alert dialog for Information, Warning, Error, and Confirmation prompts. | [![AlertDialog Windows](screenshots/windows/widgets/gui_widget_alert_dialog.png)](screenshots/windows/widgets/gui_widget_alert_dialog.png) | *In Development (Cocoa)* | [![AlertDialog Linux](screenshots/linux/widgets/gui_widget_alert_dialog.png)](screenshots/linux/widgets/gui_widget_alert_dialog.png) | *Planned (Android View)* | *Planned (UIKit)* |
+| [AlertDialog](widget-reference.md#alertdialog)<br/>`gui_widget_alert_dialog` | Modal message alert dialog for Information, Warning, Error, and Confirmation prompts. | [![AlertDialog Windows](screenshots/windows/widgets/gui_widget_alert_dialog.png)](screenshots/windows/widgets/gui_widget_alert_dialog.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Background Colors](widget-reference.md#container)<br/>`gui_widget_background_colors` | Dynamic background color customization and container color theming. | [![Background Colors Windows](screenshots/windows/widgets/gui_widget_background_colors.png)](screenshots/windows/widgets/gui_widget_background_colors.png) | *In Development (Cocoa)* | [![Background Colors Linux](screenshots/linux/widgets/gui_widget_background_colors.png)](screenshots/linux/widgets/gui_widget_background_colors.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Button](widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | *In Development (Cocoa)* | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Checkbox](widget-reference.md#checkbox)<br/>`gui_widget_checkbox` | Two-state boolean toggle checkbox with customizable label and change notifications. | [![Checkbox Windows](screenshots/windows/widgets/gui_widget_checkbox.png)](screenshots/windows/widgets/gui_widget_checkbox.png) | *In Development (Cocoa)* | [![Checkbox Linux](screenshots/linux/widgets/gui_widget_checkbox.png)](screenshots/linux/widgets/gui_widget_checkbox.png) | *Planned (Android View)* | *Planned (UIKit)* |
@@ -124,4 +124,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T20:36:05.353293+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T21:29:41.106857+00:00 UTC.*
