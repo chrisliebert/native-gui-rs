@@ -136,7 +136,15 @@ pub enum UiEvent {
         y: f32,
         button: u8,
     },
-    /// Keyboard input on a canvas widget.
+    /// Raw keyboard input on a focusable widget (CAP-002c). `key` is the
+    /// backend's logical key name for the pressed key and is not layout-
+    /// committed text: use [`UiEvent::Char`] for text input.
+    ///
+    /// Ordering contract: for a stroke that produces text, `KeyDown` is
+    /// reported before its [`UiEvent::Char`] and `KeyUp` after it. A stroke
+    /// claimed by a menu accelerator reports [`UiEvent::MenuItemSelected`]
+    /// instead and produces no `KeyDown` or `Char`; its `KeyUp` is still
+    /// delivered so apps can clear pressed-key state.
     KeyDown {
         widget_id: WidgetId,
         key: String,
@@ -150,6 +158,36 @@ pub enum UiEvent {
         ctrl: bool,
         shift: bool,
         alt: bool,
+    },
+    /// Committed text input for a widget (CAP-002c): direct keyboard input
+    /// and IME commits both report through this event. `text` may contain
+    /// more than one scalar (IME result strings, dead-key sequences).
+    ///
+    /// Exactly one `Char` is reported per committed text. The commit may
+    /// arrive without a preceding `KeyDown` (an IME candidate picked with
+    /// the pointer) and is never interleaved with an unfinished IME
+    /// composition — while a composition is active, text stays in
+    /// [`UiEvent::CompositionChanged`]. Standard text controls also report
+    /// their value changes through [`UiEvent::TextChanged`].
+    Char {
+        widget_id: WidgetId,
+        text: String,
+    },
+    /// IME composition state changed for a widget (CAP-002c).
+    ///
+    /// `Some(preedit)` carries the live preedit string while a composition
+    /// is active (it may be empty for a just-started composition); `None`
+    /// marks the end of the composition exactly once, for both commits and
+    /// cancels. Repeated preedit updates that report the same string are
+    /// de-duplicated by the backend. A commit also reports
+    /// [`UiEvent::Char`] with the committed text; the relative order of
+    /// that `Char` and the ending `None` is platform-defined (Win32
+    /// commits before the end marker, GTK clears the preedit first), so
+    /// apps must treat both signals independently instead of relying on
+    /// their order.
+    CompositionChanged {
+        widget_id: WidgetId,
+        text: Option<String>,
     },
     /// Keyboard focus moved to (`focused: true`) or away from
     /// (`focused: false`) a widget (CAP-002). Programmatic

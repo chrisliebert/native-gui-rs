@@ -36,6 +36,8 @@ for %%E in (
   gui_controls_lab
   gui_preferences
   gui_background_tasks
+  gui_taborder
+  gui_keyboard
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

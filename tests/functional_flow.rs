@@ -96,7 +96,11 @@ fn functional_focus_traversal_round_trips_on_mock() {
     // Focus changes surface as events and keep the Ui record in sync.
     let mut focused = Vec::new();
     ui.dispatch_events(|event| {
-        if let UiEvent::FocusChanged { widget_id, focused: f } = event {
+        if let UiEvent::FocusChanged {
+            widget_id,
+            focused: f,
+        } = event
+        {
             focused.push((widget_id, f));
         }
     })
@@ -328,6 +332,102 @@ fn functional_canvas_input_events_preserve_order() {
         ui.poll_event().unwrap(),
         Some(UiEvent::PointerUp { .. })
     ));
+}
+
+/// Mock oracle for the CAP-002c keyboard contract (B-225): a typed stroke is
+/// `KeyDown` -> committed `Char` -> `KeyUp`, and an IME composition reports
+/// its preedit updates followed by one commit `Char` and the closing `None`.
+/// Native lanes must reproduce this stream (Win32 runtime evidence lives in
+/// `windows_win32.rs`; GTK/macOS are CI-lane pending).
+#[test]
+fn functional_keyboard_text_and_ime_events_preserve_contract() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Keyboard")).unwrap();
+    let input = ui.create(WidgetKind::TextArea, Some("")).unwrap();
+    ui.attach(window, input).unwrap();
+
+    ui.backend_mut().push_event(UiEvent::KeyDown {
+        widget_id: input,
+        key: "U+0041".to_owned(),
+        ctrl: false,
+        shift: false,
+        alt: false,
+    });
+    ui.backend_mut().push_event(UiEvent::Char {
+        widget_id: input,
+        text: "a".to_owned(),
+    });
+    ui.backend_mut().push_event(UiEvent::KeyUp {
+        widget_id: input,
+        key: "U+0041".to_owned(),
+        ctrl: false,
+        shift: false,
+        alt: false,
+    });
+    ui.backend_mut().push_event(UiEvent::CompositionChanged {
+        widget_id: input,
+        text: Some("に".to_owned()),
+    });
+    ui.backend_mut().push_event(UiEvent::CompositionChanged {
+        widget_id: input,
+        text: Some("にほ".to_owned()),
+    });
+    ui.backend_mut().push_event(UiEvent::Char {
+        widget_id: input,
+        text: "日本".to_owned(),
+    });
+    ui.backend_mut().push_event(UiEvent::CompositionChanged {
+        widget_id: input,
+        text: None,
+    });
+
+    let mut seen = Vec::new();
+    while let Some(event) = ui.poll_event().unwrap() {
+        if matches!(
+            event,
+            UiEvent::KeyDown { .. }
+                | UiEvent::KeyUp { .. }
+                | UiEvent::Char { .. }
+                | UiEvent::CompositionChanged { .. }
+        ) {
+            seen.push(event);
+        }
+    }
+
+    assert_eq!(
+        seen.len(),
+        7,
+        "every keyboard event surfaces once: {seen:?}"
+    );
+    assert!(
+        matches!(seen[0], UiEvent::KeyDown { .. }),
+        "KeyDown opens the stroke: {seen:?}"
+    );
+    assert!(
+        matches!(&seen[1], UiEvent::Char { text, .. } if text == "a"),
+        "the committed Char follows KeyDown: {seen:?}"
+    );
+    assert!(
+        matches!(seen[2], UiEvent::KeyUp { .. }),
+        "KeyUp closes the stroke: {seen:?}"
+    );
+    assert!(
+        matches!(&seen[3], UiEvent::CompositionChanged { text: Some(preedit), .. } if preedit == "に"),
+        "the first preedit update: {seen:?}"
+    );
+    assert!(
+        matches!(&seen[4], UiEvent::CompositionChanged { text: Some(preedit), .. } if preedit == "にほ"),
+        "the second preedit update: {seen:?}"
+    );
+    assert!(
+        matches!(&seen[5], UiEvent::Char { text, .. } if text == "日本"),
+        "an IME commit is one Char with the full result: {seen:?}"
+    );
+    assert!(
+        matches!(seen[6], UiEvent::CompositionChanged { text: None, .. }),
+        "the composition end marker closes the lifecycle: {seen:?}"
+    );
 }
 
 #[test]

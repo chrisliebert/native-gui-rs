@@ -14,6 +14,14 @@
 // primitives in `drawRect:`). `VulkanCanvas` returns a structured
 // `UnsupportedWidget` because macOS has no portable Vulkan equivalent.
 //
+// The shared accessibility metadata (CAP-001) is applied through the
+// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
+// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
+// for the kinds where AppKit derives no honest role (`Container`, `Canvas`,
+// `LinkLabel`); standard controls keep their class-derived role. The mapping
+// is selector-sensitive, so `docs/backlog.md` B-207 tracks the live macOS
+// smoke that captures the accessibility evidence in the macOS CI lane.
+//
 // The collection controls (ListView, TreeView, DataList, DataGrid) remain
 // structured errors: their `NSTableView`/`NSOutlineView` data-source bridge is
 // selector-sensitive and needs a live macOS smoke, so it is tracked separately
@@ -49,6 +57,7 @@ use objc::declare::ClassDecl;
 use objc::runtime::{Class, Object, Sel};
 use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
 
+use crate::access::AccessibleRole;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
@@ -161,6 +170,94 @@ fn is_container(kind: WidgetKind) -> bool {
         kind,
         WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
     )
+}
+
+/// NSAccessibility role identifiers applied through `setAccessibilityRole:`.
+///
+/// The values are the strings behind AppKit's `NSAccessibilityRole`
+/// constants (for example `NSAccessibilityButtonRole` == `"AXButton"`), kept
+/// as literals so the mapping does not depend on the deprecated `cocoa`
+/// crate exposing every constant. The live macOS smoke (`docs/backlog.md`
+/// B-207) compares the role a view reports against this table.
+fn ns_role_string(role: AccessibleRole) -> &'static str {
+    match role {
+        AccessibleRole::Window => "AXWindow",
+        AccessibleRole::Container => "AXGroup",
+        // AppKit dialogs/alerts are windows with dialog subroles; the shared
+        // `FileChooserDialog`/`AlertDialog` widgets are trigger buttons on
+        // macOS, so these entries document the window semantics only and are
+        // never applied to a standard control.
+        AccessibleRole::Dialog | AccessibleRole::Alert => "AXWindow",
+        AccessibleRole::Label => "AXStaticText",
+        AccessibleRole::Button => "AXButton",
+        AccessibleRole::CheckBox => "AXCheckBox",
+        AccessibleRole::RadioButton => "AXRadioButton",
+        AccessibleRole::Slider => "AXSlider",
+        AccessibleRole::SpinBox => "AXIncrementor",
+        AccessibleRole::ProgressBar => "AXProgressIndicator",
+        AccessibleRole::Separator => "AXSplitter",
+        AccessibleRole::Group => "AXGroup",
+        AccessibleRole::TabList => "AXTabGroup",
+        AccessibleRole::Image => "AXImage",
+        AccessibleRole::DatePicker => "AXDateTimeArea",
+        AccessibleRole::Link => "AXLink",
+        AccessibleRole::TextInput => "AXTextField",
+        AccessibleRole::TextArea => "AXTextArea",
+        AccessibleRole::ComboBox => "AXComboBox",
+        AccessibleRole::List => "AXList",
+        AccessibleRole::Tree => "AXOutline",
+        AccessibleRole::Table => "AXTable",
+        AccessibleRole::SplitPane => "AXSplitGroup",
+        // Deliberately the same graphic role as `Image`, mirroring the Win32
+        // MSAA mapping (`ROLE_SYSTEM_GRAPHIC` for both).
+        AccessibleRole::Canvas => "AXImage",
+    }
+}
+
+/// Role override applied to a view at creation, or `None` when AppKit's
+/// class-derived role is the honest native mapping for that kind.
+///
+/// The CAP-001 design makes portably overriding derived roles a non-goal, so
+/// only the kinds without an honest derived role are overridden: the plain
+/// `NSView` container and the custom canvas view derive nothing, and the
+/// borderless `NSButton` used for links would otherwise announce as a
+/// button. `FileChooserDialog`/`AlertDialog` keep the derived button role
+/// because the native object is a trigger, not the dialog.
+fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
+    match kind {
+        WidgetKind::Container => Some(ns_role_string(AccessibleRole::Container)),
+        WidgetKind::Canvas => Some(ns_role_string(AccessibleRole::Canvas)),
+        WidgetKind::LinkLabel => Some(ns_role_string(AccessibleRole::Link)),
+        _ => None,
+    }
+}
+
+/// Applies the shared accessibility metadata (CAP-001) through the
+/// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
+/// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
+/// where [`role_override_for_kind`] returns one.
+unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) {
+    if let Some(name) = &spec.accessibility.name {
+        let value = make_nsstring(name);
+        let _: () = msg_send![view, setAccessibilityLabel: value];
+        release_object(value);
+    }
+    if let Some(description) = &spec.accessibility.description {
+        let value = make_nsstring(description);
+        let _: () = msg_send![view, setAccessibilityHelp: value];
+        release_object(value);
+    }
+    if let Some(role) = role_override_for_kind(spec.kind) {
+        let value = make_nsstring(role);
+        let _: () = msg_send![view, setAccessibilityRole: value];
+        release_object(value);
+    }
+    if spec.kind == WidgetKind::Canvas {
+        // A leaf drawing surface: standard controls are accessibility
+        // elements already, so the custom view opts in explicitly and the
+        // applied label/role are actually exposed to VoiceOver.
+        let _: () = msg_send![view, setAccessibilityElement: YES];
+    }
 }
 
 thread_local! {
@@ -538,6 +635,85 @@ extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
     YES
 }
 
+/// Reports that the canvas can take keyboard focus: `keyDown:`/`keyUp:`
+/// (CAP-002c) need the view to be a valid first responder, and B-224's
+/// `Backend::set_focus` checks `acceptsFirstResponder` before
+/// `makeFirstResponder:`.
+extern "C" fn canvas_accepts_first_responder(_this: &Object, _cmd: Sel) -> BOOL {
+    YES
+}
+
+/// Reads an `NSString` into a Rust string (empty when the object is nil).
+unsafe fn nsstring_to_string(value: id) -> String {
+    if value == nil {
+        return String::new();
+    }
+    let utf8: *const std::os::raw::c_char = msg_send![value, UTF8String];
+    if utf8.is_null() {
+        return String::new();
+    }
+    std::ffi::CStr::from_ptr(utf8)
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Reads the portable ctrl/shift/alt triple from an `NSEvent`. AppKit's
+/// Command key plays the "command" role in shortcuts, so it maps to `ctrl`.
+unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
+    let flags: NSEventModifierFlags = msg_send![event, modifierFlags];
+    (
+        flags.contains(NSEventModifierFlags::NSCommandKeyMask),
+        flags.contains(NSEventModifierFlags::NSShiftKeyMask),
+        flags.contains(NSEventModifierFlags::NSAlternateKeyMask),
+    )
+}
+
+/// Reports a canvas stroke through the shared keyboard contract (B-225):
+/// `KeyDown` first, then the layout-committed text as `Char` when the stroke
+/// produced any, matching the Win32 lane's ordering. Menu key equivalents are
+/// claimed by AppKit before `keyDown:` runs, so accelerator strokes never
+/// reach this handler; IME composition on Cocoa lands with the
+/// `NSTextInputClient` bridge (B-155), so the canvas reports no
+/// `CompositionChanged` yet.
+extern "C" fn canvas_key_down(this: &Object, _cmd: Sel, event: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let characters: id = msg_send![event, characters];
+        let text = nsstring_to_string(characters);
+        let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let (ctrl, shift, alt) = event_modifiers(event);
+        push_bridged_event(UiEvent::KeyDown {
+            widget_id: WidgetId(widget_id),
+            key: nsstring_to_string(key_name),
+            ctrl,
+            shift,
+            alt,
+        });
+        if !text.is_empty() && !text.chars().all(char::is_control) {
+            push_bridged_event(UiEvent::Char {
+                widget_id: WidgetId(widget_id),
+                text,
+            });
+        }
+    }
+}
+
+/// Reports the release of a canvas stroke as `KeyUp` (B-225).
+extern "C" fn canvas_key_up(this: &Object, _cmd: Sel, event: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let (ctrl, shift, alt) = event_modifiers(event);
+        push_bridged_event(UiEvent::KeyUp {
+            widget_id: WidgetId(widget_id),
+            key: nsstring_to_string(key_name),
+            ctrl,
+            shift,
+            alt,
+        });
+    }
+}
+
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
     if let Some(class) = Class::get("NGRSCanvasView") {
@@ -554,6 +730,18 @@ fn canvas_view_class() -> &'static Class {
         decl.add_method(
             sel!(isFlipped),
             canvas_is_flipped as extern "C" fn(&Object, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(acceptsFirstResponder),
+            canvas_accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(keyDown:),
+            canvas_key_down as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(keyUp:),
+            canvas_key_up as extern "C" fn(&Object, Sel, id),
         );
     }
     decl.register()
@@ -1144,6 +1332,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
         let _: () = msg_send![view, setToolTip: tip];
         release_object(tip);
     }
+    // Shared accessibility metadata (CAP-001): label/help for every widget,
+    // role only where AppKit derives no honest role.
+    apply_accessible_metadata(view, spec);
 
     Ok(view)
 }
@@ -1784,6 +1975,70 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        unsafe {
+            // AppKit routes keyboard focus through the window's first
+            // responder: `acceptsFirstResponder` decides whether the view can
+            // take it and `makeFirstResponder:` applies it (B-224). The
+            // resulting transition is reported like Mock does.
+            let window: id = msg_send![view, window];
+            if window == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: cannot focus a widget without a window".to_owned(),
+                ));
+            }
+            let accepted: BOOL = msg_send![view, acceptsFirstResponder];
+            if accepted == NO {
+                return Err(GuiError::Backend(
+                    "macOS backend: widget does not accept first responder".to_owned(),
+                ));
+            }
+            let previous: id = msg_send![window, firstResponder];
+            let changed: BOOL = msg_send![window, makeFirstResponder: view];
+            if changed == NO {
+                return Err(GuiError::Backend(
+                    "macOS backend: makeFirstResponder failed".to_owned(),
+                ));
+            }
+            if previous != view {
+                let previous_widget = self
+                    .widgets
+                    .iter()
+                    .find_map(|(id, entry)| (entry.view == previous).then_some(*id));
+                if let Some(previous_id) = previous_widget {
+                    self.events.push_back(UiEvent::FocusChanged {
+                        widget_id: previous_id,
+                        focused: false,
+                    });
+                }
+                self.events.push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if !is_control(kind) {
+            return Err(GuiError::UnsupportedWidget("set_focusable"));
+        }
+        unsafe {
+            // `NSControl` opts out of keyboard focus through
+            // `refusesFirstResponder`; `acceptsFirstResponder` derives from
+            // it, which is what `set_focus` checks.
+            let refuses = if focusable { NO } else { YES };
+            let _: () = msg_send![view, setRefusesFirstResponder: refuses];
+        }
+        Ok(())
+    }
+
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -1867,6 +2122,32 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        unsafe {
+            // AppKit merges the override onto the class-derived accessible
+            // object; the shared `Ui` also records it in the widget spec.
+            let value = make_nsstring(name);
+            let _: () = msg_send![view, setAccessibilityLabel: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        unsafe {
+            let value = make_nsstring(description);
+            let _: () = msg_send![view, setAccessibilityHelp: value];
+            release_object(value);
+        }
+        Ok(())
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.pump_native_events();
         Ok(self.events.pop_front())
@@ -1912,5 +2193,100 @@ impl Backend for MacosBackend {
             });
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every portable role resolves to a concrete AppKit accessibility role
+    /// identifier (the values behind the `NSAccessibilityRole` constants).
+    #[test]
+    fn every_portable_role_maps_to_an_appkit_role_identifier() {
+        let roles = [
+            AccessibleRole::Window,
+            AccessibleRole::Container,
+            AccessibleRole::Dialog,
+            AccessibleRole::Alert,
+            AccessibleRole::Label,
+            AccessibleRole::Button,
+            AccessibleRole::CheckBox,
+            AccessibleRole::RadioButton,
+            AccessibleRole::Slider,
+            AccessibleRole::SpinBox,
+            AccessibleRole::ProgressBar,
+            AccessibleRole::Separator,
+            AccessibleRole::Group,
+            AccessibleRole::TabList,
+            AccessibleRole::Image,
+            AccessibleRole::DatePicker,
+            AccessibleRole::Link,
+            AccessibleRole::TextInput,
+            AccessibleRole::TextArea,
+            AccessibleRole::ComboBox,
+            AccessibleRole::List,
+            AccessibleRole::Tree,
+            AccessibleRole::Table,
+            AccessibleRole::SplitPane,
+            AccessibleRole::Canvas,
+        ];
+
+        for role in roles {
+            let identifier = ns_role_string(role);
+            assert!(
+                identifier.starts_with("AX"),
+                "{role:?} mapped to non-AppKit role {identifier}"
+            );
+        }
+        // `Canvas` intentionally shares the graphic role with `Image`,
+        // matching the Win32 MSAA mapping (`ROLE_SYSTEM_GRAPHIC` for both).
+        assert_eq!(
+            ns_role_string(AccessibleRole::Canvas),
+            ns_role_string(AccessibleRole::Image)
+        );
+    }
+
+    /// Role overrides are scoped to the kinds where AppKit derives no honest
+    /// role; standard controls keep their class-derived role (CAP-001
+    /// non-goal: no portable role overrides where the platform derives one).
+    #[test]
+    fn role_overrides_are_scoped_to_underived_roles() {
+        assert_eq!(
+            role_override_for_kind(WidgetKind::Container),
+            Some("AXGroup")
+        );
+        assert_eq!(role_override_for_kind(WidgetKind::Canvas), Some("AXImage"));
+        assert_eq!(
+            role_override_for_kind(WidgetKind::LinkLabel),
+            Some("AXLink")
+        );
+
+        for kind in [
+            WidgetKind::Window,
+            WidgetKind::Button,
+            WidgetKind::Label,
+            WidgetKind::Checkbox,
+            WidgetKind::RadioButton,
+            WidgetKind::Slider,
+            WidgetKind::SpinBox,
+            WidgetKind::ProgressBar,
+            WidgetKind::GroupBox,
+            WidgetKind::Tabs,
+            WidgetKind::Image,
+            WidgetKind::DatePicker,
+            WidgetKind::TextInput,
+            WidgetKind::TextArea,
+            WidgetKind::ComboBox,
+            WidgetKind::SplitPane,
+            WidgetKind::FileChooserDialog,
+            WidgetKind::AlertDialog,
+        ] {
+            assert_eq!(
+                role_override_for_kind(kind),
+                None,
+                "kind {kind:?} should keep its AppKit-derived role"
+            );
+        }
     }
 }

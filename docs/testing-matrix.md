@@ -63,6 +63,8 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
+| Tab order | `gui_taborder` | `mock_taborder` |
+| Keyboard / IME | `gui_keyboard` | `mock_keyboard` |
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
@@ -101,6 +103,23 @@ quietly). The focused checks are:
 ```bash
 cargo check --example gui_background_tasks --features gtk-backend
 cargo run --example mock_background_tasks
+```
+
+The tab-order pair covers the CAP-002 focus contract: creation-order
+traversal, wrap-around in both directions, disabled-widget and
+disabled-subtree skipping, `set_focusable` overrides, focus gain/loss events,
+focus removal, and the rendered status/order/log lines. The keyboard pair
+covers the CAP-002c event contract: `KeyDown` → `Char` → `KeyUp` ordering,
+modifier strokes without commits, the IME preedit lifecycle
+(`CompositionChanged(Some)` … commit … `None`), the guard rules (duplicate end
+marker, stray `KeyUp`), log capping, and rendered counters. The focused
+checks are:
+
+```bash
+cargo check --example gui_taborder --features gtk-backend
+cargo check --example gui_keyboard --features gtk-backend
+cargo run --example mock_taborder
+cargo run --example mock_keyboard
 ```
 
 ## Per-feature screenshot gallery

@@ -46,7 +46,9 @@ Event surface (`UiEvent`) relevant to widgets:
 - `LinkActivated`
 - `ProgressChanged`
 - `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input with local coordinates and button identity.
-- `KeyDown`, `KeyUp` — Canvas keyboard input with key name and modifier state.
+- `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (CAP-002c; was Canvas-only from B-058).
+- `Char` — committed text (direct typing or IME result), one event per commit.
+- `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
 
 Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 (GTK main context / Win32 `GetMessageW`) until the next event, then returns it
@@ -62,7 +64,7 @@ Every widget carries portable accessibility metadata (CAP-001):
 - `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
 - `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
 
-Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for `Window`/`Container`/`SplitPane`/`Canvas`/`DataGrid` (B-206) and returns the typed error for standard controls until B-221 adds their accessible objects; GTK AT-SPI and Cocoa NSAccessibility application is tracked in B-205/B-207.
+Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no honest role — B-207, live macOS smoke pending); GTK AT-SPI application is tracked in B-205.
 
 ## Focus and tab order
 
@@ -72,9 +74,28 @@ Portable focus model (CAP-002):
 - `Ui::focus(widget_id)` / `Ui::focused() -> Option<WidgetId>` — programmatic focus and the current focus record.
 - `Ui::focus_order() -> Vec<WidgetId>` — tab order: focusable widgets whose own and ancestors' `enabled` flags allow input, in creation order.
 - `Ui::focus_next()` / `Ui::focus_previous()` — wrap-around traversal; returns the newly focused widget, or `None` when nothing is focusable.
-- `UiEvent::FocusChanged { widget_id, focused }` — focus transitions (Mock emits on every programmatic focus step; native producers land in B-224).
+- `UiEvent::FocusChanged { widget_id, focused }` — focus transitions (Mock and Win32 report every programmatic focus change; GTK/Cocoa emit the focus-in/out transitions they observe).
 
-Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiError::UnsupportedCapability`, so native backends fail loudly until their focus mapping lands (B-224). Removing the focused widget clears the focus record.
+Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiError::UnsupportedCapability`, so a backend without a focus mapping fails loudly. Win32 applies `SetFocus`/`WS_TABSTOP` and bridges `WM_SETFOCUS`/`WM_KILLFOCUS` into `FocusChanged` (runtime-tested), GTK applies `set_can_focus`/`grab_focus` and reports `GtkEventControllerFocus` enter/leave, and Cocoa checks `acceptsFirstResponder` and calls `makeFirstResponder:` — the GTK and macOS lanes are compile-verified and await their CI smoke evidence (B-224). Removing the focused widget clears the focus record.
+
+Example pair: `gui_taborder` / `mock_taborder` demonstrate creation-order traversal, disabled-widget and disabled-subtree skipping, `set_focusable(false)` overrides, wrap-around in both directions, focus gain/loss logging, and focus removal; the Mock walkthrough is the CI oracle for the traversal rules.
+
+## Keyboard, char, IME, and accelerator precedence
+
+Portable keyboard contract (CAP-002c, B-225):
+- `UiEvent::KeyDown` / `KeyUp { widget_id, key, ctrl, shift, alt }` — raw strokes for every focusable widget the backend owns; `key` is a backend-defined logical name, not committed text.
+- `UiEvent::Char { widget_id, text }` — committed text. One event per commit, potentially several scalars (IME result, dead-key sequence); control characters never surface.
+- `UiEvent::CompositionChanged { widget_id, text: Option<String> }` — IME composition lifecycle. `Some(preedit)` (possibly empty at start) while composing, de-duplicated against the previous preedit; one `None` ends the composition for both commits and cancels.
+
+Ordering contract: a text-producing stroke reports `KeyDown` → `Char` → `KeyUp`. IME commits may arrive without a preceding `KeyDown` (candidate chosen with the pointer); the relative order of a commit `Char` and the ending `CompositionChanged(None)` is platform-defined (Win32 commits first, GTK clears the preedit first), so apps must not depend on it.
+
+Accelerator precedence: a registered menu accelerator claims its stroke — the app receives `MenuItemSelected` and no `KeyDown`/`Char` for it, and the would-be character is dropped; the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget.
+
+Backend coverage: Win32 bridges `WM_KEYDOWN`/`WM_KEYUP` (and the `WM_SYS*` variants) from both the backend-owned windows and the standard-control subclass, joins surrogate-pair `WM_CHAR` into one `Char`, and reads IME preedits through `ImmGetCompositionStringW` at pump time (runtime-tested with `keyboard_text_input_follows_the_ordering_contract`, `menu_accelerators_take_precedence_over_widget_keys`, `ime_composition_lifecycle_reports_preedit_and_end`); GTK attaches an `EventControllerKey` to focusable widgets and bridges the canvas `IMMulticontext` commit/preedit signals; Cocoa reports the canvas `keyDown:`/`keyUp:` plus its committed characters, with full `NSTextInputClient` IME coverage still to come (B-155). The GTK/macOS lanes carry implementation only and await their CI smokes; standard text controls keep their native IM handling and report committed values through `TextChanged` as well. The Mock oracle is `tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract`.
+
+Example pair: `gui_keyboard` / `mock_keyboard` show the live stream — `KeyDown` → `Char` → `KeyUp`, preedits and commits, the guard rules (duplicate composition end marker, stray `KeyUp`), and the rendered counters; the Mock walkthrough pushes the same streams through the real `MockBackend` queue.
+
+Caret contract (documentation only): caret geometry for custom editors is owned by the text/Canvas work — `Canvas` text layout (B-126) and `StyledText` (B-079) supply caret position and metrics; the keyboard events above are the input half, and no caret engine or caret event exists in the shared API yet.
 
 ## Category index
 
@@ -467,7 +488,7 @@ Use this quick index to jump directly to a widget section.
 - Key options: `CanvasScene { logical_width, logical_height, primitives }`.
 - Primitive types: `Rect`, `Line`, `Text`, and `Image` placeholders.
 - Common APIs: `Ui::set_canvas_scene(...)`.
-- Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, and `KeyUp`.
+- Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle).
 - Example consumer: `examples/gui_wysiwyg_editor.rs`.
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NGRSCanvasView` `drawRect:` override (B-191).
 

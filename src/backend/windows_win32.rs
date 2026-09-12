@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::mem::size_of;
+use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
@@ -17,7 +17,7 @@ use windows::Win32::Graphics::Gdi::{
     GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
     ScreenToClient, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW,
     BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBRUSH, HBITMAP, HDC, HGDIOBJ, LOGFONTW, NULL_BRUSH,
+    DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HGDIOBJ, LOGFONTW, NULL_BRUSH,
     OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
@@ -35,9 +35,11 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::System::Variant::{VARIANT, VT_I4};
+use windows::Win32::System::Variant::{VARIANT, VT_DISPATCH, VT_EMPTY, VT_I4};
 use windows::Win32::UI::Accessibility::{
-    IAccessible, IAccessible_Impl, LresultFromObject, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON,
+    AccessibleObjectFromWindow, CreateStdAccessibleObject, IAccessible, IAccessible_Impl,
+    LresultFromObject, NAVDIR_DOWN, NAVDIR_FIRSTCHILD, NAVDIR_LASTCHILD, NAVDIR_LEFT, NAVDIR_NEXT,
+    NAVDIR_PREVIOUS, NAVDIR_RIGHT, NAVDIR_UP, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON,
     ROLE_SYSTEM_COMBOBOX, ROLE_SYSTEM_DIALOG, ROLE_SYSTEM_DROPLIST, ROLE_SYSTEM_GRAPHIC,
     ROLE_SYSTEM_GROUPING, ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE,
     ROLE_SYSTEM_PAGETABLIST, ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON,
@@ -50,32 +52,34 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Controls::{
     DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
     DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE,
-    TBS_HORZ, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT,
-    TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW,
-    TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
-    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32,
-    UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    TBS_HORZ, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
+    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
+    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
+    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+};
+use windows::Win32::UI::Input::Ime::{
+    ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, GetAsyncKeyState, ReleaseCapture, SetCapture,
+    EnableWindow, GetAsyncKeyState, GetFocus, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetMessageW, GetParent, GetPropW,
-    GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW,
-    RegisterClassW, RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW,
-    SetWindowLongPtrW,
-    SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
-    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK,
-    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
-    GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDC_HAND, IDYES, LBS_NOTIFY, MB_ICONERROR,
-    MB_ICONINFORMATION,
-    MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE,
-    PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
-    SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_CLIPSIBLINGS, WS_VISIBLE, WS_VSCROLL,
+    GetWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, IsWindowVisible, LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW,
+    PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
+    SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
+    ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX,
+    BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
+    ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_STYLE, GW_HWNDFIRST,
+    GW_HWNDNEXT, GW_HWNDPREV, HMENU, IDC_ARROW, IDC_HAND, IDYES, LBS_NOTIFY, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
+    OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
+    WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
@@ -309,6 +313,20 @@ const WM_BRIDGED_TAB_SELECT: u32 = 0x800E;
 /// Date-picker value change (`DTN_DATETIMECHANGE`), bridged the same way;
 /// wParam carries the picker handle.
 const WM_BRIDGED_DATE_CHANGE: u32 = 0x800F;
+/// Native focus transitions (`WM_SETFOCUS`/`WM_KILLFOCUS`), bridged from the
+/// window procedures so the pump emits `UiEvent::FocusChanged` (B-224).
+const WM_BRIDGED_FOCUS_IN: u32 = 0x8010;
+const WM_BRIDGED_FOCUS_OUT: u32 = 0x8011;
+/// Committed text input (`WM_CHAR`), bridged from the window procedures so
+/// the pump emits `UiEvent::Char` (CAP-002c).
+const WM_BRIDGED_CHAR: u32 = 0x8012;
+/// IME composition lifecycle transitions (`WM_IME_STARTCOMPOSITION`,
+/// `WM_IME_COMPOSITION` preedit updates, and `WM_IME_ENDCOMPOSITION`); the
+/// pump reads the live preedit string when it maps a start/update message
+/// (CAP-002c).
+const WM_BRIDGED_IME_START: u32 = 0x8013;
+const WM_BRIDGED_IME_UPDATE: u32 = 0x8014;
+const WM_BRIDGED_IME_END: u32 = 0x8015;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -370,6 +388,15 @@ pub struct Win32Backend {
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
+    /// Live IME preedit string per widget while a composition is active;
+    /// used to de-duplicate repeated `WM_IME_COMPOSITION` notifications.
+    ime_preedits: HashMap<WidgetId, String>,
+    /// Pending high surrogate of a `WM_CHAR` pair: Win32 delivers non-BMP
+    /// text as two messages that the pump joins into one `UiEvent::Char`.
+    pending_high_surrogates: HashMap<WidgetId, u16>,
+    /// Widget whose next bridged character must be dropped because a menu
+    /// accelerator claimed the stroke that produced it (CAP-002c).
+    accelerator_consumed_char: Option<WidgetId>,
     next_menu_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
@@ -458,6 +485,9 @@ impl Win32Backend {
                 active_drag: None,
                 pending_events: VecDeque::new(),
                 canvas_scenes: HashMap::new(),
+                ime_preedits: HashMap::new(),
+                pending_high_surrogates: HashMap::new(),
+                accelerator_consumed_char: None,
                 next_menu_command: 1000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
@@ -750,8 +780,16 @@ unsafe extern "system" fn window_proc(
     const WM_MBUTTONUP: u32 = 0x0208;
     const WM_KEYDOWN: u32 = 0x0100;
     const WM_KEYUP: u32 = 0x0101;
+    const WM_CHAR: u32 = 0x0102;
+    const WM_SYSKEYDOWN: u32 = 0x0104;
+    const WM_SYSKEYUP: u32 = 0x0105;
+    const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+    const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+    const WM_IME_COMPOSITION: u32 = 0x010F;
     const WM_CONTEXTMENU: u32 = 0x007B;
     const WM_DESTROY: u32 = 0x0002;
+    const WM_SETFOCUS: u32 = 0x0007;
+    const WM_KILLFOCUS: u32 = 0x0008;
     const WM_PAINT: u32 = 0x000F;
     const WM_CTLCOLORBTN: u32 = 0x0135;
     const WM_CTLCOLORDLG: u32 = 0x0136;
@@ -831,14 +869,63 @@ unsafe extern "system" fn window_proc(
         return LRESULT(0);
     }
 
-    if msg == WM_KEYDOWN || msg == WM_KEYUP {
-        let bridge = if msg == WM_KEYDOWN {
-            WM_BRIDGED_KEY_DOWN
+    if msg == WM_KEYDOWN {
+        // Raw key input is bridged for every widget the backend owns
+        // (CAP-002c generalized the Canvas-only B-058 events); the pump
+        // resolves menu accelerators before the widget sees `KeyDown`.
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
+        return LRESULT(0);
+    }
+
+    if msg == WM_SYSKEYDOWN {
+        // Alt combinations report as key events too, but the message must
+        // keep its default handling (Alt+F4 and the system menu depend on
+        // it), so this branch falls through to `DefWindowProcW`.
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
+    }
+
+    if msg == WM_KEYUP {
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+        return LRESULT(0);
+    }
+
+    if msg == WM_SYSKEYUP {
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+    }
+
+    if msg == WM_CHAR {
+        // Committed text: `TranslateMessage` generates `WM_CHAR` for direct
+        // typing, and the IME/default processing generates it for commit
+        // results. The pump joins surrogate pairs into one `UiEvent::Char`.
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
+    }
+
+    if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
+        // IME composition lifecycle (CAP-002c). `WM_IME_COMPOSITION` also
+        // reports commit results (`GCS_RESULTSTR`), which reach the app as
+        // `WM_CHAR`, so only preedit updates are bridged; the message falls
+        // through to the default procedure so the system keeps its own
+        // composition handling.
+        let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
+        if is_preedit {
+            let bridge = match msg {
+                WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
+                WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
+                _ => WM_BRIDGED_IME_UPDATE,
+            };
+            let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+        }
+    }
+
+    if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
+        // Bridge native focus transitions (B-224) and fall through to the
+        // default handling so the system focus state stays consistent.
+        let bridge = if msg == WM_SETFOCUS {
+            WM_BRIDGED_FOCUS_IN
         } else {
-            WM_BRIDGED_KEY_UP
+            WM_BRIDGED_FOCUS_OUT
         };
         let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
-        return LRESULT(0);
     }
 
     if msg == WM_CONTEXTMENU {
@@ -917,8 +1004,7 @@ unsafe extern "system" fn window_proc(
             let transparent_background = if class_name.eq_ignore_ascii_case("static") {
                 true
             } else if class_name.eq_ignore_ascii_case("button") {
-                let button_type =
-                    (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
+                let button_type = (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
                 button_type == BS_AUTOCHECKBOX as u32
                     || button_type == BS_AUTORADIOBUTTON as u32
                     || button_type == BS_GROUPBOX as u32
@@ -992,11 +1078,11 @@ unsafe extern "system" fn window_proc(
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-/// Accessibility snapshot served by `WM_GETOBJECT` for the widget kinds whose
-/// window class belongs to this backend (`Window`, `Container`, `SplitPane`,
-/// `Canvas`, `DataGrid`). Standard controls keep the system-provided
-/// accessible object; metadata overrides on them return a typed capability
-/// error until B-209 lands.
+/// Accessibility snapshot served by `WM_GETOBJECT` for every widget: the
+/// backend-owned window classes (`Window`, `Container`, `SplitPane`,
+/// `Canvas`, `DataGrid`) answer from their window procedures, and standard
+/// controls answer from the accessibility subclass installed by
+/// `create_widget` (B-221).
 #[derive(Clone)]
 struct A11ySnapshot {
     name: Option<String>,
@@ -1007,8 +1093,10 @@ struct A11ySnapshot {
 }
 
 /// Widget kinds whose window class is registered by this backend, so
-/// `WM_GETOBJECT` reaches `window_proc` / `data_grid_window_proc`.
-fn serves_accessibility(kind: WidgetKind) -> bool {
+/// `WM_GETOBJECT` reaches `window_proc` / `data_grid_window_proc`. Every
+/// other kind is a standard control, which receives the accessibility
+/// subclass installed by `create_widget` (B-221) instead.
+fn backend_owned_window(kind: WidgetKind) -> bool {
     matches!(
         kind,
         WidgetKind::Window
@@ -1084,6 +1172,106 @@ unsafe fn update_a11y_snapshot(
     let mut snapshot = read_a11y_snapshot(hwnd).unwrap_or_else(|| fallback_snapshot(kind));
     update(&mut snapshot);
     write_a11y_snapshot(hwnd, snapshot);
+}
+
+/// Subclasses a standard control so `WM_GETOBJECT` answers from the shared
+/// CAP-001 snapshot (B-221), `WM_SETFOCUS`/`WM_KILLFOCUS` answer as bridged
+/// `FocusChanged` events (B-224), and raw keys, committed characters, and
+/// the IME composition lifecycle answer as the CAP-002c keyboard events.
+/// The previous procedure is parked in a window property, so the subclass
+/// composes with the other standard-control subclasses (`NGRS_ORIG_PROC` for
+/// Enter handling, `NGRS_LINK_PROC` for the link cursor).
+unsafe fn install_control_subclass(hwnd: HWND) {
+    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+    let _ = SetPropW(
+        hwnd,
+        w!("NGRS_A11Y_ORIG_PROC"),
+        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+    );
+    SetWindowLongPtrW(
+        hwnd,
+        GWLP_WNDPROC,
+        control_subclass_proc as *const () as usize as isize,
+    );
+}
+
+/// Serves the accessibility snapshot on `WM_GETOBJECT`, bridges focus
+/// transitions, raw keys, committed characters, and the IME composition
+/// lifecycle, and releases the snapshot on `WM_DESTROY` for standard
+/// controls; every other message is forwarded to the control's previous
+/// procedure so native behavior (text input, cursor changes, painting) is
+/// untouched.
+unsafe extern "system" fn control_subclass_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_DESTROY: u32 = 0x0002;
+    const WM_SETFOCUS: u32 = 0x0007;
+    const WM_KILLFOCUS: u32 = 0x0008;
+    const WM_KEYDOWN: u32 = 0x0100;
+    const WM_KEYUP: u32 = 0x0101;
+    const WM_CHAR: u32 = 0x0102;
+    const WM_SYSKEYDOWN: u32 = 0x0104;
+    const WM_SYSKEYUP: u32 = 0x0105;
+    const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+    const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+    const WM_IME_COMPOSITION: u32 = 0x010F;
+
+    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
+        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+        }
+    }
+    if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
+        let bridge = if msg == WM_SETFOCUS {
+            WM_BRIDGED_FOCUS_IN
+        } else {
+            WM_BRIDGED_FOCUS_OUT
+        };
+        let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+    }
+    if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+        // Standard controls keep their native key handling; the bridge only
+        // observes the stroke so the pump can report `KeyDown`/`KeyUp` and
+        // apply accelerator precedence (CAP-002c).
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_DOWN, wparam, lparam);
+    }
+    if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_KEY_UP, wparam, lparam);
+    }
+    if msg == WM_CHAR {
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
+    }
+    if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
+        // Only the preedit half of `WM_IME_COMPOSITION` is bridged; commit
+        // results stay with the control (value-level `TextChanged`) while
+        // the composition lifecycle is still observable.
+        let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
+        if is_preedit {
+            let bridge = match msg {
+                WM_IME_STARTCOMPOSITION => WM_BRIDGED_IME_START,
+                WM_IME_ENDCOMPOSITION => WM_BRIDGED_IME_END,
+                _ => WM_BRIDGED_IME_UPDATE,
+            };
+            let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+        }
+    }
+    if msg == WM_DESTROY {
+        drop_a11y_snapshot(hwnd);
+    }
+
+    let original = GetPropW(hwnd, w!("NGRS_A11Y_ORIG_PROC"));
+    if original.0.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let original_fn: WNDPROC = Some(std::mem::transmute::<
+        usize,
+        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    >(original.0 as usize));
+    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
 /// MSAA state bits served by `get_accState`. windows-rs 0.62 only generates
@@ -1170,17 +1358,107 @@ fn member_not_found() -> windows::core::Error {
     windows::core::Error::from_hresult(DISP_E_MEMBERNOTFOUND)
 }
 
-/// Minimal MSAA object served by `WM_GETOBJECT`.
+fn variant_dispatch(object: IDispatch) -> VARIANT {
+    let mut variant = VARIANT::default();
+    unsafe {
+        (*variant.Anonymous.Anonymous).vt = VT_DISPATCH;
+        (*variant.Anonymous.Anonymous).Anonymous.pdispVal = ManuallyDrop::new(Some(object));
+    }
+    variant
+}
+
+/// Reads the navigated-to accessible object out of an `accNavigate` result.
+#[cfg(test)]
+fn variant_dispatch_value(variant: &VARIANT) -> Option<IDispatch> {
+    unsafe {
+        if (*variant.Anonymous.Anonymous).vt != VT_DISPATCH {
+            return None;
+        }
+        ManuallyDrop::into_inner((*variant.Anonymous.Anonymous).Anonymous.pdispVal.clone())
+    }
+}
+
+fn variant_is_empty(variant: &VARIANT) -> bool {
+    unsafe { (*variant.Anonymous.Anonymous).vt == VT_EMPTY }
+}
+
+/// System standard accessible object for `hwnd`, when oleacc provides one for
+/// its window class. Delegating the members the shared model does not
+/// describe keeps the system behavior (item children, values, default
+/// actions, hit-testing) intact for the windows whose `WM_GETOBJECT` this
+/// backend now answers itself.
+fn standard_accessible(hwnd: HWND) -> Option<IAccessible> {
+    unsafe {
+        let mut raw: *mut core::ffi::c_void = null_mut();
+        CreateStdAccessibleObject(hwnd, OBJID_CLIENT.0, &IAccessible::IID, &mut raw).ok()?;
+        if raw.is_null() {
+            None
+        } else {
+            Some(IAccessible::from_raw(raw))
+        }
+    }
+}
+
+/// Accessible object of another window, used for parent and sibling
+/// navigation.
+fn accessible_dispatch(hwnd: HWND) -> Option<IDispatch> {
+    unsafe {
+        let mut raw: *mut core::ffi::c_void = null_mut();
+        AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
+            .ok()?;
+        if raw.is_null() {
+            return None;
+        }
+        let accessible = IAccessible::from_raw(raw);
+        // `from_raw` owns the reference oleacc handed out; the `cast` query
+        // holds its own reference to the same object.
+        accessible.cast::<IDispatch>().ok()
+    }
+}
+
+fn sibling_window(hwnd: HWND, cmd: GET_WINDOW_CMD) -> Option<HWND> {
+    unsafe { GetWindow(hwnd, cmd).ok().filter(|next| !next.0.is_null()) }
+}
+
+fn is_visible_window(hwnd: HWND) -> bool {
+    unsafe { IsWindowVisible(hwnd).as_bool() }
+}
+
+/// Length of the overlap between two 1-D intervals (negative when apart).
+fn interval_overlap(start_a: i32, end_a: i32, start_b: i32, end_b: i32) -> i64 {
+    (end_a.min(end_b) - start_a.max(start_b)) as i64
+}
+
+/// Distance to `to` for an arrow direction: `None` when `to` does not lie in
+/// that direction from `from` (no room, or only overlapping).
+fn direction_gap(navdir: u32, from: &RECT, to: &RECT) -> Option<i64> {
+    let horizontal = interval_overlap(from.left, from.right, to.left, to.right) > 0;
+    let vertical = interval_overlap(from.top, from.bottom, to.top, to.bottom) > 0;
+    let gap = match navdir {
+        NAVDIR_UP if horizontal => from.top as i64 - to.bottom as i64,
+        NAVDIR_DOWN if horizontal => to.top as i64 - from.bottom as i64,
+        NAVDIR_LEFT if vertical => from.left as i64 - to.right as i64,
+        NAVDIR_RIGHT if vertical => to.left as i64 - from.right as i64,
+        _ => return None,
+    };
+    (gap >= 0).then_some(gap)
+}
+
+/// MSAA object served by `WM_GETOBJECT`.
 ///
-/// `accChildCount` is intentionally 0: the shared model describes per-widget
-/// metadata, not a tree, and every backend-owned window is queried through its
-/// own HWND. Name/description/role/state/default action plus location and
-/// hit-testing are answered from the snapshot; the remaining navigation
-/// members return `E_NOTIMPL` so clients fall back to default behavior.
+/// The shared CAP-001 model describes per-widget metadata, not a tree, so the
+/// object answers name/description/role/state/default action from the
+/// snapshot and delegates everything else to the system standard object
+/// (`CreateStdAccessibleObject`) when one exists — system-provided children,
+/// values, hit-testing, and default actions stay available. When no system
+/// object exists (custom window classes), parent/sibling navigation falls
+/// back to walking window handles and location to the window rect, so the
+/// replacement never loses the navigation the system object would provide.
 #[windows::core::implement(IAccessible)]
 struct NgrsAccessible {
     snapshot: A11ySnapshot,
     hwnd: isize,
+    standard: Option<IAccessible>,
 }
 
 impl NgrsAccessible {
@@ -1188,6 +1466,7 @@ impl NgrsAccessible {
         Self {
             snapshot,
             hwnd: hwnd.0 as isize,
+            standard: standard_accessible(hwnd),
         }
     }
 
@@ -1222,98 +1501,274 @@ impl NgrsAccessible {
         unsafe { GetWindowRect(self.handle(), &mut rect)? };
         Ok(rect)
     }
+
+    /// Roles whose accessible value is the control's text (fallback when the
+    /// system standard object cannot answer).
+    fn text_value_role(&self) -> bool {
+        matches!(
+            self.snapshot.role,
+            AccessibleRole::TextInput
+                | AccessibleRole::TextArea
+                | AccessibleRole::SpinBox
+                | AccessibleRole::ComboBox
+        )
+    }
+
+    /// Sibling navigation through window handles (B-221): `NEXT`/`PREVIOUS`
+    /// return the next visible z-order sibling and the arrow directions the
+    /// nearest visible sibling with an overlapping edge in that direction.
+    fn navigate_window(&self, navdir: u32) -> Option<VARIANT> {
+        let hwnd = self.handle();
+        match navdir {
+            NAVDIR_NEXT | NAVDIR_PREVIOUS => {
+                let step = if navdir == NAVDIR_NEXT {
+                    GW_HWNDNEXT
+                } else {
+                    GW_HWNDPREV
+                };
+                let mut current = hwnd;
+                loop {
+                    let next = sibling_window(current, step)?;
+                    if is_visible_window(next) {
+                        return accessible_dispatch(next).map(variant_dispatch);
+                    }
+                    current = next;
+                }
+            }
+            NAVDIR_UP | NAVDIR_DOWN | NAVDIR_LEFT | NAVDIR_RIGHT => {
+                let mut source = RECT::default();
+                unsafe { GetWindowRect(hwnd, &mut source).ok()? };
+                let mut best: Option<(i64, HWND)> = None;
+                let mut current = sibling_window(hwnd, GW_HWNDFIRST);
+                while let Some(candidate) = current {
+                    if candidate != hwnd && is_visible_window(candidate) {
+                        let mut rect = RECT::default();
+                        if unsafe { GetWindowRect(candidate, &mut rect).is_ok() } {
+                            if let Some(gap) = direction_gap(navdir, &source, &rect) {
+                                if best.is_none_or(|(best_gap, _)| gap < best_gap) {
+                                    best = Some((gap, candidate));
+                                }
+                            }
+                        }
+                    }
+                    current = sibling_window(candidate, GW_HWNDNEXT);
+                }
+                best.and_then(|(_, target)| accessible_dispatch(target).map(variant_dispatch))
+            }
+            _ => None,
+        }
+    }
 }
 
 #[allow(non_snake_case)]
 impl IAccessible_Impl for NgrsAccessible_Impl {
     fn accParent(&self) -> windows::core::Result<IDispatch> {
+        // Prefer the parent window's own accessible object (queried through
+        // its `WM_GETOBJECT`). The harness-owned standard object resolves
+        // child controls to a degraded proxy — a window role reported with
+        // the control's own rectangle and name — so it is only the fallback
+        // (top-level widgets, whose parent is the desktop).
+        let parent = unsafe { GetParent(self.handle()) }.unwrap_or_default();
+        if !parent.0.is_null() {
+            if let Some(dispatch) = accessible_dispatch(parent) {
+                return Ok(dispatch);
+            }
+        }
+        if let Some(standard) = &self.standard {
+            if let Ok(parent) = unsafe { standard.accParent() } {
+                return Ok(parent);
+            }
+        }
         Err(no_impl())
     }
 
     fn accChildCount(&self) -> windows::core::Result<i32> {
+        if let Some(standard) = &self.standard {
+            if let Ok(count) = unsafe { standard.accChildCount() } {
+                return Ok(count);
+            }
+        }
+        // The shared model describes per-widget metadata, not a tree, so
+        // windows without a system object report no children.
         Ok(0)
     }
 
-    fn get_accChild(&self, _varchild: &VARIANT) -> windows::core::Result<IDispatch> {
+    fn get_accChild(&self, varchild: &VARIANT) -> windows::core::Result<IDispatch> {
+        if let Some(standard) = &self.standard {
+            if let Ok(child) = unsafe { standard.get_accChild(varchild) } {
+                return Ok(child);
+            }
+        }
         Err(invalid_arg())
     }
 
     fn get_accName(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if self.is_self(varchild) {
+            if let Some(name) = &self.snapshot.name {
+                return Ok(BSTR::from(name.as_str()));
+            }
+        }
+        if let Some(standard) = &self.standard {
+            if let Ok(name) = unsafe { standard.get_accName(varchild) } {
+                if !name.is_empty() {
+                    return Ok(name);
+                }
+            }
+        }
         if !self.is_self(varchild) {
             return Err(invalid_arg());
-        }
-        if let Some(name) = &self.snapshot.name {
-            return Ok(BSTR::from(name.as_str()));
         }
         self.window_text()
             .map(|value| BSTR::from(value.as_str()))
             .ok_or_else(member_not_found)
     }
 
-    fn get_accValue(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+    fn get_accValue(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if let Some(standard) = &self.standard {
+            if let Ok(value) = unsafe { standard.get_accValue(varchild) } {
+                if !value.is_empty() {
+                    return Ok(value);
+                }
+            }
+        }
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        if self.text_value_role() {
+            if let Some(text) = self.window_text() {
+                return Ok(BSTR::from(text.as_str()));
+            }
+        }
         Err(member_not_found())
     }
 
     fn get_accDescription(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if self.is_self(varchild) {
+            if let Some(description) = self.snapshot.description.as_deref() {
+                return Ok(BSTR::from(description));
+            }
+        }
+        if let Some(standard) = &self.standard {
+            if let Ok(description) = unsafe { standard.get_accDescription(varchild) } {
+                if !description.is_empty() {
+                    return Ok(description);
+                }
+            }
+        }
         if !self.is_self(varchild) {
             return Err(invalid_arg());
         }
-        self.snapshot
-            .description
-            .as_deref()
-            .map(BSTR::from)
-            .ok_or_else(member_not_found)
+        Err(member_not_found())
     }
 
     fn get_accRole(&self, varchild: &VARIANT) -> windows::core::Result<VARIANT> {
-        if !self.is_self(varchild) {
-            return Err(invalid_arg());
+        if self.is_self(varchild) {
+            return Ok(variant_i4(msaa_role(self.snapshot.role)));
         }
-        Ok(variant_i4(msaa_role(self.snapshot.role)))
+        if let Some(standard) = &self.standard {
+            if let Ok(role) = unsafe { standard.get_accRole(varchild) } {
+                return Ok(role);
+            }
+        }
+        Err(invalid_arg())
     }
 
     fn get_accState(&self, varchild: &VARIANT) -> windows::core::Result<VARIANT> {
-        if !self.is_self(varchild) {
-            return Err(invalid_arg());
+        if self.is_self(varchild) {
+            return Ok(variant_i4(msaa_state(&self.snapshot.state)));
         }
-        Ok(variant_i4(msaa_state(&self.snapshot.state)))
+        if let Some(standard) = &self.standard {
+            if let Ok(state) = unsafe { standard.get_accState(varchild) } {
+                return Ok(state);
+            }
+        }
+        Err(invalid_arg())
     }
 
-    fn get_accHelp(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+    fn get_accHelp(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if let Some(standard) = &self.standard {
+            if let Ok(help) = unsafe { standard.get_accHelp(varchild) } {
+                if !help.is_empty() {
+                    return Ok(help);
+                }
+            }
+        }
         Err(member_not_found())
     }
 
     fn get_accHelpTopic(
         &self,
-        _pszhelpfile: *mut BSTR,
-        _varchild: &VARIANT,
+        pszhelpfile: *mut BSTR,
+        varchild: &VARIANT,
     ) -> windows::core::Result<i32> {
+        if let Some(standard) = &self.standard {
+            if let Ok(topic) = unsafe { standard.get_accHelpTopic(pszhelpfile, varchild) } {
+                return Ok(topic);
+            }
+        }
         Err(member_not_found())
     }
 
-    fn get_accKeyboardShortcut(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+    fn get_accKeyboardShortcut(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if let Some(standard) = &self.standard {
+            if let Ok(shortcut) = unsafe { standard.get_accKeyboardShortcut(varchild) } {
+                if !shortcut.is_empty() {
+                    return Ok(shortcut);
+                }
+            }
+        }
         Err(member_not_found())
     }
 
     fn accFocus(&self) -> windows::core::Result<VARIANT> {
-        Ok(VARIANT::default())
+        if let Some(standard) = &self.standard {
+            if let Ok(focus) = unsafe { standard.accFocus() } {
+                if !variant_is_empty(&focus) {
+                    return Ok(focus);
+                }
+            }
+        }
+        Ok(if unsafe { GetFocus() } == self.handle() {
+            variant_i4(0)
+        } else {
+            VARIANT::default()
+        })
     }
 
     fn accSelection(&self) -> windows::core::Result<VARIANT> {
+        if let Some(standard) = &self.standard {
+            if let Ok(selection) = unsafe { standard.accSelection() } {
+                if !variant_is_empty(&selection) {
+                    return Ok(selection);
+                }
+            }
+        }
         Ok(VARIANT::default())
     }
 
     fn get_accDefaultAction(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if self.is_self(varchild) {
+            if let Some(action) = self.snapshot.default_action {
+                return Ok(BSTR::from(action));
+            }
+        }
+        if let Some(standard) = &self.standard {
+            if let Ok(action) = unsafe { standard.get_accDefaultAction(varchild) } {
+                if !action.is_empty() {
+                    return Ok(action);
+                }
+            }
+        }
         if !self.is_self(varchild) {
             return Err(invalid_arg());
         }
-        self.snapshot
-            .default_action
-            .map(BSTR::from)
-            .ok_or_else(member_not_found)
+        Err(member_not_found())
     }
 
-    fn accSelect(&self, _flagsselect: i32, _varchild: &VARIANT) -> windows::core::Result<()> {
+    fn accSelect(&self, flagsselect: i32, varchild: &VARIANT) -> windows::core::Result<()> {
+        if let Some(standard) = &self.standard {
+            return unsafe { standard.accSelect(flagsselect, varchild) };
+        }
         Err(no_impl())
     }
 
@@ -1326,6 +1781,11 @@ impl IAccessible_Impl for NgrsAccessible_Impl {
         varchild: &VARIANT,
     ) -> windows::core::Result<()> {
         if !self.is_self(varchild) {
+            if let Some(standard) = &self.standard {
+                return unsafe {
+                    standard.accLocation(pxleft, pytop, pcxwidth, pcyheight, varchild)
+                };
+            }
             return Err(invalid_arg());
         }
         let rect = self.window_rect()?;
@@ -1346,20 +1806,71 @@ impl IAccessible_Impl for NgrsAccessible_Impl {
         Ok(())
     }
 
-    fn accNavigate(&self, _navdir: i32, _varstart: &VARIANT) -> windows::core::Result<VARIANT> {
-        Err(no_impl())
-    }
+    fn accNavigate(&self, navdir: i32, varstart: &VARIANT) -> windows::core::Result<VARIANT> {
+        if !self.is_self(varstart) {
+            // Child elements are the standard object's to navigate.
+            if let Some(standard) = &self.standard {
+                if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                    if !variant_is_empty(&target) {
+                        return Ok(target);
+                    }
+                }
+            }
+            return Ok(VARIANT::default());
+        }
 
-    fn accHitTest(&self, xleft: i32, ytop: i32) -> windows::core::Result<VARIANT> {
-        let rect = self.window_rect()?;
-        if xleft >= rect.left && xleft < rect.right && ytop >= rect.top && ytop < rect.bottom {
-            Ok(variant_i4(0))
-        } else {
-            Ok(VARIANT::default())
+        match navdir as u32 {
+            NAVDIR_NEXT | NAVDIR_PREVIOUS | NAVDIR_UP | NAVDIR_DOWN | NAVDIR_LEFT
+            | NAVDIR_RIGHT => {
+                if let Some(target) = self.navigate_window(navdir as u32) {
+                    return Ok(target);
+                }
+                if let Some(standard) = &self.standard {
+                    if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                        if !variant_is_empty(&target) {
+                            return Ok(target);
+                        }
+                    }
+                }
+                Ok(VARIANT::default())
+            }
+            NAVDIR_FIRSTCHILD | NAVDIR_LASTCHILD => {
+                if let Some(standard) = &self.standard {
+                    if let Ok(target) = unsafe { standard.accNavigate(navdir, varstart) } {
+                        if !variant_is_empty(&target) {
+                            return Ok(target);
+                        }
+                    }
+                }
+                Ok(VARIANT::default())
+            }
+            _ => Err(invalid_arg()),
         }
     }
 
-    fn accDoDefaultAction(&self, _varchild: &VARIANT) -> windows::core::Result<()> {
+    fn accHitTest(&self, xleft: i32, ytop: i32) -> windows::core::Result<VARIANT> {
+        // Points outside the window never hit it (or its children), even
+        // though the system standard object reports simple controls as hit.
+        let rect = self.window_rect()?;
+        let inside =
+            xleft >= rect.left && xleft < rect.right && ytop >= rect.top && ytop < rect.bottom;
+        if !inside || !is_visible_window(self.handle()) {
+            return Ok(VARIANT::default());
+        }
+        if let Some(standard) = &self.standard {
+            if let Ok(hit) = unsafe { standard.accHitTest(xleft, ytop) } {
+                if !variant_is_empty(&hit) {
+                    return Ok(hit);
+                }
+            }
+        }
+        Ok(variant_i4(0))
+    }
+
+    fn accDoDefaultAction(&self, varchild: &VARIANT) -> windows::core::Result<()> {
+        if let Some(standard) = &self.standard {
+            return unsafe { standard.accDoDefaultAction(varchild) };
+        }
         Err(no_impl())
     }
 
@@ -1745,8 +2256,14 @@ impl Backend for Win32Backend {
                 },
             );
 
-            if serves_accessibility(spec.kind) {
-                write_a11y_snapshot(hwnd, a11y_snapshot_for_spec(spec));
+            // Every widget carries the shared CAP-001 snapshot. Backend-owned
+            // window classes answer `WM_GETOBJECT` from `window_proc` /
+            // `data_grid_window_proc`; standard controls get a subclass that
+            // answers from the same snapshot (B-221) and bridges native focus
+            // transitions (B-224).
+            write_a11y_snapshot(hwnd, a11y_snapshot_for_spec(spec));
+            if !backend_owned_window(spec.kind) {
+                install_control_subclass(hwnd);
             }
 
             if spec.kind == WidgetKind::Container {
@@ -2207,13 +2724,23 @@ impl Backend for Win32Backend {
         }
         if widget.kind == WidgetKind::ComboBox {
             unsafe {
-                SendMessageW(widget.hwnd, CB_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
+                SendMessageW(
+                    widget.hwnd,
+                    CB_SETCURSEL,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(0)),
+                );
             }
         }
         if widget.kind == WidgetKind::Tabs {
             let tabs_hwnd = widget.hwnd;
             unsafe {
-                SendMessageW(tabs_hwnd, TCM_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
+                SendMessageW(
+                    tabs_hwnd,
+                    TCM_SETCURSEL,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(0)),
+                );
             }
             // Keep page visibility and geometry in sync with the strip.
             self.apply_tab_selection(widget_id, index);
@@ -2903,6 +3430,13 @@ impl Backend for Win32Backend {
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
 
+        // Drop the per-widget keyboard state with the widget itself.
+        self.ime_preedits.remove(&widget_id);
+        self.pending_high_surrogates.remove(&widget_id);
+        if self.accelerator_consumed_char == Some(widget_id) {
+            self.accelerator_consumed_char = None;
+        }
+
         unsafe {
             // Child controls do not run `window_proc`, so release their
             // background brush here before the window dies.
@@ -2996,10 +3530,53 @@ impl Backend for Win32Backend {
 
         unsafe {
             let _ = EnableWindow(widget.hwnd, enabled);
-            if serves_accessibility(widget.kind) {
-                update_a11y_snapshot(widget.hwnd, widget.kind, |snapshot| {
-                    snapshot.state.enabled = enabled;
-                });
+            update_a11y_snapshot(widget.hwnd, widget.kind, |snapshot| {
+                snapshot.state.enabled = enabled;
+            });
+        }
+        Ok(())
+    }
+
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            // Hidden or disabled widgets cannot take keyboard focus; both
+            // are reported instead of silently doing nothing.
+            if !IsWindowVisible(widget.hwnd).as_bool() {
+                return Err(GuiError::Backend("cannot focus a hidden widget".to_owned()));
+            }
+            if !IsWindowEnabled(widget.hwnd).as_bool() {
+                return Err(GuiError::Backend(
+                    "cannot focus a disabled widget".to_owned(),
+                ));
+            }
+            // The focus transition itself arrives as a bridged
+            // `WM_SETFOCUS`/`WM_KILLFOCUS` -> `UiEvent::FocusChanged`.
+            SetFocus(Some(widget.hwnd))
+                .map_err(|e| GuiError::Backend(format!("SetFocus failed: {e}")))?;
+        }
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        unsafe {
+            // `WS_TABSTOP` is what native keyboard traversal reads; the
+            // portable traversal lives in `Ui::focus_order`.
+            let style = GetWindowLongW(widget.hwnd, GWL_STYLE) as u32;
+            let updated = if focusable {
+                style | WS_TABSTOP.0
+            } else {
+                style & !WS_TABSTOP.0
+            };
+            if updated != style {
+                SetWindowLongW(widget.hwnd, GWL_STYLE, updated as i32);
             }
         }
         Ok(())
@@ -3105,11 +3682,6 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !serves_accessibility(widget.kind) {
-            return Err(GuiError::UnsupportedCapability(
-                "accessible name on standard controls (tracked in B-209)".to_owned(),
-            ));
-        }
         let (hwnd, kind) = (widget.hwnd, widget.kind);
         unsafe {
             update_a11y_snapshot(hwnd, kind, |snapshot| {
@@ -3127,11 +3699,6 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !serves_accessibility(widget.kind) {
-            return Err(GuiError::UnsupportedCapability(
-                "accessible description on standard controls (tracked in B-209)".to_owned(),
-            ));
-        }
         let (hwnd, kind) = (widget.hwnd, widget.kind);
         unsafe {
             update_a11y_snapshot(hwnd, kind, |snapshot| {
@@ -3896,7 +4463,11 @@ impl Win32Backend {
                 unsafe {
                     let _ = ShowWindow(
                         widget.hwnd,
-                        if page_index == index { SW_SHOW } else { SW_HIDE },
+                        if page_index == index {
+                            SW_SHOW
+                        } else {
+                            SW_HIDE
+                        },
                     );
                 }
             }
@@ -3942,6 +4513,29 @@ impl Win32Backend {
         Ok(())
     }
 
+    /// Joins one `WM_CHAR` UTF-16 code unit into portable text: surrogate
+    /// pairs are combined across the two messages Win32 posts for non-BMP
+    /// scalars, and C0/C1 control characters (which are keys, not text) are
+    /// dropped.
+    fn join_char_unit(&mut self, widget_id: WidgetId, unit: u16) -> Option<String> {
+        if (0xD800..=0xDBFF).contains(&unit) {
+            self.pending_high_surrogates.insert(widget_id, unit);
+            return None;
+        }
+        if (0xDC00..=0xDFFF).contains(&unit) {
+            let high = self.pending_high_surrogates.remove(&widget_id)?;
+            let scalar = 0x1_0000 + (((high - 0xD800) as u32) << 10) + (unit - 0xDC00) as u32;
+            return char::from_u32(scalar).map(|ch| ch.to_string());
+        }
+        // A BMP scalar ends any dangling high surrogate (malformed input).
+        self.pending_high_surrogates.remove(&widget_id);
+        let ch = char::from_u32(unit as u32)?;
+        if ch.is_control() {
+            return None;
+        }
+        Some(ch.to_string())
+    }
+
     unsafe fn map_message_to_event(&mut self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
@@ -3971,6 +4565,18 @@ impl Win32Backend {
             }
         }
 
+        if msg.message == WM_BRIDGED_FOCUS_IN || msg.message == WM_BRIDGED_FOCUS_OUT {
+            // Native focus transitions are bridged from `window_proc` and
+            // the standard-control subclass (B-224).
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                return Some(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: msg.message == WM_BRIDGED_FOCUS_IN,
+                });
+            }
+            return None;
+        }
+
         if msg.message == WM_BRIDGED_TEXT_SUBMIT {
             if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
                 if native.kind == WidgetKind::TextInput {
@@ -3990,7 +4596,10 @@ impl Win32Backend {
                 if native.kind == WidgetKind::DatePicker {
                     if let Some(iso_date) = read_iso_date(picker_hwnd) {
                         self.date_values.insert(widget_id, iso_date.clone());
-                        return Some(UiEvent::DateChanged { widget_id, iso_date });
+                        return Some(UiEvent::DateChanged {
+                            widget_id,
+                            iso_date,
+                        });
                     }
                 }
             }
@@ -4079,38 +4688,11 @@ impl Win32Backend {
 
         if matches!(
             msg.message,
-            WM_BRIDGED_POINTER_DOWN
-                | WM_BRIDGED_POINTER_MOVE
-                | WM_BRIDGED_POINTER_UP
-                | WM_BRIDGED_KEY_DOWN
-                | WM_BRIDGED_KEY_UP
+            WM_BRIDGED_POINTER_DOWN | WM_BRIDGED_POINTER_MOVE | WM_BRIDGED_POINTER_UP
         ) {
             let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
             if native.kind != WidgetKind::Canvas {
                 return None;
-            }
-            if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
-                let event_key = format!("U+{:04X}", msg.wParam.0 & 0xFFFF);
-                let ctrl = GetAsyncKeyState(0x11) < 0;
-                let shift = GetAsyncKeyState(0x10) < 0;
-                let alt = GetAsyncKeyState(0x12) < 0;
-                return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
-                    UiEvent::KeyDown {
-                        widget_id,
-                        key: event_key,
-                        ctrl,
-                        shift,
-                        alt,
-                    }
-                } else {
-                    UiEvent::KeyUp {
-                        widget_id,
-                        key: event_key,
-                        ctrl,
-                        shift,
-                        alt,
-                    }
-                });
             }
             let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
             let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as f32;
@@ -4128,6 +4710,100 @@ impl Win32Backend {
                     button: msg.wParam.0 as u8,
                 },
                 _ => UiEvent::PointerMove { widget_id, x, y },
+            });
+        }
+
+        if matches!(msg.message, WM_BRIDGED_KEY_DOWN | WM_BRIDGED_KEY_UP) {
+            // Raw keyboard input is portable for every widget the backend
+            // owns (CAP-002c generalized the Canvas-only B-058 events); the
+            // bridged message is posted from the focused widget's procedure,
+            // so `msg.hwnd` is the widget that owns the stroke.
+            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+            let key_code = (msg.wParam.0 & 0xFFFF) as u16;
+            let ctrl = GetAsyncKeyState(0x11) < 0;
+            let shift = GetAsyncKeyState(0x10) < 0;
+            let alt = GetAsyncKeyState(0x12) < 0;
+            if msg.message == WM_BRIDGED_KEY_UP {
+                // A stroke can no longer claim a character once it is
+                // released (covers accelerators that never produce one).
+                if self.accelerator_consumed_char == Some(widget_id) {
+                    self.accelerator_consumed_char = None;
+                }
+            }
+            if msg.message == WM_BRIDGED_KEY_DOWN {
+                // Accelerator precedence: a registered menu shortcut claims
+                // the stroke, so the widget must not observe a `KeyDown` for
+                // it, and the character it would have produced is dropped.
+                let binding = ShortcutBinding {
+                    key_code,
+                    ctrl,
+                    alt,
+                    shift,
+                };
+                if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
+                    self.accelerator_consumed_char = Some(widget_id);
+                    return Some(UiEvent::MenuItemSelected {
+                        menu_id: *menu_id,
+                        item_id: *item_id,
+                    });
+                }
+            }
+            let event_key = format!("U+{key_code:04X}");
+            return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
+                UiEvent::KeyDown {
+                    widget_id,
+                    key: event_key,
+                    ctrl,
+                    shift,
+                    alt,
+                }
+            } else {
+                UiEvent::KeyUp {
+                    widget_id,
+                    key: event_key,
+                    ctrl,
+                    shift,
+                    alt,
+                }
+            });
+        }
+
+        if msg.message == WM_BRIDGED_CHAR {
+            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+            if self.accelerator_consumed_char == Some(widget_id) {
+                self.accelerator_consumed_char = None;
+                return None;
+            }
+            let unit = (msg.wParam.0 & 0xFFFF) as u16;
+            let text = self.join_char_unit(widget_id, unit)?;
+            return Some(UiEvent::Char { widget_id, text });
+        }
+
+        if matches!(
+            msg.message,
+            WM_BRIDGED_IME_START | WM_BRIDGED_IME_UPDATE | WM_BRIDGED_IME_END
+        ) {
+            // IME composition lifecycle (CAP-002c). Commit results arrive as
+            // `WM_CHAR` on Win32 (they are bridged there), so this branch
+            // only carries the preedit half of the contract.
+            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+            if msg.message == WM_BRIDGED_IME_END {
+                self.ime_preedits.remove(&widget_id);
+                return Some(UiEvent::CompositionChanged {
+                    widget_id,
+                    text: None,
+                });
+            }
+            let preedit = read_ime_preedit(msg.hwnd).unwrap_or_default();
+            if msg.message == WM_BRIDGED_IME_UPDATE
+                && self.ime_preedits.get(&widget_id) == Some(&preedit)
+            {
+                return None;
+            }
+            self.ime_preedits.insert(widget_id, preedit.clone());
+            return Some(UiEvent::CompositionChanged {
+                widget_id,
+                text: Some(preedit),
             });
         }
 
@@ -4174,21 +4850,28 @@ impl Win32Backend {
         }
 
         if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
-            let key_code = (msg.wParam.0 & 0xFFFF) as u16;
-            let ctrl = GetAsyncKeyState(0x11) < 0;
-            let alt = GetAsyncKeyState(0x12) < 0;
-            let shift = GetAsyncKeyState(0x10) < 0;
-            let binding = ShortcutBinding {
-                key_code,
-                ctrl,
-                alt,
-                shift,
-            };
-            if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
-                return Some(UiEvent::MenuItemSelected {
-                    menu_id: *menu_id,
-                    item_id: *item_id,
-                });
+            // Fallback for windows outside the widget registry (for example
+            // a transient grid cell editor, which handles Enter before its
+            // parent sees it). Registered widgets resolve accelerators from
+            // their bridged key-down instead, so the stroke is reported in
+            // widget order and never twice.
+            if self.find_widget_by_hwnd(msg.hwnd).is_none() {
+                let key_code = (msg.wParam.0 & 0xFFFF) as u16;
+                let ctrl = GetAsyncKeyState(0x11) < 0;
+                let alt = GetAsyncKeyState(0x12) < 0;
+                let shift = GetAsyncKeyState(0x10) < 0;
+                let binding = ShortcutBinding {
+                    key_code,
+                    ctrl,
+                    alt,
+                    shift,
+                };
+                if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
+                    return Some(UiEvent::MenuItemSelected {
+                        menu_id: *menu_id,
+                        item_id: *item_id,
+                    });
+                }
             }
         }
 
@@ -4334,6 +5017,35 @@ impl Win32Backend {
             }
         })
     }
+}
+
+/// Reads the live IME preedit string (`GCS_COMPSTR`) for `hwnd`. Returns
+/// `None` when the window has no IME context (no IME installed, or the
+/// context was already released); the pump reports that as an empty preedit.
+unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
+    let context = ImmGetContext(hwnd);
+    if context.0.is_null() {
+        return None;
+    }
+    let byte_len = ImmGetCompositionStringW(context, GCS_COMPSTR, None, 0);
+    let text = if byte_len > 0 {
+        let mut buffer = vec![0u16; (byte_len as usize).div_ceil(2)];
+        let copied = ImmGetCompositionStringW(
+            context,
+            GCS_COMPSTR,
+            Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
+            byte_len as u32,
+        );
+        if copied > 0 {
+            Some(String::from_utf16_lossy(&buffer[..(copied as usize) / 2]))
+        } else {
+            Some(String::new())
+        }
+    } else {
+        Some(String::new())
+    };
+    let _ = ImmReleaseContext(hwnd, context);
+    text
 }
 
 fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
@@ -5213,6 +5925,28 @@ mod tests {
         unsafe { object.get_accDefaultAction(child).is_ok() }
     }
 
+    fn acc_location(object: &IAccessible, child: &VARIANT) -> (i32, i32, i32, i32) {
+        let (mut left, mut top, mut width, mut height) = (0, 0, 0, 0);
+        unsafe {
+            object
+                .accLocation(&mut left, &mut top, &mut width, &mut height, child)
+                .expect("accLocation");
+        }
+        (left, top, width, height)
+    }
+
+    /// Name of the object `accNavigate` lands on, when it returns an object.
+    fn navigate_name(object: &IAccessible, navdir: u32) -> Option<String> {
+        let target = unsafe {
+            object
+                .accNavigate(navdir as i32, &variant_i4(0))
+                .expect("accNavigate")
+        };
+        let dispatch = variant_dispatch_value(&target)?;
+        let target_object: IAccessible = dispatch.cast().expect("IAccessible from IDispatch");
+        Some(acc_name(&target_object, &variant_i4(0)))
+    }
+
     /// Smoke evidence for B-206: a named backend-owned widget answers MSAA
     /// queries with the shared CAP-001 metadata, and standard controls report
     /// the typed capability error instead of a silent no-op.
@@ -5277,15 +6011,28 @@ mod tests {
         );
         drop(disabled);
 
-        // Standard controls keep the system object and report the typed
-        // capability error instead of silently ignoring the request.
+        // Standard controls answer from the same shared model through the
+        // B-221 accessibility subclass (previously they kept the system
+        // object and returned the typed capability error).
         let button = ui
             .create(WidgetKind::Button, Some("Save"))
             .expect("button should be created");
-        let err = ui
-            .set_accessible_name(button, "Save document")
-            .expect_err("standard controls are tracked in B-209");
-        assert!(matches!(err, GuiError::UnsupportedCapability(_)));
+        ui.set_accessible_name(button, "Save document")
+            .expect("accessible names apply to standard controls");
+        ui.set_accessible_description(button, "Writes the current file")
+            .expect("accessible descriptions apply to standard controls");
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        let button_object = query_accessible(button_hwnd);
+        assert_eq!(acc_name(&button_object, &self_child), "Save document");
+        assert_eq!(
+            acc_description(&button_object, &self_child),
+            "Writes the current file"
+        );
+        assert_eq!(
+            acc_role(&button_object, &self_child),
+            Some(msaa_role(AccessibleRole::Button))
+        );
+        drop(button_object);
 
         ui.remove(canvas).ok();
         ui.remove(window).ok();
@@ -5293,6 +6040,509 @@ mod tests {
         if initialized {
             unsafe { CoUninitialize() };
         }
+    }
+
+    /// Runtime evidence for B-221: a standard control (Button) answers
+    /// `WM_GETOBJECT` with the shared metadata through the accessibility
+    /// subclass, and parent/sibling navigation plus location/hit-testing keep
+    /// working after the system object is replaced.
+    #[test]
+    fn standard_control_accessible_navigation_and_location() {
+        use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsA11yNavSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Navigation smoke"))
+            .expect("window should be created");
+        let first = ui
+            .create(WidgetKind::Button, Some("First"))
+            .expect("first button should be created");
+        let second = ui
+            .create(WidgetKind::Button, Some("Second"))
+            .expect("second button should be created");
+        ui.attach(window, first).expect("attach first");
+        ui.attach(window, second).expect("attach second");
+        ui.show(window).expect("show should succeed");
+
+        let first_hwnd = ui.backend().widgets.get(&first).expect("first").hwnd;
+        let second_hwnd = ui.backend().widgets.get(&second).expect("second").hwnd;
+        let self_child = variant_i4(0);
+
+        let object = query_accessible(first_hwnd);
+        assert_eq!(
+            acc_role(&object, &self_child),
+            Some(msaa_role(AccessibleRole::Button))
+        );
+
+        // Location still reports the control's screen rectangle.
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(first_hwnd, &mut rect).expect("button rect") };
+        assert_eq!(
+            acc_location(&object, &self_child),
+            (
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top
+            )
+        );
+
+        // Hit test: the control's center is `CHILDID_SELF`, a point outside
+        // the control's rectangle is not a hit.
+        let center_x = rect.left + (rect.right - rect.left) / 2;
+        let center_y = rect.top + (rect.bottom - rect.top) / 2;
+        let hit = unsafe { object.accHitTest(center_x, center_y).expect("hit test") };
+        assert_eq!(variant_i4_value(&hit), Some(0));
+        let miss = unsafe {
+            object
+                .accHitTest(rect.left - 40, rect.top - 40)
+                .expect("hit test")
+        };
+        assert_eq!(variant_i4_value(&miss), None);
+
+        // Parent navigation reaches the top-level window object.
+        let parent_dispatch = unsafe { object.accParent() }.expect("parent object");
+        let parent: IAccessible = parent_dispatch.cast().expect("IAccessible from IDispatch");
+        assert_eq!(acc_name(&parent, &self_child), "Navigation smoke");
+        drop(parent);
+
+        // Sibling navigation lands on the other button in exactly one
+        // direction (the window walk follows the OS z-order).
+        let mut seen = [
+            navigate_name(&object, NAVDIR_NEXT),
+            navigate_name(&object, NAVDIR_PREVIOUS),
+        ];
+        seen.sort();
+        assert_eq!(
+            seen,
+            [None, Some("Second".to_owned())],
+            "one z-order direction reaches the sibling, the other ends the chain"
+        );
+        drop(object);
+
+        // The sibling navigates back to the first button.
+        let sibling = query_accessible(second_hwnd);
+        let back = [
+            navigate_name(&sibling, NAVDIR_NEXT),
+            navigate_name(&sibling, NAVDIR_PREVIOUS),
+        ];
+        assert!(
+            back.iter().any(|name| name.as_deref() == Some("First")),
+            "the sibling navigates back to the first button: {back:?}"
+        );
+        drop(sibling);
+
+        ui.remove(window).ok();
+
+        if initialized {
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    /// Drains the thread's queued messages, keeping only the focus
+    /// transitions. `poll_event` returns `None` for messages that map to no
+    /// UI event, so the queue itself is the loop condition.
+    fn drain_focus_events(ui: &mut Ui<Win32Backend>) -> Vec<(WidgetId, bool)> {
+        let mut events = Vec::new();
+        for _ in 0..256 {
+            let has_message = unsafe {
+                let mut probe = MSG::default();
+                PeekMessageW(&mut probe, Some(HWND(null_mut())), 0, 0, PM_NOREMOVE).as_bool()
+            };
+            if !has_message {
+                break;
+            }
+            if let Some(UiEvent::FocusChanged { widget_id, focused }) =
+                ui.poll_event().expect("poll")
+            {
+                events.push((widget_id, focused));
+            }
+        }
+        events
+    }
+
+    /// Drains the thread's queued messages, keeping every mapped UI event.
+    /// `poll_event` returns `None` for messages that map to no UI event, so
+    /// the queue itself is the loop condition.
+    fn drain_all_events(ui: &mut Ui<Win32Backend>) -> Vec<UiEvent> {
+        let mut events = Vec::new();
+        for _ in 0..256 {
+            let has_message = unsafe {
+                let mut probe = MSG::default();
+                PeekMessageW(&mut probe, Some(HWND(null_mut())), 0, 0, PM_NOREMOVE).as_bool()
+            };
+            if !has_message {
+                break;
+            }
+            if let Some(event) = ui.poll_event().expect("poll") {
+                events.push(event);
+            }
+        }
+        events
+    }
+
+    /// Keeps only the CAP-002c keyboard events so ordering assertions are
+    /// not disturbed by focus or window messages.
+    fn keyboard_events(events: &[UiEvent]) -> Vec<&UiEvent> {
+        events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    UiEvent::KeyDown { .. } | UiEvent::KeyUp { .. } | UiEvent::Char { .. }
+                )
+            })
+            .collect()
+    }
+
+    /// Builds a realistic `WM_KEYDOWN`/`WM_KEYUP` `lParam` (repeat count 1,
+    /// the layout's scan code, and the previous-state/transition bits) so the
+    /// pump's `TranslateMessage` sees a genuine stroke: a keyup with a zeroed
+    /// `lParam` looks like a fresh keydown to `TranslateMessage` and would
+    /// produce a spurious `WM_CHAR`.
+    fn key_lparam(vk: usize, key_up: bool) -> LPARAM {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, MAPVK_VK_TO_VSC};
+        let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } & 0xFF;
+        let mut lparam = 1 | (scan << 16);
+        if key_up {
+            lparam |= (1 << 30) | (1 << 31);
+        }
+        LPARAM(lparam as isize)
+    }
+
+    /// Runtime evidence for B-224: `set_focusable` drives the native
+    /// `WS_TABSTOP` style, `set_focus` moves native keyboard focus, and the
+    /// resulting `WM_SETFOCUS`/`WM_KILLFOCUS` transitions surface as
+    /// `UiEvent::FocusChanged` through the pump. Hidden and disabled widgets
+    /// report a typed error instead of silently ignoring the request.
+    #[test]
+    fn focus_moves_between_standard_controls_and_reports_events() {
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+
+        let backend = Win32Backend::new("NgrsFocusSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Focus smoke"))
+            .expect("window should be created");
+        let first = ui
+            .create(WidgetKind::Button, Some("First"))
+            .expect("first button should be created");
+        let second = ui
+            .create(WidgetKind::Button, Some("Second"))
+            .expect("second button should be created");
+        let hidden = ui
+            .create(WidgetKind::Button, Some("Hidden"))
+            .expect("hidden button should be created");
+        ui.attach(window, first).expect("attach first");
+        ui.attach(window, second).expect("attach second");
+        ui.show(window).expect("show should succeed");
+
+        let first_hwnd = ui.backend().widgets.get(&first).expect("first").hwnd;
+        let second_hwnd = ui.backend().widgets.get(&second).expect("second").hwnd;
+
+        // The focusable override reaches the native tab-stop style.
+        ui.set_focusable(second, false).expect("clear tab stop");
+        let style = unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
+        assert_eq!(style & WS_TABSTOP.0, 0, "WS_TABSTOP must be cleared");
+        ui.set_focusable(second, true).expect("set tab stop");
+        let style = unsafe { GetWindowLongW(second_hwnd, GWL_STYLE) as u32 };
+        assert_ne!(style & WS_TABSTOP.0, 0, "WS_TABSTOP must be set");
+
+        // Programmatic focus lands on the native control and is reported.
+        ui.focus(first).expect("focus first");
+        assert_eq!(unsafe { GetFocus() }, first_hwnd);
+        assert_eq!(ui.focused(), Some(first));
+        let events = drain_focus_events(&mut ui);
+        assert!(
+            events.contains(&(first, true)),
+            "focus-in must be reported: {events:?}"
+        );
+
+        // Moving focus reports the loss before the gain (native order).
+        ui.focus(second).expect("focus second");
+        assert_eq!(unsafe { GetFocus() }, second_hwnd);
+        let events = drain_focus_events(&mut ui);
+        let lost = events.iter().position(|event| *event == (first, false));
+        let gained = events.iter().position(|event| *event == (second, true));
+        assert!(lost.is_some(), "focus loss must be reported: {events:?}");
+        assert!(gained.is_some(), "focus gain must be reported: {events:?}");
+        assert!(lost < gained, "loss precedes gain: {events:?}");
+
+        // Hidden and disabled widgets cannot take focus (typed errors).
+        ui.hide(hidden).expect("hide should succeed");
+        let err = ui
+            .focus(hidden)
+            .expect_err("hidden widgets cannot take focus");
+        assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
+        ui.show(hidden).expect("show should succeed");
+        ui.set_enabled(hidden, false)
+            .expect("disable should succeed");
+        let err = ui
+            .focus(hidden)
+            .expect_err("disabled widgets cannot take focus");
+        assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-225: a typed stroke reports `KeyDown`, then the
+    /// committed `Char`, then `KeyUp`; the contract holds for a standard
+    /// control (not just the Canvas-only B-058 path); control characters
+    /// never surface as text; and surrogate pairs are joined into one
+    /// non-BMP `Char`.
+    #[test]
+    fn keyboard_text_input_follows_the_ordering_contract() {
+        const WM_KEYDOWN: u32 = 0x0100;
+        const WM_KEYUP: u32 = 0x0101;
+        const WM_CHAR: u32 = 0x0102;
+        const VK_A: usize = 0x41;
+
+        let backend = Win32Backend::new("NgrsKeyboardSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Keyboard smoke"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Type"))
+            .expect("button should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.show(window).expect("show should succeed");
+
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+
+        // A physical stroke: key-down while the key is held, then the
+        // released key. The pump translates the key-down into `WM_CHAR`
+        // before the release is posted, which is what puts `Char` between
+        // `KeyDown` and `KeyUp`.
+        unsafe {
+            let _ = PostMessageW(
+                Some(button_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_A),
+                key_lparam(VK_A, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        let observed = keyboard_events(&events);
+        assert!(
+            matches!(
+                observed.as_slice(),
+                [UiEvent::KeyDown { widget_id, .. }, UiEvent::Char { widget_id: char_id, text }]
+                    if *widget_id == button && *char_id == button && !text.is_empty()
+            ),
+            "KeyDown precedes the committed Char on a standard control: {events:?}"
+        );
+
+        unsafe {
+            let _ = PostMessageW(
+                Some(button_hwnd),
+                WM_KEYUP,
+                WPARAM(VK_A),
+                key_lparam(VK_A, true),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        let observed = keyboard_events(&events);
+        assert!(
+            matches!(
+                observed.as_slice(),
+                [UiEvent::KeyUp { widget_id, .. }] if *widget_id == button
+            ),
+            "KeyUp arrives after the character: {events:?}"
+        );
+
+        // Control characters are keys, not text.
+        unsafe {
+            let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0x0009), LPARAM(0));
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            keyboard_events(&events).is_empty(),
+            "Tab must not surface as Char: {events:?}"
+        );
+
+        // Non-BMP scalars arrive as two WM_CHAR messages and are joined.
+        unsafe {
+            let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0xD83D), LPARAM(0));
+            let _ = PostMessageW(Some(canvas_hwnd), WM_CHAR, WPARAM(0xDE00), LPARAM(0));
+        }
+        let events = drain_all_events(&mut ui);
+        let observed = keyboard_events(&events);
+        assert!(
+            matches!(
+                observed.as_slice(),
+                [UiEvent::Char { widget_id, text }] if *widget_id == canvas && text == "\u{1F600}"
+            ),
+            "a surrogate pair becomes one Char: {events:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-225: a registered menu accelerator claims its
+    /// stroke — the focused widget reports `MenuItemSelected` and neither
+    /// `KeyDown` nor `Char` for it — while unclaimed strokes still reach the
+    /// widget. The test registers a modifier-less shortcut because the pump
+    /// reads real modifier state, which a synthetic message cannot fake.
+    #[test]
+    fn menu_accelerators_take_precedence_over_widget_keys() {
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_A: usize = 0x41;
+        const VK_K: usize = 0x4B;
+
+        let backend = Win32Backend::new("NgrsAccelSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Accelerator smoke"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Target"))
+            .expect("button should be created");
+        ui.attach(window, button).expect("attach button");
+        let menu = ui.create_menu().expect("menu should be created");
+        let item = ui
+            .add_menu_item_with_shortcut(menu, "Kick", Some("K"))
+            .expect("item should be created");
+        ui.attach_menu_to_window(window, menu).expect("attach menu");
+        ui.show(window).expect("show should succeed");
+
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        ui.focus(button).expect("focus should succeed");
+        let _ = drain_all_events(&mut ui);
+
+        unsafe {
+            let _ = PostMessageW(
+                Some(button_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_K),
+                key_lparam(VK_K, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(
+                |event| matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == item)
+            ),
+            "the accelerator fires: {events:?}"
+        );
+        assert!(
+            keyboard_events(&events).is_empty(),
+            "a claimed stroke produces no widget key or char events: {events:?}"
+        );
+
+        // The next, unclaimed stroke reaches the widget again.
+        unsafe {
+            let _ = PostMessageW(
+                Some(button_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_A),
+                key_lparam(VK_A, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            keyboard_events(&events).iter().any(
+                |event| matches!(event, UiEvent::KeyDown { widget_id, .. } if *widget_id == button)
+            ),
+            "unclaimed strokes still reach the widget: {events:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-225: the IME composition lifecycle surfaces as
+    /// `CompositionChanged` — a start reports the (possibly empty) preedit,
+    /// identical updates are de-duplicated, and the end reports `None`
+    /// exactly once. Non-empty preedits need a live IME, so only the
+    /// lifecycle is asserted here; a real IME run stays a manual/CI step.
+    #[test]
+    fn ime_composition_lifecycle_reports_preedit_and_end() {
+        const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+        const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+        const WM_IME_COMPOSITION: u32 = 0x010F;
+        /// `GCS_COMPSTR`: the message carries a preedit update.
+        const GCS_COMPSTR_FLAG: u32 = 0x0008;
+
+        let backend = Win32Backend::new("NgrsImeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("IME smoke"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.show(window).expect("show should succeed");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+
+        unsafe {
+            let _ = PostMessageW(
+                Some(canvas_hwnd),
+                WM_IME_STARTCOMPOSITION,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                UiEvent::CompositionChanged { widget_id, text: Some(preedit) }
+                    if *widget_id == canvas && preedit.is_empty()
+            )),
+            "composition start reports the preedit: {events:?}"
+        );
+
+        // Without a live IME the preedit stays empty, so a repeated update is
+        // de-duplicated instead of spamming the app.
+        unsafe {
+            let _ = PostMessageW(
+                Some(canvas_hwnd),
+                WM_IME_COMPOSITION,
+                WPARAM(0),
+                LPARAM(GCS_COMPSTR_FLAG as isize),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, UiEvent::CompositionChanged { .. })),
+            "unchanged preedits are de-duplicated: {events:?}"
+        );
+
+        unsafe {
+            let _ = PostMessageW(
+                Some(canvas_hwnd),
+                WM_IME_ENDCOMPOSITION,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                UiEvent::CompositionChanged { widget_id, text: None } if *widget_id == canvas
+            )),
+            "composition end reports None: {events:?}"
+        );
+
+        ui.remove(window).ok();
     }
 
     /// Runtime evidence for B-213: every attached page owns a tab-strip item,
@@ -5332,8 +6582,13 @@ mod tests {
         let second_hwnd = ui.backend().widgets.get(&second).expect("second").hwnd;
 
         unsafe {
-            let count =
-                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            let count = SendMessageW(
+                tabs_hwnd,
+                TCM_GETITEMCOUNT,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            )
+            .0;
             assert_eq!(count, 2, "each attached page owns a tab-strip item");
         }
         unsafe {
@@ -5369,10 +6624,7 @@ mod tests {
                 !IsWindowVisible(first_hwnd).as_bool(),
                 "the previous page hides"
             );
-            assert!(
-                IsWindowVisible(second_hwnd).as_bool(),
-                "the new page shows"
-            );
+            assert!(IsWindowVisible(second_hwnd).as_bool(), "the new page shows");
         }
 
         // A user selection arrives at the parent as `WM_NOTIFY`; the backend
@@ -5394,8 +6646,9 @@ mod tests {
 
         let mut selection = None;
         for _ in 0..64 {
-            if let Some(UiEvent::SelectionChanged { widget_id, index, .. }) =
-                ui.poll_event().expect("poll")
+            if let Some(UiEvent::SelectionChanged {
+                widget_id, index, ..
+            }) = ui.poll_event().expect("poll")
             {
                 if widget_id == tabs {
                     selection = index;
@@ -5480,8 +6733,10 @@ mod tests {
         // draining until the notified date surfaces.
         let mut notified = false;
         for _ in 0..128 {
-            if let Some(UiEvent::DateChanged { widget_id, iso_date }) =
-                ui.poll_event().expect("poll")
+            if let Some(UiEvent::DateChanged {
+                widget_id,
+                iso_date,
+            }) = ui.poll_event().expect("poll")
             {
                 if widget_id == picker && iso_date == "2024-02-29" {
                     notified = true;
@@ -5619,7 +6874,9 @@ mod tests {
             "the blue-text marker is attached"
         );
         assert!(
-            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }.0.is_null(),
+            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }
+                .0
+                .is_null(),
             "the hand-cursor subclass is installed"
         );
 
@@ -5704,8 +6961,7 @@ mod tests {
         let quit = ui
             .add_menu_item_with_shortcut(file, "Quit", Some("Ctrl+Q"))
             .expect("popup item should be created");
-        ui.attach_menu_to_window(window, bar)
-            .expect("attach menu");
+        ui.attach_menu_to_window(window, bar).expect("attach menu");
         ui.show(window).expect("show should succeed");
 
         let bar_handle = *ui.backend().menus.get(&bar).expect("bar handle");

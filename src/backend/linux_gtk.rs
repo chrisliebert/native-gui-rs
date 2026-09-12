@@ -1,5 +1,6 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -1546,29 +1547,6 @@ impl Backend for GtkBackend {
                 });
                 area.add_controller(motion);
 
-                let key_events = Rc::clone(&events);
-                let keys = gtk::EventControllerKey::new();
-                keys.connect_key_pressed(move |_controller, key, _keycode, state| {
-                    key_events.borrow_mut().push_back(UiEvent::KeyDown {
-                        widget_id,
-                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
-                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
-                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
-                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
-                    });
-                    gtk::glib::Propagation::Proceed
-                });
-                let key_up_events = Rc::clone(&events);
-                keys.connect_key_released(move |_controller, key, _keycode, state| {
-                    key_up_events.borrow_mut().push_back(UiEvent::KeyUp {
-                        widget_id,
-                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
-                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
-                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
-                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
-                    });
-                });
-                area.add_controller(keys);
                 self.canvas_scenes.insert(spec.id, scene_cell);
                 NativeWidget::Canvas(area)
             }
@@ -1585,6 +1563,120 @@ impl Backend for GtkBackend {
 
         if let Some((x, y)) = spec.position {
             apply_widget_position(&native, x, y);
+        }
+
+        // Native focus transitions feed `UiEvent::FocusChanged` (B-224):
+        // `GtkEventControllerFocus` reports enter/leave whenever GTK moves
+        // focus, including `grab_focus` from `Backend::set_focus`. The same
+        // state guards the CAP-002c keyboard bridge below so key events
+        // bubbled from a focused child are not reported as the parent's
+        // input.
+        let has_focus = Rc::new(Cell::new(false));
+        {
+            use gtk::prelude::*;
+            let focus_events = Rc::clone(&events);
+            let widget_id = spec.id;
+            let entered = Rc::clone(&has_focus);
+            let focus = gtk::EventControllerFocus::new();
+            focus.connect_enter(move |_| {
+                entered.set(true);
+                focus_events.borrow_mut().push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true,
+                });
+            });
+            let leave_events = Rc::clone(&events);
+            let widget_id = spec.id;
+            let left = Rc::clone(&has_focus);
+            focus.connect_leave(move |_| {
+                left.set(false);
+                leave_events.borrow_mut().push_back(UiEvent::FocusChanged {
+                    widget_id,
+                    focused: false,
+                });
+            });
+            native.widget().add_controller(focus);
+        }
+
+        // CAP-002c keyboard bridge: focusable widgets report raw key
+        // transitions, and the backend-owned canvas also reports committed
+        // text and the IME composition lifecycle through a dedicated input
+        // context. Standard text controls keep their native IM handling and
+        // report committed text through `TextChanged`.
+        if crate::focus::is_focusable(spec) {
+            use gtk::prelude::*;
+            let keys = gtk::EventControllerKey::new();
+            if spec.kind == WidgetKind::Canvas {
+                let im_context = gtk::IMMulticontext::new();
+                im_context.set_client_widget(Some(native.widget()));
+                let commit_events = Rc::clone(&events);
+                let widget_id = spec.id;
+                im_context.connect_commit(move |_context, text| {
+                    commit_events.borrow_mut().push_back(UiEvent::Char {
+                        widget_id,
+                        text: text.to_string(),
+                    });
+                });
+                let preedit_events = Rc::clone(&events);
+                let widget_id = spec.id;
+                // Preedit changes are the composition lifecycle: report
+                // updates while composing and one `None` when the preedit
+                // clears, matching the Win32 lane's contract.
+                let preedit_state: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                im_context.connect_preedit_changed(move |context| {
+                    let preedit = context.preedit_string().0.to_string();
+                    let mut state = preedit_state.borrow_mut();
+                    if preedit.is_empty() {
+                        if state.take().is_some() {
+                            preedit_events
+                                .borrow_mut()
+                                .push_back(UiEvent::CompositionChanged {
+                                    widget_id,
+                                    text: None,
+                                });
+                        }
+                    } else if state.as_deref() != Some(preedit.as_str()) {
+                        *state = Some(preedit.clone());
+                        preedit_events
+                            .borrow_mut()
+                            .push_back(UiEvent::CompositionChanged {
+                                widget_id,
+                                text: Some(preedit),
+                            });
+                    }
+                });
+                keys.set_im_context(Some(&im_context));
+            }
+            let key_events = Rc::clone(&events);
+            let has_focus_for_keys = Rc::clone(&has_focus);
+            let widget_id = spec.id;
+            keys.connect_key_pressed(move |_controller, key, _keycode, state| {
+                if has_focus_for_keys.get() {
+                    key_events.borrow_mut().push_back(UiEvent::KeyDown {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                }
+                gtk::glib::Propagation::Proceed
+            });
+            let key_up_events = Rc::clone(&events);
+            let has_focus_for_releases = Rc::clone(&has_focus);
+            let widget_id = spec.id;
+            keys.connect_key_released(move |_controller, key, _keycode, state| {
+                if has_focus_for_releases.get() {
+                    key_up_events.borrow_mut().push_back(UiEvent::KeyUp {
+                        widget_id,
+                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                        shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                        alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                    });
+                }
+            });
+            native.widget().add_controller(keys);
         }
 
         self.widgets.insert(spec.id, native);
@@ -2483,6 +2575,29 @@ impl Backend for GtkBackend {
         };
 
         widget.widget().set_sensitive(enabled);
+        Ok(())
+    }
+
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        use gtk::prelude::*;
+        // GTK moves focus only to focusable widgets that are mapped; the
+        // resulting focus-in/out signals surface as `UiEvent::FocusChanged`
+        // through the `GtkEventControllerFocus` installed at creation.
+        let _ = widget.widget().grab_focus();
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        use gtk::prelude::*;
+        widget.widget().set_can_focus(focusable);
         Ok(())
     }
 

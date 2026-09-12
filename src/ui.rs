@@ -1102,8 +1102,9 @@ impl<B: Backend> Ui<B> {
     /// Any existing widget can receive programmatic focus; traversal
     /// ([`Self::focus_next`], [`Self::focus_previous`]) visits focusable,
     /// enabled widgets only. The previous focus is reported as
-    /// `UiEvent::FocusChanged { focused: false }` by backends that can
-    /// report focus (Mock today; native mapping in B-224).
+    /// `UiEvent::FocusChanged { focused: false }` by backends that can report
+    /// focus (Mock and Win32 report every programmatic change; GTK and Cocoa
+    /// emit the focus-in/out transitions they observe).
     pub fn focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1125,9 +1126,7 @@ impl<B: Backend> Ui<B> {
         let mut ids: Vec<WidgetId> = self.widgets.keys().copied().collect();
         ids.sort_by_key(|id| id.0);
         ids.retain(|id| {
-            self.widgets
-                .get(id)
-                .is_some_and(crate::focus::is_focusable)
+            self.widgets.get(id).is_some_and(crate::focus::is_focusable)
                 && self.focus_chain_enabled(*id)
         });
         ids
@@ -2467,9 +2466,7 @@ mod tests {
         let window = ui.create(WidgetKind::Window, Some("Form")).expect("window");
         let container = ui.create(WidgetKind::Container, None).expect("container");
         let label = ui.create(WidgetKind::Label, Some("Name")).expect("label");
-        let name = ui
-            .create(WidgetKind::TextInput, None)
-            .expect("text input");
+        let name = ui.create(WidgetKind::TextInput, None).expect("text input");
         let save = ui.create(WidgetKind::Button, Some("Save")).expect("button");
         ui.attach(window, container).expect("attach container");
         ui.attach(container, label).expect("attach label");
@@ -2498,7 +2495,9 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let window = ui.create(WidgetKind::Window, None).expect("window");
-        let first = ui.create(WidgetKind::Button, Some("First")).expect("button");
+        let first = ui
+            .create(WidgetKind::Button, Some("First"))
+            .expect("button");
         let group = ui.create(WidgetKind::Container, None).expect("container");
         let nested = ui
             .create(WidgetKind::Checkbox, Some("Nested"))
@@ -2563,8 +2562,12 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let window = ui.create(WidgetKind::Window, None).expect("window");
-        let first = ui.create(WidgetKind::Button, Some("First")).expect("button");
-        let second = ui.create(WidgetKind::Button, Some("Second")).expect("button");
+        let first = ui
+            .create(WidgetKind::Button, Some("First"))
+            .expect("button");
+        let second = ui
+            .create(WidgetKind::Button, Some("Second"))
+            .expect("button");
         ui.attach(window, first).expect("attach first");
         ui.attach(window, second).expect("attach second");
 
@@ -2583,11 +2586,22 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(reported, vec![(first, true), (first, false), (second, true)]);
-        assert_eq!(ui.focused(), Some(second), "dispatch keeps the Ui record in sync");
+        assert_eq!(
+            reported,
+            vec![(first, true), (first, false), (second, true)]
+        );
+        assert_eq!(
+            ui.focused(),
+            Some(second),
+            "dispatch keeps the Ui record in sync"
+        );
 
         ui.remove(second).expect("remove focused widget");
-        assert_eq!(ui.focused(), None, "removing the focused widget clears focus");
+        assert_eq!(
+            ui.focused(),
+            None,
+            "removing the focused widget clears focus"
+        );
 
         let err = ui
             .focus(WidgetId(4242))

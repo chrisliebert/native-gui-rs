@@ -59,10 +59,19 @@ dedicated `NgrsDataGrid` class.
 
 **Event bridge.** Child controls don't run `window_proc`, so their
 notifications travel to the parent as `WM_COMMAND`, which re-posts them as
-private messages (`WM_BRIDGED_*`, `0x8001`–`0x800D`). `map_message_to_event`
+private messages (`WM_BRIDGED_*`, `0x8001`–`0x8011`). `map_message_to_event`
 then translates them uniformly — this is where pointer, keyboard, grid, drop,
 and dialog events become `UiEvent`s. `WM_TASK_WAKE` (`0x800D`) is the
 `UiProxy` wake hook (`PostThreadMessageW`, with a forced message queue).
+
+**Focus (B-224).** `set_focusable` toggles `WS_TABSTOP`; `set_focus` calls
+`SetFocus` (hidden or disabled widgets return a typed error) and the
+`WM_SETFOCUS`/`WM_KILLFOCUS` transitions from both `window_proc` and the
+standard-control subclass are bridged into `UiEvent::FocusChanged`. GTK
+applies `set_can_focus`/`grab_focus` and reports `GtkEventControllerFocus`
+enter/leave; Cocoa checks `acceptsFirstResponder` and calls
+`makeFirstResponder:`. Both non-Windows lanes are compile-verified from any
+host and await their CI smoke evidence.
 
 **Message pump.** `wait_event` blocks in `GetMessageW`, runs
 `TranslateMessage`/`DispatchMessageW`, then maps the message; `poll_event`
@@ -75,7 +84,8 @@ on replace and in `WM_DESTROY`), and `NGRS_A11Y` (the accessibility snapshot
 served by `WM_GETOBJECT`).
 
 **Subclassing.** `SetWindowLongPtrW(GWLP_WNDPROC)` wraps the DataGrid, its
-in-place editor, and Enter-to-submit TextInputs. Always chain to the original
+in-place editor, Enter-to-submit TextInputs, and every standard control for
+`WM_GETOBJECT` and focus bridging (B-221/B-224). Always chain to the original
 procedure via `CallWindowProcW`.
 
 **Painting.** Canvas replays its scene with GDI in `paint_canvas_scene` from
@@ -84,16 +94,23 @@ procedure via `CallWindowProcW`.
 scenes containing images are rejected with
 `UnsupportedWidget("canvas_image")`.
 
-**Accessibility (B-206).** Widget kinds whose window class belongs to the
-backend (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) store an
-`A11ySnapshot` in the `NGRS_A11Y` property and answer `WM_GETOBJECT` with a
-minimal `IAccessible` (`#[windows::core::implement]`, implemented for the
-macro-generated `NgrsAccessible_Impl` wrapper) built from it; the `set_enabled`
-and `set_accessible_*` paths update the snapshot live. Standard controls keep
-the system-provided object, so metadata overrides on them return
-`GuiError::UnsupportedCapability` until B-221 subclasses them.
-`cargo test --features windows-backend --lib accessible` runs the
-`AccessibleObjectFromWindow` smoke.
+**Accessibility (B-206/B-221).** Every widget stores an `A11ySnapshot` in the
+`NGRS_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
+(`#[windows::core::implement]`, implemented for the macro-generated
+`NgrsAccessible_Impl` wrapper) built from it; the `set_enabled` and
+`set_accessible_*` paths update the snapshot live. Backend-owned window
+classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) answer
+from `window_proc`/`data_grid_window_proc`; standard controls get a chained
+subclass (`NGRS_A11Y_ORIG_PROC`, composed with the Enter/cursor subclasses)
+that serves the same snapshot. The object answers name/description/role/
+state/default action from the shared model and delegates the rest to the
+system standard accessible object (`CreateStdAccessibleObject`), so item
+children, values, and default actions stay available; parent and sibling
+navigation query the neighbouring window's own `WM_GETOBJECT` answer (the
+system proxy for child controls reports a degraded parent).
+`cargo test --features windows-backend --lib accessible` and
+`standard_control_accessible_navigation_and_location` are the
+`AccessibleObjectFromWindow` smokes.
 
 **windows-rs 0.62 gotchas.** `GetParent`/`CreateWindowExW` return
 `Result<HWND>` (use `.unwrap_or_default()`); `SetFocus` lives in
