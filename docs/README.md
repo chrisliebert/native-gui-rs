@@ -5,7 +5,7 @@ This directory is organized by how a contributor uses the project. The files bel
 ## Start Here
 
 - [Tutorial](tutorial.md) - build a first native application and learn the shared `Ui` API.
-- [Example Application Gallery](example-gallery.md) - runnable app, API, and widget examples.
+- [Example Application Gallery](example-gallery.md) - runnable app, API, and widget examples with per-platform screenshots.
 - [Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md) - 5-platform visual comparison matrix across Windows, macOS, Linux, Android, and iOS.
 - [Widget Reference](widget-reference.md) - shared widget creation, configuration, and event behavior.
 - [Test Plan](test-plan.md) - test levels, regression expectations, and platform smoke checks.

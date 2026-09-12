@@ -298,9 +298,13 @@ impl LabState {
         if self.query.is_empty() {
             return true;
         }
-        let haystack =
-            format!("{} {} {}", entry.name, entry.category.label(), entry.description)
-                .to_ascii_lowercase();
+        let haystack = format!(
+            "{} {} {}",
+            entry.name,
+            entry.category.label(),
+            entry.description
+        )
+        .to_ascii_lowercase();
         haystack.contains(&self.query)
     }
 
@@ -512,7 +516,10 @@ mod tests {
         let mut lab = LabState::new();
         lab.set_category(Some(Category::Data));
         lab.select_row(1);
-        assert_eq!(lab.selected_entry().map(|entry| entry.name), Some("ListView"));
+        assert_eq!(
+            lab.selected_entry().map(|entry| entry.name),
+            Some("ListView")
+        );
         lab.select_row(99);
         assert!(lab.selected_entry().is_none());
     }
@@ -522,7 +529,10 @@ mod tests {
         let mut lab = LabState::new();
         assert!(lab.select_kind(WidgetKind::Canvas));
         assert_eq!(lab.selected_entry().map(|entry| entry.name), Some("Canvas"));
-        assert_eq!(lab.status_line(), "Canvas · Drawing · Retained scene surface for custom drawing");
+        assert_eq!(
+            lab.status_line(),
+            "Canvas · Drawing · Retained scene surface for custom drawing"
+        );
     }
 
     #[test]

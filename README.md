@@ -377,6 +377,7 @@ descriptions, native reference screenshots, and headless counterparts.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
+- `gui_background_tasks` — worker threads report progress through a `UiProxy` without ever touching `Ui`; the UI thread drains commands on its event loop, cancels jobs cooperatively, and joins workers on window close. Headless twin: `mock_background_tasks`.
 
 ## Contributing
 
@@ -422,7 +423,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -440,6 +441,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
 | `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
+| `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin); GTK/Cocoa event-loop wake pending ASYNC-002 |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |

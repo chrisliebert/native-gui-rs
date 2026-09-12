@@ -61,7 +61,12 @@ pub enum LogLevel {
 }
 
 impl LogLevel {
-    pub const ALL: [LogLevel; 4] = [LogLevel::Error, LogLevel::Warn, LogLevel::Info, LogLevel::Debug];
+    pub const ALL: [LogLevel; 4] = [
+        LogLevel::Error,
+        LogLevel::Warn,
+        LogLevel::Info,
+        LogLevel::Debug,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -366,8 +371,9 @@ impl Preferences {
         let theme = extract_string(json, "theme")
             .and_then(|value| Theme::from_label(&value))
             .ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid theme field"))?;
-        let restore_session = extract_bool(json, "restoreSession")
-            .ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid restoreSession field"))?;
+        let restore_session = extract_bool(json, "restoreSession").ok_or_else(|| {
+            io::Error::new(ErrorKind::InvalidData, "invalid restoreSession field")
+        })?;
         let check_updates = extract_bool(json, "checkUpdates")
             .ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid checkUpdates field"))?;
         let autosave_seconds = extract_u32(json, "autosaveSeconds").ok_or_else(|| {
@@ -610,7 +616,11 @@ mod tests {
             prefs.load_from(&path).expect("foreign versions load"),
             LoadOutcome::ForeignVersion { found: 99 }
         );
-        assert_eq!(prefs.settings().theme, Theme::Dark, "draft must be unchanged");
+        assert_eq!(
+            prefs.settings().theme,
+            Theme::Dark,
+            "draft must be unchanged"
+        );
         assert!(prefs.message.contains("not supported"));
 
         fs::remove_dir_all(path.parent().expect("parent")).expect("cleanup");
@@ -620,8 +630,11 @@ mod tests {
     fn malformed_json_is_an_error() {
         let path = temp_path("malformed").join(FILE_NAME);
         fs::create_dir_all(path.parent().expect("parent")).expect("create dir");
-        fs::write(&path, "{\n  \"version\": 1,\n  \"theme\": \"Ultraviolet\"\n}\n")
-            .expect("write malformed");
+        fs::write(
+            &path,
+            "{\n  \"version\": 1,\n  \"theme\": \"Ultraviolet\"\n}\n",
+        )
+        .expect("write malformed");
 
         let mut prefs = Preferences::new();
         assert!(prefs.load_from(&path).is_err());

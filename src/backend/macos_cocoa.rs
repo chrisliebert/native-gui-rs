@@ -18,9 +18,9 @@
 // All AppKit calls must run on the main thread.
 
 #![allow(deprecated)] // The `cocoa` crate marks its AppKit bindings deprecated in favour of `objc2-app-kit`; migrating is a separate decision.
-// Note: `objc` 0.2's `msg_send!` expansion also triggers the `unexpected_cfgs`
-// lint (it checks `cfg(feature = "cargo-clippy")`); the warning is attributed
-// to the macro definition, so it cannot be allowed from this module.
+                      // Note: `objc` 0.2's `msg_send!` expansion also triggers the `unexpected_cfgs`
+                      // lint (it checks `cfg(feature = "cargo-clippy")`); the warning is attributed
+                      // to the macro definition, so it cannot be allowed from this module.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -846,12 +846,7 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn add_submenu(
-        &mut self,
-        parent_id: MenuId,
-        submenu_id: MenuId,
-        text: &str,
-    ) -> GuiResult<()> {
+    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
         let Some(parent) = self.menus.get(&parent_id).copied() else {
             return Err(GuiError::Backend(format!(
                 "Menu not found: {}",
@@ -887,10 +882,7 @@ impl Backend for MacosBackend {
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
-            return Err(GuiError::Backend(format!(
-                "Menu not found: {}",
-                menu_id.0
-            )));
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         unsafe {
             let (key, modifiers) = match shortcut {
@@ -924,10 +916,7 @@ impl Backend for MacosBackend {
 
     fn attach_menu_to_window(&mut self, _window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
-            return Err(GuiError::Backend(format!(
-                "Menu not found: {}",
-                menu_id.0
-            )));
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         unsafe {
             // macOS has a single application menu bar; the attached menu
@@ -953,7 +942,9 @@ impl Backend for MacosBackend {
                     NSWindow::setTitle_(view, title);
                     release_object(title);
                 }
-                WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
+                WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
                 | WidgetKind::LinkLabel => {
                     let label = make_nsstring(text);
                     NSButton::setTitle_(view, label);
@@ -1085,12 +1076,7 @@ impl Backend for MacosBackend {
         Err(Self::not_implemented("set_selected_indices"))
     }
 
-    fn set_row_drag(
-        &mut self,
-        widget_id: WidgetId,
-        _source: bool,
-        _target: bool,
-    ) -> GuiResult<()> {
+    fn set_row_drag(&mut self, widget_id: WidgetId, _source: bool, _target: bool) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if !matches!(
             kind,
@@ -1462,7 +1448,9 @@ impl Backend for MacosBackend {
                 return Ok(None);
             }
             Ok(Some(
-                std::ffi::CStr::from_ptr(utf8).to_string_lossy().into_owned(),
+                std::ffi::CStr::from_ptr(utf8)
+                    .to_string_lossy()
+                    .into_owned(),
             ))
         }
     }
@@ -1524,4 +1512,3 @@ impl Backend for MacosBackend {
         Ok(())
     }
 }
-

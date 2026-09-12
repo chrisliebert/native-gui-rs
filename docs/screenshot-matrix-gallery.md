@@ -13,11 +13,11 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 40 / 40 | 100.0% |
-| **macOS** | Cocoa | In Development | 0 / 40 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 27 / 40 | 67.5% |
-| **Android** | Android View | Planned (v2 Mobile) | 0 / 40 | 0.0% |
-| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 40 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 40 / 43 | 93.0% |
+| **macOS** | Cocoa | In Development | 0 / 43 | 0.0% |
+| **Linux** | GTK4 | Live Reference | 27 / 43 | 62.8% |
+| **Android** | Android View | Planned (v2 Mobile) | 0 / 43 | 0.0% |
+| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 43 | 0.0% |
 
 ## Application Examples Matrix
 
@@ -26,8 +26,10 @@ Full-fledged native desktop applications built on top of `native-gui-rs`, exerci
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |
 |---|---|---|---|---|---|---|
 | [Calculator](example-gallery.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Controls Lab](example-gallery.md#app-style-applications)<br/>`gui_controls_lab` | Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [File Manager](prd-file-manager.md)<br/>`gui_file_manager` | Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar. | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Notepad](example-gallery.md#app-style-applications)<br/>`gui_notepad` | Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators. | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Preferences](example-gallery.md#app-style-applications)<br/>`gui_preferences` | Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [TODO Board](example-gallery.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [WYSIWYG Designer](wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 
@@ -37,6 +39,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |
 |---|---|---|---|---|---|---|
+| [Background Tasks](example-gallery.md#application-and-api-demonstrations)<br/>`gui_background_tasks` | Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Declarative UI Demo](example-gallery.md#application-and-api-demonstrations)<br/>`gui_declarative_demo` | Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies. | [![Declarative UI Demo Windows](screenshots/windows/widgets/gui_declarative_demo.png)](screenshots/windows/widgets/gui_declarative_demo.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Event Dispatch & Layout](example-gallery.md#application-and-api-demonstrations)<br/>`gui_event_dispatch` | Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation. | [![Event Dispatch & Layout Windows](screenshots/windows/widgets/gui_event_dispatch.png)](screenshots/windows/widgets/gui_event_dispatch.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Native Menus & Shortcuts](example-gallery.md#application-and-api-demonstrations)<br/>`gui_menu_example` | Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks. | [![Native Menus & Shortcuts Windows](screenshots/windows/widgets/gui_menu_example.png)](screenshots/windows/widgets/gui_menu_example.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
@@ -121,4 +124,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T18:22:28.141749+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T20:11:03.865617+00:00 UTC.*

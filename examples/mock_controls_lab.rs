@@ -150,12 +150,11 @@ fn main() {
     ui.set_data_list_items(entries, &lab.visible_rows())
         .expect("entry rows should be set");
 
-    ui.backend_mut()
-        .push_event(UiEvent::SelectionChanged {
-            widget_id: entries,
-            selected: Some("ListView  ·  Multi-column row list".to_owned()),
-            index: Some(1),
-        });
+    ui.backend_mut().push_event(UiEvent::SelectionChanged {
+        widget_id: entries,
+        selected: Some("ListView  ·  Multi-column row list".to_owned()),
+        index: Some(1),
+    });
     let event = ui
         .poll_event()
         .expect("poll should succeed")

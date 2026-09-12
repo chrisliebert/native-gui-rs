@@ -5,6 +5,8 @@ Maintains:
   - docs/screenshots/manifest.json (comprehensive cross-platform manifest)
   - docs/screenshots/widgets/manifest.json (legacy GTK widget manifest)
   - docs/screenshot-matrix-gallery.md (canonical 5-platform matrix gallery)
+  - docs/example-gallery.md (per-platform screenshot tables, generated in place
+    between HTML comment markers)
 
 Supported platforms:
   - Windows (Win32)
@@ -18,6 +20,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
@@ -66,6 +69,16 @@ PLATFORMS = [
     },
 ]
 
+# Desktop platforms rendered as screenshot columns in the example gallery.
+GALLERY_PLATFORMS = ["windows", "macos", "linux"]
+
+# Generated example-gallery tables: marker name -> manifest category.
+GALLERY_SECTIONS = {
+    "app-examples": "application",
+    "demo-examples": "demo",
+    "widget-examples": "widget",
+}
+
 EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     # Application Examples
     "gui_todo_board": {
@@ -97,6 +110,18 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "category": "application",
         "description": "Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
         "widget_doc": "wysiwyg-editor-design.md",
+    },
+    "gui_controls_lab": {
+        "title": "Controls Lab",
+        "category": "application",
+        "description": "Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log.",
+        "widget_doc": "example-gallery.md#app-style-applications",
+    },
+    "gui_preferences": {
+        "title": "Preferences",
+        "category": "application",
+        "description": "Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence.",
+        "widget_doc": "example-gallery.md#app-style-applications",
     },
 
     # Demonstrations & Composite Patterns
@@ -134,6 +159,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Vulkan Paint Surface",
         "category": "demo",
         "description": "High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame.",
+        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+    },
+    "gui_background_tasks": {
+        "title": "Background Tasks",
+        "category": "demo",
+        "description": "Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation.",
         "widget_doc": "example-gallery.md#application-and-api-demonstrations",
     },
 
@@ -312,6 +343,55 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Embedded Vulkan rendering target integrated seamlessly into the native widget tree.",
         "widget_doc": "widget-reference.md#vulkancanvas",
     },
+}
+
+# Example-focused copy used by the example gallery tables; falls back to the
+# EXAMPLE_METADATA description when an example id is not listed here.
+GALLERY_DESCRIPTIONS: Dict[str, str] = {
+    # Applications
+    "gui_todo_board": "A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root.",
+    "gui_file_manager": "A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties.",
+    "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback.",
+    "gui_calculator": "A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback.",
+    "gui_wysiwyg_editor": "A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents.",
+    # Demonstrations & composite patterns
+    "gui_multi_widget": "Compact baseline showing several controls attached to one native window.",
+    "gui_spin_control": "Composite speed-control pattern built from a checkbox and selector controls.",
+    "gui_declarative_demo": "Declarative widget-tree construction and state binding demonstration.",
+    "gui_event_dispatch": "Event polling, dispatch, callbacks, and resize-aware layout in one small application.",
+    "gui_menu_example": "Native menu bars, menu items, shortcuts, and selection events.",
+    "gui_vulkan_paint": "Native window integration for an animated Vulkan drawing surface. Enable `vulkan-demo` for the renderer.",
+    "gui_background_tasks": "Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively.",
+    # Core widgets
+    "gui_widget_window": "Creates and shows a native window.",
+    "gui_widget_container": "Attaches child widgets in a container.",
+    "gui_widget_container_scroll": "Scrollable container content and viewport behavior.",
+    "gui_widget_container_directions": "Vertical and horizontal container directions.",
+    "gui_widget_label": "Static text display.",
+    "gui_widget_button": "Clickable button and click event flow.",
+    "gui_widget_radio_button": "Mutually exclusive option selection.",
+    "gui_widget_checkbox": "Boolean state and checked-change events.",
+    "gui_widget_slider": "Numeric range selection with a slider.",
+    "gui_widget_spin_box": "Numeric entry with bounded stepping.",
+    "gui_widget_separator": "Native visual separation between groups of controls.",
+    "gui_widget_group_box": "Labeled grouping of related controls.",
+    "gui_widget_tabs": "Multiple views in a tabbed native surface.",
+    "gui_widget_image": "Loads and displays a checked-in raster image asset.",
+    "gui_widget_date_picker": "Native date selection control.",
+    "gui_widget_link_label": "Link-styled label and activation behavior.",
+    "gui_widget_list_view": "Selectable list rows and indexed selection events.",
+    "gui_widget_tree_view": "Hierarchical tree data with selection and expansion.",
+    "gui_widget_split_pane": "Resizable panes for related content.",
+    "gui_widget_file_chooser_dialog": "Native file chooser and selection/cancel events.",
+    "gui_widget_alert_dialog": "Native informational, warning, and error alerts.",
+    "gui_widget_text_input": "Single-line text entry and submission events.",
+    "gui_widget_text_area": "Multiline text editing with word wrapping.",
+    "gui_widget_data_list": "Structured list data with selection and clipboard support.",
+    "gui_widget_data_grid": "Sortable and filterable task table with selection and activation.",
+    "gui_widget_combo_box": "Compact option selection from a drop-down.",
+    "gui_widget_progress_bar": "Progress reporting for bounded work.",
+    "gui_widget_background_colors": "Per-widget background styling through the shared API.",
+    "gui_widget_vulkan_canvas": "Embeds a native host surface for Vulkan rendering.",
 }
 
 
@@ -535,6 +615,68 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def mock_twin_for(example_id: str) -> Optional[str]:
+    """Return the headless Mock twin example for a gui_* example, if present."""
+    if not example_id.startswith("gui_"):
+        return None
+    twin = "mock_" + example_id[len("gui_"):]
+    if (EXAMPLES_DIR / f"{twin}.rs").is_file():
+        return twin
+    return None
+
+
+def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
+    """Render one example-gallery table (header + rows, without markers)."""
+    category = GALLERY_SECTIONS[section]
+    platforms = sorted(
+        (p for p in manifest["platforms"] if p["id"] in GALLERY_PLATFORMS),
+        key=lambda p: GALLERY_PLATFORMS.index(p["id"]),
+    )
+
+    header = ["Application" if category == "application" else "Example", "Description"]
+    if category == "application":
+        header += ["Native", "Headless"]
+    header += [f"{p['name']} ({p['backend']})" for p in platforms]
+
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+
+    for entry in manifest["entries"]:
+        if entry["category"] != category:
+            continue
+        row = [
+            entry["title"] if category == "application" else f"`{entry['id']}`",
+            GALLERY_DESCRIPTIONS.get(entry["id"], entry["description"]),
+        ]
+        if category == "application":
+            twin = mock_twin_for(entry["id"])
+            row += [f"`{entry['id']}`", f"`{twin}`" if twin else "—"]
+        row += [format_matrix_cell(entry["platforms"][p["id"]], p, entry["title"]) for p in platforms]
+        lines.append("| " + " | ".join(row) + " |")
+
+    return "\n".join(lines)
+
+
+def generate_example_gallery_sections(manifest: Dict[str, Any]) -> Dict[str, str]:
+    """Render every generated example-gallery table keyed by marker name."""
+    return {name: generate_gallery_section(manifest, name) for name in GALLERY_SECTIONS}
+
+
+def apply_generated_sections(text: str, sections: Dict[str, str]) -> Tuple[str, List[str]]:
+    """Replace marker-delimited tables; return the updated text and missing markers."""
+    missing = []
+    for name, content in sections.items():
+        pattern = re.compile(
+            rf"<!-- BEGIN GENERATED:{re.escape(name)} -->\n.*?<!-- END GENERATED:{re.escape(name)} -->",
+            re.DOTALL,
+        )
+        if not pattern.search(text):
+            missing.append(name)
+            continue
+        replacement = f"<!-- BEGIN GENERATED:{name} -->\n{content}\n<!-- END GENERATED:{name} -->"
+        text = pattern.sub(lambda _match: replacement, text, count=1)
+    return text, missing
+
+
 def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
     """Generate the legacy manifest format expected by scripts/verify_screenshot_manifest.sh."""
     features = []
@@ -551,7 +693,11 @@ def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
     return {"features": features}
 
 
-def verify_gallery_and_manifest(manifest: Dict[str, Any], gallery_md_path: Path) -> List[str]:
+def verify_gallery_and_manifest(
+    manifest: Dict[str, Any],
+    gallery_md_path: Path,
+    example_gallery_md_path: Optional[Path] = None,
+) -> List[str]:
     """Verify that all referenced screenshots exist on disk and meet size criteria."""
     errors = []
     for entry in manifest["entries"]:
@@ -573,6 +719,24 @@ def verify_gallery_and_manifest(manifest: Dict[str, Any], gallery_md_path: Path)
     if not gallery_md_path.is_file():
         errors.append(f"Gallery markdown file missing: {gallery_md_path}")
 
+    if example_gallery_md_path is not None:
+        if not example_gallery_md_path.is_file():
+            errors.append(f"Example gallery markdown file missing: {example_gallery_md_path}")
+        else:
+            text = example_gallery_md_path.read_text(encoding="utf-8")
+            for name in GALLERY_SECTIONS:
+                if (
+                    f"<!-- BEGIN GENERATED:{name} -->" not in text
+                    or f"<!-- END GENERATED:{name} -->" not in text
+                ):
+                    errors.append(f"Example gallery is missing the generated '{name}' section markers")
+            for rel_path in re.findall(r"\]\((screenshots/[^)\s]+\.(?:png|jpe?g))\)", text):
+                abs_path = DOCS_DIR / rel_path
+                if not abs_path.is_file():
+                    errors.append(f"Example gallery references a missing image: {abs_path}")
+                elif abs_path.stat().st_size < 100:
+                    errors.append(f"Example gallery image too small / corrupted: {abs_path}")
+
     return errors
 
 
@@ -582,6 +746,7 @@ def main():
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-matrix-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
+    parser.add_argument("--example-gallery-out", type=Path, default=DOCS_DIR / "example-gallery.md", help="Output path for the example gallery markdown")
     args = parser.parse_args()
 
     examples = discover_examples()
@@ -616,8 +781,26 @@ def main():
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")
 
+    # Refresh the generated per-platform screenshot tables in the example gallery
+    if args.example_gallery_out.is_file():
+        original = args.example_gallery_out.read_text(encoding="utf-8")
+        sections = generate_example_gallery_sections(manifest_data)
+        updated, missing = apply_generated_sections(original, sections)
+        if missing:
+            print(
+                f"Warning: example gallery is missing generated markers: {', '.join(missing)}",
+                file=sys.stderr,
+            )
+        if updated != original:
+            args.example_gallery_out.write_text(updated, encoding="utf-8")
+            print(f"Updated generated example-gallery tables in {args.example_gallery_out}")
+        else:
+            print(f"Example gallery tables already up to date in {args.example_gallery_out}")
+    else:
+        print(f"Example gallery not found at {args.example_gallery_out}; skipped", file=sys.stderr)
+
     if args.verify:
-        errors = verify_gallery_and_manifest(manifest_data, args.gallery_out)
+        errors = verify_gallery_and_manifest(manifest_data, args.gallery_out, args.example_gallery_out)
         if errors:
             print("Verification failed with errors:", file=sys.stderr)
             for err in errors:

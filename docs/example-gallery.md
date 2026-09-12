@@ -8,68 +8,84 @@ host-driven lifecycle contract.
 
 For side-by-side platform comparisons, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**.
 
+Each table below shows a screenshot per desktop backend — Windows (Win32),
+macOS (Cocoa, in development), and Linux (GTK4) — for every example. The
+screenshot cells are generated from the capture files in `docs/screenshots/` by
+`python3 scripts/update_screenshot_gallery.py`; edit the capture scripts or the
+generator metadata, not the generated rows.
+
 ## App-style applications
 
 These examples show complete desktop workflows rather than one isolated
 widget. Each has a headless Mock walkthrough where the application logic is
 important enough to test independently of a display server.
 
-| Application | Description | Native | Headless | Windows Preview | Linux Preview |
-|---|---|---|---|---|---|
-| TODO board | A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root. | `gui_todo_board` | `mock_todo_board` | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | Pending GTK capture |
-| File manager | A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties. | `gui_file_manager` | `mock_file_manager` | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | Pending GTK capture |
-| Notepad | A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback. | `gui_notepad` | `mock_notepad` | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | Pending GTK capture |
-| Calculator | A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback. | `gui_calculator` | `mock_calculator` | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | Pending GTK capture |
-| WYSIWYG designer | A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents. | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | Pending GTK capture |
+<!-- BEGIN GENERATED:app-examples -->
+| Application | Description | Native | Headless | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|---|---|---|
+| Calculator | A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback. | `gui_calculator` | `mock_calculator` | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| Controls Lab | Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log. | `gui_controls_lab` | `mock_controls_lab` | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| File Manager | A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties. | `gui_file_manager` | `mock_file_manager` | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| Notepad | A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback. | `gui_notepad` | `mock_notepad` | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| Preferences | Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence. | `gui_preferences` | `mock_preferences` | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| TODO Board | A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root. | `gui_todo_board` | `mock_todo_board` | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| WYSIWYG Designer | A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents. | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+<!-- END GENERATED:app-examples -->
 
 ## Application and API demonstrations
 
-| Example | Description | Screenshot |
-|---|---|---|
-| `gui_multi_widget` | Compact baseline showing several controls attached to one native window. | Pending capture |
-| `gui_spin_control` | Composite speed-control pattern built from a checkbox and selector controls. | Pending capture |
-| `gui_declarative_demo` | Declarative widget-tree construction and state binding demonstration. | Pending capture |
-| `gui_event_dispatch` | Event polling, dispatch, callbacks, and resize-aware layout in one small application. | Pending capture |
-| `gui_menu_example` | Native menu bars, menu items, shortcuts, and selection events. | Pending capture |
-| `gui_vulkan_paint` | Native window integration for an animated Vulkan drawing surface. Enable `vulkan-demo` for the renderer. | Pending capture |
+<!-- BEGIN GENERATED:demo-examples -->
+| Example | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|---|
+| `gui_background_tasks` | Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_declarative_demo` | Declarative widget-tree construction and state binding demonstration. | [![Declarative UI Demo Windows](screenshots/windows/widgets/gui_declarative_demo.png)](screenshots/windows/widgets/gui_declarative_demo.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_event_dispatch` | Event polling, dispatch, callbacks, and resize-aware layout in one small application. | [![Event Dispatch & Layout Windows](screenshots/windows/widgets/gui_event_dispatch.png)](screenshots/windows/widgets/gui_event_dispatch.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_menu_example` | Native menu bars, menu items, shortcuts, and selection events. | [![Native Menus & Shortcuts Windows](screenshots/windows/widgets/gui_menu_example.png)](screenshots/windows/widgets/gui_menu_example.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_multi_widget` | Compact baseline showing several controls attached to one native window. | [![Multi-Widget Baseline Windows](screenshots/windows/widgets/gui_multi_widget.png)](screenshots/windows/widgets/gui_multi_widget.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_spin_control` | Composite speed-control pattern built from a checkbox and selector controls. | [![Spin Control Pattern Windows](screenshots/windows/widgets/gui_spin_control.png)](screenshots/windows/widgets/gui_spin_control.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_vulkan_paint` | Native window integration for an animated Vulkan drawing surface. Enable `vulkan-demo` for the renderer. | [![Vulkan Paint Surface Windows](screenshots/windows/widgets/gui_vulkan_paint.png)](screenshots/windows/widgets/gui_vulkan_paint.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+<!-- END GENERATED:demo-examples -->
 
 ## Widget examples
 
-Each widget example is intentionally small and focused. The screenshots below
-are GTK reference captures from `docs/screenshots/widgets`; they show the
-native surface exercised by the corresponding example.
+Each widget example is intentionally small and focused. Rows are generated
+from the captured files in `docs/screenshots/<platform>/widgets/`, with a
+screenshot per desktop backend: Windows (Win32), macOS (Cocoa), and Linux
+(GTK4).
 
-| Example | Description | Screenshot |
-|---|---|---|
-| `gui_widget_window` | Creates and shows a native window. | ![Window example](screenshots/widgets/gui_widget_window.png) |
-| `gui_widget_container` | Attaches child widgets in a container. | ![Container example](screenshots/widgets/gui_widget_container.png) |
-| `gui_widget_container_scroll` | Scrollable container content and viewport behavior. | ![Scrollable container example](screenshots/widgets/gui_widget_container_scroll.png) |
-| `gui_widget_container_directions` | Vertical and horizontal container directions. | ![Container directions example](screenshots/widgets/gui_widget_container_directions.png) |
-| `gui_widget_label` | Static text display. | ![Label example](screenshots/widgets/gui_widget_label.png) |
-| `gui_widget_button` | Clickable button and click event flow. | ![Button example](screenshots/widgets/gui_widget_button.png) |
-| `gui_widget_radio_button` | Mutually exclusive option selection. | ![Radio button example](screenshots/widgets/gui_widget_radio_button.png) |
-| `gui_widget_checkbox` | Boolean state and checked-change events. | ![Checkbox example](screenshots/widgets/gui_widget_checkbox.png) |
-| `gui_widget_slider` | Numeric range selection with a slider. | ![Slider example](screenshots/widgets/gui_widget_slider.png) |
-| `gui_widget_spin_box` | Numeric entry with bounded stepping. | ![Spin box example](screenshots/widgets/gui_widget_spin_box.png) |
-| `gui_widget_separator` | Native visual separation between groups of controls. | ![Separator example](screenshots/widgets/gui_widget_separator.png) |
-| `gui_widget_group_box` | Labeled grouping of related controls. | ![Group box example](screenshots/widgets/gui_widget_group_box.png) |
-| `gui_widget_tabs` | Multiple views in a tabbed native surface. | ![Tabs example](screenshots/widgets/gui_widget_tabs.png) |
-| `gui_widget_image` | Loads and displays a checked-in raster image asset. | ![Image example](screenshots/widgets/gui_widget_image.png) |
-| `gui_widget_date_picker` | Native date selection control. | ![Date picker example](screenshots/widgets/gui_widget_date_picker.png) |
-| `gui_widget_link_label` | Link-styled label and activation behavior. | ![Link label example](screenshots/widgets/gui_widget_link_label.png) |
-| `gui_widget_list_view` | Selectable list rows and indexed selection events. | Pending capture |
-| `gui_widget_tree_view` | Hierarchical tree data with selection and expansion. | ![Tree view example](screenshots/widgets/gui_widget_tree_view.png) |
-| `gui_widget_split_pane` | Resizable panes for related content. | ![Split pane example](screenshots/widgets/gui_widget_split_pane.png) |
-| `gui_widget_file_chooser_dialog` | Native file chooser and selection/cancel events. | ![File chooser example](screenshots/widgets/gui_widget_file_chooser_dialog.png) |
-| `gui_widget_alert_dialog` | Native informational, warning, and error alerts. | ![Alert dialog example](screenshots/widgets/gui_widget_alert_dialog.png) |
-| `gui_widget_text_input` | Single-line text entry and submission events. | ![Text input example](screenshots/widgets/gui_widget_text_input.png) |
-| `gui_widget_text_area` | Multiline text editing with word wrapping. | ![Text area example](screenshots/widgets/gui_widget_text_area.png) |
-| `gui_widget_data_list` | Structured list data with selection and clipboard support. | ![Data list example](screenshots/widgets/gui_widget_data_list.png) |
-| `gui_widget_data_grid` | Sortable and filterable task table with selection and activation. | ![Data grid example](screenshots/widgets/gui_widget_data_grid.png) |
-| `gui_widget_combo_box` | Compact option selection from a drop-down. | ![Combo box example](screenshots/widgets/gui_widget_combo_box.png) |
-| `gui_widget_progress_bar` | Progress reporting for bounded work. | ![Progress bar example](screenshots/widgets/gui_widget_progress_bar.png) |
-| `gui_widget_background_colors` | Per-widget background styling through the shared API. | ![Background colors example](screenshots/widgets/gui_widget_background_colors.png) |
-| `gui_widget_vulkan_canvas` | Embeds a native host surface for Vulkan rendering. | Pending capture |
+<!-- BEGIN GENERATED:widget-examples -->
+| Example | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|---|
+| `gui_widget_alert_dialog` | Native informational, warning, and error alerts. | [![AlertDialog Windows](screenshots/windows/widgets/gui_widget_alert_dialog.png)](screenshots/windows/widgets/gui_widget_alert_dialog.png) | *In Development (Cocoa)* | [![AlertDialog Linux](screenshots/linux/widgets/gui_widget_alert_dialog.png)](screenshots/linux/widgets/gui_widget_alert_dialog.png) |
+| `gui_widget_background_colors` | Per-widget background styling through the shared API. | [![Background Colors Windows](screenshots/windows/widgets/gui_widget_background_colors.png)](screenshots/windows/widgets/gui_widget_background_colors.png) | *In Development (Cocoa)* | [![Background Colors Linux](screenshots/linux/widgets/gui_widget_background_colors.png)](screenshots/linux/widgets/gui_widget_background_colors.png) |
+| `gui_widget_button` | Clickable button and click event flow. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | *In Development (Cocoa)* | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) |
+| `gui_widget_checkbox` | Boolean state and checked-change events. | [![Checkbox Windows](screenshots/windows/widgets/gui_widget_checkbox.png)](screenshots/windows/widgets/gui_widget_checkbox.png) | *In Development (Cocoa)* | [![Checkbox Linux](screenshots/linux/widgets/gui_widget_checkbox.png)](screenshots/linux/widgets/gui_widget_checkbox.png) |
+| `gui_widget_combo_box` | Compact option selection from a drop-down. | [![ComboBox Windows](screenshots/windows/widgets/gui_widget_combo_box.png)](screenshots/windows/widgets/gui_widget_combo_box.png) | *In Development (Cocoa)* | [![ComboBox Linux](screenshots/linux/widgets/gui_widget_combo_box.png)](screenshots/linux/widgets/gui_widget_combo_box.png) |
+| `gui_widget_container` | Attaches child widgets in a container. | [![Container Windows](screenshots/windows/widgets/gui_widget_container.png)](screenshots/windows/widgets/gui_widget_container.png) | *In Development (Cocoa)* | [![Container Linux](screenshots/linux/widgets/gui_widget_container.png)](screenshots/linux/widgets/gui_widget_container.png) |
+| `gui_widget_container_directions` | Vertical and horizontal container directions. | [![Container Directions Windows](screenshots/windows/widgets/gui_widget_container_directions.png)](screenshots/windows/widgets/gui_widget_container_directions.png) | *In Development (Cocoa)* | [![Container Directions Linux](screenshots/linux/widgets/gui_widget_container_directions.png)](screenshots/linux/widgets/gui_widget_container_directions.png) |
+| `gui_widget_container_scroll` | Scrollable container content and viewport behavior. | [![Scrollable Container Windows](screenshots/windows/widgets/gui_widget_container_scroll.png)](screenshots/windows/widgets/gui_widget_container_scroll.png) | *In Development (Cocoa)* | [![Scrollable Container Linux](screenshots/linux/widgets/gui_widget_container_scroll.png)](screenshots/linux/widgets/gui_widget_container_scroll.png) |
+| `gui_widget_data_grid` | Sortable and filterable task table with selection and activation. | [![DataGrid Windows](screenshots/windows/widgets/gui_widget_data_grid.png)](screenshots/windows/widgets/gui_widget_data_grid.png) | *In Development (Cocoa)* | [![DataGrid Linux](screenshots/linux/widgets/gui_widget_data_grid.png)](screenshots/linux/widgets/gui_widget_data_grid.png) |
+| `gui_widget_data_list` | Structured list data with selection and clipboard support. | [![DataList Windows](screenshots/windows/widgets/gui_widget_data_list.png)](screenshots/windows/widgets/gui_widget_data_list.png) | *In Development (Cocoa)* | [![DataList Linux](screenshots/linux/widgets/gui_widget_data_list.png)](screenshots/linux/widgets/gui_widget_data_list.png) |
+| `gui_widget_date_picker` | Native date selection control. | [![DatePicker Windows](screenshots/windows/widgets/gui_widget_date_picker.png)](screenshots/windows/widgets/gui_widget_date_picker.png) | *In Development (Cocoa)* | [![DatePicker Linux](screenshots/linux/widgets/gui_widget_date_picker.png)](screenshots/linux/widgets/gui_widget_date_picker.png) |
+| `gui_widget_file_chooser_dialog` | Native file chooser and selection/cancel events. | [![FileChooserDialog Windows](screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)](screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) | *In Development (Cocoa)* | [![FileChooserDialog Linux](screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)](screenshots/linux/widgets/gui_widget_file_chooser_dialog.png) |
+| `gui_widget_group_box` | Labeled grouping of related controls. | [![GroupBox Windows](screenshots/windows/widgets/gui_widget_group_box.png)](screenshots/windows/widgets/gui_widget_group_box.png) | *In Development (Cocoa)* | [![GroupBox Linux](screenshots/linux/widgets/gui_widget_group_box.png)](screenshots/linux/widgets/gui_widget_group_box.png) |
+| `gui_widget_image` | Loads and displays a checked-in raster image asset. | [![Image Windows](screenshots/windows/widgets/gui_widget_image.png)](screenshots/windows/widgets/gui_widget_image.png) | *In Development (Cocoa)* | [![Image Linux](screenshots/linux/widgets/gui_widget_image.png)](screenshots/linux/widgets/gui_widget_image.png) |
+| `gui_widget_label` | Static text display. | [![Label Windows](screenshots/windows/widgets/gui_widget_label.png)](screenshots/windows/widgets/gui_widget_label.png) | *In Development (Cocoa)* | [![Label Linux](screenshots/linux/widgets/gui_widget_label.png)](screenshots/linux/widgets/gui_widget_label.png) |
+| `gui_widget_link_label` | Link-styled label and activation behavior. | [![LinkLabel Windows](screenshots/windows/widgets/gui_widget_link_label.png)](screenshots/windows/widgets/gui_widget_link_label.png) | *In Development (Cocoa)* | [![LinkLabel Linux](screenshots/linux/widgets/gui_widget_link_label.png)](screenshots/linux/widgets/gui_widget_link_label.png) |
+| `gui_widget_list_view` | Selectable list rows and indexed selection events. | [![ListView Windows](screenshots/windows/widgets/gui_widget_list_view.png)](screenshots/windows/widgets/gui_widget_list_view.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_widget_progress_bar` | Progress reporting for bounded work. | [![ProgressBar Windows](screenshots/windows/widgets/gui_widget_progress_bar.png)](screenshots/windows/widgets/gui_widget_progress_bar.png) | *In Development (Cocoa)* | [![ProgressBar Linux](screenshots/linux/widgets/gui_widget_progress_bar.png)](screenshots/linux/widgets/gui_widget_progress_bar.png) |
+| `gui_widget_radio_button` | Mutually exclusive option selection. | [![RadioButton Windows](screenshots/windows/widgets/gui_widget_radio_button.png)](screenshots/windows/widgets/gui_widget_radio_button.png) | *In Development (Cocoa)* | [![RadioButton Linux](screenshots/linux/widgets/gui_widget_radio_button.png)](screenshots/linux/widgets/gui_widget_radio_button.png) |
+| `gui_widget_separator` | Native visual separation between groups of controls. | [![Separator Windows](screenshots/windows/widgets/gui_widget_separator.png)](screenshots/windows/widgets/gui_widget_separator.png) | *In Development (Cocoa)* | [![Separator Linux](screenshots/linux/widgets/gui_widget_separator.png)](screenshots/linux/widgets/gui_widget_separator.png) |
+| `gui_widget_slider` | Numeric range selection with a slider. | [![Slider Windows](screenshots/windows/widgets/gui_widget_slider.png)](screenshots/windows/widgets/gui_widget_slider.png) | *In Development (Cocoa)* | [![Slider Linux](screenshots/linux/widgets/gui_widget_slider.png)](screenshots/linux/widgets/gui_widget_slider.png) |
+| `gui_widget_spin_box` | Numeric entry with bounded stepping. | [![SpinBox Windows](screenshots/windows/widgets/gui_widget_spin_box.png)](screenshots/windows/widgets/gui_widget_spin_box.png) | *In Development (Cocoa)* | [![SpinBox Linux](screenshots/linux/widgets/gui_widget_spin_box.png)](screenshots/linux/widgets/gui_widget_spin_box.png) |
+| `gui_widget_split_pane` | Resizable panes for related content. | [![SplitPane Windows](screenshots/windows/widgets/gui_widget_split_pane.png)](screenshots/windows/widgets/gui_widget_split_pane.png) | *In Development (Cocoa)* | [![SplitPane Linux](screenshots/linux/widgets/gui_widget_split_pane.png)](screenshots/linux/widgets/gui_widget_split_pane.png) |
+| `gui_widget_tabs` | Multiple views in a tabbed native surface. | [![Tabs Windows](screenshots/windows/widgets/gui_widget_tabs.png)](screenshots/windows/widgets/gui_widget_tabs.png) | *In Development (Cocoa)* | [![Tabs Linux](screenshots/linux/widgets/gui_widget_tabs.png)](screenshots/linux/widgets/gui_widget_tabs.png) |
+| `gui_widget_text_area` | Multiline text editing with word wrapping. | [![TextArea Windows](screenshots/windows/widgets/gui_widget_text_area.png)](screenshots/windows/widgets/gui_widget_text_area.png) | *In Development (Cocoa)* | [![TextArea Linux](screenshots/linux/widgets/gui_widget_text_area.png)](screenshots/linux/widgets/gui_widget_text_area.png) |
+| `gui_widget_text_input` | Single-line text entry and submission events. | [![TextInput Windows](screenshots/windows/widgets/gui_widget_text_input.png)](screenshots/windows/widgets/gui_widget_text_input.png) | *In Development (Cocoa)* | [![TextInput Linux](screenshots/linux/widgets/gui_widget_text_input.png)](screenshots/linux/widgets/gui_widget_text_input.png) |
+| `gui_widget_tree_view` | Hierarchical tree data with selection and expansion. | [![TreeView Windows](screenshots/windows/widgets/gui_widget_tree_view.png)](screenshots/windows/widgets/gui_widget_tree_view.png) | *In Development (Cocoa)* | [![TreeView Linux](screenshots/linux/widgets/gui_widget_tree_view.png)](screenshots/linux/widgets/gui_widget_tree_view.png) |
+| `gui_widget_vulkan_canvas` | Embeds a native host surface for Vulkan rendering. | [![VulkanCanvas Windows](screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* |
+| `gui_widget_window` | Creates and shows a native window. | [![Window Windows](screenshots/windows/widgets/gui_widget_window.png)](screenshots/windows/widgets/gui_widget_window.png) | *In Development (Cocoa)* | [![Window Linux](screenshots/linux/widgets/gui_widget_window.png)](screenshots/linux/widgets/gui_widget_window.png) |
+<!-- END GENERATED:widget-examples -->
 
 ## Running the examples
 
@@ -86,8 +102,28 @@ Run a native GTK example on Linux with:
 cargo run --features gtk-backend --example gui_todo_board
 ```
 
-To capture the pending native screenshots, install GTK4, `xvfb`, and one of
-ImageMagick, `scrot`, or `gnome-screenshot`, then run the widget capture
-script. The current capture script intentionally targets `gui_widget_*`
-examples; app-style captures should be added under
-`docs/screenshots/apps/` once they can be captured on a native-capable host.
+To refresh the per-platform screenshots, run the capture script for each host,
+then regenerate the gallery tables:
+
+```bash
+# Windows (Win32), from a Windows host:
+powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1
+
+# Linux (GTK4), from a Linux host or CI with GTK4 + xvfb:
+bash scripts/capture_linux_screenshots.sh
+
+# macOS (Cocoa), from a macOS host:
+bash scripts/capture_macos_screenshots.sh
+
+# Rebuild the generated tables, the manifest, and the matrix gallery:
+python3 scripts/update_screenshot_gallery.py
+```
+
+App captures land in `docs/screenshots/<platform>/apps/` and widget captures in
+`docs/screenshots/<platform>/widgets/`. Until a capture exists for a platform,
+its cells stay in the "pending" state derived from
+`docs/screenshots/manifest.json`. Verify all gallery references with:
+
+```bash
+python3 scripts/update_screenshot_gallery.py --verify
+```

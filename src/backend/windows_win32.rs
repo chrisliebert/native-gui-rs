@@ -37,9 +37,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW, LoadCursorW,
     MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
     SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos,
-    SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, CS_HREDRAW,
-    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE, HMENU,
-    IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK,
+    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE,
+    HMENU, IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
     MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER,
@@ -1425,7 +1425,7 @@ impl Backend for Win32Backend {
         }
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &mut *ptr;
@@ -1437,7 +1437,11 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn set_data_grid_selection(&mut self, widget_id: WidgetId, selection: &[(usize, usize)]) -> GuiResult<()> {
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
@@ -1446,7 +1450,7 @@ impl Backend for Win32Backend {
         }
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &mut *ptr;
@@ -2240,7 +2244,10 @@ impl Win32Backend {
             }
         }
 
-        if msg.message == WM_BRIDGED_GRID_SELECT || msg.message == WM_BRIDGED_GRID_ACTIVATE || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
+        if msg.message == WM_BRIDGED_GRID_SELECT
+            || msg.message == WM_BRIDGED_GRID_ACTIVATE
+            || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED
+        {
             // DataGrid subclass bridge: wParam carries the clicked line index.
             if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
                 let index = Some(msg.wParam.0);
@@ -2254,7 +2261,12 @@ impl Win32Backend {
                 if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
                     let mut new_value = String::new();
                     if kind.kind == WidgetKind::DataGrid {
-                        let ptr = unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(msg.hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut DataGridState };
+                        let ptr = unsafe {
+                            windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
+                                msg.hwnd,
+                                windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA,
+                            ) as *mut DataGridState
+                        };
                         if !ptr.is_null() {
                             let state = unsafe { &*ptr };
                             new_value = state.model.value_at(msg.wParam.0, msg.lParam.0 as usize);
@@ -2701,25 +2713,47 @@ unsafe extern "system" fn grid_editor_subclass_proc(
 
     if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
         let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(parent),
+            WM_BRIDGED_GRID_EDIT_FINISHED,
+            wparam,
+            lparam,
+        );
         return LRESULT(0);
     }
     if msg == WM_KEYDOWN && wparam.0 == VK_ESCAPE {
         let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_CANCELED, wparam, lparam);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(parent),
+            WM_BRIDGED_GRID_EDIT_CANCELED,
+            wparam,
+            lparam,
+        );
         return LRESULT(0);
     }
     if msg == WM_KILLFOCUS {
         let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(parent),
+            WM_BRIDGED_GRID_EDIT_FINISHED,
+            wparam,
+            lparam,
+        );
     }
 
     let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
     if original.0.is_null() {
         return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam);
     }
-    let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC = std::mem::transmute(original.0);
-    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(original_proc, hwnd, msg, wparam, lparam)
+    let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC =
+        std::mem::transmute(original.0);
+    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(
+        original_proc,
+        hwnd,
+        msg,
+        wparam,
+        lparam,
+    )
 }
 
 /// Subclasses a read-only multiline DataGrid EDIT so clicks report the
@@ -3062,7 +3096,7 @@ unsafe extern "system" fn data_grid_window_proc(
                 } else {
                     0x00FFFFFF
                 };
-                
+
                 let text_color = if let Some(color) = &attr.text_color {
                     (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
                 } else {
@@ -3076,10 +3110,16 @@ unsafe extern "system" fn data_grid_window_proc(
                 let _ = windows::Win32::Graphics::Gdi::DeleteObject(
                     windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
                 );
-                
-                windows::Win32::Graphics::Gdi::SetTextColor(hdc, windows::Win32::Foundation::COLORREF(text_color));
-                windows::Win32::Graphics::Gdi::SetBkMode(hdc, windows::Win32::Graphics::Gdi::TRANSPARENT);
-                
+
+                windows::Win32::Graphics::Gdi::SetTextColor(
+                    hdc,
+                    windows::Win32::Foundation::COLORREF(text_color),
+                );
+                windows::Win32::Graphics::Gdi::SetBkMode(
+                    hdc,
+                    windows::Win32::Graphics::Gdi::TRANSPARENT,
+                );
+
                 let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
                 let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
                 if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
@@ -3088,45 +3128,59 @@ unsafe extern "system" fn data_grid_window_proc(
                     let size = attr.font_size.unwrap_or(14) as i32;
                     let height = -(size * 4 / 3);
                     let font = windows::Win32::Graphics::Gdi::CreateFontW(
-                        height, 0, 0, 0, weight, italic, 0, 0,
+                        height,
+                        0,
+                        0,
+                        0,
+                        weight,
+                        italic,
+                        0,
+                        0,
                         windows::Win32::Graphics::Gdi::FONT_CHARSET(0),
                         windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
                         windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
                         windows::Win32::Graphics::Gdi::FONT_QUALITY(0),
                         0,
-                        windows::core::PCWSTR(std::ptr::null())
+                        windows::core::PCWSTR(std::ptr::null()),
                     );
                     hfont = Some(font);
-                    old_font = windows::Win32::Graphics::Gdi::SelectObject(hdc, windows::Win32::Graphics::Gdi::HGDIOBJ(font.0));
+                    old_font = windows::Win32::Graphics::Gdi::SelectObject(
+                        hdc,
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                    );
                 }
-                
-                let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0 | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
-                match attr.alignment.unwrap_or(crate::widgets::TextAlignment::Left) {
+
+                let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+                    | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
+                match attr
+                    .alignment
+                    .unwrap_or(crate::widgets::TextAlignment::Left)
+                {
                     crate::widgets::TextAlignment::Left => {
                         dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
                         rect.left += 4;
-                    },
+                    }
                     crate::widgets::TextAlignment::Center => {
                         dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
-                    },
+                    }
                     crate::widgets::TextAlignment::Right => {
                         dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
                         rect.right -= 4;
-                    },
+                    }
                 }
 
                 windows::Win32::Graphics::Gdi::DrawTextW(
                     hdc,
                     &mut text_w,
                     &mut rect as *mut _,
-                    windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
-                        dt_flags
-                    ),
+                    windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(dt_flags),
                 );
-                
+
                 if let Some(font) = hfont {
                     windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
-                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(windows::Win32::Graphics::Gdi::HGDIOBJ(font.0));
+                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                    );
                 }
 
                 let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
@@ -3188,14 +3242,14 @@ unsafe extern "system" fn data_grid_window_proc(
 
     const WM_LBUTTONDBLCLK: u32 = 0x0203;
     if msg == WM_LBUTTONDBLCLK {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
         let scroll_x = GetScrollPos(hwnd, SB_HORZ);
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
         let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
         let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
         let r = (y / 24) as usize;
         let c = (x / 120) as usize;
-        
+
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
             let state = &mut *ptr;
@@ -3203,56 +3257,94 @@ unsafe extern "system" fn data_grid_window_proc(
                 // Determine if we clicked a frozen cell
                 let is_frozen_r = r < state.frozen_rows;
                 let is_frozen_c = c < state.frozen_cols;
-                
-                let rect_x = if is_frozen_c { c as i32 * 120 } else { (c as i32 * 120) - scroll_x };
-                let rect_y = if is_frozen_r { r as i32 * 24 } else { (r as i32 * 24) - scroll_y };
-                
-                let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
+
+                let rect_x = if is_frozen_c {
+                    c as i32 * 120
+                } else {
+                    (c as i32 * 120) - scroll_x
+                };
+                let rect_y = if is_frozen_r {
+                    r as i32 * 24
+                } else {
+                    (r as i32 * 24) - scroll_y
+                };
+
+                let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
+                    .unwrap_or_default();
                 let text = state.model.value_at(r, c);
                 let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-                
+
                 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-                use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_CHILD, WS_VISIBLE, WS_BORDER, GWLP_WNDPROC, SetWindowLongPtrW, SetPropW};
+                use windows::Win32::UI::WindowsAndMessaging::{
+                    CreateWindowExW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC, WS_BORDER,
+                    WS_CHILD, WS_VISIBLE,
+                };
                 let edit_hwnd = CreateWindowExW(
                     windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
                     w!("EDIT"),
                     windows::core::PCWSTR(text_w.as_ptr()),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
-                    rect_x, rect_y, 120, 24,
+                    rect_x,
+                    rect_y,
+                    120,
+                    24,
                     Some(hwnd),
                     None,
                     Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
                     None,
                 )
                 .unwrap_or_default();
-                
+
                 if !edit_hwnd.is_invalid() {
                     let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
-                    SetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC, grid_editor_subclass_proc as *const () as usize as isize);
-                    let _ = SetPropW(edit_hwnd, w!("NGRS_ORIG_PROC"), Some(windows::Win32::Foundation::HANDLE(original as usize as *mut core::ffi::c_void)));
-                    
+                    SetWindowLongPtrW(
+                        edit_hwnd,
+                        GWLP_WNDPROC,
+                        grid_editor_subclass_proc as *const () as usize as isize,
+                    );
+                    let _ = SetPropW(
+                        edit_hwnd,
+                        w!("NGRS_ORIG_PROC"),
+                        Some(windows::Win32::Foundation::HANDLE(
+                            original as usize as *mut core::ffi::c_void,
+                        )),
+                    );
+
                     state.active_editor = Some((r, c, edit_hwnd));
                     let _ = SetFocus(Some(edit_hwnd));
                 }
             } else {
-                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_ACTIVATE, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_GRID_ACTIVATE,
+                    windows::Win32::Foundation::WPARAM(r),
+                    windows::Win32::Foundation::LPARAM(c as isize),
+                );
             }
         }
     }
-    
+
     if msg == WM_BRIDGED_GRID_EDIT_FINISHED || msg == WM_BRIDGED_GRID_EDIT_CANCELED {
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
             let state = &mut *ptr;
             if let Some((r, c, edit_hwnd)) = state.active_editor.take() {
                 if msg == WM_BRIDGED_GRID_EDIT_FINISHED {
-                    let len = windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW(edit_hwnd);
+                    let len =
+                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW(edit_hwnd);
                     if len >= 0 {
                         let mut buf = vec![0u16; (len + 1) as usize];
-                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(edit_hwnd, &mut buf);
+                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(
+                            edit_hwnd, &mut buf,
+                        );
                         let val = String::from_utf16_lossy(&buf[..len as usize]);
                         state.model.set_value_at(r, c, val);
-                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_EDIT_FINISHED, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
+                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                            Some(hwnd),
+                            WM_BRIDGED_GRID_EDIT_FINISHED,
+                            windows::Win32::Foundation::WPARAM(r),
+                            windows::Win32::Foundation::LPARAM(c as isize),
+                        );
                     }
                 }
                 let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(edit_hwnd);

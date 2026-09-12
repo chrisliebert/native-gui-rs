@@ -34,6 +34,7 @@ examples=(
   mock_wysiwyg_editor
   mock_controls_lab
   mock_preferences
+  mock_background_tasks
 )
 
 for example in "${examples[@]}"; do
