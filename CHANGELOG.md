@@ -27,6 +27,7 @@ The format is based on Keep a Changelog.
 - New dialog examples: `gui_widget_file_chooser_dialog`, `gui_widget_alert_dialog`, and `mock_widget_alert_dialog`.
 - New native and mock per-widget examples for all Tier 1/2/3 roadmap widgets.
 - New functional test coverage for end-to-end creation and metadata updates across all tier widgets.
+- Added macOS development agent skills: `cocoa-backend` (AppKit widget mapping, `MacosBackend` architecture, objc2 vs deprecated `cocoa`/`objc` guidance) and `macos-verify` (cross-target verification lanes runnable from Windows/Linux), cross-linked from the `add-widget`/`test-matrix` skills and the Backlog Dev agent.
 
 ### Changed
 - Updated DataGrid examples, shared demo support, functional coverage, README/tutorial/reference material, and roadmap/backlog documents to reflect the native implementation and current execution plan.

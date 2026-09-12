@@ -1,0 +1,112 @@
+---
+name: cocoa-backend
+description: 'Develop, extend, or port the macOS (Cocoa/AppKit) backend of native-gui-rs. Use for any macOS backend work: implementing the `Backend` trait in `src/backend/macos_cocoa.rs`, mapping `WidgetKind` to AppKit controls (NSWindow, NSButton, NSTextField, NSTextView, NSTableView, NSAlert, NSOpenPanel…), wiring AppKit target-action/delegate callbacks into `UiEvent`, the `cocoa-backend` feature, migrating from deprecated `cocoa`/`objc` to `objc2`/`objc2-app-kit`, the `platform_backend.rs` macOS arm, macOS parity gaps, MATRIX-007, and backlog items B-150/B-152.'
+argument-hint: '[widget or slice, e.g. "Window+Button+TextInput core slice" or "DataGrid"]'
+---
+
+# macOS (Cocoa) Backend Development
+
+Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. Mock first, then native parity (see `add-widget` skill for the shared widget workflow); this skill covers everything macOS-specific.
+
+## Source of truth
+
+- `docs/macos-requirements.md` — functional/non-functional requirements (GH-005).
+- `docs/macos-detailed-design.md` — architecture, `MacosBackend` struct sketch, `WidgetKind` → AppKit table, event strategy, coordinate system.
+- `docs/macos-test-plan.md` — unit/functional/integration expectations.
+- `prd.md` (GH-005, M1) and `docs/backlog.md` (B-150 in progress, B-152 contributor guide).
+- `docs/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
+
+## Current state (verified 2026-09-12)
+
+| Item | State |
+|---|---|
+| `src/backend/macos_cocoa.rs` | **Stub.** Free functions (`initialize`, `create_window`, `create_widget`), no `Backend` impl, several widgets commented out, hard-coded frames, `println!` fallbacks. |
+| `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]` — **both deprecated**, compiler says "use the objc2-app-kit crate instead". `cocoa-backend = []` is an empty feature. |
+| `src/backend/mod.rs` | `#[cfg(target_os = "macos")]` only — missing `all(target_os = "macos", feature = "cocoa-backend")` gating used by the other backends. |
+| `examples/common/platform_backend.rs` | No macOS arm (`NativeBackend`, `make_backend`, `run_event_loop`) — examples cannot select the Cocoa backend yet. |
+| Toolchain | `cargo check --target aarch64-apple-darwin` **works from Windows/Linux hosts** (type-check only; no linking). |
+
+## Files to touch, in order
+
+1. **`Cargo.toml` — decide the crate stack first.** Options:
+   - **Recommended:** migrate to `objc2`/`objc2-app-kit`/`objc2-foundation` (0.6.x / 0.3.x). Complete auto-generated AppKit bindings (the deprecated `cocoa` crate lacks `setButtonType_`, `NSProgressIndicator`, `NSSlider`, `NSDatePicker` methods — the stub already had to comment them out), `Retained<T>` memory model, `MainThreadMarker`. Replaces the `objc` `sel_impl!`/`msg_send!` hacks.
+   - Legacy: keep `cocoa`/`objc` for continuity with the bounty note, but expect a **174-error deprecation wall** in any `-D warnings` lane until either migration or a scoped `#[allow(deprecated)]`.
+   Record the decision in `docs/backlog.md` / the design doc. Target-gate deps; make the `cocoa-backend` feature enable them via `dep:`.
+2. **`src/backend/mod.rs`** — align gating with GTK/Win32: `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]`.
+3. **`src/backend/macos_cocoa.rs`** — convert free functions into `pub struct MacosBackend` + `impl Backend for MacosBackend`, mirroring `Win32Backend` (`src/backend/windows_win32.rs`): `pending_events: VecDeque<UiEvent>` queue, widget table (`HashMap<WidgetId, Retained<NSView>>` or per-kind enum), `pub fn new() -> GuiResult<Self>`, `pub fn run()` for `run_event_loop` parity.
+4. **`examples/common/platform_backend.rs`** — add the macOS arm: `pub type NativeBackend = MacosBackend;`, `pub fn make_backend(...)`, `run_event_loop(...)` calling `MacosBackend::run()`.
+5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
+6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update `docs/macos-detailed-design.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
+
+## Implementing the `Backend` trait (`src/ui.rs`)
+
+Every required method must exist. Use `GuiError::UnsupportedWidget("...")` for kinds not yet mapped — **never a silent no-op** (project rule from the portability manifests). Method groups:
+
+- **Lifecycle/creation:** `create_widget`, `add_child`, `show`, `hide`, `remove`, `set_enabled`, `activate`, `set_size`, `set_position`, `set_tooltip`, `set_background_color`, `set_alert_level`.
+- **Widget state:** `set_text`, `set_checked`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_selected_indices`, `set_row_drag`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`.
+- **Menus:** `create_menu`, `add_submenu`, `add_menu_item`, `attach_menu_to_window` (NSMenu + main menu), `attach_context_menu`.
+- **Dialogs/clipboard/system:** `show_confirm_dialog` (NSAlert), `set_clipboard_text`/`clipboard_text` (NSPasteboard), `data_dir` (com.apple.finder-style app data dir is fine; match GTK/Win32 semantics).
+- **Events:** `poll_event` (drain `pending_events`) and `wait_event` (pump AppKit until an event arrives). Reuse existing `UiEvent` variants (`Clicked`, `Toggled`, `TextChanged`, `SelectionChanged`, `ValueChanged`, `DateChanged`, `LinkActivated`, `WindowResized`, `WindowClosed`, `DialogResponse`, …) — new variants only in `src/events.rs`, emitted by all native backends.
+- **Vulkan:** `draw_demo_cube`/`get_vulkan_canvas_handle` → `UnsupportedWidget` (no Vulkan/Metal path on macOS yet; document it).
+
+## AppKit mapping (design doc + AppKit conventions)
+
+| `WidgetKind` | AppKit control | Event hook |
+|---|---|---|
+| `Window` | `NSWindow` (+ style mask, title) | delegate `windowShouldClose` → `WindowClosed`; `windowDidResize` → `WindowResized` |
+| `Container` | `NSView` (or `NSStackView` for direction) | — |
+| `Label` | `NSTextField` non-editable/non-bezeled (`labelWithString:`) | — |
+| `Button` | `NSButton` momentary push | target/action → `Clicked` |
+| `Checkbox` | `NSButton` `setButtonType: .Switch` | target/action → `Toggled` |
+| `RadioButton` | `NSButton` `setButtonType: .Radio` | target/action → `Toggled` (manual exclusivity per group) |
+| `Slider` | `NSSlider` (`minValue`/`maxValue`/`doubleValue`) | target/action (continuous) → `ValueChanged` |
+| `SpinBox` | `NSTextField` + `NSStepper` pair (no native spinner) | stepper action → `ValueChanged` |
+| `Separator` | `NSBox` (`boxType: .Separator`) | — |
+| `GroupBox` | `NSBox` with title | — |
+| `Tabs` | `NSTabView` + `NSTabViewItem` per tab | delegate `didSelect` → `SelectionChanged` |
+| `Image` | `NSImageView` (`NSImage imageWithContentsOfFile:`) | — |
+| `DatePicker` | `NSDatePicker` (`datePickerStyle` text-field/stepper) | target/action → `DateChanged` |
+| `LinkLabel` | `NSButton` borderless w/ attributed title — or `NSTextField` + `NSWorkspace openURL:` | action → `LinkActivated` |
+| `TextInput` | `NSTextField` editable | delegate `controlTextDidChange:` → `TextChanged`; Enter → `TextSubmitted` |
+| `TextArea` | `NSTextView` inside `NSScrollView` | delegate `textDidChange:` → `TextChanged` |
+| `ComboBox` | `NSComboBox` (`addItemsWithObjectValues:`) | delegate selection change → `SelectionChanged` |
+| `ProgressBar` | `NSProgressIndicator` (determinate) | — |
+| `ListView` | `NSTableView` (single column) in `NSScrollView` | selection delegate → `SelectionChanged` |
+| `TreeView` | `NSOutlineView` in `NSScrollView` | selection delegate → `SelectionChanged` |
+| `DataList` | `NSTableView` single column (or `NSCollectionView`) | selection → `SelectionChanged` |
+| `DataGrid` | `NSTableView` multi-column (`NSTableColumn` per column) | selection/click delegate → `GridSelectionChanged` / `GridCellClicked` |
+| `SplitPane` | `NSSplitView` | — |
+| `FileChooserDialog` | `NSOpenPanel` / `NSSavePanel` (`runModal`) | result path event, consistent with GTK/Win32 |
+| `AlertDialog` | `NSAlert` (`runModal` / sheet) | button index → `DialogResponse` |
+| `VulkanCanvas`, `Canvas` | not supported — `UnsupportedWidget` until a Metal/custom-`NSView` plan exists | — |
+
+**Check `linux_gtk.rs` / `windows_win32.rs` arms for each kind before porting** — they define the capability envelope (e.g. which kinds support selection, drag, editing). Port to the same envelope, not beyond it.
+
+## AppKit integration rules (verified against the stub's failures)
+
+- **Main thread.** All AppKit calls from the main thread. `NSApplication::sharedApplication(mtm)` with `MainThreadMarker::new().expect(...)` (objc2) or `NSApp()` (legacy). Set activation policy (`.regular`) and `activate` or windows open behind everything.
+- **Event pump.** `poll_event` must be non-blocking: `nextEventMatchingMask:untilDate:distantPast inMode:dequeue:` then `sendEvent:`; queue translated `UiEvent`s in `pending_events`. `wait_event` pumps until the queue is non-empty. `run()` = `NSApplication::run` for example `run_event_loop`.
+- **Callbacks.** Target-action and delegates need Objective-C objects: `objc2::define_class!` (objc2) or `objc::declare::ClassDecl` (legacy). Store a pointer back to the backend's event queue (e.g. `Rc<RefCell<VecDeque<UiEvent>>>` or an `Arc` if needed) — never the whole `Ui`.
+- **Coordinates.** AppKit origin is bottom-left. Translate the library's top-left coordinates: `y_bottom = parent_height - y - height`, or use a flipped custom `NSView`. Positions are relative to the parent's bounds.
+- **Memory.** `alloc`/`init` returns +1 retained (legacy: balance with `autorelease`/`release`; objc2: `Retained<T>`). Keep owned references in the backend table; don't drop the window's owner.
+- **Native look.** Set `bezelStyle` on buttons, `NSButton` types per mapping table — bare `NSButton` fails the "native control" product requirement.
+
+## Verification
+
+Full lane in the `macos-verify` skill. Minimum for any change here (works from Windows/Linux):
+
+```
+rustup target add aarch64-apple-darwin
+cargo check --target aarch64-apple-darwin --lib --features cocoa-backend
+cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
+cargo test && cargo check --examples          # host Mock regression
+```
+
+Then note that runtime behavior on macOS is CI/Mac-only (MATRIX-007 is compile-only today).
+
+## Known pitfalls
+
+- **Deprecation wall:** the legacy `cocoa`/`objc` stack emits 174 warnings that become errors in `-D warnings` lanes (CI clippy). Don't treat cross-clippy as a gate until migration or a scoped `#[allow(deprecated)]` lands.
+- Module compiles on macOS targets even without the feature today — changing gating (step 2 above) affects the `mock-macos` CI cell too.
+- `sel_impl` import in the stub is an `objc` 0.2 macro workaround; unnecessary after objc2 migration.
+- Don't put `#[cfg(target_os = "macos")]` workarounds in `examples/` — platform work belongs in the library (`AGENTS.md`).

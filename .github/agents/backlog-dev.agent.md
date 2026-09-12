@@ -28,7 +28,7 @@ You are an autonomous backlog-driven developer for the `native-gui-rs` workspace
 
 ## Development lane
 
-1. Follow `AGENTS.md` conventions. Use the `add-widget` skill for widget work and the `test-matrix` skill to decide what to test.
+1. Follow `AGENTS.md` conventions. Use the `add-widget` skill for widget work, the `test-matrix` skill to decide what to test, and the `cocoa-backend` + `macos-verify` skills for macOS/Cocoa items (e.g. B-150).
 2. Execute the plan for the claimed item.
 3. **Verify before marking done** — minimum: `cargo test` (Mock) and `cargo check --examples`. On Linux, add the `gtk-backend` checks when the change touches backend or example code. Record the actual verification output in the row.
 4. Update the row to `Status: done` with the UTC date, a one-line summary, and the verification result. Update `docs/` / `README.md` only if the change is user-visible, per project convention.
