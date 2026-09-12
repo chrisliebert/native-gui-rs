@@ -211,14 +211,7 @@ pub fn load(source: &str) -> Result<DesignDocument, Vec<ValidationError>> {
     // Structural invariants first, then per-node property guards.
     let mut errors = validate_structure(&doc);
     for node in &doc.nodes {
-        for error in validate_node(node) {
-            let mut path = error.path;
-            if let Some(rest) = path.strip_prefix("nodes[") {
-                // Paths already carry `nodes[i]...`; keep as-is.
-                let _ = rest;
-            }
-            errors.push(ValidationError::new(path, error.message));
-        }
+        errors.extend(validate_node(node));
     }
     if errors.is_empty() {
         Ok(doc)

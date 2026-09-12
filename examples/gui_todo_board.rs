@@ -126,7 +126,7 @@ fn main() {
         }
 
         pending.append(&mut board.handle_event(event));
-        let actions: Vec<todo_board::Action> = pending.drain(..).collect();
+    let actions = std::mem::take(&mut pending);
         let (mutations, quit) = board.apply(&actions);
         if quit {
             should_exit.set(true);

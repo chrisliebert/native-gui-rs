@@ -172,6 +172,8 @@ pub trait Backend {
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
 }
 
+type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
+
 /// Cross-platform UI manager over a concrete backend implementation.
 pub struct Ui<B: Backend> {
     backend: B,
@@ -183,7 +185,7 @@ pub struct Ui<B: Backend> {
     next_menu_item_id: u64,
     next_dialog_token: u64,
     on_window_close: HashMap<WidgetId, Vec<Box<dyn FnMut()>>>,
-    on_window_resize: HashMap<WidgetId, Vec<Box<dyn FnMut(i32, i32)>>>,
+    on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
     /// Window whose declarative layout is recomputed on resize events.
@@ -801,13 +803,17 @@ impl<B: Backend> Ui<B> {
             style.size.height = taffy::style::Dimension::length(height);
             let _ = self.taffy.set_style(root_node, style);
         }
-        if let Ok(_) = self.taffy.compute_layout(
-            root_node,
-            taffy::geometry::Size {
-                width: taffy::style::AvailableSpace::Definite(width),
-                height: taffy::style::AvailableSpace::Definite(height),
-            },
-        ) {
+        if self
+            .taffy
+            .compute_layout(
+                root_node,
+                taffy::geometry::Size {
+                    width: taffy::style::AvailableSpace::Definite(width),
+                    height: taffy::style::AvailableSpace::Definite(height),
+                },
+            )
+            .is_ok()
+        {
             let mut widget_updates = Vec::new();
             for (id, node) in &self.taffy_nodes {
                 if *id == root_id {

@@ -3,6 +3,8 @@
 //! `apply` and `invert` mirror each other exactly: `invert` is `apply` over
 //! the swapped fields, so undo/redo can never drift from the document.
 
+#![allow(dead_code)]
+
 use super::document::{DesignDocument, DesignNode, Direction, NodeId, Rgb};
 
 /// A rectangle in design coordinates.
@@ -213,7 +215,6 @@ impl EditorCommand {
 }
 
 fn set_prop(props: &mut super::document::NodeProps, field: PropField, value: Option<PropValue>) {
-    let value = value.map(|value| value);
     match field {
         PropField::Text => {
             props.text = value.and_then(|v| match v {

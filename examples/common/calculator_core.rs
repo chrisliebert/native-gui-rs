@@ -9,19 +9,15 @@ use std::fmt;
 /// Why an evaluation failed. The UI displays `Error` for any failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalcError {
-    Empty,
     Syntax,
     DivByZero,
-    NegativeSqrt,
 }
 
 impl fmt::Display for CalcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CalcError::Empty => write!(f, "empty expression"),
             CalcError::Syntax => write!(f, "syntax error"),
             CalcError::DivByZero => write!(f, "division by zero"),
-            CalcError::NegativeSqrt => write!(f, "square root of a negative number"),
         }
     }
 }
