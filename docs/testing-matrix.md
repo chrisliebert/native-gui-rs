@@ -60,6 +60,8 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Notepad | `gui_notepad` | `mock_notepad` |
 | Calculator | `gui_calculator` | `mock_calculator` |
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
+| Controls lab | `gui_controls_lab` | `mock_controls_lab` |
+| Preferences | `gui_preferences` | `mock_preferences` |
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
@@ -69,6 +71,24 @@ round-trip the result through `.ngrs-design.json`. The focused checks are:
 ```bash
 cargo check --example gui_wysiwyg_editor --features gtk-backend
 cargo run --example mock_wysiwyg_editor
+```
+
+The controls-lab pair covers catalog filtering (search + category), row selection,
+preview state changes (text/value/enabled/visible), event-log formatting, and
+widget lifecycle on the shared API. The focused checks are:
+
+```bash
+cargo check --example gui_controls_lab --features gtk-backend
+cargo run --example mock_controls_lab
+```
+
+The preferences pair covers defaults, per-field validation, reset/revert, dirty
+tracking, atomic save/load under `Ui::app_data_dir()`, foreign schema versions,
+and failed writes. The focused checks are:
+
+```bash
+cargo check --example gui_preferences --features gtk-backend
+cargo run --example mock_preferences
 ```
 
 ## Per-feature screenshot gallery

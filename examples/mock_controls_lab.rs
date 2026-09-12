@@ -48,7 +48,22 @@ fn main() {
     );
 
     // 2. Category filtering.
+    harness.check(
+        Category::ALL.len() == 7,
+        "all seven categories are declared",
+    );
+    for category in Category::ALL {
+        lab.set_category(Some(category));
+        harness.check(
+            !lab.visible_entries().is_empty(),
+            &format!("category {} has entries", category.label()),
+        );
+    }
     lab.set_category(Some(Category::Data));
+    harness.check(
+        lab.category() == Some(Category::Data),
+        "category getter reflects the active filter",
+    );
     harness.check(
         lab.visible_entries().len() == 4,
         "Data category shows the four data widgets",
@@ -62,6 +77,10 @@ fn main() {
     // 3. Search combines with the category filter.
     lab.set_category(None);
     lab.set_query("SLIDER");
+    harness.check(
+        lab.query() == "slider",
+        "query getter reports the normalized search text",
+    );
     harness.check(
         lab.visible_rows().len() == 1 && lab.visible_rows()[0].contains("Slider"),
         "case-insensitive search finds Slider",
@@ -167,6 +186,8 @@ fn main() {
         .expect("click event should be queued");
     harness.check(lab.record_event(&clicked), "click events are logged");
     harness.check(lab.log().len() == 2, "event log holds both events");
+    lab.clear_log();
+    harness.check(lab.log().is_empty(), "clear_log empties the event log");
 
     // 8. Preview widget lifecycle on the shared API.
     let preview = ui

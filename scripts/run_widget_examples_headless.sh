@@ -44,6 +44,8 @@ examples=(
   gui_file_manager
   gui_wysiwyg_editor
   gui_notepad
+  gui_controls_lab
+  gui_preferences
 )
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
