@@ -73,8 +73,8 @@ There is no public contract for the actual canvas viewport, device scale, invali
 |---|---|---|
 | Mock | Stores the scene in the widget spec and also stores one global `last_canvas_scene` | Useful for basic assertions, but it cannot prove painting, invalidation, per-canvas isolation, clipping, DPI, or pixel output |
 | GTK4 | Uses `GtkDrawingArea`, retains a scene in an `Rc<RefCell<_>>`, replays it through Cairo, and calls `queue_draw()` on replacement | This is the closest implementation of the intended retained lifecycle |
-| Win32 | Stores scenes by `WidgetId`; the visible `WM_PAINT` implementation in the file belongs to `DataGrid`, not `Canvas`, and `set_canvas_scene` does not invalidate the canvas | Scene-storage tests can report success while the canvas remains unpainted |
-| Cocoa | Does not yet implement the shared `Backend` contract for Canvas | The API must not stabilize around only GTK and Win32 assumptions |
+| Win32 | Replays scenes with GDI from `window_proc`'s `WM_PAINT` (scene owned by the window through an `NGRS_CANVAS_SCENE` property, `set_canvas_scene` invalidates, resize repaints); scenes containing `Image` primitives are rejected with `UnsupportedWidget("canvas_image")` (updated 2026-09-12 via B-201 - the pre-audit entry stored scenes without painting them) | Paint-artifact evidence is still capture-based work (B-203) |
+| Cocoa | `NGRSCanvasView` (runtime-declared `NSView` subclass) replays Rect/Line/Text/Image in a flipped `drawRect:`; `set_canvas_scene` stores the scene and calls `setNeedsDisplay:` (B-191) | Compile-verified only; runtime and pixel evidence need a macOS host (B-203 context) |
 
 ### Rendering-specific gaps in the GTK first cut
 
@@ -603,6 +603,8 @@ A portable Canvas release is credible when:
 3. Remove the GTK backend's built-in white/grid policy; generate that content in the WYSIWYG scene.
 4. Replace silent `Image` skipping with implemented rendering or `UnsupportedCapability`.
 5. Correct backend coverage docs based on executable results.
+
+Status 2026-09-12 (B-201): item 2 is done for Rect/Line/Text on Win32 (GDI replay + invalidation + resize repaint); item 4 is done on Win32 (typed `UnsupportedWidget("canvas_image")`); items 1 and 3 are tracked as B-203 (paint-evidence harness) and B-202 (GTK visual truth + editor decorations); item 5 is applied to `docs/widget-reference.md` and the backend table above.
 
 ### Phase 1: stabilize the lifecycle, not the entire graphics world
 
