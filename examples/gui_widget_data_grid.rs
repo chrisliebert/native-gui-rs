@@ -118,18 +118,19 @@ fn main() {
                 refresh(&mut ui, grid, status, &table);
             }
             UiEvent::SelectionChanged {
-                widget_id, index, ..
+                widget_id,
+                index: Some(index),
+                ..
             } if widget_id == grid => {
-                if let Some(index) = index {
-                    table.select(index.saturating_sub(1));
-                    let _ = ui.set_text(status, table.message());
-                }
+                table.select(index.saturating_sub(1));
+                let _ = ui.set_text(status, table.message());
             }
-            UiEvent::Activated { widget_id, index } if widget_id == grid => {
-                if let Some(index) = index {
-                    table.activate(index.saturating_sub(1));
-                    refresh(&mut ui, grid, status, &table);
-                }
+            UiEvent::Activated {
+                widget_id,
+                index: Some(index),
+            } if widget_id == grid => {
+                table.activate(index.saturating_sub(1));
+                refresh(&mut ui, grid, status, &table);
             }
             _ => {}
         }

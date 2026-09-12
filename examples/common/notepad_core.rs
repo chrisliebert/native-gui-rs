@@ -23,6 +23,7 @@ impl Document {
     }
 
     /// The file the document was opened from / last saved to.
+    #[allow(dead_code)]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

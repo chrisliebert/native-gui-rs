@@ -242,11 +242,12 @@ The mobile core profile is MOB-C01 through MOB-C10 plus portable Canvas behavior
 
 ### Backlog execution map
 
-The complete mobile program is tracked by **B-101 through B-117**.
+The complete mobile program is tracked by **B-101 through B-117**, with implementation-ready design work in **B-132 through B-143**.
 
 | Outcome | Backlog |
 |---|---|
 | Program capacity, architecture, semantics, host spikes, and conformance | B-101 through B-106 |
+| Implementation-ready mobile design tranche | B-132 through B-143 |
 | Android backend and release | B-107 through B-111 |
 | iOS backend and release | B-112 through B-116 |
 | Cross-program adoption and release governance | B-117 |

@@ -360,7 +360,6 @@ fn main() {
         CanvasSelect(Option<NodeId>),
         Save,
         New,
-        Exit,
         RunPreview,
     }
 
@@ -521,7 +520,6 @@ fn main() {
                     tree_dirty = true;
                     let _ = ui.set_text(status, "New document");
                 }
-                Action::Exit => should_exit.set(true),
                 Action::RunPreview => {
                     // Live preview in the same Ui: the document's window is a
                     // real native window built from the shared core.

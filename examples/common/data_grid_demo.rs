@@ -149,10 +149,12 @@ impl TaskTable {
         &self.message
     }
 
+    #[allow(dead_code)]
     pub fn selected_id(&self) -> Option<u32> {
         self.selected_id
     }
 
+    #[allow(dead_code)]
     pub fn visible_count(&self) -> usize {
         self.visible_tasks().len()
     }

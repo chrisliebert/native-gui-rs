@@ -5,8 +5,6 @@
 //! click, not a drag; once past it, moves and resizes emit coalescible
 //! commands (the `History` layer collapses them per gesture).
 
-#![allow(dead_code)]
-
 use super::commands::{EditorCommand, Rect};
 use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
 use native_gui_rs::WidgetKind;

@@ -5,6 +5,8 @@
 //! touches native handles; every editing operation must stay testable
 //! headlessly.
 
+#![allow(dead_code)]
+
 pub mod commands;
 pub mod document;
 pub mod interaction;
