@@ -57,8 +57,22 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
 - The backend is opt-in behind the `cocoa-backend` feature, matching the
   GTK/Win32 gating model (`src/backend/mod.rs`).
 
-Remaining work: B-179 (events, menus, dialogs, clipboard), B-180 (remaining
-widget kinds and setters), B-181 (parity evidence, `platform_backend.rs` macOS
-arm, docs/support matrix). The current stack is the legacy `cocoa`/`objc` crates
-with a module-scoped `#![allow(deprecated)]`; the clippy/deprecation follow-up is
-tracked as B-177.
+B-179 added native input translation and the menu/dialog/clipboard surface:
+runtime-declared Objective-C classes (`NGRSActionTarget`, `NGRSWindowDelegate`)
+push `Clicked`/`MenuItemSelected`/`WindowClosed`/`WindowResized` into a
+main-thread event queue drained by the pump; menus map to `NSMenu` (the attached
+menu becomes the app menu bar through `NSApp.setMainMenu_`) with key-equivalent
+shortcut parsing; `show_confirm_dialog` uses app-modal `NSAlert.runModal`; the
+clipboard uses `NSPasteboard`.
+
+B-190 added the basic-control catalog (Slider, SpinBox, Separator, GroupBox,
+ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker, LinkLabel) with real
+AppKit controls and their setters, including tab pages from attached children
+and a link registry feeding `LinkActivated`.
+
+Remaining work: B-191 (collections/dialogs/canvas: ListView, TreeView, DataList,
+DataGrid, SplitPane, FileChooserDialog, AlertDialog, Canvas, VulkanCanvas and
+their setters), B-181 (parity evidence, `platform_backend.rs` macOS arm,
+docs/support matrix), and B-189 (context menus and row drag/drop). B-177
+resolved the clippy lane; the legacy `cocoa`/`objc` stack stays with a
+module-scoped `#![allow(deprecated)]`.
