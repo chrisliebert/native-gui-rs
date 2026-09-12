@@ -6,14 +6,15 @@ This document provides ready-to-post copy and campaign structure to grow awarene
 
 Core statement:
 
-native-gui-rs lets Rust developers write one widget API and ship true native desktop UIs on Windows and Linux, with a headless Mock backend for fast tests and CI.
+native-gui-rs lets Rust developers write one widget API and build native desktop UIs on Windows and Linux, with a headless Mock backend for fast tests and CI. Cocoa is in development; Android and iOS are future v2+ hosts.
 
 Differentiators:
 
 - Native platform controls, not a webview shell.
-- Shared API across backends.
-- Headless Mock backend for deterministic CI.
-- Broad widget and example coverage, including Vulkan host canvas.
+- One shared widget graph and event model across the active desktop backends.
+- Headless Mock backend for deterministic UI-flow tests in CI.
+- Broad widget and example coverage, including a retained Canvas and Vulkan host surface.
+- A public roadmap with explicit desktop, advanced-control, Canvas, and mobile workstreams.
 
 ## Audience segments
 
@@ -71,8 +72,9 @@ Post 4:
 
 If you care about native desktop UX in Rust, we need help on:
 - macOS backend parity
-- widget parity and tests
-- docs and examples
+- Canvas rendering evidence and widget parity
+- Mock/conformance tests and documentation
+- future Android/iOS lifecycle and host prototypes
 
 Post 5:
 
@@ -82,9 +84,9 @@ Try it:
 
 ### LinkedIn
 
-native-gui-rs is a cross-platform Rust GUI library focused on real native desktop UX.
+native-gui-rs is a Rust GUI library focused on real native desktop UX.
 
-Instead of shipping a webview shell, it maps a shared widget API to platform-native controls on Windows and Linux, with a Mock backend for fast CI and test automation.
+Instead of shipping a webview shell, it maps a shared widget API to platform-native controls on Windows and Linux, with a Mock backend for fast CI and test automation. macOS Cocoa is in development; mobile targets are planned separately because their lifecycle and packaging contracts differ from desktop.
 
 If your team builds Rust desktop software and wants native behavior, lower overhead, and testable UI architecture, this project is worth evaluating.
 

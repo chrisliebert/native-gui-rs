@@ -1252,8 +1252,8 @@ impl Backend for GtkBackend {
                             
                             if !is_frozen_r && y < clip_y1 + (f_rows as f64 * row_height) && y >= (f_rows as f64 * row_height) { return; }
                             if !is_frozen_c && x < clip_x1 + (f_cols as f64 * col_width) && x >= (f_cols as f64 * col_width) { return; }
-                            
                             let text = model.value_at(r, c);
+                            let attr = model.get_attr(r, c).unwrap_or_default();
                             let is_selected = sel.contains(&(r, c));
                             
                             if is_selected {
@@ -1264,14 +1264,40 @@ impl Backend for GtkBackend {
                                 ctx.set_source_rgb(0.93, 0.93, 0.93);
                                 ctx.rectangle(x, y, col_width, row_height);
                                 let _ = ctx.fill();
+                            } else if let Some(color) = &attr.bg_color {
+                                ctx.set_source_rgb(color.r as f64 / 255.0, color.g as f64 / 255.0, color.b as f64 / 255.0);
+                                ctx.rectangle(x, y, col_width, row_height);
+                                let _ = ctx.fill();
                             }
                             
                             ctx.set_source_rgb(0.8, 0.8, 0.8);
                             ctx.rectangle(x, y, col_width, row_height);
                             let _ = ctx.stroke();
                             
-                            ctx.set_source_rgb(0.0, 0.0, 0.0);
-                            ctx.move_to(x + 4.0, y + 18.0);
+                            if let Some(color) = &attr.text_color {
+                                ctx.set_source_rgb(color.r as f64 / 255.0, color.g as f64 / 255.0, color.b as f64 / 255.0);
+                            } else {
+                                ctx.set_source_rgb(0.0, 0.0, 0.0);
+                            }
+                            
+                            let font_slant = if attr.font_italic { gtk::cairo::FontSlant::Italic } else { gtk::cairo::FontSlant::Normal };
+                            let font_weight = if attr.font_bold { gtk::cairo::FontWeight::Bold } else { gtk::cairo::FontWeight::Normal };
+                            ctx.select_font_face("Sans", font_slant, font_weight);
+                            
+                            if let Some(size) = attr.font_size {
+                                ctx.set_font_size(size as f64);
+                            } else {
+                                ctx.set_font_size(14.0);
+                            }
+                            
+                            let extents = ctx.text_extents(&text).unwrap_or_default();
+                            let text_x = match attr.alignment.unwrap_or(crate::widgets::TextAlignment::Left) {
+                                crate::widgets::TextAlignment::Left => x + 4.0,
+                                crate::widgets::TextAlignment::Center => x + (col_width - extents.width()) / 2.0,
+                                crate::widgets::TextAlignment::Right => x + col_width - extents.width() - 4.0,
+                            };
+                            
+                            ctx.move_to(text_x, y + 18.0);
                             let _ = ctx.show_text(&text);
                         };
 

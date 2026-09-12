@@ -2,7 +2,9 @@
 
 The examples are executable reference applications for the shared `Ui` and
 `UiEvent` APIs. Native examples use GTK4 on Linux or Win32 on Windows; Mock
-twins exercise the same application flows without opening a window.
+twins exercise the same application flows without opening a window. Cocoa is
+in development, while Android and iOS are future v2+ hosts with a separate
+host-driven lifecycle contract.
 
 ## App-style applications
 

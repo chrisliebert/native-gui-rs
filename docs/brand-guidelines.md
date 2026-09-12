@@ -9,7 +9,8 @@
 ### Mission
 
 Make **truly native desktop UI** the easiest, most testable choice in Rust —
-no webview, no software renderer, no compromise.
+no webview shell, no custom-drawn replacement widget set, no compromise on
+the core desktop experience.
 
 ### Brand promise
 
@@ -17,11 +18,11 @@ no webview, no software renderer, no compromise.
 
 ### The wedge (why we exist)
 
-egui's own README: *"If you want a GUI that looks native, egui is not for you."*
-Tauri ships a webview. iced/egui draw pixels that only *look* themed.
-native-gui-rs is the only Rust toolkit where the app **is** native —
-real Win32/GTK4 controls — and the tests run anywhere, via the headless `Mock`
-backend. That combination is the brand.
+Tauri ships a webview shell. Immediate-mode toolkits and custom renderers make
+different tradeoffs. native-gui-rs focuses on a narrower promise: the app uses
+real Win32/GTK4 controls on the active desktop backends, and the same UI model
+can run through the headless `Mock` backend in CI. That combination is the
+brand.
 
 ### Personality
 
@@ -29,7 +30,7 @@ backend. That combination is the brand.
 |---|---|
 | **Native** | Plain-spoken. We talk about real controls, real dialogs, real menus. |
 | **Precise** | Rust-like clarity. Exact claims, versioned facts. |
-| **Unapologetic** | We say "no webview" out loud. Contrarian, never rude. |
+| **Unapologetic** | We say "no webview shell" out loud. Contrarian, never rude. |
 
 Archetype: **The Craftsperson** (maker-grade quality), with a dash of
 **The Challenger** (picks the fight against webview shells).
@@ -66,8 +67,8 @@ with the repo, and the crates.io name is currently unclaimed.
 | Hero hook | *Your Rust desktop app ships a web browser. Does it need to?* |
 | **Primary tagline** | **Write once. Ship native. Test anywhere.** |
 | Alternate tagline | Real controls. Real tests. |
-| One-liner (25 words) | One shared Rust API that renders genuine Windows and Linux controls — with a headless Mock backend that makes desktop UI testable in CI. |
-| Elevator (50 words) | native-gui-rs is the shared UI API that renders real OS widgets — not a webview, not a GPU sketch. Define a Button, DataGrid, or VulkanCanvas once and it ships native on Windows and Linux, with a headless test backend for CI. macOS is in development. Core is MIT; premium backends are commercial. |
+| One-liner (25 words) | One shared Rust API for genuine Windows and Linux controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
+| Elevator (50 words) | native-gui-rs is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development; mobile is a future host program. |
 
 ### The three pillars (use everywhere, in this order)
 
