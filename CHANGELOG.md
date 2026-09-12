@@ -7,6 +7,10 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Native `DataGrid` support advanced across GTK and Win32 with custom rendering, model-backed data, related events, virtual scrolling, frozen panes, scrolling input, and row/column selection APIs across the UI and Mock backend.
+- Added DataGrid phase 2-5 architectural structures and shared state needed for native rendering, scrolling, frozen panes, and selection handling.
+- Added screenshot manifests and gallery automation, expanded Windows screenshot capture coverage, and captured Linux widget screenshots for the example gallery.
+- Added detailed advanced-controls test planning, migration-spike research, and expanded testing-matrix coverage for the new DataGrid behavior.
 - New `TextArea` widget kind for multiline text input across mock, GTK, and Win32 backends.
 - New `VulkanCanvas` widget kind for a native drawable host surface across mock, GTK, and Win32 backends.
 - New `FileChooserDialog` widget kind with native file selection dialogs in GTK and Win32 backends.
@@ -20,6 +24,8 @@ The format is based on Keep a Changelog.
 - New functional test coverage for end-to-end creation and metadata updates across all tier widgets.
 
 ### Changed
+- Updated DataGrid examples, shared demo support, functional coverage, README/tutorial/reference material, and roadmap/backlog documents to reflect the native implementation and current execution plan.
+- Cleaned up unused example/backend code and improved formatting and readability across the Win32 backend and Todo Board example.
 - Added dedicated text area examples (`gui_widget_text_area`, `mock_widget_text_area`) while retaining text input examples, and updated scripts/docs references to include both.
 - Added dedicated Vulkan canvas examples (`gui_widget_vulkan_canvas`, `mock_widget_vulkan_canvas`) and script coverage.
 - Updated README/tutorial/test-plan/user-stories/release-checklist coverage for dialog widgets and behavior.

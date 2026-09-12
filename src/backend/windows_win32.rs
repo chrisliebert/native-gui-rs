@@ -2959,6 +2959,8 @@ unsafe extern "system" fn data_grid_window_proc(
                     return;
                 }
 
+                let is_selected = state.selection.contains(&(r, c));
+
                 let mut rect = RECT {
                     left: x,
                     top: y,
@@ -2968,12 +2970,16 @@ unsafe extern "system" fn data_grid_window_proc(
                 let text = model.value_at(r, c);
                 let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
 
+                let bg_color = if is_selected {
+                    0x00FFD7B3 // Light blue in BGR format
+                } else if is_frozen_r || is_frozen_c {
+                    0x00EEEEEE
+                } else {
+                    0x00FFFFFF
+                };
+
                 let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
-                    windows::Win32::Foundation::COLORREF(if is_frozen_r || is_frozen_c {
-                        0x00EEEEEE
-                    } else {
-                        0x00FFFFFF
-                    }),
+                    windows::Win32::Foundation::COLORREF(bg_color),
                 );
                 windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
                 let _ = windows::Win32::Graphics::Gdi::DeleteObject(
