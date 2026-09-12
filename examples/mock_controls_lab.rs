@@ -1,0 +1,237 @@
+//! Headless walkthrough for the controls-lab model (default features, CI-runnable).
+//!
+//! Drives `examples/common/controls_lab.rs` through the catalog, filtering,
+//! selection, preview-state, event-log, and widget-lifecycle scenarios that
+//! the native `gui_controls_lab` exposes interactively.
+
+#[path = "common/controls_lab.rs"]
+mod controls_lab;
+
+use controls_lab::{Category, LabState, CATALOG};
+use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::{Ui, UiEvent, WidgetKind};
+
+struct Harness {
+    scenarios: usize,
+    failures: usize,
+}
+
+impl Harness {
+    fn check(&mut self, condition: bool, label: &str) {
+        self.scenarios += 1;
+        if condition {
+            println!("  [pass] {label}");
+        } else {
+            println!("  [fail] {label}");
+            self.failures += 1;
+        }
+    }
+}
+
+fn main() {
+    let mut harness = Harness {
+        scenarios: 0,
+        failures: 0,
+    };
+    let mut lab = LabState::new();
+
+    // 1. Catalog integrity.
+    harness.check(
+        CATALOG.len() == native_gui_rs::abstractable_widget_types().len(),
+        "catalog covers every abstractable widget kind",
+    );
+    harness.check(
+        CATALOG
+            .iter()
+            .all(|entry| !entry.name.is_empty() && !entry.description.is_empty()),
+        "every catalog entry has a name and description",
+    );
+
+    // 2. Category filtering.
+    lab.set_category(Some(Category::Data));
+    harness.check(
+        lab.visible_entries().len() == 4,
+        "Data category shows the four data widgets",
+    );
+    lab.set_category(Some(Category::Layout));
+    harness.check(
+        lab.visible_entries().len() == 6,
+        "Layout category shows the six layout widgets",
+    );
+
+    // 3. Search combines with the category filter.
+    lab.set_category(None);
+    lab.set_query("SLIDER");
+    harness.check(
+        lab.visible_rows().len() == 1 && lab.visible_rows()[0].contains("Slider"),
+        "case-insensitive search finds Slider",
+    );
+    lab.set_category(Some(Category::Data));
+    harness.check(
+        lab.visible_entries().is_empty(),
+        "search + category intersection can be empty",
+    );
+    lab.set_query("");
+    harness.check(
+        lab.visible_entries().len() == 4,
+        "clearing the query restores the category view",
+    );
+
+    // 4. Selection maps through the filter.
+    lab.select_row(1);
+    harness.check(
+        lab.selected_entry().map(|entry| entry.name) == Some("ListView"),
+        "row selection maps through the filtered list",
+    );
+    lab.select_row(99);
+    harness.check(
+        lab.selected_entry().is_none(),
+        "out-of-range selection clears the selection",
+    );
+
+    // 5. Direct kind selection + status line.
+    harness.check(
+        lab.select_kind(WidgetKind::Canvas),
+        "select_kind finds Canvas",
+    );
+    harness.check(
+        lab.status_line().contains("Canvas") && lab.status_line().contains("Drawing"),
+        "status line reports the selected entry",
+    );
+
+    // 6. Preview state drives the inspector values.
+    lab.set_text("Hello controls");
+    lab.set_value(80);
+    lab.set_checked(false);
+    lab.set_enabled(false);
+    lab.set_visible(false);
+    harness.check(
+        lab.text() == "Hello controls"
+            && lab.value() == 80
+            && !lab.checked()
+            && !lab.enabled()
+            && !lab.visible(),
+        "preview state reflects inspector changes",
+    );
+
+    // 7. Event inspection through a real Ui + Mock backend.
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui
+        .create(WidgetKind::Window, Some("Controls Lab"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let entries = ui
+        .create(WidgetKind::DataList, None)
+        .expect("entry list should be created");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, entries).expect("attach entry list");
+    ui.set_data_list_items(entries, &lab.visible_rows())
+        .expect("entry rows should be set");
+
+    ui.backend_mut()
+        .push_event(UiEvent::SelectionChanged {
+            widget_id: entries,
+            selected: Some("ListView  ·  Multi-column row list".to_owned()),
+            index: Some(1),
+        });
+    let event = ui
+        .poll_event()
+        .expect("poll should succeed")
+        .expect("selection event should be queued");
+    harness.check(
+        lab.record_event(&event),
+        "selection events are formatted for the event log",
+    );
+    if let UiEvent::SelectionChanged {
+        index: Some(index), ..
+    } = event
+    {
+        lab.select_row(index);
+        harness.check(
+            lab.selected_entry().map(|entry| entry.name) == Some("ListView"),
+            "selection event index maps to the filtered row",
+        );
+    } else {
+        harness.check(false, "selection event carries an index");
+    }
+
+    ui.backend_mut().push_event(UiEvent::Clicked {
+        widget_id: container,
+    });
+    let clicked = ui
+        .poll_event()
+        .expect("poll should succeed")
+        .expect("click event should be queued");
+    harness.check(lab.record_event(&clicked), "click events are logged");
+    harness.check(lab.log().len() == 2, "event log holds both events");
+
+    // 8. Preview widget lifecycle on the shared API.
+    let preview = ui
+        .create(WidgetKind::Button, Some(lab.text()))
+        .expect("preview widget should be created");
+    ui.attach(container, preview).expect("attach preview");
+    ui.set_position(preview, 20, 80).expect("position preview");
+    ui.set_size(preview, 160, 32).expect("size preview");
+    let widgets_before_show = ui.widget_count();
+    ui.show(window).expect("show window");
+    harness.check(
+        widgets_before_show == 4 && ui.backend().shown.contains(&window),
+        "lab window and widgets are shown on the mock backend",
+    );
+
+    // 9. Hiding/showing the preview mirrors the "visible" inspector toggle.
+    ui.hide(preview).expect("hide preview");
+    harness.check(
+        !ui.backend().shown.contains(&preview),
+        "hiding the preview updates the shown list",
+    );
+    ui.show(preview).expect("show preview");
+    harness.check(
+        ui.backend().shown.contains(&preview),
+        "showing the preview restores it",
+    );
+
+    // 10. Removal keeps the tree consistent.
+    ui.remove(preview).expect("remove preview");
+    harness.check(
+        ui.widget_count() == 3,
+        "removing the preview drops it from the widget tree",
+    );
+
+    // 11. Reset restores defaults but keeps the current selection.
+    lab.reset();
+    harness.check(
+        lab.text() == LabState::DEFAULT_TEXT
+            && lab.value() == LabState::DEFAULT_VALUE
+            && lab.checked()
+            && lab.enabled()
+            && lab.visible()
+            && lab.log().is_empty(),
+        "reset restores default preview values and clears the log",
+    );
+    harness.check(
+        lab.selected_entry().map(|entry| entry.name) == Some("ListView"),
+        "reset keeps the current selection",
+    );
+    harness.check(
+        lab.visible_entries().len() == CATALOG.len(),
+        "reset clears filters",
+    );
+
+    if harness.failures == 0 {
+        println!(
+            "mock_controls_lab PASS — {} scenarios, {}",
+            harness.scenarios,
+            lab.summary()
+        );
+    } else {
+        eprintln!(
+            "mock_controls_lab FAIL — {} of {} scenarios failed",
+            harness.failures, harness.scenarios
+        );
+        std::process::exit(1);
+    }
+}

@@ -59,16 +59,16 @@ cargo check --examples
 
 Mock behavior is the shared contract; a Cocoa change must never alter it. Follow the `test-matrix` skill for platform-specific GTK/Win32 cells when shared code changed.
 
-## Step 5 — Lint awareness (informational, not a gate yet)
+## Step 5 — Lint gate
 
 ```powershell
-cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend
+cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-**Verified 2026-09-12 (after B-178 landed):** `macos_cocoa.rs` scopes `#![allow(deprecated)]`, so the 174-error deprecation wall is gone from the `-D warnings` lane. What remains is ~12 `unexpected_cfgs` diagnostics from `objc` 0.2's `sel_impl!` expansion (upstream macro span). Adding `-A unexpected_cfgs` after `--` makes the lane exit 0 (re-verified locally): `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings -A unexpected_cfgs`. The CI decision (adopt the flag vs objc2 migration) is tracked in B-177 — treat cross-clippy as informational until then.
+**Verified 2026-09-12 (B-177 resolved):** the lane exits 0 with no extra flags. `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
 
 When reading cross-target output, separate noise from signal:
-- Known noise: `objc` `sel_impl` `unexpected_cfgs` diagnostics from macro expansion (B-177), plus any residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file).
+- Known noise: residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file). The `sel_impl` `unexpected_cfgs` noise is suppressed by the `Cargo.toml` check-cfg entry — if it reappears, the lints table was probably removed.
 - New non-noise warnings/errors: real findings, fix them.
 
 ## Step 6 — CI cells that remain authoritative
@@ -87,6 +87,6 @@ End with a table plus explicit unverified items:
 | Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | pass/fail |
 | Host tests | `cargo test` | pass/fail |
 | Host examples | `cargo check --examples` | pass/fail |
-| Cross clippy (-D warnings) | `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings` | fails on upstream `objc` `unexpected_cfgs`; exits 0 with `-A unexpected_cfgs` (B-177) |
+| Cross clippy (-D warnings) | `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` | pass (B-177) |
 
 Then: **Unverified:** linking, runtime events/layout, VoiceOver — covered only by a live macOS host or the `cocoa-macos` CI cell. **Next action:** one line.

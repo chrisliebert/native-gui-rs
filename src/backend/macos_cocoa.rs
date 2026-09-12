@@ -1,12 +1,14 @@
 // macos_cocoa.rs
-// macOS (AppKit) backend — core milestone (B-154 in `docs/backlog.md`).
+// macOS (AppKit) backend — core milestones B-178/B-179 in `docs/backlog.md`.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
 // core widget set (Window, Container, Button, Label, TextInput, Checkbox,
-// RadioButton) and the widget lifecycle operations. Everything outside that
-// set fails with a structured `GuiError` instead of silently doing nothing:
-// menus, native dialogs, and native event translation arrive in B-155, the
-// remaining widget catalog in B-156.
+// RadioButton), the widget lifecycle operations, native event translation
+// (button clicks, window close/resize via an Objective-C target/delegate
+// bridge), the application menu bar, programmatic confirm dialogs (`NSAlert`),
+// and the OS clipboard (`NSPasteboard`). The remaining widget catalog arrives
+// in B-180; anything unmapped keeps failing with a structured `GuiError`
+// instead of silently doing nothing.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
 // bottom-left origin. Each widget keeps its desired top-left frame
@@ -20,17 +22,21 @@
 // lint (it checks `cfg(feature = "cargo-clippy")`); the warning is attributed
 // to the macro definition, so it cannot be allowed from this module.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::time::Duration;
 
 use cocoa::appkit::{
     NSApp, NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSBezelStyle,
-    NSButton, NSControl, NSTextField, NSView, NSWindow, NSWindowStyleMask,
+    NSButton, NSControl, NSEventModifierFlags, NSMenu, NSMenuItem, NSPasteboard, NSTextField,
+    NSView, NSWindow, NSWindowStyleMask,
 };
 use cocoa::base::{id, nil, BOOL, NO, YES};
 use cocoa::foundation::{NSDate, NSPoint, NSRect, NSSize, NSString};
-use objc::{msg_send, sel, sel_impl};
+use objc::declare::ClassDecl;
+use objc::runtime::{Class, Object, Sel};
+use objc::{class, msg_send, sel, sel_impl};
 
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
@@ -46,6 +52,14 @@ const NS_BUTTON_TYPE_RADIO: u64 = 4;
 /// `NSControlStateValue` values.
 const NS_CONTROL_STATE_OFF: i64 = 0;
 const NS_CONTROL_STATE_ON: i64 = 1;
+/// Action-target kinds shared by the `NGRSActionTarget` ObjC class.
+const ACTION_KIND_CLICKED: u64 = 0;
+const ACTION_KIND_MENU_ITEM: u64 = 1;
+const ACTION_KIND_LINK: u64 = 2;
+/// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
+const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
+/// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
+const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
 
 /// Desired frame in the library's top-left coordinate space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,6 +91,17 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Label => (200, 20),
         WidgetKind::TextInput => (240, 24),
         WidgetKind::Checkbox | WidgetKind::RadioButton => (140, 24),
+        WidgetKind::Slider => (240, 24),
+        WidgetKind::SpinBox => (100, 24),
+        WidgetKind::Separator => (200, 1),
+        WidgetKind::GroupBox => (320, 200),
+        WidgetKind::ProgressBar => (240, 20),
+        WidgetKind::TextArea => (320, 160),
+        WidgetKind::ComboBox => (240, 24),
+        WidgetKind::Tabs => (400, 240),
+        WidgetKind::Image => (200, 200),
+        WidgetKind::DatePicker => (160, 24),
+        WidgetKind::LinkLabel => (200, 20),
         _ => (200, 24),
     }
 }
@@ -96,6 +121,10 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::RadioButton
             | WidgetKind::Label
             | WidgetKind::TextInput
+            | WidgetKind::Slider
+            | WidgetKind::SpinBox
+            | WidgetKind::ComboBox
+            | WidgetKind::DatePicker
     )
 }
 
@@ -106,11 +135,237 @@ fn is_container(kind: WidgetKind) -> bool {
     )
 }
 
+thread_local! {
+    /// Events pushed by Objective-C target/action and delegate callbacks.
+    /// AppKit delivers callbacks on the main thread — the same thread that
+    /// drives `poll_event`/`wait_event` — so a thread-local queue is the
+    /// simplest safe bridge between Objective-C and the backend.
+    static BRIDGED_EVENTS: RefCell<VecDeque<UiEvent>> = const { RefCell::new(VecDeque::new()) };
+}
+
+thread_local! {
+    /// Target URLs for `LinkLabel` widgets, read by the action bridge when a
+    /// link is clicked (`LinkActivated`).
+    static LINK_URLS: RefCell<HashMap<u64, String>> = RefCell::new(HashMap::new());
+}
+
+fn push_bridged_event(event: UiEvent) {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
+}
+
+fn drain_bridged_events() -> Vec<UiEvent> {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
+}
+
+/// Action handler shared by button action targets and menu-item targets; the
+/// target object's ivars carry `(kind, first_id, second_id)`.
+extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
+    unsafe {
+        let kind: u64 = *this.get_ivar("ngrsKind");
+        let first: u64 = *this.get_ivar("ngrsFirstId");
+        let second: u64 = *this.get_ivar("ngrsSecondId");
+        let event = match kind {
+            ACTION_KIND_CLICKED => UiEvent::Clicked {
+                widget_id: WidgetId(first),
+            },
+            ACTION_KIND_MENU_ITEM => UiEvent::MenuItemSelected {
+                menu_id: MenuId(first),
+                item_id: MenuItemId(second),
+            },
+            ACTION_KIND_LINK => match LINK_URLS.with(|urls| urls.borrow().get(&first).cloned()) {
+                Some(url) => UiEvent::LinkActivated {
+                    widget_id: WidgetId(first),
+                    url,
+                },
+                None => return,
+            },
+            _ => return,
+        };
+        push_bridged_event(event);
+    }
+}
+
+extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        push_bridged_event(UiEvent::WindowClosed {
+            widget_id: WidgetId(widget_id),
+        });
+    }
+}
+
+extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let window: id = msg_send![notification, object];
+        if window == nil {
+            return;
+        }
+        let content_view: id = msg_send![window, contentView];
+        if content_view == nil {
+            return;
+        }
+        let bounds: NSRect = msg_send![content_view, frame];
+        push_bridged_event(UiEvent::WindowResized {
+            widget_id: WidgetId(widget_id),
+            width: bounds.size.width as i32,
+            height: bounds.size.height as i32,
+        });
+    }
+}
+
+/// Returns the process-wide action target class, registering it on first use.
+fn action_target_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSActionTarget") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSActionTarget", class!(NSObject))
+        .expect("NGRSActionTarget class registration");
+    decl.add_ivar::<u64>("ngrsKind");
+    decl.add_ivar::<u64>("ngrsFirstId");
+    decl.add_ivar::<u64>("ngrsSecondId");
+    unsafe {
+        decl.add_method(
+            sel!(ngrsHandleAction:),
+            handle_action as extern "C" fn(&Object, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Returns the process-wide window delegate class, registering it on first use.
+fn window_delegate_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSWindowDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSWindowDelegate", class!(NSObject))
+        .expect("NGRSWindowDelegate class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(windowWillClose:),
+            handle_window_will_close as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(windowDidResize:),
+            handle_window_did_resize as extern "C" fn(&Object, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Creates an action-target instance carrying `(kind, first, second)`.
+unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
+    let target: id = msg_send![action_target_class(), new];
+    (*target).set_ivar("ngrsKind", kind);
+    (*target).set_ivar("ngrsFirstId", first);
+    (*target).set_ivar("ngrsSecondId", second);
+    target
+}
+
+/// Creates a window delegate instance bound to `widget_id`.
+unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
+    let delegate: id = msg_send![window_delegate_class(), new];
+    (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+    delegate
+}
+
+/// Wires the native event bridge for a freshly created widget: buttons and
+/// check/radio buttons get an action target, windows get a delegate. The
+/// returned object is retained by the caller (AppKit targets/delegates are not).
+unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
+    match spec.kind {
+        WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
+            let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
+            NSButton::setTarget_(view, target);
+            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            Ok(Some(target))
+        }
+        WidgetKind::LinkLabel => {
+            // The clicked URL is resolved from the link registry at click time.
+            let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
+            NSButton::setTarget_(view, target);
+            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            Ok(Some(target))
+        }
+        WidgetKind::Window => {
+            let delegate = make_window_delegate(spec.id);
+            NSWindow::setDelegate_(view, delegate);
+            Ok(Some(delegate))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Replaces the object values of an `NSComboBox`.
+unsafe fn populate_combo_items(combo: id, items: &[String]) {
+    let _: () = msg_send![combo, removeAllItems];
+    for item in items {
+        let value = make_nsstring(item);
+        let _: () = msg_send![combo, addItemWithObjectValue: value];
+        release_object(value);
+    }
+}
+
+/// Loads `source` into an `NSImageView`; missing or undecodable files leave
+/// the view empty (standard `NSImage` semantics).
+unsafe fn apply_image_source(image_view: id, source: &str) {
+    let path = make_nsstring(source);
+    let image: id = msg_send![class!(NSImage), alloc];
+    let image: id = msg_send![image, initWithContentsOfFile: path];
+    release_object(path);
+    if image != nil {
+        let _: () = msg_send![image_view, setImage: image];
+        release_object(image);
+    }
+}
+
+/// Applies an ISO `YYYY-MM-DD` date to an `NSDatePicker`.
+unsafe fn apply_date_value(picker: id, iso_date: &str) {
+    let formatter: id = msg_send![class!(NSDateFormatter), new];
+    if formatter == nil {
+        return;
+    }
+    let format = make_nsstring("yyyy-MM-dd");
+    let _: () = msg_send![formatter, setDateFormat: format];
+    release_object(format);
+    let source = make_nsstring(iso_date);
+    let date: id = msg_send![formatter, dateFromString: source];
+    release_object(source);
+    release_object(formatter);
+    if date != nil {
+        let _: () = msg_send![picker, setDateValue: date];
+    }
+}
+
+/// Splits a shared-menu shortcut (`"Ctrl+Shift+H"`) into `(key, modifiers)`.
+/// The shared API spells the platform-primary modifier `Ctrl`; on macOS that
+/// modifier is Command, so `Ctrl`/`Cmd`/`Meta` map to `NSCommandKeyMask`.
+fn shortcut_parts(shortcut: &str) -> (String, NSEventModifierFlags) {
+    let mut modifiers = NSEventModifierFlags::empty();
+    let mut key = String::new();
+    for token in shortcut.split('+') {
+        match token.trim() {
+            "" => {}
+            "Ctrl" | "Cmd" | "Meta" | "Command" => {
+                modifiers |= NSEventModifierFlags::NSCommandKeyMask;
+            }
+            "Shift" => modifiers |= NSEventModifierFlags::NSShiftKeyMask,
+            "Alt" => modifiers |= NSEventModifierFlags::NSAlternateKeyMask,
+            other => key = other.to_ascii_lowercase(),
+        }
+    }
+    (key, modifiers)
+}
+
 struct NativeWidget {
     view: id,
     kind: WidgetKind,
     parent: Option<WidgetId>,
     frame: Frame,
+    /// Retained Objective-C target (buttons) or delegate (windows) object;
+    /// AppKit stores targets and delegates weakly.
+    event_object: Option<id>,
 }
 
 /// Renders the shared widget model with AppKit controls.
@@ -119,6 +374,12 @@ pub struct MacosBackend {
     run_loop_mode: id,
     widgets: HashMap<WidgetId, NativeWidget>,
     events: VecDeque<UiEvent>,
+    /// `NSMenu` per menu id (`create_menu`/`add_submenu` targets).
+    menus: HashMap<MenuId, id>,
+    /// `NSMenuItem` per `(menu, item)` pair.
+    menu_items: HashMap<(MenuId, MenuItemId), id>,
+    /// Retained action target per menu item.
+    menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
 }
 
 impl MacosBackend {
@@ -142,13 +403,16 @@ impl MacosBackend {
                 run_loop_mode,
                 widgets: HashMap::new(),
                 events: VecDeque::new(),
+                menus: HashMap::new(),
+                menu_items: HashMap::new(),
+                menu_item_targets: HashMap::new(),
             })
         }
     }
 
     fn not_implemented(operation: &str) -> GuiError {
         GuiError::Backend(format!(
-            "macOS backend: {operation} is not implemented yet (see docs/backlog.md B-155/B-156)"
+            "macOS backend: {operation} is not implemented yet (see docs/backlog.md B-180)"
         ))
     }
 
@@ -211,13 +475,15 @@ impl MacosBackend {
     }
 
     fn attach_view(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
-        let parent_view = {
+        let (parent_kind, parent_view) = {
             let entry = self.native(parent)?;
-            if entry.kind == WidgetKind::Window {
+            let kind = entry.kind;
+            let view = if kind == WidgetKind::Window {
                 unsafe { NSWindow::contentView(entry.view) }
             } else {
                 entry.view
-            }
+            };
+            (kind, view)
         };
         if parent_view == nil {
             return Err(GuiError::Backend(
@@ -226,7 +492,23 @@ impl MacosBackend {
         }
 
         let child_view = self.native(child)?.view;
-        unsafe { NSView::addSubview_(parent_view, child_view) };
+        unsafe {
+            if parent_kind == WidgetKind::Tabs {
+                // Children of a tab view become pages: the tab item owns the
+                // child view, so it must not also be added as a plain subview.
+                let page_count: i64 = msg_send![parent_view, numberOfTabViewItems];
+                let title = make_nsstring(&format!("Tab {}", page_count + 1));
+                let item: id = msg_send![class!(NSTabViewItem), alloc];
+                let item: id = msg_send![item, initWithIdentifier: nil];
+                let _: () = msg_send![item, setLabel: title];
+                let _: () = msg_send![item, setView: child_view];
+                release_object(title);
+                let _: () = msg_send![parent_view, addTabViewItem: item];
+                release_object(item);
+            } else {
+                NSView::addSubview_(parent_view, child_view);
+            }
+        }
 
         if let Some(entry) = self.widgets.get_mut(&child) {
             entry.parent = Some(parent);
@@ -252,6 +534,9 @@ impl MacosBackend {
                 NSApplication::sendEvent_(self.app, event);
             }
         }
+        for event in drain_bridged_events() {
+            self.events.push_back(event);
+        }
     }
 }
 
@@ -259,7 +544,19 @@ impl Drop for MacosBackend {
     fn drop(&mut self) {
         unsafe {
             for (_, entry) in self.widgets.drain() {
+                if let Some(event_object) = entry.event_object {
+                    release_object(event_object);
+                }
                 release_object(entry.view);
+            }
+            for (_, target) in self.menu_item_targets.drain() {
+                release_object(target);
+            }
+            for (_, item) in self.menu_items.drain() {
+                release_object(item);
+            }
+            for (_, menu) in self.menus.drain() {
+                release_object(menu);
             }
             release_object(self.run_loop_mode);
         }
@@ -355,9 +652,142 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             input
         }
+        WidgetKind::Slider => {
+            let slider: id = msg_send![class!(NSSlider), alloc];
+            let slider: id = msg_send![slider, initWithFrame: rect];
+            let _: () = msg_send![slider, setMinValue: 0.0f64];
+            let _: () = msg_send![slider, setMaxValue: 100.0f64];
+            if let Some((min, max)) = spec.range {
+                let _: () = msg_send![slider, setMinValue: min as f64];
+                let _: () = msg_send![slider, setMaxValue: max as f64];
+            }
+            if let Some(step) = spec.step {
+                let _: () = msg_send![slider, setAltIncrementValue: step as f64];
+            }
+            if let Some(value) = spec.value {
+                let _: () = msg_send![slider, setDoubleValue: value as f64];
+            }
+            slider
+        }
+        WidgetKind::SpinBox => {
+            let stepper: id = msg_send![class!(NSStepper), alloc];
+            let stepper: id = msg_send![stepper, initWithFrame: rect];
+            let _: () = msg_send![stepper, setMinValue: 0.0f64];
+            let _: () = msg_send![stepper, setMaxValue: 100.0f64];
+            let _: () = msg_send![stepper, setIncrement: 1.0f64];
+            if let Some((min, max)) = spec.range {
+                let _: () = msg_send![stepper, setMinValue: min as f64];
+                let _: () = msg_send![stepper, setMaxValue: max as f64];
+            }
+            if let Some(step) = spec.step {
+                let _: () = msg_send![stepper, setIncrement: step as f64];
+            }
+            if let Some(value) = spec.value {
+                let _: () = msg_send![stepper, setDoubleValue: value as f64];
+            }
+            stepper
+        }
+        WidgetKind::Separator => {
+            let separator: id = msg_send![class!(NSBox), alloc];
+            let separator: id = msg_send![separator, initWithFrame: rect];
+            let _: () = msg_send![separator, setBoxType: 2u64]; // NSBoxSeparator
+            separator
+        }
+        WidgetKind::GroupBox => {
+            let group: id = msg_send![class!(NSBox), alloc];
+            let group: id = msg_send![group, initWithFrame: rect];
+            if let Some(text) = &spec.text {
+                let title = make_nsstring(text);
+                let _: () = msg_send![group, setTitle: title];
+                release_object(title);
+            }
+            group
+        }
+        WidgetKind::ProgressBar => {
+            let bar: id = msg_send![class!(NSProgressIndicator), alloc];
+            let bar: id = msg_send![bar, initWithFrame: rect];
+            let _: () = msg_send![bar, setIndeterminate: NO];
+            let _: () = msg_send![bar, setMinValue: 0.0f64];
+            let _: () = msg_send![bar, setMaxValue: 100.0f64];
+            if let Some(value) = spec.value {
+                let _: () = msg_send![bar, setDoubleValue: value as f64];
+            }
+            bar
+        }
+        WidgetKind::TextArea => {
+            let scroll: id = msg_send![class!(NSScrollView), alloc];
+            let scroll: id = msg_send![scroll, initWithFrame: rect];
+            let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+            let text: id = msg_send![class!(NSTextView), alloc];
+            let text: id = msg_send![text, initWithFrame: rect];
+            if let Some(value) = &spec.text {
+                let string = make_nsstring(value);
+                let _: () = msg_send![text, setString: string];
+                release_object(string);
+            }
+            let _: () = msg_send![scroll, setDocumentView: text];
+            release_object(text); // the scroll view retains its document view
+            scroll
+        }
+        WidgetKind::ComboBox => {
+            let combo: id = msg_send![class!(NSComboBox), alloc];
+            let combo: id = msg_send![combo, initWithFrame: rect];
+            let _: () = msg_send![combo, setNumberOfVisibleItems: 10i64];
+            populate_combo_items(combo, &spec.data_list_items);
+            if let Some(index) = spec.selected_index {
+                let _: () = msg_send![combo, selectItemAtIndex: index as i64];
+            }
+            combo
+        }
+        WidgetKind::Tabs => {
+            let tabs: id = msg_send![class!(NSTabView), alloc];
+            let tabs: id = msg_send![tabs, initWithFrame: rect];
+            // `spec.tab_items` contributes label-only pages; attached children
+            // become pages with content in `attach_view`.
+            for label in &spec.tab_items {
+                let title = make_nsstring(label);
+                let item: id = msg_send![class!(NSTabViewItem), alloc];
+                let item: id = msg_send![item, initWithIdentifier: nil];
+                let _: () = msg_send![item, setLabel: title];
+                release_object(title);
+                let _: () = msg_send![tabs, addTabViewItem: item];
+                release_object(item);
+            }
+            if let Some(index) = spec.selected_index {
+                let _: () = msg_send![tabs, selectTabViewItemAtIndex: index as i64];
+            }
+            tabs
+        }
+        WidgetKind::Image => {
+            let image_view: id = msg_send![class!(NSImageView), alloc];
+            let image_view: id = msg_send![image_view, initWithFrame: rect];
+            if let Some(source) = &spec.image_source {
+                apply_image_source(image_view, source);
+            }
+            image_view
+        }
+        WidgetKind::DatePicker => {
+            let picker: id = msg_send![class!(NSDatePicker), alloc];
+            let picker: id = msg_send![picker, initWithFrame: rect];
+            if let Some(iso_date) = &spec.date_value {
+                apply_date_value(picker, iso_date);
+            }
+            picker
+        }
+        WidgetKind::LinkLabel => {
+            let link: id = msg_send![class!(NSButton), alloc];
+            let link: id = msg_send![link, initWithFrame: rect];
+            let _: () = msg_send![link, setBordered: NO];
+            if let Some(text) = &spec.text {
+                let title = make_nsstring(text);
+                let _: () = msg_send![link, setTitle: title];
+                release_object(title);
+            }
+            link
+        }
         other => {
             return Err(GuiError::Backend(format!(
-                "macOS backend: WidgetKind::{other:?} is not implemented yet (see docs/backlog.md B-156)"
+                "macOS backend: WidgetKind::{other:?} is not implemented yet (see docs/backlog.md B-191)"
             )));
         }
     };
@@ -385,6 +815,7 @@ impl Backend for MacosBackend {
 
         let frame = Frame::for_spec(spec);
         let view = unsafe { create_native_view(spec, frame)? };
+        let event_object = unsafe { wire_events(spec, view)? };
         self.widgets.insert(
             spec.id,
             NativeWidget {
@@ -392,37 +823,118 @@ impl Backend for MacosBackend {
                 kind: spec.kind,
                 parent: None,
                 frame,
+                event_object,
             },
         );
         self.apply_frame(spec.id);
         Ok(())
     }
 
-    fn create_menu(&mut self, _menu_id: MenuId) -> GuiResult<()> {
-        Err(Self::not_implemented("create_menu"))
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        unsafe {
+            let menu: id = NSMenu::new(nil);
+            if menu == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenu could not be created".to_owned(),
+                ));
+            }
+            // Items are owned by the app, so keep them enabled and let the app
+            // decide their state instead of relying on menu validation.
+            NSMenu::setAutoenablesItems(menu, NO);
+            self.menus.insert(menu_id, menu);
+        }
+        Ok(())
     }
 
     fn add_submenu(
         &mut self,
-        _parent_id: MenuId,
-        _submenu_id: MenuId,
-        _text: &str,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        text: &str,
     ) -> GuiResult<()> {
-        Err(Self::not_implemented("add_submenu"))
+        let Some(parent) = self.menus.get(&parent_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu not found: {}",
+                parent_id.0
+            )));
+        };
+        unsafe {
+            let submenu: id = NSMenu::new(nil);
+            let item: id = NSMenuItem::new(nil);
+            if submenu == nil || item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenu/NSMenuItem could not be created".to_owned(),
+                ));
+            }
+            NSMenu::setAutoenablesItems(submenu, NO);
+            let title = make_nsstring(text);
+            let _: () = msg_send![item, setTitle: title];
+            release_object(title);
+            NSMenuItem::setSubmenu_(item, submenu);
+            NSMenu::addItem_(parent, item);
+            // The parent menu retains the item; the backend retains the submenu.
+            release_object(item);
+            self.menus.insert(submenu_id, submenu);
+        }
+        Ok(())
     }
 
     fn create_menu_item(
         &mut self,
-        _menu_id: MenuId,
-        _item_id: MenuItemId,
-        _text: &str,
-        _shortcut: Option<&str>,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        shortcut: Option<&str>,
     ) -> GuiResult<()> {
-        Err(Self::not_implemented("create_menu_item"))
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu not found: {}",
+                menu_id.0
+            )));
+        };
+        unsafe {
+            let (key, modifiers) = match shortcut {
+                Some(shortcut) => shortcut_parts(shortcut),
+                None => (String::new(), NSEventModifierFlags::empty()),
+            };
+            let title = make_nsstring(text);
+            let key_string = make_nsstring(&key);
+            let item: id = NSMenuItem::initWithTitle_action_keyEquivalent_(
+                NSMenuItem::alloc(nil),
+                title,
+                sel!(ngrsHandleAction:),
+                key_string,
+            );
+            release_object(title);
+            release_object(key_string);
+            if item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenuItem could not be created".to_owned(),
+                ));
+            }
+            let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
+            NSMenuItem::setTarget_(item, target);
+            NSMenuItem::setKeyEquivalentModifierMask_(item, modifiers);
+            NSMenu::addItem_(menu, item);
+            self.menu_item_targets.insert((menu_id, item_id), target);
+            self.menu_items.insert((menu_id, item_id), item);
+        }
+        Ok(())
     }
 
-    fn attach_menu_to_window(&mut self, _window_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
-        Err(Self::not_implemented("attach_menu_to_window"))
+    fn attach_menu_to_window(&mut self, _window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu not found: {}",
+                menu_id.0
+            )));
+        };
+        unsafe {
+            // macOS has a single application menu bar; the attached menu
+            // becomes it (per-window menu bars do not exist).
+            NSApplication::setMainMenu_(self.app, menu);
+        }
+        Ok(())
     }
 
     fn attach_context_menu(&mut self, _widget_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
@@ -441,14 +953,29 @@ impl Backend for MacosBackend {
                     NSWindow::setTitle_(view, title);
                     release_object(title);
                 }
-                WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
+                | WidgetKind::LinkLabel => {
                     let label = make_nsstring(text);
                     NSButton::setTitle_(view, label);
                     release_object(label);
                 }
-                WidgetKind::Label | WidgetKind::TextInput => {
+                WidgetKind::Label | WidgetKind::TextInput | WidgetKind::ComboBox => {
                     let value = make_nsstring(text);
                     NSTextField::setStringValue_(view, value);
+                    release_object(value);
+                }
+                WidgetKind::TextArea => {
+                    let document: id = msg_send![view, documentView];
+                    if document == nil {
+                        return Err(GuiError::UnsupportedWidget("set_text"));
+                    }
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![document, setString: value];
+                    release_object(value);
+                }
+                WidgetKind::GroupBox => {
+                    let value = make_nsstring(text);
+                    let _: () = msg_send![view, setTitle: value];
                     release_object(value);
                 }
                 _ => return Err(GuiError::UnsupportedWidget("set_text")),
@@ -476,42 +1003,75 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_value(&mut self, widget_id: WidgetId, _value: i32) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if !matches!(
             kind,
             WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
         ) {
             return Err(GuiError::UnsupportedWidget("set_value"));
         }
-        Err(Self::not_implemented("set_value"))
+        unsafe {
+            let _: () = msg_send![view, setDoubleValue: value as f64];
+        }
+        Ok(())
     }
 
-    fn set_range(&mut self, widget_id: WidgetId, _min: i32, _max: i32) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if !matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
             return Err(GuiError::UnsupportedWidget("set_range"));
         }
-        Err(Self::not_implemented("set_range"))
+        unsafe {
+            let _: () = msg_send![view, setMinValue: min as f64];
+            let _: () = msg_send![view, setMaxValue: max as f64];
+        }
+        Ok(())
     }
 
-    fn set_step(&mut self, widget_id: WidgetId, _step: i32) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
-        if !matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_step"));
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        unsafe {
+            match kind {
+                WidgetKind::Slider => {
+                    let _: () = msg_send![view, setAltIncrementValue: step as f64];
+                }
+                WidgetKind::SpinBox => {
+                    let _: () = msg_send![view, setIncrement: step as f64];
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_step")),
+            }
         }
-        Err(Self::not_implemented("set_step"))
+        Ok(())
     }
 
-    fn set_selected_index(&mut self, widget_id: WidgetId, _index: usize) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
-        if !matches!(
-            kind,
-            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_index"));
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        unsafe {
+            match kind {
+                WidgetKind::ComboBox => {
+                    let _: () = msg_send![view, selectItemAtIndex: index as i64];
+                }
+                WidgetKind::Tabs => {
+                    let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
+                }
+                WidgetKind::DataList => return Err(Self::not_implemented("set_selected_index")),
+                _ => return Err(GuiError::UnsupportedWidget("set_selected_index")),
+            }
         }
-        Err(Self::not_implemented("set_selected_index"))
+        Ok(())
     }
 
     fn set_selected_indices(&mut self, widget_id: WidgetId, _indices: &[usize]) -> GuiResult<()> {
@@ -664,28 +1224,45 @@ impl Backend for MacosBackend {
         Err(Self::not_implemented("set_alert_level"))
     }
 
-    fn set_image_source(&mut self, widget_id: WidgetId, _source: &str) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if kind != WidgetKind::Image {
             return Err(GuiError::UnsupportedWidget("set_image_source"));
         }
-        Err(Self::not_implemented("set_image_source"))
+        unsafe { apply_image_source(view, source) };
+        Ok(())
     }
 
-    fn set_date_value(&mut self, widget_id: WidgetId, _iso_date: &str) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if kind != WidgetKind::DatePicker {
             return Err(GuiError::UnsupportedWidget("set_date_value"));
         }
-        Err(Self::not_implemented("set_date_value"))
+        unsafe { apply_date_value(view, iso_date) };
+        Ok(())
     }
 
-    fn set_link_url(&mut self, widget_id: WidgetId, _url: &str) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if kind != WidgetKind::LinkLabel {
             return Err(GuiError::UnsupportedWidget("set_link_url"));
         }
-        Err(Self::not_implemented("set_link_url"))
+        LINK_URLS.with(|urls| urls.borrow_mut().insert(widget_id.0, url.to_owned()));
+        unsafe {
+            let tip = make_nsstring(url);
+            let _: () = msg_send![view, setToolTip: tip];
+            release_object(tip);
+        }
+        Ok(())
     }
 
     fn set_container_direction(
@@ -791,11 +1368,18 @@ impl Backend for MacosBackend {
         let Some(entry) = self.widgets.remove(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         unsafe {
             if entry.kind == WidgetKind::Window {
+                // Detach the delegate first so closing does not deliver a
+                // `WindowClosed` event for a widget the app already removed.
+                NSWindow::setDelegate_(entry.view, nil);
                 NSWindow::close(entry.view);
             } else {
                 NSView::removeFromSuperview(entry.view);
+            }
+            if let Some(event_object) = entry.event_object {
+                release_object(event_object);
             }
             release_object(entry.view);
         }
@@ -817,16 +1401,21 @@ impl Backend for MacosBackend {
     }
 
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if !matches!(
             kind,
             WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
         ) {
             return Err(GuiError::UnsupportedWidget("activate"));
         }
-        // Native target/action wiring arrives with B-155; the observable
-        // contract is the same `Clicked` event the Mock backend emits.
-        self.events.push_back(UiEvent::Clicked { widget_id });
+        unsafe {
+            // Drives the same target/action path a real click uses, which
+            // pushes `Clicked` through the event bridge.
+            let _: () = msg_send![view, performClick: nil];
+        }
         Ok(())
     }
 
@@ -836,6 +1425,46 @@ impl Backend for MacosBackend {
         Ok(PathBuf::from(home)
             .join("Library")
             .join("Application Support"))
+    }
+
+    fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
+        unsafe {
+            let pasteboard: id = NSPasteboard::generalPasteboard(nil);
+            if pasteboard == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSPasteboard is unavailable".to_owned(),
+                ));
+            }
+            NSPasteboard::clearContents(pasteboard);
+            let value = make_nsstring(text);
+            let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
+            let _: BOOL = NSPasteboard::setString_forType(pasteboard, value, type_name);
+            release_object(value);
+            release_object(type_name);
+        }
+        Ok(())
+    }
+
+    fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
+        unsafe {
+            let pasteboard: id = NSPasteboard::generalPasteboard(nil);
+            if pasteboard == nil {
+                return Ok(None);
+            }
+            let type_name = make_nsstring(PASTEBOARD_TYPE_STRING);
+            let value: id = NSPasteboard::stringForType(pasteboard, type_name);
+            release_object(type_name);
+            if value == nil {
+                return Ok(None);
+            }
+            let utf8: *const std::os::raw::c_char = msg_send![value, UTF8String];
+            if utf8.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(
+                std::ffi::CStr::from_ptr(utf8).to_string_lossy().into_owned(),
+            ))
+        }
     }
 
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -863,8 +1492,36 @@ impl Backend for MacosBackend {
         }
     }
 
-    fn show_confirm_dialog(&mut self, _token: u64, _title: &str, _message: &str) -> GuiResult<()> {
-        Err(Self::not_implemented("show_confirm_dialog"))
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+        unsafe {
+            let alert: id = msg_send![class!(NSAlert), alloc];
+            let alert: id = msg_send![alert, init];
+            if alert == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSAlert could not be created".to_owned(),
+                ));
+            }
+            let title_text = make_nsstring(title);
+            let message_text = make_nsstring(message);
+            let yes = make_nsstring("Yes");
+            let no = make_nsstring("No");
+            let _: () = msg_send![alert, setMessageText: title_text];
+            let _: () = msg_send![alert, setInformativeText: message_text];
+            let _: id = msg_send![alert, addButtonWithTitle: yes];
+            let _: id = msg_send![alert, addButtonWithTitle: no];
+            // App-modal, matching the Win32 `MessageBoxW` implementation.
+            let response: i64 = msg_send![alert, runModal];
+            let _: () = msg_send![alert, release];
+            release_object(title_text);
+            release_object(message_text);
+            release_object(yes);
+            release_object(no);
+            self.events.push_back(UiEvent::DialogResponse {
+                token,
+                confirmed: response == NS_ALERT_FIRST_BUTTON_RETURN,
+            });
+        }
+        Ok(())
     }
 }
 
