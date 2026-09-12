@@ -1353,16 +1353,59 @@ impl Backend for GtkBackend {
 
                 let activated_events = Rc::clone(&events);
                 let double_click_model = Rc::clone(&model_ref);
-                click.connect_pressed(move |_gesture, n_press, _x, y| {
+                click.connect_pressed(move |gesture, n_press, x, y| {
                     if n_press != 2 { return; }
                     let r = (y / 24.0) as usize;
-                    let model_opt = double_click_model.borrow();
-                    if let Some(model) = model_opt.as_ref() {
-                        if r < model.row_count() {
-                            activated_events.borrow_mut().push_back(UiEvent::Activated {
-                                widget_id,
-                                index: Some(r),
+                    let c = (x / 120.0) as usize;
+                    
+                    let is_editable = {
+                        let model_opt = double_click_model.borrow();
+                        if let Some(model) = model_opt.as_ref() {
+                            if r < model.row_count() {
+                                if let Some(crate::widgets::GridCellEditor::Text) = model.get_editor(r, c) {
+                                    true
+                                } else {
+                                    activated_events.borrow_mut().push_back(UiEvent::Activated {
+                                        widget_id,
+                                        index: Some(r),
+                                    });
+                                    false
+                                }
+                            } else { false }
+                        } else { false }
+                    };
+                    
+                    if is_editable {
+                        let popover = gtk::Popover::new();
+                        let entry = gtk::Entry::new();
+                        let text = double_click_model.borrow().as_ref().unwrap().value_at(r, c);
+                        entry.set_text(&text);
+                        popover.set_child(Some(&entry));
+                        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new((c as i32) * 120, (r as i32) * 24, 120, 24)));
+                        
+                        if let Some(area) = gesture.widget() {
+                            popover.set_parent(&area);
+                            let popover_clone = popover.clone();
+                            let model_ref_edit = Rc::clone(&double_click_model);
+                            let finish_events = Rc::clone(&activated_events);
+                            let area_clone = area.clone();
+                            
+                            entry.connect_activate(move |e| {
+                                let new_text = e.text().to_string();
+                                if let Some(model) = model_ref_edit.borrow_mut().as_mut() {
+                                    model.set_value_at(r, c, new_text.clone());
+                                }
+                                finish_events.borrow_mut().push_back(UiEvent::GridCellEditingFinished {
+                                    widget_id,
+                                    row: r,
+                                    col: c,
+                                    new_value: new_text,
+                                });
+                                popover_clone.unparent();
+                                area_clone.queue_draw();
                             });
+                            
+                            popover.popup();
                         }
                     }
                 });
