@@ -3141,6 +3141,79 @@ unsafe extern "system" fn data_grid_window_proc(
         );
     }
 
+    const WM_LBUTTONDBLCLK: u32 = 0x0203;
+    if msg == WM_LBUTTONDBLCLK {
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+        let scroll_y = GetScrollPos(hwnd, SB_VERT);
+        let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
+        let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
+        let r = (y / 24) as usize;
+        let c = (x / 120) as usize;
+        
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+        if !ptr.is_null() {
+            let state = &mut *ptr;
+            if let Some(crate::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
+                // Determine if we clicked a frozen cell
+                let is_frozen_r = r < state.frozen_rows;
+                let is_frozen_c = c < state.frozen_cols;
+                
+                let rect_x = if is_frozen_c { c as i32 * 120 } else { (c as i32 * 120) - scroll_x };
+                let rect_y = if is_frozen_r { r as i32 * 24 } else { (r as i32 * 24) - scroll_y };
+                
+                let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
+                let text = state.model.value_at(r, c);
+                let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                
+                use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_CHILD, WS_VISIBLE, WS_BORDER, SetFocus, GWLP_WNDPROC, SetWindowLongPtrW, SetPropW};
+                let edit_hwnd = CreateWindowExW(
+                    windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
+                    w!("EDIT"),
+                    windows::core::PCWSTR(text_w.as_ptr()),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    rect_x, rect_y, 120, 24,
+                    hwnd,
+                    None,
+                    hinst,
+                    None,
+                );
+                
+                if !edit_hwnd.is_invalid() {
+                    let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
+                    SetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC, grid_editor_subclass_proc as *const () as usize as isize);
+                    let _ = SetPropW(edit_hwnd, w!("NGRS_ORIG_PROC"), Some(windows::Win32::Foundation::HANDLE(original as usize as *mut core::ffi::c_void)));
+                    
+                    state.active_editor = Some((r, c, edit_hwnd));
+                    SetFocus(edit_hwnd);
+                }
+            } else {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_ACTIVATE, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
+            }
+        }
+    }
+    
+    if msg == WM_BRIDGED_GRID_EDIT_FINISHED || msg == WM_BRIDGED_GRID_EDIT_CANCELED {
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+        if !ptr.is_null() {
+            let state = &mut *ptr;
+            if let Some((r, c, edit_hwnd)) = state.active_editor.take() {
+                if msg == WM_BRIDGED_GRID_EDIT_FINISHED {
+                    let len = windows::Win32::UI::WindowsAndMessaging::GetWindowTextLengthW(edit_hwnd);
+                    if len >= 0 {
+                        let mut buf = vec![0u16; (len + 1) as usize];
+                        windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(edit_hwnd, &mut buf);
+                        let val = String::from_utf16_lossy(&buf[..len as usize]);
+                        state.model.set_value_at(r, c, val);
+                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_EDIT_FINISHED, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
+                    }
+                }
+                let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(edit_hwnd);
+                windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            }
+        }
+    }
+
     if msg == WM_DESTROY {
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
