@@ -36,4 +36,3 @@ The backend will use `nextEventMatchingMask` on `NSApplication` to poll events n
 
 ### Layout System
 macOS uses a bottom-left coordinate system natively. The backend will need to flip Y-coordinates when translating from the library's top-left coordinate system, or use `isFlipped` in custom `NSView` subclasses.
-
