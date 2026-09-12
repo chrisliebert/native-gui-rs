@@ -282,6 +282,17 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        _selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Ok(())
+    }
+
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));

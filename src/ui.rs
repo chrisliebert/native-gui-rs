@@ -586,6 +586,21 @@ impl<B: Backend> Ui<B> {
             .set_data_grid_frozen_panes(widget_id, rows, cols)
     }
 
+    pub fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
+        }
+        self.backend
+            .set_data_grid_selection(widget_id, selection)
+    }
+
     /// Sets hierarchical items for a tree view widget.
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
