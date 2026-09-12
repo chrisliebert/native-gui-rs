@@ -32,7 +32,13 @@ fn main() {
     calc.press("2");
     check("digit entry", &calc, "42", &mut passed, &mut failed);
     calc.press("UNDO");
-    check("undo removes a character", &calc, "4", &mut passed, &mut failed);
+    check(
+        "undo removes a character",
+        &calc,
+        "4",
+        &mut passed,
+        &mut failed,
+    );
 
     // 2. Evaluation with precedence, unary minus, parentheses, decimals.
     calc.clear();
@@ -75,20 +81,38 @@ fn main() {
     calc.press("0");
     calc.press("0");
     calc.press("%");
-    check("percent divides by 100", &calc, "2", &mut passed, &mut failed);
+    check(
+        "percent divides by 100",
+        &calc,
+        "2",
+        &mut passed,
+        &mut failed,
+    );
 
     // 4. Errors are surfaced, never raw tokens.
     calc.clear();
     for token in ["1", "/", "0", "="] {
         calc.press(token);
     }
-    check("division by zero shows Error", &calc, "Error", &mut passed, &mut failed);
+    check(
+        "division by zero shows Error",
+        &calc,
+        "Error",
+        &mut passed,
+        &mut failed,
+    );
 
     calc.clear();
     for token in ["4", "-", "9", "=", "SQRT"] {
         calc.press(token);
     }
-    check("negative sqrt shows Error", &calc, "Error", &mut passed, &mut failed);
+    check(
+        "negative sqrt shows Error",
+        &calc,
+        "Error",
+        &mut passed,
+        &mut failed,
+    );
 
     // 5. Chaining continues from the last result.
     calc.clear();

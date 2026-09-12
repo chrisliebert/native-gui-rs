@@ -43,6 +43,7 @@ The funded reference program is two dedicated engineering FTE equivalents over f
 - Platform modules and Cargo dependencies only cover Mock, GTK, Win32, and a partial Cocoa implementation (`../src/backend/mod.rs`, `../Cargo.toml`, T1).
 - The v1 PRD explicitly excludes iOS, tvOS, Android, and WASM, so mobile requires a future-scope decision rather than silent v1 expansion (`../prd.md`, T1).
 - The product roadmap already identifies the async bridge, accessibility, DPI, and threading contract as unfinished foundations; mobile depends on all four (`product-improvements-roadmap.md`, T1).
+- Rust publishes ARM64 Android, ARM64 iOS, and ARM64 iOS Simulator standard libraries as Tier 2 targets without host tools. This validates cross-compilation availability, not GUI integration or runtime quality (Rust Compiler Platform Support, T3).
 
 ### Local hypothesis and disconfirming check
 
@@ -117,6 +118,7 @@ Required architecture properties:
 - `Ui` owns the portable widget graph; a backend can rebuild native controls after Activity or scene recreation without changing `WidgetId` values.
 - UI mutation is main-thread-only. A sendable `UiProxy` or command channel posts results from background work without making native controls `Send` or `Sync`.
 - `PlatformCapabilities` reports support at compile time and runtime, including device-class differences such as compact phone versus tablet split views.
+- `ResourceHandle` abstracts Android content URIs and iOS security-scoped URLs; shared application code must not assume that a selected document is a filesystem path.
 - A backend-specific raw-handle layer remains outside the portable prelude and cannot be required by shared examples.
 
 ### Mobile semantic profile
@@ -240,12 +242,16 @@ The mobile core profile is MOB-C01 through MOB-C10 plus portable Canvas behavior
 
 ### Backlog execution map
 
+The complete mobile program is tracked by **B-101 through B-117**.
+
 | Outcome | Backlog |
 |---|---|
 | Program capacity, architecture, semantics, host spikes, and conformance | B-101 through B-106 |
 | Android backend and release | B-107 through B-111 |
 | iOS backend and release | B-112 through B-116 |
 | Cross-program adoption and release governance | B-117 |
+
+**What's next:** Decide B-102 capacity, draft B-103 and B-104 in parallel, run the B-105 dual-host disconfirming spike, then build B-106 conformance infrastructure before either production backend epic starts.
 
 ---
 

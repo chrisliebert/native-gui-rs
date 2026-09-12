@@ -45,9 +45,12 @@ fn main() {
         .create(WidgetKind::ProgressBar, None)
         .expect("progress bar should be created");
 
-    ui.attach(window, container).expect("attach window->container");
-    ui.attach(container, label).expect("attach container->label");
-    ui.attach(container, button).expect("attach container->button");
+    ui.attach(window, container)
+        .expect("attach window->container");
+    ui.attach(container, label)
+        .expect("attach container->label");
+    ui.attach(container, button)
+        .expect("attach container->button");
     ui.attach(container, text_area)
         .expect("attach container->text area");
     ui.attach(container, checkbox)
@@ -61,8 +64,7 @@ fn main() {
         .expect("checkbox should be checkable");
     ui.show(window).expect("show window");
 
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

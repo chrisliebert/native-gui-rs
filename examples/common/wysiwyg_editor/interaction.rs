@@ -162,7 +162,9 @@ impl Interaction {
         }
 
         match self.state {
-            InteractionState::Moving { id, start: anchor, .. } => {
+            InteractionState::Moving {
+                id, start: anchor, ..
+            } => {
                 let delta = (pos.0 - start.0, pos.1 - start.1);
                 Some(EditorCommand::MoveNode {
                     id,
@@ -394,8 +396,13 @@ mod tests {
             .unwrap()
             .id;
 
-        assert!(interaction.pointer_down(&doc, (10, 10), None, Some((id, None))).is_none());
-        assert!(interaction.pointer_move((12, 11)).is_none(), "2 px stays a click");
+        assert!(interaction
+            .pointer_down(&doc, (10, 10), None, Some((id, None)))
+            .is_none());
+        assert!(
+            interaction.pointer_move((12, 11)).is_none(),
+            "2 px stays a click"
+        );
         interaction.pointer_up((12, 11));
         assert_eq!(interaction.state, InteractionState::Idle);
     }
@@ -412,7 +419,9 @@ mod tests {
             .id;
 
         interaction.pointer_down(&doc, (10, 10), None, Some((id, None)));
-        let command = interaction.pointer_move((21, 16)).expect("drag emits a move");
+        let command = interaction
+            .pointer_move((21, 16))
+            .expect("drag emits a move");
         match command {
             EditorCommand::MoveNode { id: moved, to, .. } => {
                 assert_eq!(moved, id);

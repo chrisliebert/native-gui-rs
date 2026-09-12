@@ -16,8 +16,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsDataListWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsDataListWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -30,10 +30,8 @@ fn main() {
         .create(WidgetKind::DataList, None)
         .expect("data list should be created");
 
-    ui.attach(window, container)
-        .expect("attach container");
-    ui.attach(container, data_list)
-        .expect("attach data list");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, data_list).expect("attach data list");
 
     ui.set_data_list_items(
         data_list,
@@ -52,8 +50,7 @@ fn main() {
         .expect("paste list data from clipboard");
 
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

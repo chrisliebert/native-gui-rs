@@ -5,7 +5,9 @@ fn main() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("LinkLabel widget example")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("LinkLabel widget example"))
+        .unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
     let link = ui.create(WidgetKind::LinkLabel, Some("Open docs")).unwrap();
 

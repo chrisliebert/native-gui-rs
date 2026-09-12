@@ -46,15 +46,6 @@ pub use events::UiEvent;
 pub use menus::{MenuId, MenuItemId};
 pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
-    abstractable_widget_types,
-    AlertLevel,
-    CanvasPrimitive,
-    CanvasRect,
-    CanvasScene,
-    Color,
-    ContainerDirection,
-    TreeItem,
-    WidgetId,
-    WidgetKind,
-    WidgetSpec,
+    abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, Color,
+    ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };

@@ -16,8 +16,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsProgressBarWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsProgressBarWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -30,13 +30,11 @@ fn main() {
         .create(WidgetKind::ProgressBar, Some("80%"))
         .expect("progress bar should be created");
 
-    ui.attach(window, container)
-        .expect("attach container");
+    ui.attach(window, container).expect("attach container");
     ui.attach(container, progress_bar)
         .expect("attach progress bar");
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

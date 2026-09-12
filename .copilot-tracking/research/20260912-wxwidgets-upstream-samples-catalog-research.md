@@ -12,6 +12,13 @@
   - Upstream aggregate build manifest enumerates the normal sample subprojects and their feature conditions. It treats `mfc` as an optional MSVC-only subproject because MFC may not be installed.
 - `samples/Makefile.in` at `wxWidgets/wxWidgets@master`
   - Unix aggregate makefile delegates build targets to configured `SAMPLES_SUBDIRS`; it is not itself a complete catalog.
+- Temporary sparse checkout of `wxWidgets/wxWidgets@f854225f8c6709669b9a26f1d169fea76861fe67`
+  - Pinned `master` snapshot committed 2026-09-11T16:55:12+02:00. It contains 89 top-level sample directories, 107 executable targets declared by per-sample Bakefiles, and one sample DLL target.
+  - Multi-program areas are `html` (8 executables), `opengl` (4), `ipc` (4), `sockets` (4), `dll` (2 executables plus 1 DLL), and `webview` (main executable plus a conditional CEF helper process).
+- `docs/example-gallery.md`
+  - Local examples already cover five complete app workflows (TODO board, file manager, notepad, calculator, WYSIWYG designer), baseline/event/menu demonstrations, and focused examples for the implemented widget set.
+- `docs/widget-expansion-roadmap.md`
+  - Local portability policy prioritizes behavior mapping cleanly to GTK4 and Win32, a small shared API, Mock coverage, and backend parity. Current examples already cover common controls, data views, trees, split panes, dialogs, menus, retained canvas, and Vulkan hosting.
 
 ### Code Search Results
 
@@ -19,6 +26,12 @@
   - Local references establish outcome parity rather than API/ABI cloning and require examples to exercise shared portable behavior. No pre-existing upstream wxWidgets sample catalog was found.
 - `samples/*` directory inventory versus `samples/samples.bkl`
   - The upstream tree contains sample directories not included in the aggregate Bakefile enumeration, including `debugrpt`, `fswatcher`, `taskbarbutton`, and `xti`; these must still be cataloged as current source-tree samples.
+- `wxIMPLEMENT_APP|IMPLEMENT_APP|IMPLEMENT_WXWIN_MAIN|wxEntry(` plus per-directory `*.bkl`
+  - Source entry points and XML target declarations cross-check the program inventory. Build metadata additionally reveals `sdk_exe`, `webview_helper`, and the sample DLL, which application-macro search alone misses.
+- `Purpose:` source headers
+  - Every top-level area has source-authored purpose evidence; nested programs have distinct purpose headers for HTML, OpenGL, IPC, sockets, DLL consumers, and the WebView helper.
+- `__WXMSW__|__WXGTK__|__WXOSX__|PLATFORM_*|#error`
+  - Verified truly platform-bound samples separately from cross-platform samples containing optional port-specific branches.
 
 ### External Research
 
@@ -30,6 +43,13 @@
   - Verified the canonical top-level samples tree and every visible sample directory.
 - #fetch:https://raw.githubusercontent.com/wxWidgets/wxWidgets/master/samples/samples.bkl
   - Verified aggregate subprojects and build conditions: HTML, exceptions, media, property-grid, ribbon, rich-text, STC, XRC, and MSVC/MFC gates.
+- #fetch:https://github.com/wxWidgets/wxWidgets/commit/f854225f8c6709669b9a26f1d169fea76861fe67
+  - Catalog snapshot identifier used for stable source links and reproducible comparison.
+- #fetch:https://docs.wxwidgets.org/latest/page_samples.html
+  - Official wxWidgets 3.3.4 Samples Overview generated 2026-09-11. It gives behavioral descriptions, feature notes, locations, and explicit wxMSW-only availability for MFC, native dialogs, OLE Automation, and registry samples.
+  - The page itself states that its list of “almost 100” samples is incomplete. Current source areas omitted from its table of contents include `fswatcher`, `preferences`, `ribbon`, `stylus`, `taskbarbutton`, `touchtest`, `treelist`, and `xti`, confirming that repository source/build metadata must remain the inventory authority.
+- #fetch:https://docs.wxwidgets.org/latest/overview_helloworld.html
+  - Official Hello World guide corroborates the minimal sample’s role as an application skeleton and distinguishes simple code-built examples from more realistic XRC-defined interfaces.
 
 ### Project Conventions
 
@@ -40,11 +60,19 @@
 
 ### Project Structure
 
-The authoritative scope is the complete `samples/` source tree on the current `master` branch, not only the aggregate default-build list. Top-level directories can contain one executable, multiple cooperating executables, or nested variants, so program-level enumeration must be derived from per-directory build manifests and source entry points.
+The authoritative scope is the complete `samples/` source tree on pinned commit `f854225`, not only the aggregate default-build list. Top-level directories can contain one executable, multiple cooperating executables, infrastructure helpers, or nested variants, so program-level enumeration comes from per-directory Bakefiles cross-checked against source entry points. The adjacent upstream `demos/`, `tests/`, and `utils/` trees are outside this catalog.
 
 ### Implementation Patterns
 
-Pending complete source and build-manifest analysis.
+Classification uses three evidence-based labels:
+
+- **APP**: a coherent end-user workflow or usable utility (for example archive manipulation, media playback, rich-text editing, or web browsing).
+- **LAB**: a broad interactive showcase/workbench combining many facets of one subsystem; useful as a reference but primarily diagnostic.
+- **PROBE**: a focused control, API, integration, or platform diagnostic. Helper processes are marked **INFRA** rather than counted as user-facing examples.
+
+Feature gates are distinct from platform restrictions. For example OpenGL, HTML, media, rich-text, ribbon, property-grid, exceptions, and STC samples require optional wxWidgets build features but are not inherently single-platform.
+
+The official manual explicitly characterizes `typetest` as more a set of tests than a didactic sample and recommends moving it under tests. This supports classifying it as a diagnostic **PROBE**, not an application example.
 
 ### Complete Examples
 
@@ -54,7 +82,10 @@ Pending verified representative examples.
 
 ### API and Schema Documentation
 
-Pending complete catalog and classification schema.
+- Snapshot: `wxWidgets/wxWidgets@f854225f8c6709669b9a26f1d169fea76861fe67` (`master`, observed 2026-09-12).
+- Scope: 89 sample directories; 107 declared executable targets; one declared DLL target.
+- Unit of catalog: one row per top-level directory, with every nested or cooperating program named in that row.
+- Port notation: `All` means conceptually cross-platform across primary wxWidgets desktop ports, subject to feature availability; explicit `Win`, `macOS`, or backend notes identify source/build restrictions.
 
 ### Configuration Examples
 
@@ -71,6 +102,7 @@ Pending complete catalog and classification schema.
 - Enumerate every top-level sample directory and every distinct executable/program within nested sample suites.
 - Summarize demonstrated APIs/workflows, classify application-level versus focused framework/API diagnostic, and identify platform/feature constraints.
 - Rank concepts for a small cross-platform Rust native GUI library using portability, user value, backend-neutrality, implementation cost, and overlap with the local repository.
+- Treat the conditional macOS Chromium `webview_helper` as infrastructure and `my_dll` as a library target, while still reporting both so target counts reconcile.
 
 ## Recommended Approach
 

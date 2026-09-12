@@ -41,17 +41,19 @@ fn functional_all_tier_widgets_create_and_update() {
     let root = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(window, root).unwrap();
 
-    let radio = ui.create(WidgetKind::RadioButton, Some("Option A")).unwrap();
+    let radio = ui
+        .create(WidgetKind::RadioButton, Some("Option A"))
+        .unwrap();
     let slider = ui.create(WidgetKind::Slider, None).unwrap();
     let spin = ui.create(WidgetKind::SpinBox, None).unwrap();
     let separator = ui.create(WidgetKind::Separator, None).unwrap();
-    let group_box = ui.create(WidgetKind::GroupBox, Some("Group" )).unwrap();
+    let group_box = ui.create(WidgetKind::GroupBox, Some("Group")).unwrap();
     let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
     let image = ui.create(WidgetKind::Image, None).unwrap();
     let date_picker = ui.create(WidgetKind::DatePicker, None).unwrap();
-    let link = ui.create(WidgetKind::LinkLabel, Some("Docs" )).unwrap();
+    let link = ui.create(WidgetKind::LinkLabel, Some("Docs")).unwrap();
     let list_view = ui.create(WidgetKind::ListView, None).unwrap();
-    let tree_view = ui.create(WidgetKind::TreeView, Some("Root" )).unwrap();
+    let tree_view = ui.create(WidgetKind::TreeView, Some("Root")).unwrap();
     let split_pane = ui.create(WidgetKind::SplitPane, None).unwrap();
 
     for widget in [
@@ -82,7 +84,8 @@ fn functional_all_tier_widgets_create_and_update() {
     ui.set_image_source(image, "./assets/icon.png").unwrap();
     ui.set_date_value(date_picker, "2026-03-06").unwrap();
     ui.set_link_url(link, "https://example.com").unwrap();
-    ui.set_data_list_items(list_view, &["One".to_owned(), "Two".to_owned()]).unwrap();
+    ui.set_data_list_items(list_view, &["One".to_owned(), "Two".to_owned()])
+        .unwrap();
 
     ui.show(window).unwrap();
     assert_eq!(ui.widget_count(), 14);
@@ -156,7 +159,10 @@ fn functional_widget_lifecycle_remove_hide_enable() {
     // Hiding removes the widget from the shown set without deleting it.
     ui.hide(window).unwrap();
     assert!(ui.backend().shown.is_empty());
-    assert_eq!(ui.widget(window).map(|spec| spec.kind), Some(WidgetKind::Window));
+    assert_eq!(
+        ui.widget(window).map(|spec| spec.kind),
+        Some(WidgetKind::Window)
+    );
 
     ui.show(window).unwrap();
     assert_eq!(ui.backend().shown, vec![window]);
@@ -230,10 +236,22 @@ fn functional_canvas_input_events_preserve_order() {
         button: 1,
     });
 
-    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerDown { .. })));
-    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerMove { .. })));
-    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::KeyDown { .. })));
-    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerUp { .. })));
+    assert!(matches!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::PointerDown { .. })
+    ));
+    assert!(matches!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::PointerMove { .. })
+    ));
+    assert!(matches!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::KeyDown { .. })
+    ));
+    assert!(matches!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::PointerUp { .. })
+    ));
 }
 
 #[test]
@@ -255,9 +273,7 @@ fn functional_activate_emits_click_and_text_clipboard() {
     assert_eq!(ui.poll_event().unwrap(), None);
 
     // Text widgets participate in the shared clipboard.
-    let text_area = ui
-        .create(WidgetKind::TextArea, Some("hello"))
-        .unwrap();
+    let text_area = ui.create(WidgetKind::TextArea, Some("hello")).unwrap();
     ui.copy_to_clipboard(text_area).unwrap();
     ui.set_text(text_area, "changed").unwrap();
     ui.paste_from_clipboard(text_area).unwrap();
@@ -286,7 +302,8 @@ fn functional_reparent_moves_child_between_parents() {
     ui.attach(window, right).unwrap();
     ui.attach(left, button).unwrap();
 
-    ui.reparent(button, right).expect("reparent across containers");
+    ui.reparent(button, right)
+        .expect("reparent across containers");
     let spec = ui.widget(button).unwrap();
     assert_eq!(spec.parent, Some(right));
     assert_ne!(spec.parent, Some(left), "old parent released the child");
@@ -352,6 +369,8 @@ fn functional_tree_items_populate_on_mock() {
     );
 
     let button = ui.create(WidgetKind::Button, Some("b")).unwrap();
-    let err = ui.set_tree_items(button, &items).expect_err("button should be rejected");
+    let err = ui
+        .set_tree_items(button, &items)
+        .expect_err("button should be rejected");
     assert_eq!(err, GuiError::UnsupportedWidget("set_tree_items"));
 }

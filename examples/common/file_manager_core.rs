@@ -279,10 +279,9 @@ impl MockFs {
     /// Adds a file node. The parent directory must already exist.
     pub fn add_file(&self, path: &Path, size: u64) -> Result<(), FsError> {
         self.check_available(path)?;
-        self.nodes.borrow_mut().insert(
-            path.to_path_buf(),
-            MockNode::File { size, modified: 1 },
-        );
+        self.nodes
+            .borrow_mut()
+            .insert(path.to_path_buf(), MockNode::File { size, modified: 1 });
         Ok(())
     }
 
@@ -666,10 +665,7 @@ impl FileManagerModel {
     }
 
     pub fn selection_size(&self) -> u64 {
-        self.selected_entries()
-            .iter()
-            .map(|entry| entry.size)
-            .sum()
+        self.selected_entries().iter().map(|entry| entry.size).sum()
     }
 
     pub fn status_text(&self) -> String {
@@ -751,10 +747,7 @@ impl FileManagerModel {
     /// Renames a specific path (used by the confirm prompt flow).
     pub fn rename_path(&mut self, from: &Path, new_name: &str) -> Result<(), FsError> {
         validate_name(new_name)?;
-        let target = from
-            .parent()
-            .ok_or(FsError::InvalidName)?
-            .join(new_name);
+        let target = from.parent().ok_or(FsError::InvalidName)?.join(new_name);
         self.fs.rename(from, &target)?;
         self.last_action = format!("Renamed to {new_name}");
         self.refresh()
@@ -788,7 +781,10 @@ impl FileManagerModel {
     }
 
     /// Permanently removes the given paths (confirmed fallback flow).
-    pub fn delete_paths_permanently(&mut self, paths: &[PathBuf]) -> Result<DeleteOutcome, FsError> {
+    pub fn delete_paths_permanently(
+        &mut self,
+        paths: &[PathBuf],
+    ) -> Result<DeleteOutcome, FsError> {
         if paths.is_empty() {
             return Err(FsError::NothingSelected);
         }
@@ -919,7 +915,13 @@ impl FileManagerModel {
         }
         let mut results = Vec::new();
         let mut visited = 0u64;
-        search_dir(self.fs.as_ref(), &self.current_dir, &needle, &mut visited, &mut results)?;
+        search_dir(
+            self.fs.as_ref(),
+            &self.current_dir,
+            &needle,
+            &mut visited,
+            &mut results,
+        )?;
         on_progress(visited, results.len() as u64);
         Ok(results)
     }
@@ -1034,8 +1036,11 @@ mod tests {
         fs.add_file(&home.join("Documents").join("budget.csv"), 4096)
             .unwrap();
         fs.add_dir(&home.join("Documents").join("Archive")).unwrap();
-        fs.add_file(&home.join("Documents").join("Archive").join("old.pdf"), 1024)
-            .unwrap();
+        fs.add_file(
+            &home.join("Documents").join("Archive").join("old.pdf"),
+            1024,
+        )
+        .unwrap();
         fs.add_file(&home.join("alpha.txt"), 30).unwrap();
         fs.add_file(&home.join(".hidden"), 10).unwrap();
         fs
@@ -1067,20 +1072,16 @@ mod tests {
     #[test]
     fn hidden_files_are_hidden_by_default() {
         let model = test_model();
-        assert!(
-            !model
-                .visible_entries()
-                .iter()
-                .any(|(_, entry)| entry.name == ".hidden")
-        );
+        assert!(!model
+            .visible_entries()
+            .iter()
+            .any(|(_, entry)| entry.name == ".hidden"));
         let mut model = model;
         model.set_show_hidden(true);
-        assert!(
-            model
-                .visible_entries()
-                .iter()
-                .any(|(_, entry)| entry.name == ".hidden")
-        );
+        assert!(model
+            .visible_entries()
+            .iter()
+            .any(|(_, entry)| entry.name == ".hidden"));
     }
 
     #[test]
@@ -1172,7 +1173,10 @@ mod tests {
         model.select(vec![index_of(&model, "alpha.txt")]);
         model.rename_selected("beta.txt").unwrap();
         assert!(model.entries().iter().any(|entry| entry.name == "beta.txt"));
-        assert!(!model.entries().iter().any(|entry| entry.name == "alpha.txt"));
+        assert!(!model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "alpha.txt"));
     }
 
     #[test]
@@ -1196,7 +1200,10 @@ mod tests {
             .navigate_to(PathBuf::from("/home/test/Documents"))
             .unwrap();
         model.select(vec![index_of(&model, "Archive")]);
-        assert!(matches!(model.delete_selected(), Err(FsError::TrashFailed(_))));
+        assert!(matches!(
+            model.delete_selected(),
+            Err(FsError::TrashFailed(_))
+        ));
         assert!(model.entries().iter().any(|entry| entry.name == "Archive"));
         assert_eq!(
             model.delete_selected_permanently().unwrap(),
@@ -1213,7 +1220,10 @@ mod tests {
             model.delete_selected_permanently().unwrap(),
             DeleteOutcome::PermanentlyDeleted
         );
-        assert!(!model.entries().iter().any(|entry| entry.name == "alpha.txt"));
+        assert!(!model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "alpha.txt"));
     }
 
     #[test]
@@ -1252,11 +1262,17 @@ mod tests {
         model.cut_selected().unwrap();
         model.up().unwrap();
         model.paste(false, &mut |_, _| {}).unwrap();
-        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+        assert!(model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "budget.csv"));
         model
             .navigate_to(PathBuf::from("/home/test/Documents"))
             .unwrap();
-        assert!(!model.entries().iter().any(|entry| entry.name == "budget.csv"));
+        assert!(!model
+            .entries()
+            .iter()
+            .any(|entry| entry.name == "budget.csv"));
     }
 
     #[test]

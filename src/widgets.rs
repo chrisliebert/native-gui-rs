@@ -206,19 +206,27 @@ pub trait DataGridModel {
     fn col_count(&self) -> usize;
     /// Returns the string value for a given cell.
     fn value_at(&self, row: usize, col: usize) -> String;
-    
+
     // Phase 2: Formatting
-    fn get_attr(&self, _row: usize, _col: usize) -> Option<GridCellAttr> { None }
-    
+    fn get_attr(&self, _row: usize, _col: usize) -> Option<GridCellAttr> {
+        None
+    }
+
     // Phase 3: Editing
     fn set_value_at(&mut self, _row: usize, _col: usize, _value: String) {}
-    fn get_editor(&self, _row: usize, _col: usize) -> Option<GridCellEditor> { None }
-    
+    fn get_editor(&self, _row: usize, _col: usize) -> Option<GridCellEditor> {
+        None
+    }
+
     // Phase 4: Custom Renderers
-    fn get_renderer(&self, _row: usize, _col: usize) -> Option<GridCellRenderer> { None }
-    
+    fn get_renderer(&self, _row: usize, _col: usize) -> Option<GridCellRenderer> {
+        None
+    }
+
     // Phase 5: Cell Merging
-    fn cell_span(&self, _row: usize, _col: usize) -> (usize, usize) { (1, 1) }
+    fn cell_span(&self, _row: usize, _col: usize) -> (usize, usize) {
+        (1, 1)
+    }
 }
 
 /// A simple in-memory data grid model used for compatibility with `WidgetSpec::data_grid_rows`.
@@ -230,13 +238,17 @@ impl DataGridModel for SimpleDataGridModel {
     fn row_count(&self) -> usize {
         self.rows.len()
     }
-    
+
     fn col_count(&self) -> usize {
         self.rows.first().map(|r| r.len()).unwrap_or(0)
     }
-    
+
     fn value_at(&self, row: usize, col: usize) -> String {
-        self.rows.get(row).and_then(|r| r.get(col)).cloned().unwrap_or_default()
+        self.rows
+            .get(row)
+            .and_then(|r| r.get(col))
+            .cloned()
+            .unwrap_or_default()
     }
 }
 
@@ -399,10 +411,7 @@ impl WidgetSpec {
     }
 
     /// Sets row-major data for `WidgetKind::DataGrid`.
-    pub fn with_data_grid_rows(
-        mut self,
-        rows: impl IntoIterator<Item = Vec<String>>,
-    ) -> Self {
+    pub fn with_data_grid_rows(mut self, rows: impl IntoIterator<Item = Vec<String>>) -> Self {
         self.data_grid_rows = rows.into_iter().collect();
         self
     }
@@ -607,16 +616,14 @@ mod tests {
 
     #[test]
     fn widget_spec_builder_sets_size() {
-        let spec = WidgetSpec::new(WidgetId(5), WidgetKind::Button)
-            .with_size(120, 44);
+        let spec = WidgetSpec::new(WidgetId(5), WidgetKind::Button).with_size(120, 44);
 
         assert_eq!(spec.size, Some((120, 44)));
     }
 
     #[test]
     fn widget_spec_builder_sets_position() {
-        let spec = WidgetSpec::new(WidgetId(7), WidgetKind::Button)
-            .with_position(32, 48);
+        let spec = WidgetSpec::new(WidgetId(7), WidgetKind::Button).with_position(32, 48);
 
         assert_eq!(spec.position, Some((32, 48)));
     }
@@ -624,8 +631,7 @@ mod tests {
     #[test]
     fn widget_spec_builder_sets_background_color() {
         let color = Color::rgb(24, 42, 64);
-        let spec = WidgetSpec::new(WidgetId(6), WidgetKind::Label)
-            .with_background_color(color);
+        let spec = WidgetSpec::new(WidgetId(6), WidgetKind::Label).with_background_color(color);
 
         assert_eq!(spec.background_color, Some(color));
     }
@@ -634,10 +640,13 @@ mod tests {
     fn widget_spec_builder_sets_data_items() {
         let list_spec = WidgetSpec::new(WidgetId(10), WidgetKind::DataList)
             .with_data_list_items(vec!["A".to_owned(), "B".to_owned()]);
-        assert_eq!(list_spec.data_list_items, vec!["A".to_owned(), "B".to_owned()]);
+        assert_eq!(
+            list_spec.data_list_items,
+            vec!["A".to_owned(), "B".to_owned()]
+        );
 
-        let grid_spec = WidgetSpec::new(WidgetId(11), WidgetKind::DataGrid)
-            .with_data_grid_rows(vec![
+        let grid_spec =
+            WidgetSpec::new(WidgetId(11), WidgetKind::DataGrid).with_data_grid_rows(vec![
                 vec!["r1c1".to_owned(), "r1c2".to_owned()],
                 vec!["r2c1".to_owned(), "r2c2".to_owned()],
             ]);
@@ -660,8 +669,8 @@ mod tests {
 
     #[test]
     fn container_builder_sets_scroll_flags() {
-        let spec = WidgetSpec::new(WidgetId(3), WidgetKind::Container)
-            .with_container_scroll(true, false);
+        let spec =
+            WidgetSpec::new(WidgetId(3), WidgetKind::Container).with_container_scroll(true, false);
         assert!(spec.container_scroll_vertical);
         assert!(!spec.container_scroll_horizontal);
     }

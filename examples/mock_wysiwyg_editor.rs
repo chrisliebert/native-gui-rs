@@ -8,9 +8,11 @@
 #[path = "common/wysiwyg_editor/mod.rs"]
 mod wysiwyg_editor;
 
-use wysiwyg_editor::document::{validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId};
-use wysiwyg_editor::json;
 use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color, UiEvent, WidgetKind};
+use wysiwyg_editor::document::{
+    validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId,
+};
+use wysiwyg_editor::json;
 
 fn main() {
     // 1. A fresh document has exactly one Window root and passes invariants.
@@ -19,16 +21,28 @@ fn main() {
 
     // 2. Compose: a full-size container with a label and a text input.
     let root = doc.window_node().map(|window| window.id).unwrap();
-    let container = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, Some(root)));
+    let container = doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Container,
+        Some(root),
+    ));
     doc.find_node_mut(container).unwrap().layout = LayoutProps::Absolute {
         x: 0,
         y: 0,
         width: 480,
         height: 360,
     };
-    let label = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(container)));
+    let label = doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Label,
+        Some(container),
+    ));
     doc.find_node_mut(label).unwrap().props.text = Some("Username".to_owned());
-    let input = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::TextInput, Some(container)));
+    let input = doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::TextInput,
+        Some(container),
+    ));
     doc.find_node_mut(input).unwrap().layout = LayoutProps::Absolute {
         x: 16,
         y: 40,
@@ -104,18 +118,14 @@ fn main() {
 
     // 8. Preview pipeline: the document lowers to an ordered operation list
     // and builds the same widget graph on the Mock backend.
-    let mut ui = native_gui_rs::Ui::new(
-        native_gui_rs::backend::mock::MockBackend::default(),
-    );
-    let ids = wysiwyg_editor::preview::apply_preview(&mut ui, &doc)
-        .expect("preview applies");
+    let mut ui = native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let ids = wysiwyg_editor::preview::apply_preview(&mut ui, &doc).expect("preview applies");
     assert_eq!(ids.len(), doc.nodes.len());
     assert_eq!(ui.widget_count(), doc.nodes.len());
     let ops = wysiwyg_editor::preview::preview_ops(&doc);
-    assert!(
-        ops.iter()
-            .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. }))
-    );
+    assert!(ops
+        .iter()
+        .any(|op| matches!(op, wysiwyg_editor::preview::PreviewOp::Show { .. })));
 
     // 9. The editor surface is a real shared Canvas on Mock: scenes and
     // pointer events use the same public API as the native shell.
@@ -136,14 +146,17 @@ fn main() {
         stroke: Some(Color::rgb(28, 105, 190)),
         stroke_width: 2,
     });
-    ui.set_canvas_scene(canvas, &scene).expect("canvas scene sets");
+    ui.set_canvas_scene(canvas, &scene)
+        .expect("canvas scene sets");
     ui.backend_mut().push_event(UiEvent::PointerDown {
         widget_id: canvas,
         x: 16.0,
         y: 16.0,
         button: 1,
     });
-    assert!(matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerDown { widget_id, .. }) if widget_id == canvas));
+    assert!(
+        matches!(ui.poll_event().unwrap(), Some(UiEvent::PointerDown { widget_id, .. }) if widget_id == canvas)
+    );
     assert_eq!(ui.backend().last_canvas_scene(), Some(&scene));
 
     // 10. Shell-level placement: the palette arms a kind, the shell pushes an
@@ -151,10 +164,7 @@ fn main() {
     // `gui_wysiwyg_editor` does.
     let mut shell_doc = doc.clone();
     let mut shell_history = wysiwyg_editor::commands::History::new(200);
-    let shell_root = shell_doc
-        .window_node()
-        .map(|window| window.id)
-        .unwrap();
+    let shell_root = shell_doc.window_node().map(|window| window.id).unwrap();
     let mut placed = DesignNode::new(NodeId(0), WidgetKind::Button, Some(shell_root));
     placed.layout = LayoutProps::Absolute {
         x: 16,

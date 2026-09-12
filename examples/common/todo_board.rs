@@ -50,9 +50,9 @@ impl Column {
     /// Soft accent tint for the column background.
     pub fn accent(self) -> Color {
         match self {
-            Column::ToDo => Color::rgb(232, 240, 252),     // soft blue
+            Column::ToDo => Color::rgb(232, 240, 252), // soft blue
             Column::InProgress => Color::rgb(252, 243, 224), // soft amber
-            Column::Done => Color::rgb(230, 245, 233),     // soft green
+            Column::Done => Color::rgb(230, 245, 233), // soft green
         }
     }
 
@@ -470,17 +470,19 @@ impl TodoBoard {
                         };
                         if widget_id == move_left {
                             match (self.take_selected_id(col), col.prev()) {
-                                (Some(task_id), Some(target)) => {
-                                    actions.push(Action::MoveTask { task_id, to: target })
-                                }
+                                (Some(task_id), Some(target)) => actions.push(Action::MoveTask {
+                                    task_id,
+                                    to: target,
+                                }),
                                 (None, _) => self.set_note("Select a task first"),
                                 _ => self.set_note("Already at the leftmost column"),
                             }
                         } else if widget_id == move_right {
                             match (self.take_selected_id(col), col.next()) {
-                                (Some(task_id), Some(target)) => {
-                                    actions.push(Action::MoveTask { task_id, to: target })
-                                }
+                                (Some(task_id), Some(target)) => actions.push(Action::MoveTask {
+                                    task_id,
+                                    to: target,
+                                }),
                                 (None, _) => self.set_note("Select a task first"),
                                 _ => self.set_note("Already at the rightmost column"),
                             }

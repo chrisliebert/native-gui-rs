@@ -15,12 +15,12 @@ use std::cell::{Cell, RefCell};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use std::path::{Component, Path, PathBuf};
+use std::collections::HashSet;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -36,7 +36,7 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, TreeItem, Ui, UiEvent, WidgetKind, WidgetId};
+use native_gui_rs::{ContainerDirection, TreeItem, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -293,8 +293,7 @@ fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
 fn main() {
     use file_manager_core::{FileManagerModel, OpenOutcome, RealFs};
 
-    let backend =
-        platform_backend::make_backend("NativeGuiRsFileManager").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsFileManager").expect("create backend");
     let mut ui = Ui::new(backend);
 
     // --- Shell widgets -------------------------------------------------
@@ -325,15 +324,9 @@ fn main() {
     let left_col = ui
         .create(WidgetKind::Container, None)
         .expect("create left column");
-    let tree = ui
-        .create(WidgetKind::TreeView, None)
-        .expect("create tree");
-    let grid = ui
-        .create(WidgetKind::ListView, None)
-        .expect("create grid");
-    let grid2 = ui
-        .create(WidgetKind::ListView, None)
-        .expect("create grid2");
+    let tree = ui.create(WidgetKind::TreeView, None).expect("create tree");
+    let grid = ui.create(WidgetKind::ListView, None).expect("create grid");
+    let grid2 = ui.create(WidgetKind::ListView, None).expect("create grid2");
     let right_area = ui
         .create(WidgetKind::Container, None)
         .expect("create right area");
@@ -352,15 +345,11 @@ fn main() {
     let forward_btn = ui
         .create(WidgetKind::Button, Some("→"))
         .expect("forward button");
-    let up_btn = ui
-        .create(WidgetKind::Button, Some("↑"))
-        .expect("up button");
+    let up_btn = ui.create(WidgetKind::Button, Some("↑")).expect("up button");
     let home_btn = ui
         .create(WidgetKind::Button, Some("⌂"))
         .expect("home button");
-    let path_input = ui
-        .create(WidgetKind::TextInput, None)
-        .expect("path input");
+    let path_input = ui.create(WidgetKind::TextInput, None).expect("path input");
     let filter_input = ui
         .create(WidgetKind::TextInput, None)
         .expect("filter input");
@@ -419,9 +408,7 @@ fn main() {
         .add_menu_item(view, "Show Hidden")
         .expect("add Show Hidden");
     let mi_find = ui.add_menu_item(view, "Find...").expect("add Find");
-    let mi_dual_pane = ui
-        .add_menu_item(view, "Dual Pane")
-        .expect("add Dual Pane");
+    let mi_dual_pane = ui.add_menu_item(view, "Dual Pane").expect("add Dual Pane");
     let go = ui.add_submenu(menu, "Go").expect("add Go");
     let mi_up = ui.add_menu_item(go, "Up").expect("add Up");
     let mi_back = ui.add_menu_item(go, "Back").expect("add Back");
@@ -448,22 +435,32 @@ fn main() {
     let ctx_properties = ui
         .add_menu_item(ctx, "Properties")
         .expect("add ctx Properties");
-    ui.attach_context_menu(grid, ctx).expect("attach ctx to grid");
-    ui.attach_context_menu(grid2, ctx).expect("attach ctx to grid2");
-    ui.attach_context_menu(places, ctx).expect("attach ctx to places");
-    ui.attach_context_menu(tree, ctx).expect("attach ctx to tree");
+    ui.attach_context_menu(grid, ctx)
+        .expect("attach ctx to grid");
+    ui.attach_context_menu(grid2, ctx)
+        .expect("attach ctx to grid2");
+    ui.attach_context_menu(places, ctx)
+        .expect("attach ctx to places");
+    ui.attach_context_menu(tree, ctx)
+        .expect("attach ctx to tree");
 
     // --- Row drag-and-drop: drag grid rows onto folder rows to move -----
-    ui.set_row_drag(grid, true, false).expect("grid drag source");
-    ui.set_row_drag(grid2, true, false).expect("grid2 drag source");
-    ui.set_row_drag(tree, false, true).expect("tree drop target");
-    ui.set_row_drag(places, false, true).expect("places drop target");
+    ui.set_row_drag(grid, true, false)
+        .expect("grid drag source");
+    ui.set_row_drag(grid2, true, false)
+        .expect("grid2 drag source");
+    ui.set_row_drag(tree, false, true)
+        .expect("tree drop target");
+    ui.set_row_drag(places, false, true)
+        .expect("places drop target");
 
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
 
     // Shared prompt/confirm dialog (created once; shown on demand).
-    use file_manager_ops::{build_dialog, hide_dialog, progress_percent, show_dialog, DialogWidgets};
+    use file_manager_ops::{
+        build_dialog, hide_dialog, progress_percent, show_dialog, DialogWidgets,
+    };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
     ui.show(window).expect("show window");
@@ -502,7 +499,13 @@ fn main() {
     let _ = ui.set_tree_items(tree, &tree_items);
 
     let mut crumbs: Vec<(WidgetId, PathBuf)> = Vec::new();
-    rebuild_breadcrumbs(&mut ui, toolbar, &mut crumbs, tabs[0].current_dir(), &home_dir);
+    rebuild_breadcrumbs(
+        &mut ui,
+        toolbar,
+        &mut crumbs,
+        tabs[0].current_dir(),
+        &home_dir,
+    );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
     let _ = ui.set_data_list_items(grid, &grid_rows(&tabs[0]));
     let _ = ui.set_text(status, &tabs[0].status_text());
@@ -767,10 +770,8 @@ fn main() {
         for action in rest {
             match action {
                 // Tab actions are consumed by the first pass above.
-                Action::TabSelect(_)
-                | Action::NewTab
-                | Action::DuplicateTab
-                | Action::CloseTab => {}
+                Action::TabSelect(_) | Action::NewTab | Action::DuplicateTab | Action::CloseTab => {
+                }
                 Action::Navigate(path) => {
                     dir_dirty |= model.navigate_to(path).is_ok();
                 }
@@ -1043,10 +1044,8 @@ fn main() {
                             .collect();
                         let progress_widget = progress;
                         match model.move_paths_to(&target, &sources, &mut |done, total| {
-                            let _ = ui.set_value(
-                                progress_widget,
-                                progress_percent(done, total) as i32,
-                            );
+                            let _ =
+                                ui.set_value(progress_widget, progress_percent(done, total) as i32);
                         }) {
                             Ok(()) => {
                                 entries_dirty = true;
@@ -1068,10 +1067,7 @@ fn main() {
                     let target = home_dir.clone();
                     let progress_widget = progress;
                     match model.move_paths_to(&target, &sources, &mut |done, total| {
-                        let _ = ui.set_value(
-                            progress_widget,
-                            progress_percent(done, total) as i32,
-                        );
+                        let _ = ui.set_value(progress_widget, progress_percent(done, total) as i32);
                     }) {
                         Ok(()) => {
                             entries_dirty = true;
@@ -1192,4 +1188,3 @@ fn main() {
         "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
     );
 }
-

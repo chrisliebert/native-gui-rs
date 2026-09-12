@@ -16,8 +16,8 @@ use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsContainerDirections")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsContainerDirections").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -68,8 +68,7 @@ fn main() {
     ui.attach(root, horizontal)
         .expect("attach horizontal container");
 
-    ui.attach(vertical, v_title)
-        .expect("attach vertical title");
+    ui.attach(vertical, v_title).expect("attach vertical title");
     ui.attach(vertical, v_one)
         .expect("attach vertical button one");
     ui.attach(vertical, v_two)

@@ -17,7 +17,8 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let mut board = todo_board::TodoBoard::build(&mut ui).expect("build board");
-    ui.set_layout_root(board.widgets.window).expect("layout root");
+    ui.set_layout_root(board.widgets.window)
+        .expect("layout root");
     ui.show(board.widgets.window).expect("show");
 
     // Seed three tasks.
@@ -63,7 +64,10 @@ fn main() {
 
     assert_eq!(
         ui.widget(todo_list).unwrap().data_list_items,
-        vec!["Write the widget reference".to_owned(), "Ship 1.0".to_owned()]
+        vec![
+            "Write the widget reference".to_owned(),
+            "Ship 1.0".to_owned()
+        ]
     );
     assert_eq!(
         ui.widget(in_progress_list).unwrap().data_list_items,
@@ -163,7 +167,8 @@ fn main() {
     let (mutations, quit) = board.apply(&pending);
     assert_eq!((mutations, quit), (0, false));
     board.render(&mut ui).expect("render");
-    let status_text_shown = ui.widget(status)
+    let status_text_shown = ui
+        .widget(status)
         .unwrap()
         .text
         .as_deref()

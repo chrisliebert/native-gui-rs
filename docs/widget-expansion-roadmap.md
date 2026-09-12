@@ -1,6 +1,6 @@
 # Widget Expansion Roadmap (Doc-First)
 
-This document defines proposed shared widget abstractions that GTK4 and Win32 have in common, with implementation constraints, API/event expectations, and required example/test coverage.
+This document defines proposed shared widget abstractions for the current desktop intersection of GTK4 and Win32, with implementation constraints, API/event expectations, and required example/test coverage. It is not the mobile API source of truth; mobile semantics, lifecycle, resource handles, and capability profiles live in [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md).
 
 Use this as the source of truth before implementing each new widget.
 
@@ -9,6 +9,7 @@ Use this as the source of truth before implementing each new widget.
 - Keep the shared API small and portable.
 - Prefer widgets that map cleanly to both GTK4 and Win32 common controls.
 - Define behavior and test expectations before writing backend code.
+- Keep desktop widget additions independent from the future mobile host-driven lifecycle contract; do not add Android or iOS types to the shared prelude as part of a desktop widget change.
 
 ## Priority tiers
 
@@ -37,7 +38,7 @@ Use this as the source of truth before implementing each new widget.
 
 ## Proposed shared model additions
 
-### `WidgetKind` candidates
+### `WidgetKind` candidates for the desktop profile
 
 - `RadioButton`
 - `Slider`

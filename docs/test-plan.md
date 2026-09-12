@@ -1,6 +1,6 @@
 # Test Plan
 
-Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md) | [advanced controls](advanced-controls-test-plan.md)
+Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md) | [drawing API](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](mobile-platform-five-year-plan.md)
 
 ## Scope
 
@@ -13,12 +13,15 @@ Validate:
 - Native menu wiring and selection callback behavior
 - Container orientation behavior (vertical/horizontal)
 - Dialog behavior (`FileChooserDialog`, `AlertDialog`, alert severity)
+- Retained Canvas scene, input-coordinate, invalidation, viewport, DPI, and renderer lifecycle behavior
+- Deterministic Canvas command/reference-pixel behavior and native render evidence
 
-Out of scope for current phase:
+Out of scope for baseline widget checks, except where the dedicated Canvas
+conformance section below makes them release gates:
 
-- Pixel-perfect visual assertions
-- Accessibility audits
-- Performance benchmarking
+- Pixel-perfect assertions outside the bounded Canvas reference corpus
+- Accessibility audits outside advanced-control and Canvas semantic contracts
+- Performance benchmarking outside advanced-control and Canvas budgets
 
 ## Test levels
 
@@ -35,6 +38,10 @@ Per-widget headless coverage lives in L1–L2 tests. App-style examples addition
 Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
 The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
+
+The [drawing API migration spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
+
+The [mobile platform plan](mobile-platform-five-year-plan.md) defines a future mobile test profile. Mobile adds host lifecycle, graph restoration, density/safe-area/keyboard metrics, IME, document-resource handles, UI-thread dispatch, accessibility, emulator/simulator, and physical-device gates. These are planned Mock/Android/iOS cells, not current desktop L0-L4 coverage. The existing `run_until_closed` and blocking `wait_event` tests remain desktop-runner tests.
 
 ### 1) Unit tests (`src/**/*.rs`)
 
@@ -93,6 +100,7 @@ Command:
 cargo run --features windows-backend --example gui_widget_background_colors
 cargo run --features windows-backend --example gui_widget_data_list
 cargo run --features windows-backend --example gui_widget_data_grid
+cargo run --features windows-backend --example gui_wysiwyg_editor
 ```
 
 Checks:
@@ -121,6 +129,219 @@ cargo run --example mock_wysiwyg_editor
 These checks exercise state transitions and shared events; they complement, but
 do not replace, the native smoke checks above.
 
+## Canvas drawing conformance
+
+This section is the canonical test contract for backlog B-118 through B-131.
+Until the drawing API RFC lands, the architecture spike defines intended API
+semantics and this section defines the evidence needed to claim support.
+
+The governing rule is:
+
+> Retaining a `CanvasScene` in `WidgetSpec`, Mock state, or a native map is not
+> evidence that a backend paints it.
+
+A renderer matrix cell passes only when it observes commands at the appropriate
+boundary: structural commands in Mock, pixels from the reference renderer, and
+pixels or an equivalent native paint artifact from a native Canvas.
+
+### Portable Canvas contract under test
+
+- Drawing is supported on the dedicated `WidgetKind::Canvas`, not by
+  intercepting paint for arbitrary native controls.
+- Application code uses the immediate-style `CanvasRecorder` to build an
+  immutable scene outside the native paint callback. Backends retain and replay
+  the latest scene whenever the OS requests paint.
+- Scene replacement atomically updates retained state and schedules a redraw.
+- All geometry and pointer positions use a top-left origin and 96-DPI
+  device-independent pixels. The backend reports viewport size and scale factor.
+- The scene is clipped to the Canvas viewport; no implicit fit or stretch occurs.
+- Full invalidation is the baseline. Rectangular damage is an optimization whose
+  pixels must match the corresponding crop of a full render.
+- Buffering is backend-owned. There is no portable equivalent of constructing
+  `wxAutoBufferedPaintDC` or forcing synchronous pixels.
+- Portable commands cannot be silently skipped. Unsupported optional commands
+  return `GuiError::UnsupportedCapability`; renderer failures are observable and
+  never unwind through FFI.
+- WYSIWYG grid dots, selection handles, snap guides, and placeholder glyphs are
+  application scene content, not backend Canvas policy.
+
+### Canvas test levels
+
+| Level | Canvas evidence | Minimum gate |
+|---|---|---|
+| L0 | API and backend compile checks | Shared API leaks no Cairo, HDC, Direct2D, Core Graphics, or platform cfg types; default examples and each native feature compile |
+| L1 | Recorder/model unit, property, and fuzz tests | Canonical lowering, state balance, validation, deterministic snapshots, bounds, command order, and resource ownership pass |
+| L2 | Per-canvas Mock contract plus deterministic reference raster | Lifecycle state and invalidation pass headlessly; the required pixel corpus passes at 1x, 1.25x, and 2x |
+| L3 | Real native Canvas lifecycle and pixel probes | Initial paint, replacement, expose, resize, DPI, damage, multi-canvas, teardown, and error containment pass on the host backend |
+| L4 | Cross-platform screenshots, interaction, and accessibility | GTK, Win32, and Cocoa captures plus keyboard/focus/screen-reader checks satisfy the documented tolerances and semantics |
+
+### L0 API and compile checks
+
+Required checks:
+
+- Compile a recorder-based drawing function once against Mock and every native
+  backend without changing its signature.
+- Compile default-feature examples and platform-feature examples using the
+  canonical commands in `docs/testing-matrix.md`.
+- Reject a public API prototype that exposes a borrowed native context in the
+  portable tier or permits painting arbitrary standard controls.
+- Compile-test kind guards, capability-query examples, typed renderer errors,
+  and the compatibility/deprecation path for the legacy public scene fields.
+- Keep reference-rasterizer and optional GPU/native-extension dependencies out
+  of default builds unless the accepted RFC explicitly changes that policy.
+
+### L1 recorder and model tests
+
+The shared drawing module must cover:
+
+- Every convenience operation lowering to a deterministic canonical command
+  sequence. Lines, circles, rectangles, and polygons may lower to paths.
+- `with_save` restoring transform and clip after both success and error;
+  low-level unbalanced save/restore returning a typed error.
+- Non-zero and even-odd fill, affine composition order, intersecting clips,
+  stroke width/cap/join/miter/dash behavior, and insertion-order source-over
+  composition.
+- Rejection of NaN/infinite coordinates, invalid sizes, malformed paths,
+  invalid dash arrays, invalid gradient stops, excessive state/clip depth, and
+  configured command/path/text/image limits.
+- Path and transformed bounds property tests against sampled geometry.
+- Deterministic scene equality and snapshot formatting independent of pointer
+  addresses, hash iteration order, or native resource IDs.
+- Shared scene/resource lifetime: a retained scene keeps referenced images and
+  text layouts alive, and resources release after the final scene/handle drops.
+- Fuzz targets for command decoding/validation, paths, gradients, nested state,
+  image dimensions/stride, and text length. No generated input may panic.
+
+### L2 Mock and reference-renderer tests
+
+Mock must expose state per `WidgetId`, not only a global last-scene value:
+
+- Latest immutable scene and monotonically increasing scene revision.
+- Queued full/rectangular invalidations and documented coalescing behavior.
+- Configurable viewport and scale-factor fixtures.
+- Deterministic image/text resource fixtures and injected submission/replay
+  failures.
+- Two canvases retaining independent scenes; replacing one does not mutate the
+  other.
+- Scene replacement, replay-only invalidation, hide/show, remove/recreate,
+  queued-event teardown, and viewport/DPI event-order tests.
+
+The headless reference renderer must run a versioned scene corpus at scale
+factors `1.0`, `1.25`, and `2.0` covering:
+
+- Opaque and alpha clear/fill/stroke.
+- Integer-, half-, and subpixel-aligned geometry.
+- Stroke caps, joins, miters, and dash offset/patterns.
+- Non-zero versus even-odd self-intersecting paths.
+- Nested transforms and rectangular/path clips.
+- Linear/radial gradient interpolation and source-over ordering.
+- Image crop, scale, nearest/linear sampling, opacity, and repeated reuse.
+- Rectangular damage compared with the same crop from a full render.
+- Text measurement/drawing consistency, combining marks, bidirectional text,
+  and fallback once text layout lands, using a bundled test font.
+
+Use exact RGBA assertions for intentionally integer-aligned opaque fixtures.
+Antialiased fixtures must declare a per-channel tolerance and maximum changed-
+pixel budget. Fixture scenes, expected images, renderer/version metadata, and
+baseline-update instructions are reviewed together.
+
+### L3 native renderer lifecycle tests
+
+The same lifecycle suite runs against GTK, Win32, and Cocoa:
+
+1. The initial retained scene appears after `show`.
+2. Replacing the scene schedules repaint without requiring resize or expose.
+3. Forced native invalidation and cover/uncover or minimize/restore reproduce
+   the same content without calling application drawing code.
+4. Continuous resize leaves no stale, blank, or unpainted bands.
+5. Moving between available DPI scales emits updated metrics and preserves
+   logical geometry and input-coordinate mapping.
+6. Partial invalidation changes no pixel outside the damaged area.
+7. Multiple canvases retain and repaint independent scenes.
+8. Removing a Canvas releases native renderer resources and safely ignores
+   stale queued paint/input messages.
+9. Device loss, renderer errors, and panics are contained, diagnosed, and do
+   not cross native callback boundaries.
+
+Backend targets and required evidence:
+
+| Backend | Intended renderer | Required evidence |
+|---|---|---|
+| Mock/reference | Per-widget scene state plus selected software rasterizer | Structural revisions/invalidations and deterministic RGBA output |
+| GTK4 | Cairo geometry and Pango text | `queue_draw`/draw-callback observation plus captured Canvas pixels |
+| Win32 | Renderer selected by B-123; Direct2D/DirectWrite/WIC is evaluated and GDI is only a bounded bootstrap | Invalidated `WM_PAINT` replay, captured client pixels, DPI/device-loss coverage |
+| Cocoa | Core Graphics geometry and Core Text | Dirty-rect `NSView` replay, captured view pixels, flipped-coordinate/DPI coverage |
+
+Native comparisons use semantic tolerances for antialiasing and platform text.
+Every native fixture still checks invariant bounds, clipping, command visibility,
+and sampled colors. A scene-map assertion alone cannot satisfy L3.
+
+### L4 visual, interaction, and accessibility checks
+
+The base matrix currently automates L4 capture on GTK only. Until B-131 adds
+equivalent Win32 and Cocoa capture jobs, those platforms require documented
+manual or CI-hosted release evidence; they cannot be marked portable from GTK
+screenshots alone.
+
+- Capture the common corpus on GTK, Win32, and Cocoa at 100%, a fractional scale
+  where supported, and 200%.
+- Review text shaping/fallback, alpha and gradients, clipping, thin strokes,
+  image sampling, focus indication, and resize/DPI transitions.
+- Verify pointer hit tests before and after transforms, pan/zoom, capture, resize,
+  and DPI changes use the same logical coordinate space as drawing.
+- Verify Tab focus, arrow/shortcut behavior provided by the application, visible
+  focus, and keyboard alternatives for every interactive semantic child.
+- A decorative Canvas has an accessible name/description. An interactive Canvas
+  supplies an explicit `CanvasSemantics` tree with stable IDs, roles, labels,
+  bounds, focus, actions, hit-testing, updates, and removal; semantics are never
+  inferred from paint commands.
+- Run an animation smoke for flicker, tearing, input starvation, and repaint
+  after uncover. Buffering remains a backend implementation detail.
+
+### Performance and robustness gates
+
+Calibrate numeric budgets on named reference/CI machines before treating them as
+release thresholds. The harness must measure:
+
+- Submission and repaint of 10,000 simple primitives.
+- Replacement of a 1,000-command scene at 60 Hz for 10 seconds.
+- A 1% damage update of a 10,000-command scene.
+- One decoded image drawn 1,000 times without re-decoding.
+- Continuous resize for 10 seconds.
+- Scene clone/allocation count, peak resident memory, invalidation-queue depth,
+  event latency, and renderer-resource count before/after teardown.
+
+Architecture gates apply before calibrated timing thresholds: no per-repaint
+scene clone, no image re-decode during replay, bounded invalidation queues, no
+application callback during OS paint, and no leaked renderer resources.
+
+Robustness cases include oversized scenes/images/text, malformed encoded images,
+remove during queued paint/input, hidden/unrealized submission, renderer/device
+loss, callback panic containment, and repeat create/show/remove cycles. Failures
+must be typed and bounded rather than hangs, aborts, silent output loss, or
+unbounded allocation.
+
+### Portable Canvas release gate
+
+The expanded drawing API is portable only when:
+
+1. Its command, coordinate, background, clipping, error, and capability semantics
+   are documented without relying on one backend.
+2. The same recorder scene is inspectable in Mock and rasterizable headlessly.
+3. GTK, Win32, and Cocoa pass the common native lifecycle and scene corpus.
+4. Every portable command renders; optional commands fail explicitly when absent.
+5. Native captures prove initial paint, replacement, expose, resize, and DPI.
+6. Text measurement and drawing use the same layout engine per backend.
+7. Image/text/native resources and renderer errors pass lifecycle tests.
+8. The wxWidgets migration scenarios and WYSIWYG consumer use only shared APIs.
+9. `docs/testing-matrix.md`, screenshot manifests, examples, migration docs, and
+   the release checklist contain the resulting evidence.
+
+Current known gaps are expected failures, not waivers: GTK injects editor-specific
+background/grid policy and skips `Image`; Win32 scene storage has not established
+Canvas paint/invalidation evidence; Cocoa Canvas parity is absent; and current
+Mock tests prove scene retention but not pixels or native repaint lifecycle.
+
 ## Regression checklist
 
 When adding a new shared widget abstraction:
@@ -138,6 +359,17 @@ When adding new event or callback APIs:
 3. Add `Ui` tests for callback registration and dispatch behavior.
 4. Add/extend shared example(s) demonstrating runtime behavior.
 
+When adding a Canvas command, renderer, resource, or capability:
+
+1. Define its coordinate, compositing, validation, failure, and capability
+  semantics before backend implementation.
+2. Add recorder/model tests and a deterministic reference fixture.
+3. Add the same case to GTK, Win32, and Cocoa native conformance probes.
+4. Verify Mock per-canvas state, revision, invalidation, and resource lifetime.
+5. Add robustness limits and fuzz coverage for new untrusted dimensions/data.
+6. Update the migration guide, widget reference, testing matrix, screenshots,
+  and capability manifest; never document storage-only behavior as rendering.
+
 ## Risk areas and mitigations
 
 - **Risk:** Native APIs differ in parenting/layout semantics.
@@ -146,3 +378,7 @@ When adding new event or callback APIs:
   - **Mitigation:** Core automated tests use mock backend; native checks are documented smoke tests.
 - **Risk:** Backend feature-gating drift.
   - **Mitigation:** Keep examples behind matching cfg/feature gates and run platform-specific builds during release checks.
+- **Risk:** A backend accepts and stores Canvas commands without presenting them.
+  - **Mitigation:** Require native paint-lifecycle observation and captured pixels at L3; Mock/spec assertions alone cannot pass renderer parity.
+- **Risk:** Platform antialiasing and text shaping make exact native goldens unstable.
+  - **Mitigation:** Use exact deterministic reference pixels with a bundled font, plus bounded native tolerances and semantic layout assertions.

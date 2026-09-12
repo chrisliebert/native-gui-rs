@@ -16,8 +16,8 @@ use native_gui_rs::{Color, Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsBackgroundColors")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsBackgroundColors").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -51,7 +51,8 @@ fn main() {
     ui.attach(container, text_area).expect("attach text area");
     ui.attach(container, checkbox).expect("attach checkbox");
     ui.attach(container, combo_box).expect("attach combo box");
-    ui.attach(container, progress_bar).expect("attach progress bar");
+    ui.attach(container, progress_bar)
+        .expect("attach progress bar");
 
     ui.set_background_color(window, Color::rgb(28, 30, 36))
         .expect("set window background");
@@ -71,8 +72,7 @@ fn main() {
         .expect("set progress bar background");
 
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

@@ -5,7 +5,9 @@ fn main() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Separator widget example")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Separator widget example"))
+        .unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
     let separator = ui.create(WidgetKind::Separator, None).unwrap();
 

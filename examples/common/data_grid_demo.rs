@@ -32,11 +32,41 @@ impl TaskTable {
     pub fn sample() -> Self {
         Self {
             tasks: vec![
-                Task { id: 101, title: "Ship native menus".to_owned(), owner: "Mina".to_owned(), status: "In progress".to_owned(), priority: "High".to_owned() },
-                Task { id: 102, title: "Polish keyboard flow".to_owned(), owner: "Jon".to_owned(), status: "Ready".to_owned(), priority: "Medium".to_owned() },
-                Task { id: 103, title: "Add screenshot gallery".to_owned(), owner: "Priya".to_owned(), status: "Review".to_owned(), priority: "Low".to_owned() },
-                Task { id: 104, title: "Test clipboard parity".to_owned(), owner: "Mina".to_owned(), status: "Done".to_owned(), priority: "High".to_owned() },
-                Task { id: 105, title: "Document Canvas events".to_owned(), owner: "Alex".to_owned(), status: "Ready".to_owned(), priority: "Medium".to_owned() },
+                Task {
+                    id: 101,
+                    title: "Ship native menus".to_owned(),
+                    owner: "Mina".to_owned(),
+                    status: "In progress".to_owned(),
+                    priority: "High".to_owned(),
+                },
+                Task {
+                    id: 102,
+                    title: "Polish keyboard flow".to_owned(),
+                    owner: "Jon".to_owned(),
+                    status: "Ready".to_owned(),
+                    priority: "Medium".to_owned(),
+                },
+                Task {
+                    id: 103,
+                    title: "Add screenshot gallery".to_owned(),
+                    owner: "Priya".to_owned(),
+                    status: "Review".to_owned(),
+                    priority: "Low".to_owned(),
+                },
+                Task {
+                    id: 104,
+                    title: "Test clipboard parity".to_owned(),
+                    owner: "Mina".to_owned(),
+                    status: "Done".to_owned(),
+                    priority: "High".to_owned(),
+                },
+                Task {
+                    id: 105,
+                    title: "Document Canvas events".to_owned(),
+                    owner: "Alex".to_owned(),
+                    status: "Ready".to_owned(),
+                    priority: "Medium".to_owned(),
+                },
             ],
             filter: String::new(),
             sort_column: SortColumn::Id,
@@ -62,7 +92,11 @@ impl TaskTable {
             self.sort_column = column;
             self.ascending = true;
         }
-        self.message = format!("Sorted by {} {}", self.sort_label(), if self.ascending { "up" } else { "down" });
+        self.message = format!(
+            "Sorted by {} {}",
+            self.sort_label(),
+            if self.ascending { "up" } else { "down" }
+        );
     }
 
     pub fn select(&mut self, row_index: usize) {
@@ -144,7 +178,11 @@ impl TaskTable {
                 SortColumn::Status => left.status.cmp(&right.status),
                 SortColumn::Priority => left.priority.cmp(&right.priority),
             };
-            if self.ascending { ordering } else { ordering.reverse() }
+            if self.ascending {
+                ordering
+            } else {
+                ordering.reverse()
+            }
         });
         tasks
     }

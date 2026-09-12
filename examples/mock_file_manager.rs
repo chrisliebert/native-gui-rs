@@ -18,7 +18,8 @@ use file_manager_core::{DeleteOutcome, FileManagerModel, Fs, MockFs, OpenOutcome
 /// Shared fixture: `/home/test` with Documents, a hidden file, and a file.
 fn fixture() -> MockFs {
     let fs = MockFs::new();
-    fs.add_dir(std::path::Path::new("/home")).expect("add /home");
+    fs.add_dir(std::path::Path::new("/home"))
+        .expect("add /home");
     let home = PathBuf::from("/home/test");
     fs.add_dir(&home).expect("add home");
     fs.add_dir(&home.join("Documents")).expect("add Documents");
@@ -28,9 +29,13 @@ fn fixture() -> MockFs {
         .expect("add budget.csv");
     fs.add_dir(&home.join("Documents").join("Archive"))
         .expect("add Archive");
-    fs.add_file(&home.join("Documents").join("Archive").join("old.pdf"), 1024)
-        .expect("add old.pdf");
-    fs.add_file(&home.join("alpha.txt"), 30).expect("add alpha.txt");
+    fs.add_file(
+        &home.join("Documents").join("Archive").join("old.pdf"),
+        1024,
+    )
+    .expect("add old.pdf");
+    fs.add_file(&home.join("alpha.txt"), 30)
+        .expect("add alpha.txt");
     fs.add_file(&home.join(".hidden"), 10).expect("add .hidden");
     fs
 }
@@ -52,14 +57,24 @@ fn main() {
 
     // 2. Navigate into Documents; directories sort first.
     let docs = PathBuf::from("/home/test/Documents");
-    model.navigate_to(docs.clone()).expect("navigate to Documents");
-    let names: Vec<String> = model.entries().iter().map(|entry| entry.name.clone()).collect();
+    model
+        .navigate_to(docs.clone())
+        .expect("navigate to Documents");
+    let names: Vec<String> = model
+        .entries()
+        .iter()
+        .map(|entry| entry.name.clone())
+        .collect();
     assert_eq!(names[0], "Archive");
     assert!(names.contains(&"budget.csv".to_string()));
     assert!(names.contains(&"notes.txt".to_string()));
 
     // 3. Open a file with the default app (dispatched, not launched).
-    let idx = model.entries().iter().position(|entry| entry.name == "notes.txt").unwrap();
+    let idx = model
+        .entries()
+        .iter()
+        .position(|entry| entry.name == "notes.txt")
+        .unwrap();
     model.select(vec![idx]);
     match model.open_selected().expect("open notes.txt") {
         OpenOutcome::Launched(path) => assert_eq!(path, docs.join("notes.txt")),
@@ -68,7 +83,11 @@ fn main() {
 
     // 4. New folder, rename, delete to trash.
     model.new_folder("Invoices").expect("new folder");
-    let idx = model.entries().iter().position(|entry| entry.name == "Invoices").unwrap();
+    let idx = model
+        .entries()
+        .iter()
+        .position(|entry| entry.name == "Invoices")
+        .unwrap();
     model.select(vec![idx]);
     model.rename_selected("Invoices-2026").expect("rename");
     match model.delete_selected().expect("delete to trash") {
@@ -82,12 +101,19 @@ fn main() {
         .any(|entry| entry.name == "Invoices-2026"));
 
     // 5. Copy a file into the parent folder.
-    let idx = model.entries().iter().position(|entry| entry.name == "budget.csv").unwrap();
+    let idx = model
+        .entries()
+        .iter()
+        .position(|entry| entry.name == "budget.csv")
+        .unwrap();
     model.select(vec![idx]);
     model.copy_selected().expect("copy");
     model.up().expect("up to home");
     model.paste(false, &mut |_, _| {}).expect("paste");
-    assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+    assert!(model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == "budget.csv"));
 
     // 6. Filter narrows the listing.
     model.set_filter("bud".to_string());
@@ -170,7 +196,11 @@ fn main() {
         .any(|entry| entry.name == "temp.txt"));
 
     // 11. Multi-select reports the combined size in the status text.
-    let visible_indices: Vec<usize> = model.visible_entries().iter().map(|(index, _)| *index).collect();
+    let visible_indices: Vec<usize> = model
+        .visible_entries()
+        .iter()
+        .map(|(index, _)| *index)
+        .collect();
     model.select(visible_indices);
     assert!(model.selection_size() > 0);
     assert!(model.status_text().contains("2 selected"));
@@ -183,7 +213,9 @@ fn main() {
     // 13. Drag-and-drop move: a grid row drops onto a folder row (the same
     // `move_paths_to` path the native shell runs on `UiEvent::Dropped`).
     let documents = PathBuf::from("/home/test/Documents");
-    model.navigate_to(documents.clone()).expect("into Documents");
+    model
+        .navigate_to(documents.clone())
+        .expect("into Documents");
     let (dragged_name, dragged_path) = {
         let visible = model.visible_entries();
         let (_, entry) = visible
@@ -197,9 +229,15 @@ fn main() {
         .move_paths_to(&archive, &[dragged_path], &mut |_, _| {})
         .expect("drag move");
     model.navigate_to(archive).expect("into Archive");
-    assert!(model.entries().iter().any(|entry| entry.name == dragged_name));
+    assert!(model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == dragged_name));
     model.up().expect("up to Documents");
-    assert!(!model.entries().iter().any(|entry| entry.name == dragged_name));
+    assert!(!model
+        .entries()
+        .iter()
+        .any(|entry| entry.name == dragged_name));
     model.up().expect("up to home");
 
     // 7. Mirror the widget graph through the Mock backend (headless UI proof).
@@ -216,14 +254,21 @@ fn main() {
     let rows: Vec<Vec<String>> = model
         .visible_entries()
         .iter()
-        .map(|(_, entry)| vec![entry.name.clone(), file_manager_core::human_size(entry.size)])
+        .map(|(_, entry)| {
+            vec![
+                entry.name.clone(),
+                file_manager_core::human_size(entry.size),
+            ]
+        })
         .collect();
     ui.set_data_grid_rows(grid, &rows).expect("populate grid");
-    ui.set_text(status, &model.status_text()).expect("status text");
+    ui.set_text(status, &model.status_text())
+        .expect("status text");
     // Sprint-3 wiring: context menu + row drag, all on the Mock backend.
     let ctx = ui.create_menu().expect("context menu");
     let _ = ui.add_menu_item(ctx, "Open").expect("context item");
-    ui.attach_context_menu(grid, ctx).expect("attach context menu");
+    ui.attach_context_menu(grid, ctx)
+        .expect("attach context menu");
     assert_eq!(ui.backend().context_menus.get(&grid), Some(&ctx));
     ui.set_row_drag(grid, true, true).expect("enable row drag");
     assert!(ui.widget(grid).unwrap().row_drag_source);

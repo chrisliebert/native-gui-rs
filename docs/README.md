@@ -15,6 +15,7 @@ This directory is organized by how a contributor uses the project. The files bel
 ## Design And API Sources
 
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) - doc-first designs for new shared widgets and backend parity.
+- [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) - host-driven Android/iOS lifecycle, semantic profiles, package boundaries, and mobile release gates.
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) - Canvas lifecycle audit, API options, migration contract, and renderer conformance strategy.
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) - editor architecture, document model, interaction, and preview design.
 - [macOS Requirements](macos-requirements.md) - Cocoa backend requirements and acceptance scope.
@@ -26,7 +27,6 @@ This directory is organized by how a contributor uses the project. The files bel
 
 - [Product Improvements Roadmap](product-improvements-roadmap.md) - milestone sequencing and PRD story mapping.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) - 2026-2031 strategy for PropertyGrid, StyledText, and WebView equivalents.
-- [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) - 2026-2031 strategy for host-driven Android and iOS native backends.
 - [User Stories](user-stories.md) - personas, stories, and acceptance criteria.
 - [Backlog](backlog.md) - the active development coordination log.
 
@@ -56,8 +56,9 @@ These documents explain why decisions were made. They are useful context, but th
 1. Current API behavior is defined by `src/`, then documented in `widget-reference.md`.
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
 3. Platform coverage and screenshot status live in `testing-matrix.md`.
-4. Runnable examples and their headless twins are indexed in `example-gallery.md`.
-5. Product scope lives in `prd.md` and the feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
-6. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
+4. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
+5. Runnable examples and their headless twins are indexed in `example-gallery.md`.
+6. Product scope lives in `prd.md` and the feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
+7. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
 
 When two documents disagree, update the narrower derived page to match the applicable source of truth and record a follow-up in `backlog.md` when the disagreement affects implementation or release criteria.

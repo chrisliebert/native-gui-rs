@@ -80,7 +80,11 @@ pub fn format_row(entry: &Entry) -> String {
 /// Prefer the backend-reported `index` (newer `UiEvent` shape); fall back to
 /// matching the selected text, which works because [`format_row`] embeds the
 /// unique entry name.
-pub fn row_index(rows: &[String], selected: Option<&str>, event_index: Option<usize>) -> Option<usize> {
+pub fn row_index(
+    rows: &[String],
+    selected: Option<&str>,
+    event_index: Option<usize>,
+) -> Option<usize> {
     if let Some(index) = event_index {
         if index < rows.len() {
             return Some(index);

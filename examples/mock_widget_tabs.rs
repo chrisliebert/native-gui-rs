@@ -5,10 +5,12 @@ fn main() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Tabs widget example")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Tabs widget example"))
+        .unwrap();
     let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
-    let tab_one = ui.create(WidgetKind::Label, Some("Tab one" )).unwrap();
-    let tab_two = ui.create(WidgetKind::Label, Some("Tab two" )).unwrap();
+    let tab_one = ui.create(WidgetKind::Label, Some("Tab one")).unwrap();
+    let tab_two = ui.create(WidgetKind::Label, Some("Tab two")).unwrap();
 
     ui.attach(window, tabs).unwrap();
     ui.attach(tabs, tab_one).unwrap();

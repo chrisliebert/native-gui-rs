@@ -55,7 +55,11 @@ fn normalize_gtk_app_id(source: &str) -> String {
 
     let cleaned = suffix.trim_matches('-');
     let fallback = "native-gui-rs-builder-app";
-    let segment = if cleaned.is_empty() { fallback } else { cleaned };
+    let segment = if cleaned.is_empty() {
+        fallback
+    } else {
+        cleaned
+    };
 
     format!("com.example.{segment}")
 }
@@ -153,8 +157,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn escape_rust_string(text: &str) -> String {
-    text
-        .replace('\\', "\\\\")
+    text.replace('\\', "\\\\")
         .replace('\n', "\\n")
         .replace('"', "\\\"")
 }
@@ -236,8 +239,8 @@ fn save_builder_items(path: &str, items: &[BuilderItem]) -> Result<(), String> {
             })
             .collect(),
     };
-    let json = serde_json::to_string_pretty(&layout)
-        .map_err(|err| format!("serialize layout: {err}"))?;
+    let json =
+        serde_json::to_string_pretty(&layout).map_err(|err| format!("serialize layout: {err}"))?;
     fs::write(path, json).map_err(|err| format!("write {path}: {err}"))
 }
 
@@ -247,8 +250,8 @@ fn save_builder_items(path: &str, items: &[BuilderItem]) -> Result<(), String> {
 ))]
 fn load_builder_items(path: &str) -> Result<Vec<BuilderItem>, String> {
     let text = fs::read_to_string(path).map_err(|err| format!("read {path}: {err}"))?;
-    let layout: PersistedLayout = serde_json::from_str(&text)
-        .map_err(|err| format!("parse json from {path}: {err}"))?;
+    let layout: PersistedLayout =
+        serde_json::from_str(&text).map_err(|err| format!("parse json from {path}: {err}"))?;
 
     Ok(layout
         .items
@@ -303,8 +306,7 @@ fn render_builder_code(items: &[BuilderItem]) -> String {
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = make_backend("NativeGuiRsBuilderApp")
-        .expect("create backend");
+    let backend = make_backend("NativeGuiRsBuilderApp").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -363,7 +365,10 @@ fn main() {
         .create(WidgetKind::Button, Some("Add widget to preview"))
         .expect("add button should be created");
     let status = ui
-        .create(WidgetKind::Label, Some("Ready: choose kind/text and click Add. Use menu for Save/Load JSON."))
+        .create(
+            WidgetKind::Label,
+            Some("Ready: choose kind/text and click Add. Use menu for Save/Load JSON."),
+        )
         .expect("status label should be created");
 
     let preview_title = ui
@@ -390,7 +395,8 @@ fn main() {
     ui.attach(root, controls).expect("attach controls");
     ui.attach(root, canvas).expect("attach canvas");
 
-    ui.attach(controls, controls_title).expect("attach controls title");
+    ui.attach(controls, controls_title)
+        .expect("attach controls title");
     ui.attach(controls, kind_label).expect("attach kind label");
     ui.attach(controls, kind_combo).expect("attach kind combo");
     ui.attach(controls, text_label).expect("attach text label");
@@ -402,8 +408,10 @@ fn main() {
     ui.attach(controls, add_button).expect("attach add button");
     ui.attach(controls, status).expect("attach status");
 
-    ui.attach(canvas, preview_title).expect("attach preview title");
-    ui.attach(canvas, preview).expect("attach preview container");
+    ui.attach(canvas, preview_title)
+        .expect("attach preview title");
+    ui.attach(canvas, preview)
+        .expect("attach preview container");
     ui.attach(canvas, code_title).expect("attach code title");
     ui.attach(canvas, code_output).expect("attach code output");
 
@@ -439,7 +447,11 @@ fn main() {
             UiEvent::WindowClosed { widget_id } if widget_id == window => {
                 closed = true;
             }
-            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == kind_combo => {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected,
+                index: _,
+            } if widget_id == kind_combo => {
                 if let Some(kind_text) = selected {
                     selected_kind = parse_widget_kind(&kind_text);
                     pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));
@@ -498,11 +510,8 @@ fn main() {
             } else {
                 match save_builder_items(target, &items) {
                     Ok(()) => {
-                        pending_status = Some(format!(
-                            "Saved {} widgets to {}",
-                            items.len(),
-                            target
-                        ));
+                        pending_status =
+                            Some(format!("Saved {} widgets to {}", items.len(), target));
                     }
                     Err(err) => {
                         pending_status = Some(format!("Save failed: {err}"));

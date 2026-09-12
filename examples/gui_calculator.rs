@@ -7,6 +7,11 @@ use std::cell::Cell;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
+use std::cell::RefCell;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
 use std::collections::HashMap;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -18,11 +23,6 @@ use std::rc::Rc;
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 use std::time::Duration;
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::cell::RefCell;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -87,7 +87,7 @@ fn add_button_row(
             .bind_id(&mut btn_id)
             .flex_grow(width as f32) // Use width as a flex weight
             .bg_color(button_color(label));
-        
+
         ui.render(&mut btn_node).expect("button should render");
         ui.attach(row_id, btn_id).expect("button should attach");
         button_map.insert(btn_id, token.to_owned());
@@ -120,7 +120,7 @@ fn main() {
                     Label::new("0")
                         .bind_id(&mut display_id)
                         .flex_grow(0.22)
-                        .bg_color(Color::rgb(244, 244, 244))
+                        .bg_color(Color::rgb(244, 244, 244)),
                 )
                 .child(
                     // Status line: transient menu feedback lives here, never
@@ -132,25 +132,73 @@ fn main() {
                             Label::new("")
                                 .bind_id(&mut status_id)
                                 .flex_grow(1.0)
-                                .bg_color(Color::rgb(244, 244, 244))
-                        )
+                                .bg_color(Color::rgb(244, 244, 244)),
+                        ),
                 )
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
                         .flex_grow(0.7)
                         .gap(6.0, 6.0)
-                        .bg_color(Color::rgb(231, 231, 231))
-                )
+                        .bg_color(Color::rgb(231, 231, 231)),
+                ),
         );
 
-    ui.render(&mut app).expect("failed to render declarative UI");
+    ui.render(&mut app)
+        .expect("failed to render declarative UI");
 
     let mut button_map = HashMap::new();
-    add_button_row(&mut ui, keypad_id, &[("7", "7", 42), ("8", "8", 42), ("9", "9", 42), ("÷", "/", 42), ("Undo", "UNDO", 42), ("Clear", "C", 42)], &mut button_map);
-    add_button_row(&mut ui, keypad_id, &[("4", "4", 42), ("5", "5", 42), ("6", "6", 42), ("×", "*", 42), ("(", "(", 42), (")", ")", 42)], &mut button_map);
-    add_button_row(&mut ui, keypad_id, &[("1", "1", 42), ("2", "2", 42), ("3", "3", 42), ("−", "-", 42), ("x²", "SQR", 42), ("√", "SQRT", 42)], &mut button_map);
-    add_button_row(&mut ui, keypad_id, &[("0", "0", 42), (".", ".", 42), ("%", "%", 42), ("+", "+", 42), ("＝", "=", 90)], &mut button_map);
+    add_button_row(
+        &mut ui,
+        keypad_id,
+        &[
+            ("7", "7", 42),
+            ("8", "8", 42),
+            ("9", "9", 42),
+            ("÷", "/", 42),
+            ("Undo", "UNDO", 42),
+            ("Clear", "C", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad_id,
+        &[
+            ("4", "4", 42),
+            ("5", "5", 42),
+            ("6", "6", 42),
+            ("×", "*", 42),
+            ("(", "(", 42),
+            (")", ")", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad_id,
+        &[
+            ("1", "1", 42),
+            ("2", "2", 42),
+            ("3", "3", 42),
+            ("−", "-", 42),
+            ("x²", "SQR", 42),
+            ("√", "SQRT", 42),
+        ],
+        &mut button_map,
+    );
+    add_button_row(
+        &mut ui,
+        keypad_id,
+        &[
+            ("0", "0", 42),
+            (".", ".", 42),
+            ("%", "%", 42),
+            ("+", "+", 42),
+            ("＝", "=", 90),
+        ],
+        &mut button_map,
+    );
 
     // Scientific keys are hidden in Standard mode (View menu, B-036).
     let scientific_ids: Vec<WidgetId> = button_map
@@ -160,10 +208,14 @@ fn main() {
         .collect();
 
     let menu_id = ui.create_menu().expect("create menu");
-    
+
     let view_menu = ui.add_submenu(menu_id, "View").expect("add View");
-    let mi_standard = ui.add_menu_item(view_menu, "Standard").expect("add Standard");
-    let mi_scientific = ui.add_menu_item(view_menu, "Scientific").expect("add Scientific");
+    let mi_standard = ui
+        .add_menu_item(view_menu, "Standard")
+        .expect("add Standard");
+    let mi_scientific = ui
+        .add_menu_item(view_menu, "Scientific")
+        .expect("add Scientific");
 
     let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit");
     let mi_copy = ui.add_menu_item(edit_menu, "Copy").expect("add Copy");
@@ -172,13 +224,15 @@ fn main() {
     let help_menu = ui.add_submenu(menu_id, "Help").expect("add Help");
     let mi_about = ui.add_menu_item(help_menu, "About").expect("add About");
 
-    ui.attach_menu_to_window(window_id, menu_id).expect("attach menu");
+    ui.attach_menu_to_window(window_id, menu_id)
+        .expect("attach menu");
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
     ui.on_window_close(window_id, move || {
         should_exit_close.set(true);
-    }).expect("register close callback");
+    })
+    .expect("register close callback");
 
     ui.set_size(window_id, 318, 322).unwrap();
     ui.compute_layout(window_id, 318.0, 322.0).unwrap();
@@ -230,7 +284,8 @@ fn main() {
                 }
                 _ => {}
             }
-        }).expect("dispatch should succeed");
+        })
+        .expect("dispatch should succeed");
 
         if let Some(scientific) = mode_toggle {
             if scientific != scientific_mode {
@@ -242,11 +297,7 @@ fn main() {
                         let _ = ui.hide(*id);
                     }
                 }
-                let _ = ui.compute_layout(
-                    window_id,
-                    window_size.0 as f32,
-                    window_size.1 as f32,
-                );
+                let _ = ui.compute_layout(window_id, window_size.0 as f32, window_size.1 as f32);
             }
             pending_status = Some(if scientific {
                 "Scientific mode".to_owned()

@@ -7,7 +7,8 @@ fn main() {
 
     let window = ui.create(WidgetKind::Window, Some("Mock App")).unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
-    let label = ui.create(WidgetKind::Label, Some("Hello from mock backend"))
+    let label = ui
+        .create(WidgetKind::Label, Some("Hello from mock backend"))
         .unwrap();
     let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
     let file_chooser = ui

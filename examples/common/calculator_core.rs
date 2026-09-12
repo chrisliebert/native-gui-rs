@@ -191,8 +191,7 @@ impl Calculator {
     fn append_str(&mut self, token: &str) {
         if self.result.is_some()
             && self.expression.is_empty()
-            && (token.starts_with(|c: char| c.is_ascii_digit() || c == '.')
-                || token == "(")
+            && (token.starts_with(|c: char| c.is_ascii_digit() || c == '.') || token == "(")
         {
             self.result = None;
         }
@@ -378,7 +377,10 @@ mod tests {
 
     #[test]
     fn simple_addition() {
-        assert_eq!(press_all(&mut Calculator::new(), &["5", "+", "5", "="]), "10");
+        assert_eq!(
+            press_all(&mut Calculator::new(), &["5", "+", "5", "="]),
+            "10"
+        );
     }
 
     #[test]
@@ -392,7 +394,10 @@ mod tests {
     #[test]
     fn parentheses_override_precedence() {
         assert_eq!(
-            press_all(&mut Calculator::new(), &["(", "2", "+", "3", ")", "×", "4", "="]),
+            press_all(
+                &mut Calculator::new(),
+                &["(", "2", "+", "3", ")", "×", "4", "="]
+            ),
             "20"
         );
     }
@@ -408,14 +413,20 @@ mod tests {
     #[test]
     fn decimals() {
         assert_eq!(
-            press_all(&mut Calculator::new(), &["0", ".", "5", "+", "0", ".", "2", "5", "="]),
+            press_all(
+                &mut Calculator::new(),
+                &["0", ".", "5", "+", "0", ".", "2", "5", "="]
+            ),
             "0.75"
         );
     }
 
     #[test]
     fn percent_divides_by_hundred() {
-        assert_eq!(press_all(&mut Calculator::new(), &["2", "0", "0", "%"]), "2");
+        assert_eq!(
+            press_all(&mut Calculator::new(), &["2", "0", "0", "%"]),
+            "2"
+        );
     }
 
     #[test]
@@ -430,12 +441,18 @@ mod tests {
 
     #[test]
     fn division_by_zero_shows_error() {
-        assert_eq!(press_all(&mut Calculator::new(), &["1", "/", "0", "="]), "Error");
+        assert_eq!(
+            press_all(&mut Calculator::new(), &["1", "/", "0", "="]),
+            "Error"
+        );
     }
 
     #[test]
     fn negative_sqrt_shows_error() {
-        assert_eq!(press_all(&mut Calculator::new(), &["4", "-", "9", "=", "SQRT"]), "Error");
+        assert_eq!(
+            press_all(&mut Calculator::new(), &["4", "-", "9", "=", "SQRT"]),
+            "Error"
+        );
     }
 
     #[test]
@@ -465,6 +482,9 @@ mod tests {
         // N-01 regression: internal tokens must not be echoed.
         assert_eq!(press_all(&mut Calculator::new(), &["9", "UNDO"]), "0");
         assert_eq!(press_all(&mut Calculator::new(), &["4", "SQR"]), "16");
-        assert_eq!(press_all(&mut Calculator::new(), &["2", "+", "3", "="]), "5");
+        assert_eq!(
+            press_all(&mut Calculator::new(), &["2", "+", "3", "="]),
+            "5"
+        );
     }
 }

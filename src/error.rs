@@ -13,7 +13,10 @@ impl Display for GuiError {
         match self {
             GuiError::WidgetNotFound(id) => write!(f, "Widget not found: {id}"),
             GuiError::InvalidParentChild { parent, child } => {
-                write!(f, "Invalid parent-child relationship: parent={parent}, child={child}")
+                write!(
+                    f,
+                    "Invalid parent-child relationship: parent={parent}, child={child}"
+                )
             }
             GuiError::UnsupportedWidget(kind) => write!(f, "Unsupported widget type: {kind}"),
             GuiError::Backend(msg) => write!(f, "Backend error: {msg}"),

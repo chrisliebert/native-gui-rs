@@ -16,8 +16,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsDatePickerWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsDatePickerWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -31,7 +31,8 @@ fn main() {
         .expect("date picker should be created");
 
     ui.attach(window, container).expect("attach container");
-    ui.attach(container, date_picker).expect("attach date picker");
+    ui.attach(container, date_picker)
+        .expect("attach date picker");
     ui.set_date_value(date_picker, "2026-03-06")
         .expect("set date value");
     ui.show(window).expect("show window");

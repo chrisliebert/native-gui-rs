@@ -315,7 +315,10 @@ pub fn validate_structure(doc: &DesignDocument) -> Vec<ValidationError> {
     if doc.version != SCHEMA_VERSION {
         errors.push(ValidationError::new(
             "version",
-            format!("unsupported version {} (expected {SCHEMA_VERSION})", doc.version),
+            format!(
+                "unsupported version {} (expected {SCHEMA_VERSION})",
+                doc.version
+            ),
         ));
     }
 
@@ -328,7 +331,10 @@ pub fn validate_structure(doc: &DesignDocument) -> Vec<ValidationError> {
             format!("must be <= {MAX_TITLE_LEN} characters"),
         ));
     }
-    for (field, value) in [("window.width", doc.window.width), ("window.height", doc.window.height)] {
+    for (field, value) in [
+        ("window.width", doc.window.width),
+        ("window.height", doc.window.height),
+    ] {
         if !(1..=MAX_WINDOW_DIM).contains(&value) {
             errors.push(ValidationError::new(
                 field,
@@ -351,7 +357,10 @@ pub fn validate_structure(doc: &DesignDocument) -> Vec<ValidationError> {
             errors.push(ValidationError::new("nodes[].id", "must be non-zero"));
         } else if !seen.insert(node.id) {
             errors.push(ValidationError::new(
-                format!("nodes[{}].id", doc.nodes.iter().position(|n| n.id == node.id).unwrap_or(0)),
+                format!(
+                    "nodes[{}].id",
+                    doc.nodes.iter().position(|n| n.id == node.id).unwrap_or(0)
+                ),
                 format!("duplicate id {}", node.id.0),
             ));
         }
@@ -401,7 +410,9 @@ pub fn validate_structure(doc: &DesignDocument) -> Vec<ValidationError> {
         let mut hops = 0usize;
         let mut cursor = Some(node.id);
         while let Some(id) = cursor {
-            let Some(current) = doc.find_node(id) else { break };
+            let Some(current) = doc.find_node(id) else {
+                break;
+            };
             cursor = current.parent;
             hops += 1;
             if hops > doc.nodes.len() {
@@ -415,7 +426,8 @@ pub fn validate_structure(doc: &DesignDocument) -> Vec<ValidationError> {
     }
 
     // `z` unique within each sibling group.
-    let mut sibling_z: std::collections::HashMap<Option<NodeId>, Vec<u32>> = std::collections::HashMap::new();
+    let mut sibling_z: std::collections::HashMap<Option<NodeId>, Vec<u32>> =
+        std::collections::HashMap::new();
     for node in &doc.nodes {
         let group = sibling_z.entry(node.parent).or_default();
         if group.contains(&node.z) {
@@ -438,9 +450,7 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
     let index = node.id.0; // used only for messages; paths rebuilt by caller
 
     match &node.layout {
-        LayoutProps::Absolute {
-            width, height, ..
-        } => {
+        LayoutProps::Absolute { width, height, .. } => {
             if *width <= 0 || *height <= 0 {
                 errors.push(ValidationError::new(
                     "layout.absolute",
@@ -456,10 +466,7 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
             ..
         } => {
             if !flex_grow.is_finite() || *flex_grow < 0.0 {
-                errors.push(ValidationError::new(
-                    "layout.flow.flexGrow",
-                    "must be >= 0",
-                ));
+                errors.push(ValidationError::new("layout.flow.flexGrow", "must be >= 0"));
             }
             if gap.0 < 0.0 || gap.1 < 0.0 || !gap.0.is_finite() || !gap.1.is_finite() {
                 errors.push(ValidationError::new("layout.flow.gap", "must be >= 0"));
@@ -489,15 +496,27 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
             | WidgetKind::AlertDialog
     );
     if props.text.is_some() && !has_text {
-        errors.push(prop_error(index, "text", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "text",
+            "not supported for this widget kind",
+        ));
     }
     if props.checked.is_some()
         && !matches!(node.kind, WidgetKind::Checkbox | WidgetKind::RadioButton)
     {
-        errors.push(prop_error(index, "checked", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "checked",
+            "not supported for this widget kind",
+        ));
     }
     if props.range.is_some() && !matches!(node.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-        errors.push(prop_error(index, "range", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "range",
+            "not supported for this widget kind",
+        ));
     }
     if let Some((min, max)) = props.range {
         if min > max {
@@ -508,7 +527,11 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
         }
     }
     if props.step.is_some() && !matches!(node.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-        errors.push(prop_error(index, "step", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "step",
+            "not supported for this widget kind",
+        ));
     }
     if let Some(step) = props.step {
         if step <= 0 {
@@ -524,13 +547,25 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
             WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
         )
     {
-        errors.push(prop_error(index, "value", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "value",
+            "not supported for this widget kind",
+        ));
     }
     if props.group_name.is_some() && node.kind != WidgetKind::RadioButton {
-        errors.push(prop_error(index, "groupName", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "groupName",
+            "not supported for this widget kind",
+        ));
     }
     if !props.tab_items.is_empty() && node.kind != WidgetKind::Tabs {
-        errors.push(prop_error(index, "tabItems", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "tabItems",
+            "not supported for this widget kind",
+        ));
     }
     if props.selected_index.is_some()
         && !matches!(
@@ -538,27 +573,55 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
             WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
         )
     {
-        errors.push(prop_error(index, "selectedIndex", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "selectedIndex",
+            "not supported for this widget kind",
+        ));
     }
     if !props.data_list_items.is_empty()
         && !matches!(node.kind, WidgetKind::DataList | WidgetKind::ListView)
     {
-        errors.push(prop_error(index, "dataListItems", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dataListItems",
+            "not supported for this widget kind",
+        ));
     }
     if !props.data_grid_rows.is_empty() && node.kind != WidgetKind::DataGrid {
-        errors.push(prop_error(index, "dataGridRows", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dataGridRows",
+            "not supported for this widget kind",
+        ));
     }
     if props.image_source.is_some() && node.kind != WidgetKind::Image {
-        errors.push(prop_error(index, "imageSource", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "imageSource",
+            "not supported for this widget kind",
+        ));
     }
     if props.date_value.is_some() && node.kind != WidgetKind::DatePicker {
-        errors.push(prop_error(index, "dateValue", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dateValue",
+            "not supported for this widget kind",
+        ));
     }
     if props.link_url.is_some() && node.kind != WidgetKind::LinkLabel {
-        errors.push(prop_error(index, "linkUrl", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "linkUrl",
+            "not supported for this widget kind",
+        ));
     }
     if props.split_ratio.is_some() && node.kind != WidgetKind::SplitPane {
-        errors.push(prop_error(index, "splitRatio", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "splitRatio",
+            "not supported for this widget kind",
+        ));
     }
     if props.container_direction.is_some()
         && !matches!(
@@ -589,10 +652,7 @@ pub fn validate_node(node: &DesignNode) -> Vec<ValidationError> {
 }
 
 fn node_index(doc: &DesignDocument, id: NodeId) -> usize {
-    doc.nodes
-        .iter()
-        .position(|node| node.id == id)
-        .unwrap_or(0)
+    doc.nodes.iter().position(|node| node.id == id).unwrap_or(0)
 }
 
 fn prop_error(index: u64, field: &str, message: &str) -> ValidationError {
@@ -631,7 +691,11 @@ mod tests {
         assert!(errors.iter().any(|err| err.path.contains("parent")));
 
         let mut doc = DesignDocument::new("Cycle");
-        let a = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, doc.window_node().map(|w| w.id)));
+        let a = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            doc.window_node().map(|w| w.id),
+        ));
         let b = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, Some(a)));
         doc.find_node_mut(a).unwrap().parent = Some(b);
         assert!(validate_structure(&doc)
@@ -659,7 +723,11 @@ mod tests {
     fn remove_subtree_removes_children() {
         let mut doc = DesignDocument::new("Tree");
         let root = doc.window_node().map(|w| w.id).unwrap();
-        let parent = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, Some(root)));
+        let parent = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
         let _child = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(parent)));
         let removed = doc.remove_subtree(parent);
         assert_eq!(removed.len(), 2);
