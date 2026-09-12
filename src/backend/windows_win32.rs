@@ -7,58 +7,48 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{COLORREF, GetLastError, HINSTANCE, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{
-    CreateSolidBrush, DeleteObject, GetDC, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
+use windows::Win32::Foundation::{
+    GetLastError, COLORREF, HANDLE, HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::Graphics::Gdi::{
+    CreateSolidBrush, DeleteObject, GetDC, Polygon, ReleaseDC, SelectObject, HGDIOBJ,
+};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
 };
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::UI::Controls::Dialogs::{
-    GetOpenFileNameW, OPENFILENAMEW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST,
+    GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    TOOLTIPS_CLASSW, TTTOOLINFOW, TTF_IDISHWND, TTF_SUBCLASS,
-    TTM_ADDTOOLW, TTM_ACTIVATE, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
+    TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
+    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, ReleaseCapture, SetCapture,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CallWindowProcW, CreateMenu,
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_READONLY, GWLP_WNDPROC, GetMessageW, GetPropW, GetWindowLongPtrW,
-    GetWindowLongW, GetWindowTextLengthW,
-    GetWindowTextW, GetParent, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW,
-    MF_STRING, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
-    SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
-    SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
-    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
+    AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
+    DispatchMessageW, DrawMenuBar, GetClientRect, GetMessageW, GetParent, GetPropW,
+    GetWindowLongPtrW, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW, LoadCursorW,
+    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
+    SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
+    ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW,
+    CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, GWLP_WNDPROC, GWL_STYLE, HMENU,
+    IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
-    GetClientRect, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
-    MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW,
 };
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel,
-    Backend,
-    CanvasScene,
-    Color,
-    ContainerDirection,
-    MenuId,
-    MenuItemId,
-    UiEvent,
-    VulkanCanvasHandle,
-    WidgetId,
-    WidgetKind,
-    WidgetSpec,
+    AlertLevel, Backend, CanvasScene, Color, ContainerDirection, MenuId, MenuItemId, UiEvent,
+    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -116,8 +106,7 @@ fn to_wide(text: &str) -> Vec<u16> {
 }
 
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
-    rows
-        .iter()
+    rows.iter()
         .map(|row| row.join("\t"))
         .collect::<Vec<String>>()
         .join("\n")
@@ -150,6 +139,12 @@ struct ShortcutBinding {
     ctrl: bool,
     alt: bool,
     shift: bool,
+}
+
+pub struct DataGridState {
+    pub model: Box<dyn crate::widgets::DataGridModel>,
+    pub frozen_rows: usize,
+    pub frozen_cols: usize,
 }
 
 pub struct Win32Backend {
@@ -191,7 +186,8 @@ impl Win32Backend {
         unsafe {
             let hinstance = GetModuleHandleW(None).map_err(|e| GuiError::Backend(e.to_string()))?;
             let class_name_w = to_wide(class_name);
-            let cursor = LoadCursorW(None, IDC_ARROW).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let cursor =
+                LoadCursorW(None, IDC_ARROW).map_err(|e| GuiError::Backend(e.to_string()))?;
 
             let wc = WNDCLASSW {
                 hCursor: cursor,
@@ -207,7 +203,10 @@ impl Win32Backend {
             if atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(GuiError::Backend(format!("RegisterClassW failed: {}", err.0)));
+                    return Err(GuiError::Backend(format!(
+                        "RegisterClassW failed: {}",
+                        err.0
+                    )));
                 }
             }
 
@@ -225,7 +224,10 @@ impl Win32Backend {
             if grid_atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(GuiError::Backend(format!("RegisterClassW for NgrsDataGrid failed: {}", err.0)));
+                    return Err(GuiError::Backend(format!(
+                        "RegisterClassW for NgrsDataGrid failed: {}",
+                        err.0
+                    )));
                 }
             }
 
@@ -301,7 +303,10 @@ impl Win32Backend {
         unsafe {
             let mut rect = RECT::default();
             GetClientRect(hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
-            Ok(((rect.right - rect.left).max(1), (rect.bottom - rect.top).max(1)))
+            Ok((
+                (rect.right - rect.left).max(1),
+                (rect.bottom - rect.top).max(1),
+            ))
         }
     }
 
@@ -314,7 +319,10 @@ impl Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Ok(Self::default_widget_size(widget.kind));
         }
 
@@ -352,9 +360,13 @@ impl Win32Backend {
         Ok((width.max(1), height.max(1)))
     }
 
-    fn reflow_from(&mut self, _widget_id: WidgetId) -> GuiResult<()> { Ok(()) }
+    fn reflow_from(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
+        Ok(())
+    }
 
-    fn reflow_children(&mut self, _parent_id: WidgetId) -> GuiResult<()> { Ok(()) }
+    fn reflow_children(&mut self, _parent_id: WidgetId) -> GuiResult<()> {
+        Ok(())
+    }
 
     pub fn run_message_loop() -> GuiResult<()> {
         unsafe {
@@ -672,7 +684,11 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::ListView => (
                     w!("LISTBOX"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -681,7 +697,11 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::TreeView => (
                     w!("LISTBOX"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -773,7 +793,11 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::DataList => (
                     w!("LISTBOX"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_VSCROLL
+                        | WINDOW_STYLE(LBS_NOTIFY as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -835,14 +859,16 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::Container {
                 self.container_directions.insert(
                     spec.id,
-                    spec.container_direction.unwrap_or(ContainerDirection::Vertical),
+                    spec.container_direction
+                        .unwrap_or(ContainerDirection::Vertical),
                 );
             }
 
             if matches!(spec.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
                 self.container_directions.insert(
                     spec.id,
-                    spec.container_direction.unwrap_or(ContainerDirection::Vertical),
+                    spec.container_direction
+                        .unwrap_or(ContainerDirection::Vertical),
                 );
             }
 
@@ -932,16 +958,21 @@ impl Backend for Win32Backend {
             let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
                 GuiError::Backend(format!("Parent menu not found: {}", parent_id.0))
             })?;
-            
+
             let submenu_handle = CreatePopupMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
             if submenu_handle.0 == null_mut() {
                 return Err(GuiError::Backend("CreatePopupMenu failed".to_owned()));
             }
-            
+
             let text_w = to_wide(text);
-            AppendMenuW(parent_handle, MF_POPUP, submenu_handle.0 as usize, PCWSTR(text_w.as_ptr()))
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
-                
+            AppendMenuW(
+                parent_handle,
+                MF_POPUP,
+                submenu_handle.0 as usize,
+                PCWSTR(text_w.as_ptr()),
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+
             self.menus.insert(submenu_id, submenu_handle);
         }
         Ok(())
@@ -967,14 +998,21 @@ impl Backend for Win32Backend {
         };
         let text_w = to_wide(&display_text);
         unsafe {
-            AppendMenuW(*menu, MF_STRING, command_id as usize, PCWSTR(text_w.as_ptr()))
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            AppendMenuW(
+                *menu,
+                MF_STRING,
+                command_id as usize,
+                PCWSTR(text_w.as_ptr()),
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
         self.menu_commands.insert(command_id, (menu_id, item_id));
         if let Some(value) = shortcut {
             let Some(binding) = parse_shortcut_binding(value) else {
-                return Err(GuiError::Backend(format!("Invalid shortcut format: {value}")));
+                return Err(GuiError::Backend(format!(
+                    "Invalid shortcut format: {value}"
+                )));
             };
             self.menu_shortcuts.insert(binding, (menu_id, item_id));
         }
@@ -1008,22 +1046,13 @@ impl Backend for Win32Backend {
         // Store the menu handle as a window prop so the shared `window_proc`
         // can pop it up on WM_CONTEXTMENU without global state.
         unsafe {
-            let _ = SetPropW(
-                widget.hwnd,
-                w!("NGRS_CONTEXT_MENU"),
-                Some(HANDLE(menu.0)),
-            );
+            let _ = SetPropW(widget.hwnd, w!("NGRS_CONTEXT_MENU"), Some(HANDLE(menu.0)));
         }
         self.context_menus.insert(widget_id, menu_id);
         Ok(())
     }
 
-    fn show_confirm_dialog(
-        &mut self,
-        token: u64,
-        title: &str,
-        message: &str,
-    ) -> GuiResult<()> {
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         // MessageBoxW is modal and returns the button that was pressed; the
         // response is queued and surfaced through `poll_event`/`wait_event`.
         let parent = self.last_window_hwnd.unwrap_or(HWND(null_mut()));
@@ -1065,7 +1094,12 @@ impl Backend for Win32Backend {
 
         unsafe {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
-            SendMessageW(widget.hwnd, BM_SETCHECK, Some(WPARAM(state)), Some(LPARAM(0)));
+            SendMessageW(
+                widget.hwnd,
+                BM_SETCHECK,
+                Some(WPARAM(state)),
+                Some(LPARAM(0)),
+            );
         }
         Ok(())
     }
@@ -1074,7 +1108,10 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
+        ) {
             return Err(GuiError::UnsupportedWidget("set_value"));
         }
 
@@ -1082,7 +1119,12 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::ProgressBar {
             unsafe {
                 const PBM_SETPOS: u32 = 0x0402;
-                SendMessageW(widget.hwnd, PBM_SETPOS, Some(WPARAM(value.max(0) as usize)), Some(LPARAM(0)));
+                SendMessageW(
+                    widget.hwnd,
+                    PBM_SETPOS,
+                    Some(WPARAM(value.max(0) as usize)),
+                    Some(LPARAM(0)),
+                );
             }
         } else {
             let value_w = to_wide(&value.to_string());
@@ -1123,7 +1165,10 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_index"));
         }
 
@@ -1146,7 +1191,10 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_indices"));
         }
 
@@ -1247,69 +1295,130 @@ impl Backend for Win32Backend {
         }
 
         unsafe {
-            set_data_grid_rows(widget.hwnd, rows)
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            set_data_grid_rows(widget.hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
         Ok(())
     }
 
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         }
-        
+
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW, SetWindowLongPtrW};
-            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
+            };
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            let (mut frozen_rows, mut frozen_cols) = (0, 0);
             if !ptr.is_null() {
-                let _ = Box::from_raw(ptr);
+                let old_state = Box::from_raw(ptr);
+                frozen_rows = old_state.frozen_rows;
+                frozen_cols = old_state.frozen_cols;
             }
-            
+
             let row_count = model.row_count();
             let col_count = model.col_count();
-            
-            let thin_ptr = Box::into_raw(Box::new(model));
+
+            let state = Box::new(DataGridState {
+                model,
+                frozen_rows,
+                frozen_cols,
+            });
+            let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
 
             let mut rect = windows::Win32::Foundation::RECT::default();
             windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
-            
+
+            use windows::Win32::UI::Controls::SetScrollInfo;
             let mut si = windows::Win32::UI::WindowsAndMessaging::SCROLLINFO {
-                cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::SCROLLINFO>() as u32,
-                fMask: windows::Win32::UI::WindowsAndMessaging::SIF_RANGE | windows::Win32::UI::WindowsAndMessaging::SIF_PAGE,
+                cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::SCROLLINFO>()
+                    as u32,
+                fMask: windows::Win32::UI::WindowsAndMessaging::SIF_RANGE
+                    | windows::Win32::UI::WindowsAndMessaging::SIF_PAGE,
                 nMin: 0,
                 nMax: (row_count as i32 * 24) - 1,
                 nPage: (rect.bottom - rect.top) as u32,
                 ..Default::default()
             };
-            windows::Win32::UI::WindowsAndMessaging::SetScrollInfo(hwnd, windows::Win32::UI::WindowsAndMessaging::SB_VERT, &si, true.into());
-            
+            SetScrollInfo(
+                hwnd,
+                windows::Win32::UI::WindowsAndMessaging::SB_VERT,
+                &si,
+                true,
+            );
+
             si.nMax = (col_count as i32 * 120) - 1;
             si.nPage = (rect.right - rect.left) as u32;
-            windows::Win32::UI::WindowsAndMessaging::SetScrollInfo(hwnd, windows::Win32::UI::WindowsAndMessaging::SB_HORZ, &si, true.into());
+            SetScrollInfo(
+                hwnd,
+                windows::Win32::UI::WindowsAndMessaging::SB_HORZ,
+                &si,
+                true,
+            );
 
-            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
         }
-        
+
         Ok(())
     }
 
-    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, _row: usize, _height: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, _col: usize, _width: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, _rows: usize, _cols: usize) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
+        }
+        let hwnd = self.widgets[&widget_id].hwnd;
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                state.frozen_rows = rows;
+                state.frozen_cols = cols;
+                windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            }
+        }
         Ok(())
     }
 
@@ -1451,7 +1560,10 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -1470,7 +1582,10 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            widget.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 
@@ -1487,8 +1602,7 @@ impl Backend for Win32Backend {
 
         self.demo_cube_widgets.insert(widget_id);
         unsafe {
-            draw_colored_cube_gdi(widget.hwnd)
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
         Ok(())
     }
@@ -1710,7 +1824,10 @@ impl Backend for Win32Backend {
                     return Ok(None);
                 }
                 let slice = std::slice::from_raw_parts(ptr as *const u16, bytes / 2);
-                let len = slice.iter().position(|&value| value == 0).unwrap_or(slice.len());
+                let len = slice
+                    .iter()
+                    .position(|&value| value == 0)
+                    .unwrap_or(slice.len());
                 let text = String::from_utf16_lossy(&slice[..len]);
                 let _ = GlobalUnlock(HGLOBAL(handle.0));
                 Ok(Some(text))
@@ -1808,21 +1925,16 @@ impl Backend for Win32Backend {
                     )));
                 }
                 if result == 0 {
-                    let window_id = self
-                        .widgets
-                        .iter()
-                        .find_map(|(widget_id, native)| {
-                            if native.kind == WidgetKind::Window {
-                                Some(*widget_id)
-                            } else {
-                                None
-                            }
-                        });
+                    let window_id = self.widgets.iter().find_map(|(widget_id, native)| {
+                        if native.kind == WidgetKind::Window {
+                            Some(*widget_id)
+                        } else {
+                            None
+                        }
+                    });
                     return window_id
                         .map(|widget_id| UiEvent::WindowClosed { widget_id })
-                        .ok_or_else(|| {
-                            GuiError::Backend("No window registered".to_owned())
-                        });
+                        .ok_or_else(|| GuiError::Backend("No window registered".to_owned()));
                 }
 
                 let _ = TranslateMessage(&msg);
@@ -1847,16 +1959,13 @@ impl Backend for Win32Backend {
             }
 
             if msg.message == WM_QUIT {
-                let window_id = self
-                    .widgets
-                    .iter()
-                    .find_map(|(widget_id, native)| {
-                        if native.kind == WidgetKind::Window {
-                            Some(*widget_id)
-                        } else {
-                            None
-                        }
-                    });
+                let window_id = self.widgets.iter().find_map(|(widget_id, native)| {
+                    if native.kind == WidgetKind::Window {
+                        Some(*widget_id)
+                    } else {
+                        None
+                    }
+                });
                 return Ok(window_id.map(|widget_id| UiEvent::WindowClosed { widget_id }));
             }
 
@@ -1874,7 +1983,12 @@ unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
 
     for item in combo_box_options(spec) {
         let item_w = to_wide(&item);
-        SendMessageW(hwnd, CB_ADDSTRING, Some(WPARAM(0)), Some(LPARAM(item_w.as_ptr() as isize)));
+        SendMessageW(
+            hwnd,
+            CB_ADDSTRING,
+            Some(WPARAM(0)),
+            Some(LPARAM(item_w.as_ptr() as isize)),
+        );
     }
 
     SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -1915,7 +2029,12 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
     SendMessageW(hwnd, LB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
     for item in items {
         let value = to_wide(item);
-        SendMessageW(hwnd, LB_ADDSTRING, Some(WPARAM(0)), Some(LPARAM(value.as_ptr() as isize)));
+        SendMessageW(
+            hwnd,
+            LB_ADDSTRING,
+            Some(WPARAM(0)),
+            Some(LPARAM(value.as_ptr() as isize)),
+        );
     }
 }
 
@@ -2098,9 +2217,21 @@ impl Win32Backend {
                 let shift = GetAsyncKeyState(0x10) < 0;
                 let alt = GetAsyncKeyState(0x12) < 0;
                 return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
-                    UiEvent::KeyDown { widget_id, key: event_key, ctrl, shift, alt }
+                    UiEvent::KeyDown {
+                        widget_id,
+                        key: event_key,
+                        ctrl,
+                        shift,
+                        alt,
+                    }
                 } else {
-                    UiEvent::KeyUp { widget_id, key: event_key, ctrl, shift, alt }
+                    UiEvent::KeyUp {
+                        widget_id,
+                        key: event_key,
+                        ctrl,
+                        shift,
+                        alt,
+                    }
                 });
             }
             let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
@@ -2131,8 +2262,7 @@ impl Win32Backend {
                     if self.row_drop_targets.contains(&target_widget) {
                         let x = (msg.wParam.0 & 0xFFFF) as i32;
                         let y = ((msg.wParam.0 >> 16) & 0xFFFF) as i32;
-                        let target_index =
-                            list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
+                        let target_index = list_box_item_from_point(target_hwnd, x, y).unwrap_or(0);
                         let _ = source_widget;
                         return Some(UiEvent::Dropped {
                             widget_id: target_widget,
@@ -2220,37 +2350,35 @@ impl Win32Backend {
                 None
             }
             WidgetKind::Checkbox if notification_code == BN_CLICKED => {
-                let state = SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                let state =
+                    SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
                 Some(UiEvent::Toggled {
                     widget_id,
                     checked: state.0 == BST_CHECKED as isize,
                 })
             }
             WidgetKind::RadioButton if notification_code == BN_CLICKED => {
-                let state = SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                let state =
+                    SendMessageW(source_hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
                 Some(UiEvent::Toggled {
                     widget_id,
                     checked: state.0 == BST_CHECKED as isize,
                 })
             }
-            WidgetKind::TextInput if notification_code == EN_CHANGE => {
-                Some(UiEvent::TextChanged {
-                    widget_id,
-                    text: window_text(source_hwnd),
-                })
-            }
+            WidgetKind::TextInput if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
+                widget_id,
+                text: window_text(source_hwnd),
+            }),
             WidgetKind::DatePicker if notification_code == EN_CHANGE => {
                 Some(UiEvent::DateChanged {
                     widget_id,
                     iso_date: window_text(source_hwnd),
                 })
             }
-            WidgetKind::TextArea if notification_code == EN_CHANGE => {
-                Some(UiEvent::TextChanged {
-                    widget_id,
-                    text: window_text(source_hwnd),
-                })
-            }
+            WidgetKind::TextArea if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
+                widget_id,
+                text: window_text(source_hwnd),
+            }),
             WidgetKind::Slider if notification_code == EN_CHANGE => {
                 let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
                 Some(UiEvent::ValueChanged { widget_id, value })
@@ -2262,7 +2390,9 @@ impl Win32Backend {
             WidgetKind::VulkanCanvas => None,
             WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
                 const CB_GETCURSEL: u32 = 0x0147;
-                let index = SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+                let index =
+                    SendMessageW(source_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
+                        as i32;
                 Some(UiEvent::SelectionChanged {
                     widget_id,
                     selected: Some(window_text(source_hwnd)),
@@ -2278,7 +2408,8 @@ impl Win32Backend {
                 Some(UiEvent::LinkActivated { widget_id, url })
             }
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-                if notification_code == LBN_DBLCLK && self.row_drag_sources.contains(&widget_id) =>
+                if notification_code == LBN_DBLCLK
+                    && self.row_drag_sources.contains(&widget_id) =>
             {
                 // Listbox-based first cut: double-click picks up the selected
                 // rows; the drop lands on WM_LBUTTONUP over a drop target.
@@ -2319,15 +2450,13 @@ impl Win32Backend {
     }
 
     fn find_widget_by_hwnd(&self, hwnd: HWND) -> Option<(WidgetId, NativeWidget)> {
-        self.widgets
-            .iter()
-            .find_map(|(widget_id, native)| {
-                if native.hwnd == hwnd {
-                    Some((*widget_id, *native))
-                } else {
-                    None
-                }
-            })
+        self.widgets.iter().find_map(|(widget_id, native)| {
+            if native.hwnd == hwnd {
+                Some((*widget_id, *native))
+            } else {
+                None
+            }
+        })
     }
 }
 
@@ -2337,7 +2466,11 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
     let mut shift = false;
     let mut key_code: Option<u16> = None;
 
-    for token in shortcut.split('+').map(str::trim).filter(|value| !value.is_empty()) {
+    for token in shortcut
+        .split('+')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
         match token.to_ascii_lowercase().as_str() {
             "ctrl" | "control" | "cmd" | "command" => ctrl = true,
             "alt" | "option" => alt = true,
@@ -2424,9 +2557,13 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
         return (None, None);
     }
 
-    let length =
-        SendMessageW(hwnd, LB_GETTEXTLEN, Some(WPARAM(index as usize)), Some(LPARAM(0))).0
-            as usize;
+    let length = SendMessageW(
+        hwnd,
+        LB_GETTEXTLEN,
+        Some(WPARAM(index as usize)),
+        Some(LPARAM(0)),
+    )
+    .0 as usize;
     let mut buffer = vec![0u16; length + 1];
     SendMessageW(
         hwnd,
@@ -2460,12 +2597,7 @@ unsafe extern "system" fn edit_subclass_proc(
 ) -> LRESULT {
     const WM_KEYDOWN: u32 = 0x0100;
     if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
-        let _ = PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_TEXT_SUBMIT,
-            WPARAM(0),
-            LPARAM(0),
-        );
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_TEXT_SUBMIT, WPARAM(0), LPARAM(0));
         // Swallow Enter so the control doesn't beep; the submit event
         // carries the text and the backend maps it to `TextSubmitted`.
         return LRESULT(0);
@@ -2488,7 +2620,11 @@ unsafe extern "system" fn edit_subclass_proc(
 /// index is carried in wParam. All other messages pass through untouched.
 unsafe fn install_data_grid_subclass(hwnd: HWND) {
     let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, data_grid_subclass_proc as usize as isize);
+    SetWindowLongPtrW(
+        hwnd,
+        GWLP_WNDPROC,
+        data_grid_subclass_proc as usize as isize,
+    );
     let _ = SetPropW(
         hwnd,
         w!("NGRS_ORIG_PROC"),
@@ -2513,12 +2649,7 @@ unsafe extern "system" fn data_grid_subclass_proc(
             } else {
                 WM_BRIDGED_GRID_ACTIVATE
             };
-            let _ = PostMessageW(
-                Some(hwnd),
-                message,
-                WPARAM(line),
-                LPARAM(0),
-            );
+            let _ = PostMessageW(Some(hwnd), message, WPARAM(line), LPARAM(0));
         }
     }
 
@@ -2558,19 +2689,26 @@ unsafe fn edit_line_text(hwnd: HWND, line: usize) -> String {
     const EM_LINEINDEX: u32 = 0x00BB;
     const EM_LINELENGTH: u32 = 0x00C1;
     const EM_GETLINE: u32 = 0x00C4;
-    let line_start =
-        SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0 as i32;
+    let line_start = SendMessageW(hwnd, EM_LINEINDEX, Some(WPARAM(line)), Some(LPARAM(0))).0 as i32;
     if line_start < 0 {
         return String::new();
     }
-    let length =
-        SendMessageW(hwnd, EM_LINELENGTH, Some(WPARAM(line_start as usize)), Some(LPARAM(0))).0
-            as usize;
+    let length = SendMessageW(
+        hwnd,
+        EM_LINELENGTH,
+        Some(WPARAM(line_start as usize)),
+        Some(LPARAM(0)),
+    )
+    .0 as usize;
     let mut buffer = vec![0u16; length + 1];
     buffer[0] = length as u16;
-    let copied =
-        SendMessageW(hwnd, EM_GETLINE, Some(WPARAM(line)), Some(LPARAM(buffer.as_mut_ptr() as isize)))
-            .0 as usize;
+    let copied = SendMessageW(
+        hwnd,
+        EM_GETLINE,
+        Some(WPARAM(line)),
+        Some(LPARAM(buffer.as_mut_ptr() as isize)),
+    )
+    .0 as usize;
     String::from_utf16_lossy(&buffer[..copied.min(length)])
 }
 
@@ -2664,39 +2802,49 @@ unsafe extern "system" fn data_grid_window_proc(
     const WM_LBUTTONDOWN: u32 = 0x0201;
     const WM_SIZE: u32 = 0x0005;
     const WM_MOUSEWHEEL: u32 = 0x020A;
-    use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
     if msg == WM_SIZE {
         let width = (lparam.0 & 0xFFFF) as u32;
         let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
-        
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SetScrollInfo, SIF_PAGE, SCROLLINFO, SB_VERT, SB_HORZ};
+
+        use windows::Win32::UI::Controls::SetScrollInfo;
+        use windows::Win32::UI::WindowsAndMessaging::{SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE};
         let mut si = SCROLLINFO {
             cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
             fMask: SIF_PAGE,
             ..Default::default()
         };
         si.nPage = height;
-        SetScrollInfo(hwnd, SB_VERT, &si, true.into());
+        unsafe {
+            SetScrollInfo(hwnd, SB_VERT, &si, true);
+        }
         si.nPage = width;
-        SetScrollInfo(hwnd, SB_HORZ, &si, true.into());
+        unsafe {
+            SetScrollInfo(hwnd, SB_HORZ, &si, true);
+        }
         return LRESULT(0);
     }
-    
+
     if msg == WM_VSCROLL || msg == WM_HSCROLL {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SetScrollInfo, SIF_ALL, SIF_POS, SCROLLINFO, SB_VERT, SB_HORZ};
-        use windows::Win32::UI::Controls::{SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBTRACK};
+        use windows::Win32::UI::Controls::SetScrollInfo;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBTRACK,
+            SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
+        };
         let sb_type = if msg == WM_VSCROLL { SB_VERT } else { SB_HORZ };
-        let request = (wparam.0 & 0xFFFF) as u32;
+        let request = (wparam.0 & 0xFFFF) as i32;
         let mut si = SCROLLINFO {
             cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
             fMask: SIF_ALL,
             ..Default::default()
         };
-        GetScrollInfo(hwnd, sb_type, &mut si);
-        
+        unsafe {
+            GetScrollInfo(hwnd, sb_type, &mut si);
+        }
+
         let mut pos = si.nPos;
-        match request {
+        match windows::Win32::UI::WindowsAndMessaging::SCROLLBAR_COMMAND(request) {
             SB_LINEUP => pos -= 24, // Assuming uniform step for both for now
             SB_LINEDOWN => pos += 24,
             SB_PAGEUP => pos -= si.nPage as i32,
@@ -2704,28 +2852,30 @@ unsafe extern "system" fn data_grid_window_proc(
             SB_THUMBTRACK => pos = si.nTrackPos,
             _ => {}
         }
-        
+
         let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
         pos = pos.clamp(si.nMin, max_pos);
-        
+
         if pos != si.nPos {
             si.fMask = SIF_POS;
             si.nPos = pos;
-            SetScrollInfo(hwnd, sb_type, &si, true.into());
-            
+            unsafe {
+                SetScrollInfo(hwnd, sb_type, &si, true);
+            }
+
             // For now, redraw everything instead of ScrollWindowEx to avoid artifacting
-            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
         }
         return LRESULT(0);
     }
-    
+
     if msg == WM_MOUSEWHEEL {
         let delta = ((wparam.0 >> 16) as i16) as i32;
         let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(hwnd), 
-            WM_VSCROLL, 
-            windows::Win32::Foundation::WPARAM(if delta > 0 { 0 } else { 1 }), 
-            windows::Win32::Foundation::LPARAM(0)
+            Some(hwnd),
+            WM_VSCROLL,
+            windows::Win32::Foundation::WPARAM(if delta > 0 { 0 } else { 1 }),
+            windows::Win32::Foundation::LPARAM(0),
         );
         return LRESULT(0);
     }
@@ -2733,79 +2883,143 @@ unsafe extern "system" fn data_grid_window_proc(
     if msg == WM_PAINT {
         let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
         let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
-        
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
-            let model = &**ptr;
+            let state = &*ptr;
+            let model = &state.model;
             let row_height = 24;
             let col_width = 120;
-            
-            use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+
+            use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
             let scroll_x = GetScrollPos(hwnd, SB_HORZ);
             let scroll_y = GetScrollPos(hwnd, SB_VERT);
-            
+
             let max_rows = model.row_count();
             let max_cols = model.col_count();
-            
+
             let r_start = (scroll_y / row_height).max(0) as usize;
-            let r_end = (((scroll_y + (ps.rcPaint.bottom - ps.rcPaint.top)) / row_height) + 1).max(0) as usize;
+            let r_end = (((scroll_y + (ps.rcPaint.bottom - ps.rcPaint.top)) / row_height) + 1)
+                .max(0) as usize;
             let c_start = (scroll_x / col_width).max(0) as usize;
-            let c_end = (((scroll_x + (ps.rcPaint.right - ps.rcPaint.left)) / col_width) + 1).max(0) as usize;
-            
+            let c_end = (((scroll_x + (ps.rcPaint.right - ps.rcPaint.left)) / col_width) + 1).max(0)
+                as usize;
+
             let r_start = r_start.min(max_rows);
             let r_end = r_end.min(max_rows);
             let c_start = c_start.min(max_cols);
             let c_end = c_end.min(max_cols);
-            
-            let mut y = (r_start as i32 * row_height) - scroll_y;
-            for r in r_start..r_end {
-                let mut x = (c_start as i32 * col_width) - scroll_x;
-                for c in c_start..c_end {
-                    let mut rect = RECT {
-                        left: x,
-                        top: y,
-                        right: x + col_width,
-                        bottom: y + row_height,
-                    };
-                    
-                    let text = model.value_at(r, c);
-                    let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-                    
-                    windows::Win32::Graphics::Gdi::DrawTextW(
-                        hdc, 
-                        &mut text_w, 
-                        &mut rect as *mut _, 
-                        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(windows::Win32::Graphics::Gdi::DT_LEFT.0 | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0 | windows::Win32::Graphics::Gdi::DT_VCENTER.0)
-                    );
-                    
-                    windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                    windows::Win32::Graphics::Gdi::LineTo(hdc, x + col_width, y);
-                    windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                    windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + row_height);
-                    
-                    x += col_width;
+
+            let mut draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                let y = if is_frozen_r {
+                    r as i32 * row_height
+                } else {
+                    (r as i32 * row_height) - scroll_y
+                };
+                let x = if is_frozen_c {
+                    c as i32 * col_width
+                } else {
+                    (c as i32 * col_width) - scroll_x
+                };
+
+                if !is_frozen_r && y < (state.frozen_rows as i32 * row_height) {
+                    return;
                 }
-                y += row_height;
+                if !is_frozen_c && x < (state.frozen_cols as i32 * col_width) {
+                    return;
+                }
+
+                let mut rect = RECT {
+                    left: x,
+                    top: y,
+                    right: x + col_width,
+                    bottom: y + row_height,
+                };
+                let text = model.value_at(r, c);
+                let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+
+                let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
+                    windows::Win32::Foundation::COLORREF(if is_frozen_r || is_frozen_c {
+                        0x00EEEEEE
+                    } else {
+                        0x00FFFFFF
+                    }),
+                );
+                windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
+                windows::Win32::Graphics::Gdi::DeleteObject(
+                    windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
+                );
+
+                windows::Win32::Graphics::Gdi::DrawTextW(
+                    hdc,
+                    &mut text_w,
+                    &mut rect as *mut _,
+                    windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
+                        windows::Win32::Graphics::Gdi::DT_LEFT.0
+                            | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+                            | windows::Win32::Graphics::Gdi::DT_VCENTER.0,
+                    ),
+                );
+
+                let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + col_width, y);
+                let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + row_height);
+            };
+
+            for r in r_start..r_end {
+                for c in c_start..c_end {
+                    draw_cell(r, c, false, false);
+                }
+            }
+
+            for r in r_start..r_end {
+                for c in 0..state.frozen_cols {
+                    if c < max_cols {
+                        draw_cell(r, c, false, true);
+                    }
+                }
+            }
+
+            for r in 0..state.frozen_rows {
+                if r < max_rows {
+                    for c in c_start..c_end {
+                        draw_cell(r, c, true, false);
+                    }
+                }
+            }
+
+            for r in 0..state.frozen_rows {
+                for c in 0..state.frozen_cols {
+                    if r < max_rows && c < max_cols {
+                        draw_cell(r, c, true, true);
+                    }
+                }
             }
         }
-        
+
         windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
         return LRESULT(0);
     }
 
     if msg == WM_LBUTTONDOWN {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
         let scroll_x = GetScrollPos(hwnd, SB_HORZ);
         let scroll_y = GetScrollPos(hwnd, SB_VERT);
         let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
         let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
         let r = (y / 24) as usize;
         let c = (x / 120) as usize;
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_SELECT, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_GRID_SELECT,
+            windows::Win32::Foundation::WPARAM(r),
+            windows::Win32::Foundation::LPARAM(c as isize),
+        );
     }
 
     if msg == WM_DESTROY {
-        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
             let _ = Box::from_raw(ptr);
         }
@@ -2813,5 +3027,3 @@ unsafe extern "system" fn data_grid_window_proc(
 
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
-
-

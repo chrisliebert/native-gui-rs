@@ -35,8 +35,7 @@ fn parse_speed(text: &str) -> Option<f32> {
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsSpinControl")
-        .expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsSpinControl").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -70,8 +69,10 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, title).expect("attach title");
     ui.attach(container, status).expect("attach status");
-    ui.attach(container, spin_checkbox).expect("attach checkbox");
-    ui.attach(container, spin_speed).expect("attach speed combo");
+    ui.attach(container, spin_checkbox)
+        .expect("attach checkbox");
+    ui.attach(container, spin_speed)
+        .expect("attach speed combo");
 
     ui.show(window).expect("show window");
 
@@ -90,7 +91,11 @@ fn main() {
                 spinning = checked;
                 status_changed = true;
             }
-            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == spin_speed => {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected,
+                index: _,
+            } if widget_id == spin_speed => {
                 if let Some(value) = selected.as_deref().and_then(parse_speed) {
                     speed = value;
                     status_changed = true;

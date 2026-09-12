@@ -89,10 +89,7 @@ mod tests {
 
     #[test]
     fn bookmarks_round_trip_and_validation() {
-        let dir = std::env::temp_dir().join(format!(
-            "ngrs-bookmarks-test-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("ngrs-bookmarks-test-{}", std::process::id()));
         let file = dir.join("bookmarks.json");
         let _ = fs::remove_dir_all(&dir);
 

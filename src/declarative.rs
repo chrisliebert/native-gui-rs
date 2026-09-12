@@ -1,5 +1,5 @@
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
-use taffy::style::{Style, FlexDirection, Dimension};
+use taffy::style::{Dimension, FlexDirection, Style};
 
 /// A declarative representation of a UI widget tree.
 pub struct Node<'a> {
@@ -141,7 +141,7 @@ pub trait DeclarativeUi {
 impl<B: Backend> DeclarativeUi for Ui<B> {
     fn render<'a>(&mut self, node: &mut Node<'a>) -> GuiResult<WidgetId> {
         let id = self.create(node.kind, node.text.as_deref())?;
-        
+
         if let Some(id_out) = node.id_out.take() {
             *id_out = id;
         }

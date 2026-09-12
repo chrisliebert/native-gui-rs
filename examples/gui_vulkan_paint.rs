@@ -33,13 +33,13 @@ mod vulkan_cube {
     use std::mem::size_of;
     use std::time::Instant;
     #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    use windows::Win32::Foundation::{HWND, POINT};
     #[cfg(all(target_os = "windows", feature = "windows-backend"))]
     use windows::Win32::Graphics::Gdi::ScreenToClient;
     #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
     #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
@@ -55,22 +55,42 @@ mod vulkan_cube {
     }
 
     const BASE_CUBE_VERTICES: [CubeVertex; 8] = [
-        CubeVertex { pos: [-1.0, -1.0, -1.0], color: [1.0, 0.0, 0.0] },
-        CubeVertex { pos: [1.0, -1.0, -1.0], color: [0.0, 1.0, 0.0] },
-        CubeVertex { pos: [1.0, 1.0, -1.0], color: [0.0, 0.0, 1.0] },
-        CubeVertex { pos: [-1.0, 1.0, -1.0], color: [1.0, 1.0, 0.0] },
-        CubeVertex { pos: [-1.0, -1.0, 1.0], color: [1.0, 0.0, 1.0] },
-        CubeVertex { pos: [1.0, -1.0, 1.0], color: [0.0, 1.0, 1.0] },
-        CubeVertex { pos: [1.0, 1.0, 1.0], color: [1.0, 0.5, 0.0] },
-        CubeVertex { pos: [-1.0, 1.0, 1.0], color: [0.5, 0.0, 1.0] },
+        CubeVertex {
+            pos: [-1.0, -1.0, -1.0],
+            color: [1.0, 0.0, 0.0],
+        },
+        CubeVertex {
+            pos: [1.0, -1.0, -1.0],
+            color: [0.0, 1.0, 0.0],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, -1.0],
+            color: [0.0, 0.0, 1.0],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, -1.0],
+            color: [1.0, 1.0, 0.0],
+        },
+        CubeVertex {
+            pos: [-1.0, -1.0, 1.0],
+            color: [1.0, 0.0, 1.0],
+        },
+        CubeVertex {
+            pos: [1.0, -1.0, 1.0],
+            color: [0.0, 1.0, 1.0],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, 1.0],
+            color: [1.0, 0.5, 0.0],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, 1.0],
+            color: [0.5, 0.0, 1.0],
+        },
     ];
 
     const BASE_CUBE_INDICES: [u32; 36] = [
-        0, 3, 2, 2, 1, 0,
-        4, 5, 6, 6, 7, 4,
-        0, 4, 7, 7, 3, 0,
-        1, 2, 6, 6, 5, 1,
-        3, 7, 6, 6, 2, 3,
+        0, 3, 2, 2, 1, 0, 4, 5, 6, 6, 7, 4, 0, 4, 7, 7, 3, 0, 1, 2, 6, 6, 5, 1, 3, 7, 6, 6, 2, 3,
         0, 1, 5, 5, 4, 0,
     ];
 
@@ -117,7 +137,8 @@ mod vulkan_cube {
             let entry = unsafe { Entry::load() }
                 .map_err(|e| GuiError::Backend(format!("Failed to load Vulkan entry: {e}")))?;
 
-            let app_info = vk::ApplicationInfo::default().api_version(vk::make_api_version(0, 1, 0, 0));
+            let app_info =
+                vk::ApplicationInfo::default().api_version(vk::make_api_version(0, 1, 0, 0));
             let mut enabled_extensions = vec![ash::khr::surface::NAME.as_ptr()];
             match canvas_handle {
                 VulkanCanvasHandle::Win32 { .. } => {
@@ -146,11 +167,8 @@ mod vulkan_cube {
             let surface_loader = ash::khr::surface::Instance::new(&entry, &instance);
             let surface = create_surface(&entry, &instance, canvas_handle)?;
 
-            let (physical_device, queue_family_index) = pick_physical_device_and_queue_family(
-                &instance,
-                &surface_loader,
-                surface,
-            )?;
+            let (physical_device, queue_family_index) =
+                pick_physical_device_and_queue_family(&instance, &surface_loader, surface)?;
 
             let queue_priorities = [1.0_f32];
             let queue_create_info = vk::DeviceQueueCreateInfo::default()
@@ -162,22 +180,30 @@ mod vulkan_cube {
                 .queue_create_infos(&queue_infos)
                 .enabled_extension_names(&device_extensions);
 
-            let device = unsafe { instance.create_device(physical_device, &device_create_info, None) }
-                .map_err(|e| GuiError::Backend(format!("Failed to create logical device: {e}")))?;
+            let device =
+                unsafe { instance.create_device(physical_device, &device_create_info, None) }
+                    .map_err(|e| {
+                        GuiError::Backend(format!("Failed to create logical device: {e}"))
+                    })?;
 
             let graphics_queue = unsafe { device.get_device_queue(queue_family_index, 0) };
             let present_queue = graphics_queue;
 
             let swapchain_loader = ash::khr::swapchain::Device::new(&instance, &device);
-            let (swapchain, _swapchain_images, swapchain_image_views, swapchain_format, swapchain_extent) =
-                create_swapchain_resources(
-                    &device,
-                    physical_device,
-                    &surface_loader,
-                    &swapchain_loader,
-                    surface,
-                    queue_family_index,
-                )?;
+            let (
+                swapchain,
+                _swapchain_images,
+                swapchain_image_views,
+                swapchain_format,
+                swapchain_extent,
+            ) = create_swapchain_resources(
+                &device,
+                physical_device,
+                &surface_loader,
+                &swapchain_loader,
+                surface,
+                queue_family_index,
+            )?;
 
             let (depth_image, depth_image_memory, depth_image_view, depth_format) =
                 create_depth_resources(&instance, &device, physical_device, swapchain_extent)?;
@@ -195,7 +221,8 @@ mod vulkan_cube {
             )?;
 
             let command_pool = create_command_pool(&device, queue_family_index)?;
-            let command_buffers = allocate_command_buffers(&device, command_pool, framebuffers.len() as u32)?;
+            let command_buffers =
+                allocate_command_buffers(&device, command_pool, framebuffers.len() as u32)?;
 
             let (vertex_buffer, vertex_buffer_memory) = create_buffer(
                 &instance,
@@ -204,7 +231,6 @@ mod vulkan_cube {
                 (size_of::<Vertex>() * 100000) as vk::DeviceSize,
                 vk::BufferUsageFlags::VERTEX_BUFFER,
             )?;
-
 
             let static_vertices: Vec<Vertex> = BASE_CUBE_VERTICES
                 .iter()
@@ -216,12 +242,17 @@ mod vulkan_cube {
             upload_vertices(&device, vertex_buffer_memory, &static_vertices)?;
 
             let semaphore_create_info = vk::SemaphoreCreateInfo::default();
-            let image_available_semaphore = unsafe { device.create_semaphore(&semaphore_create_info, None) }
-                .map_err(|e| GuiError::Backend(format!("Failed to create image-available semaphore: {e}")))?;
-            let render_finished_semaphore = unsafe { device.create_semaphore(&semaphore_create_info, None) }
-                .map_err(|e| GuiError::Backend(format!("Failed to create render-finished semaphore: {e}")))?;
+            let image_available_semaphore =
+                unsafe { device.create_semaphore(&semaphore_create_info, None) }.map_err(|e| {
+                    GuiError::Backend(format!("Failed to create image-available semaphore: {e}"))
+                })?;
+            let render_finished_semaphore =
+                unsafe { device.create_semaphore(&semaphore_create_info, None) }.map_err(|e| {
+                    GuiError::Backend(format!("Failed to create render-finished semaphore: {e}"))
+                })?;
 
-            let fence_create_info = vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED);
+            let fence_create_info =
+                vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED);
             let in_flight_fence = unsafe { device.create_fence(&fence_create_info, None) }
                 .map_err(|e| GuiError::Backend(format!("Failed to create in-flight fence: {e}")))?;
 
@@ -274,56 +305,59 @@ mod vulkan_cube {
         }
 
         pub fn draw_frame(&mut self, hwnd: isize) -> GuiResult<()> {
-        let _ = hwnd;
-        #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-        unsafe {
-            if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
-                let mut pt = POINT::default();
-                if GetCursorPos(&mut pt).is_ok() {
-                    let hwnd_struct = HWND(hwnd as *mut _);
-                    let _ = ScreenToClient(hwnd_struct, &mut pt);
-                    
-                    let w = self.swapchain_extent.width as f32;
-                    let h = self.swapchain_extent.height as f32;
-                    
-                    let ndc_x = (pt.x as f32 / w) * 2.0 - 1.0;
-                    let ndc_y = (pt.y as f32 / h) * 2.0 - 1.0;
-                    
-                    let aspect = (w / h).max(0.0001);
-                    let f = 2.41421356;
-                    
-                    let x_in = ndc_x * 4.0 / (f / aspect);
-                    let y_in = ndc_y * 4.0 / f;
-                    
-                    if self.points.len() < 99990 {
-                        let new_pt = Vertex { pos: [x_in, y_in, 0.0], color: [0.0, 1.0, 0.0] };
-                        
-                        if self.was_mouse_down {
-                            if !self.points.is_empty() && self.points.len() % 2 == 0 {
-                                let last_pt = *self.points.last().unwrap();
-                                self.points.push(last_pt);
-                                self.points.push(new_pt);
+            let _ = hwnd;
+            #[cfg(all(target_os = "windows", feature = "windows-backend"))]
+            unsafe {
+                if (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 {
+                    let mut pt = POINT::default();
+                    if GetCursorPos(&mut pt).is_ok() {
+                        let hwnd_struct = HWND(hwnd as *mut _);
+                        let _ = ScreenToClient(hwnd_struct, &mut pt);
+
+                        let w = self.swapchain_extent.width as f32;
+                        let h = self.swapchain_extent.height as f32;
+
+                        let ndc_x = (pt.x as f32 / w) * 2.0 - 1.0;
+                        let ndc_y = (pt.y as f32 / h) * 2.0 - 1.0;
+
+                        let aspect = (w / h).max(0.0001);
+                        let f = 2.41421356;
+
+                        let x_in = ndc_x * 4.0 / (f / aspect);
+                        let y_in = ndc_y * 4.0 / f;
+
+                        if self.points.len() < 99990 {
+                            let new_pt = Vertex {
+                                pos: [x_in, y_in, 0.0],
+                                color: [0.0, 1.0, 0.0],
+                            };
+
+                            if self.was_mouse_down {
+                                if !self.points.is_empty() && self.points.len() % 2 == 0 {
+                                    let last_pt = *self.points.last().unwrap();
+                                    self.points.push(last_pt);
+                                    self.points.push(new_pt);
+                                } else {
+                                    self.points.push(new_pt);
+                                }
                             } else {
+                                // First point of a new stroke
                                 self.points.push(new_pt);
                             }
-                        } else {
-                            // First point of a new stroke
-                            self.points.push(new_pt);
                         }
+                        self.was_mouse_down = true;
                     }
-                    self.was_mouse_down = true;
+                } else {
+                    if self.points.len() % 2 != 0 {
+                        self.points.pop();
+                    }
+                    self.was_mouse_down = false;
                 }
-            } else {
-                if self.points.len() % 2 != 0 {
-                    self.points.pop();
-                }
-                self.was_mouse_down = false;
             }
-        }
-        
-        if !self.points.is_empty() {
-            upload_vertices(&self.device, self.vertex_buffer_memory, &self.points)?;
-        }
+
+            if !self.points.is_empty() {
+                upload_vertices(&self.device, self.vertex_buffer_memory, &self.points)?;
+            }
             if self.swapchain == vk::SwapchainKHR::null()
                 || self.framebuffers.is_empty()
                 || self.command_buffers.is_empty()
@@ -370,7 +404,11 @@ mod vulkan_cube {
                     self.recreate_swapchain()?;
                     return Ok(());
                 }
-                Err(err) => return Err(GuiError::Backend(format!("acquire_next_image failed: {err}"))),
+                Err(err) => {
+                    return Err(GuiError::Backend(format!(
+                        "acquire_next_image failed: {err}"
+                    )))
+                }
             };
 
             record_command_buffer(
@@ -410,12 +448,20 @@ mod vulkan_cube {
                 .swapchains(&swapchains)
                 .image_indices(&image_indices);
 
-            let present_result = unsafe { self.swapchain_loader.queue_present(self.present_queue, &present_info) };
+            let present_result = unsafe {
+                self.swapchain_loader
+                    .queue_present(self.present_queue, &present_info)
+            };
             let needs_recreate = suboptimal_on_acquire
-                || matches!(present_result, Err(vk::Result::SUBOPTIMAL_KHR) | Err(vk::Result::ERROR_OUT_OF_DATE_KHR));
+                || matches!(
+                    present_result,
+                    Err(vk::Result::SUBOPTIMAL_KHR) | Err(vk::Result::ERROR_OUT_OF_DATE_KHR)
+                );
 
             match present_result {
-                Ok(_) | Err(vk::Result::SUBOPTIMAL_KHR) | Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => {
+                Ok(_)
+                | Err(vk::Result::SUBOPTIMAL_KHR)
+                | Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => {
                     if needs_recreate {
                         self.recreate_swapchain()?;
                     }
@@ -431,22 +477,29 @@ mod vulkan_cube {
             }
 
             unsafe {
-                self.device
-                    .device_wait_idle()
-                    .map_err(|e| GuiError::Backend(format!("device_wait_idle before swapchain recreate failed: {e}")))?;
+                self.device.device_wait_idle().map_err(|e| {
+                    GuiError::Backend(format!(
+                        "device_wait_idle before swapchain recreate failed: {e}"
+                    ))
+                })?;
             }
 
             self.destroy_swapchain_dependent_resources();
 
-            let (swapchain, _swapchain_images, swapchain_image_views, swapchain_format, swapchain_extent) =
-                create_swapchain_resources(
-                    &self.device,
-                    self.physical_device,
-                    &self.surface_loader,
-                    &self.swapchain_loader,
-                    self.surface,
-                    self.queue_family_index,
-                )?;
+            let (
+                swapchain,
+                _swapchain_images,
+                swapchain_image_views,
+                swapchain_format,
+                swapchain_extent,
+            ) = create_swapchain_resources(
+                &self.device,
+                self.physical_device,
+                &self.surface_loader,
+                &self.swapchain_loader,
+                self.surface,
+                self.queue_family_index,
+            )?;
 
             let (depth_image, depth_image_memory, depth_image_view, depth_format) =
                 create_depth_resources(
@@ -466,8 +519,11 @@ mod vulkan_cube {
                 depth_image_view,
                 swapchain_extent,
             )?;
-            let command_buffers =
-                allocate_command_buffers(&self.device, self.command_pool, framebuffers.len() as u32)?;
+            let command_buffers = allocate_command_buffers(
+                &self.device,
+                self.command_pool,
+                framebuffers.len() as u32,
+            )?;
 
             self.swapchain = swapchain;
             self.swapchain_extent = swapchain_extent;
@@ -520,7 +576,8 @@ mod vulkan_cube {
                     self.graphics_pipeline = vk::Pipeline::null();
                 }
                 if self.pipeline_layout != vk::PipelineLayout::null() {
-                    self.device.destroy_pipeline_layout(self.pipeline_layout, None);
+                    self.device
+                        .destroy_pipeline_layout(self.pipeline_layout, None);
                     self.pipeline_layout = vk::PipelineLayout::null();
                 }
                 if self.render_pass != vk::RenderPass::null() {
@@ -546,7 +603,8 @@ mod vulkan_cube {
                 }
 
                 if self.swapchain != vk::SwapchainKHR::null() {
-                    self.swapchain_loader.destroy_swapchain(self.swapchain, None);
+                    self.swapchain_loader
+                        .destroy_swapchain(self.swapchain, None);
                     self.swapchain = vk::SwapchainKHR::null();
                 }
             }
@@ -584,8 +642,10 @@ mod vulkan_cube {
                 self.device.free_memory(self.vertex_buffer_memory, None);
 
                 self.device.destroy_fence(self.in_flight_fence, None);
-                self.device.destroy_semaphore(self.render_finished_semaphore, None);
-                self.device.destroy_semaphore(self.image_available_semaphore, None);
+                self.device
+                    .destroy_semaphore(self.render_finished_semaphore, None);
+                self.device
+                    .destroy_semaphore(self.image_available_semaphore, None);
 
                 self.destroy_swapchain_dependent_resources();
 
@@ -598,7 +658,9 @@ mod vulkan_cube {
         }
     }
 
-    pub fn create_cube_renderer(canvas_handle: VulkanCanvasHandle) -> GuiResult<VulkanCubeRenderer> {
+    pub fn create_cube_renderer(
+        canvas_handle: VulkanCanvasHandle,
+    ) -> GuiResult<VulkanCubeRenderer> {
         VulkanCubeRenderer::new(canvas_handle)
     }
 
@@ -613,24 +675,27 @@ mod vulkan_cube {
                 let create_info = vk::Win32SurfaceCreateInfoKHR::default()
                     .hinstance(hinstance as vk::HINSTANCE)
                     .hwnd(hwnd as vk::HWND);
-                unsafe { loader.create_win32_surface(&create_info, None) }
-                    .map_err(|e| GuiError::Backend(format!("Failed to create Win32 Vulkan surface: {e}")))
+                unsafe { loader.create_win32_surface(&create_info, None) }.map_err(|e| {
+                    GuiError::Backend(format!("Failed to create Win32 Vulkan surface: {e}"))
+                })
             }
             VulkanCanvasHandle::Wayland { surface, display } => {
                 let loader = ash::khr::wayland_surface::Instance::new(entry, instance);
                 let create_info = vk::WaylandSurfaceCreateInfoKHR::default()
                     .display(display as *mut vk::wl_display)
                     .surface(surface as *mut vk::wl_surface);
-                unsafe { loader.create_wayland_surface(&create_info, None) }
-                    .map_err(|e| GuiError::Backend(format!("Failed to create Wayland Vulkan surface: {e}")))
+                unsafe { loader.create_wayland_surface(&create_info, None) }.map_err(|e| {
+                    GuiError::Backend(format!("Failed to create Wayland Vulkan surface: {e}"))
+                })
             }
             VulkanCanvasHandle::X11 { window, display } => {
                 let loader = ash::khr::xlib_surface::Instance::new(entry, instance);
                 let create_info = vk::XlibSurfaceCreateInfoKHR::default()
                     .dpy(display as *mut vk::Display)
                     .window(window as vk::Window);
-                unsafe { loader.create_xlib_surface(&create_info, None) }
-                    .map_err(|e| GuiError::Backend(format!("Failed to create X11 Vulkan surface: {e}")))
+                unsafe { loader.create_xlib_surface(&create_info, None) }.map_err(|e| {
+                    GuiError::Backend(format!("Failed to create X11 Vulkan surface: {e}"))
+                })
             }
             VulkanCanvasHandle::Mock { .. } => Err(GuiError::Backend(
                 "Mock backend does not provide a real Vulkan surface".to_owned(),
@@ -647,9 +712,8 @@ mod vulkan_cube {
             .map_err(|e| GuiError::Backend(format!("enumerate_physical_devices failed: {e}")))?;
 
         for physical_device in devices {
-            let queue_families = unsafe {
-                instance.get_physical_device_queue_family_properties(physical_device)
-            };
+            let queue_families =
+                unsafe { instance.get_physical_device_queue_family_properties(physical_device) };
             for (index, queue_family) in queue_families.iter().enumerate() {
                 let supports_graphics = queue_family.queue_flags.contains(vk::QueueFlags::GRAPHICS);
                 if !supports_graphics {
@@ -659,7 +723,9 @@ mod vulkan_cube {
                 let supports_present = unsafe {
                     surface_loader
                         .get_physical_device_surface_support(physical_device, index as u32, surface)
-                        .map_err(|e| GuiError::Backend(format!("surface support query failed: {e}")))?
+                        .map_err(|e| {
+                            GuiError::Backend(format!("surface support query failed: {e}"))
+                        })?
                 };
 
                 if supports_present {
@@ -800,10 +866,14 @@ mod vulkan_cube {
             return Some(capabilities.current_extent);
         }
 
-        let width = 900
-            .clamp(capabilities.min_image_extent.width, capabilities.max_image_extent.width);
-        let height = 520
-            .clamp(capabilities.min_image_extent.height, capabilities.max_image_extent.height);
+        let width = 900.clamp(
+            capabilities.min_image_extent.width,
+            capabilities.max_image_extent.width,
+        );
+        let height = 520.clamp(
+            capabilities.min_image_extent.height,
+            capabilities.max_image_extent.height,
+        );
 
         if width == 0 || height == 0 {
             return None;
@@ -874,10 +944,14 @@ mod vulkan_cube {
         render_pass: vk::RenderPass,
         extent: vk::Extent2D,
     ) -> GuiResult<(vk::PipelineLayout, vk::Pipeline)> {
-        let vert_code = util::read_spv(&mut Cursor::new(include_bytes!("shaders/cube.vert.spv").as_slice()))
-            .map_err(|e| GuiError::Backend(format!("Failed to read vertex shader SPIR-V: {e}")))?;
-        let frag_code = util::read_spv(&mut Cursor::new(include_bytes!("shaders/cube.frag.spv").as_slice()))
-            .map_err(|e| GuiError::Backend(format!("Failed to read fragment shader SPIR-V: {e}")))?;
+        let vert_code = util::read_spv(&mut Cursor::new(
+            include_bytes!("shaders/cube.vert.spv").as_slice(),
+        ))
+        .map_err(|e| GuiError::Backend(format!("Failed to read vertex shader SPIR-V: {e}")))?;
+        let frag_code = util::read_spv(&mut Cursor::new(
+            include_bytes!("shaders/cube.frag.spv").as_slice(),
+        ))
+        .map_err(|e| GuiError::Backend(format!("Failed to read fragment shader SPIR-V: {e}")))?;
 
         let vert_shader_info = vk::ShaderModuleCreateInfo::default().code(&vert_code);
         let frag_shader_info = vk::ShaderModuleCreateInfo::default().code(&frag_code);
@@ -934,7 +1008,9 @@ mod vulkan_cube {
             .height(extent.height as f32)
             .min_depth(0.0)
             .max_depth(1.0);
-        let scissor = vk::Rect2D::default().offset(vk::Offset2D { x: 0, y: 0 }).extent(extent);
+        let scissor = vk::Rect2D::default()
+            .offset(vk::Offset2D { x: 0, y: 0 })
+            .extent(extent);
         let viewports = [viewport];
         let scissors = [scissor];
         let viewport_state = vk::PipelineViewportStateCreateInfo::default()
@@ -973,8 +1049,8 @@ mod vulkan_cube {
             .stage_flags(vk::ShaderStageFlags::VERTEX)
             .offset(0)
             .size((size_of::<f32>() * 4) as u32)];
-        let pipeline_layout_info = vk::PipelineLayoutCreateInfo::default()
-            .push_constant_ranges(&push_constant_ranges);
+        let pipeline_layout_info =
+            vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&push_constant_ranges);
         let pipeline_layout = unsafe { device.create_pipeline_layout(&pipeline_layout_info, None) }
             .map_err(|e| GuiError::Backend(format!("create_pipeline_layout failed: {e}")))?;
 
@@ -1027,7 +1103,10 @@ mod vulkan_cube {
         Ok(framebuffers)
     }
 
-    fn create_command_pool(device: &ash::Device, queue_family_index: u32) -> GuiResult<vk::CommandPool> {
+    fn create_command_pool(
+        device: &ash::Device,
+        queue_family_index: u32,
+    ) -> GuiResult<vk::CommandPool> {
         let command_pool_info = vk::CommandPoolCreateInfo::default()
             .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER)
             .queue_family_index(queue_family_index);
@@ -1070,17 +1149,19 @@ mod vulkan_cube {
                 .begin_command_buffer(command_buffer, &begin_info)
                 .map_err(|e| GuiError::Backend(format!("begin_command_buffer failed: {e}")))?;
 
-            let clear_values = [vk::ClearValue {
-                color: vk::ClearColorValue {
-                    float32: [0.08, 0.10, 0.14, 1.0],
+            let clear_values = [
+                vk::ClearValue {
+                    color: vk::ClearColorValue {
+                        float32: [0.08, 0.10, 0.14, 1.0],
+                    },
                 },
-            },
-            vk::ClearValue {
-                depth_stencil: vk::ClearDepthStencilValue {
-                    depth: 1.0,
-                    stencil: 0,
+                vk::ClearValue {
+                    depth_stencil: vk::ClearDepthStencilValue {
+                        depth: 1.0,
+                        stencil: 0,
+                    },
                 },
-            }];
+            ];
 
             let render_pass_info = vk::RenderPassBeginInfo::default()
                 .render_pass(render_pass)
@@ -1091,8 +1172,16 @@ mod vulkan_cube {
                 })
                 .clear_values(&clear_values);
 
-            device.cmd_begin_render_pass(command_buffer, &render_pass_info, vk::SubpassContents::INLINE);
-            device.cmd_bind_pipeline(command_buffer, vk::PipelineBindPoint::GRAPHICS, graphics_pipeline);
+            device.cmd_begin_render_pass(
+                command_buffer,
+                &render_pass_info,
+                vk::SubpassContents::INLINE,
+            );
+            device.cmd_bind_pipeline(
+                command_buffer,
+                vk::PipelineBindPoint::GRAPHICS,
+                graphics_pipeline,
+            );
             let push_bytes = std::slice::from_raw_parts(
                 push_constants.as_ptr() as *const u8,
                 std::mem::size_of_val(&push_constants),
@@ -1158,7 +1247,8 @@ mod vulkan_cube {
         type_filter: u32,
         properties: vk::MemoryPropertyFlags,
     ) -> GuiResult<u32> {
-        let memory_properties = unsafe { instance.get_physical_device_memory_properties(physical_device) };
+        let memory_properties =
+            unsafe { instance.get_physical_device_memory_properties(physical_device) };
         for index in 0..memory_properties.memory_type_count {
             let has_type = (type_filter & (1 << index)) != 0;
             let has_properties = memory_properties.memory_types[index as usize]
@@ -1174,12 +1264,18 @@ mod vulkan_cube {
         ))
     }
 
-    fn upload_vertices(device: &ash::Device, memory: vk::DeviceMemory, vertices: &[Vertex]) -> GuiResult<()> {
+    fn upload_vertices(
+        device: &ash::Device,
+        memory: vk::DeviceMemory,
+        vertices: &[Vertex],
+    ) -> GuiResult<()> {
         let byte_len = std::mem::size_of_val(vertices) as vk::DeviceSize;
         unsafe {
             let mapped_ptr = device
                 .map_memory(memory, 0, byte_len, vk::MemoryMapFlags::empty())
-                .map_err(|e| GuiError::Backend(format!("map_memory for vertex buffer failed: {e}")))?;
+                .map_err(|e| {
+                    GuiError::Backend(format!("map_memory for vertex buffer failed: {e}"))
+                })?;
             std::ptr::copy_nonoverlapping(
                 vertices.as_ptr() as *const u8,
                 mapped_ptr as *mut u8,
@@ -1190,12 +1286,18 @@ mod vulkan_cube {
         Ok(())
     }
 
-    fn upload_indices(device: &ash::Device, memory: vk::DeviceMemory, indices: &[u32]) -> GuiResult<()> {
+    fn upload_indices(
+        device: &ash::Device,
+        memory: vk::DeviceMemory,
+        indices: &[u32],
+    ) -> GuiResult<()> {
         let byte_len = std::mem::size_of_val(indices) as vk::DeviceSize;
         unsafe {
             let mapped_ptr = device
                 .map_memory(memory, 0, byte_len, vk::MemoryMapFlags::empty())
-                .map_err(|e| GuiError::Backend(format!("map_memory for index buffer failed: {e}")))?;
+                .map_err(|e| {
+                    GuiError::Backend(format!("map_memory for index buffer failed: {e}"))
+                })?;
             std::ptr::copy_nonoverlapping(
                 indices.as_ptr() as *const u8,
                 mapped_ptr as *mut u8,
@@ -1272,7 +1374,12 @@ mod vulkan_cube {
         let depth_image_view = unsafe { device.create_image_view(&view_info, None) }
             .map_err(|e| GuiError::Backend(format!("create depth image view failed: {e}")))?;
 
-        Ok((depth_image, depth_image_memory, depth_image_view, depth_format))
+        Ok((
+            depth_image,
+            depth_image_memory,
+            depth_image_view,
+            depth_format,
+        ))
     }
 }
 
@@ -1296,8 +1403,8 @@ fn parse_spin_speed(selection: &str) -> Option<f32> {
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsVulkanCanvasWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsVulkanCanvasWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -1344,9 +1451,11 @@ fn main() {
     #[cfg(feature = "vulkan-demo")]
     ui.attach(container, title).expect("attach label");
     #[cfg(feature = "vulkan-demo")]
-    ui.attach(container, spin_checkbox).expect("attach checkbox");
+    ui.attach(container, spin_checkbox)
+        .expect("attach checkbox");
     #[cfg(feature = "vulkan-demo")]
-    ui.attach(container, spin_speed).expect("attach spin speed combo");
+    ui.attach(container, spin_speed)
+        .expect("attach spin speed combo");
 
     ui.attach(container, canvas).expect("attach canvas");
 
@@ -1374,8 +1483,7 @@ fn main() {
             if let Err(fallback_err) = ui.draw_demo_cube(canvas) {
                 eprintln!("Fallback demo cube draw failed: {fallback_err}");
             }
-            platform_backend::run_event_loop(ui)
-                .expect("event loop should run");
+            platform_backend::run_event_loop(ui).expect("event loop should run");
             return;
         }
     };
@@ -1394,33 +1502,35 @@ fn main() {
         let mut closed = false;
         let mut renderer_failed = false;
         while !closed {
-            ui.dispatch_events(|event| {
-                match event {
-                    native_gui_rs::UiEvent::WindowClosed { widget_id } => {
-                        if widget_id == window {
-                            closed = true;
-                        }
+            ui.dispatch_events(|event| match event {
+                native_gui_rs::UiEvent::WindowClosed { widget_id } => {
+                    if widget_id == window {
+                        closed = true;
                     }
-                    native_gui_rs::UiEvent::Toggled { widget_id, checked }
-                        if widget_id == spin_checkbox =>
-                    {
-                        renderer.set_spinning(checked);
-                    }
-                    native_gui_rs::UiEvent::SelectionChanged { widget_id, selected, index: _ }
-                        if widget_id == spin_speed =>
-                    {
-                        if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {
-                            renderer.set_spin_speed(value);
-                        }
-                    }
-                    _ => {}
                 }
+                native_gui_rs::UiEvent::Toggled { widget_id, checked }
+                    if widget_id == spin_checkbox =>
+                {
+                    renderer.set_spinning(checked);
+                }
+                native_gui_rs::UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    index: _,
+                } if widget_id == spin_speed => {
+                    if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {
+                        renderer.set_spin_speed(value);
+                    }
+                }
+                _ => {}
             })
             .expect("dispatch events should succeed");
 
             if !closed {
                 if let Err(err) = renderer.draw_frame(hwnd) {
-                    eprintln!("Vulkan frame render failed ({err}); falling back to built-in demo cube.");
+                    eprintln!(
+                        "Vulkan frame render failed ({err}); falling back to built-in demo cube."
+                    );
                     renderer_failed = true;
                     break;
                 }
@@ -1433,17 +1543,17 @@ fn main() {
             if let Err(fallback_err) = ui.draw_demo_cube(canvas) {
                 eprintln!("Fallback demo cube draw failed: {fallback_err}");
             }
-            platform_backend::run_event_loop(ui)
-                .expect("event loop should run");
+            platform_backend::run_event_loop(ui).expect("event loop should run");
             return;
         }
 
-        renderer.wait_idle().expect("vulkan device should become idle");
+        renderer
+            .wait_idle()
+            .expect("vulkan device should become idle");
     }
 
     #[cfg(not(feature = "vulkan-demo"))]
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

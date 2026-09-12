@@ -12,11 +12,11 @@
 
 ### 1.2 Product summary
 
-`native-gui-rs` is a cross-platform native GUI library for Rust. A developer defines a widget graph once through a single shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to each platform's genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS. There is no webview and no software renderer; the app looks and feels native everywhere.
+`native-gui-rs` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
 
 The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
 
-This PRD defines the v1.0 scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/product-improvements-roadmap.md` (M1–M16).
+This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/product-improvements-roadmap.md` (M1–M16). Android and iOS are a separate v2+ platform program documented in `docs/mobile-platform-five-year-plan.md`; that plan does not change this PRD's v1 scope.
 
 ## 2. Goals
 
@@ -41,6 +41,12 @@ This PRD defines the v1.0 scope: close the remaining platform gap by bringing th
 - No non-Rust language bindings (C FFI or JavaScript) in v1.0.
 - No cloud or web-hosted editor; the WYSIWYG designer ships as a local desktop application built on the library itself.
 - No per-backend public APIs; every capability must be expressible through the shared model in `src/`. The single reviewed exception is typed native-handle wrappers such as `VulkanCanvasHandle`; new exceptions require a PRD revision.
+
+### 2.4 Future platform architecture
+
+Mobile is intentionally outside v1, but future Android and iOS work must preserve the portable widget-building surface without pretending that mobile has a desktop event loop. The mobile plan introduces a host-driven lifecycle contract for Activity/scene attach, detach, resume, suspend, restoration, and UI-thread dispatch. Desktop backends retain the blocking `DesktopEventSource` behavior used by `Ui::run_until_closed`; mobile hosts deliver lifecycle and translated control events from the OS-owned loop.
+
+Mobile support is scenario-based rather than widget-count-based. Each capability is classified as portable, adapted to mobile conventions, or capability-gated with an explicit unsupported result. Kotlin/Java and Swift/Objective-C hosts remain private to packaging and native bridges; shared Rust application code must not depend on `Activity`, `UIView`, JNI, or Objective-C pointers. See the [mobile platform five-year plan](docs/mobile-platform-five-year-plan.md) and backlog B-101 through B-117.
 
 ## 3. User personas
 

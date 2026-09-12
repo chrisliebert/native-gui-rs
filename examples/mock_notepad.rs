@@ -40,11 +40,21 @@ fn main() {
 
     // 1. New document starts clean.
     let mut doc = Document::new();
-    check("new document is empty and clean", doc.text().is_empty() && !doc.is_dirty(), &mut passed, &mut failed);
+    check(
+        "new document is empty and clean",
+        doc.text().is_empty() && !doc.is_dirty(),
+        &mut passed,
+        &mut failed,
+    );
 
     // 2. Editing marks the document dirty.
     doc.set_text("Draft one".to_owned());
-    check("editing marks dirty", doc.is_dirty(), &mut passed, &mut failed);
+    check(
+        "editing marks dirty",
+        doc.is_dirty(),
+        &mut passed,
+        &mut failed,
+    );
 
     // 3. Save with no target reports none.
     check(
@@ -67,15 +77,30 @@ fn main() {
     // 5. Re-open a modified copy through the model.
     let mut second = Document::new();
     second.open(&path).expect("open");
-    check("open restores content", second.text() == "Draft one" && !second.is_dirty(), &mut passed, &mut failed);
+    check(
+        "open restores content",
+        second.text() == "Draft one" && !second.is_dirty(),
+        &mut passed,
+        &mut failed,
+    );
 
     // 6. New resets everything.
     second.new_document();
-    check("new_document resets state", second.text().is_empty() && !second.is_dirty(), &mut passed, &mut failed);
+    check(
+        "new_document resets state",
+        second.text().is_empty() && !second.is_dirty(),
+        &mut passed,
+        &mut failed,
+    );
 
     // 7. Opening a missing file errors instead of panicking.
     let missing = temp_file();
-    check("missing file errors", doc.open(&missing).is_err(), &mut passed, &mut failed);
+    check(
+        "missing file errors",
+        doc.open(&missing).is_err(),
+        &mut passed,
+        &mut failed,
+    );
 
     let _ = std::fs::remove_file(&path);
 
@@ -85,8 +110,12 @@ fn main() {
         .create(WidgetKind::Window, Some("Notepad (Mock)"))
         .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
-    let text_area = ui.create(WidgetKind::TextArea, Some("Draft one")).expect("text area");
-    let status = ui.create(WidgetKind::Label, Some("Untitled")).expect("status");
+    let text_area = ui
+        .create(WidgetKind::TextArea, Some("Draft one"))
+        .expect("text area");
+    let status = ui
+        .create(WidgetKind::Label, Some("Untitled"))
+        .expect("status");
     ui.attach(window, container).expect("attach container");
     ui.attach(container, text_area).expect("attach text area");
     ui.attach(container, status).expect("attach status");

@@ -9,7 +9,7 @@ This tutorial walks through building a small cross-platform UI with:
 - window and menu callbacks
 - shared event dispatch
 
-The same app structure works with GTK (Linux) and Win32 (Windows).
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Android and iOS are future v2+ targets: their hosts will drive lifecycle callbacks rather than using the desktop blocking event loop shown here. See the [mobile platform plan](mobile-platform-five-year-plan.md) before designing shared code for those targets.
 
 For the full documentation map and source-of-truth rules, see
 [docs/README.md](README.md).
@@ -19,6 +19,8 @@ For the full documentation map and source-of-truth rules, see
 - Rust toolchain (`cargo`, `rustc`)
 - Linux: GTK4 development libraries + `--features gtk-backend`
 - Windows: `--features windows-backend`
+
+This tutorial uses desktop filesystem paths and desktop menu/event-loop semantics. A future mobile application should use the planned opaque resource-handle and host-driven lifecycle APIs instead of assuming that a selected document is a filesystem path or that Rust owns the process event loop.
 
 ## Step 1: Start from a minimal native example
 

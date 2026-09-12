@@ -1,33 +1,21 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use gtk4 as gtk;
-use gtk::prelude::*;
 use gtk::glib::translate::ToGlibPtr;
+use gtk::prelude::*;
+use gtk4 as gtk;
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel,
-    Backend,
-    CanvasPrimitive,
-    CanvasRect,
-    CanvasScene,
-    Color,
-    ContainerDirection,
-    MenuId,
-    MenuItemId,
-    UiEvent,
-    VulkanCanvasHandle,
-    WidgetId,
-    WidgetKind,
-    WidgetSpec,
+    AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection,
+    MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 /// Renders a canvas scene through cairo: white background, 8 px grid dots,
@@ -56,7 +44,13 @@ fn draw_canvas_scene(ctx: &gtk::cairo::Context, scene: &Option<CanvasScene>) {
     for primitive in &scene.primitives {
         match primitive {
             CanvasPrimitive::Rect {
-                rect: CanvasRect { x, y, width, height },
+                rect:
+                    CanvasRect {
+                        x,
+                        y,
+                        width,
+                        height,
+                    },
                 fill,
                 stroke,
                 stroke_width,
@@ -74,14 +68,24 @@ fn draw_canvas_scene(ctx: &gtk::cairo::Context, scene: &Option<CanvasScene>) {
                     let _ = ctx.stroke();
                 }
             }
-            CanvasPrimitive::Line { from, to, color, width } => {
+            CanvasPrimitive::Line {
+                from,
+                to,
+                color,
+                width,
+            } => {
                 ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
                 ctx.set_line_width(*width as f64);
                 ctx.move_to(from.0 as f64, from.1 as f64);
                 ctx.line_to(to.0 as f64, to.1 as f64);
                 let _ = ctx.stroke();
             }
-            CanvasPrimitive::Text { pos, text, color, size } => {
+            CanvasPrimitive::Text {
+                pos,
+                text,
+                color,
+                size,
+            } => {
                 ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
                 ctx.set_font_size(*size as f64);
                 ctx.move_to(pos.0 as f64, pos.1 as f64);
@@ -259,8 +263,7 @@ fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
 }
 
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
-    rows
-        .iter()
+    rows.iter()
         .map(|row| row.join("\t"))
         .collect::<Vec<String>>()
         .join("\n")
@@ -272,7 +275,11 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     let mut alt = false;
     let mut key: Option<String> = None;
 
-    for token in shortcut.split('+').map(str::trim).filter(|value| !value.is_empty()) {
+    for token in shortcut
+        .split('+')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
         match token.to_ascii_lowercase().as_str() {
             "ctrl" | "control" | "cmd" | "command" => primary = true,
             "shift" => shift = true,
@@ -385,7 +392,9 @@ fn apply_widget_background_color(
     provider.load_from_data(&css);
 
     let Some(display) = gtk::gdk::Display::default() else {
-        return Err(GuiError::Backend("No default GTK display available".to_owned()));
+        return Err(GuiError::Backend(
+            "No default GTK display available".to_owned(),
+        ));
     };
 
     gtk::style_context_add_provider_for_display(
@@ -492,6 +501,13 @@ fn move_resize_x11_child_window(
     }
 }
 
+struct NativeDataGrid {
+    area: gtk::DrawingArea,
+    model: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>>,
+    frozen_rows: Rc<Cell<usize>>,
+    frozen_cols: Rc<Cell<usize>>,
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -518,7 +534,7 @@ enum NativeWidget {
     ComboBox(gtk::ComboBoxText),
     ProgressBar(gtk::ProgressBar),
     DataList(gtk::ListBox),
-    DataGrid(gtk::TextView),
+    DataGrid(NativeDataGrid),
     Canvas(gtk::DrawingArea),
 }
 
@@ -529,6 +545,7 @@ struct NativeMenu {
 
 impl NativeWidget {
     fn widget(&self) -> &gtk::Widget {
+        use gtk::prelude::*;
         match self {
             NativeWidget::Window(value) => value.upcast_ref(),
             NativeWidget::Container(value) => value.scroller.upcast_ref(),
@@ -631,11 +648,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let height_events = Rc::clone(&events);
                 win.connect_notify_local(Some("height"), move |value, _| {
-                    height_events.borrow_mut().push_back(UiEvent::WindowResized {
-                        widget_id,
-                        width: value.width(),
-                        height: value.height(),
-                    });
+                    height_events
+                        .borrow_mut()
+                        .push_back(UiEvent::WindowResized {
+                            widget_id,
+                            width: value.width(),
+                            height: value.height(),
+                        });
                 });
                 NativeWidget::Window(win)
             }
@@ -680,9 +699,7 @@ impl Backend for GtkBackend {
                 paned.set_position(ratio.max(0));
                 NativeWidget::SplitPane(paned)
             }
-            WidgetKind::Label => {
-                NativeWidget::Label(gtk::Label::new(spec.text.as_deref()))
-            }
+            WidgetKind::Label => NativeWidget::Label(gtk::Label::new(spec.text.as_deref())),
             WidgetKind::Button => {
                 let label = spec.text.clone().unwrap_or_else(|| "Button".to_owned());
                 let button = gtk::Button::with_label(&label);
@@ -736,11 +753,8 @@ impl Backend for GtkBackend {
             WidgetKind::SpinBox => {
                 let (min, max) = spec.range.unwrap_or((0, 100));
                 let step = spec.step.unwrap_or(1).max(1);
-                let spin = gtk::SpinButton::with_range(
-                    min as f64,
-                    max.max(min + 1) as f64,
-                    step as f64,
-                );
+                let spin =
+                    gtk::SpinButton::with_range(min as f64, max.max(min + 1) as f64, step as f64);
                 spin.set_value(spec.value.unwrap_or(min) as f64);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
@@ -797,7 +811,10 @@ impl Backend for GtkBackend {
             }
             WidgetKind::LinkLabel => {
                 let label = spec.text.clone().unwrap_or_else(|| "Open link".to_owned());
-                let url = spec.link_url.clone().unwrap_or_else(|| "https://example.com".to_owned());
+                let url = spec
+                    .link_url
+                    .clone()
+                    .unwrap_or_else(|| "https://example.com".to_owned());
                 let link = gtk::LinkButton::builder().uri(&url).label(&label).build();
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
@@ -813,9 +830,7 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = data_list_items(spec);
-                let drop_config = spec
-                    .row_drop_target
-                    .then(|| (Rc::clone(&events), spec.id));
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
@@ -829,11 +844,13 @@ impl Backend for GtkBackend {
                         let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
-                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                        widget_id,
-                        selected,
-                        index,
-                    });
+                    selection_events
+                        .borrow_mut()
+                        .push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
                 });
                 let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
@@ -843,10 +860,9 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                            widget_id,
-                            indices,
-                        });
+                        multi_events
+                            .borrow_mut()
+                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                     }
                 });
                 let activated_events = Rc::clone(&events);
@@ -863,9 +879,7 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = tree_rows(spec);
-                let drop_config = spec
-                    .row_drop_target
-                    .then(|| (Rc::clone(&events), spec.id));
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
@@ -875,11 +889,13 @@ impl Backend for GtkBackend {
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
                         .map(|label| label.text().to_string());
                     let index = row.map(|value| value.index() as usize);
-                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                        widget_id,
-                        selected,
-                        index,
-                    });
+                    selection_events
+                        .borrow_mut()
+                        .push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
                 });
                 let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
@@ -889,10 +905,9 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                            widget_id,
-                            indices,
-                        });
+                        multi_events
+                            .borrow_mut()
+                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                     }
                 });
                 let activated_events = Rc::clone(&events);
@@ -986,10 +1001,7 @@ impl Backend for GtkBackend {
                 NativeWidget::FileChooserDialog(button)
             }
             WidgetKind::AlertDialog => {
-                let label = spec
-                    .text
-                    .clone()
-                    .unwrap_or_else(|| "Show Alert".to_owned());
+                let label = spec.text.clone().unwrap_or_else(|| "Show Alert".to_owned());
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((180, 40));
                 button.set_size_request(width, height);
@@ -1138,9 +1150,7 @@ impl Backend for GtkBackend {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
                 let items = data_list_items(spec);
-                let drop_config = spec
-                    .row_drop_target
-                    .then(|| (Rc::clone(&events), spec.id));
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
 
                 let widget_id = spec.id;
@@ -1155,11 +1165,13 @@ impl Backend for GtkBackend {
                         let row_index = value.index();
                         (row_index >= 0).then_some(row_index as usize)
                     });
-                    selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                        widget_id,
-                        selected,
-                        index,
-                    });
+                    selection_events
+                        .borrow_mut()
+                        .push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index,
+                        });
                 });
 
                 let multi_events = Rc::clone(&events);
@@ -1170,10 +1182,9 @@ impl Backend for GtkBackend {
                             .iter()
                             .map(|row| row.index() as usize)
                             .collect();
-                        multi_events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                            widget_id,
-                            indices,
-                        });
+                        multi_events
+                            .borrow_mut()
+                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                     }
                 });
 
@@ -1191,10 +1202,13 @@ impl Backend for GtkBackend {
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
-                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> = Rc::new(RefCell::new(None));
-                
+                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> =
+                    Rc::new(RefCell::new(None));
+
                 if !spec.data_grid_rows.is_empty() {
-                    let simple = crate::widgets::SimpleDataGridModel { rows: spec.data_grid_rows.clone() };
+                    let simple = crate::widgets::SimpleDataGridModel {
+                        rows: spec.data_grid_rows.clone(),
+                    };
                     *model_ref.borrow_mut() = Some(Box::new(simple));
                 }
 
@@ -1216,27 +1230,32 @@ impl Backend for GtkBackend {
                         let total_cols = model.col_count();
                         let row_height = 24.0;
                         let col_width = 120.0;
-                        
+
                         // Optimize drawing by only rendering cells within the visible clip extents.
-                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((0.0, 0.0, total_cols as f64 * col_width, total_rows as f64 * row_height));
-                        
+                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((
+                            0.0,
+                            0.0,
+                            total_cols as f64 * col_width,
+                            total_rows as f64 * row_height,
+                        ));
+
                         let r_start = ((clip_y1 / row_height).floor() as usize).min(total_rows);
                         let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
                         let c_start = ((clip_x1 / col_width).floor() as usize).min(total_cols);
                         let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
-                        
+
                         ctx.set_font_size(14.0);
-                        
+
                         for r in r_start..r_end {
                             for c in c_start..c_end {
                                 let text = model.value_at(r, c);
                                 let x = (c as f64) * col_width;
                                 let y = (r as f64) * row_height;
-                                
+
                                 ctx.set_source_rgb(0.8, 0.8, 0.8);
                                 ctx.rectangle(x, y, col_width, row_height);
                                 let _ = ctx.stroke();
-                                
+
                                 ctx.set_source_rgb(0.0, 0.0, 0.0);
                                 ctx.move_to(x + 4.0, y + 18.0);
                                 let _ = ctx.show_text(&text);
@@ -1254,12 +1273,18 @@ impl Backend for GtkBackend {
                     let model_opt = click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
                         if r < model.row_count() {
-                            let text = if model.col_count() > 0 { model.value_at(r, 0) } else { String::new() };
-                            selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                                widget_id,
-                                selected: Some(text),
-                                index: Some(r),
-                            });
+                            let text = if model.col_count() > 0 {
+                                model.value_at(r, 0)
+                            } else {
+                                String::new()
+                            };
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::SelectionChanged {
+                                    widget_id,
+                                    selected: Some(text),
+                                    index: Some(r),
+                                });
                         }
                     }
                 });
@@ -1267,7 +1292,9 @@ impl Backend for GtkBackend {
                 let activated_events = Rc::clone(&events);
                 let double_click_model = Rc::clone(&model_ref);
                 click.connect_pressed(move |_gesture, n_press, _x, y| {
-                    if n_press != 2 { return; }
+                    if n_press != 2 {
+                        return;
+                    }
                     let r = (y / 24.0) as usize;
                     let model_opt = double_click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
@@ -1281,7 +1308,10 @@ impl Backend for GtkBackend {
                 });
                 area.add_controller(click);
 
-                NativeWidget::DataGrid(NativeDataGrid { area, model: model_ref })
+                NativeWidget::DataGrid(NativeDataGrid {
+                    area,
+                    model: model_ref,
+                })
             }
             WidgetKind::Canvas => {
                 let area = gtk::DrawingArea::new();
@@ -1356,7 +1386,12 @@ impl Backend for GtkBackend {
         };
 
         if let Some(color) = spec.background_color {
-            apply_widget_background_color(native.widget(), spec.id, color, &mut self.css_providers)?;
+            apply_widget_background_color(
+                native.widget(),
+                spec.id,
+                color,
+                &mut self.css_providers,
+            )?;
         }
 
         if let Some((x, y)) = spec.position {
@@ -1365,10 +1400,9 @@ impl Backend for GtkBackend {
 
         self.widgets.insert(spec.id, native);
         if spec.kind == WidgetKind::AlertDialog {
-            self.alert_levels.borrow_mut().insert(
-                spec.id,
-                spec.alert_level.unwrap_or(AlertLevel::Info),
-            );
+            self.alert_levels
+                .borrow_mut()
+                .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
         }
         if spec.row_drop_target {
             self.row_drop_targets.insert(spec.id);
@@ -1389,7 +1423,10 @@ impl Backend for GtkBackend {
 
     fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
         let Some(parent) = self.menus.get(&parent_id) else {
-            return Err(GuiError::Backend(format!("Parent menu not found: {}", parent_id.0)));
+            return Err(GuiError::Backend(format!(
+                "Parent menu not found: {}",
+                parent_id.0
+            )));
         };
         let items = gtk::gio::Menu::new();
         let root = gtk::gio::Menu::new();
@@ -1417,10 +1454,9 @@ impl Backend for GtkBackend {
         let action = gtk::gio::SimpleAction::new(&action_name, None);
         let events = Rc::clone(&self.events);
         action.connect_activate(move |_, _| {
-            events.borrow_mut().push_back(UiEvent::MenuItemSelected {
-                menu_id,
-                item_id,
-            });
+            events
+                .borrow_mut()
+                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
         });
         self.app.add_action(&action);
 
@@ -1488,12 +1524,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn show_confirm_dialog(
-        &mut self,
-        token: u64,
-        title: &str,
-        message: &str,
-    ) -> GuiResult<()> {
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         let parent = self.widgets.values().find_map(|widget| match widget {
             NativeWidget::Window(window) => Some(window.clone()),
             _ => None,
@@ -1652,7 +1683,9 @@ impl Backend for GtkBackend {
                 combo_box.set_active(Some(index as u32));
                 Ok(())
             }
-            NativeWidget::DataList(list) | NativeWidget::ListView(list) | NativeWidget::TreeView(list) => {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
                 }
@@ -1710,7 +1743,9 @@ impl Backend for GtkBackend {
                     return None;
                 }
                 let text = serialize_row_indices(&indices);
-                Some(gtk::gdk::ContentProvider::for_value(&gtk::glib::Value::from(text)))
+                Some(gtk::gdk::ContentProvider::for_value(
+                    &gtk::glib::Value::from(text),
+                ))
             });
             let begin_events = Rc::clone(&events);
             drag_source.connect_drag_begin(move |source, _drag| {
@@ -1780,14 +1815,18 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         };
-        
+
         let rows = model.row_count();
         let cols = model.col_count();
         grid.area.set_content_width((cols * 120) as i32);
@@ -1795,22 +1834,51 @@ impl Backend for GtkBackend {
 
         *grid.model.borrow_mut() = Some(model);
         grid.area.queue_draw();
-        
+
         Ok(())
     }
 
-    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, _row: usize, _height: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, _col: usize, _width: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, _rows: usize, _cols: usize) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
+        };
+
+        grid.frozen_rows.set(rows);
+        grid.frozen_cols.set(cols);
+        grid.area.queue_draw();
+
         Ok(())
     }
 
@@ -1912,7 +1980,9 @@ impl Backend for GtkBackend {
 
         match widget {
             NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                container.content.set_orientation(gtk_orientation(direction));
+                container
+                    .content
+                    .set_orientation(gtk_orientation(direction));
                 Ok(())
             }
             NativeWidget::SplitPane(pane) => {
@@ -1952,7 +2022,8 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::Backend(
-            "Built-in GTK cube renderer removed; use Vulkan renderer code in the example".to_owned(),
+            "Built-in GTK cube renderer removed; use Vulkan renderer code in the example"
+                .to_owned(),
         ))
     }
 
@@ -1978,10 +2049,15 @@ impl Backend for GtkBackend {
                 ));
             };
 
-            if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>() {
+            if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>()
+            {
                 let wayland_display = wayland_surface.display();
-                let Ok(wayland_display) = wayland_display.downcast::<gdk4_wayland::WaylandDisplay>() else {
-                    return Err(GuiError::Backend("Failed to access Wayland display".to_owned()));
+                let Ok(wayland_display) =
+                    wayland_display.downcast::<gdk4_wayland::WaylandDisplay>()
+                else {
+                    return Err(GuiError::Backend(
+                        "Failed to access Wayland display".to_owned(),
+                    ));
                 };
 
                 let wl_surface = unsafe {

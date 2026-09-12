@@ -16,8 +16,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsSeparatorWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsSeparatorWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -39,7 +39,8 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, label_top).expect("attach top label");
     ui.attach(container, separator).expect("attach separator");
-    ui.attach(container, label_bottom).expect("attach bottom label");
+    ui.attach(container, label_bottom)
+        .expect("attach bottom label");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

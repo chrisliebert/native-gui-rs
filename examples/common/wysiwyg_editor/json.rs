@@ -148,7 +148,11 @@ pub fn load(source: &str) -> Result<DesignDocument, Vec<ValidationError>> {
         Err(err) => {
             return Err(vec![ValidationError::new(
                 "$",
-                format!("invalid JSON near line {} column {}: {err}", err.line(), err.column()),
+                format!(
+                    "invalid JSON near line {} column {}: {err}",
+                    err.line(),
+                    err.column()
+                ),
             )]);
         }
     };
@@ -231,14 +235,22 @@ mod tests {
     fn round_trips_a_sign_in_design() {
         let mut doc = DesignDocument::new("Sign in");
         let root = doc.window_node().map(|window| window.id).unwrap();
-        let container = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Container, Some(root)));
+        let container = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
         doc.find_node_mut(container).unwrap().layout = LayoutProps::Absolute {
             x: 0,
             y: 0,
             width: 480,
             height: 360,
         };
-        let label = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(container)));
+        let label = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Label,
+            Some(container),
+        ));
         doc.find_node_mut(label).unwrap().props.text = Some("Username".to_owned());
 
         let json = save(&doc).expect("save");

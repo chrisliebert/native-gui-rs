@@ -53,4 +53,3 @@ impl<T: Clone + PartialEq> Signal<T> {
         self.inner.borrow_mut().listeners.push(Box::new(callback));
     }
 }
-

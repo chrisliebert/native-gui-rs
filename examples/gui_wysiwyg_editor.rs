@@ -52,11 +52,12 @@ mod wysiwyg_editor;
 ))]
 fn main() {
     use wysiwyg_editor::commands::{EditorCommand, History};
-    use wysiwyg_editor::document::{validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId};
+    use wysiwyg_editor::document::{
+        validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId,
+    };
     use wysiwyg_editor::json;
 
-    let backend =
-        platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
 
     // --- Shell widgets -------------------------------------------------
@@ -187,7 +188,11 @@ fn main() {
 
     let design_file = ui
         .app_data_dir()
-        .map(|dir| dir.join("native-gui-rs").join("wysiwyg-editor").join("design.ngrs-design.json"))
+        .map(|dir| {
+            dir.join("native-gui-rs")
+                .join("wysiwyg-editor")
+                .join("design.ngrs-design.json")
+        })
         .unwrap_or_else(|_| PathBuf::from("design.ngrs-design.json"));
 
     fn node_depth(doc: &DesignDocument, id: NodeId) -> usize {
@@ -203,7 +208,11 @@ fn main() {
         depth
     }
 
-    fn rebuild_tree(ui: &mut Ui<impl native_gui_rs::Backend>, tree_list: WidgetId, doc: &DesignDocument) {
+    fn rebuild_tree(
+        ui: &mut Ui<impl native_gui_rs::Backend>,
+        tree_list: WidgetId,
+        doc: &DesignDocument,
+    ) {
         let rows: Vec<String> = doc
             .nodes
             .iter()
@@ -283,12 +292,23 @@ fn main() {
             });
         }
         for node in doc.nodes.iter().filter(|node| node.parent.is_some()) {
-            let LayoutProps::Absolute { x, y, width, height } = node.layout else {
+            let LayoutProps::Absolute {
+                x,
+                y,
+                width,
+                height,
+            } = node.layout
+            else {
                 continue;
             };
             let is_selected = selected == Some(node.id);
             scene.primitives.push(CanvasPrimitive::Rect {
-                rect: CanvasRect { x, y, width, height },
+                rect: CanvasRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                },
                 fill: is_selected.then(|| Color::rgb(225, 239, 255)),
                 stroke: Some(if is_selected {
                     Color::rgb(28, 105, 190)
@@ -370,9 +390,7 @@ fn main() {
                     }
                 }
                 UiEvent::SelectionChanged {
-                    widget_id,
-                    index,
-                    ..
+                    widget_id, index, ..
                 } => {
                     if widget_id == palette {
                         if let Some(index) = index {
@@ -384,14 +402,16 @@ fn main() {
                         }
                     }
                 }
-                UiEvent::PointerDown { widget_id, x, y, .. } if widget_id == canvas => {
+                UiEvent::PointerDown {
+                    widget_id, x, y, ..
+                } if widget_id == canvas => {
                     let position = (x.round() as i32, y.round() as i32);
                     if let Some(kind) = armed {
                         actions.push(Action::PlaceAt(kind, position));
                     } else {
-                        actions.push(Action::CanvasSelect(
-                            wysiwyg_editor::interaction::hit_test(&doc, position),
-                        ));
+                        actions.push(Action::CanvasSelect(wysiwyg_editor::interaction::hit_test(
+                            &doc, position,
+                        )));
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
@@ -441,7 +461,8 @@ fn main() {
                 Action::Arm(index) => {
                     if let Some(kind) = palette_kinds.get(index).copied() {
                         armed = Some(kind);
-                        let _ = ui.set_text(status, &format!("Armed {kind:?}; click canvas to place"));
+                        let _ =
+                            ui.set_text(status, &format!("Armed {kind:?}; click canvas to place"));
                     }
                 }
                 Action::PlaceAt(kind, (x, y)) => {
@@ -479,27 +500,20 @@ fn main() {
                     selected = node_id;
                     tree_dirty = true;
                 }
-                Action::Save => {
-                    match json::save(&doc) {
-                        Ok(contents) => match std::fs::write(&design_file, contents) {
-                            Ok(()) => {
-                                let _ = ui.set_text(
-                                    status,
-                                    &format!("Saved {}", design_file.display()),
-                                );
-                            }
-                            Err(err) => {
-                                let _ = ui.set_text(status, &format!("Save failed: {err}"));
-                            }
-                        },
-                        Err(errors) => {
-                            let _ = ui.set_text(
-                                status,
-                                &format!("Save failed: {}", errors[0].message),
-                            );
+                Action::Save => match json::save(&doc) {
+                    Ok(contents) => match std::fs::write(&design_file, contents) {
+                        Ok(()) => {
+                            let _ =
+                                ui.set_text(status, &format!("Saved {}", design_file.display()));
                         }
+                        Err(err) => {
+                            let _ = ui.set_text(status, &format!("Save failed: {err}"));
+                        }
+                    },
+                    Err(errors) => {
+                        let _ = ui.set_text(status, &format!("Save failed: {}", errors[0].message));
                     }
-                }
+                },
                 Action::New => {
                     doc = DesignDocument::new("Untitled");
                     history = History::new(200);

@@ -34,8 +34,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsWindowWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsWindowWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -58,8 +58,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     while !closed.get() {
-        ui.dispatch_events(|_| {})
-            .expect("dispatch should succeed");
+        ui.dispatch_events(|_| {}).expect("dispatch should succeed");
         std::thread::sleep(Duration::from_millis(16));
     }
 }

@@ -1,11 +1,11 @@
-use native_gui_rs::{GuiResult, Ui};
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui_rs::GuiError;
+use native_gui_rs::{GuiResult, Ui};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-use native_gui_rs::backend::linux_gtk::GtkBackend;
-#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use gtk4 as gtk;
+#[cfg(all(target_os = "linux", feature = "gtk-backend"))]
+use native_gui_rs::backend::linux_gtk::GtkBackend;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 use native_gui_rs::backend::windows_win32::Win32Backend;
 
@@ -35,7 +35,11 @@ fn normalize_gtk_app_id(source: &str) -> String {
 
     let cleaned = suffix.trim_matches('-');
     let fallback = "native-gui-rs-example";
-    let segment = if cleaned.is_empty() { fallback } else { cleaned };
+    let segment = if cleaned.is_empty() {
+        fallback
+    } else {
+        cleaned
+    };
 
     format!("com.example.{segment}")
 }

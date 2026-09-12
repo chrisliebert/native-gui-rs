@@ -25,8 +25,8 @@ use native_gui_rs::{Backend, Ui, UiEvent, WidgetId, WidgetKind};
 fn main() {
     use data_grid_demo::{SortColumn, TaskTable};
 
-    let backend = platform_backend::make_backend("NativeGuiRsDataGridWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsDataGridWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -61,7 +61,10 @@ fn main() {
         .create(WidgetKind::DataGrid, None)
         .expect("grid should be created");
     let status = ui
-        .create(WidgetKind::Label, Some("Select a row or double-click to advance its status"))
+        .create(
+            WidgetKind::Label,
+            Some("Select a row or double-click to advance its status"),
+        )
         .expect("status should be created");
 
     ui.attach(window, container).expect("attach container");
@@ -69,7 +72,8 @@ fn main() {
     ui.attach(toolbar, filter).expect("attach filter");
     ui.attach(toolbar, sort_title).expect("attach title sort");
     ui.attach(toolbar, sort_owner).expect("attach owner sort");
-    ui.attach(toolbar, sort_priority).expect("attach priority sort");
+    ui.attach(toolbar, sort_priority)
+        .expect("attach priority sort");
     ui.attach(toolbar, sort_status).expect("attach status sort");
     ui.attach(container, grid).expect("attach grid");
     ui.attach(container, status).expect("attach status");
@@ -86,7 +90,8 @@ fn main() {
     fn refresh<B: Backend>(ui: &mut Ui<B>, grid: WidgetId, status: WidgetId, table: &TaskTable) {
         ui.set_data_grid_rows(grid, &table.rows())
             .expect("refresh task rows");
-        ui.set_text(status, table.message()).expect("refresh status");
+        ui.set_text(status, table.message())
+            .expect("refresh status");
     }
 
     loop {
@@ -112,7 +117,9 @@ fn main() {
                 table.toggle_sort(SortColumn::Status);
                 refresh(&mut ui, grid, status, &table);
             }
-            UiEvent::SelectionChanged { widget_id, index, .. } if widget_id == grid => {
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } if widget_id == grid => {
                 if let Some(index) = index {
                     table.select(index.saturating_sub(1));
                     let _ = ui.set_text(status, table.message());

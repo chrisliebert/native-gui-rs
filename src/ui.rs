@@ -4,30 +4,21 @@ use std::path::PathBuf;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::widgets::{AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{
+    AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+};
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VulkanCanvasHandle {
     /// Win32 native handles.
-    Win32 {
-        hwnd: usize,
-        hinstance: usize,
-    },
+    Win32 { hwnd: usize, hinstance: usize },
     /// Wayland native handles.
-    Wayland {
-        surface: usize,
-        display: usize,
-    },
+    Wayland { surface: usize, display: usize },
     /// X11 native handles.
-    X11 {
-        window: u64,
-        display: usize,
-    },
+    X11 { window: u64, display: usize },
     /// Mock backend token.
-    Mock {
-        token: usize,
-    },
+    Mock { token: usize },
 }
 
 /// Backend contract implemented by platform-specific renderers.
@@ -72,13 +63,32 @@ pub trait Backend {
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets a virtual data model for a data grid widget.
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()>;
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()>;
     /// Sets the height of a specific row in a data grid widget.
-    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, row: usize, height: i32) -> GuiResult<()>;
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        row: usize,
+        height: i32,
+    ) -> GuiResult<()>;
     /// Sets the width of a specific column in a data grid widget.
-    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, col: usize, width: i32) -> GuiResult<()>;
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        col: usize,
+        width: i32,
+    ) -> GuiResult<()>;
     /// Sets the number of frozen rows and columns in a data grid widget.
-    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, rows: usize, cols: usize) -> GuiResult<()>;
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()>;
     /// Sets hierarchical items for a tree view widget.
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
     /// Sets preferred position for widgets.
@@ -109,7 +119,11 @@ pub trait Backend {
     /// Draws a built-in colored 3D cube demo into a Vulkan canvas widget.
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Sets the scene content for a `WidgetKind::Canvas` widget.
-    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &crate::CanvasScene) -> GuiResult<()>;
+    fn set_canvas_scene(
+        &mut self,
+        widget_id: WidgetId,
+        scene: &crate::CanvasScene,
+    ) -> GuiResult<()>;
     /// Returns backend-native handle information for a Vulkan canvas widget.
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
     /// Adds a child widget to a parent widget.
@@ -155,12 +169,7 @@ pub trait Backend {
     fn wait_event(&mut self) -> GuiResult<UiEvent>;
     /// Shows a modal Yes/No confirm dialog; the answer is delivered as
     /// `UiEvent::DialogResponse { token, confirmed }`.
-    fn show_confirm_dialog(
-        &mut self,
-        token: u64,
-        title: &str,
-        message: &str,
-    ) -> GuiResult<()>;
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
 }
 
 /// Cross-platform UI manager over a concrete backend implementation.
@@ -234,10 +243,10 @@ impl<B: Backend> Ui<B> {
 
         self.backend.create_widget(&spec)?;
         self.widgets.insert(id, spec);
-        
+
         let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
         self.taffy_nodes.insert(id, node);
-        
+
         Ok(id)
     }
 
@@ -344,7 +353,10 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
+        ) {
             return Err(GuiError::UnsupportedWidget("set_value"));
         }
 
@@ -355,7 +367,9 @@ impl<B: Backend> Ui<B> {
     /// Sets numeric range for widgets that support it.
     pub fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
         if min > max {
-            return Err(GuiError::Backend("Widget range min must be <= max".to_owned()));
+            return Err(GuiError::Backend(
+                "Widget range min must be <= max".to_owned(),
+            ));
         }
 
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
@@ -391,7 +405,10 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_index"));
         }
 
@@ -400,11 +417,18 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets multiple selected indices for multi-select list/tree widgets.
-    pub fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+    pub fn set_selected_indices(
+        &mut self,
+        widget_id: WidgetId,
+        indices: &[usize],
+    ) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_indices"));
         }
 
@@ -418,13 +442,21 @@ impl<B: Backend> Ui<B> {
     /// Drags started from a source widget emit `UiEvent::DragStarted` with the
     /// dragged row indices; dropping onto a target emits `UiEvent::Dropped`
     /// with the hit-tested `target_index` and the `source_indices`.
-    pub fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+    pub fn set_row_drag(
+        &mut self,
+        widget_id: WidgetId,
+        source: bool,
+        target: bool,
+    ) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         if !matches!(
             spec.kind,
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::DataGrid | WidgetKind::TreeView
+            WidgetKind::ListView
+                | WidgetKind::DataList
+                | WidgetKind::DataGrid
+                | WidgetKind::TreeView
         ) {
             return Err(GuiError::UnsupportedWidget("set_row_drag"));
         }
@@ -474,7 +506,11 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets row-major cell values for a data grid widget.
-    pub fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+    pub fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: &[Vec<String>],
+    ) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -487,7 +523,11 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets a virtual data model for a data grid widget.
-    pub fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    pub fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
@@ -498,21 +538,44 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets the height of a specific row in a data grid widget.
-    pub fn set_data_grid_row_height(&mut self, widget_id: WidgetId, row: usize, height: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
-        self.backend.set_data_grid_row_height(widget_id, row, height)
+    pub fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        row: usize,
+        height: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend
+            .set_data_grid_row_height(widget_id, row, height)
     }
 
     /// Sets the width of a specific column in a data grid widget.
-    pub fn set_data_grid_col_width(&mut self, widget_id: WidgetId, col: usize, width: i32) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    pub fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        col: usize,
+        width: i32,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         self.backend.set_data_grid_col_width(widget_id, col, width)
     }
 
     /// Sets the number of frozen rows and columns in a data grid widget.
-    pub fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, rows: usize, cols: usize) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
-        self.backend.set_data_grid_frozen_panes(widget_id, rows, cols)
+    pub fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend
+            .set_data_grid_frozen_panes(widget_id, rows, cols)
     }
 
     /// Sets hierarchical items for a tree view widget.
@@ -529,7 +592,11 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets the current scene for a canvas widget.
-    pub fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &crate::CanvasScene) -> GuiResult<()> {
+    pub fn set_canvas_scene(
+        &mut self,
+        widget_id: WidgetId,
+        scene: &crate::CanvasScene,
+    ) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -680,7 +747,10 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -698,7 +768,10 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 
@@ -710,8 +783,12 @@ impl<B: Backend> Ui<B> {
 
     /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
     pub fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get(&widget_id) else { return Err(GuiError::WidgetNotFound(widget_id.0)); };
-        if spec.kind != WidgetKind::VulkanCanvas { return Err(GuiError::UnsupportedWidget("draw_demo_cube")); }
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::VulkanCanvas {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        }
         self.backend.draw_demo_cube(widget_id)
     }
 
@@ -724,7 +801,13 @@ impl<B: Backend> Ui<B> {
             style.size.height = taffy::style::Dimension::length(height);
             let _ = self.taffy.set_style(root_node, style);
         }
-        if let Ok(_) = self.taffy.compute_layout(root_node, taffy::geometry::Size { width: taffy::style::AvailableSpace::Definite(width), height: taffy::style::AvailableSpace::Definite(height) }) {
+        if let Ok(_) = self.taffy.compute_layout(
+            root_node,
+            taffy::geometry::Size {
+                width: taffy::style::AvailableSpace::Definite(width),
+                height: taffy::style::AvailableSpace::Definite(height),
+            },
+        ) {
             let mut widget_updates = Vec::new();
             for (id, node) in &self.taffy_nodes {
                 if *id == root_id {
@@ -759,7 +842,9 @@ impl<B: Backend> Ui<B> {
         };
 
         child_spec.parent = Some(parent);
-        if let (Some(&parent_node), Some(&child_node)) = (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child)) {
+        if let (Some(&parent_node), Some(&child_node)) =
+            (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
+        {
             let _ = self.taffy.add_child(parent_node, child_node);
         }
         self.backend.add_child(parent, child)
@@ -768,7 +853,9 @@ impl<B: Backend> Ui<B> {
     /// Reparents an existing child to a new parent.
     pub fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
         if child == new_parent {
-            return Err(GuiError::Backend("cannot reparent a widget to itself".to_owned()));
+            return Err(GuiError::Backend(
+                "cannot reparent a widget to itself".to_owned(),
+            ));
         }
 
         if !self.widgets.contains_key(&child) {
@@ -781,7 +868,9 @@ impl<B: Backend> Ui<B> {
         let mut ancestor = self.widgets.get(&new_parent).and_then(|spec| spec.parent);
         while let Some(parent_id) = ancestor {
             if parent_id == child {
-                return Err(GuiError::Backend("cannot create a widget parent cycle".to_owned()));
+                return Err(GuiError::Backend(
+                    "cannot create a widget parent cycle".to_owned(),
+                ));
             }
             ancestor = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
         }
@@ -975,7 +1064,10 @@ impl<B: Backend> Ui<B> {
         F: FnMut() + 'static,
     {
         if !self.menu_item_to_menu.contains_key(&item_id) {
-            return Err(GuiError::Backend(format!("Menu item not found: {}", item_id.0)));
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
         }
 
         self.on_menu_item_selected
@@ -1038,8 +1130,7 @@ impl<B: Backend> Ui<B> {
 }
 
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
-    rows
-        .iter()
+    rows.iter()
         .map(|row| row.join("\t"))
         .collect::<Vec<String>>()
         .join("\n")
@@ -1074,13 +1165,14 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let window = ui.create(WidgetKind::Window, Some("Main"))
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
             .expect("window should be created");
-        let button = ui.create(WidgetKind::Button, Some("Run"))
+        let button = ui
+            .create(WidgetKind::Button, Some("Run"))
             .expect("button should be created");
 
-        ui.attach(window, button)
-            .expect("attach should succeed");
+        ui.attach(window, button).expect("attach should succeed");
         ui.show(window).expect("window should show");
 
         assert_eq!(ui.widget_count(), 2);
@@ -1238,8 +1330,12 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let window = ui.create(WidgetKind::Window, Some("w")).expect("window created");
-        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        let window = ui
+            .create(WidgetKind::Window, Some("w"))
+            .expect("window created");
+        let button = ui
+            .create(WidgetKind::Button, Some("b"))
+            .expect("button created");
         ui.attach(window, button).expect("attached");
 
         if let Some(&node) = ui.taffy_nodes.get(&button) {
@@ -1270,7 +1366,9 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
+        let button = ui
+            .create(WidgetKind::Button, Some("b"))
+            .expect("button created");
         let err = ui.set_layout_root(button).expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
     }
@@ -1284,7 +1382,10 @@ mod tests {
             .on_menu_item_selected(MenuItemId(999), || {})
             .expect_err("unknown menu item should be rejected");
 
-        assert_eq!(err, GuiError::Backend("Menu item not found: 999".to_owned()));
+        assert_eq!(
+            err,
+            GuiError::Backend("Menu item not found: 999".to_owned())
+        );
     }
 
     #[test]
@@ -1309,11 +1410,16 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let list = ui.create(WidgetKind::ListView, None).expect("list created");
-        ui.set_selected_indices(list, &[0, 2]).expect("multi select set");
+        ui.set_selected_indices(list, &[0, 2])
+            .expect("multi select set");
         assert_eq!(ui.widget(list).unwrap().selected_indices, vec![0, 2]);
 
-        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
-        let err = ui.set_selected_indices(button, &[0]).expect_err("button rejected");
+        let button = ui
+            .create(WidgetKind::Button, Some("b"))
+            .expect("button created");
+        let err = ui
+            .set_selected_indices(button, &[0])
+            .expect_err("button rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_selected_indices"));
     }
 
@@ -1334,8 +1440,12 @@ mod tests {
             vec!["Documents".to_owned(), "  Archive".to_owned()]
         );
 
-        let button = ui.create(WidgetKind::Button, Some("b")).expect("button created");
-        let err = ui.set_tree_items(button, &items).expect_err("button rejected");
+        let button = ui
+            .create(WidgetKind::Button, Some("b"))
+            .expect("button created");
+        let err = ui
+            .set_tree_items(button, &items)
+            .expect_err("button rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_tree_items"));
     }
 
@@ -1401,10 +1511,7 @@ mod tests {
 
         ui.set_size(label, 120, 40)
             .expect("set size should support non-button widgets");
-        assert_eq!(
-            ui.widget(label).and_then(|spec| spec.size),
-            Some((120, 40))
-        );
+        assert_eq!(ui.widget(label).and_then(|spec| spec.size), Some((120, 40)));
     }
 
     #[test]
@@ -1442,7 +1549,10 @@ mod tests {
             .set_size(button, 0, 44)
             .expect_err("non-positive size should be rejected");
 
-        assert_eq!(err, GuiError::Backend("Widget size must be positive".to_owned()));
+        assert_eq!(
+            err,
+            GuiError::Backend("Widget size must be positive".to_owned())
+        );
     }
 
     #[test]
@@ -1462,7 +1572,10 @@ mod tests {
             Some((18, 26))
         );
         assert_eq!(
-            ui.backend().created.get(&button).and_then(|spec| spec.position),
+            ui.backend()
+                .created
+                .get(&button)
+                .and_then(|spec| spec.position),
             Some((18, 26))
         );
     }
@@ -1574,8 +1687,7 @@ mod tests {
         ui.set_data_grid_rows(source, &rows)
             .expect("source rows should be set");
 
-        ui.copy_to_clipboard(source)
-            .expect("copy should succeed");
+        ui.copy_to_clipboard(source).expect("copy should succeed");
         ui.paste_from_clipboard(target)
             .expect("paste should succeed");
 
@@ -1627,8 +1739,7 @@ mod tests {
         // Pasting back into a label replaces its text (calculator use case).
         ui.set_text(input, "clear").expect("input text");
         ui.copy_to_clipboard(input).expect("copy from input");
-        ui.paste_from_clipboard(label)
-            .expect("paste into label");
+        ui.paste_from_clipboard(label).expect("paste into label");
         assert_eq!(
             ui.widget(label).and_then(|spec| spec.text.clone()),
             Some("clear".to_owned())
@@ -1656,7 +1767,8 @@ mod tests {
         ];
 
         for kind in kinds {
-            let id = ui.create(kind, Some("demo"))
+            let id = ui
+                .create(kind, Some("demo"))
                 .expect("new widget kind should be creatable");
             assert_eq!(ui.widget(id).map(|spec| spec.kind), Some(kind));
         }
@@ -1667,38 +1779,59 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let slider = ui.create(WidgetKind::Slider, Some("slider"))
+        let slider = ui
+            .create(WidgetKind::Slider, Some("slider"))
             .expect("slider should be created");
         ui.set_range(slider, 0, 200).expect("range set");
         ui.set_step(slider, 5).expect("step set");
         ui.set_value(slider, 55).expect("value set");
 
-        let tabs = ui.create(WidgetKind::Tabs, Some("tabs"))
+        let tabs = ui
+            .create(WidgetKind::Tabs, Some("tabs"))
             .expect("tabs should be created");
         ui.set_selected_index(tabs, 0).expect("selected index set");
 
-        let image = ui.create(WidgetKind::Image, None)
+        let image = ui
+            .create(WidgetKind::Image, None)
             .expect("image should be created");
         ui.set_image_source(image, "./assets/icon.png")
             .expect("image source set");
 
-        let date = ui.create(WidgetKind::DatePicker, None)
+        let date = ui
+            .create(WidgetKind::DatePicker, None)
             .expect("date picker should be created");
         ui.set_date_value(date, "2026-03-06")
             .expect("date value set");
 
-        let link = ui.create(WidgetKind::LinkLabel, Some("Open docs"))
+        let link = ui
+            .create(WidgetKind::LinkLabel, Some("Open docs"))
             .expect("link label should be created");
         ui.set_link_url(link, "https://example.com")
             .expect("link url set");
 
-        assert_eq!(ui.widget(slider).and_then(|spec| spec.range), Some((0, 200)));
+        assert_eq!(
+            ui.widget(slider).and_then(|spec| spec.range),
+            Some((0, 200))
+        );
         assert_eq!(ui.widget(slider).and_then(|spec| spec.step), Some(5));
         assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(55));
-        assert_eq!(ui.widget(tabs).and_then(|spec| spec.selected_index), Some(0));
-        assert_eq!(ui.widget(image).and_then(|spec| spec.image_source.as_deref()), Some("./assets/icon.png"));
-        assert_eq!(ui.widget(date).and_then(|spec| spec.date_value.as_deref()), Some("2026-03-06"));
-        assert_eq!(ui.widget(link).and_then(|spec| spec.link_url.as_deref()), Some("https://example.com"));
+        assert_eq!(
+            ui.widget(tabs).and_then(|spec| spec.selected_index),
+            Some(0)
+        );
+        assert_eq!(
+            ui.widget(image)
+                .and_then(|spec| spec.image_source.as_deref()),
+            Some("./assets/icon.png")
+        );
+        assert_eq!(
+            ui.widget(date).and_then(|spec| spec.date_value.as_deref()),
+            Some("2026-03-06")
+        );
+        assert_eq!(
+            ui.widget(link).and_then(|spec| spec.link_url.as_deref()),
+            Some("https://example.com")
+        );
     }
 
     #[test]
@@ -1713,7 +1846,10 @@ mod tests {
         ui.set_checked(checkbox, true)
             .expect("set_checked should succeed");
 
-        assert_eq!(ui.widget(checkbox).and_then(|spec| spec.checked), Some(true));
+        assert_eq!(
+            ui.widget(checkbox).and_then(|spec| spec.checked),
+            Some(true)
+        );
     }
 
     #[test]
@@ -1776,7 +1912,10 @@ mod tests {
         let err = ui
             .set_step(slider, 0)
             .expect_err("non-positive step should be rejected");
-        assert_eq!(err, GuiError::Backend("Widget step must be positive".to_owned()));
+        assert_eq!(
+            err,
+            GuiError::Backend("Widget step must be positive".to_owned())
+        );
     }
 
     #[test]
@@ -1823,7 +1962,9 @@ mod tests {
             .expect("set_data_grid_rows should succeed");
 
         assert_eq!(
-            ui.widget(grid).map(|spec| spec.data_grid_rows.clone()).unwrap_or_default(),
+            ui.widget(grid)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap_or_default(),
             rows
         );
     }
@@ -1886,7 +2027,8 @@ mod tests {
             .expect("set_container_direction should succeed");
 
         assert_eq!(
-            ui.widget(container).and_then(|spec| spec.container_direction),
+            ui.widget(container)
+                .and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Horizontal)
         );
     }
@@ -1908,7 +2050,10 @@ mod tests {
             Some("Run the build")
         );
         assert_eq!(
-            ui.backend().created.get(&button).and_then(|spec| spec.tooltip.as_deref()),
+            ui.backend()
+                .created
+                .get(&button)
+                .and_then(|spec| spec.tooltip.as_deref()),
             Some("Run the build")
         );
     }
@@ -1967,7 +2112,9 @@ mod tests {
         let button = ui
             .create(WidgetKind::Button, Some("nope"))
             .expect("button should be created");
-        let err = ui.set_row_drag(button, true, false).expect_err("button rejected");
+        let err = ui
+            .set_row_drag(button, true, false)
+            .expect_err("button rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_row_drag"));
     }
 
@@ -2015,7 +2162,8 @@ mod tests {
             .create(WidgetKind::Window, Some("Main"))
             .expect("window should be created");
 
-        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
 
         assert_eq!(
             ui.wait_event().expect("wait should succeed"),
@@ -2023,7 +2171,8 @@ mod tests {
         );
         // The mock backend blocks until an event is pushed; pushing a second
         // event and waiting for it must return exactly that event.
-        ui.backend_mut().push_event(UiEvent::WindowClosed { widget_id: window });
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
         assert_eq!(
             ui.wait_event().expect("wait should succeed"),
             UiEvent::WindowClosed { widget_id: window }
@@ -2044,7 +2193,8 @@ mod tests {
             widget_id: window,
             index: Some(2),
         });
-        ui.dispatch_events(|event| seen.push(event));
+        ui.dispatch_events(|event| seen.push(event))
+            .expect("event dispatch should succeed");
         assert_eq!(
             seen,
             vec![UiEvent::Activated {

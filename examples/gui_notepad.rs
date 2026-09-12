@@ -18,7 +18,9 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::declarative::{Button, Container, DeclarativeUi, FileChooserDialog, Label, TextArea, Window};
+use native_gui_rs::declarative::{
+    Button, Container, DeclarativeUi, FileChooserDialog, Label, TextArea, Window,
+};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -69,48 +71,40 @@ fn main() {
                         .child(
                             FileChooserDialog::new("Open File...")
                                 .bind_id(&mut open_btn)
-                                .size(120.0, 32.0)
+                                .size(120.0, 32.0),
                         )
-                        .child(
-                            Button::new("Save")
-                                .bind_id(&mut save_btn)
-                                .size(100.0, 32.0)
-                        )
+                        .child(Button::new("Save").bind_id(&mut save_btn).size(100.0, 32.0))
                         .child(
                             FileChooserDialog::new("Save As...")
                                 .bind_id(&mut save_as_btn)
-                                .size(120.0, 32.0)
-                        )
+                                .size(120.0, 32.0),
+                        ),
                 )
-                .child(
-                    TextArea::new("")
-                        .bind_id(&mut text_area)
-                        .flex_grow(1.0)
-                )
-                .child(
-                    Label::new("")
-                        .bind_id(&mut status_label)
-                        .padding(6.0)
-                )
+                .child(TextArea::new("").bind_id(&mut text_area).flex_grow(1.0))
+                .child(Label::new("").bind_id(&mut status_label).padding(6.0)),
         );
 
-    ui.render(&mut app).expect("failed to render declarative UI");
+    ui.render(&mut app)
+        .expect("failed to render declarative UI");
 
     // Add a basic menu bar as well
     let menu_id = ui.create_menu().expect("create menu");
-    
+
     let file_menu = ui.add_submenu(menu_id, "File").expect("add File submenu");
     let mi_new = ui.add_menu_item(file_menu, "New").expect("add New");
     let mi_open = ui.add_menu_item(file_menu, "Open").expect("add Open");
     let mi_save = ui.add_menu_item(file_menu, "Save").expect("add Save");
-    let mi_save_as = ui.add_menu_item(file_menu, "Save As...").expect("add Save As");
+    let mi_save_as = ui
+        .add_menu_item(file_menu, "Save As...")
+        .expect("add Save As");
     let mi_exit = ui.add_menu_item(file_menu, "Exit").expect("add Exit");
 
     let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit submenu");
     let mi_copy = ui.add_menu_item(edit_menu, "Copy").expect("add Copy");
     let mi_paste = ui.add_menu_item(edit_menu, "Paste").expect("add Paste");
 
-    ui.attach_menu_to_window(window_id, menu_id).expect("attach menu");
+    ui.attach_menu_to_window(window_id, menu_id)
+        .expect("attach menu");
 
     ui.set_size(window_id, 600, 480).unwrap();
     ui.compute_layout(window_id, 600.0, 480.0).unwrap();
@@ -126,7 +120,8 @@ fn main() {
     })
     .expect("register close callback");
 
-    let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(notepad_core::Document::new()));
+    let doc: Rc<RefCell<notepad_core::Document>> =
+        Rc::new(RefCell::new(notepad_core::Document::new()));
 
     while !should_exit.get() {
         let mut load_file = None;
@@ -149,7 +144,11 @@ fn main() {
                         doc.borrow_mut().set_text(text);
                     }
                 }
-                UiEvent::SelectionChanged { widget_id, selected, index: _ } => {
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    index: _,
+                } => {
                     if widget_id == open_btn {
                         if let Some(path) = selected {
                             load_file = Some(path);
@@ -203,7 +202,10 @@ fn main() {
 
         if open_chooser {
             if dirty {
-                let _ = ui.set_text(status_label, "Unsaved changes — save or Save As before Open");
+                let _ = ui.set_text(
+                    status_label,
+                    "Unsaved changes — save or Save As before Open",
+                );
             } else {
                 let _ = ui.activate(open_btn);
             }
@@ -286,4 +288,3 @@ fn main() {
 fn main() {
     eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
 }
-

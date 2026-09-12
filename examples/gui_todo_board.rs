@@ -49,8 +49,7 @@ use native_gui_rs::{Ui, UiEvent};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend =
-        platform_backend::make_backend("NativeGuiRsTodoBoard").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsTodoBoard").expect("create backend");
     let mut ui = Ui::new(backend);
 
     // App core: the exact same code runs on GTK, Win32, and the mock backend.
@@ -61,7 +60,8 @@ fn main() {
     ui.set_layout_root(board.widgets.window)
         .expect("register layout root");
 
-    ui.set_size(board.widgets.window, 980, 640).expect("window size");
+    ui.set_size(board.widgets.window, 980, 640)
+        .expect("window size");
     ui.compute_layout(board.widgets.window, 980.0, 640.0)
         .expect("initial layout");
 
@@ -142,8 +142,8 @@ fn main() {
         if let Some(since) = dirty_since {
             if since.elapsed() >= Duration::from_millis(500) {
                 dirty_since = None;
-                let json = serde_json::to_string_pretty(&board.state)
-                    .map_err(|err| err.to_string());
+                let json =
+                    serde_json::to_string_pretty(&board.state).map_err(|err| err.to_string());
                 match json {
                     Ok(json) => {
                         let path = data_path.clone();

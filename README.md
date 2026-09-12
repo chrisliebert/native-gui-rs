@@ -10,12 +10,14 @@ If you are building a desktop app in Rust, you usually have to compromise:
 1. **The Webview Tax:** Ship a 200MB embedded browser just to render a few buttons (Tauri/Electron).
 2. **The Uncanny Valley:** Use a custom GPU renderer that draws its own pixels, breaking system accessibility and never quite looking like a native Windows or macOS app (Egui/Iced).
 
-`native-gui-rs` is the antidote. It is a cross-platform GUI library with a single shared widget API that compiles down to each platform's *genuine* OS controls:
+`native-gui-rs` is the antidote. It is a cross-platform desktop GUI library with a single shared widget API that compiles down to each supported platform's *genuine* OS controls:
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
 - 🍎 **macOS** — Cocoa backend in active development
+
+Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
 
 ### Why native-gui-rs?
 
@@ -173,24 +175,27 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 ## Architecture
 
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
-- `Backend` trait defines native operations for widget/menu creation, updates (`set_text`, `set_checked`, `set_size`, `set_position`, `set_alert_level`, data list/grid setters), layout, and event polling.
+- `Backend` defines native widget operations, while the current desktop backends also provide event polling and blocking `wait_event` for `Ui::run_until_closed`.
+- Future mobile hosts will use a separate host-driven lifecycle contract for Activity/scene attach, detach, suspension, restoration, and UI-thread callbacks. They will preserve widget construction and normalized events without taking ownership of an Android or iOS run loop.
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
+
+The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
 
 ## How native-gui-rs compares
 
 | | **native-gui-rs** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
 | Rendering | **Native OS widgets** (Win32 / GTK4) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
-| Cross-platform | Windows, Linux, (macOS soon) | ✅ | ✅ | ✅ | ✅ |
+| Cross-platform | Windows, Linux, macOS in development; Android/iOS planned separately | ✅ | ✅ | ✅ | ✅ |
 | Looks 100% native | ✅ out of the box | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
 | Footprint | Tiny, no browser | Small | Small | Small | Ships a webview |
 
-**The one-liner:** if you want your Rust desktop app to *be* a native app — real platform controls, no webview, and first-class headless testing — `native-gui-rs` is the shared API to build against.
+**The one-liner:** if you want your Rust desktop app to *be* a native app — real platform controls, no webview shell, and first-class headless testing — `native-gui-rs` is the shared API to build against. Android and iOS are planned future hosts with a distinct lifecycle contract.
 
 ## Build and run
 

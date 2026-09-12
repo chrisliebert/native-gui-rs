@@ -3,17 +3,8 @@ use std::path::PathBuf;
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel,
-    Backend,
-    Color,
-    ContainerDirection,
-    MenuId,
-    MenuItemId,
-    UiEvent,
-    VulkanCanvasHandle,
-    WidgetId,
-    WidgetKind,
-    WidgetSpec,
+    AlertLevel, Backend, Color, ContainerDirection, MenuId, MenuItemId, UiEvent,
+    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 #[derive(Debug, Default)]
@@ -97,12 +88,7 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn show_confirm_dialog(
-        &mut self,
-        token: u64,
-        title: &str,
-        message: &str,
-    ) -> GuiResult<()> {
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         // Headless backend: record the request; tests push the matching
         // `UiEvent::DialogResponse` to simulate the user's answer.
         self.confirm_requests
@@ -130,7 +116,10 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
+        ) {
             return Err(GuiError::UnsupportedWidget("set_value"));
         }
 
@@ -166,7 +155,10 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_index"));
         }
 
@@ -178,7 +170,10 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView
+        ) {
             return Err(GuiError::UnsupportedWidget("set_selected_indices"));
         }
 
@@ -192,7 +187,10 @@ impl Backend for MockBackend {
         };
         if !matches!(
             spec.kind,
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::DataGrid | WidgetKind::TreeView
+            WidgetKind::ListView
+                | WidgetKind::DataList
+                | WidgetKind::DataGrid
+                | WidgetKind::TreeView
         ) {
             return Err(GuiError::UnsupportedWidget("set_row_drag"));
         }
@@ -234,7 +232,11 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, _model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        _model: Box<dyn crate::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
         if !self.created.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
@@ -244,18 +246,39 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, _row: usize, _height: i32) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, _col: usize, _width: i32) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
-    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, _rows: usize, _cols: usize) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        _rows: usize,
+        _cols: usize,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
         Ok(())
     }
 
@@ -343,7 +366,10 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
 
@@ -360,7 +386,10 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane) {
+        if !matches!(
+            spec.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
             return Err(GuiError::UnsupportedWidget("set_container_scroll"));
         }
 
@@ -379,7 +408,11 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &crate::CanvasScene) -> GuiResult<()> {
+    fn set_canvas_scene(
+        &mut self,
+        widget_id: WidgetId,
+        scene: &crate::CanvasScene,
+    ) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };

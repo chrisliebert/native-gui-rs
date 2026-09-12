@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what CI runs and what each feature looks like on the reference backend (GTK4 on Linux). The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. See the [documentation map](README.md) for the boundaries between this matrix, the test plan, and the widget reference.
+Canonical current platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs and what each desktop feature looks like on the reference backend (GTK4 on Linux). The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
 
 ## Test levels
 
@@ -23,6 +23,15 @@ Canonical platform/backend test matrix and per-feature screenshot gallery for `n
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo check --examples --features cocoa-backend` | junit | Live (compile-only) |
+
+### Planned mobile matrix
+
+| Planned Cell | Host | Backend | Required profile | Status |
+|---|---|---|---|---|
+| MOBILE-001 | Linux/Windows host plus Android emulator/device | Android View host | Mock/Android mobile profile MOB-C01-C10 + Canvas | Planned; B-106/B-107 |
+| MOBILE-002 | macOS host plus iOS simulator/device | UIKit scene host | Mock/iOS mobile profile MOB-C01-C10 + Canvas | Planned; B-106/B-112 |
+
+These cells require the mobile host projects, package templates, emulator/simulator jobs, and physical-device evidence described in B-106 through B-117. They must not be reported as desktop backend coverage or substituted for Cocoa desktop parity.
 
 ### Local parity
 

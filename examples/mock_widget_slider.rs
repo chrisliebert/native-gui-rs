@@ -5,7 +5,9 @@ fn main() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Slider widget example")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Slider widget example"))
+        .unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
     let slider = ui.create(WidgetKind::Slider, None).unwrap();
 

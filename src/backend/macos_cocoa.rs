@@ -2,12 +2,14 @@
 // This module provides the macOS-specific backend implementation for the GUI library.
 
 use crate::widgets::{WidgetKind, WidgetSpec};
-use cocoa::appkit::{NSBezelStyle, NSButton, NSTextField, NSTabView, NSTabViewItem, NSWindow};
+use cocoa::appkit::{NSBezelStyle, NSButton, NSTabView, NSTabViewItem, NSTextField, NSWindow};
+use cocoa::base::{id, nil, NO, YES};
 use cocoa::foundation::{NSPoint, NSRect, NSSize, NSString};
-use cocoa::base::{nil, YES, NO, id};
 
 // Import missing types
-use cocoa::appkit::{NSApp, NSWindowStyleMask, NSBackingStoreBuffered, NSImageView, NSImage, NSOpenPanel};
+use cocoa::appkit::{
+    NSApp, NSBackingStoreBuffered, NSImage, NSImageView, NSOpenPanel, NSWindowStyleMask,
+};
 
 // Import the NSSavePanel trait to resolve the runModal method error
 use cocoa::appkit::NSSavePanel;
@@ -16,7 +18,7 @@ use cocoa::appkit::NSSavePanel;
 use objc::msg_send;
 
 // Import the `sel` and `class` macros
-use objc::{sel, class};
+use objc::{class, sel};
 
 // Import the `sel_impl` macro
 use objc::sel_impl;
@@ -45,7 +47,10 @@ pub fn create_widget(widget: &WidgetSpec) {
                 )
             };
             unsafe {
-                cocoa::appkit::NSWindow::setTitle_(window, NSString::alloc(nil).init_str("macOS Window"));
+                cocoa::appkit::NSWindow::setTitle_(
+                    window,
+                    NSString::alloc(nil).init_str("macOS Window"),
+                );
                 window.makeKeyAndOrderFront_(nil);
             }
         }
@@ -53,11 +58,14 @@ pub fn create_widget(widget: &WidgetSpec) {
             let button = unsafe {
                 cocoa::appkit::NSButton::initWithFrame_(
                     NSButton::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 20.), NSSize::new(100., 40.))
+                    NSRect::new(NSPoint::new(20., 20.), NSSize::new(100., 40.)),
                 )
             };
             unsafe {
-                cocoa::appkit::NSButton::setTitle_(button, NSString::alloc(nil).init_str("Click Me"));
+                cocoa::appkit::NSButton::setTitle_(
+                    button,
+                    NSString::alloc(nil).init_str("Click Me"),
+                );
                 button.setBezelStyle_(NSBezelStyle::NSRoundedBezelStyle);
             }
         }
@@ -65,7 +73,7 @@ pub fn create_widget(widget: &WidgetSpec) {
             let label = unsafe {
                 cocoa::appkit::NSTextField::initWithFrame_(
                     NSTextField::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 80.), NSSize::new(200., 40.))
+                    NSRect::new(NSPoint::new(20., 80.), NSSize::new(200., 40.)),
                 )
             };
             unsafe {
@@ -78,13 +86,16 @@ pub fn create_widget(widget: &WidgetSpec) {
             let radio_button = unsafe {
                 cocoa::appkit::NSButton::initWithFrame_(
                     NSButton::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 140.), NSSize::new(120., 40.))
+                    NSRect::new(NSPoint::new(20., 140.), NSSize::new(120., 40.)),
                 )
             };
             unsafe {
                 // Replace setButtonType_ with a comment explaining its absence
                 // radio_button.setButtonType_(1); // Removed due to missing method
-                cocoa::appkit::NSButton::setTitle_(radio_button, NSString::alloc(nil).init_str("Option 1"));
+                cocoa::appkit::NSButton::setTitle_(
+                    radio_button,
+                    NSString::alloc(nil).init_str("Option 1"),
+                );
             }
         }
         WidgetKind::Slider => {
@@ -102,13 +113,16 @@ pub fn create_widget(widget: &WidgetSpec) {
             let checkbox = unsafe {
                 cocoa::appkit::NSButton::initWithFrame_(
                     NSButton::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 260.), NSSize::new(120., 40.))
+                    NSRect::new(NSPoint::new(20., 260.), NSSize::new(120., 40.)),
                 )
             };
             unsafe {
                 // Remove the unresolved setButtonType_ method call
                 // checkbox.setButtonType_(3); // Removed due to missing method
-                cocoa::appkit::NSButton::setTitle_(checkbox, NSString::alloc(nil).init_str("Check Me"));
+                cocoa::appkit::NSButton::setTitle_(
+                    checkbox,
+                    NSString::alloc(nil).init_str("Check Me"),
+                );
             }
         }
         WidgetKind::ProgressBar => {
@@ -125,7 +139,7 @@ pub fn create_widget(widget: &WidgetSpec) {
             let text_input = unsafe {
                 cocoa::appkit::NSTextField::initWithFrame_(
                     NSTextField::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 380.), NSSize::new(200., 40.))
+                    NSRect::new(NSPoint::new(20., 380.), NSSize::new(200., 40.)),
                 )
             };
             unsafe {
@@ -163,10 +177,14 @@ pub fn create_widget(widget: &WidgetSpec) {
         WidgetKind::Image => {
             // Disambiguate ambiguous initWithFrame_ method calls for NSImageView
             let image_view = unsafe {
-                cocoa::appkit::NSImageView::initWithFrame_(NSImageView::alloc(nil), NSRect::new(NSPoint::new(20., 880.), NSSize::new(200., 200.)))
+                cocoa::appkit::NSImageView::initWithFrame_(
+                    NSImageView::alloc(nil),
+                    NSRect::new(NSPoint::new(20., 880.), NSSize::new(200., 200.)),
+                )
             };
             unsafe {
-                let image = NSImage::alloc(nil).initWithContentsOfFile_(NSString::alloc(nil).init_str("/path/to/image.png"));
+                let image = NSImage::alloc(nil)
+                    .initWithContentsOfFile_(NSString::alloc(nil).init_str("/path/to/image.png"));
                 // Disambiguate the setImage_ method call for image_view
                 cocoa::appkit::NSImageView::setImage_(image_view, image);
             }
@@ -184,7 +202,7 @@ pub fn create_widget(widget: &WidgetSpec) {
             let link_label = unsafe {
                 cocoa::appkit::NSTextField::initWithFrame_(
                     NSTextField::alloc(nil),
-                    NSRect::new(NSPoint::new(20., 1160.), NSSize::new(300., 40.))
+                    NSRect::new(NSPoint::new(20., 1160.), NSSize::new(300., 40.)),
                 )
             };
             unsafe {

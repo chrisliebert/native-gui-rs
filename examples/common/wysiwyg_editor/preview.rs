@@ -256,8 +256,18 @@ mod tests {
         let doc = sign_in_doc();
         let ops = preview_ops(&doc);
         assert!(ops.iter().any(|op| matches!(op, PreviewOp::Show { .. })));
-        assert!(ops.iter().filter(|op| matches!(op, PreviewOp::Attach { .. })).count() == 2);
-        assert!(ops.iter().filter(|op| matches!(op, PreviewOp::Create { .. })).count() == 3);
+        assert!(
+            ops.iter()
+                .filter(|op| matches!(op, PreviewOp::Attach { .. }))
+                .count()
+                == 2
+        );
+        assert!(
+            ops.iter()
+                .filter(|op| matches!(op, PreviewOp::Create { .. }))
+                .count()
+                == 3
+        );
     }
 
     #[test]

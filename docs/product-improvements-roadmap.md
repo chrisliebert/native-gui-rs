@@ -2,13 +2,15 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
-This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories.
+This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Android and iOS are intentionally outside this milestone set and are planned separately in [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md), backlog B-101 through B-117.
 
 ## Program goals
 
 - Achieve practical cross-platform parity across Windows, Linux, and macOS.
 - Improve developer productivity through stronger declarative UX and testing.
 - Increase production readiness: stability, accessibility, async behavior, and documentation.
+
+The desktop roadmap also supplies prerequisites for mobile: M4 establishes the UI-thread task bridge, M7 accessibility, M11 scale/DPI behavior, and M15 the threading contract. None of these milestones implies that a mobile backend is already supported.
 
 ## Milestone table
 

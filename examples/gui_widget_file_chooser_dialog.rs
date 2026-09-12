@@ -22,8 +22,8 @@ use native_gui_rs::{Ui, UiEvent, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsFileChooserDialog")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsFileChooserDialog").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -36,8 +36,7 @@ fn main() {
         .create(WidgetKind::FileChooserDialog, Some("Choose a file..."))
         .expect("file chooser should be created");
 
-    ui.attach(window, container)
-        .expect("attach container");
+    ui.attach(window, container).expect("attach container");
     ui.attach(container, file_chooser)
         .expect("attach file chooser");
     ui.show(window).expect("show window");
@@ -47,12 +46,14 @@ fn main() {
     let mut closed = false;
     while !closed {
         ui.dispatch_events(|event| match event {
-            UiEvent::SelectionChanged { widget_id, selected, index: _ } if widget_id == file_chooser => {
-                match selected {
-                    Some(path) => println!("Selected file: {path}"),
-                    None => println!("File chooser canceled"),
-                }
-            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected,
+                index: _,
+            } if widget_id == file_chooser => match selected {
+                Some(path) => println!("Selected file: {path}"),
+                None => println!("File chooser canceled"),
+            },
             UiEvent::WindowClosed { widget_id } if widget_id == window => {
                 closed = true;
             }

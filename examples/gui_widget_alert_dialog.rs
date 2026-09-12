@@ -16,8 +16,7 @@ use native_gui_rs::{AlertLevel, Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsAlertDialog")
-        .expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsAlertDialog").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -44,18 +43,15 @@ fn main() {
     ui.set_alert_level(error_alert, AlertLevel::Error)
         .expect("set error alert level");
 
-    ui.attach(window, container)
-        .expect("attach container");
-    ui.attach(container, info_alert)
-        .expect("attach info alert");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, info_alert).expect("attach info alert");
     ui.attach(container, warning_alert)
         .expect("attach warning alert");
     ui.attach(container, error_alert)
         .expect("attach error alert");
 
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

@@ -109,7 +109,8 @@ impl EditorCommand {
     pub fn apply(&self, doc: &mut DesignDocument) {
         match self {
             EditorCommand::AddNode { node, index } => {
-                doc.nodes.insert((*index).min(doc.nodes.len()), node.clone());
+                doc.nodes
+                    .insert((*index).min(doc.nodes.len()), node.clone());
             }
             EditorCommand::RemoveNode { node, .. } => {
                 let ids = doc.subtree_ids(node.id);
@@ -125,9 +126,8 @@ impl EditorCommand {
             }
             EditorCommand::ResizeNode { id, to, .. } => {
                 if let Some(node) = doc.find_node_mut(*id) {
-                    if let super::document::LayoutProps::Absolute {
-                        width, height, ..
-                    } = &mut node.layout
+                    if let super::document::LayoutProps::Absolute { width, height, .. } =
+                        &mut node.layout
                     {
                         *width = to.width;
                         *height = to.height;
@@ -215,86 +215,124 @@ impl EditorCommand {
 fn set_prop(props: &mut super::document::NodeProps, field: PropField, value: Option<PropValue>) {
     let value = value.map(|value| value);
     match field {
-        PropField::Text => props.text = value.and_then(|v| match v {
-            PropValue::Text(text) => Some(text),
-            _ => None,
-        }),
-        PropField::Checked => props.checked = value.and_then(|v| match v {
-            PropValue::Checked(checked) => Some(checked),
-            _ => None,
-        }),
-        PropField::Range => props.range = value.and_then(|v| match v {
-            PropValue::Range(min, max) => Some((min, max)),
-            _ => None,
-        }),
-        PropField::Step => props.step = value.and_then(|v| match v {
-            PropValue::Step(step) => Some(step),
-            _ => None,
-        }),
-        PropField::Value => props.value = value.and_then(|v| match v {
-            PropValue::Value(number) => Some(number),
-            _ => None,
-        }),
-        PropField::GroupName => props.group_name = value.and_then(|v| match v {
-            PropValue::GroupName(name) => Some(name),
-            _ => None,
-        }),
-        PropField::TabItems => props.tab_items = value
-            .and_then(|v| match v {
-                PropValue::TabItems(items) => Some(items),
+        PropField::Text => {
+            props.text = value.and_then(|v| match v {
+                PropValue::Text(text) => Some(text),
                 _ => None,
             })
-            .unwrap_or_default(),
-        PropField::SelectedIndex => props.selected_index = value.and_then(|v| match v {
-            PropValue::SelectedIndex(index) => Some(index),
-            _ => None,
-        }),
-        PropField::DataListItems => props.data_list_items = value
-            .and_then(|v| match v {
-                PropValue::DataListItems(items) => Some(items),
+        }
+        PropField::Checked => {
+            props.checked = value.and_then(|v| match v {
+                PropValue::Checked(checked) => Some(checked),
                 _ => None,
             })
-            .unwrap_or_default(),
-        PropField::DataGridRows => props.data_grid_rows = value
-            .and_then(|v| match v {
-                PropValue::DataGridRows(rows) => Some(rows),
+        }
+        PropField::Range => {
+            props.range = value.and_then(|v| match v {
+                PropValue::Range(min, max) => Some((min, max)),
                 _ => None,
             })
-            .unwrap_or_default(),
-        PropField::ImageSource => props.image_source = value.and_then(|v| match v {
-            PropValue::ImageSource(source) => Some(source),
-            _ => None,
-        }),
-        PropField::DateValue => props.date_value = value.and_then(|v| match v {
-            PropValue::DateValue(date) => Some(date),
-            _ => None,
-        }),
-        PropField::LinkUrl => props.link_url = value.and_then(|v| match v {
-            PropValue::LinkUrl(url) => Some(url),
-            _ => None,
-        }),
-        PropField::SplitRatio => props.split_ratio = value.and_then(|v| match v {
-            PropValue::SplitRatio(ratio) => Some(ratio),
-            _ => None,
-        }),
-        PropField::BackgroundColor => props.background_color = value.and_then(|v| match v {
-            PropValue::BackgroundColor(color) => Some(color),
-            _ => None,
-        }),
-        PropField::ContainerDirection => props.container_direction = value.and_then(|v| match v {
-            PropValue::ContainerDirection(direction) => Some(direction),
-            _ => None,
-        }),
-        PropField::ContainerScrollVertical => props.container_scroll_vertical =
-            value.and_then(|v| match v {
-                PropValue::ContainerScrollVertical(scroll) => Some(scroll),
+        }
+        PropField::Step => {
+            props.step = value.and_then(|v| match v {
+                PropValue::Step(step) => Some(step),
                 _ => None,
-            }).unwrap_or(false),
-        PropField::ContainerScrollHorizontal => props.container_scroll_horizontal =
-            value.and_then(|v| match v {
-                PropValue::ContainerScrollHorizontal(scroll) => Some(scroll),
+            })
+        }
+        PropField::Value => {
+            props.value = value.and_then(|v| match v {
+                PropValue::Value(number) => Some(number),
                 _ => None,
-            }).unwrap_or(false),
+            })
+        }
+        PropField::GroupName => {
+            props.group_name = value.and_then(|v| match v {
+                PropValue::GroupName(name) => Some(name),
+                _ => None,
+            })
+        }
+        PropField::TabItems => {
+            props.tab_items = value
+                .and_then(|v| match v {
+                    PropValue::TabItems(items) => Some(items),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        }
+        PropField::SelectedIndex => {
+            props.selected_index = value.and_then(|v| match v {
+                PropValue::SelectedIndex(index) => Some(index),
+                _ => None,
+            })
+        }
+        PropField::DataListItems => {
+            props.data_list_items = value
+                .and_then(|v| match v {
+                    PropValue::DataListItems(items) => Some(items),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        }
+        PropField::DataGridRows => {
+            props.data_grid_rows = value
+                .and_then(|v| match v {
+                    PropValue::DataGridRows(rows) => Some(rows),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        }
+        PropField::ImageSource => {
+            props.image_source = value.and_then(|v| match v {
+                PropValue::ImageSource(source) => Some(source),
+                _ => None,
+            })
+        }
+        PropField::DateValue => {
+            props.date_value = value.and_then(|v| match v {
+                PropValue::DateValue(date) => Some(date),
+                _ => None,
+            })
+        }
+        PropField::LinkUrl => {
+            props.link_url = value.and_then(|v| match v {
+                PropValue::LinkUrl(url) => Some(url),
+                _ => None,
+            })
+        }
+        PropField::SplitRatio => {
+            props.split_ratio = value.and_then(|v| match v {
+                PropValue::SplitRatio(ratio) => Some(ratio),
+                _ => None,
+            })
+        }
+        PropField::BackgroundColor => {
+            props.background_color = value.and_then(|v| match v {
+                PropValue::BackgroundColor(color) => Some(color),
+                _ => None,
+            })
+        }
+        PropField::ContainerDirection => {
+            props.container_direction = value.and_then(|v| match v {
+                PropValue::ContainerDirection(direction) => Some(direction),
+                _ => None,
+            })
+        }
+        PropField::ContainerScrollVertical => {
+            props.container_scroll_vertical = value
+                .and_then(|v| match v {
+                    PropValue::ContainerScrollVertical(scroll) => Some(scroll),
+                    _ => None,
+                })
+                .unwrap_or(false)
+        }
+        PropField::ContainerScrollHorizontal => {
+            props.container_scroll_horizontal = value
+                .and_then(|v| match v {
+                    PropValue::ContainerScrollHorizontal(scroll) => Some(scroll),
+                    _ => None,
+                })
+                .unwrap_or(false)
+        }
     }
 }
 
@@ -450,7 +488,10 @@ mod tests {
             new: Some(PropValue::Text("Hello".to_owned())),
         };
         command.apply(&mut doc);
-        assert_eq!(doc.find_node(id).unwrap().props.text.as_deref(), Some("Hello"));
+        assert_eq!(
+            doc.find_node(id).unwrap().props.text.as_deref(),
+            Some("Hello")
+        );
         command.invert().apply(&mut doc);
         assert_eq!(doc.find_node(id).unwrap().props.text, None);
     }

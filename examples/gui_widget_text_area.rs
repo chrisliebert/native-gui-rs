@@ -16,8 +16,8 @@ use native_gui_rs::{Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsTextAreaWidget")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsTextAreaWidget").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -35,13 +35,10 @@ fn main() {
 
     ui.set_size(text_area, 480, 220)
         .expect("size should be set");
-    ui.attach(window, container)
-        .expect("attach container");
-    ui.attach(container, text_area)
-        .expect("attach text area");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, text_area).expect("attach text area");
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

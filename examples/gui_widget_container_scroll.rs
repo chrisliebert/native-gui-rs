@@ -16,8 +16,8 @@ use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsContainerScroll")
-        .expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsContainerScroll").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -33,7 +33,10 @@ fn main() {
         .expect("set root direction");
 
     let title = ui
-        .create(WidgetKind::Label, Some("Scrollable container with large text entry"))
+        .create(
+            WidgetKind::Label,
+            Some("Scrollable container with large text entry"),
+        )
         .expect("title label should be created");
 
     let scrollable = ui
@@ -57,13 +60,13 @@ fn main() {
 
     ui.attach(window, root).expect("attach root to window");
     ui.attach(root, title).expect("attach title");
-    ui.attach(root, scrollable).expect("attach scrollable container");
+    ui.attach(root, scrollable)
+        .expect("attach scrollable container");
     ui.attach(scrollable, large_entry)
         .expect("attach large entry");
 
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui)
-        .expect("event loop should run");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
 #[cfg(not(any(

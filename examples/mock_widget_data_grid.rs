@@ -35,10 +35,16 @@ fn main() {
         widget_id: grid,
         index: Some(1),
     });
-    if let Some(UiEvent::SelectionChanged { index: Some(index), .. }) = ui.poll_event().unwrap() {
+    if let Some(UiEvent::SelectionChanged {
+        index: Some(index), ..
+    }) = ui.poll_event().unwrap()
+    {
         table.select(index.saturating_sub(1));
     }
-    if let Some(UiEvent::Activated { index: Some(index), .. }) = ui.poll_event().unwrap() {
+    if let Some(UiEvent::Activated {
+        index: Some(index), ..
+    }) = ui.poll_event().unwrap()
+    {
         table.activate(index.saturating_sub(1));
     }
     assert_eq!(table.selected_id(), Some(101));
