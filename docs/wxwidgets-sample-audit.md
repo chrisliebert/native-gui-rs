@@ -57,7 +57,8 @@ retained drawing API rather than separate ad hoc backends.
 
 Of the 45 **API first** families, 12 are unblocked by capability work already in
 the backlog. The remaining 33 depend on capabilities that had no tracking; they
-collapse into 23 capability items, filed as B-154 through B-176. Every row in
+collapse into 23 capability items, filed as B-158-B-176 and B-182-B-185 (the
+four P1 rows avoid the concurrent COCOA-00x IDs). Every row in
 the disposition matrix above is therefore either covered, composable now,
 traceable to an existing backlog item, or traceable to a new capability item.
 
@@ -78,10 +79,10 @@ traceable to an existing backlog item, or traceable to a new capability item.
 
 | Capability | Unblocks families | Backlog | Entry condition |
 |---|---|---|---|
-| Desktop accessibility semantics | `access` | B-154 | Native accessibility evidence per backend, not stored metadata |
-| Focus, tab order, keyboard/char/IME, shortcut precedence | `keyboard`, `taborder`, `caret` | B-155 | Event-order contract and Mock fixtures; caret metrics land with B-126/B-079 |
-| Localization | `internat` | B-156 | Missing-key and fallback rules defined |
-| Theming, system theme, art provider | `artprov` | B-157 | Theme tokens, light/dark change events, screenshot evidence |
+| Desktop accessibility semantics | `access` | B-182 | Native accessibility evidence per backend, not stored metadata |
+| Focus, tab order, keyboard/char/IME, shortcut precedence | `keyboard`, `taborder`, `caret` | B-183 | Event-order contract and Mock fixtures; caret metrics land with B-126/B-079 |
+| Localization | `internat` | B-184 | Missing-key and fallback rules defined |
+| Theming, system theme, art provider | `artprov` | B-185 | Theme tokens, light/dark change events, screenshot evidence |
 | Display and monitor metrics | `display` | B-158 | Multi-display Mock fixture; vocabulary shared with B-135 |
 | Power and session lifecycle | `power` | B-159 | Unsupported states return capability errors |
 | Tray/taskbar, notifications, notification sound | `taskbar`, `taskbarbutton`, `sound` | B-160 | Headless Mock semantics and lifecycle ownership |

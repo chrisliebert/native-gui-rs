@@ -172,6 +172,62 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 
 ## Architecture
 
+`native-gui-rs` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
+
+### Layered architecture
+
+```mermaid
+flowchart TB
+    subgraph APP["Applications and examples"]
+        CORE["Shared app core - examples/common/*.rs"]
+        GUI["Native entry points - gui_* examples"]
+        MOCKX["Headless entry points - mock_* walkthroughs"]
+    end
+
+    subgraph API["Shared, backend-agnostic model - src/"]
+        UI["Ui&lt;B: Backend&gt; - widget graph, callbacks, clipboard"]
+        MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
+        EVENTS["UiEvent + dispatch_events / run_until_closed"]
+        MENUS["Menus - MenuId / MenuItemId"]
+        LAYOUT["declarative.rs + Taffy layout"]
+        STATE["state.rs - reactive signals (Signal&lt;T&gt;)"]
+    end
+
+    SEAM{{"Backend trait - the only platform seam"}}
+
+    subgraph BACKENDS["Backends - src/backend/"]
+        MOCKB["MockBackend - always compiled, headless widget graph"]
+        GTKB["GtkBackend - Linux + gtk-backend feature"]
+        WINB["Win32Backend - Windows + windows-backend feature"]
+        COCOAB["macos_cocoa - macOS + cocoa-backend, in development"]
+    end
+
+    subgraph NATIVE["Native toolkits"]
+        GTK["GTK4 widgets"]
+        WIN["Win32 controls"]
+        NS["AppKit controls"]
+    end
+
+    GUI --> CORE
+    MOCKX --> CORE
+    CORE -->|"Ui::new(backend)"| UI
+    UI --> MODEL
+    UI --> EVENTS
+    UI --> MENUS
+    UI --> LAYOUT
+    UI --> STATE
+    UI -->|delegates every widget operation| SEAM
+    SEAM --> MOCKB
+    SEAM --> GTKB
+    SEAM --> WINB
+    SEAM --> COCOAB
+    GTKB --> GTK
+    WINB --> WIN
+    COCOAB --> NS
+```
+
+Key types:
+
 - `Ui<B: Backend>` is the cross-platform UI builder/manager.
 - `Backend` defines native widget operations, while the current desktop backends also provide event polling and blocking `wait_event` for `Ui::run_until_closed`.
 - Future mobile hosts will use a separate host-driven lifecycle contract for Activity/scene attach, detach, suspension, restoration, and UI-thread callbacks. They will preserve widget construction and normalized events without taking ownership of an Android or iOS run loop.
@@ -179,6 +235,73 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
+
+### Backends are selected at compile time
+
+One shared source tree and one shared widget API compile down to whichever backend the target OS and enabled features allow — examples pick theirs in `examples/common/platform_backend.rs`. No native backend is enabled by default, so `cargo check --examples` passes on every platform and only the `Mock` backend is compiled for tests; the macOS module additionally needs `target_os = macos` plus `cocoa-backend`.
+
+```mermaid
+flowchart TD
+    SRC["One example source - examples/gui_widget_button.rs"]
+    SRC --> GATE{"platform_backend.rs cfg gate"}
+
+    GATE -->|target_os = windows + windows-backend| WIN["Win32Backend - real Win32 controls"]
+    GATE -->|target_os = linux + gtk-backend| GTK["GtkBackend - real GTK4 controls"]
+    GATE -->|no matching native backend| FB["Fallback main() - the example still compiles under cargo check"]
+
+    LIB["src/backend/ modules"]
+    LIB --> MOCK["MockBackend - always compiled, headless widget graph on every target"]
+    LIB --> MAC["macos_cocoa - macOS + cocoa-backend, AppKit controls in development"]
+    MOCK --> TESTS["cargo test / cargo nextest run --profile ci"]
+```
+
+### Event lifecycle
+
+Native callbacks are normalized into `UiEvent`s by the backend, then drained by `Ui::dispatch_events` (non-blocking) or `Ui::run_until_closed` (blocking until `WindowClosed`). Every event recomputes the declarative layout on resize, runs registered callbacks, and finally reaches your handler.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as App / example
+    participant Ui as Ui&lt;B&gt;
+    participant Be as Backend impl
+    participant Os as Native control
+
+    App->>Ui: create(WidgetKind::Button, "Press")
+    Ui->>Be: create_widget(WidgetSpec)
+    Be->>Os: construct native control
+    Ui-->>App: WidgetId
+    App->>Ui: attach(...) / show(window)
+    App->>Ui: register callbacks (on_window_close, on_menu_item_selected)
+
+    Note over Os: User clicks the control
+    Os->>Be: WM_COMMAND (BN_CLICKED) / "clicked" signal
+    Be->>Be: normalize to UiEvent and queue it
+
+    App->>Ui: dispatch_events(handler) or run_until_closed(handler)
+    Ui->>Be: poll_event() / wait_event()
+    Be-->>Ui: UiEvent::Clicked
+    Ui->>Ui: dispatch_event - recompute layout on resize, then run callbacks
+    Ui-->>App: handler(event)
+```
+
+### Recommended app structure
+
+App examples follow the same pattern: keep state, layout, persistence, and rendering in a backend-agnostic core, then give it a thin native entry point and a headless twin. Both entry points drive the same `Ui` API; only the backend type differs.
+
+```mermaid
+flowchart TB
+    GUI["gui_&lt;name&gt;.rs - native entry point<br/>make_backend + native event loop"]
+    MOCK["mock_&lt;name&gt;.rs - headless twin<br/>MockBackend + scripted interaction"]
+    CORE["Shared app core - examples/common/&lt;name&gt;.rs<br/>widget tree, layout, persistence, rendering"]
+    UI["Ui&lt;B: Backend&gt; - backend-agnostic"]
+    BE["Concrete backend - GtkBackend / Win32Backend / MockBackend"]
+
+    GUI --> CORE
+    MOCK --> CORE
+    CORE -->|"create / attach / show / set_* / dispatch_events"| UI
+    UI -->|"constructed with"| BE
+```
 
 The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
 
@@ -194,8 +317,6 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 | Footprint | Tiny, no browser | Small | Small | Small | Ships a webview |
 
 **The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
-
-## Build and run
 
 ## Example index
 

@@ -114,14 +114,14 @@ struct NativeWidget {
 }
 
 /// Renders the shared widget model with AppKit controls.
-pub struct CocoaBackend {
+pub struct MacosBackend {
     app: id,
     run_loop_mode: id,
     widgets: HashMap<WidgetId, NativeWidget>,
     events: VecDeque<UiEvent>,
 }
 
-impl CocoaBackend {
+impl MacosBackend {
     /// Creates the backend and configures the shared `NSApplication`.
     ///
     /// Must be called on the main thread.
@@ -255,7 +255,7 @@ impl CocoaBackend {
     }
 }
 
-impl Drop for CocoaBackend {
+impl Drop for MacosBackend {
     fn drop(&mut self) {
         unsafe {
             for (_, entry) in self.widgets.drain() {
@@ -374,7 +374,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
     Ok(view)
 }
 
-impl Backend for CocoaBackend {
+impl Backend for MacosBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         if self.widgets.contains_key(&spec.id) {
             return Err(GuiError::Backend(format!(
