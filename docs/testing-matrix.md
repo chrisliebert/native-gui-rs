@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs and what each desktop feature looks like on the reference backend (GTK4 on Linux). The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
+Canonical current platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs and what each desktop feature looks like on the reference backend (GTK4 on Linux). For the complete cross-platform visual matrix across Windows, macOS, Linux, Android, and iOS, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**. The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
 
 ## Test levels
 

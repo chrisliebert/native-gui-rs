@@ -2643,6 +2643,40 @@ unsafe extern "system" fn edit_subclass_proc(
     CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
 }
 
+unsafe extern "system" fn grid_editor_subclass_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_KEYDOWN: u32 = 0x0100;
+    const VK_RETURN: usize = 0x0D;
+    const VK_ESCAPE: usize = 0x1B;
+    const WM_KILLFOCUS: u32 = 0x0008;
+
+    if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
+        return LRESULT(0);
+    }
+    if msg == WM_KEYDOWN && wparam.0 == VK_ESCAPE {
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_CANCELED, wparam, lparam);
+        return LRESULT(0);
+    }
+    if msg == WM_KILLFOCUS {
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
+    }
+
+    let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+    if original.0.is_null() {
+        return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC = std::mem::transmute(original.0);
+    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(Some(original_proc), hwnd, msg, wparam, lparam)
+}
+
 /// Subclasses a read-only multiline DataGrid EDIT so clicks report the
 /// clicked row: `WM_LBUTTONUP` → `WM_BRIDGED_GRID_SELECT` (SelectionChanged)
 /// and `WM_LBUTTONDBLCLK` → `WM_BRIDGED_GRID_ACTIVATE` (Activated); the line
