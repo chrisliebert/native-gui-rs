@@ -1,0 +1,532 @@
+//! Shared localization model (B-184 / CAP-003, unblocks the `internat` example).
+//!
+//! Decisions frozen here (see `docs/backlog.md` B-184):
+//! - **Fallback chain**: exact tag (`de-at`) → language (`de`) → app default
+//!   (exact → language) → the key itself. Missing keys are recorded, never
+//!   panics.
+//! - **Plural rules** are a deliberately small, deterministic CLDR-lite model:
+//!   English-family `one`/`other`, Polish/Russian-family `one`/`few`/`many`,
+//!   and `other` for everything else. Catalogs declare the forms they use.
+//! - **Number/date formatting** uses per-locale data shipped with this module
+//!   (separators and a few date patterns) — platform resource formats are
+//!   never hard-wired into the shared API, and unknown input passes through
+//!   unchanged.
+//! - **Runtime changes** switch the active locale in place; apps re-render the
+//!   strings they own (`set_locale` returns whether the locale changed).
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+/// A normalized language tag such as `de-at` or `en`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Locale {
+    tag: String,
+    language: String,
+}
+
+impl Locale {
+    /// Parses and normalizes a tag: `_` becomes `-`, everything is
+    /// lowercased, and empty input becomes `und` (undetermined).
+    pub fn parse(tag: &str) -> Self {
+        let normalized = tag.trim().replace('_', "-").to_lowercase();
+        let normalized = if normalized.is_empty() {
+            "und".to_owned()
+        } else {
+            normalized
+        };
+        let language = normalized.split('-').next().unwrap_or("und").to_owned();
+        Self {
+            tag: normalized,
+            language,
+        }
+    }
+
+    /// The normalized full tag (`de-at`).
+    pub fn tag(&self) -> &str {
+        &self.tag
+    }
+
+    /// The language subtag (`de`).
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
+    /// The region subtag (`at`), when present.
+    pub fn region(&self) -> Option<&str> {
+        self.tag.split_once('-').map(|(_, region)| region)
+    }
+}
+
+impl fmt::Display for Locale {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.tag)
+    }
+}
+
+/// CLDR-lite plural categories.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PluralCategory {
+    Zero,
+    One,
+    Two,
+    Few,
+    Many,
+    Other,
+}
+
+impl PluralCategory {
+    /// Stable lowercase name, used in catalogs and diagnostics.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            PluralCategory::Zero => "zero",
+            PluralCategory::One => "one",
+            PluralCategory::Two => "two",
+            PluralCategory::Few => "few",
+            PluralCategory::Many => "many",
+            PluralCategory::Other => "other",
+        }
+    }
+}
+
+/// Deterministic CLDR-lite plural selection.
+///
+/// English/German/Spanish/Italian-style languages use `one` for 1 and `other`
+/// otherwise; Polish/Russian/Ukrainian-style languages use `one`/`few`/`many`
+/// with the standard modulo rules; all other languages fall back to `other`.
+pub fn plural_category(locale: &Locale, count: i64) -> PluralCategory {
+    let count = count.unsigned_abs();
+    match locale.language() {
+        "en" | "de" | "nl" | "es" | "it" | "pt" | "sv" => {
+            if count == 1 {
+                PluralCategory::One
+            } else {
+                PluralCategory::Other
+            }
+        }
+        "pl" | "ru" | "uk" => {
+            let last_two = count % 100;
+            let last = count % 10;
+            if count == 1 {
+                PluralCategory::One
+            } else if (2..=4).contains(&last) && !(12..=14).contains(&last_two) {
+                PluralCategory::Few
+            } else {
+                PluralCategory::Many
+            }
+        }
+        _ => PluralCategory::Other,
+    }
+}
+
+/// One catalog message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Message {
+    /// A single string; `{n}` substitutes the count when one is supplied.
+    Simple(String),
+    /// Plural forms; the first matching `PluralCategory` for the locale and
+    /// count is rendered, with `{n}` substituted.
+    Plural(Vec<(PluralCategory, String)>),
+}
+
+impl Message {
+    fn render(&self, locale: &Locale, count: Option<i64>) -> String {
+        match self {
+            Message::Simple(text) => match count {
+                Some(count) => text.replace("{n}", &count.to_string()),
+                None => text.clone(),
+            },
+            Message::Plural(forms) => {
+                let count = count.unwrap_or(0);
+                let category = plural_category(locale, count);
+                let template = forms
+                    .iter()
+                    .find(|(form, _)| *form == category)
+                    .or_else(|| {
+                        forms
+                            .iter()
+                            .find(|(form, _)| *form == PluralCategory::Other)
+                    })
+                    .map(|(_, text)| text.as_str())
+                    .unwrap_or("");
+                template.replace("{n}", &count.to_string())
+            }
+        }
+    }
+}
+
+/// Messages for one locale.
+#[derive(Debug, Clone, Default)]
+pub struct MessageCatalog {
+    messages: HashMap<String, Message>,
+}
+
+impl MessageCatalog {
+    /// Creates an empty catalog.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Inserts a simple message.
+    pub fn insert(&mut self, key: &str, text: &str) {
+        self.messages
+            .insert(key.to_owned(), Message::Simple(text.to_owned()));
+    }
+
+    /// Inserts a plural message; forms are tried in the given order.
+    pub fn insert_plural(&mut self, key: &str, forms: &[(PluralCategory, &str)]) {
+        self.messages.insert(
+            key.to_owned(),
+            Message::Plural(
+                forms
+                    .iter()
+                    .map(|(category, text)| (*category, (*text).to_owned()))
+                    .collect(),
+            ),
+        );
+    }
+
+    /// Number of stored messages.
+    pub fn len(&self) -> usize {
+        self.messages.len()
+    }
+
+    /// Whether the catalog has no messages.
+    pub fn is_empty(&self) -> bool {
+        self.messages.is_empty()
+    }
+
+    fn get(&self, key: &str) -> Option<&Message> {
+        self.messages.get(key)
+    }
+}
+
+/// Locale-aware lookup and formatting.
+#[derive(Debug)]
+pub struct Localizer {
+    default: Locale,
+    current: Locale,
+    catalogs: HashMap<String, MessageCatalog>,
+    missing: Vec<String>,
+    missing_set: HashSet<String>,
+}
+
+impl Localizer {
+    /// Creates a localizer with a default locale and no catalogs.
+    pub fn new(default: Locale) -> Self {
+        Self {
+            current: default.clone(),
+            default,
+            catalogs: HashMap::new(),
+            missing: Vec::new(),
+            missing_set: HashSet::new(),
+        }
+    }
+
+    /// Registers (or replaces) the catalog for a locale.
+    pub fn add_catalog(&mut self, locale: Locale, catalog: MessageCatalog) {
+        self.catalogs.insert(locale.tag, catalog);
+    }
+
+    /// The active locale.
+    pub fn locale(&self) -> &Locale {
+        &self.current
+    }
+
+    /// The default locale used at the end of the fallback chain.
+    pub fn default_locale(&self) -> &Locale {
+        &self.default
+    }
+
+    /// Switches the active locale; returns `true` when it changed.
+    pub fn set_locale(&mut self, locale: Locale) -> bool {
+        if self.current == locale {
+            false
+        } else {
+            self.current = locale;
+            true
+        }
+    }
+
+    /// Resolves `key` through the fallback chain: exact tag → language →
+    /// default exact → default language → the key itself (recorded as
+    /// missing). The key is returned when nothing matches.
+    pub fn tr(&mut self, key: &str) -> String {
+        if let Some(message) = self.lookup(key, None) {
+            return message;
+        }
+        self.note_missing(key);
+        key.to_owned()
+    }
+
+    /// Like [`Localizer::tr`] but renders the plural form for `count`.
+    pub fn trn(&mut self, key: &str, count: i64) -> String {
+        if let Some(message) = self.lookup(key, Some(count)) {
+            return message;
+        }
+        self.note_missing(key);
+        format!("{key} ({count})")
+    }
+
+    fn lookup(&self, key: &str, count: Option<i64>) -> Option<String> {
+        let tags = [
+            self.current.tag.clone(),
+            self.current.language.clone(),
+            self.default.tag.clone(),
+            self.default.language.clone(),
+        ];
+        for tag in tags {
+            if let Some(catalog) = self.catalogs.get(&tag) {
+                if let Some(message) = catalog.get(key) {
+                    return Some(message.render(&self.current, count));
+                }
+            }
+        }
+        None
+    }
+
+    fn note_missing(&mut self, key: &str) {
+        if self.missing_set.insert(key.to_owned()) {
+            self.missing.push(key.to_owned());
+        }
+    }
+
+    /// Missing keys in first-seen order (deduplicated).
+    pub fn missing_keys(&self) -> &[String] {
+        &self.missing
+    }
+
+    /// Clears the missing-key log.
+    pub fn clear_missing_keys(&mut self) {
+        self.missing.clear();
+        self.missing_set.clear();
+    }
+
+    /// Formats a number with the active locale's separators.
+    ///
+    /// Locale data is intentionally small and deterministic: `de`/`es`/`it`/
+    /// `pt`/`ru`/`pl` group with `.` and separate decimals with `,`;
+    /// `fr` groups with a space; English-style locales group with `,` and
+    /// separate decimals with `.`. This is fixture-quality data for tests and
+    /// examples, not a full resource-format implementation.
+    pub fn format_number(&self, value: f64, decimals: usize) -> String {
+        let (group, decimal) = number_separators(self.current.language());
+        let negative = value.is_sign_negative() && value != 0.0;
+        let rendered = format!("{:.*}", decimals, value.abs());
+        let (integer, fraction) = match rendered.split_once('.') {
+            Some((integer, fraction)) => (integer.to_owned(), Some(fraction.to_owned())),
+            None => (rendered, None),
+        };
+
+        let mut grouped = String::new();
+        let digits: Vec<char> = integer.chars().collect();
+        for (index, digit) in digits.iter().enumerate() {
+            if index > 0 && (digits.len() - index).is_multiple_of(3) {
+                grouped.push(group);
+            }
+            grouped.push(*digit);
+        }
+
+        let mut result = String::new();
+        if negative {
+            result.push('-');
+        }
+        result.push_str(&grouped);
+        if let Some(fraction) = fraction {
+            result.push(decimal);
+            result.push_str(&fraction);
+        }
+        result
+    }
+
+    /// Formats an ISO `YYYY-MM-DD` date with the active locale's pattern:
+    /// `en-US` → `MM/DD/YYYY`, other `en` → `DD/MM/YYYY`, `de`/`ru`/`pl` →
+    /// `DD.MM.YYYY`, everything else → `DD/MM/YYYY`. Input that is not a
+    /// valid ISO date passes through unchanged.
+    pub fn format_date(&self, iso_date: &str) -> String {
+        let Some((year, month, day)) = parse_iso_date(iso_date) else {
+            return iso_date.to_owned();
+        };
+        match date_pattern(self.current.language(), self.current.region()) {
+            DatePattern::MonthDayYear => format!("{month:02}/{day:02}/{year:04}"),
+            DatePattern::DayMonthYear => format!("{day:02}/{month:02}/{year:04}"),
+            DatePattern::DayMonthYearDotted => format!("{day:02}.{month:02}.{year:04}"),
+        }
+    }
+}
+
+fn number_separators(language: &str) -> (char, char) {
+    match language {
+        "de" | "es" | "it" | "pt" | "ru" | "pl" => ('.', ','),
+        "fr" => (' ', ','),
+        _ => (',', '.'),
+    }
+}
+
+enum DatePattern {
+    MonthDayYear,
+    DayMonthYear,
+    DayMonthYearDotted,
+}
+
+fn date_pattern(language: &str, region: Option<&str>) -> DatePattern {
+    match language {
+        "en" => match region {
+            Some("us") | None => DatePattern::MonthDayYear,
+            _ => DatePattern::DayMonthYear,
+        },
+        "de" | "ru" | "pl" => DatePattern::DayMonthYearDotted,
+        _ => DatePattern::DayMonthYear,
+    }
+}
+
+fn parse_iso_date(iso_date: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = iso_date.split('-');
+    let year: u32 = parts.next()?.parse().ok()?;
+    let month: u32 = parts.next()?.parse().ok()?;
+    let day: u32 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    Some((year, month, day))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn english() -> MessageCatalog {
+        let mut catalog = MessageCatalog::new();
+        catalog.insert("greeting", "Hello");
+        catalog.insert_plural(
+            "files",
+            &[
+                (PluralCategory::One, "{n} file"),
+                (PluralCategory::Other, "{n} files"),
+            ],
+        );
+        catalog
+    }
+
+    fn german() -> MessageCatalog {
+        let mut catalog = MessageCatalog::new();
+        catalog.insert("greeting", "Hallo");
+        catalog
+    }
+
+    fn polish() -> MessageCatalog {
+        let mut catalog = MessageCatalog::new();
+        catalog.insert_plural(
+            "files",
+            &[
+                (PluralCategory::One, "{n} plik"),
+                (PluralCategory::Few, "{n} pliki"),
+                (PluralCategory::Many, "{n} plików"),
+            ],
+        );
+        catalog
+    }
+
+    #[test]
+    fn locale_parsing_normalizes_tags() {
+        let locale = Locale::parse("  DE_at ");
+        assert_eq!(locale.tag(), "de-at");
+        assert_eq!(locale.language(), "de");
+        assert_eq!(locale.region(), Some("at"));
+        assert_eq!(Locale::parse("").tag(), "und");
+        assert_eq!(Locale::parse("en-US").region(), Some("us"));
+    }
+
+    #[test]
+    fn fallback_chain_prefers_exact_then_language_then_default() {
+        let mut localizer = Localizer::new(Locale::parse("en"));
+        localizer.add_catalog(Locale::parse("en"), english());
+        localizer.add_catalog(Locale::parse("de"), german());
+        localizer.set_locale(Locale::parse("de-AT"));
+
+        // de-AT has no catalog: falls back to the `de` language catalog.
+        assert_eq!(localizer.tr("greeting"), "Hallo");
+        // `files` exists only in the default `en` catalog.
+        assert_eq!(localizer.trn("files", 2), "2 files");
+        assert!(localizer.missing_keys().is_empty());
+    }
+
+    #[test]
+    fn untranslated_keys_are_tracked_not_panicked() {
+        let mut localizer = Localizer::new(Locale::parse("en"));
+        localizer.add_catalog(Locale::parse("en"), english());
+
+        assert_eq!(localizer.tr("missing.key"), "missing.key");
+        assert_eq!(localizer.trn("missing.plural", 3), "missing.plural (3)");
+        // Duplicates are recorded once, in first-seen order.
+        assert_eq!(localizer.tr("missing.key"), "missing.key");
+        assert_eq!(
+            localizer.missing_keys(),
+            &["missing.key".to_owned(), "missing.plural".to_owned()]
+        );
+        localizer.clear_missing_keys();
+        assert!(localizer.missing_keys().is_empty());
+    }
+
+    #[test]
+    fn runtime_locale_switches_report_changes() {
+        let mut localizer = Localizer::new(Locale::parse("en"));
+        localizer.add_catalog(Locale::parse("en"), english());
+        localizer.add_catalog(Locale::parse("de"), german());
+
+        assert!(localizer.set_locale(Locale::parse("de")));
+        assert_eq!(localizer.tr("greeting"), "Hallo");
+        assert!(!localizer.set_locale(Locale::parse("DE")));
+        assert!(localizer.set_locale(Locale::parse("en-gb")));
+        assert_eq!(localizer.tr("greeting"), "Hello");
+    }
+
+    #[test]
+    fn plural_rules_cover_english_and_slavic_families() {
+        let mut localizer = Localizer::new(Locale::parse("en"));
+        localizer.add_catalog(Locale::parse("en"), english());
+        localizer.add_catalog(Locale::parse("pl"), polish());
+
+        assert_eq!(localizer.trn("files", 1), "1 file");
+        assert_eq!(localizer.trn("files", 2), "2 files");
+
+        localizer.set_locale(Locale::parse("pl"));
+        assert_eq!(localizer.trn("files", 1), "1 plik");
+        assert_eq!(localizer.trn("files", 2), "2 pliki");
+        assert_eq!(localizer.trn("files", 5), "5 plików");
+        assert_eq!(localizer.trn("files", 12), "12 plików");
+        assert_eq!(localizer.trn("files", 22), "22 pliki");
+        assert_eq!(
+            plural_category(&Locale::parse("xx"), 1),
+            PluralCategory::Other
+        );
+    }
+
+    #[test]
+    fn number_formatting_uses_locale_separators() {
+        let mut localizer = Localizer::new(Locale::parse("en-us"));
+        assert_eq!(localizer.format_number(1234.5, 2), "1,234.50");
+        assert_eq!(localizer.format_number(-1234567.0, 0), "-1,234,567");
+
+        localizer.set_locale(Locale::parse("de"));
+        assert_eq!(localizer.format_number(1234.5, 2), "1.234,50");
+
+        localizer.set_locale(Locale::parse("fr"));
+        assert_eq!(localizer.format_number(1234.5, 1), "1 234,5");
+    }
+
+    #[test]
+    fn date_formatting_uses_locale_patterns_with_passthrough() {
+        let mut localizer = Localizer::new(Locale::parse("en-us"));
+        assert_eq!(localizer.format_date("2026-09-12"), "09/12/2026");
+
+        localizer.set_locale(Locale::parse("en-gb"));
+        assert_eq!(localizer.format_date("2026-09-12"), "12/09/2026");
+
+        localizer.set_locale(Locale::parse("de"));
+        assert_eq!(localizer.format_date("2026-09-12"), "12.09.2026");
+
+        // Invalid or non-ISO input passes through unchanged.
+        assert_eq!(localizer.format_date("not-a-date"), "not-a-date");
+        assert_eq!(localizer.format_date("2026-13-01"), "2026-13-01");
+    }
+}

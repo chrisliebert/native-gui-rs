@@ -1,5 +1,5 @@
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{GuiError, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{AccessibleRole, GuiError, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[test]
 fn functional_builds_widget_tree() {
@@ -30,6 +30,44 @@ fn functional_invalid_widget_errors() {
 
     let err = ui.show(WidgetId(1234)).expect_err("show should fail");
     assert_eq!(err, GuiError::WidgetNotFound(1234));
+}
+
+#[test]
+fn functional_accessible_metadata_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("A11y")).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Save")).unwrap();
+    ui.attach(window, button).unwrap();
+    ui.show(window).unwrap();
+
+    assert_eq!(
+        ui.accessibility(button).map(|spec| spec.role),
+        Some(AccessibleRole::Button)
+    );
+
+    ui.set_accessible_name(button, "Save document").unwrap();
+    ui.set_accessible_description(button, "Writes changes to disk")
+        .unwrap();
+
+    let spec = ui.widget(button).unwrap();
+    assert_eq!(spec.accessibility.name.as_deref(), Some("Save document"));
+    assert_eq!(
+        spec.accessibility.description.as_deref(),
+        Some("Writes changes to disk")
+    );
+
+    let mock_spec = ui.backend().created.get(&button).unwrap();
+    assert_eq!(
+        mock_spec.accessibility.name.as_deref(),
+        Some("Save document")
+    );
+
+    let err = ui
+        .set_accessible_name(WidgetId(4242), "missing")
+        .unwrap_err();
+    assert_eq!(err, GuiError::WidgetNotFound(4242));
 }
 
 #[test]

@@ -29,6 +29,13 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
 
+## Backend work
+
+Touching the Win32, GTK4, or Cocoa backends? Start with
+`docs/backend-development.md` for the internal architecture, unsafe FFI
+boundary rules, per-platform quirks, and the verification lanes — including the
+cross-compile checks you can run without a Mac.
+
 ## Local validation
 
 - Run all tests:

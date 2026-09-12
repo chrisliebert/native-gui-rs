@@ -533,6 +533,26 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.accessibility.name = Some(name.to_owned());
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.accessibility.description = Some(description.to_owned());
+        Ok(())
+    }
+
     fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         let flag = Arc::clone(&self.wake_flag);
         let signal = Arc::clone(&self.wake_signal);

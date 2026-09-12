@@ -1,7 +1,9 @@
 #![allow(clippy::new_ret_no_self)]
 
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
-use taffy::style::{Dimension, FlexDirection, Style};
+use taffy::style::{
+    AlignContent, AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent, Style,
+};
 
 /// A declarative representation of a UI widget tree.
 pub struct Node<'a> {
@@ -65,6 +67,31 @@ impl<'a> Node<'a> {
 
     pub fn flex_grow(mut self, grow: f32) -> Self {
         self.style.flex_grow = grow;
+        self
+    }
+
+    /// Wraps children onto new rows/lines when the container runs out of
+    /// space on the main axis (CAP-014 / `wrapsizer`).
+    pub fn flex_wrap(mut self, wrap: FlexWrap) -> Self {
+        self.style.flex_wrap = wrap;
+        self
+    }
+
+    /// Cross-axis alignment of the children inside each line.
+    pub fn align_items(mut self, align: AlignItems) -> Self {
+        self.style.align_items = Some(align);
+        self
+    }
+
+    /// Main-axis distribution of the children (e.g. `SpaceBetween`).
+    pub fn justify_content(mut self, justify: JustifyContent) -> Self {
+        self.style.justify_content = Some(justify);
+        self
+    }
+
+    /// Distribution of wrapped lines on the cross axis.
+    pub fn align_content(mut self, align: AlignContent) -> Self {
+        self.style.align_content = Some(align);
         self
     }
 
@@ -614,5 +641,117 @@ mod tests {
             Some("Dark mode")
         );
         assert_eq!(ui.widget(sep).and_then(|spec| spec.parent), Some(root));
+    }
+
+    #[test]
+    fn flex_wrap_reflows_children_on_resize() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::FlexWrap;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut chip_a = WidgetId(0);
+        let mut chip_b = WidgetId(0);
+        let mut chip_c = WidgetId(0);
+        let mut chip_d = WidgetId(0);
+        let mut app = Window::new("Wrap").child(
+            Container::horizontal()
+                .flex_wrap(FlexWrap::Wrap)
+                .percent_size(1.0, 1.0)
+                .gap(8.0, 8.0)
+                .child(Label::new("a").size(120.0, 40.0).bind_id(&mut chip_a))
+                .child(Label::new("b").size(120.0, 40.0).bind_id(&mut chip_b))
+                .child(Label::new("c").size(120.0, 40.0).bind_id(&mut chip_c))
+                .child(Label::new("d").size(120.0, 40.0).bind_id(&mut chip_d)),
+        );
+        let root = ui.render(&mut app).expect("render declarative tree");
+        drop(app);
+        let chips = [chip_a, chip_b, chip_c, chip_d];
+
+        let positions = |ui: &Ui<MockBackend>| -> Vec<(i32, i32)> {
+            chips
+                .iter()
+                .map(|chip| {
+                    ui.widget(*chip)
+                        .and_then(|spec| spec.position)
+                        .expect("laid out chip")
+                })
+                .collect()
+        };
+
+        // Narrow viewport: two chips per row, so chips c/d wrap below.
+        ui.compute_layout(root, 260.0, 400.0)
+            .expect("narrow layout should compute");
+        let narrow = positions(&ui);
+        assert_eq!(
+            narrow[0].1, narrow[1].1,
+            "first two chips share a row: {narrow:?}"
+        );
+        assert!(
+            narrow[2].1 > narrow[1].1,
+            "third chip wraps to a new row: {narrow:?}"
+        );
+        assert_eq!(
+            narrow[2].1, narrow[3].1,
+            "wrapped chips share the new row: {narrow:?}"
+        );
+
+        // Wide viewport: all four chips fit on one row again.
+        ui.compute_layout(root, 700.0, 400.0)
+            .expect("wide layout should compute");
+        let wide = positions(&ui);
+        assert!(
+            wide.iter().all(|(_, y)| *y == wide[0].1),
+            "all chips share one row when wide: {wide:?}"
+        );
+    }
+
+    #[test]
+    fn justify_content_and_align_items_shape_the_row() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+        use taffy::style::{AlignItems, JustifyContent};
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut container = WidgetId(0);
+        let mut left = WidgetId(0);
+        let mut right = WidgetId(0);
+        let mut app = Window::new("Align").child(
+            Container::horizontal()
+                .justify_content(JustifyContent::SPACE_BETWEEN)
+                .align_items(AlignItems::CENTER)
+                .size(400.0, 80.0)
+                .bind_id(&mut container)
+                .child(Label::new("l").size(80.0, 20.0).bind_id(&mut left))
+                .child(Label::new("r").size(80.0, 20.0).bind_id(&mut right)),
+        );
+        let root = ui.render(&mut app).expect("render declarative tree");
+        drop(app);
+        ui.compute_layout(root, 400.0, 80.0).expect("layout");
+
+        let position = |ui: &Ui<MockBackend>, id: WidgetId| {
+            ui.widget(id)
+                .and_then(|spec| spec.position)
+                .expect("position")
+        };
+        let container_pos = position(&ui, container);
+        let left_pos = position(&ui, left);
+        let right_pos = position(&ui, right);
+
+        // SpaceBetween: the chips spread apart inside the 400 wide container.
+        assert!(
+            right_pos.0 - left_pos.0 >= 240,
+            "space-between spreads the chips: left={left_pos:?} right={right_pos:?}"
+        );
+        assert!(
+            left_pos.0 - container_pos.0 <= 1,
+            "first chip starts at the container edge: {left_pos:?}"
+        );
+        // Center alignment: (80 - 20) / 2 = 30 from the container top.
+        assert!(
+            (left_pos.1 - container_pos.1 - 30).abs() <= 1,
+            "chips are vertically centered: left={left_pos:?} container={container_pos:?}"
+        );
+        assert_eq!(left_pos.1, right_pos.1, "both chips share the center line");
     }
 }

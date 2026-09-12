@@ -32,6 +32,7 @@ Widget-family-specific APIs:
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
 - Tooltips: `Ui::set_tooltip(...)` (Mock/GTK/Win32 paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls, B-051 — compile-verified on Windows CI)
+- Accessibility: `Ui::set_accessible_name(...)`, `Ui::set_accessible_description(...)`, `Ui::accessibility(...)` — see [Accessibility metadata](#accessibility-metadata) (CAP-001a)
 
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
@@ -51,6 +52,17 @@ Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 (GTK main context / Win32 `GetMessageW`) until the next event, then returns it
 after running the layout-root and callback hooks; `Ui::poll_event()` stays
 non-blocking for legacy busy loops.
+
+## Accessibility metadata
+
+Every widget carries portable accessibility metadata (CAP-001):
+- `WidgetSpec.accessibility: AccessibilitySpec { name, description, role }` — the role is derived from the widget kind at creation time (`AccessibleRole::for_kind`); `name`/`description` start empty and native mappings fall back to the control's visible text where the platform derives one.
+- `Ui::set_accessible_name(widget_id, name)` / `Ui::set_accessible_description(widget_id, description)` — update the shared spec and forward to the backend.
+- `Ui::accessibility(widget_id) -> Option<&AccessibilitySpec>` — read-only access to the metadata.
+- `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
+- `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
+
+Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; GTK AT-SPI, Win32 MSAA/UIA, and Cocoa NSAccessibility application is tracked in B-205/B-206/B-207.
 
 ## Category index
 

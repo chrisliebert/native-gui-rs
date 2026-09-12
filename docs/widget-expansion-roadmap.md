@@ -536,3 +536,34 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
   - Win32: delivered by B-053 (2026-09-07) — `OpenClipboard`/`EmptyClipboard`/`SetClipboardData`/`CloseClipboard` with `CF_UNICODETEXT` and `GlobalAlloc(GMEM_MOVEABLE)`/`GlobalLock` on write; `GetClipboardData`/`GlobalSize`/`GlobalLock`/`GlobalUnlock` on read (null-terminated utf-16). Compile-verified on Windows CI only.
 - `Ui` paste prefers the backend's platform clipboard and falls back to the in-memory mirror (Mock parity).
 - Coverage: `clipboard_round_trips_text_widgets_and_labels` (ui.rs); the calculator Copy/Paste menu now uses the shared clipboard API.
+
+### 7) Desktop accessibility semantics (CAP-001)
+
+**Scope.** A portable, backend-agnostic description of how each widget should be announced by assistive technology: accessible name, optional description, role, derived state, and the action vocabulary of the role. CAP-001 covers the shared model plus per-backend application and observable evidence; it is not a compliance certification for any platform.
+
+**Shared model (delivered by B-204, 2026-09-12).**
+
+- `AccessibleRole` — 25 portable roles (`window`, `container`, `dialog`, `alert`, `label`, `button`, `checkbox`, `radio`, `slider`, `spinbox`, `progressbar`, `separator`, `group`, `tablist`, `image`, `datepicker`, `link`, `textinput`, `textarea`, `combobox`, `list`, `tree`, `table`, `splitpane`, `canvas`) with a total `AccessibleRole::for_kind` mapping. The match is exhaustive: a new `WidgetKind` fails to compile until its role is chosen.
+- `AccessibilitySpec { name, description, role }` — stored per widget as `WidgetSpec.accessibility`; the role is derived from the kind at creation time. Widgets start with no explicit name and fall back to the control's visible text where the platform derives one.
+- `AccessibilityState { enabled, checked, selected }` — a derived projection over the shared spec (`AccessibilityState::of`), recomputed at announcement time rather than stored; native bridges compute the same facts from the live widget.
+- `AccessibleAction` — `press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`, exposed through `AccessibleRole::default_actions` (for example `Button -> [press]`, `CheckBox -> [toggle, press]`, `Tree -> [select, expand, collapse]`).
+- Stable identity is the existing `WidgetId`; semantic IDs beyond that are out of scope for the first cut.
+
+**API contract.**
+
+- `Ui::set_accessible_name(widget_id, name)` / `Ui::set_accessible_description(widget_id, description)` update the shared spec and forward to the backend.
+- `Ui::accessibility(widget_id) -> Option<&AccessibilitySpec>` exposes the metadata read-only.
+- `WidgetSpec::with_accessible_name` / `with_accessible_description` builders mirror the other metadata builders.
+- `Backend::set_accessible_name` / `set_accessible_description` have default implementations returning `GuiError::UnsupportedCapability("...")` — a backend without a native bridge must not silently ignore the request. No silent no-ops.
+- Role overrides are deliberately not settable yet: every platform derives (or at least expects) the role from the native control class, so overriding it portably needs per-backend evidence first.
+
+**Per-backend application (evidence required).**
+
+- **GTK4 / AT-SPI (B-205):** apply name/description through `gtk::Accessible::update_property` (`accessible::Property::Label` / `Description`); roles come from the widget class. Evidence = an AT-SPI tree dump for a demo tree captured in the Linux lane.
+- **Win32 / MSAA-UIA (B-206):** answer `WM_GETOBJECT` with an `IAccessible` returning NAME/DESCRIPTION/ROLE/STATE/DEFAULT_ACTION from the shared model; evidence = `AccessibleObjectFromWindow` output from a runtime smoke.
+- **Cocoa / NSAccessibility (B-207):** apply `setAccessibilityLabel:` / `setAccessibilityHelp:` (and role strings) to the native views; evidence = live macOS smoke output, not a compile-only pass.
+- **Mock:** stores the metadata in the created spec; tests assert both the `Ui` spec and the backend copy.
+
+**Evidence rules.** A stored spec is not evidence. Each native cell must capture an accessibility-tree artifact (or equivalent query output) after widget creation and after a metadata update; the follow-up rows own their platform evidence and must keep the `UnsupportedCapability` error until the mapping is real.
+
+**Non-goals.** Inferring semantics from Canvas paint commands (interactive drawings need an explicit semantics tree — B-129); overriding native roles where the platform derives them; a full compliance/audit claim.
