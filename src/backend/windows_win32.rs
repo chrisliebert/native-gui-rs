@@ -1322,10 +1322,12 @@ impl Backend for Win32Backend {
             };
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             let (mut frozen_rows, mut frozen_cols) = (0, 0);
+            let mut selection = std::collections::HashSet::new();
             if !ptr.is_null() {
                 let old_state = Box::from_raw(ptr);
                 frozen_rows = old_state.frozen_rows;
                 frozen_cols = old_state.frozen_cols;
+                selection = old_state.selection;
             }
 
             let row_count = model.row_count();
@@ -1335,6 +1337,7 @@ impl Backend for Win32Backend {
                 model,
                 frozen_rows,
                 frozen_cols,
+                selection,
             });
             let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
