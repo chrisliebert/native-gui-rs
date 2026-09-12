@@ -65,9 +65,7 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend
 ```
 
-**Verified 2026-09-12 (post-B-178):** the module-scoped `#![allow(deprecated)]` removed the 174 deprecation errors. The lane still fails on ~12 upstream `objc` `sel_impl` `unexpected_cfgs` diagnostics — re-verified locally: `-D warnings` → exit 101 (12 errors), `-D warnings -A unexpected_cfgs` → exit 0. Tracker: backlog B-177. Treat cross-clippy as informational until CI adopts the flag or the objc2 migration lands.
-
-**Update 2026-09-12 19:27 UTC (B-178 landed):** `macos_cocoa.rs` now scopes `#![allow(deprecated)]`, so the 174-error deprecation wall is gone from the `-D warnings` lane; what remains is ~12 `unexpected_cfgs` diagnostics from `objc` 0.2's `sel_impl!` expansion (upstream macro span). Adding `-A unexpected_cfgs` after `--` makes the lane exit 0 (measured): `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings -A unexpected_cfgs`. CI decision tracked in B-177.
+**Verified 2026-09-12 (after B-178 landed):** `macos_cocoa.rs` scopes `#![allow(deprecated)]`, so the 174-error deprecation wall is gone from the `-D warnings` lane. What remains is ~12 `unexpected_cfgs` diagnostics from `objc` 0.2's `sel_impl!` expansion (upstream macro span). Adding `-A unexpected_cfgs` after `--` makes the lane exit 0 (re-verified locally): `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings -A unexpected_cfgs`. The CI decision (adopt the flag vs objc2 migration) is tracked in B-177 — treat cross-clippy as informational until then.
 
 When reading cross-target output, separate noise from signal:
 - Known noise: `objc` `sel_impl` `unexpected_cfgs` diagnostics from macro expansion (B-177), plus any residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file).
