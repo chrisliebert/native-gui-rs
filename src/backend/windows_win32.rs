@@ -1263,18 +1263,35 @@ impl Backend for Win32Backend {
         
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
-            // Free any previous model.
             use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW, SetWindowLongPtrW};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
             if !ptr.is_null() {
                 let _ = Box::from_raw(ptr);
             }
             
-            // Box the fat pointer into a thin pointer and store it.
+            let row_count = model.row_count();
+            let col_count = model.col_count();
+            
             let thin_ptr = Box::into_raw(Box::new(model));
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
+
+            let mut rect = windows::Win32::Foundation::RECT::default();
+            windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
             
-            // Invalidate the window to trigger a repaint.
+            let mut si = windows::Win32::UI::WindowsAndMessaging::SCROLLINFO {
+                cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::SCROLLINFO>() as u32,
+                fMask: windows::Win32::UI::WindowsAndMessaging::SIF_RANGE | windows::Win32::UI::WindowsAndMessaging::SIF_PAGE,
+                nMin: 0,
+                nMax: (row_count as i32 * 24) - 1,
+                nPage: (rect.bottom - rect.top) as u32,
+                ..Default::default()
+            };
+            windows::Win32::UI::WindowsAndMessaging::SetScrollInfo(hwnd, windows::Win32::UI::WindowsAndMessaging::SB_VERT, &si, true.into());
+            
+            si.nMax = (col_count as i32 * 120) - 1;
+            si.nPage = (rect.right - rect.left) as u32;
+            windows::Win32::UI::WindowsAndMessaging::SetScrollInfo(hwnd, windows::Win32::UI::WindowsAndMessaging::SB_HORZ, &si, true.into());
+
             windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
         }
         
@@ -2645,7 +2662,73 @@ unsafe extern "system" fn data_grid_window_proc(
     const WM_VSCROLL: u32 = 0x0115;
     const WM_HSCROLL: u32 = 0x0114;
     const WM_LBUTTONDOWN: u32 = 0x0201;
+    const WM_SIZE: u32 = 0x0005;
+    const WM_MOUSEWHEEL: u32 = 0x020A;
     use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+
+    if msg == WM_SIZE {
+        let width = (lparam.0 & 0xFFFF) as u32;
+        let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
+        
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SetScrollInfo, SIF_PAGE, SCROLLINFO, SB_VERT, SB_HORZ};
+        let mut si = SCROLLINFO {
+            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_PAGE,
+            ..Default::default()
+        };
+        si.nPage = height;
+        SetScrollInfo(hwnd, SB_VERT, &si, true.into());
+        si.nPage = width;
+        SetScrollInfo(hwnd, SB_HORZ, &si, true.into());
+        return LRESULT(0);
+    }
+    
+    if msg == WM_VSCROLL || msg == WM_HSCROLL {
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SetScrollInfo, SIF_ALL, SIF_POS, SCROLLINFO, SB_VERT, SB_HORZ};
+        use windows::Win32::UI::Controls::{SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBTRACK};
+        let sb_type = if msg == WM_VSCROLL { SB_VERT } else { SB_HORZ };
+        let request = (wparam.0 & 0xFFFF) as u32;
+        let mut si = SCROLLINFO {
+            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_ALL,
+            ..Default::default()
+        };
+        GetScrollInfo(hwnd, sb_type, &mut si);
+        
+        let mut pos = si.nPos;
+        match request {
+            SB_LINEUP => pos -= 24, // Assuming uniform step for both for now
+            SB_LINEDOWN => pos += 24,
+            SB_PAGEUP => pos -= si.nPage as i32,
+            SB_PAGEDOWN => pos += si.nPage as i32,
+            SB_THUMBTRACK => pos = si.nTrackPos,
+            _ => {}
+        }
+        
+        let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
+        pos = pos.clamp(si.nMin, max_pos);
+        
+        if pos != si.nPos {
+            si.fMask = SIF_POS;
+            si.nPos = pos;
+            SetScrollInfo(hwnd, sb_type, &si, true.into());
+            
+            // For now, redraw everything instead of ScrollWindowEx to avoid artifacting
+            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+        }
+        return LRESULT(0);
+    }
+    
+    if msg == WM_MOUSEWHEEL {
+        let delta = ((wparam.0 >> 16) as i16) as i32;
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(hwnd), 
+            WM_VSCROLL, 
+            windows::Win32::Foundation::WPARAM(if delta > 0 { 0 } else { 1 }), 
+            windows::Win32::Foundation::LPARAM(0)
+        );
+        return LRESULT(0);
+    }
 
     if msg == WM_PAINT {
         let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
@@ -2657,13 +2740,27 @@ unsafe extern "system" fn data_grid_window_proc(
             let row_height = 24;
             let col_width = 120;
             
+            use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+            let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+            let scroll_y = GetScrollPos(hwnd, SB_VERT);
+            
             let max_rows = model.row_count();
             let max_cols = model.col_count();
             
-            let mut y = 0;
-            for r in 0..max_rows {
-                let mut x = 0;
-                for c in 0..max_cols {
+            let r_start = (scroll_y / row_height).max(0) as usize;
+            let r_end = (((scroll_y + (ps.rcPaint.bottom - ps.rcPaint.top)) / row_height) + 1).max(0) as usize;
+            let c_start = (scroll_x / col_width).max(0) as usize;
+            let c_end = (((scroll_x + (ps.rcPaint.right - ps.rcPaint.left)) / col_width) + 1).max(0) as usize;
+            
+            let r_start = r_start.min(max_rows);
+            let r_end = r_end.min(max_rows);
+            let c_start = c_start.min(max_cols);
+            let c_end = c_end.min(max_cols);
+            
+            let mut y = (r_start as i32 * row_height) - scroll_y;
+            for r in r_start..r_end {
+                let mut x = (c_start as i32 * col_width) - scroll_x;
+                for c in c_start..c_end {
                     let mut rect = RECT {
                         left: x,
                         top: y,
@@ -2697,11 +2794,14 @@ unsafe extern "system" fn data_grid_window_proc(
     }
 
     if msg == WM_LBUTTONDOWN {
-        let x = (lparam.0 as u32) & 0xFFFF;
-        let y = ((lparam.0 as u32) >> 16) & 0xFFFF;
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT, SB_HORZ};
+        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+        let scroll_y = GetScrollPos(hwnd, SB_VERT);
+        let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
+        let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
         let r = (y / 24) as usize;
         let c = (x / 120) as usize;
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_GRID_SELECT, WPARAM(r), LPARAM(c as isize));
+        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_SELECT, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
     }
 
     if msg == WM_DESTROY {

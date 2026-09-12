@@ -1198,21 +1198,37 @@ impl Backend for GtkBackend {
                     *model_ref.borrow_mut() = Some(Box::new(simple));
                 }
 
+                // If rows were provided declaratively, set the initial size.
+                if let Some(model) = model_ref.borrow().as_ref() {
+                    let rows = model.row_count();
+                    let cols = model.col_count();
+                    area.set_content_width((cols * 120) as i32);
+                    area.set_content_height((rows * 24) as i32);
+                }
+
                 let draw_model = Rc::clone(&model_ref);
                 area.set_draw_func(move |_area, ctx, _width, _height| {
                     ctx.set_source_rgb(1.0, 1.0, 1.0);
                     let _ = ctx.paint();
                     let model_opt = draw_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
-                        let rows = model.row_count();
-                        let cols = model.col_count();
+                        let total_rows = model.row_count();
+                        let total_cols = model.col_count();
                         let row_height = 24.0;
                         let col_width = 120.0;
                         
+                        // Optimize drawing by only rendering cells within the visible clip extents.
+                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((0.0, 0.0, total_cols as f64 * col_width, total_rows as f64 * row_height));
+                        
+                        let r_start = ((clip_y1 / row_height).floor() as usize).min(total_rows);
+                        let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
+                        let c_start = ((clip_x1 / col_width).floor() as usize).min(total_cols);
+                        let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
+                        
                         ctx.set_font_size(14.0);
                         
-                        for r in 0..rows {
-                            for c in 0..cols {
+                        for r in r_start..r_end {
+                            for c in c_start..c_end {
                                 let text = model.value_at(r, c);
                                 let x = (c as f64) * col_width;
                                 let y = (r as f64) * row_height;
@@ -1772,6 +1788,11 @@ impl Backend for GtkBackend {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         };
         
+        let rows = model.row_count();
+        let cols = model.col_count();
+        grid.area.set_content_width((cols * 120) as i32);
+        grid.area.set_content_height((rows * 24) as i32);
+
         *grid.model.borrow_mut() = Some(model);
         grid.area.queue_draw();
         
