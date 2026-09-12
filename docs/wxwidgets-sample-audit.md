@@ -35,17 +35,18 @@ Each family receives one disposition:
 The catalog contains seven **Add now** families, but they collapse into four
 coherent example pairs instead of seven tiny demos:
 
-| Proposed example pair | Upstream inspiration | What it proves with today's API |
-|---|---|---|
-| `gui_controls_lab` / `mock_controls_lab` | `widgets` | A searchable, categorized control explorer with live value/event state, programmatic updates, enable/hide controls, and one place to inspect the supported widget vocabulary. |
-| `gui_preferences` / `mock_preferences` | `config`, `preferences`, `collpane` | A tabbed settings editor with an expandable advanced section, validation, defaults, dirty state, and versioned atomic persistence under `Ui::app_data_dir()`. |
-| `gui_wizard` / `mock_wizard` | `wizard`, `validate` | A multi-step onboarding flow with Back/Next, conditional pages, per-page validation, cancellation, and a review page, composed from ordinary containers. |
-| `gui_calendar_planner` / `mock_calendar_planner` | `calendar` | Date selection driving an appointment list and detail form, demonstrating `DateChanged`, list identity, validation, and persistence without claiming a full month-grid control. |
+| Proposed example pair | Backlog | Upstream inspiration | What it proves with today's API |
+|---|---|---|---|
+| `gui_controls_lab` / `mock_controls_lab` | B-145 | `widgets` | A searchable, categorized control explorer with live value/event state, programmatic updates, enable/hide controls, and one place to inspect the supported widget vocabulary. |
+| `gui_preferences` / `mock_preferences` | B-146 | `config`, `preferences`, `collpane` | A tabbed settings editor with an expandable advanced section, validation, defaults, dirty state, and versioned atomic persistence under `Ui::app_data_dir()`. |
+| `gui_wizard` / `mock_wizard` | B-147 | `wizard`, `validate` | A multi-step onboarding flow with Back/Next, conditional pages, per-page validation, cancellation, and a review page, composed from ordinary containers. |
+| `gui_calendar_planner` / `mock_calendar_planner` | B-148 | `calendar` | Date selection driving an appointment list and detail form, demonstrating `DateChanged`, list identity, validation, and persistence without claiming a full month-grid control. |
 
 The highest-leverage **API first** cluster is not another widget. A UI-thread
 command proxy and task runner would unlock honest versions of `thread`, `exec`,
 `fswatcher`, `sockets`, and `webrequest` without blocking the event loop or
-letting worker threads touch `Ui` directly. That should precede all five demos.
+letting worker threads touch `Ui` directly. B-149 records that prerequisite and
+its first background-work example pair.
 
 The drawing-related samples reinforce the existing migration-first Canvas
 program: `drawing`, `erase`, `dragimag`, `svg`, and the drawing parts of
@@ -148,16 +149,16 @@ retained drawing API rather than separate ad hoc backends.
 
 ## Recommended sequence
 
-1. Build `gui_controls_lab` first. It reuses only existing widget APIs and gives
+1. Build B-145 (`gui_controls_lab`) first. It reuses only existing widget APIs and gives
    every later backend change a high-density manual smoke surface.
-2. Build `gui_preferences` next. It combines three upstream ideas into one
+2. Build B-146 (`gui_preferences`) next. It combines three upstream ideas into one
    realistic app and exercises persistence, dirty state, validation, tabs, and
    dynamic visibility.
-3. Build `gui_wizard` and `gui_calendar_planner` as shared-core native/Mock
-   pairs. Keep them application examples, not new widget kinds.
-4. Prioritize the M4 UI-thread command proxy. Follow it with one process or
-   download example; that single architecture can then support filesystem,
-   network, and worker-thread variants.
+3. Build B-147 (`gui_wizard`) and B-148 (`gui_calendar_planner`) as shared-core
+  native/Mock pairs. Keep them application examples, not new widget kinds.
+4. Prioritize B-149, the M4 UI-thread command proxy. Its first process or
+  download example establishes the architecture for filesystem, network, and
+  worker-thread variants.
 5. Continue the already-planned Toolbar, PropertyGrid, StyledText, WebView, and
    Canvas programs instead of creating examples that pretend those APIs exist.
 
