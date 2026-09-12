@@ -1,5 +1,14 @@
 # Automated Windows (Win32) GUI Screenshot Capture Script
 # Captures native Win32 window screenshots for native-gui-rs examples.
+#
+# Captures are always cropped to the example's own top-level window:
+#   1. the window of the launched process is located by enumeration (never the
+#      foreground window, which may belong to the editor or another app),
+#   2. window rectangles are read as physical pixels (thread DPI awareness),
+#      so the crop matches the on-screen window exactly,
+#   3. the window is raised above overlapping windows before the region is
+#      copied from the screen.
+# The desktop is never saved as a fallback; use -FullScreen to request it.
 
 [CmdletBinding()]
 param(
@@ -9,6 +18,8 @@ param(
     [string]$Example = '',
 
     [double]$Delay = 2.0,
+
+    [double]$WindowTimeout = 15.0,
 
     [string]$OutputDir = 'docs\screenshots\windows',
 
@@ -21,8 +32,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-# Add Win32 window geometry and capture helpers
-Add-Type -TypeDefinition @"
+# Add Win32 window discovery, geometry, and capture helpers
+Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 
@@ -34,19 +45,150 @@ public struct RECT {
 }
 
 public class Win32Capture {
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
-    public static extern IntPtr GetForegroundWindow();
+    public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
     [DllImport("user32.dll")]
-    public static extern bool IsWindowVisible(IntPtr hWnd);
+    public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetThreadDpiAwarenessContext();
+
+    [DllImport("user32.dll")]
+    public static extern int GetAwarenessFromDpiAwarenessContext(IntPtr value);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT value, int size);
+
+    public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+    public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_SHOWWINDOW = 0x0040;
+    public const int SW_RESTORE = 9;
+    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+
+    /// <summary>Largest visible, titled, non-tool top-level window of the process.</summary>
+    public static IntPtr FindWindowForProcess(uint processId) {
+        IntPtr best = IntPtr.Zero;
+        long bestArea = 0;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+            uint windowProcessId;
+            GetWindowThreadProcessId(hWnd, out windowProcessId);
+            if (windowProcessId != processId) { return true; }
+            if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) { return true; }
+            if ((GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) { return true; }
+            if (GetWindowTextLength(hWnd) == 0) { return true; }
+            RECT rect;
+            if (!GetWindowRect(hWnd, out rect)) { return true; }
+            long width = rect.Right - rect.Left;
+            long height = rect.Bottom - rect.Top;
+            if (width < 80 || height < 80) { return true; }
+            long area = width * height;
+            if (area > bestArea) { bestArea = area; best = hWnd; }
+            return true;
+        }, IntPtr.Zero);
+        return best;
+    }
+
+    /// <summary>Visible window frame without the invisible resize border of GetWindowRect.</summary>
+    public static bool GetExtendedFrameBounds(IntPtr hWnd, out RECT rect) {
+        try {
+            if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf(typeof(RECT))) == 0) {
+                return true;
+            }
+        } catch {
+        }
+        return GetWindowRect(hWnd, out rect);
+    }
+
+    /// <summary>
+    /// Makes this thread per-monitor DPI aware so window rectangles are
+    /// physical pixels. Returns the previous context, or IntPtr.Zero when the
+    /// host cannot change awareness (caller then scales rectangles itself).
+    /// </summary>
+    public static IntPtr EnablePhysicalPixels() {
+        try {
+            return SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        } catch {
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>Display scale for hosts that remain DPI-unaware, else 1.0.</summary>
+    public static double GetCoordinateScale(IntPtr hWnd) {
+        try {
+            int awareness = GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext());
+            if (awareness != 0) { return 1.0; }
+        } catch {
+        }
+        try {
+            uint dpi = GetDpiForWindow(hWnd);
+            if (dpi >= 96) { return dpi / 96.0; }
+        } catch {
+        }
+        return 1.0;
+    }
+
+    public static RECT ToPhysical(RECT rect, double scale) {
+        if (scale == 1.0) { return rect; }
+        RECT physical;
+        physical.Left = (int)Math.Round(rect.Left * scale);
+        physical.Top = (int)Math.Round(rect.Top * scale);
+        physical.Right = (int)Math.Round(rect.Right * scale);
+        physical.Bottom = (int)Math.Round(rect.Bottom * scale);
+        return physical;
+    }
+
+    public static void BringToFront(IntPtr hWnd) {
+        ShowWindow(hWnd, SW_RESTORE);
+        SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetForegroundWindow(hWnd);
+    }
+
+    public static void ReleaseTopMost(IntPtr hWnd) {
+        SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    }
 }
-"@
+'@
 
 $WidgetExamples = @(
     'gui_widget_window',
@@ -127,6 +269,22 @@ Write-Host " Target Category: $Category | Examples to capture: $($TargetExamples
 Write-Host " Output Directory: $BaseOutDir" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
 
+function Test-UniformBitmap {
+    param([System.Drawing.Bitmap]$Bitmap)
+    $stepX = [Math]::Max(1, [int]($Bitmap.Width / 16))
+    $stepY = [Math]::Max(1, [int]($Bitmap.Height / 16))
+    $first = $Bitmap.GetPixel(0, 0)
+    for ($x = 0; $x -lt $Bitmap.Width; $x += $stepX) {
+        for ($y = 0; $y -lt $Bitmap.Height; $y += $stepY) {
+            $pixel = $Bitmap.GetPixel($x, $y)
+            if ($pixel.R -ne $first.R -or $pixel.G -ne $first.G -or $pixel.B -ne $first.B) {
+                return $false
+            }
+        }
+    }
+    return $true
+}
+
 $SuccessCount = 0
 $FailCount = 0
 
@@ -152,63 +310,115 @@ foreach ($ex in $TargetExamples) {
 
     Write-Host "  Launching $ex..."
     $proc = Start-Process -FilePath $exePath -PassThru
-    Start-Sleep -Seconds $Delay
 
     try {
-        $proc.Refresh()
-        $hWnd = $proc.MainWindowHandle
-        if ($null -eq $hWnd -or $hWnd -eq [IntPtr]::Zero) {
-            $hWnd = [Win32Capture]::GetForegroundWindow()
+        # Locate the example's own top-level window. The foreground window is
+        # never used: it may belong to the editor or another application.
+        $hWnd = [IntPtr]::Zero
+        $deadline = (Get-Date).AddSeconds($WindowTimeout)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 250
+            $proc.Refresh()
+            if ($proc.HasExited) { break }
+            $hWnd = [Win32Capture]::FindWindowForProcess([uint32]$proc.Id)
+            if ($hWnd -ne [IntPtr]::Zero) { break }
         }
 
-        $captured = $false
-        if (-not $FullScreen -and $null -ne $hWnd -and $hWnd -ne [IntPtr]::Zero) {
-            [Win32Capture]::SetForegroundWindow($hWnd) | Out-Null
-            Start-Sleep -Milliseconds 200
+        if ($hWnd -eq [IntPtr]::Zero) {
+            Write-Host "  [FAIL] No visible example window appeared within $WindowTimeout s" -ForegroundColor Red
+            $FailCount++
+            continue
+        }
 
-            $rect = New-Object RECT
-            if ([Win32Capture]::GetWindowRect($hWnd, [ref]$rect)) {
-                $width = $rect.Right - $rect.Left
-                $height = $rect.Bottom - $rect.Top
-                if ($width -gt 50 -and $height -gt 50) {
+        # Let the UI settle before capturing.
+        Start-Sleep -Seconds $Delay
+
+        $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
+        $destPath = Join-Path $subfolder "$ex.png"
+        $rootDestPath = Join-Path $BaseOutDir "$ex.png"
+        $captured = $false
+
+        if (-not $FullScreen) {
+            # Window rectangles are DPI-virtualized unless the thread is made
+            # DPI aware, which would shift every crop; read them as physical
+            # pixels so the bitmap matches the screen exactly.
+            $prevContext = [Win32Capture]::EnablePhysicalPixels()
+            $scale = 1.0
+            if ($prevContext -eq [IntPtr]::Zero) {
+                $scale = [Win32Capture]::GetCoordinateScale($hWnd)
+            }
+
+            $winRect = New-Object RECT
+            [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect) | Out-Null
+            $extRect = New-Object RECT
+            [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$extRect) | Out-Null
+            if ($scale -ne 1.0) {
+                $winRect = [Win32Capture]::ToPhysical($winRect, $scale)
+                $extRect = [Win32Capture]::ToPhysical($extRect, $scale)
+            }
+
+            $width = $extRect.Right - $extRect.Left
+            $height = $extRect.Bottom - $extRect.Top
+
+            if ($width -gt 50 -and $height -gt 50) {
+                # Raise the example above overlapping windows so the copied
+                # screen region contains only the example itself.
+                [Win32Capture]::BringToFront($hWnd)
+                Start-Sleep -Milliseconds 400
+
+                $bmp = New-Object System.Drawing.Bitmap $width, $height
+                $graphics = [System.Drawing.Graphics]::FromImage($bmp)
+                $graphics.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
+                $graphics.Dispose()
+
+                if (Test-UniformBitmap $bmp) {
+                    # Copying failed (locked or fully occluded screen); render
+                    # the window itself instead of ever saving the desktop.
+                    $bmp.Dispose()
                     $bmp = New-Object System.Drawing.Bitmap $width, $height
                     $graphics = [System.Drawing.Graphics]::FromImage($bmp)
-                    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
-
-                    $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
-                    $destPath = Join-Path $subfolder "$ex.png"
-                    $rootDestPath = Join-Path $BaseOutDir "$ex.png"
-
-                    $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
-                    $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
-
+                    $hdc = $graphics.GetHdc()
+                    [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
+                    $graphics.ReleaseHdc($hdc)
                     $graphics.Dispose()
-                    $bmp.Dispose()
-                    $captured = $true
-                    Write-Host "  [OK] Saved cropped window capture -> $destPath" -ForegroundColor Green
                 }
+
+                [Win32Capture]::ReleaseTopMost($hWnd)
+
+                if (Test-UniformBitmap $bmp) {
+                    $bmp.Dispose()
+                    Write-Host "  [FAIL] Capture of $ex produced a blank image" -ForegroundColor Red
+                    $FailCount++
+                    continue
+                }
+
+                $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                $bmp.Dispose()
+                $captured = $true
+                Write-Host "  [OK] Saved window capture -> $destPath" -ForegroundColor Green
             }
         }
-
-        if (-not $captured) {
+        else {
             $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
             $graphics = [System.Drawing.Graphics]::FromImage($bmp)
             $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-
-            $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
-            $destPath = Join-Path $subfolder "$ex.png"
-            $rootDestPath = Join-Path $BaseOutDir "$ex.png"
-
+            $graphics.Dispose()
             $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
-
-            $graphics.Dispose()
             $bmp.Dispose()
-            Write-Host "  [OK] Saved full screen capture -> $destPath" -ForegroundColor Green
+            $captured = $true
+            Write-Host "  [OK] Saved full screen capture (-FullScreen) -> $destPath" -ForegroundColor Green
         }
 
-        $SuccessCount++
+        if (-not $captured) {
+            Write-Host "  [FAIL] No window capture produced for $ex" -ForegroundColor Red
+            $FailCount++
+        }
+        else {
+            $SuccessCount++
+        }
     }
     catch {
         Write-Host "  [FAIL] Error capturing screenshot: $_" -ForegroundColor Red
