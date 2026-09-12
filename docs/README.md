@@ -8,12 +8,14 @@ This directory is organized by how a contributor uses the project. The files bel
 - [Example Application Gallery](example-gallery.md) - runnable app, API, and widget examples.
 - [Widget Reference](widget-reference.md) - shared widget creation, configuration, and event behavior.
 - [Test Plan](test-plan.md) - test levels, regression expectations, and platform smoke checks.
+- [Advanced Controls Test Plan](advanced-controls-test-plan.md) - capability, security, accessibility, performance, and execution gates for the advanced-control roadmap.
 - [Testing Matrix](testing-matrix.md) - canonical CI/platform matrix and screenshot status.
 - [Release Checklist](release-checklist.md) - release validation and finalization steps.
 
 ## Design And API Sources
 
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) - doc-first designs for new shared widgets and backend parity.
+- [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) - Canvas lifecycle audit, API options, migration contract, and renderer conformance strategy.
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) - editor architecture, document model, interaction, and preview design.
 - [macOS Requirements](macos-requirements.md) - Cocoa backend requirements and acceptance scope.
 - [macOS Detailed Design](macos-detailed-design.md) - Cocoa backend architecture and implementation plan.

@@ -1,6 +1,6 @@
 # Test Plan
 
-Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md)
+Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md) | [advanced controls](advanced-controls-test-plan.md)
 
 ## Scope
 
@@ -33,6 +33,8 @@ Taxonomy (canonical matrix: `docs/testing-matrix.md`):
 Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage.
 
 Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
+
+The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
 
 ### 1) Unit tests (`src/**/*.rs`)
 
