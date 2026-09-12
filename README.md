@@ -518,6 +518,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
 - [Widget Reference](docs/widget-reference.md)
+- [Cross-Platform Screenshot Matrix Gallery](docs/screenshot-matrix-gallery.md)
 - [Widget Screenshot Gallery](docs/widget-screenshot-gallery.md)
 - [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
 - [Release Checklist](docs/release-checklist.md)
