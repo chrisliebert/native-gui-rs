@@ -3,8 +3,6 @@
 //! `apply` and `invert` mirror each other exactly: `invert` is `apply` over
 //! the swapped fields, so undo/redo can never drift from the document.
 
-#![allow(dead_code)]
-
 use super::document::{DesignDocument, DesignNode, Direction, NodeId, Rgb};
 
 /// A rectangle in design coordinates.
