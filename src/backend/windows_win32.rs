@@ -20,6 +20,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
@@ -34,15 +35,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, DrawMenuBar, GetClientRect, GetMessageW, GetParent, GetPropW,
     GetWindowLongPtrW, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW, LoadCursorW,
-    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
-    SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
-    ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW,
-    CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDYES,
-    LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
-    MF_STRING, MSG, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
-    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
+    SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos,
+    SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, CS_HREDRAW,
+    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE, HMENU,
+    IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER,
+    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::error::{GuiError, GuiResult};
@@ -127,6 +128,9 @@ const WM_BRIDGED_KEY_DOWN: u32 = 0x8009;
 const WM_BRIDGED_KEY_UP: u32 = 0x800A;
 const WM_BRIDGED_GRID_EDIT_FINISHED: u32 = 0x800B;
 const WM_BRIDGED_GRID_EDIT_CANCELED: u32 = 0x800C;
+/// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
+/// background command; `Ui` translates it into an internal drain marker.
+const WM_TASK_WAKE: u32 = 0x800D;
 const VK_RETURN: usize = 0x0D;
 
 #[derive(Clone, Copy)]
@@ -1942,6 +1946,27 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn wake_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        const WM_USER_RANGE: u32 = 0x0400;
+        // Force this thread's message queue into existence so a
+        // `PostThreadMessageW` from a worker thread cannot fail with
+        // ERROR_INVALID_THREAD_ID even before the first real pump.
+        let mut msg = MSG::default();
+        let _ = unsafe {
+            PeekMessageW(
+                &mut msg,
+                Some(HWND(null_mut())),
+                WM_USER_RANGE,
+                WM_USER_RANGE,
+                PM_NOREMOVE,
+            )
+        };
+        let thread_id = unsafe { GetCurrentThreadId() };
+        Some(std::sync::Arc::new(move || unsafe {
+            let _ = PostThreadMessageW(thread_id, WM_TASK_WAKE, WPARAM(0), LPARAM(0));
+        }))
+    }
+
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
             unsafe {
@@ -2187,6 +2212,10 @@ impl Win32Backend {
         const LBN_SELCHANGE: u16 = 1;
         const LBN_DBLCLK: u16 = 3;
         const EN_CHANGE: u16 = 0x0300;
+
+        if msg.message == WM_TASK_WAKE {
+            return Some(UiEvent::TasksPending);
+        }
 
         if msg.message == WM_CLOSE {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {

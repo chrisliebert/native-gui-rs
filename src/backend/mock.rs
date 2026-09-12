@@ -1,5 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
@@ -19,11 +21,22 @@ pub struct MockBackend {
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
+    /// Set by `UiProxy` posts; `wait_event`/`poll_event` report the internal
+    /// `UiEvent::TasksPending` once per set so `Ui` can drain the queue.
+    wake_flag: Arc<AtomicBool>,
+    /// Parking signal: `UiProxy` posts and `push_event` notify it so a
+    /// blocked `wait_event` returns promptly instead of waiting for the
+    /// 5 ms poll timeout.
+    wake_signal: Arc<(Mutex<()>, Condvar)>,
 }
 
 impl MockBackend {
     pub fn push_event(&mut self, event: UiEvent) {
         self.events.push_back(event);
+        // Wake a parked `wait_event` so fake events do not wait a full poll
+        // interval.
+        let (_, cvar) = &*self.wake_signal;
+        cvar.notify_all();
     }
 
     pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
@@ -520,16 +533,37 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        let flag = Arc::clone(&self.wake_flag);
+        let signal = Arc::clone(&self.wake_signal);
+        Some(Arc::new(move || {
+            flag.store(true, Ordering::SeqCst);
+            let (_, cvar) = &*signal;
+            cvar.notify_all();
+        }))
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         Ok(self.events.pop_front())
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            // Park briefly instead of busy-sleeping: `UiProxy` posts and
+            // `push_event` both notify this condvar, and the timeout keeps
+            // direct-backend tests prompt without a notification.
+            let (lock, cvar) = &*self.wake_signal;
+            let guard = lock.lock().unwrap_or_else(|poison| poison.into_inner());
+            let _ = cvar.wait_timeout(guard, std::time::Duration::from_millis(5));
         }
     }
 }

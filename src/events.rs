@@ -1,6 +1,8 @@
 use crate::WidgetId;
 use crate::{MenuId, MenuItemId};
 
+use crate::async_ui::TaskEvent;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
     Clicked {
@@ -144,4 +146,11 @@ pub enum UiEvent {
         shift: bool,
         alt: bool,
     },
+    /// Internal wake marker posted by a backend's event-loop wake hook when
+    /// background commands are queued (see `Backend::wake_handle`). `Ui`
+    /// consumes it while draining and never returns it to application code.
+    TasksPending,
+    /// Background-task lifecycle notification posted through a `UiProxy`.
+    /// See `TaskEvent` for the per-task payloads.
+    Task(TaskEvent),
 }

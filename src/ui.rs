@@ -1,6 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 
+use crate::async_ui::{
+    TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
+};
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
@@ -173,6 +176,17 @@ pub trait Backend {
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>>;
     /// Blocks until the next UI event is available and returns it.
     fn wait_event(&mut self) -> GuiResult<UiEvent>;
+    /// Returns a thread-safe callback that wakes this backend's event loop.
+    ///
+    /// `Ui::task_proxy` embeds it into every [`UiProxy`] so a command posted
+    /// from a worker thread promptly interrupts a blocked `wait_event`; the
+    /// transport marker itself is an internal `UiEvent::TasksPending` that
+    /// `Ui` consumes while draining. Backends without a wake hook return
+    /// `None` (the default); queued commands then apply at the next organic
+    /// event.
+    fn wake_handle(&self) -> Option<std::sync::Arc<dyn Fn() + Send + Sync>> {
+        None
+    }
     /// Shows a modal Yes/No confirm dialog; the answer is delivered as
     /// `UiEvent::DialogResponse { token, confirmed }`.
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
@@ -198,6 +212,11 @@ pub struct Ui<B: Backend> {
     layout_root: Option<WidgetId>,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
+    /// Lifecycle events produced by `drain_task_commands`; the event
+    /// functions return them before backend events.
+    pending_events: VecDeque<UiEvent>,
+    /// Lazily created background-command channel: shared proxy + receiver.
+    task_channel: Option<(UiProxy, std::sync::mpsc::Receiver<TaskCommand>)>,
 }
 
 impl<B: Backend> Ui<B> {
@@ -219,6 +238,8 @@ impl<B: Backend> Ui<B> {
             clipboard: None,
             taffy: taffy::TaffyTree::new(),
             taffy_nodes: std::collections::HashMap::new(),
+            pending_events: VecDeque::new(),
+            task_channel: None,
         }
     }
 
@@ -983,14 +1004,142 @@ impl<B: Backend> Ui<B> {
         self.backend.set_tooltip(widget_id, text)
     }
 
-    /// Blocks until the next UI event arrives, without busy-looping.
-    pub fn wait_event(&mut self) -> GuiResult<UiEvent> {
-        self.backend.wait_event()
+    /// Returns a cloneable handle for posting commands from worker threads.
+    ///
+    /// The first call creates one bounded command channel for this `Ui`
+    /// (capacity [`DEFAULT_TASK_QUEUE_CAPACITY`]) wired to the backend's wake
+    /// hook; later calls return clones of the same handle. See the
+    /// [`crate::async_ui`] module docs for the worker/UI-thread contract.
+    pub fn task_proxy(&mut self) -> UiProxy {
+        if self.task_channel.is_none() {
+            let (proxy, receiver) =
+                UiProxy::new(self.backend.wake_handle(), DEFAULT_TASK_QUEUE_CAPACITY);
+            self.task_channel = Some((proxy, receiver));
+        }
+        self.task_channel
+            .as_ref()
+            .map(|(proxy, _)| proxy.clone())
+            .expect("task channel initialized above")
     }
 
-    /// Polls one event from the backend.
+    /// Applies queued background-task commands in FIFO order.
+    ///
+    /// Widget commands go through the same `set_*` paths as direct calls, so
+    /// shared specs and native widgets stay in sync; a command for a removed
+    /// widget counts as rejected instead of panicking. Lifecycle commands
+    /// queue `UiEvent::Task` notifications for the next `wait_event` /
+    /// `poll_event` call. The event functions call this automatically; call
+    /// it directly before screenshots or assertions.
+    pub fn drain_task_commands(&mut self) -> TaskDrainReport {
+        let mut report = TaskDrainReport::default();
+
+        let mut queued = Vec::new();
+        if let Some((_, receiver)) = &self.task_channel {
+            while let Ok(command) = receiver.try_recv() {
+                queued.push(command);
+            }
+        }
+
+        for command in queued {
+            match command {
+                TaskCommand::SetText { widget_id, text } => {
+                    let result = self.set_text(widget_id, &text);
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetValue { widget_id, value } => {
+                    let result = self.set_value(widget_id, value);
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetChecked { widget_id, checked } => {
+                    let result = self.set_checked(widget_id, checked);
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetEnabled { widget_id, enabled } => {
+                    let result = self.set_enabled(widget_id, enabled);
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetVisible { widget_id, visible } => {
+                    let result = if visible {
+                        self.show(widget_id)
+                    } else {
+                        self.hide(widget_id)
+                    };
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::Progress { task, value } => {
+                    self.pending_events
+                        .push_back(UiEvent::Task(TaskEvent::Progress { task, value }));
+                    report.applied += 1;
+                }
+                TaskCommand::Finished { task } => {
+                    self.pending_events
+                        .push_back(UiEvent::Task(TaskEvent::Finished { task }));
+                    report.applied += 1;
+                }
+                TaskCommand::Failed { task, message } => {
+                    self.pending_events
+                        .push_back(UiEvent::Task(TaskEvent::Failed { task, message }));
+                    report.applied += 1;
+                }
+            }
+        }
+
+        report
+    }
+
+    fn note_task_outcome(result: GuiResult<()>, report: &mut TaskDrainReport) {
+        match result {
+            Ok(()) => report.applied += 1,
+            Err(_) => report.rejected += 1,
+        }
+    }
+
+    /// Blocks until the next UI event arrives, without busy-looping.
+    ///
+    /// Queued background-task commands are applied first (FIFO); their
+    /// lifecycle notifications are returned before backend events whenever
+    /// both are ready. The internal `TasksPending` wake marker is consumed
+    /// here and never surfaces to application code.
+    pub fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        loop {
+            self.drain_task_commands();
+            if let Some(event) = self.pending_events.pop_front() {
+                return Ok(event);
+            }
+
+            let event = self.backend.wait_event()?;
+            if matches!(event, UiEvent::TasksPending) {
+                continue;
+            }
+
+            // Commands posted while we were blocked outrank the event we
+            // just observed: return their notifications first and keep the
+            // backend event queued for the next call.
+            self.drain_task_commands();
+            if let Some(task_event) = self.pending_events.pop_front() {
+                self.pending_events.push_back(event);
+                return Ok(task_event);
+            }
+            return Ok(event);
+        }
+    }
+
+    /// Polls one event, applying queued background-task commands first.
+    ///
+    /// Returns `None` when neither task notifications nor backend events are
+    /// pending. The internal `TasksPending` wake marker is consumed here.
     pub fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
-        self.backend.poll_event()
+        loop {
+            self.drain_task_commands();
+            if let Some(event) = self.pending_events.pop_front() {
+                return Ok(Some(event));
+            }
+
+            match self.backend.poll_event()? {
+                Some(UiEvent::TasksPending) => continue,
+                other => return Ok(other),
+            }
+        }
     }
 
     /// Drains queued events, running registered callbacks and invoking `handler`.
@@ -1001,7 +1150,7 @@ impl<B: Backend> Ui<B> {
         F: FnMut(UiEvent),
     {
         let mut dispatched = 0;
-        while let Some(event) = self.backend.poll_event()? {
+        while let Some(event) = self.poll_event()? {
             self.dispatch_event(event, &mut handler);
             dispatched += 1;
         }
@@ -1019,7 +1168,7 @@ impl<B: Backend> Ui<B> {
         F: FnMut(UiEvent),
     {
         loop {
-            let event = self.backend.wait_event()?;
+            let event = self.wait_event()?;
             let closed = matches!(event, UiEvent::WindowClosed { .. });
             self.dispatch_event(event, &mut handler);
             if closed {
@@ -2228,6 +2377,202 @@ mod tests {
                 widget_id: window,
                 index: Some(2),
             }]
+        );
+    }
+
+    #[test]
+    fn task_proxy_applies_queued_mutations_in_fifo_order() {
+        use crate::async_ui::TaskDrainReport;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("start"))
+            .expect("label should be created");
+        let progress = ui
+            .create(WidgetKind::ProgressBar, None)
+            .expect("progress bar should be created");
+        let proxy = ui.task_proxy();
+
+        let token = proxy.start_task();
+        proxy.set_text(label, "first").expect("post");
+        proxy.set_value(progress, 25).expect("post");
+        proxy.set_text(label, "second").expect("post");
+        proxy.progress(&token, 25.0).expect("post");
+
+        // Nothing is applied until the UI thread drains.
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("start")
+        );
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.value), None);
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 4,
+                rejected: 0,
+            }
+        );
+        // FIFO: the later SetText wins.
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("second")
+        );
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.value), Some(25));
+
+        let event = ui.poll_event().expect("poll").expect("task event");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Progress {
+                task: token.id(),
+                value: 25.0,
+            })
+        );
+        assert!(ui.poll_event().expect("poll").is_none());
+    }
+
+    #[test]
+    fn wait_event_applies_commands_and_wakes_on_a_worker_post() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("idle"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+
+        let worker_proxy = proxy.clone();
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            worker_proxy.set_text(label, "from worker").expect("post");
+            worker_proxy.finish(&worker_token).expect("post");
+        });
+
+        // Blocks first (nothing queued yet), then wakes on the worker post
+        // without leaking the internal wake marker.
+        let event = ui.wait_event().expect("wait");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Finished { task: token.id() })
+        );
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("from worker")
+        );
+        worker.join().expect("worker should join");
+    }
+
+    #[test]
+    fn wake_marker_never_reaches_dispatch_handlers() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+        proxy.finish(&token).expect("post");
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+
+        let mut seen = Vec::new();
+        let count = ui
+            .dispatch_events(|event| seen.push(event))
+            .expect("dispatch should succeed");
+
+        assert_eq!(count, 2);
+        assert_eq!(
+            seen,
+            vec![
+                UiEvent::Task(TaskEvent::Finished { task: token.id() }),
+                UiEvent::Clicked { widget_id: window },
+            ]
+        );
+    }
+
+    #[test]
+    fn drain_rejects_commands_for_removed_widgets() {
+        use crate::async_ui::TaskDrainReport;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("alive"))
+            .expect("label should be created");
+        let doomed = ui
+            .create(WidgetKind::Label, Some("doomed"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+
+        ui.remove(doomed).expect("remove should succeed");
+        proxy.set_text(doomed, "ghost").expect("post");
+        proxy.set_text(label, "kept").expect("post");
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 1,
+                rejected: 1,
+            }
+        );
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("kept")
+        );
+        assert!(ui.widget(doomed).is_none());
+    }
+
+    #[test]
+    fn overflowing_task_queue_is_reported_and_recovers() {
+        use crate::async_ui::TaskSendError;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("x"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        assert_eq!(proxy.capacity(), DEFAULT_TASK_QUEUE_CAPACITY);
+
+        for _ in 0..DEFAULT_TASK_QUEUE_CAPACITY {
+            proxy.set_text(label, "queued").expect("post within bound");
+        }
+        assert_eq!(
+            proxy.set_text(label, "overflow"),
+            Err(TaskSendError::Full)
+        );
+
+        let report = ui.drain_task_commands();
+        assert_eq!(report.applied, DEFAULT_TASK_QUEUE_CAPACITY);
+        assert_eq!(report.rejected, 0);
+
+        proxy.set_text(label, "after drain").expect("post after drain");
+        assert_eq!(ui.drain_task_commands().applied, 1);
+    }
+
+    #[test]
+    fn posts_fail_closed_after_the_ui_is_dropped() {
+        use crate::async_ui::TaskSendError;
+
+        let proxy = {
+            let backend = MockBackend::default();
+            let mut ui = Ui::new(backend);
+            ui.create(WidgetKind::Label, None).expect("label");
+            ui.task_proxy()
+        };
+
+        assert_eq!(
+            proxy.set_text(WidgetId(1), "late"),
+            Err(TaskSendError::Closed)
         );
     }
 }
