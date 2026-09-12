@@ -2958,7 +2958,7 @@ unsafe extern "system" fn data_grid_window_proc(
                 if !is_frozen_c && x < (state.frozen_cols as i32 * col_width) {
                     return;
                 }
-
+                let attr = model.get_attr(r, c).unwrap_or_default();
                 let is_selected = state.selection.contains(&(r, c));
 
                 let mut rect = RECT {
@@ -2974,8 +2974,16 @@ unsafe extern "system" fn data_grid_window_proc(
                     0x00FFD7B3 // Light blue in BGR format
                 } else if is_frozen_r || is_frozen_c {
                     0x00EEEEEE
+                } else if let Some(color) = &attr.bg_color {
+                    (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
                 } else {
                     0x00FFFFFF
+                };
+                
+                let text_color = if let Some(color) = &attr.text_color {
+                    (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                } else {
+                    0x00000000
                 };
 
                 let brush = windows::Win32::Graphics::Gdi::CreateSolidBrush(
@@ -2985,17 +2993,58 @@ unsafe extern "system" fn data_grid_window_proc(
                 let _ = windows::Win32::Graphics::Gdi::DeleteObject(
                     windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
                 );
+                
+                windows::Win32::Graphics::Gdi::SetTextColor(hdc, windows::Win32::Foundation::COLORREF(text_color));
+                windows::Win32::Graphics::Gdi::SetBkMode(hdc, windows::Win32::Graphics::Gdi::TRANSPARENT);
+                
+                let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+                let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
+                if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
+                    let weight = if attr.font_bold { 700 } else { 400 };
+                    let italic = if attr.font_italic { 1 } else { 0 };
+                    let size = attr.font_size.unwrap_or(14) as i32;
+                    let height = -(size * 4 / 3);
+                    let font = windows::Win32::Graphics::Gdi::CreateFontW(
+                        height, 0, 0, 0, weight, italic, 0, 0,
+                        windows::Win32::Graphics::Gdi::FONT_CHARSET(0),
+                        windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
+                        windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
+                        windows::Win32::Graphics::Gdi::FONT_QUALITY(0),
+                        0,
+                        windows::core::PCWSTR(std::ptr::null())
+                    );
+                    hfont = Some(font);
+                    old_font = windows::Win32::Graphics::Gdi::SelectObject(hdc, windows::Win32::Graphics::Gdi::HGDIOBJ(font.0));
+                }
+                
+                let mut dt_flags = windows::Win32::Graphics::Gdi::DT_SINGLELINE.0 | windows::Win32::Graphics::Gdi::DT_VCENTER.0;
+                match attr.alignment.unwrap_or(crate::widgets::TextAlignment::Left) {
+                    crate::widgets::TextAlignment::Left => {
+                        dt_flags |= windows::Win32::Graphics::Gdi::DT_LEFT.0;
+                        rect.left += 4;
+                    },
+                    crate::widgets::TextAlignment::Center => {
+                        dt_flags |= windows::Win32::Graphics::Gdi::DT_CENTER.0;
+                    },
+                    crate::widgets::TextAlignment::Right => {
+                        dt_flags |= windows::Win32::Graphics::Gdi::DT_RIGHT.0;
+                        rect.right -= 4;
+                    },
+                }
 
                 windows::Win32::Graphics::Gdi::DrawTextW(
                     hdc,
                     &mut text_w,
                     &mut rect as *mut _,
                     windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
-                        windows::Win32::Graphics::Gdi::DT_LEFT.0
-                            | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
-                            | windows::Win32::Graphics::Gdi::DT_VCENTER.0,
+                        dt_flags
                     ),
                 );
+                
+                if let Some(font) = hfont {
+                    windows::Win32::Graphics::Gdi::SelectObject(hdc, old_font);
+                    let _ = windows::Win32::Graphics::Gdi::DeleteObject(windows::Win32::Graphics::Gdi::HGDIOBJ(font.0));
+                }
 
                 let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
                 let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + col_width, y);

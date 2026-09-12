@@ -4,11 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Crates.io](https://img.shields.io/crates/v/native-gui-rs.svg)](https://crates.io/crates/native-gui-rs)
 
-**Ship real native UIs in Rust without the webview tax or the uncanny valley.**
+**Write once. Ship native. Test anywhere.**
 
-If you are building a desktop app in Rust, you usually have to compromise:
-1. **The Webview Tax:** Ship a 200MB embedded browser just to render a few buttons (Tauri/Electron).
-2. **The Uncanny Valley:** Use a custom GPU renderer that draws its own pixels, breaking system accessibility and never quite looking like a native Windows or macOS app (Egui/Iced).
+If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui-rs` gives you a shared widget model while leaving rendering and interaction to the native backend.
 
 `native-gui-rs` is the antidote. It is a cross-platform desktop GUI library with a single shared widget API that compiles down to each supported platform's *genuine* OS controls:
 
@@ -21,10 +19,10 @@ Android and iOS are not supported backends today. A future host-driven mobile ar
 
 ### Why native-gui-rs?
 
-- **Zero Webview Tax:** Your binaries stay tiny. Your RAM usage stays in the megabytes, not gigabytes. 
-- **100% Native Fidelity:** Because we use actual OS widgets, you get native context menus, perfect text selection, and OS-level accessibility tools (screen readers) completely out of the box.
-- **Headless by Design:** The `Mock` backend gives you a full widget graph for unit tests, snapshot tests, and CI. Test your entire UI flow in GitHub Actions without `Xvfb` or a display server.
-- **Embedded Vulkan:** Need high performance? Drop a `VulkanCanvas` widget into your layout and get a native drawable host area for custom GPU rendering, surrounded by real OS menus.
+- **No webview shell:** Your application UI is composed from platform controls rather than an embedded browser runtime.
+- **Native control behavior:** Win32 and GTK4 own the control rendering, text interaction, menus, dialogs, and accessibility integration for the backends they implement.
+- **Headless by design:** The `Mock` backend gives you a full widget graph for unit tests, functional tests, and CI without a display server.
+- **Native GPU boundary:** `VulkanCanvas` provides a native host surface for Vulkan rendering beside ordinary controls; it does not turn the whole application into a custom renderer.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
@@ -195,7 +193,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
 | Footprint | Tiny, no browser | Small | Small | Small | Ships a webview |
 
-**The one-liner:** if you want your Rust desktop app to *be* a native app — real platform controls, no webview shell, and first-class headless testing — `native-gui-rs` is the shared API to build against. Android and iOS are planned future hosts with a distinct lifecycle contract.
+**The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
 ## Build and run
 
