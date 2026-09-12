@@ -145,6 +145,7 @@ pub struct DataGridState {
     pub model: Box<dyn crate::widgets::DataGridModel>,
     pub frozen_rows: usize,
     pub frozen_cols: usize,
+    pub selection: std::collections::HashSet<(usize, usize)>,
 }
 
 pub struct Win32Backend {
