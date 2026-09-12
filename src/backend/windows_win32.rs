@@ -7,14 +7,13 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{BOOL, COLORREF, GetLastError, HINSTANCE, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, GetLastError, HINSTANCE, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateSolidBrush, DeleteObject, GetDC, HBRUSH, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
+    CreateSolidBrush, DeleteObject, GetDC, HGDIOBJ, Polygon, ReleaseDC, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
-    CF_UNICODETEXT,
 };
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
@@ -23,24 +22,26 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OPENFILENAMEW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST,
 };
 use windows::Win32::UI::Controls::{
-    TOOLTIPS_CLASSW, TOOLTIP_FLAGS, TTTOOLINFOW, TTF_IDISHWND, TTF_SUBCLASS,
+    TOOLTIPS_CLASSW, TTTOOLINFOW, TTF_IDISHWND, TTF_SUBCLASS,
     TTM_ADDTOOLW, TTM_ACTIVATE, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    EnableWindow, GetAsyncKeyState, ReleaseCapture, SetCapture,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CallWindowProcW, CreateMenu,
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, DrawMenuBar, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_READONLY, EnableWindow, GWLP_WNDPROC, GetMessageW, GetPropW, GetWindowLongPtrW,
+    ES_MULTILINE, ES_READONLY, GWLP_WNDPROC, GetMessageW, GetPropW, GetWindowLongPtrW,
     GetWindowLongW, GetWindowTextLengthW,
     GetWindowTextW, GetParent, GWL_STYLE, HMENU, IDC_ARROW, LBS_NOTIFY, LoadCursorW,
     MF_STRING, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
     SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
     SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SendMessageW, SetMenu, SetWindowPos, SetWindowTextW, ShowWindow,
-    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuW,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
     WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
-    GetClientRect, IDNO, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    GetClientRect, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
     MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW,
 };
 
@@ -59,6 +60,8 @@ use crate::{
     WidgetKind,
     WidgetSpec,
 };
+
+const CF_UNICODETEXT_FORMAT: u32 = 13;
 
 fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     let Some(text) = &spec.text else {
@@ -272,6 +275,7 @@ impl Win32Backend {
             WidgetKind::DataList => (320, 200),
             WidgetKind::DataGrid => (420, 240),
             WidgetKind::Container => (0, 0),
+            WidgetKind::Canvas => (640, 480),
         }
     }
 
@@ -396,17 +400,12 @@ unsafe extern "system" fn window_proc(
             WM_MBUTTONDOWN => 3,
             _ => 1,
         };
-        let _ = PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_POINTER_DOWN,
-            Some(WPARAM(button)),
-            Some(lparam),
-        );
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_DOWN, WPARAM(button), lparam);
         return LRESULT(0);
     }
 
     if msg == WM_MOUSEMOVE {
-        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, Some(wparam), Some(lparam));
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, wparam, lparam);
         return LRESULT(0);
     }
 
@@ -417,12 +416,7 @@ unsafe extern "system" fn window_proc(
             _ => 1,
         };
         let _ = ReleaseCapture();
-        let _ = PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_POINTER_UP,
-            Some(WPARAM(button)),
-            Some(lparam),
-        );
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_UP, WPARAM(button), lparam);
         return LRESULT(0);
     }
 
@@ -432,7 +426,7 @@ unsafe extern "system" fn window_proc(
         } else {
             WM_BRIDGED_KEY_UP
         };
-        let _ = PostMessageW(Some(hwnd), bridge, Some(wparam), Some(lparam));
+        let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
         return LRESULT(0);
     }
 
@@ -445,24 +439,22 @@ unsafe extern "system" fn window_proc(
             let menu = HMENU(prop.0);
             let x = ((lparam.0 as u32) & 0xFFFF) as i32;
             let y = ((lparam.0 as u32) >> 16) as i32;
-            let command = TrackPopupMenuW(
+            let command = TrackPopupMenu(
                 menu,
                 TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD,
                 x,
                 y,
-                0,
+                None,
                 hwnd,
                 None,
             );
-            if let Ok(command) = command {
-                if command.0 != 0 {
-                    let _ = PostMessageW(
-                        Some(hwnd),
-                        WM_BRIDGED_COMMAND,
-                        Some(WPARAM(command.0 as usize)),
-                        Some(LPARAM(0)),
-                    );
-                }
+            if command.0 != 0 {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_BRIDGED_COMMAND,
+                    WPARAM(command.0 as usize),
+                    LPARAM(0),
+                );
             }
             return LRESULT(0);
         }
@@ -493,8 +485,8 @@ unsafe extern "system" fn window_proc(
         let _ = PostMessageW(
             Some(hwnd),
             WM_BRIDGED_DROP,
-            Some(WPARAM((x | (y << 16)) as usize)),
-            Some(LPARAM(hwnd.0 as isize)),
+            WPARAM((x | (y << 16)) as usize),
+            LPARAM(hwnd.0 as isize),
         );
         return LRESULT(0);
     }
@@ -1023,7 +1015,7 @@ impl Backend for Win32Backend {
         let message_w = to_wide(message);
         let result = unsafe {
             MessageBoxW(
-                parent,
+                Some(parent),
                 PCWSTR(message_w.as_ptr()),
                 PCWSTR(title_w.as_ptr()),
                 MB_YESNO | MB_ICONQUESTION,
@@ -1298,10 +1290,9 @@ impl Backend for Win32Backend {
             // Replace any previous background brush stored on the window prop
             // so the shared `window_proc` can answer WM_CTLCOLOR* without any
             // backend state.
-            if let Some(old) = GetPropW(hwnd, w!("NGRS_BG_BRUSH")) {
-                if !old.0.is_null() {
-                    let _ = DeleteObject(HGDIOBJ(old.0));
-                }
+            let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+            if !old.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(old.0));
             }
             let brush = CreateSolidBrush(COLORREF(
                 (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
@@ -1570,7 +1561,7 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
-            let _ = EnableWindow(widget.hwnd, BOOL::from(enabled));
+            let _ = EnableWindow(widget.hwnd, enabled);
         }
         Ok(())
     }
@@ -1607,13 +1598,15 @@ impl Backend for Win32Backend {
                 let wide = to_wide(text);
                 let global = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2)
                     .map_err(|e| GuiError::Backend(format!("GlobalAlloc failed: {e}")))?;
-                let ptr = GlobalLock(global)
-                    .map_err(|e| GuiError::Backend(format!("GlobalLock failed: {e}")))?;
+                let ptr = GlobalLock(global);
+                if ptr.is_null() {
+                    return Err(GuiError::Backend("GlobalLock failed".to_owned()));
+                }
                 if !ptr.is_null() {
                     std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr as *mut u16, wide.len());
                     let _ = GlobalUnlock(global);
                 }
-                SetClipboardData(CF_UNICODETEXT, Some(HANDLE(global.0)))
+                SetClipboardData(CF_UNICODETEXT_FORMAT, Some(HANDLE(global.0)))
                     .map_err(|e| GuiError::Backend(format!("SetClipboardData failed: {e}")))?;
                 Ok(())
             })();
@@ -1627,7 +1620,7 @@ impl Backend for Win32Backend {
             OpenClipboard(self.last_window_hwnd)
                 .map_err(|e| GuiError::Backend(format!("OpenClipboard failed: {e}")))?;
             let result = (|| {
-                let handle = GetClipboardData(CF_UNICODETEXT)
+                let handle = GetClipboardData(CF_UNICODETEXT_FORMAT)
                     .map_err(|e| GuiError::Backend(format!("GetClipboardData failed: {e}")))?;
                 if handle.0.is_null() {
                     return Ok(None);
@@ -1636,8 +1629,7 @@ impl Backend for Win32Backend {
                 if bytes < 2 {
                     return Ok(None);
                 }
-                let ptr = GlobalLock(HGLOBAL(handle.0))
-                    .map_err(|e| GuiError::Backend(format!("GlobalLock failed: {e}")))?;
+                let ptr = GlobalLock(HGLOBAL(handle.0));
                 if ptr.is_null() {
                     return Ok(None);
                 }
@@ -1666,7 +1658,7 @@ impl Backend for Win32Backend {
                 Some(&control) => {
                     let tool = TTTOOLINFOW {
                         cbSize: size_of::<TTTOOLINFOW>() as u32,
-                        uFlags: TOOLTIP_FLAGS(TTF_IDISHWND | TTF_SUBCLASS),
+                        uFlags: TTF_IDISHWND | TTF_SUBCLASS,
                         hwnd,
                         uId: hwnd.0 as usize,
                         lpszText: PWSTR(wide.as_ptr() as *mut u16),
@@ -1705,7 +1697,7 @@ impl Backend for Win32Backend {
                     );
                     let tool = TTTOOLINFOW {
                         cbSize: size_of::<TTTOOLINFOW>() as u32,
-                        uFlags: TOOLTIP_FLAGS(TTF_IDISHWND | TTF_SUBCLASS),
+                        uFlags: TTF_IDISHWND | TTF_SUBCLASS,
                         hwnd,
                         uId: hwnd.0 as usize,
                         lpszText: PWSTR(wide.as_ptr() as *mut u16),
@@ -2395,8 +2387,8 @@ unsafe extern "system" fn edit_subclass_proc(
         let _ = PostMessageW(
             Some(hwnd),
             WM_BRIDGED_TEXT_SUBMIT,
-            Some(WPARAM(0)),
-            Some(LPARAM(0)),
+            WPARAM(0),
+            LPARAM(0),
         );
         // Swallow Enter so the control doesn't beep; the submit event
         // carries the text and the backend maps it to `TextSubmitted`.
@@ -2448,8 +2440,8 @@ unsafe extern "system" fn data_grid_subclass_proc(
             let _ = PostMessageW(
                 Some(hwnd),
                 message,
-                Some(WPARAM(line)),
-                Some(LPARAM(0)),
+                WPARAM(line),
+                LPARAM(0),
             );
         }
     }

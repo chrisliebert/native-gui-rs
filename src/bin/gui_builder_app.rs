@@ -144,6 +144,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
         WidgetKind::DataGrid => "DataGrid",
+        WidgetKind::Canvas => "Canvas",
     }
 }
 
