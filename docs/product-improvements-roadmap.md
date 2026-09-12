@@ -33,19 +33,20 @@ The desktop roadmap also supplies prerequisites for mobile: M4 establishes the U
 | M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Planned |
 | M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Planned |
 
-### PRD story mapping
+### PRD and Backlog story mapping
 
-- M1 → GH-005 (macOS Cocoa backend parity)
+- M1 → GH-005, B-150 (macOS Cocoa backend parity)
 - M2, M3 → GH-013 (theming and system theme)
 - M4 → GH-016 (async bridge)
 - M5 → GH-012 (state and data binding)
 - M6 → GH-015 (localization)
 - M7 → GH-014 (accessibility)
-- M8, M9 → GH-012 (declarative authoring and JSON round-trip)
+- M8, M9 → GH-012, B-151 (declarative authoring and JSON round-trip)
 - M10 → GH-018 (visual regression and parity gates)
-- M11–M14 → GH-019 (polish APIs)
+- M11–M14 → GH-019, B-153 (polish APIs, CF_HDROP drag and drop)
 - M15 → GH-016 (threading contract)
 - M16 → GH-035 (WYSIWYG visual designer)
+- Core Maintenance → B-152 (backend contributor guides)
 
 ## Milestone details
 
@@ -146,8 +147,8 @@ Phase 2:
 - M4, M5, M7
 
 Phase 3:
-, M16
-- M8, M9, M10
+
+- M8, M9, M10, M16
 
 Phase 4:
 

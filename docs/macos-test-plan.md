@@ -17,4 +17,3 @@ This test plan outlines the verification strategy for the `native-gui-rs` macOS 
 ## 3. Integration Testing
 - Extend existing cross-platform integration tests to execute on the `macos-latest` GitHub Actions runner.
 - Ensure `cargo test --features cocoa-backend` passes cleanly on macOS.
-

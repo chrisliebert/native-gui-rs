@@ -11,7 +11,7 @@ Thank you for helping improve native-gui-rs.
 
 ## Good First Issues
 
-If you're new to the project, look for issues tagged with the `good first issue` label on GitHub. 
+If you're new to the project, look for issues tagged with the `good first issue` label on GitHub.
 These are typically:
 - Simple bug fixes or API cleanups
 - Adding new properties to existing widgets (e.g., adding `set_text_color` to `Label`)

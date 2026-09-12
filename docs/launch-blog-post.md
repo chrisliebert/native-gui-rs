@@ -126,4 +126,3 @@ There is plenty left to build. The Cocoa backend needs to mature. More widgets n
 `native-gui-rs` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
 
 **[Explore `native-gui-rs` on GitHub](https://github.com/chrisliebert/native-gui-rs)**
-

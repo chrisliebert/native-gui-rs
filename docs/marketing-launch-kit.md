@@ -114,7 +114,7 @@ native-gui-rs is a Rust GUI library focused on real native desktop UX.
 native-gui-rs is a Rust GUI library focused on real native UX—and we are expanding from desktop to mobile.
 
 Instead of shipping a webview shell, it maps a shared widget API to platform-native controls on Windows and Linux, with a Mock backend for fast CI and test automation. macOS Cocoa is in development; mobile targets are planned separately because their lifecycle and packaging contracts differ from desktop.
-Instead of shipping a webview shell, it maps a shared widget API to platform-native controls on Windows and Linux, with macOS in development. Today, we're unveiling our ambitious 5-year concurrent execution plans to bring this exact architecture to Android and iOS, alongside Advanced Enterprise Controls like PropertyGrid and Scintilla-backed text editors. 
+Instead of shipping a webview shell, it maps a shared widget API to platform-native controls on Windows and Linux, with macOS in development. Today, we're unveiling our ambitious 5-year concurrent execution plans to bring this exact architecture to Android and iOS, alongside Advanced Enterprise Controls like PropertyGrid and Scintilla-backed text editors.
 
 If your team builds Rust desktop software and wants native behavior, lower overhead, and testable UI architecture, this project is worth evaluating.
 If your team builds Rust software and wants native behavior, lower overhead, and testable UI architecture across every form factor, we want to talk. We are opening slots for Consortium Sponsors and design partners to help steer the Mobile and Advanced Controls roadmaps.
@@ -133,7 +133,7 @@ I maintain native-gui-rs, a Rust GUI library that provides a shared API mapped t
 I maintain native-gui-rs, a Rust GUI library that provides a shared API mapped to native platform controls (Win32, GTK4, Cocoa), plus a headless Mock backend for CI.
 
 We are expanding backend parity and stability for production desktop teams. If your team depends on Rust desktop tooling, I would like to discuss a sponsorship or roadmap partnership focused on your priorities.
-We recently published our 5-year strategic plans to expand the platform to Android/iOS and deliver Advanced Enterprise Controls like PropertyGrid, Scintilla-backed StyledText, and secure WebViews. 
+We recently published our 5-year strategic plans to expand the platform to Android/iOS and deliver Advanced Enterprise Controls like PropertyGrid, Scintilla-backed StyledText, and secure WebViews.
 
 If your team depends on Rust tooling and needs these capabilities, I would like to discuss a Consortium Sponsorship to accelerate the roadmap and ensure our APIs meet your production requirements.
 

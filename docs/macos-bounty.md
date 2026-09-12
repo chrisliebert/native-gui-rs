@@ -24,7 +24,7 @@ We are pooling funds to sponsor a dedicated Rust/macOS systems engineer to compl
 If your company sponsors the macOS backend, your logo will be permanently placed in the `README.md` as a "Platform Founding Sponsor", and you will receive priority issue triage for all your internal desktop tooling needs.
 
 ## Calling All Cocoa/Rust Engineers
-If you have experience bridging Rust with Objective-C/Cocoa and want to claim this bounty (or contribute purely for the love of open source), please reach out on our [Discord](#) or comment on the main [macOS Tracking Issue](#). 
+If you have experience bridging Rust with Objective-C/Cocoa and want to claim this bounty (or contribute purely for the love of open source), please reach out on our [Discord](#) or comment on the main [macOS Tracking Issue](#).
 
 Our `Mock` backend and unified API design make adding a new backend surprisingly straightforward—you just need to map the `WidgetSpec` commands to the corresponding `NSView`/`NSWindow` APIs.
 
