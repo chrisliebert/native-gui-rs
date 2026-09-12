@@ -618,8 +618,7 @@ impl<B: Backend> Ui<B> {
         if spec.kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
         }
-        self.backend
-            .set_data_grid_selection(widget_id, selection)
+        self.backend.set_data_grid_selection(widget_id, selection)
     }
 
     /// Sets hierarchical items for a tree view widget.
@@ -2546,16 +2545,15 @@ mod tests {
         for _ in 0..DEFAULT_TASK_QUEUE_CAPACITY {
             proxy.set_text(label, "queued").expect("post within bound");
         }
-        assert_eq!(
-            proxy.set_text(label, "overflow"),
-            Err(TaskSendError::Full)
-        );
+        assert_eq!(proxy.set_text(label, "overflow"), Err(TaskSendError::Full));
 
         let report = ui.drain_task_commands();
         assert_eq!(report.applied, DEFAULT_TASK_QUEUE_CAPACITY);
         assert_eq!(report.rejected, 0);
 
-        proxy.set_text(label, "after drain").expect("post after drain");
+        proxy
+            .set_text(label, "after drain")
+            .expect("post after drain");
         assert_eq!(ui.drain_task_commands().applied, 1);
     }
 

@@ -58,8 +58,11 @@ fn main() {
     ui.attach(root, search).expect("attach search");
     ui.set_position(search, 20, 20).expect("position search");
     ui.set_size(search, 860, 28).expect("size search");
-    ui.set_tooltip(search, "Type to filter the catalog (name, category, or description)")
-        .expect("tooltip search");
+    ui.set_tooltip(
+        search,
+        "Type to filter the catalog (name, category, or description)",
+    )
+    .expect("tooltip search");
 
     // Category list: "All" + every category.
     let categories = ui
@@ -67,10 +70,15 @@ fn main() {
         .expect("category list should be created");
     ui.attach(root, categories).expect("attach categories");
     let mut category_rows = vec!["All".to_owned()];
-    category_rows.extend(Category::ALL.iter().map(|category| category.label().to_owned()));
+    category_rows.extend(
+        Category::ALL
+            .iter()
+            .map(|category| category.label().to_owned()),
+    );
     ui.set_data_list_items(categories, &category_rows)
         .expect("category rows should be set");
-    ui.set_position(categories, 20, 60).expect("position categories");
+    ui.set_position(categories, 20, 60)
+        .expect("position categories");
     ui.set_size(categories, 200, 180).expect("size categories");
 
     // Entry list.
@@ -99,7 +107,8 @@ fn main() {
         .create(WidgetKind::TextInput, Some(lab.text()))
         .expect("text input should be created");
     ui.attach(root, text_input).expect("attach text input");
-    ui.set_position(text_input, 660, 60).expect("position text input");
+    ui.set_position(text_input, 660, 60)
+        .expect("position text input");
     ui.set_size(text_input, 220, 28).expect("size text input");
     ui.set_tooltip(text_input, "Preview text (Ui::set_text)")
         .expect("tooltip text input");
@@ -110,9 +119,12 @@ fn main() {
     ui.attach(root, value_slider).expect("attach value slider");
     ui.set_position(value_slider, 660, 100)
         .expect("position value slider");
-    ui.set_size(value_slider, 220, 24).expect("size value slider");
-    ui.set_range(value_slider, 0, 100).expect("range value slider");
-    ui.set_value(value_slider, lab.value()).expect("set slider value");
+    ui.set_size(value_slider, 220, 24)
+        .expect("size value slider");
+    ui.set_range(value_slider, 0, 100)
+        .expect("range value slider");
+    ui.set_value(value_slider, lab.value())
+        .expect("set slider value");
     ui.set_tooltip(value_slider, "Preview value (Ui::set_value)")
         .expect("tooltip value slider");
 
@@ -131,10 +143,12 @@ fn main() {
     let hidden_toggle = ui
         .create(WidgetKind::Checkbox, Some("Hidden"))
         .expect("hidden toggle should be created");
-    ui.attach(root, hidden_toggle).expect("attach hidden toggle");
+    ui.attach(root, hidden_toggle)
+        .expect("attach hidden toggle");
     ui.set_position(hidden_toggle, 660, 170)
         .expect("position hidden toggle");
-    ui.set_size(hidden_toggle, 220, 24).expect("size hidden toggle");
+    ui.set_size(hidden_toggle, 220, 24)
+        .expect("size hidden toggle");
     ui.set_checked(hidden_toggle, !lab.visible())
         .expect("set hidden toggle");
 
@@ -144,7 +158,8 @@ fn main() {
     ui.attach(root, reset_button).expect("attach reset button");
     ui.set_position(reset_button, 660, 210)
         .expect("position reset button");
-    ui.set_size(reset_button, 220, 32).expect("size reset button");
+    ui.set_size(reset_button, 220, 32)
+        .expect("size reset button");
     ui.set_tooltip(reset_button, "Restore default preview values")
         .expect("tooltip reset button");
 
@@ -160,7 +175,8 @@ fn main() {
         .create(WidgetKind::Label, Some("Events: (none yet)"))
         .expect("log label should be created");
     ui.attach(root, log_label).expect("attach log label");
-    ui.set_position(log_label, 20, 500).expect("position log label");
+    ui.set_position(log_label, 20, 500)
+        .expect("position log label");
     ui.set_size(log_label, 860, 80).expect("size log label");
 
     ui.show(window).expect("show window");
@@ -219,20 +235,14 @@ fn main() {
                 }
                 log_event(&mut ui, log_label, &mut lab, &event);
             }
-            UiEvent::ValueChanged {
-                widget_id,
-                value,
-            } if widget_id == value_slider => {
+            UiEvent::ValueChanged { widget_id, value } if widget_id == value_slider => {
                 lab.set_value(value);
                 if let Some(preview) = preview {
                     let _ = ui.set_value(preview, value);
                 }
                 log_event(&mut ui, log_label, &mut lab, &event);
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == enabled_toggle => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == enabled_toggle => {
                 lab.set_enabled(checked);
                 ui.set_checked(enabled_toggle, checked)
                     .expect("toggle update should succeed");
@@ -241,10 +251,7 @@ fn main() {
                 }
                 log_event(&mut ui, log_label, &mut lab, &event);
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == hidden_toggle => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == hidden_toggle => {
                 lab.set_visible(!checked);
                 if let Some(preview) = preview {
                     if checked {
@@ -280,7 +287,11 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-fn refresh_entries(ui: &mut Ui<platform_backend::NativeBackend>, entries: WidgetId, lab: &LabState) {
+fn refresh_entries(
+    ui: &mut Ui<platform_backend::NativeBackend>,
+    entries: WidgetId,
+    lab: &LabState,
+) {
     let rows = lab.visible_rows();
     if let Err(err) = ui.set_data_list_items(entries, &rows) {
         eprintln!("entry refresh failed: {err}");

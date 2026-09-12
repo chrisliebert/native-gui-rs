@@ -46,6 +46,7 @@ examples=(
   gui_notepad
   gui_controls_lab
   gui_preferences
+  gui_background_tasks
 )
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"

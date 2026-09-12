@@ -34,6 +34,7 @@ $examples = @(
   'gui_notepad'
   'gui_controls_lab'
   'gui_preferences'
+  'gui_background_tasks'
 )
 
 foreach ($example in $examples) {

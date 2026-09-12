@@ -62,6 +62,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
+| Background tasks | `gui_background_tasks` | `mock_background_tasks` |
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
@@ -89,6 +90,17 @@ and failed writes. The focused checks are:
 ```bash
 cargo check --example gui_preferences --features gtk-backend
 cargo run --example mock_preferences
+```
+
+The background-tasks pair covers the `UiProxy` contract: FIFO command
+application, bounded-queue overflow and recovery, cancellation before and
+mid-run, `Progress`/`Finished` lifecycle events, duplicate completion,
+stale-widget rejection, and teardown (posts fail closed, workers exit
+quietly). The focused checks are:
+
+```bash
+cargo check --example gui_background_tasks --features gtk-backend
+cargo run --example mock_background_tasks
 ```
 
 ## Per-feature screenshot gallery

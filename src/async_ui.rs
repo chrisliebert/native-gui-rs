@@ -263,7 +263,11 @@ impl UiProxy {
     }
 
     /// Posts [`TaskCommand::SetText`].
-    pub fn set_text(&self, widget_id: WidgetId, text: impl Into<String>) -> Result<(), TaskSendError> {
+    pub fn set_text(
+        &self,
+        widget_id: WidgetId,
+        text: impl Into<String>,
+    ) -> Result<(), TaskSendError> {
         self.post(TaskCommand::SetText {
             widget_id,
             text: text.into(),
@@ -353,8 +357,17 @@ mod tests {
     fn posts_fail_closed_after_receiver_drops() {
         let (proxy, receiver) = proxy(4);
         drop(receiver);
-        assert_eq!(proxy.post(TaskCommand::Finished { task: TaskId(1) }), Err(TaskSendError::Closed));
-        assert_eq!(proxy.finish(&TaskToken { id: TaskId(1), cancelled: Arc::new(AtomicBool::new(false)) }), Err(TaskSendError::Closed));
+        assert_eq!(
+            proxy.post(TaskCommand::Finished { task: TaskId(1) }),
+            Err(TaskSendError::Closed)
+        );
+        assert_eq!(
+            proxy.finish(&TaskToken {
+                id: TaskId(1),
+                cancelled: Arc::new(AtomicBool::new(false))
+            }),
+            Err(TaskSendError::Closed)
+        );
     }
 
     #[test]
@@ -383,15 +396,24 @@ mod tests {
 
         assert_eq!(
             receiver.try_recv().expect("cmd"),
-            TaskCommand::SetText { widget_id: WidgetId(1), text: "first".to_owned() }
+            TaskCommand::SetText {
+                widget_id: WidgetId(1),
+                text: "first".to_owned()
+            }
         );
         assert_eq!(
             receiver.try_recv().expect("cmd"),
-            TaskCommand::Progress { task: token.id(), value: 50.0 }
+            TaskCommand::Progress {
+                task: token.id(),
+                value: 50.0
+            }
         );
         assert_eq!(
             receiver.try_recv().expect("cmd"),
-            TaskCommand::SetText { widget_id: WidgetId(1), text: "second".to_owned() }
+            TaskCommand::SetText {
+                widget_id: WidgetId(1),
+                text: "second".to_owned()
+            }
         );
     }
 
@@ -403,10 +425,16 @@ mod tests {
         proxy.finish(&token).expect("post");
         proxy.fail(&token, "boom").expect("post");
 
-        assert_eq!(receiver.try_recv().expect("cmd"), TaskCommand::Finished { task: token.id() });
         assert_eq!(
             receiver.try_recv().expect("cmd"),
-            TaskCommand::Failed { task: token.id(), message: "boom".to_owned() }
+            TaskCommand::Finished { task: token.id() }
+        );
+        assert_eq!(
+            receiver.try_recv().expect("cmd"),
+            TaskCommand::Failed {
+                task: token.id(),
+                message: "boom".to_owned()
+            }
         );
     }
 
@@ -420,7 +448,10 @@ mod tests {
 
     #[test]
     fn drain_report_totals_add_up() {
-        let report = TaskDrainReport { applied: 3, rejected: 2 };
+        let report = TaskDrainReport {
+            applied: 3,
+            rejected: 2,
+        };
         assert_eq!(report.total(), 5);
     }
 }

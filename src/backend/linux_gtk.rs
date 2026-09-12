@@ -1203,13 +1203,16 @@ impl Backend for GtkBackend {
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
-                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> = Rc::new(RefCell::new(None));
+                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> =
+                    Rc::new(RefCell::new(None));
                 let frozen_rows = Rc::new(Cell::new(0));
                 let frozen_cols = Rc::new(Cell::new(0));
                 let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
-                
+
                 if !spec.data_grid_rows.is_empty() {
-                    let simple = crate::widgets::SimpleDataGridModel { rows: spec.data_grid_rows.clone() };
+                    let simple = crate::widgets::SimpleDataGridModel {
+                        rows: spec.data_grid_rows.clone(),
+                    };
                     *model_ref.borrow_mut() = Some(Box::new(simple));
                 }
 
@@ -1236,70 +1239,123 @@ impl Backend for GtkBackend {
                         let col_width = 120.0;
                         let f_rows = draw_f_rows.get();
                         let f_cols = draw_f_cols.get();
-                        
-                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((0.0, 0.0, total_cols as f64 * col_width, total_rows as f64 * row_height));
-                        
-                        let r_start = f_rows + ((clip_y1 / row_height).floor() as usize).saturating_sub(f_rows).min(total_rows);
+
+                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((
+                            0.0,
+                            0.0,
+                            total_cols as f64 * col_width,
+                            total_rows as f64 * row_height,
+                        ));
+
+                        let r_start = f_rows
+                            + ((clip_y1 / row_height).floor() as usize)
+                                .saturating_sub(f_rows)
+                                .min(total_rows);
                         let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
-                        let c_start = f_cols + ((clip_x1 / col_width).floor() as usize).saturating_sub(f_cols).min(total_cols);
+                        let c_start = f_cols
+                            + ((clip_x1 / col_width).floor() as usize)
+                                .saturating_sub(f_cols)
+                                .min(total_cols);
                         let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
-                        
+
                         ctx.set_font_size(14.0);
-                        
-                        let mut draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
-                            let y = if is_frozen_r { (r as f64) * row_height + clip_y1 } else { (r as f64) * row_height };
-                            let x = if is_frozen_c { (c as f64) * col_width + clip_x1 } else { (c as f64) * col_width };
-                            
-                            if !is_frozen_r && y < clip_y1 + (f_rows as f64 * row_height) && y >= (f_rows as f64 * row_height) { return; }
-                            if !is_frozen_c && x < clip_x1 + (f_cols as f64 * col_width) && x >= (f_cols as f64 * col_width) { return; }
-                            let text = model.value_at(r, c);
-                            let attr = model.get_attr(r, c).unwrap_or_default();
-                            let is_selected = sel.contains(&(r, c));
-                            
-                            if is_selected {
-                                ctx.set_source_rgb(0.85, 0.92, 1.0); // Light blue
+
+                        let mut draw_cell =
+                            |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                                let y = if is_frozen_r {
+                                    (r as f64) * row_height + clip_y1
+                                } else {
+                                    (r as f64) * row_height
+                                };
+                                let x = if is_frozen_c {
+                                    (c as f64) * col_width + clip_x1
+                                } else {
+                                    (c as f64) * col_width
+                                };
+
+                                if !is_frozen_r
+                                    && y < clip_y1 + (f_rows as f64 * row_height)
+                                    && y >= (f_rows as f64 * row_height)
+                                {
+                                    return;
+                                }
+                                if !is_frozen_c
+                                    && x < clip_x1 + (f_cols as f64 * col_width)
+                                    && x >= (f_cols as f64 * col_width)
+                                {
+                                    return;
+                                }
+                                let text = model.value_at(r, c);
+                                let attr = model.get_attr(r, c).unwrap_or_default();
+                                let is_selected = sel.contains(&(r, c));
+
+                                if is_selected {
+                                    ctx.set_source_rgb(0.85, 0.92, 1.0); // Light blue
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                } else if is_frozen_r || is_frozen_c {
+                                    ctx.set_source_rgb(0.93, 0.93, 0.93);
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                } else if let Some(color) = &attr.bg_color {
+                                    ctx.set_source_rgb(
+                                        color.r as f64 / 255.0,
+                                        color.g as f64 / 255.0,
+                                        color.b as f64 / 255.0,
+                                    );
+                                    ctx.rectangle(x, y, col_width, row_height);
+                                    let _ = ctx.fill();
+                                }
+
+                                ctx.set_source_rgb(0.8, 0.8, 0.8);
                                 ctx.rectangle(x, y, col_width, row_height);
-                                let _ = ctx.fill();
-                            } else if is_frozen_r || is_frozen_c {
-                                ctx.set_source_rgb(0.93, 0.93, 0.93);
-                                ctx.rectangle(x, y, col_width, row_height);
-                                let _ = ctx.fill();
-                            } else if let Some(color) = &attr.bg_color {
-                                ctx.set_source_rgb(color.r as f64 / 255.0, color.g as f64 / 255.0, color.b as f64 / 255.0);
-                                ctx.rectangle(x, y, col_width, row_height);
-                                let _ = ctx.fill();
-                            }
-                            
-                            ctx.set_source_rgb(0.8, 0.8, 0.8);
-                            ctx.rectangle(x, y, col_width, row_height);
-                            let _ = ctx.stroke();
-                            
-                            if let Some(color) = &attr.text_color {
-                                ctx.set_source_rgb(color.r as f64 / 255.0, color.g as f64 / 255.0, color.b as f64 / 255.0);
-                            } else {
-                                ctx.set_source_rgb(0.0, 0.0, 0.0);
-                            }
-                            
-                            let font_slant = if attr.font_italic { gtk::cairo::FontSlant::Italic } else { gtk::cairo::FontSlant::Normal };
-                            let font_weight = if attr.font_bold { gtk::cairo::FontWeight::Bold } else { gtk::cairo::FontWeight::Normal };
-                            ctx.select_font_face("Sans", font_slant, font_weight);
-                            
-                            if let Some(size) = attr.font_size {
-                                ctx.set_font_size(size as f64);
-                            } else {
-                                ctx.set_font_size(14.0);
-                            }
-                            
-                            let extents = ctx.text_extents(&text).unwrap_or_default();
-                            let text_x = match attr.alignment.unwrap_or(crate::widgets::TextAlignment::Left) {
-                                crate::widgets::TextAlignment::Left => x + 4.0,
-                                crate::widgets::TextAlignment::Center => x + (col_width - extents.width()) / 2.0,
-                                crate::widgets::TextAlignment::Right => x + col_width - extents.width() - 4.0,
+                                let _ = ctx.stroke();
+
+                                if let Some(color) = &attr.text_color {
+                                    ctx.set_source_rgb(
+                                        color.r as f64 / 255.0,
+                                        color.g as f64 / 255.0,
+                                        color.b as f64 / 255.0,
+                                    );
+                                } else {
+                                    ctx.set_source_rgb(0.0, 0.0, 0.0);
+                                }
+
+                                let font_slant = if attr.font_italic {
+                                    gtk::cairo::FontSlant::Italic
+                                } else {
+                                    gtk::cairo::FontSlant::Normal
+                                };
+                                let font_weight = if attr.font_bold {
+                                    gtk::cairo::FontWeight::Bold
+                                } else {
+                                    gtk::cairo::FontWeight::Normal
+                                };
+                                ctx.select_font_face("Sans", font_slant, font_weight);
+
+                                if let Some(size) = attr.font_size {
+                                    ctx.set_font_size(size as f64);
+                                } else {
+                                    ctx.set_font_size(14.0);
+                                }
+
+                                let extents = ctx.text_extents(&text).unwrap_or_default();
+                                let text_x = match attr
+                                    .alignment
+                                    .unwrap_or(crate::widgets::TextAlignment::Left)
+                                {
+                                    crate::widgets::TextAlignment::Left => x + 4.0,
+                                    crate::widgets::TextAlignment::Center => {
+                                        x + (col_width - extents.width()) / 2.0
+                                    }
+                                    crate::widgets::TextAlignment::Right => {
+                                        x + col_width - extents.width() - 4.0
+                                    }
+                                };
+
+                                ctx.move_to(text_x, y + 18.0);
+                                let _ = ctx.show_text(&text);
                             };
-                            
-                            ctx.move_to(text_x, y + 18.0);
-                            let _ = ctx.show_text(&text);
-                        };
 
                         for r in r_start..r_end {
                             for c in c_start..c_end {
@@ -1308,7 +1364,9 @@ impl Backend for GtkBackend {
                         }
                         for r in r_start..r_end {
                             for c in 0..f_cols {
-                                if c < total_cols { draw_cell(r, c, false, true); }
+                                if c < total_cols {
+                                    draw_cell(r, c, false, true);
+                                }
                             }
                         }
                         for r in 0..f_rows {
@@ -1320,7 +1378,9 @@ impl Backend for GtkBackend {
                         }
                         for r in 0..f_rows {
                             for c in 0..f_cols {
-                                if r < total_rows && c < total_cols { draw_cell(r, c, true, true); }
+                                if r < total_rows && c < total_cols {
+                                    draw_cell(r, c, true, true);
+                                }
                             }
                         }
                     }
@@ -1336,17 +1396,25 @@ impl Backend for GtkBackend {
                     let model_opt = click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
                         if r < model.row_count() {
-                            let text = if model.col_count() > 0 { model.value_at(r, 0) } else { String::new() };
-                            selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                                widget_id,
-                                selected: Some(text),
-                                index: Some(r),
-                            });
-                            selection_events.borrow_mut().push_back(UiEvent::GridCellClicked {
-                                widget_id,
-                                row: r,
-                                col: c,
-                            });
+                            let text = if model.col_count() > 0 {
+                                model.value_at(r, 0)
+                            } else {
+                                String::new()
+                            };
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::SelectionChanged {
+                                    widget_id,
+                                    selected: Some(text),
+                                    index: Some(r),
+                                });
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::GridCellClicked {
+                                    widget_id,
+                                    row: r,
+                                    col: c,
+                                });
                         }
                     }
                 });
@@ -1354,15 +1422,19 @@ impl Backend for GtkBackend {
                 let activated_events = Rc::clone(&events);
                 let double_click_model = Rc::clone(&model_ref);
                 click.connect_pressed(move |gesture, n_press, x, y| {
-                    if n_press != 2 { return; }
+                    if n_press != 2 {
+                        return;
+                    }
                     let r = (y / 24.0) as usize;
                     let c = (x / 120.0) as usize;
-                    
+
                     let is_editable = {
                         let model_opt = double_click_model.borrow();
                         if let Some(model) = model_opt.as_ref() {
                             if r < model.row_count() {
-                                if let Some(crate::widgets::GridCellEditor::Text) = model.get_editor(r, c) {
+                                if let Some(crate::widgets::GridCellEditor::Text) =
+                                    model.get_editor(r, c)
+                                {
                                     true
                                 } else {
                                     activated_events.borrow_mut().push_back(UiEvent::Activated {
@@ -1371,47 +1443,64 @@ impl Backend for GtkBackend {
                                     });
                                     false
                                 }
-                            } else { false }
-                        } else { false }
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
                     };
-                    
+
                     if is_editable {
                         let popover = gtk::Popover::new();
                         let entry = gtk::Entry::new();
                         let text = double_click_model.borrow().as_ref().unwrap().value_at(r, c);
                         entry.set_text(&text);
                         popover.set_child(Some(&entry));
-                        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new((c as i32) * 120, (r as i32) * 24, 120, 24)));
-                        
+                        popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
+                            (c as i32) * 120,
+                            (r as i32) * 24,
+                            120,
+                            24,
+                        )));
+
                         if let Some(area) = gesture.widget() {
                             popover.set_parent(&area);
                             let popover_clone = popover.clone();
                             let model_ref_edit = Rc::clone(&double_click_model);
                             let finish_events = Rc::clone(&activated_events);
                             let area_clone = area.clone();
-                            
+
                             entry.connect_activate(move |e| {
                                 let new_text = e.text().to_string();
                                 if let Some(model) = model_ref_edit.borrow_mut().as_mut() {
                                     model.set_value_at(r, c, new_text.clone());
                                 }
-                                finish_events.borrow_mut().push_back(UiEvent::GridCellEditingFinished {
-                                    widget_id,
-                                    row: r,
-                                    col: c,
-                                    new_value: new_text,
-                                });
+                                finish_events.borrow_mut().push_back(
+                                    UiEvent::GridCellEditingFinished {
+                                        widget_id,
+                                        row: r,
+                                        col: c,
+                                        new_value: new_text,
+                                    },
+                                );
                                 popover_clone.unparent();
                                 area_clone.queue_draw();
                             });
-                            
+
                             popover.popup();
                         }
                     }
                 });
                 area.add_controller(click);
 
-                NativeWidget::DataGrid(NativeDataGrid { area, model: model_ref, frozen_rows, frozen_cols, selection })
+                NativeWidget::DataGrid(NativeDataGrid {
+                    area,
+                    model: model_ref,
+                    frozen_rows,
+                    frozen_cols,
+                    selection,
+                })
             }
             WidgetKind::Canvas => {
                 let area = gtk::DrawingArea::new();
@@ -1982,7 +2071,11 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_data_grid_selection(&mut self, widget_id: WidgetId, selection: &[(usize, usize)]) -> GuiResult<()> {
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };

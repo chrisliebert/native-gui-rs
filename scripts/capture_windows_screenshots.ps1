@@ -85,7 +85,9 @@ $AppExamples = @(
     'gui_file_manager',
     'gui_notepad',
     'gui_calculator',
-    'gui_wysiwyg_editor'
+    'gui_wysiwyg_editor',
+    'gui_controls_lab',
+    'gui_preferences'
 )
 
 $DemoExamples = @(
@@ -94,7 +96,8 @@ $DemoExamples = @(
     'gui_declarative_demo',
     'gui_event_dispatch',
     'gui_menu_example',
-    'gui_vulkan_paint'
+    'gui_vulkan_paint',
+    'gui_background_tasks'
 )
 
 $TargetExamples = @()

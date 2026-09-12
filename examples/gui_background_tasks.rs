@@ -1,0 +1,257 @@
+//! Native background-tasks demo: worker threads report progress through a
+//! `UiProxy` without ever touching `Ui`.
+//!
+//! Pick a simulated job, press Start, and watch the worker post progress
+//! commands that the UI thread drains on its normal event loop. Cancel stops
+//! the worker cooperatively at the next step boundary.
+//!
+//! The shared model lives in `examples/common/background_jobs.rs`; the
+//! headless counterpart is `examples/mock_background_tasks.rs`.
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/background_jobs.rs"]
+mod background_jobs;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use background_jobs::{default_jobs, spawn_job, status_line, JobSpec, JobTargets, RunningJob};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+type AppUi = Ui<platform_backend::NativeBackend>;
+
+/// Log lines kept visible at once.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+const LOG_LINES: usize = 7;
+
+/// Pushes the capped event log into the log widget.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn refresh_log(ui: &mut AppUi, log_widget: WidgetId, lines: &[String]) {
+    let start = lines.len().saturating_sub(LOG_LINES);
+    let text = lines[start..].join("\n");
+    let _ = ui.set_text(log_widget, &text);
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend =
+        platform_backend::make_backend("NativeGuiRsBackgroundTasks").expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let jobs = default_jobs();
+    let proxy = ui.task_proxy();
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Background tasks"))
+        .expect("window should be created");
+    ui.set_size(window, 660, 470).expect("size window");
+
+    let intro = ui
+        .create(
+            WidgetKind::Label,
+            Some("Workers post commands through UiProxy; the UI thread drains them while it waits for events."),
+        )
+        .expect("intro label should be created");
+    ui.attach(window, intro).expect("attach intro");
+    ui.set_position(intro, 16, 12).expect("position intro");
+    ui.set_size(intro, 620, 24).expect("size intro");
+
+    let jobs_list = ui
+        .create(WidgetKind::DataList, None)
+        .expect("jobs list should be created");
+    ui.attach(window, jobs_list).expect("attach jobs list");
+    ui.set_position(jobs_list, 16, 48)
+        .expect("position jobs list");
+    ui.set_size(jobs_list, 300, 280).expect("size jobs list");
+    let names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
+    ui.set_data_list_items(jobs_list, &names)
+        .expect("populate jobs list");
+    ui.set_selected_index(jobs_list, 0)
+        .expect("preselect first job");
+
+    let status = ui
+        .create(WidgetKind::Label, Some("idle"))
+        .expect("status label should be created");
+    ui.attach(window, status).expect("attach status");
+    ui.set_position(status, 332, 48).expect("position status");
+    ui.set_size(status, 304, 24).expect("size status");
+
+    let progress = ui
+        .create(WidgetKind::ProgressBar, None)
+        .expect("progress bar should be created");
+    ui.attach(window, progress).expect("attach progress");
+    ui.set_position(progress, 332, 80)
+        .expect("position progress");
+    ui.set_size(progress, 304, 24).expect("size progress");
+
+    let start_button = ui
+        .create(WidgetKind::Button, Some("Start"))
+        .expect("start button should be created");
+    ui.attach(window, start_button)
+        .expect("attach start button");
+    ui.set_position(start_button, 332, 120)
+        .expect("position start button");
+    ui.set_size(start_button, 140, 32)
+        .expect("size start button");
+
+    let cancel_button = ui
+        .create(WidgetKind::Button, Some("Cancel"))
+        .expect("cancel button should be created");
+    ui.attach(window, cancel_button)
+        .expect("attach cancel button");
+    ui.set_position(cancel_button, 496, 120)
+        .expect("position cancel button");
+    ui.set_size(cancel_button, 140, 32)
+        .expect("size cancel button");
+    ui.set_enabled(cancel_button, false)
+        .expect("disable cancel button");
+
+    let log_widget = ui
+        .create(WidgetKind::TextArea, Some("Select a job and press Start."))
+        .expect("log should be created");
+    ui.attach(window, log_widget).expect("attach log");
+    ui.set_position(log_widget, 16, 344).expect("position log");
+    ui.set_size(log_widget, 620, 100).expect("size log");
+
+    let targets = JobTargets { status, progress };
+    let mut running: Option<RunningJob> = None;
+    let mut selected = 0usize;
+    let mut log_lines = vec!["Select a job and press Start.".to_owned()];
+
+    ui.show(window).expect("show window");
+
+    loop {
+        let event = match ui.wait_event() {
+            Ok(event) => event,
+            Err(err) => {
+                eprintln!("event loop error: {err}");
+                break;
+            }
+        };
+
+        match event {
+            UiEvent::WindowClosed { .. } => {
+                // Cancel and join before exiting so no worker outlives the UI.
+                if let Some(job) = running.take() {
+                    job.request_cancel();
+                    job.join();
+                }
+                break;
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                index: Some(index),
+                ..
+            } if widget_id == jobs_list => {
+                if index < jobs.len() {
+                    selected = index;
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == start_button => {
+                if running.is_none() {
+                    let spec = jobs
+                        .get(selected)
+                        .cloned()
+                        .unwrap_or_else(|| JobSpec::new("job", 10, 25));
+                    let token = proxy.start_task();
+                    let _ = ui.set_text(status, &status_line(&spec.name, 0, spec.steps));
+                    let _ = ui.set_enabled(start_button, false);
+                    let _ = ui.set_enabled(cancel_button, true);
+                    log_lines.push(format!("start {}", spec.name));
+                    refresh_log(&mut ui, log_widget, &log_lines);
+                    let handle = spawn_job(proxy.clone(), token.clone(), targets, spec.clone());
+                    running = Some(RunningJob {
+                        spec,
+                        token,
+                        handle,
+                    });
+                } else {
+                    log_lines.push("a job is already running".to_owned());
+                    refresh_log(&mut ui, log_widget, &log_lines);
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == cancel_button => {
+                if let Some(job) = &running {
+                    job.request_cancel();
+                    log_lines.push(format!("cancel requested for {}", job.spec.name));
+                    refresh_log(&mut ui, log_widget, &log_lines);
+                }
+            }
+            UiEvent::Task(TaskEvent::Progress { .. }) => {
+                // Widgets are already updated by the worker's own commands;
+                // the lifecycle event is informational for apps that want to
+                // keep their own progress state.
+            }
+            UiEvent::Task(TaskEvent::Finished { task }) => {
+                if let Some(job) = running.take() {
+                    if job.token.id() == task {
+                        let cancelled = job.is_cancelled();
+                        log_lines.push(if cancelled {
+                            format!("finished {} (cancelled)", job.spec.name)
+                        } else {
+                            format!("finished {}", job.spec.name)
+                        });
+                        job.join();
+                        let _ = ui.set_enabled(start_button, true);
+                        let _ = ui.set_enabled(cancel_button, false);
+                    } else {
+                        // Stale completion for an older task: ignore it.
+                        log_lines.push(format!("ignored stale completion {task}"));
+                        running = Some(job);
+                    }
+                    refresh_log(&mut ui, log_widget, &log_lines);
+                }
+            }
+            UiEvent::Task(TaskEvent::Failed { task, message }) => {
+                if let Some(job) = running.take() {
+                    if job.token.id() == task {
+                        log_lines.push(format!("failed {}: {message}", job.spec.name));
+                        job.join();
+                        let _ = ui.set_enabled(start_button, true);
+                        let _ = ui.set_enabled(cancel_button, false);
+                    } else {
+                        running = Some(job);
+                    }
+                    refresh_log(&mut ui, log_widget, &log_lines);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

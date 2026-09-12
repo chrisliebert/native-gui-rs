@@ -42,6 +42,7 @@ examples=(
   gui_notepad
   gui_controls_lab
   gui_preferences
+  gui_background_tasks
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

@@ -10,8 +10,8 @@ mod preferences_core;
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::{Ui, WidgetKind};
 use preferences_core::{
-    LogLevel, Preferences, Settings, Theme, AUTOSAVE_MAX, FILE_NAME, FONT_SIZE_MAX, RECENT_FILES_MAX,
-    SCHEMA_VERSION,
+    LogLevel, Preferences, Settings, Theme, AUTOSAVE_MAX, FILE_NAME, FONT_SIZE_MAX,
+    RECENT_FILES_MAX, SCHEMA_VERSION,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -74,7 +74,8 @@ fn main() {
     // 3. Validation rejects out-of-range values and explains why.
     let before = prefs.settings().clone();
     harness.check(
-        prefs.set_autosave_seconds(0).is_err() && prefs.set_autosave_seconds(AUTOSAVE_MAX + 1).is_err(),
+        prefs.set_autosave_seconds(0).is_err()
+            && prefs.set_autosave_seconds(AUTOSAVE_MAX + 1).is_err(),
         "invalid autosave intervals are rejected",
     );
     harness.check(
@@ -82,7 +83,8 @@ fn main() {
         "rejection message names the field and range",
     );
     harness.check(
-        prefs.set_font_size(FONT_SIZE_MAX + 1).is_err() && prefs.set_recent_files(RECENT_FILES_MAX + 1).is_err(),
+        prefs.set_font_size(FONT_SIZE_MAX + 1).is_err()
+            && prefs.set_recent_files(RECENT_FILES_MAX + 1).is_err(),
         "invalid font size and recent-file counts are rejected",
     );
     harness.check(
@@ -177,8 +179,11 @@ fn main() {
     // 10. Malformed documents surface an error.
     let bad_path = Preferences::default_path(&temp_dir("malformed"));
     fs::create_dir_all(bad_path.parent().expect("parent")).expect("create dir");
-    fs::write(&bad_path, "{\n  \"version\": 1,\n  \"theme\": \"Ultraviolet\"\n}\n")
-        .expect("write malformed");
+    fs::write(
+        &bad_path,
+        "{\n  \"version\": 1,\n  \"theme\": \"Ultraviolet\"\n}\n",
+    )
+    .expect("write malformed");
     harness.check(
         Preferences::new().load_from(&bad_path).is_err(),
         "malformed documents are reported as errors",
