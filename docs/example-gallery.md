@@ -6,19 +6,21 @@ twins exercise the same application flows without opening a window. Cocoa is
 in development, while Android and iOS are future v2+ hosts with a separate
 host-driven lifecycle contract.
 
+For side-by-side platform comparisons, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**.
+
 ## App-style applications
 
 These examples show complete desktop workflows rather than one isolated
 widget. Each has a headless Mock walkthrough where the application logic is
 important enough to test independently of a display server.
 
-| Application | Description | Native | Headless | Screenshot |
-|---|---|---|---|---|
-| TODO board | A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root. | `gui_todo_board` | `mock_todo_board` | Pending native capture |
-| File manager | A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties. | `gui_file_manager` | `mock_file_manager` | Pending native capture |
-| Notepad | A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback. | `gui_notepad` | `mock_notepad` | Pending native capture |
-| Calculator | A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback. | `gui_calculator` | `mock_calculator` | Pending native capture |
-| WYSIWYG designer | A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents. | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | Pending native capture |
+| Application | Description | Native | Headless | Windows Preview | Linux Preview |
+|---|---|---|---|---|---|
+| TODO board | A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root. | `gui_todo_board` | `mock_todo_board` | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | Pending GTK capture |
+| File manager | A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties. | `gui_file_manager` | `mock_file_manager` | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | Pending GTK capture |
+| Notepad | A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback. | `gui_notepad` | `mock_notepad` | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | Pending GTK capture |
+| Calculator | A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback. | `gui_calculator` | `mock_calculator` | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | Pending GTK capture |
+| WYSIWYG designer | A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents. | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | Pending GTK capture |
 
 ## Application and API demonstrations
 
