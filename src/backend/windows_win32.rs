@@ -2211,15 +2211,31 @@ impl Win32Backend {
             }
         }
 
-        if msg.message == WM_BRIDGED_GRID_SELECT || msg.message == WM_BRIDGED_GRID_ACTIVATE {
+        if msg.message == WM_BRIDGED_GRID_SELECT || msg.message == WM_BRIDGED_GRID_ACTIVATE || msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
             // DataGrid subclass bridge: wParam carries the clicked line index.
-            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+            if let Some((widget_id, kind)) = self.find_widget_by_hwnd(msg.hwnd) {
                 let index = Some(msg.wParam.0);
                 if msg.message == WM_BRIDGED_GRID_SELECT {
                     return Some(UiEvent::SelectionChanged {
                         widget_id,
                         selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
                         index,
+                    });
+                }
+                if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
+                    let mut new_value = String::new();
+                    if kind == WidgetKind::DataGrid {
+                        let ptr = unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(msg.hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut DataGridState };
+                        if !ptr.is_null() {
+                            let state = unsafe { &*ptr };
+                            new_value = state.model.value_at(msg.wParam.0, msg.lParam.0 as usize);
+                        }
+                    }
+                    return Some(UiEvent::GridCellEditingFinished {
+                        widget_id,
+                        row: msg.wParam.0,
+                        col: msg.lParam.0 as usize,
+                        new_value,
                     });
                 }
                 return Some(UiEvent::Activated { widget_id, index });
