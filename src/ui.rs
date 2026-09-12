@@ -89,6 +89,12 @@ pub trait Backend {
         rows: usize,
         cols: usize,
     ) -> GuiResult<()>;
+    /// Sets the selected cells for a DataGrid.
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()>;
     /// Sets hierarchical items for a tree view widget.
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
     /// Sets preferred position for widgets.

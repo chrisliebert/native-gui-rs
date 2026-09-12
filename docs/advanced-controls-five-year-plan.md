@@ -3,6 +3,8 @@
 > **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
 > **Scope note:** This is a long-range companion to the v1 product roadmap, not a commitment that overrides current v1 priorities. Delivery dates assume the funded capacity in section 7. The current team does not have that capacity. Android and iOS are a separate v2+ program in [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md); the two plans must not double-count staff or claim shared backend completion.
+>
+> **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for shared agent lanes, sprint packaging, file ownership, quarterly concurrency, and cross-program capacity decisions.
 
 ---
 

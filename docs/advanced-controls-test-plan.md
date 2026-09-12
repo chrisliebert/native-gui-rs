@@ -329,7 +329,7 @@ Run the commands in [the canonical platform matrix](testing-matrix.md). GTK addi
 | Host | Windows 10.0.26200 on ARM64 |
 | Rust target | `aarch64-pc-windows-msvc` |
 | Toolchain | `rustc 1.94.1 (e408947bf 2026-03-25)`; `cargo 1.94.1 (29ea6fb6a 2026-03-24)` |
-| Test runner | `cargo test` fallback because `cargo-nextest` is not installed |
+| Test runner | `cargo-nextest 0.9.144` installed with `--no-default-features`; the default install's optional self-update TLS stack failed to compile `aws-lc-sys` on ARM64. The `cargo test` fallback was also executed. |
 | Working tree | Contains pre-existing user changes; test execution will not revert them |
 | Advanced-control implementation | All six requested families are absent from `src/`, `examples/`, `tests/`, and Cargo features as expected before B-069/B-072/B-078/B-085/B-092 begin |
 
@@ -339,13 +339,13 @@ Run the commands in [the canonical platform matrix](testing-matrix.md). GTK addi
 |---|---|---|---|---|
 | PLAN-AUDIT-001 | Documentation | Traceability | pass | Exact one-row coverage: P=10, S=18, W=12, C=3, F=3, T=4; 10 shared infrastructure groups; local links and Markdown table structure pass. |
 | FEATURE-INVENTORY-001 | Shared API | L0 inventory | pass (expected blocked) | Zero source or Cargo-feature hits for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar; their 450 family cases plus 10 shared groups remain blocked, not falsely passed. |
-| MATRIX-004 | Mock/Windows | L1-L2 | pass | `cargo test`: 62 library tests, 11 functional tests, and 1 doctest passed; 0 failed or ignored. Existing compiler warnings remain. |
-| MATRIX-004 | Mock/Windows | L0 | pass | `cargo check --examples` completed successfully with existing dead-code/unused warnings. |
-| MATRIX-005 | Win32 | L0 | pass | `cargo check --examples --features windows-backend` completed successfully on ARM64 Windows with existing warnings. |
-| MATRIX-005 | Win32 | L1-L2 | pass | `cargo test --no-default-features --features windows-backend`: 62 library tests, 11 functional tests, and 1 doctest passed; 0 failed or ignored. |
+| MATRIX-004 | Mock/Windows | L1-L2 | pass | `cargo nextest run --profile ci`: 73 passed, 0 skipped. Fallback `cargo test`: 62 library tests, 11 functional tests, and 1 doctest passed. |
+| MATRIX-004 | Mock/Windows | L0 | pass | `cargo check --examples` completed successfully without warnings. |
+| MATRIX-005 | Win32 | L0 | pass | `cargo check --examples --features windows-backend` completed successfully on ARM64 Windows without warnings. |
+| MATRIX-005 | Win32 | L1-L2 | pass | `cargo nextest run --profile ci --no-default-features --features windows-backend`: 73 passed, 0 skipped. Fallback Cargo test also passed 62 library tests, 11 functional tests, and 1 doctest. |
 | MATRIX-005 | Win32 | L3 | skipped (interactive runner unavailable) | `scripts/run_windows_widget_examples.ps1` compiled/launched a partial native sequence, then waited for manual window inspection/closure. The background process was terminated; partial launch is not counted as L3 coverage. |
-| CI-PARITY-FMT | Shared | Formatting | fail (unrelated Rust drift) | `cargo fmt --all -- --check` reported diffs in `src/ui.rs`, `src/widgets.rs`, and `tests/functional_flow.rs`. This documentation task did not modify those Rust files. |
-| CI-PARITY-CLIPPY | Mock/Win32 | Lint | not run | Execution stopped at the first failing runnable gate as required; run after formatting is repaired. |
+| CI-PARITY-FMT | Shared | Formatting | pass | Applied canonical `cargo fmt --all`; `cargo fmt --all -- --check` passes on the finished tree. |
+| CI-PARITY-CLIPPY | Mock/Win32 | Lint | pass | Both `cargo clippy --all-targets -- -D warnings` and `cargo clippy --all-targets --features windows-backend -- -D warnings` pass without diagnostics. |
 | MATRIX-001/002/003/006/007 | Other hosts | L0-L4 | ci-only | Linux and macOS evidence cannot be produced on this Windows host. |
 
 ### Advanced-family status
@@ -362,8 +362,8 @@ Run the commands in [the canonical platform matrix](testing-matrix.md). GTK addi
 
 ### Execution conclusion
 
-The existing automated Windows baseline is green at L0-L2 for Mock and Win32. The advanced-control plan is fully traceable but has no executable product cases yet because implementation has not started. Windows L3 still needs a human-driven run, and Linux/GTK plus macOS/Cocoa evidence remains CI-only from this host.
+The existing automated Windows baseline and CI formatting/lint gates are green for Mock and Win32. The advanced-control plan is fully traceable but has no executable product cases yet because implementation has not started. Windows L3 still needs a human-driven run, and Linux/GTK plus macOS/Cocoa evidence remains CI-only from this host.
 
-**Next action:** Format the existing Rust drift in `src/ui.rs`, `src/widgets.rs`, and `tests/functional_flow.rs`, rerun `cargo fmt --all -- --check`, then run both Clippy gates before claiming B-069.
+**Next action:** Complete a human-driven Windows L3 run, then obtain the Linux GTK and macOS Cocoa results from CI before claiming the platform matrix complete.
 
 The execution record is updated in place after each run. Historical runs should be copied to a dated file under `docs/test-results/` only when preserving them is useful; the canonical plan keeps the latest baseline and release-gate status.
