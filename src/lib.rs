@@ -32,6 +32,7 @@
 //!
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
+pub mod async_ui;
 pub mod backend;
 pub mod declarative;
 pub mod error;
@@ -41,6 +42,10 @@ pub mod state;
 pub mod ui;
 pub mod widgets;
 
+pub use async_ui::{
+    TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
+    DEFAULT_TASK_QUEUE_CAPACITY,
+};
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use menus::{MenuId, MenuItemId};
