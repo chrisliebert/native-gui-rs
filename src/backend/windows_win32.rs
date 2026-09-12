@@ -1417,13 +1417,36 @@ impl Backend for Win32Backend {
         }
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &mut *ptr;
                 state.frozen_rows = rows;
                 state.frozen_cols = cols;
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            }
+        }
+        Ok(())
+    }
+
+    fn set_data_grid_selection(&mut self, widget_id: WidgetId, selection: &[(usize, usize)]) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
+        }
+        let hwnd = self.widgets[&widget_id].hwnd;
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+            if !ptr.is_null() {
+                let state = &mut *ptr;
+                state.selection.clear();
+                for &(r, c) in selection {
+                    state.selection.insert((r, c));
+                }
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
             }
         }
         Ok(())
