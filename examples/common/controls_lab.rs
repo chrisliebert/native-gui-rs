@@ -6,7 +6,11 @@
 //! (`gui_controls_lab`) and headless (`mock_controls_lab`) entry points share
 //! one model.
 
-use native_gui_rs::{UiEvent, WidgetId, WidgetKind};
+// Both entry points compile this module but each uses a different subset of
+// the API, so per-target dead-code warnings are expected and not meaningful.
+#![allow(dead_code)]
+
+use native_gui_rs::{UiEvent, WidgetKind};
 
 /// Broad grouping used to organize the catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -459,6 +463,7 @@ impl LabState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use native_gui_rs::WidgetId;
 
     #[test]
     fn catalog_covers_every_portable_kind() {

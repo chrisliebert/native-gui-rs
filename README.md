@@ -375,6 +375,8 @@ descriptions, native reference screenshots, and headless counterparts.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
 - `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
+- `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
+- `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
 
 ## Contributing
 
@@ -420,7 +422,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -436,6 +438,8 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |
 | `gui_notepad` | Minimal notepad app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
+| `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
+| `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |

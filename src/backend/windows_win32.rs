@@ -1427,7 +1427,7 @@ impl Backend for Win32Backend {
                 let state = &mut *ptr;
                 state.frozen_rows = rows;
                 state.frozen_cols = cols;
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
         Ok(())
@@ -1450,7 +1450,7 @@ impl Backend for Win32Backend {
                 for &(r, c) in selection {
                     state.selection.insert((r, c));
                 }
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
         Ok(())
@@ -2224,7 +2224,7 @@ impl Win32Backend {
                 }
                 if msg.message == WM_BRIDGED_GRID_EDIT_FINISHED {
                     let mut new_value = String::new();
-                    if kind == WidgetKind::DataGrid {
+                    if kind.kind == WidgetKind::DataGrid {
                         let ptr = unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(msg.hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut DataGridState };
                         if !ptr.is_null() {
                             let state = unsafe { &*ptr };
@@ -2671,17 +2671,17 @@ unsafe extern "system" fn grid_editor_subclass_proc(
     const WM_KILLFOCUS: u32 = 0x0008;
 
     if msg == WM_KEYDOWN && wparam.0 == VK_RETURN {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
         let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
         return LRESULT(0);
     }
     if msg == WM_KEYDOWN && wparam.0 == VK_ESCAPE {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
         let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_CANCELED, wparam, lparam);
         return LRESULT(0);
     }
     if msg == WM_KILLFOCUS {
-        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd);
+        let parent = windows::Win32::UI::WindowsAndMessaging::GetParent(hwnd).unwrap_or_default();
         let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(parent), WM_BRIDGED_GRID_EDIT_FINISHED, wparam, lparam);
     }
 
@@ -2690,7 +2690,7 @@ unsafe extern "system" fn grid_editor_subclass_proc(
         return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam);
     }
     let original_proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC = std::mem::transmute(original.0);
-    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(Some(original_proc), hwnd, msg, wparam, lparam)
+    windows::Win32::UI::WindowsAndMessaging::CallWindowProcW(original_proc, hwnd, msg, wparam, lparam)
 }
 
 /// Subclasses a read-only multiline DataGrid EDIT so clicks report the
@@ -3180,20 +3180,22 @@ unsafe extern "system" fn data_grid_window_proc(
                 
                 let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
                 let text = state.model.value_at(r, c);
-                let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
                 
-                use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_CHILD, WS_VISIBLE, WS_BORDER, SetFocus, GWLP_WNDPROC, SetWindowLongPtrW, SetPropW};
+                use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+                use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WS_CHILD, WS_VISIBLE, WS_BORDER, GWLP_WNDPROC, SetWindowLongPtrW, SetPropW};
                 let edit_hwnd = CreateWindowExW(
                     windows::Win32::UI::WindowsAndMessaging::WINDOW_EX_STYLE::default(),
                     w!("EDIT"),
                     windows::core::PCWSTR(text_w.as_ptr()),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
                     rect_x, rect_y, 120, 24,
-                    hwnd,
+                    Some(hwnd),
                     None,
-                    hinst,
+                    Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
                     None,
-                );
+                )
+                .unwrap_or_default();
                 
                 if !edit_hwnd.is_invalid() {
                     let original = GetWindowLongPtrW(edit_hwnd, GWLP_WNDPROC);
@@ -3201,7 +3203,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     let _ = SetPropW(edit_hwnd, w!("NGRS_ORIG_PROC"), Some(windows::Win32::Foundation::HANDLE(original as usize as *mut core::ffi::c_void)));
                     
                     state.active_editor = Some((r, c, edit_hwnd));
-                    SetFocus(edit_hwnd);
+                    let _ = SetFocus(Some(edit_hwnd));
                 }
             } else {
                 let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_BRIDGED_GRID_ACTIVATE, windows::Win32::Foundation::WPARAM(r), windows::Win32::Foundation::LPARAM(c as isize));
@@ -3225,7 +3227,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     }
                 }
                 let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(edit_hwnd);
-                windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
     }
