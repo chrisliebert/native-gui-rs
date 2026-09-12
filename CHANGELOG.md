@@ -7,8 +7,13 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
-- Native `DataGrid` support advanced across GTK and Win32 with custom rendering, model-backed data, related events, virtual scrolling, frozen panes, scrolling input, and row/column selection APIs across the UI and Mock backend.
-- Added DataGrid phase 2-5 architectural structures and shared state needed for native rendering, scrolling, frozen panes, and selection handling.
+- Fully native `DataGrid` support in GTK and Win32 mirroring `wxGrid` capabilities:
+  - Custom 2D rendering loop (Cairo in GTK, GDI in Win32) supporting million-row virtual scrolling.
+  - Frozen panes (locked row/column headers).
+  - Selection and Hit-Testing (programmatic multi-select, cell click events, and native blue highlight rendering).
+  - Formatted renderers (dynamic per-cell background color, text color, alignment, and native font resolution via `GridCellAttr`).
+  - Inline Cell Editors (spawned floating `EDIT` in Win32 and `gtk::Popover`/`gtk::Entry` in GTK) for WYSIWYG data model mutations.
+- Added DataGrid structural events: `GridCellClicked`, `GridSelectionChanged`, `GridCellEditingFinished`.
 - Added screenshot manifests and gallery automation, expanded Windows screenshot capture coverage, and captured Linux widget screenshots for the example gallery.
 - Added detailed advanced-controls test planning, migration-spike research, and expanded testing-matrix coverage for the new DataGrid behavior.
 - New `TextArea` widget kind for multiline text input across mock, GTK, and Win32 backends.
