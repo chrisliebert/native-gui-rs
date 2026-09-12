@@ -1,6 +1,7 @@
 {
     "chat.tools.terminal.autoApprove": {
         "cargo run": true,
-        "uniq": true
+        "uniq": true,
+        "cargo check": true
     }
 }

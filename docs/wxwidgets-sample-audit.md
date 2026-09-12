@@ -53,6 +53,59 @@ program: `drawing`, `erase`, `dragimag`, `svg`, and the drawing parts of
 `image`, `scroll`, and `ownerdrw` should become conformance scenarios for the
 retained drawing API rather than separate ad hoc backends.
 
+## Capability gap register
+
+Of the 45 **API first** families, 12 are unblocked by capability work already in
+the backlog. The remaining 33 depend on capabilities that had no tracking; they
+collapse into 23 capability items, filed as B-154 through B-176. Every row in
+the disposition matrix above is therefore either covered, composable now,
+traceable to an existing backlog item, or traceable to a new capability item.
+
+### Capabilities already tracked
+
+| Capability | Unblocks families | Backlog |
+|---|---|---|
+| Retained Canvas drawing, resources, damage, and export | `drawing`, `dragimag` (preview gap remains), `svg` (export) | B-118-B-131 (B-125 resources, B-128 export) |
+| PropertyGrid | `propgrid` | B-071-B-076 |
+| StyledText editor | `stc` | B-077-B-083 |
+| Optional WebView | `webview`, `html` (general view) | B-084-B-090 |
+| Color/Font dialogs and font descriptors | `dialogs` (color/font part), `font` | B-091-B-097 |
+| Toolbar | `toolbar` | B-098/B-099 |
+| UI-thread command proxy and async operations | `thread`, `exec`, `fswatcher`, `sockets`, `ipc`, `webrequest` | B-149 (with B-069/B-138 primitives); follow-on examples still to be filed |
+| In-app row drag-and-drop and OS file payloads | `dnd` (file part) | B-047 (done), B-153 |
+
+### Capabilities newly tracked
+
+| Capability | Unblocks families | Backlog | Entry condition |
+|---|---|---|---|
+| Desktop accessibility semantics | `access` | B-154 | Native accessibility evidence per backend, not stored metadata |
+| Focus, tab order, keyboard/char/IME, shortcut precedence | `keyboard`, `taborder`, `caret` | B-155 | Event-order contract and Mock fixtures; caret metrics land with B-126/B-079 |
+| Localization | `internat` | B-156 | Missing-key and fallback rules defined |
+| Theming, system theme, art provider | `artprov` | B-157 | Theme tokens, light/dark change events, screenshot evidence |
+| Display and monitor metrics | `display` | B-158 | Multi-display Mock fixture; vocabulary shared with B-135 |
+| Power and session lifecycle | `power` | B-159 | Unsupported states return capability errors |
+| Tray/taskbar, notifications, notification sound | `taskbar`, `taskbarbutton`, `sound` | B-160 | Headless Mock semantics and lifecycle ownership |
+| Extended window capabilities (popups, splash, shaped/effects) | `popup`, `splash`, `shaped` | B-161 | Per-capability support matrix; popup focus/accessibility rules |
+| Drag-and-drop completion (text/custom MIME, drag preview) | `dnd` remainder, `dragimag` | B-162 | Extends B-153; preview uses B-125 resources |
+| Motion, timers, animated images | `animate` | B-163 | Mock-deterministic timers that stop on remove/hide |
+| Content/help viewer strategy | `help`, `html` sub-features, `htlbox` | B-164 | Uses optional WebView or typed renderers; no baseline HTML engine |
+| Rich-text document model | `richtext` | B-165 | Scope decision on top of B-077 before any example |
+| Tree-grid data widget | `treelist` | B-166 | Doc-first design note plus Mock conformance |
+| Wrapping/flow layout | `wrapsizer` | B-167 | Taffy flex-wrap exposure and responsive tests |
+| Docking and workspace layout | `aui` | B-168 | Demand/design gate; persistence aligned with M14 |
+| Diagnostics and crash reporting | `debugrpt` | B-169 | Privacy/security review; opt-in only |
+| Document printing and preview | `printing` | B-170 | Rendering substrate from B-128; platform support matrix |
+| Modal progress/cancel contract | `dialogs` remainder | B-171 | Integrates with B-149 without blocking the event loop |
+| Pen/stylus and touch/gesture input | `stylus`, `touchtest` | B-172 | Extends Canvas pointer events; shares vocabulary with mobile |
+| Optional media playback provider | `mediaplayer` | B-173 | Evaluation with kill criteria; no baseline codecs |
+| Secret store and credential access | `secretstore` | B-174 | Threat model and zeroization rules first |
+| Typed image codec coverage (SVG decode and more) | `svg` remainder | B-175 | Extends B-125; raster fallback rules defined |
+| Ribbon navigation model | `ribbon` | B-176 | Gated on B-099 and documented adopter demand |
+
+Families not listed in either table are Covered, Add now, or Defer in the
+disposition matrix. Update this register whenever a capability lands, a
+disposition changes, or a new upstream sample family appears.
+
 ## Complete disposition matrix
 
 | wxWidgets family | What it demonstrates | Disposition | native-gui-rs coverage or next action |
