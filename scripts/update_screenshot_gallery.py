@@ -167,6 +167,18 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation.",
         "widget_doc": "example-gallery.md#application-and-api-demonstrations",
     },
+    "gui_taborder": {
+        "title": "Tab Order",
+        "category": "demo",
+        "description": "Focus traversal over a small form: creation-order tabbing that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides.",
+        "widget_doc": "widget-reference.md#focus-and-tab-order",
+    },
+    "gui_keyboard": {
+        "title": "Keyboard & IME",
+        "category": "demo",
+        "description": "Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards.",
+        "widget_doc": "widget-reference.md#keyboard-char-ime-and-accelerator-precedence",
+    },
 
     # Core Widgets
     "gui_widget_window": {
@@ -362,6 +374,8 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_menu_example": "Native menu bars, menu items, shortcuts, and selection events.",
     "gui_vulkan_paint": "Native window integration for an animated Vulkan drawing surface. Enable `vulkan-demo` for the renderer.",
     "gui_background_tasks": "Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively.",
+    "gui_taborder": "A small form whose tab order is creation-order focusable widgets only: the disabled checkbox, the non-focusable label, and the `set_focusable(false)` delete button are skipped, and the status line reports the current position.",
+    "gui_keyboard": "Focus the message field and type: every stroke lands in the log as `KeyDown` -> `Char` -> `KeyUp`, IME preedits arrive as `CompositionChanged`, and the counters flag contract violations.",
     # Core widgets
     "gui_widget_window": "Creates and shows a native window.",
     "gui_widget_container": "Attaches child widgets in a container.",

@@ -26,11 +26,7 @@ fn probe_declarative_demo_taffy_layout() {
         if let Ok(layout) = ui.taffy.layout(*node) {
             eprintln!(
                 "id={:?} size=({}, {}) pos=({}, {})",
-                id,
-                layout.size.width,
-                layout.size.height,
-                layout.location.x,
-                layout.location.y
+                id, layout.size.width, layout.size.height, layout.location.x, layout.location.y
             );
         }
     }
@@ -43,13 +39,8 @@ fn probe_declarative_demo_taffy_layout() {
         if let Ok(layout) = ui.taffy.layout(*node) {
             eprintln!(
                 "id={:?} size=({}, {}) pos=({}, {})",
-                id,
-                layout.size.width,
-                layout.size.height,
-                layout.location.x,
-                layout.location.y
+                id, layout.size.width, layout.size.height, layout.location.x, layout.location.y
             );
         }
     }
 }
-

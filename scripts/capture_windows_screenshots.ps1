@@ -11,6 +11,11 @@
 #      so the crop matches the on-screen window exactly,
 #   3. the window is raised above overlapping windows before the region is
 #      copied from the screen.
+# Example binaries embed an execution-level `asInvoker` manifest (root
+# build.rs), so UAC installer detection cannot misclassify keyword-bearing
+# names such as `gui_event_dispatch` ("dispatch" contains "patch") and every
+# example launches from its original path in the caller's unelevated context;
+# a launch refusal fails the capture loudly instead of prompting or copying.
 # The desktop is never saved as a fallback; use -FullScreen to request it.
 
 [CmdletBinding()]
@@ -277,7 +282,9 @@ $DemoExamples = @(
     'gui_event_dispatch',
     'gui_menu_example',
     'gui_vulkan_paint',
-    'gui_background_tasks'
+    'gui_background_tasks',
+    'gui_taborder',
+    'gui_keyboard'
 )
 
 $TargetExamples = @()
@@ -323,14 +330,6 @@ function Test-UniformBitmap {
     return $true
 }
 
-function New-NeutralNameLaunchCopy {
-    param([string]$SourcePath)
-    $examplesDir = Resolve-Path (Split-Path $SourcePath -Parent)
-    $copyPath = Join-Path $examplesDir ("ngrs_capture_" + ([guid]::NewGuid().ToString('N').Substring(0, 8)) + ".exe")
-    Copy-Item -Path $SourcePath -Destination $copyPath -Force
-    return $copyPath
-}
-
 $SuccessCount = 0
 $FailCount = 0
 
@@ -361,46 +360,23 @@ foreach ($ex in $TargetExamples) {
     }
 
     Write-Host "  Launching $ex..."
-    # Windows UAC installer detection refuses to start an executable whose file
-    # name contains installer keywords ("patch" matches "gui_event_dispatch")
-    # when it has no embedded execution-level manifest; ShellExecute then shows
-    # an elevation prompt instead of opening the window, which no capture lane
-    # can answer. A byte-identical copy under a neutral name runs normally, so
-    # such examples are launched via a copy from the start. Nothing is ever
-    # elevated and no security setting is changed. Remove this once the
-    # examples embed an asInvoker manifest (see B-220).
-    $launchCopyPath = $null
-    $launchExePath = $exePath
-    if ($ex -match '(install|setup|update|patch)') {
-        $launchCopyPath = New-NeutralNameLaunchCopy -SourcePath $exePath
-        $launchExePath = $launchCopyPath
-        Write-Host "  [INFO] File name matches UAC installer-detection keywords; launching a neutral-name copy" -ForegroundColor DarkYellow
-    }
-
+    # Example binaries embed an execution-level `asInvoker` manifest (root
+    # build.rs), so UAC installer detection cannot treat keyword-bearing names
+    # such as "gui_event_dispatch" ("patch") as installers and the original
+    # path launches in this unelevated context. Nothing is ever elevated and no
+    # security setting is changed; a launch refusal is a hard failure (B-222
+    # removed the former neutral-name-copy workaround).
     $proc = $null
     $launchError = $null
     try {
-        $proc = Start-Process -FilePath $launchExePath -PassThru
+        $proc = Start-Process -FilePath $exePath -PassThru
     }
     catch {
         $launchError = $_.Exception.Message
     }
 
-    if ($null -eq $proc -and $null -eq $launchCopyPath) {
-        # Safety net for any other launch refusal: retry once through a copy.
-        Write-Host "  [INFO] Direct launch failed ($launchError); retrying via a neutral-name copy" -ForegroundColor DarkYellow
-        try {
-            $launchCopyPath = New-NeutralNameLaunchCopy -SourcePath $exePath
-            $proc = Start-Process -FilePath $launchCopyPath -PassThru
-        }
-        catch {
-            $launchError = $_.Exception.Message
-        }
-    }
-
     if ($null -eq $proc) {
         Write-Host "  [FAIL] Could not launch $ex : $launchError" -ForegroundColor Red
-        if ($launchCopyPath -and (Test-Path $launchCopyPath)) { Remove-Item $launchCopyPath -Force -ErrorAction SilentlyContinue }
         $FailCount++
         continue
     }
@@ -538,9 +514,6 @@ foreach ($ex in $TargetExamples) {
     finally {
         if ($proc -and -not $proc.HasExited) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        }
-        if ($launchCopyPath -and (Test-Path $launchCopyPath)) {
-            Remove-Item $launchCopyPath -Force -ErrorAction SilentlyContinue
         }
     }
 }
