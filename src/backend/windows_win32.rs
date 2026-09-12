@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SendMessageW,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW,
-    CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY, GWLP_WNDPROC, GWL_STYLE, HMENU,
+    CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE, HMENU,
     IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
     MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD,
@@ -267,6 +267,7 @@ impl Win32Backend {
         }
     }
 
+    #[allow(dead_code)]
     fn default_widget_size(kind: WidgetKind) -> (i32, i32) {
         match kind {
             WidgetKind::Window => (640, 480),
@@ -299,6 +300,7 @@ impl Win32Backend {
         }
     }
 
+    #[allow(dead_code)]
     fn client_size(&self, hwnd: HWND) -> GuiResult<(i32, i32)> {
         unsafe {
             let mut rect = RECT::default();
@@ -310,6 +312,7 @@ impl Win32Backend {
         }
     }
 
+    #[allow(dead_code)]
     fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
         if let Some(size) = self.explicit_sizes.get(&widget_id).copied() {
             return Ok((size.0.max(1), size.1.max(1)));
@@ -364,6 +367,7 @@ impl Win32Backend {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn reflow_children(&mut self, _parent_id: WidgetId) -> GuiResult<()> {
         Ok(())
     }
@@ -414,7 +418,7 @@ unsafe extern "system" fn window_proc(
 
     if msg == WM_COMMAND {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
-        if parent.0 != null_mut() {
+        if !parent.0.is_null() {
             SendMessageW(parent, msg, Some(wparam), Some(lparam));
             return LRESULT(0);
         }
@@ -527,7 +531,7 @@ unsafe extern "system" fn window_proc(
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
         }
-        if GetParent(hwnd).unwrap_or(HWND(null_mut())).0 == null_mut() {
+        if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
             PostQuitMessage(0);
         }
         return LRESULT(0);
@@ -840,7 +844,7 @@ impl Backend for Win32Backend {
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
 
-            if hwnd.0 == null_mut() {
+            if hwnd.0.is_null() {
                 return Err(GuiError::Backend("CreateWindowExW failed".to_owned()));
             }
 
@@ -892,14 +896,12 @@ impl Backend for Win32Backend {
                 set_data_list_items(hwnd, &spec.data_list_items);
             }
 
-            if spec.kind == WidgetKind::DataGrid {
-                if !spec.data_grid_rows.is_empty() {
-                    // Legacy rows support is now mapped to setting a SimpleDataGridModel
-                    let model = Box::new(crate::widgets::SimpleDataGridModel {
-                        rows: spec.data_grid_rows.clone(),
-                    });
-                    self.set_data_grid_model(spec.id, model)?;
-                }
+            if spec.kind == WidgetKind::DataGrid && !spec.data_grid_rows.is_empty() {
+                // Legacy rows support is now mapped to setting a SimpleDataGridModel
+                let model = Box::new(crate::widgets::SimpleDataGridModel {
+                    rows: spec.data_grid_rows.clone(),
+                });
+                self.set_data_grid_model(spec.id, model)?;
             }
 
             if spec.kind == WidgetKind::TreeView {
@@ -944,7 +946,7 @@ impl Backend for Win32Backend {
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
         unsafe {
             let handle = CreateMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
-            if handle.0 == null_mut() {
+            if handle.0.is_null() {
                 return Err(GuiError::Backend("CreateMenu failed".to_owned()));
             }
             self.menus.insert(menu_id, handle);
@@ -960,7 +962,7 @@ impl Backend for Win32Backend {
             })?;
 
             let submenu_handle = CreatePopupMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
-            if submenu_handle.0 == null_mut() {
+            if submenu_handle.0.is_null() {
                 return Err(GuiError::Backend("CreatePopupMenu failed".to_owned()));
             }
 
@@ -1337,7 +1339,8 @@ impl Backend for Win32Backend {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
 
             let mut rect = windows::Win32::Foundation::RECT::default();
-            windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
+            windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect)
+                .map_err(|error| GuiError::Backend(error.to_string()))?;
 
             use windows::Win32::UI::Controls::SetScrollInfo;
             let mut si = windows::Win32::UI::WindowsAndMessaging::SCROLLINFO {
@@ -1366,7 +1369,7 @@ impl Backend for Win32Backend {
                 true,
             );
 
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
 
         Ok(())
@@ -1416,7 +1419,7 @@ impl Backend for Win32Backend {
                 let state = &mut *ptr;
                 state.frozen_rows = rows;
                 state.frozen_cols = cols;
-                windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
             }
         }
         Ok(())
@@ -1482,13 +1485,13 @@ impl Backend for Win32Backend {
             let brush = CreateSolidBrush(COLORREF(
                 (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
             ));
-            if brush.0 == null_mut() {
+            if brush.0.is_null() {
                 return Err(GuiError::Backend("CreateSolidBrush failed".to_owned()));
             }
             let _ = SetPropW(
                 hwnd,
                 w!("NGRS_BG_BRUSH"),
-                Some(HANDLE(brush.0 as *mut core::ffi::c_void)),
+                Some(HANDLE(brush.0)),
             );
         }
         Ok(())
@@ -1915,7 +1918,6 @@ impl Backend for Win32Backend {
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
             unsafe {
-                const WM_QUIT: u32 = 0x0012;
                 let mut msg = MSG::default();
                 let result = GetMessageW(&mut msg, Some(HWND(null_mut())), 0, 0).0;
                 if result == -1 {
@@ -2051,7 +2053,7 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
     let height = (rect.bottom - rect.top).max(1) as f64;
 
     let hdc = GetDC(Some(hwnd));
-    if hdc.0 == null_mut() {
+    if hdc.0.is_null() {
         return Ok(());
     }
 
@@ -2185,11 +2187,11 @@ impl Win32Backend {
         if msg.message == WM_BRIDGED_GRID_SELECT || msg.message == WM_BRIDGED_GRID_ACTIVATE {
             // DataGrid subclass bridge: wParam carries the clicked line index.
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                let index = Some(msg.wParam.0 as usize);
+                let index = Some(msg.wParam.0);
                 if msg.message == WM_BRIDGED_GRID_SELECT {
                     return Some(UiEvent::SelectionChanged {
                         widget_id,
-                        selected: Some(edit_line_text(msg.hwnd, msg.wParam.0 as usize)),
+                        selected: Some(edit_line_text(msg.hwnd, msg.wParam.0)),
                         index,
                     });
                 }
@@ -2205,9 +2207,7 @@ impl Win32Backend {
                 | WM_BRIDGED_KEY_DOWN
                 | WM_BRIDGED_KEY_UP
         ) {
-            let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) else {
-                return None;
-            };
+            let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
             if native.kind != WidgetKind::Canvas {
                 return None;
             }
@@ -2320,13 +2320,11 @@ impl Win32Backend {
 
         let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;
         let source_hwnd = HWND(msg.lParam.0 as *mut _);
-        if source_hwnd.0 == null_mut() {
+        if source_hwnd.0.is_null() {
             return None;
         }
 
-        let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) else {
-            return None;
-        };
+        let (widget_id, native) = self.find_widget_by_hwnd(source_hwnd)?;
 
         match native.kind {
             WidgetKind::Button if notification_code == BN_CLICKED => {
@@ -2581,7 +2579,11 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
 /// `WM_BRIDGED_TEXT_SUBMIT` while all other messages pass through untouched.
 unsafe fn install_text_input_subclass(hwnd: HWND) {
     let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, edit_subclass_proc as usize as isize);
+    SetWindowLongPtrW(
+        hwnd,
+        GWLP_WNDPROC,
+        edit_subclass_proc as *const () as usize as isize,
+    );
     let _ = SetPropW(
         hwnd,
         w!("NGRS_ORIG_PROC"),
@@ -2618,12 +2620,13 @@ unsafe extern "system" fn edit_subclass_proc(
 /// clicked row: `WM_LBUTTONUP` → `WM_BRIDGED_GRID_SELECT` (SelectionChanged)
 /// and `WM_LBUTTONDBLCLK` → `WM_BRIDGED_GRID_ACTIVATE` (Activated); the line
 /// index is carried in wParam. All other messages pass through untouched.
+#[allow(dead_code)]
 unsafe fn install_data_grid_subclass(hwnd: HWND) {
     let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
     SetWindowLongPtrW(
         hwnd,
         GWLP_WNDPROC,
-        data_grid_subclass_proc as usize as isize,
+        data_grid_subclass_proc as *const () as usize as isize,
     );
     let _ = SetPropW(
         hwnd,
@@ -2632,6 +2635,7 @@ unsafe fn install_data_grid_subclass(hwnd: HWND) {
     );
 }
 
+#[allow(dead_code)]
 unsafe extern "system" fn data_grid_subclass_proc(
     hwnd: HWND,
     msg: u32,
@@ -2665,6 +2669,7 @@ unsafe extern "system" fn data_grid_subclass_proc(
 }
 
 /// Resolves a client-coordinate click in a multiline EDIT to its line index.
+#[allow(dead_code)]
 unsafe fn edit_line_at(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     const EM_CHARFROMPOS: u32 = 0x00D7;
     const EM_LINEFROMCHAR: u32 = 0x00C9;
@@ -2726,7 +2731,7 @@ unsafe fn window_text(hwnd: HWND) -> String {
 unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     loop {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
-        if parent.0 == null_mut() {
+        if parent.0.is_null() {
             return hwnd;
         }
         hwnd = parent;
@@ -2738,13 +2743,15 @@ unsafe fn choose_file_with_dialog(owner_hint: HWND) -> Option<String> {
     let mut file_buffer = vec![0u16; 4096];
     let filter: Vec<u16> = "All Files\0*.*\0\0".encode_utf16().collect();
 
-    let mut open = OPENFILENAMEW::default();
-    open.lStructSize = size_of::<OPENFILENAMEW>() as u32;
-    open.hwndOwner = owner;
-    open.lpstrFile = PWSTR(file_buffer.as_mut_ptr());
-    open.nMaxFile = file_buffer.len() as u32;
-    open.lpstrFilter = PCWSTR(filter.as_ptr());
-    open.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    let mut open = OPENFILENAMEW {
+        lStructSize: size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: owner,
+        lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
+        nMaxFile: file_buffer.len() as u32,
+        lpstrFilter: PCWSTR(filter.as_ptr()),
+        Flags: OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST,
+        ..Default::default()
+    };
 
     if !GetOpenFileNameW(&mut open).as_bool() {
         return None;
@@ -2840,7 +2847,7 @@ unsafe extern "system" fn data_grid_window_proc(
             ..Default::default()
         };
         unsafe {
-            GetScrollInfo(hwnd, sb_type, &mut si);
+            let _ = GetScrollInfo(hwnd, sb_type, &mut si);
         }
 
         let mut pos = si.nPos;
@@ -2864,7 +2871,7 @@ unsafe extern "system" fn data_grid_window_proc(
             }
 
             // For now, redraw everything instead of ScrollWindowEx to avoid artifacting
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
         return LRESULT(0);
     }
@@ -2910,7 +2917,7 @@ unsafe extern "system" fn data_grid_window_proc(
             let c_start = c_start.min(max_cols);
             let c_end = c_end.min(max_cols);
 
-            let mut draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+            let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
                 let y = if is_frozen_r {
                     r as i32 * row_height
                 } else {
@@ -2946,7 +2953,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     }),
                 );
                 windows::Win32::Graphics::Gdi::FillRect(hdc, &rect as *const _, brush);
-                windows::Win32::Graphics::Gdi::DeleteObject(
+                let _ = windows::Win32::Graphics::Gdi::DeleteObject(
                     windows::Win32::Graphics::Gdi::HGDIOBJ(brush.0),
                 );
 
@@ -2998,7 +3005,7 @@ unsafe extern "system" fn data_grid_window_proc(
             }
         }
 
-        windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
+        let _ = windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
         return LRESULT(0);
     }
 

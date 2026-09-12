@@ -53,6 +53,16 @@ fn main() {
     table.toggle_sort(data_grid_demo::SortColumn::Title);
     assert_eq!(table.visible_count(), 2);
 
+    for (column, first_id) in [
+        (data_grid_demo::SortColumn::Owner, "105"),
+        (data_grid_demo::SortColumn::Status, "104"),
+        (data_grid_demo::SortColumn::Priority, "101"),
+    ] {
+        let mut sorted = data_grid_demo::TaskTable::sample();
+        sorted.toggle_sort(column);
+        assert_eq!(sorted.rows()[1][0], first_id);
+    }
+
     ui.show(window).expect("window should be shown");
 
     println!(

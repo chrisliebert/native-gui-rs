@@ -1,3 +1,5 @@
+#![allow(clippy::new_ret_no_self)]
+
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 use taffy::style::{Dimension, FlexDirection, Style};
 

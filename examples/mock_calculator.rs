@@ -121,7 +121,17 @@ fn main() {
     }
     check("chained computation", &calc, "12", &mut passed, &mut failed);
 
-    // 6. Clear resets to 0.
+    // 6. Paste-style display replacement uses the same path as the GUI.
+    calc.set_display("81");
+    check(
+        "display override replaces the expression",
+        &calc,
+        "81",
+        &mut passed,
+        &mut failed,
+    );
+
+    // 7. Clear resets to 0.
     calc.press("C");
     check("clear resets to zero", &calc, "0", &mut passed, &mut failed);
 
