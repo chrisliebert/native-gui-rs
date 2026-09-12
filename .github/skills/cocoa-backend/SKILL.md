@@ -13,17 +13,17 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 - `docs/macos-requirements.md` — functional/non-functional requirements (GH-005).
 - `docs/macos-detailed-design.md` — architecture, `MacosBackend` struct sketch, `WidgetKind` → AppKit table, event strategy, coordinate system.
 - `docs/macos-test-plan.md` — unit/functional/integration expectations.
-- `prd.md` (GH-005, M1) and `docs/backlog.md` (B-150 in progress, B-152 contributor guide).
+- `prd.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
 - `docs/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
 
 ## Current state (verified 2026-09-12)
 
 | Item | State |
 |---|---|
-| `src/backend/macos_cocoa.rs` | **Stub.** Free functions (`initialize`, `create_window`, `create_widget`), no `Backend` impl, several widgets commented out, hard-coded frames, `println!` fallbacks. |
-| `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]` — **both deprecated**, compiler says "use the objc2-app-kit crate instead". `cocoa-backend = []` is an empty feature. |
-| `src/backend/mod.rs` | `#[cfg(target_os = "macos")]` only — missing `all(target_os = "macos", feature = "cocoa-backend")` gating used by the other backends. |
-| `examples/common/platform_backend.rs` | No macOS arm (`NativeBackend`, `make_backend`, `run_event_loop`) — examples cannot select the Cocoa backend yet. |
+| `src/backend/macos_cocoa.rs` | **`MacosBackend` implements `Backend`** (B-178, 2026-09-12): real `NSWindow`/`NSButton`/`NSTextField` mapping for Window/Container/Button/Label/TextInput/Checkbox/RadioButton plus lifecycle, coordinates, `data_dir`, and the AppKit event pump. Menus, dialogs, event translation, and the remaining kinds return structured errors until B-179/B-180. Module-scoped `#![allow(deprecated)]` for the legacy stack; the clippy follow-up is B-177. |
+| `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]`, **both optional and enabled by `cocoa-backend = ["dep:cocoa", "dep:objc"]`** — both crates are deprecated upstream ("use the objc2-app-kit crate instead"); migration decision tracked as B-177. |
+| `src/backend/mod.rs` | `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]` — aligned with the GTK/Win32 gating. |
+| `examples/common/platform_backend.rs` | No macOS arm (`NativeBackend`, `make_backend`, `run_event_loop`) — examples cannot select the Cocoa backend yet (B-181). |
 | Toolchain | `cargo check --target aarch64-apple-darwin` **works from Windows/Linux hosts** (type-check only; no linking). |
 
 ## Files to touch, in order
@@ -32,8 +32,8 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
    - **Recommended:** migrate to `objc2`/`objc2-app-kit`/`objc2-foundation` (0.6.x / 0.3.x). Complete auto-generated AppKit bindings (the deprecated `cocoa` crate lacks `setButtonType_`, `NSProgressIndicator`, `NSSlider`, `NSDatePicker` methods — the stub already had to comment them out), `Retained<T>` memory model, `MainThreadMarker`. Replaces the `objc` `sel_impl!`/`msg_send!` hacks.
    - Legacy: keep `cocoa`/`objc` for continuity with the bounty note, but expect a **174-error deprecation wall** in any `-D warnings` lane until either migration or a scoped `#[allow(deprecated)]`.
    Record the decision in `docs/backlog.md` / the design doc. Target-gate deps; make the `cocoa-backend` feature enable them via `dep:`.
-2. **`src/backend/mod.rs`** — align gating with GTK/Win32: `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]`.
-3. **`src/backend/macos_cocoa.rs`** — convert free functions into `pub struct MacosBackend` + `impl Backend for MacosBackend`, mirroring `Win32Backend` (`src/backend/windows_win32.rs`): `pending_events: VecDeque<UiEvent>` queue, widget table (`HashMap<WidgetId, Retained<NSView>>` or per-kind enum), `pub fn new() -> GuiResult<Self>`, `pub fn run()` for `run_event_loop` parity.
+2. **`src/backend/mod.rs`** — done in B-178: gating is `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]`; keep it aligned with GTK/Win32.
+3. **`src/backend/macos_cocoa.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`src/backend/windows_win32.rs`).
 4. **`examples/common/platform_backend.rs`** — add the macOS arm: `pub type NativeBackend = MacosBackend;`, `pub fn make_backend(...)`, `run_event_loop(...)` calling `MacosBackend::run()`.
 5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
 6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update `docs/macos-detailed-design.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
@@ -106,7 +106,7 @@ Then note that runtime behavior on macOS is CI/Mac-only (MATRIX-007 is compile-o
 
 ## Known pitfalls
 
-- **Deprecation wall:** the legacy `cocoa`/`objc` stack emits 174 warnings that become errors in `-D warnings` lanes (CI clippy). Don't treat cross-clippy as a gate until migration or a scoped `#[allow(deprecated)]` lands.
-- Module compiles on macOS targets even without the feature today — changing gating (step 2 above) affects the `mock-macos` CI cell too.
+- **Deprecation wall:** the legacy `cocoa`/`objc` stack emits deprecation diagnostics that become errors in `-D warnings` lanes (CI clippy). B-178 scoped `#![allow(deprecated)]` to `macos_cocoa.rs`, so the 174-error deprecation wall is gone; the lane still surfaces ~12 `objc` `sel_impl` `unexpected_cfgs` diagnostics that cannot be allowed from our crate (span is the upstream macro) — add `-A unexpected_cfgs` to the invocation to get a green lane (measured 2026-09-12, exit 0). The objc2 migration decision is B-177.
+- Module gating changed in B-178: it now requires `cocoa-backend`, so default-feature macOS builds no longer compile it (matching GTK/Win32 and AGENTS.md's "no backend enabled by default" rule). The `mock-macos` cell still passes; use `--features cocoa-backend` for the `cocoa-macos` target lanes.
 - `sel_impl` import in the stub is an `objc` 0.2 macro workaround; unnecessary after objc2 migration.
 - Don't put `#[cfg(target_os = "macos")]` workarounds in `examples/` — platform work belongs in the library (`AGENTS.md`).

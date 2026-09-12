@@ -3,7 +3,7 @@
 **Date:** 2026-09-07
 **Scope:** `examples/gui_notepad.rs`, `examples/gui_calculator.rs`, and their surrounding conventions
 **Method:** defense-style critical review — every claim below is reproducible from source citations, a fresh build/test baseline, and the project's own contract documents (`prd.md`, `AGENTS.md`, `docs/test-plan.md`).
-**Status of this document:** analysis + plan only. Remediations are tracked as backlog items B-033–B-038, B-050 and B-052 (see §6); IDs were renumbered on 2026-09-07 after repeated collisions with concurrent file-manager sprint rows (which use B-039…B-049).
+**Status of this document:** analysis + plan only. Remediations are tracked as backlog items B-033–B-038, B-052, B-186 and B-187 (see §6); IDs were renumbered on 2026-09-07 after repeated collisions with concurrent file-manager sprint rows (which use B-039…B-049), and again on 2026-09-12 (R-01 B-039→B-186, R-03 B-050→B-187) to resolve renewed collisions with the file-manager FS-201/FS-304b rows, which retain B-039/B-050.
 
 ## 1. Verdict
 
@@ -121,9 +121,9 @@ Ordered by dependency; each maps to a backlog item filed this session.
 
 | # | Action | Severity addressed | Backlog |
 |---|---|---|---|
-| R-01 | Extract backend-agnostic cores: `examples/common/notepad_core.rs` (document model: path, dirty flag, actions incl. menu semantics) and `examples/common/calculator_core.rs` (expression state machine), mirroring `common/todo_board.rs`; thin native mains consume them | N-03, N-04 | B-039 |
+| R-01 | Extract backend-agnostic cores: `examples/common/notepad_core.rs` (document model: path, dirty flag, actions incl. menu semantics) and `examples/common/calculator_core.rs` (expression state machine), mirroring `common/todo_board.rs`; thin native mains consume them | N-03, N-04 | B-186 |
 | R-02 | Implement a real calculator engine in the core (digit entry, operators, `x²`/`√`/`%`, clear, undo) with pure unit tests; tokens never reach the display raw | N-01 | B-033 |
-| R-03 | Create `examples/mock_notepad.rs` + `examples/mock_calculator.rs` headless walkthroughs on `MockBackend` (default features, CI-runnable) covering: open→edit→save round-trip, menu dispatch, calculator keypad→display sequences | N-03, N-04 | B-050 |
+| R-03 | Create `examples/mock_notepad.rs` + `examples/mock_calculator.rs` headless walkthroughs on `MockBackend` (default features, CI-runnable) covering: open→edit→save round-trip, menu dispatch, calculator keypad→display sequences | N-03, N-04 | B-187 |
 | R-04 | Wire notepad menus: `MenuItemSelected` → New/Open/Save/Exit/Copy/Paste (Exit quits; Open reuses the chooser flow) | N-02 | B-034 |
 | R-05 | Notepad file-flow hardening: New/Save As, dirty tracking + unsaved-changes `AlertDialog` prompt, status label replacing stdout/stderr, bounded/off-thread I/O per GH-016 | N-05, N-06, N-07 | B-035 |
 | R-06 | Calculator UX: `Ui::copy_to_clipboard`/`paste_from_clipboard` (GH-008), real About dialog, transient messages moved out of the display | N-07, N-08 | B-036 |

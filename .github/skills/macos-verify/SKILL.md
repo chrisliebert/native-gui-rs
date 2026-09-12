@@ -65,11 +65,13 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend
 ```
 
-**Verified 2026-09-12:** adding `-- -D warnings` fails with `174 previous errors`, all `deprecated` diagnostics from the deprecated `cocoa`/`objc` crates ("use the objc2-app-kit crate instead"). Until the backend migrates to `objc2` (see `cocoa-backend` skill) or scopes `#[allow(deprecated)]`, the CI `cocoa-macos` clippy step on `macos-latest` is expected to fail — report that as a known blocker, don't chase it as a regression from the current change.
+**Verified 2026-09-12 (post-B-178):** the module-scoped `#![allow(deprecated)]` removed the 174 deprecation errors. The lane still fails on ~12 upstream `objc` `sel_impl` `unexpected_cfgs` diagnostics — re-verified locally: `-D warnings` → exit 101 (12 errors), `-D warnings -A unexpected_cfgs` → exit 0. Tracker: backlog B-177. Treat cross-clippy as informational until CI adopts the flag or the objc2 migration lands.
+
+**Update 2026-09-12 19:27 UTC (B-178 landed):** `macos_cocoa.rs` now scopes `#![allow(deprecated)]`, so the 174-error deprecation wall is gone from the `-D warnings` lane; what remains is ~12 `unexpected_cfgs` diagnostics from `objc` 0.2's `sel_impl!` expansion (upstream macro span). Adding `-A unexpected_cfgs` after `--` makes the lane exit 0 (measured): `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings -A unexpected_cfgs`. CI decision tracked in B-177.
 
 When reading cross-target output, separate noise from signal:
-- Pre-existing deprecation warnings: every `cocoa::*`/`objc::*` item — ignore for pass/fail, but note new files touched.
-- New non-deprecation warnings/errors: real findings, fix them.
+- Known noise: `objc` `sel_impl` `unexpected_cfgs` diagnostics from macro expansion (B-177), plus any residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file).
+- New non-noise warnings/errors: real findings, fix them.
 
 ## Step 6 — CI cells that remain authoritative
 
@@ -87,6 +89,6 @@ End with a table plus explicit unverified items:
 | Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | pass/fail |
 | Host tests | `cargo test` | pass/fail |
 | Host examples | `cargo check --examples` | pass/fail |
-| Cross clippy (-D warnings) | … | known-fail (deprecations) / pass |
+| Cross clippy (-D warnings) | `cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings` | fails on upstream `objc` `unexpected_cfgs`; exits 0 with `-A unexpected_cfgs` (B-177) |
 
 Then: **Unverified:** linking, runtime events/layout, VoiceOver — covered only by a live macOS host or the `cocoa-macos` CI cell. **Next action:** one line.

@@ -28,8 +28,11 @@ The format is based on Keep a Changelog.
 - New native and mock per-widget examples for all Tier 1/2/3 roadmap widgets.
 - New functional test coverage for end-to-end creation and metadata updates across all tier widgets.
 - Added macOS development agent skills: `cocoa-backend` (AppKit widget mapping, `MacosBackend` architecture, objc2 vs deprecated `cocoa`/`objc` guidance) and `macos-verify` (cross-target verification lanes runnable from Windows/Linux), cross-linked from the `add-widget`/`test-matrix` skills and the Backlog Dev agent.
+- New macOS (Cocoa) backend core (B-178): `MacosBackend` implements the shared `Backend` trait with real AppKit controls for `Window`/`Container`/`Button`/`Label`/`TextInput`/`Checkbox`/`RadioButton`, widget lifecycle (`add_child`/`reparent`/`show`/`hide`/`remove`/`set_text`/`set_checked`/`set_enabled`/`set_size`/`set_position`/`set_tooltip`/`activate`), top-left→AppKit coordinate conversion, `data_dir`, and a non-blocking AppKit event pump. Unmapped operations fail with structured errors (no silent no-ops) pending B-179/B-180.
+- `cocoa-backend` is now a real, opt-in feature: it enables the optional macOS `cocoa`/`objc` dependencies and gates `src/backend/macos_cocoa.rs`, matching the GTK/Win32 model. Cross-target `cargo check --target aarch64-apple-darwin --features cocoa-backend` (lib and examples) passes from Windows/Linux hosts; runtime behavior remains verifiable only on a macOS host or CI.
 
 ### Changed
+- Added Mermaid architecture diagrams to the README covering the layered shared model and backend seam, compile-time backend selection, the event lifecycle, and the recommended app structure (shared core with native and headless entry points); removed an orphaned empty `## Build and run` heading.
 - Updated DataGrid examples, shared demo support, functional coverage, README/tutorial/reference material, and roadmap/backlog documents to reflect the native implementation and current execution plan.
 - Cleaned up unused example/backend code and improved formatting and readability across the Win32 backend and Todo Board example.
 - Added dedicated text area examples (`gui_widget_text_area`, `mock_widget_text_area`) while retaining text input examples, and updated scripts/docs references to include both.
