@@ -9,12 +9,13 @@ use std::ptr::null_mut;
 use windows::core::{w, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE, HGLOBAL,
-    HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
+    HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetDC,
     GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle,
-    ReleaseDC, SelectObject, SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY,
+    ReleaseDC, ScreenToClient, SelectObject, SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE,
+    CLEARTYPE_QUALITY,
     CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, FW_NORMAL, HBRUSH, HDC, HGDIOBJ,
     NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT, WHITE_BRUSH,
 };
@@ -42,26 +43,32 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
-    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    DATETIMEPICK_CLASSW, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
+    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBS_HORZ,
+    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
+    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
+    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
+    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, ReleaseCapture, SetCapture,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, DrawMenuBar, GetClientRect, GetMessageW, GetParent, GetPropW,
+    DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetMessageW, GetParent, GetPropW,
     GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW,
     RegisterClassW, RemovePropW, SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
     SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
-    BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE,
+    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK,
+    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
     GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION,
     MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE,
     PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
     SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE,
     WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
-    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    WS_POPUP, WS_TABSTOP, WS_CLIPSIBLINGS, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
@@ -75,6 +82,22 @@ const CF_UNICODETEXT_FORMAT: u32 = 13;
 
 /// Spacing applied between auto-stacked siblings by the automatic layout.
 const AUTO_LAYOUT_GAP: i32 = 8;
+
+/// Vertical space reserved for a group box caption so that auto-stacked
+/// children start below the title band drawn on the frame's top edge.
+const GROUPBOX_TITLE_INSET: i32 = 18;
+
+/// Fallback top inset for tab pages while the tab strip has no measurable
+/// items yet; `tab_strip_inset` measures the real strip when it can.
+const TAB_STRIP_FALLBACK_INSET: i32 = 26;
+
+/// `CBS_DROPDOWNLIST` from the Win32 combo-box style set: a closed selection
+/// box with a drop-down arrow. The default `CBS_SIMPLE` style shown by a bare
+/// `COMBOBOX` window permanently expands the option list below the control.
+const CBS_DROPDOWNLIST: u32 = 0x0003;
+
+/// `CB_SETCURSEL` selects an item without sending `CBN_SELCHANGE`.
+const CB_SETCURSEL: u32 = 0x014E;
 
 fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     let Some(text) = &spec.text else {
@@ -179,6 +202,13 @@ const WM_BRIDGED_KEY_DOWN: u32 = 0x8009;
 const WM_BRIDGED_KEY_UP: u32 = 0x800A;
 const WM_BRIDGED_GRID_EDIT_FINISHED: u32 = 0x800B;
 const WM_BRIDGED_GRID_EDIT_CANCELED: u32 = 0x800C;
+const WM_BRIDGED_HSCROLL: u32 = 0x800D;
+/// `SysTabControl32` selection change (`TCN_SELCHANGE`), bridged from
+/// `window_proc`'s `WM_NOTIFY` handling; wParam carries the tab handle.
+const WM_BRIDGED_TAB_SELECT: u32 = 0x800E;
+/// Date-picker value change (`DTN_DATETIMECHANGE`), bridged the same way;
+/// wParam carries the picker handle.
+const WM_BRIDGED_DATE_CHANGE: u32 = 0x800F;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -225,6 +255,8 @@ pub struct Win32Backend {
     link_urls: HashMap<WidgetId, String>,
     tooltips: HashMap<WidgetId, String>,
     tooltip_controls: HashMap<WidgetId, HWND>,
+    spin_buddies: HashMap<WidgetId, HWND>,
+    tab_pages: HashMap<WidgetId, Vec<WidgetId>>,
     menus: HashMap<MenuId, HMENU>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
@@ -309,6 +341,8 @@ impl Win32Backend {
                 link_urls: HashMap::new(),
                 tooltips: HashMap::new(),
                 tooltip_controls: HashMap::new(),
+                spin_buddies: HashMap::new(),
+                tab_pages: HashMap::new(),
                 menus: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
@@ -422,7 +456,17 @@ impl Win32Backend {
             .unwrap_or(ContainerDirection::Vertical);
 
         let mut cursor_x = 0;
-        let mut cursor_y = 0;
+        // Group boxes draw their caption on the frame's top edge; start the
+        // children below that band so nothing overlaps the title.
+        let mut cursor_y = if self
+            .widgets
+            .get(&parent_id)
+            .is_some_and(|widget| widget.kind == WidgetKind::GroupBox)
+        {
+            GROUPBOX_TITLE_INSET
+        } else {
+            0
+        };
         let mut content_width = 0;
         let mut content_height = 0;
         let mut placements = Vec::with_capacity(children.len());
@@ -590,6 +634,7 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     const WM_COMMAND: u32 = 0x0111;
+    const WM_HSCROLL: u32 = 0x0114;
     const WM_LBUTTONDOWN: u32 = 0x0201;
     const WM_LBUTTONUP: u32 = 0x0202;
     const WM_MOUSEMOVE: u32 = 0x0200;
@@ -608,6 +653,7 @@ unsafe extern "system" fn window_proc(
     const WM_CTLCOLORLISTBOX: u32 = 0x0134;
     const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
     const WM_CTLCOLORSTATIC: u32 = 0x0138;
+    const WM_NOTIFY: u32 = 0x004E;
 
     if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
         if let Some(snapshot) = read_a11y_snapshot(hwnd) {
@@ -626,6 +672,30 @@ unsafe extern "system" fn window_proc(
 
         let _ = PostMessageW(Some(hwnd), WM_BRIDGED_COMMAND, wparam, lparam);
         return LRESULT(0);
+    }
+
+    if msg == WM_NOTIFY {
+        // A tab control reports selection changes to its parent window;
+        // bridge the tab handle so the pump emits `SelectionChanged`.
+        let header = &*(lparam.0 as *const NMHDR);
+        if header.code == TCN_SELCHANGE {
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_TAB_SELECT,
+                WPARAM(header.hwndFrom.0 as usize),
+                LPARAM(0),
+            );
+            return LRESULT(0);
+        }
+        if header.code == DTN_DATETIMECHANGE {
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_DATE_CHANGE,
+                WPARAM(header.hwndFrom.0 as usize),
+                LPARAM(0),
+            );
+            return LRESULT(0);
+        }
     }
 
     if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) {
@@ -695,6 +765,17 @@ unsafe extern "system" fn window_proc(
         }
     }
 
+    if msg == WM_HSCROLL {
+        // Trackbar input arrives as WM_HSCROLL at the parent; bridge it so
+        // the backend turns it into `UiEvent::ValueChanged`. Standard
+        // scrollbar messages (lParam null) keep their default handling.
+        let child = HWND(lparam.0 as *mut _);
+        if !child.0.is_null() {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_HSCROLL, wparam, lparam);
+            return LRESULT(0);
+        }
+    }
+
     if msg == WM_CTLCOLORBTN
         || msg == WM_CTLCOLORDLG
         || msg == WM_CTLCOLOREDIT
@@ -708,6 +789,32 @@ unsafe extern "system" fn window_proc(
         let prop = GetPropW(child, w!("NGRS_BG_BRUSH"));
         if !prop.0.is_null() {
             return LRESULT(prop.0 as isize);
+        }
+
+        // Option controls and static text ask their parent how to fill their
+        // label background. With no explicit color attached, keep it
+        // transparent so text, indicators, and frames blend with whatever
+        // surface the application painted behind them (theme-aware).
+        if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
+            let mut class_name = [0u16; 16];
+            let class_len = GetClassNameW(child, &mut class_name).max(0);
+            let class_name = String::from_utf16_lossy(&class_name[..class_len as usize]);
+            let transparent_background = if class_name.eq_ignore_ascii_case("static") {
+                true
+            } else if class_name.eq_ignore_ascii_case("button") {
+                let button_type =
+                    (GetWindowLongW(child, GWL_STYLE) as u32) & (BS_TYPEMASK as u32);
+                button_type == BS_AUTOCHECKBOX as u32
+                    || button_type == BS_AUTORADIOBUTTON as u32
+                    || button_type == BS_GROUPBOX as u32
+            } else {
+                false
+            };
+            if transparent_background {
+                let hdc = HDC(wparam.0 as *mut _);
+                let _ = SetBkMode(hdc, TRANSPARENT);
+                return LRESULT(GetStockObject(NULL_BRUSH).0 as isize);
+            }
         }
     }
 
@@ -1214,7 +1321,7 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::GroupBox => (
                     w!("BUTTON"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_GROUPBOX as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1253,7 +1360,7 @@ impl Backend for Win32Backend {
                 }
                 WidgetKind::RadioButton => (
                     w!("BUTTON"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_AUTORADIOBUTTON as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1261,8 +1368,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::Slider => (
-                    w!("EDIT"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    TRACKBAR_CLASSW,
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(TBS_HORZ),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1271,7 +1378,11 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::SpinBox => (
                     w!("EDIT"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_BORDER
+                        | WS_CLIPSIBLINGS
+                        | WINDOW_STYLE(ES_NUMBER as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1288,8 +1399,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::Tabs => (
-                    w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    w!("SysTabControl32"),
+                    WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1306,8 +1417,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::DatePicker => (
-                    w!("EDIT"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    DATETIMEPICK_CLASSW,
+                    WS_CHILD | WS_VISIBLE | WINDOW_STYLE(DTS_SHORTDATEFORMAT),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1407,7 +1518,7 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Checkbox => (
                     w!("BUTTON"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD | WS_VISIBLE | WINDOW_STYLE(BS_AUTOCHECKBOX as u32),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1416,7 +1527,11 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::ComboBox => (
                     w!("COMBOBOX"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD
+                        | WS_VISIBLE
+                        | WS_VSCROLL
+                        | WS_TABSTOP
+                        | WINDOW_STYLE(CBS_DROPDOWNLIST),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1523,6 +1638,33 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
+            }
+
+            if spec.kind == WidgetKind::DatePicker {
+                // Seed the native control from the declarative value; a
+                // malformed value leaves the picker at today's date rather
+                // than failing the whole creation (GTK's entry shows
+                // whatever it is given).
+                if let Some(value) = &spec.date_value {
+                    let _ = apply_iso_date(hwnd, value);
+                }
+            }
+
+            if spec.kind == WidgetKind::SpinBox {
+                if let Some(buddy) = create_spin_buddy(hwnd, parent, self.hinstance) {
+                    self.spin_buddies.insert(spec.id, buddy);
+                }
+            }
+
+            // Mirror the GTK backend: apply the declarative range/step/value
+            // to the native control at creation time.
+            if matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+                let (min, max) = spec.range.unwrap_or((0, 100));
+                let step = spec.step.unwrap_or(1).max(1);
+                let value = spec.value.unwrap_or(min);
+                let _ = self.set_range(spec.id, min, max);
+                let _ = self.set_step(spec.id, step);
+                let _ = self.set_value(spec.id, value);
             }
 
             if spec.kind == WidgetKind::Canvas {
@@ -1775,8 +1917,8 @@ impl Backend for Win32Backend {
         }
 
         self.widget_values.insert(widget_id, value);
-        if widget.kind == WidgetKind::ProgressBar {
-            unsafe {
+        match widget.kind {
+            WidgetKind::ProgressBar => unsafe {
                 const PBM_SETPOS: u32 = 0x0402;
                 SendMessageW(
                     widget.hwnd,
@@ -1784,12 +1926,34 @@ impl Backend for Win32Backend {
                     Some(WPARAM(value.max(0) as usize)),
                     Some(LPARAM(0)),
                 );
-            }
-        } else {
-            let value_w = to_wide(&value.to_string());
-            unsafe {
-                SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
-                    .map_err(|e| GuiError::Backend(e.to_string()))?;
+            },
+            WidgetKind::Slider => unsafe {
+                // wParam is the redraw flag.
+                SendMessageW(
+                    widget.hwnd,
+                    TBM_SETPOS,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(value as isize)),
+                );
+            },
+            _ => {
+                let value_w = to_wide(&value.to_string());
+                unsafe {
+                    SetWindowTextW(widget.hwnd, PCWSTR(value_w.as_ptr()))
+                        .map_err(|e| GuiError::Backend(e.to_string()))?;
+                }
+                // Keep the stepper's position in sync so its arrows continue
+                // from the programmatic value.
+                if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
+                    unsafe {
+                        SendMessageW(
+                            buddy,
+                            UDM_SETPOS32,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(value as isize)),
+                        );
+                    }
+                }
             }
         }
 
@@ -1805,6 +1969,29 @@ impl Backend for Win32Backend {
         }
 
         self.widget_ranges.insert(widget_id, (min, max));
+        match widget.kind {
+            WidgetKind::Slider => unsafe {
+                // The trackbar range message carries MAKELONG(min, max).
+                SendMessageW(
+                    widget.hwnd,
+                    TBM_SETRANGE,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(makelong(min, max))),
+                );
+            },
+            _ => {
+                if let Some(buddy) = self.spin_buddies.get(&widget_id).copied() {
+                    unsafe {
+                        SendMessageW(
+                            buddy,
+                            UDM_SETRANGE32,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(makelong(min, max))),
+                        );
+                    }
+                }
+            }
+        }
         Ok(())
     }
 
@@ -1817,6 +2004,19 @@ impl Backend for Win32Backend {
         }
 
         self.widget_steps.insert(widget_id, step);
+        if widget.kind == WidgetKind::Slider {
+            unsafe {
+                // Keyboard arrow step for the trackbar; the up-down buddy
+                // keeps the stored step (its acceleration table is not a
+                // plain increment).
+                SendMessageW(
+                    widget.hwnd,
+                    TBM_SETLINESIZE,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(step as isize)),
+                );
+            }
+        }
         Ok(())
     }
 
@@ -1842,6 +2042,20 @@ impl Backend for Win32Backend {
                     Some(LPARAM(0)),
                 );
             }
+        }
+        if widget.kind == WidgetKind::ComboBox {
+            unsafe {
+                SendMessageW(widget.hwnd, CB_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
+            }
+        }
+        if widget.kind == WidgetKind::Tabs {
+            let tabs_hwnd = widget.hwnd;
+            unsafe {
+                SendMessageW(tabs_hwnd, TCM_SETCURSEL, Some(WPARAM(index)), Some(LPARAM(0)));
+            }
+            // Keep page visibility and geometry in sync with the strip.
+            self.apply_tab_selection(widget_id, index);
+            let _ = self.layout_tab_pages(widget_id);
         }
         Ok(())
     }
@@ -2244,12 +2458,9 @@ impl Backend for Win32Backend {
             return Err(GuiError::UnsupportedWidget("set_date_value"));
         }
 
+        let picker_hwnd = widget.hwnd;
+        apply_iso_date(picker_hwnd, iso_date)?;
         self.date_values.insert(widget_id, iso_date.to_owned());
-        let text_w = to_wide(iso_date);
-        unsafe {
-            SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
-        }
         Ok(())
     }
 
@@ -2342,6 +2553,8 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(child.0));
         };
 
+        let parent_is_tabs = parent_widget.kind == WidgetKind::Tabs;
+
         unsafe {
             let current_style = GetWindowLongW(child_widget.hwnd, GWL_STYLE) as u32;
             let updated_style = (current_style | WS_CHILD.0) & !WS_POPUP.0;
@@ -2369,6 +2582,60 @@ impl Backend for Win32Backend {
             .retain(|id| *id != child);
         self.child_order.entry(parent).or_default().push(child);
         self.reflow_from(parent)?;
+
+        if parent_is_tabs {
+            self.register_tab_page(parent, child)?;
+        }
+
+        // A `SpinBox`'s stepper is a separate sibling control created while
+        // the edit still lived under the top-level window; move it to the
+        // edit's real parent and re-anchor it to the edit's right edge.
+        if let Some(buddy) = self.spin_buddies.get(&child).copied() {
+            let edit_hwnd = self.widgets.get(&child).map(|widget| widget.hwnd);
+            let parent_hwnd = self.widgets.get(&parent).map(|widget| widget.hwnd);
+            if let (Some(edit_hwnd), Some(parent_hwnd)) = (edit_hwnd, parent_hwnd) {
+                unsafe {
+                    let _ = SetParent(buddy, Some(parent_hwnd));
+                    SendMessageW(
+                        buddy,
+                        UDM_SETBUDDY,
+                        Some(WPARAM(edit_hwnd.0 as usize)),
+                        Some(LPARAM(0)),
+                    );
+                    // `SetParent` keeps the old screen position interpreted
+                    // in the new parent, which can push the stepper outside
+                    // the parent's client area; place it explicitly on the
+                    // edit's right edge instead.
+                    const UPDOWN_WIDTH: i32 = 16;
+                    let mut edit_rect = RECT::default();
+                    if GetWindowRect(edit_hwnd, &mut edit_rect).is_ok() {
+                        let mut top_left = POINT {
+                            x: edit_rect.left,
+                            y: edit_rect.top,
+                        };
+                        let mut bottom_right = POINT {
+                            x: edit_rect.right,
+                            y: edit_rect.bottom,
+                        };
+                        let _ = ScreenToClient(parent_hwnd, &mut top_left);
+                        let _ = ScreenToClient(parent_hwnd, &mut bottom_right);
+                        let height = (bottom_right.y - top_left.y).max(1);
+                        let _ = SetWindowPos(
+                            buddy,
+                            Some(HWND(null_mut())),
+                            bottom_right.x - UPDOWN_WIDTH,
+                            top_left.y,
+                            UPDOWN_WIDTH,
+                            height,
+                            SWP_NOACTIVATE,
+                        );
+                        // The move happens before the window is first shown;
+                        // queue a paint so the arrows are not left blank.
+                        let _ = InvalidateRect(Some(buddy), None, true);
+                    }
+                }
+            }
+        }
 
         Ok(())
     }
@@ -2429,6 +2696,22 @@ impl Backend for Win32Backend {
 
         self.reflow_from(widget_id)?;
 
+        // Tab pages are child windows kept outside the automatic layout;
+        // realign them with their control once it has its final size.
+        let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+        for tabs_id in tab_ids {
+            let _ = self.layout_tab_pages(tabs_id);
+        }
+
+        // `SpinBox` steppers overlay their edit; repaint them after layout so
+        // an edit repaint cannot leave the arrows blank.
+        let buddies: Vec<HWND> = self.spin_buddies.values().copied().collect();
+        for buddy in buddies {
+            unsafe {
+                let _ = InvalidateRect(Some(buddy), None, true);
+            }
+        }
+
         let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
         for demo_id in demo_widgets {
             if let Some(native) = self.widgets.get(&demo_id) {
@@ -2468,6 +2751,50 @@ impl Backend for Win32Backend {
             let _ = DestroyWindow(hwnd);
         }
 
+        // A removed tab page leaves a stale header behind unless the strip
+        // item is deleted; renumber it and land the selection on a real page.
+        let mut removed_page: Option<(WidgetId, usize)> = None;
+        for (tabs_id, pages) in self.tab_pages.iter_mut() {
+            if let Some(position) = pages.iter().position(|&page| page == widget_id) {
+                pages.remove(position);
+                removed_page = Some((*tabs_id, position));
+                break;
+            }
+        }
+        if let Some((tabs_id, position)) = removed_page {
+            if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                unsafe {
+                    let _ = SendMessageW(
+                        tab_hwnd,
+                        TCM_DELETEITEM,
+                        Some(WPARAM(position)),
+                        Some(LPARAM(0)),
+                    );
+                }
+            }
+            let page_count = self.tab_pages.get(&tabs_id).map_or(0, Vec::len);
+            let selected = self
+                .widget_selected_indices
+                .get(&tabs_id)
+                .copied()
+                .unwrap_or(0)
+                .min(page_count.saturating_sub(1));
+            self.widget_selected_indices.insert(tabs_id, selected);
+            if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
+                unsafe {
+                    let _ = SendMessageW(
+                        tab_hwnd,
+                        TCM_SETCURSEL,
+                        Some(WPARAM(selected)),
+                        Some(LPARAM(0)),
+                    );
+                }
+            }
+            self.apply_tab_selection(tabs_id, selected);
+        } else {
+            self.tab_pages.remove(&widget_id);
+        }
+
         self.widgets.remove(&widget_id);
         self.widget_parents.remove(&widget_id);
         self.child_order.remove(&widget_id);
@@ -2478,6 +2805,11 @@ impl Backend for Win32Backend {
         self.canvas_scenes.remove(&widget_id);
         self.tooltips.remove(&widget_id);
         self.tooltip_controls.remove(&widget_id);
+        if let Some(buddy) = self.spin_buddies.remove(&widget_id) {
+            unsafe {
+                let _ = DestroyWindow(buddy);
+            }
+        }
         Ok(())
     }
 
@@ -2778,9 +3110,90 @@ impl Backend for Win32Backend {
     }
 }
 
+/// Parses an ISO `YYYY-MM-DD` date into the native `SYSTEMTIME` layout.
+fn parse_iso_date(iso_date: &str) -> Option<SYSTEMTIME> {
+    let mut parts = iso_date.split('-');
+    let year = parts.next()?.trim().parse::<u16>().ok()?;
+    let month = parts.next()?.trim().parse::<u16>().ok()?;
+    let day = parts.next()?.trim().parse::<u16>().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+
+    Some(SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        ..Default::default()
+    })
+}
+
+/// Applies an ISO date to a date picker; malformed input is a typed error
+/// instead of a silent no-op.
+fn apply_iso_date(picker_hwnd: HWND, iso_date: &str) -> GuiResult<()> {
+    let Some(date) = parse_iso_date(iso_date) else {
+        return Err(GuiError::Backend(format!(
+            "invalid ISO date for set_date_value: {iso_date}"
+        )));
+    };
+
+    unsafe {
+        SendMessageW(
+            picker_hwnd,
+            DTM_SETSYSTEMTIME,
+            Some(WPARAM(GDT_VALID.0 as usize)),
+            Some(LPARAM(&date as *const SYSTEMTIME as isize)),
+        );
+    }
+    Ok(())
+}
+
+/// Reads a date picker's current value as an ISO `YYYY-MM-DD` string.
+unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
+    let mut date = SYSTEMTIME::default();
+    let result = SendMessageW(
+        picker_hwnd,
+        DTM_GETSYSTEMTIME,
+        Some(WPARAM(0)),
+        Some(LPARAM(&mut date as *mut SYSTEMTIME as isize)),
+    )
+    .0;
+    if result != GDT_VALID.0 as isize {
+        return None;
+    }
+
+    Some(format!(
+        "{:04}-{:02}-{:02}",
+        date.wYear, date.wMonth, date.wDay
+    ))
+}
+
+/// Bottom edge of a tab control's tab strip in client coordinates, used to
+/// keep page content clear of the headers; falls back to a fixed inset while
+/// the control has no measurable items yet.
+unsafe fn tab_strip_inset(tab_hwnd: HWND) -> i32 {
+    let count = SendMessageW(tab_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+    if count <= 0 {
+        return TAB_STRIP_FALLBACK_INSET;
+    }
+
+    let mut rect = RECT::default();
+    let measured = SendMessageW(
+        tab_hwnd,
+        TCM_GETITEMRECT,
+        Some(WPARAM(0)),
+        Some(LPARAM(&mut rect as *mut _ as isize)),
+    )
+    .0;
+    if measured == 0 {
+        return TAB_STRIP_FALLBACK_INSET;
+    }
+
+    (rect.bottom + 2).max(0)
+}
+
 unsafe fn populate_combo_box(hwnd: HWND, spec: &WidgetSpec) {
     const CB_ADDSTRING: u32 = 0x0143;
-    const CB_SETCURSEL: u32 = 0x014E;
 
     for item in combo_box_options(spec) {
         let item_w = to_wide(&item);
@@ -2806,6 +3219,45 @@ unsafe fn set_progress_bar_value(hwnd: HWND, spec: &WidgetSpec) {
         Some(WPARAM(parse_progress_percent(spec) as usize)),
         Some(LPARAM(0)),
     );
+}
+
+/// Packs two 16-bit limits into the `LONG` layout expected by the trackbar
+/// range and up-down range messages.
+fn makelong(low: i32, high: i32) -> isize {
+    ((low & 0xFFFF) as isize) | (((high & 0xFFFF) as isize) << 16)
+}
+
+/// Creates the `msctls_updown32` stepper that belongs to a `SpinBox` edit:
+/// right-aligned to its buddy, driving the buddy text with the current
+/// position (`UDS_SETBUDDYINT`) and keeping arrow-key stepping enabled.
+unsafe fn create_spin_buddy(edit: HWND, parent: HWND, hinstance: HINSTANCE) -> Option<HWND> {
+    let updown = CreateWindowExW(
+        WINDOW_EX_STYLE(0),
+        UPDOWN_CLASSW,
+        PCWSTR::null(),
+        WS_CHILD
+            | WS_VISIBLE
+            | WINDOW_STYLE(UDS_ALIGNRIGHT | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS),
+        0,
+        0,
+        16,
+        24,
+        Some(parent),
+        Some(HMENU(null_mut())),
+        Some(hinstance),
+        None,
+    )
+    .ok()?;
+    if updown.0.is_null() {
+        return None;
+    }
+    SendMessageW(
+        updown,
+        UDM_SETBUDDY,
+        Some(WPARAM(edit.0 as usize)),
+        Some(LPARAM(0)),
+    );
+    Some(updown)
 }
 
 fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
@@ -3063,6 +3515,107 @@ impl Win32Backend {
         }
     }
 
+    /// Registers `page` with its `SysTabControl32` parent: inserts a tab-strip
+    /// item (the shared model has no per-page header text, so pages use the
+    /// same generic "Tab" label as the GTK notebook), then re-applies the
+    /// active page so visibility and geometry follow the new item.
+    fn register_tab_page(&mut self, tabs_id: WidgetId, page: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&page) {
+            return Err(GuiError::WidgetNotFound(page.0));
+        }
+        let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) else {
+            return Err(GuiError::WidgetNotFound(tabs_id.0));
+        };
+
+        let position = self.tab_pages.get(&tabs_id).map_or(0, Vec::len);
+        let label = to_wide("Tab");
+        unsafe {
+            let mut item = TCITEMW {
+                mask: TCIF_TEXT,
+                pszText: PWSTR(label.as_ptr() as *mut u16),
+                cchTextMax: label.len() as i32,
+                ..Default::default()
+            };
+            let inserted = SendMessageW(
+                tab_hwnd,
+                TCM_INSERTITEMW,
+                Some(WPARAM(position)),
+                Some(LPARAM(&mut item as *mut _ as isize)),
+            )
+            .0;
+            if inserted < 0 {
+                return Err(GuiError::Backend("TCM_INSERTITEMW failed".to_owned()));
+            }
+        }
+
+        self.tab_pages.entry(tabs_id).or_default().push(page);
+        let selected = self
+            .widget_selected_indices
+            .get(&tabs_id)
+            .copied()
+            .unwrap_or(0);
+        self.apply_tab_selection(tabs_id, selected);
+        self.layout_tab_pages(tabs_id)
+    }
+
+    /// Shows only the page at `index`; tab pages are child windows of the tab
+    /// control, so page visibility is owned here rather than by the `Ui`
+    /// layer (GTK's notebook behaves the same way).
+    fn apply_tab_selection(&self, tabs_id: WidgetId, index: usize) {
+        let Some(pages) = self.tab_pages.get(&tabs_id) else {
+            return;
+        };
+        for (page_index, page_id) in pages.iter().enumerate() {
+            if let Some(widget) = self.widgets.get(page_id) {
+                unsafe {
+                    let _ = ShowWindow(
+                        widget.hwnd,
+                        if page_index == index { SW_SHOW } else { SW_HIDE },
+                    );
+                }
+            }
+        }
+    }
+
+    /// Positions every page of a tab control inside its display area (below
+    /// the tab strip). `Tabs` is not an automatic layout container, so pages
+    /// are placed here instead of by `reflow_children`.
+    fn layout_tab_pages(&self, tabs_id: WidgetId) -> GuiResult<()> {
+        let Some(pages) = self.tab_pages.get(&tabs_id) else {
+            return Ok(());
+        };
+        let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) else {
+            return Err(GuiError::WidgetNotFound(tabs_id.0));
+        };
+
+        let mut client = RECT::default();
+        unsafe {
+            GetClientRect(tab_hwnd, &mut client).map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        let inset = unsafe { tab_strip_inset(tab_hwnd) };
+        let x = 2;
+        let y = inset;
+        let width = (client.right - client.left - 4).max(1);
+        let height = (client.bottom - inset - 2).max(1);
+
+        for page_id in pages {
+            if let Some(widget) = self.widgets.get(page_id) {
+                unsafe {
+                    let _ = SetWindowPos(
+                        widget.hwnd,
+                        Some(HWND(null_mut())),
+                        x,
+                        y,
+                        width,
+                        height,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
     unsafe fn map_message_to_event(&mut self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
@@ -3101,6 +3654,62 @@ impl Win32Backend {
                     });
                 }
             }
+        }
+
+        if msg.message == WM_BRIDGED_DATE_CHANGE {
+            // `SysDateTimePick32` reports `DTN_DATETIMECHANGE`; read the
+            // control's value so the event carries an ISO date.
+            let picker_hwnd = HWND(msg.wParam.0 as *mut _);
+            if let Some((widget_id, native)) = self.find_widget_by_hwnd(picker_hwnd) {
+                if native.kind == WidgetKind::DatePicker {
+                    if let Some(iso_date) = read_iso_date(picker_hwnd) {
+                        self.date_values.insert(widget_id, iso_date.clone());
+                        return Some(UiEvent::DateChanged { widget_id, iso_date });
+                    }
+                }
+            }
+            return None;
+        }
+
+        if msg.message == WM_BRIDGED_TAB_SELECT {
+            // `SysTabControl32` selection changes are bridged from
+            // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
+            let tab_hwnd = HWND(msg.wParam.0 as *mut _);
+            if let Some((widget_id, native)) = self.find_widget_by_hwnd(tab_hwnd) {
+                if native.kind == WidgetKind::Tabs {
+                    let index = unsafe {
+                        SendMessageW(tab_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0
+                    };
+                    if index >= 0 {
+                        let index = index as usize;
+                        self.widget_selected_indices.insert(widget_id, index);
+                        self.apply_tab_selection(widget_id, index);
+                        return Some(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected: Some(index.to_string()),
+                            index: Some(index),
+                        });
+                    }
+                }
+            }
+            return None;
+        }
+
+        if msg.message == WM_BRIDGED_HSCROLL {
+            // Trackbar scrolls are bridged from `window_proc`; lParam keeps
+            // the trackbar handle so the slider widget can be resolved.
+            const TBM_GETPOS: u32 = 0x0400;
+            let source_hwnd = HWND(msg.lParam.0 as *mut _);
+            if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
+                if native.kind == WidgetKind::Slider {
+                    let value = unsafe {
+                        SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0))).0
+                    } as i32;
+                    self.widget_values.insert(widget_id, value);
+                    return Some(UiEvent::ValueChanged { widget_id, value });
+                }
+            }
+            return None;
         }
 
         if msg.message == WM_BRIDGED_GRID_SELECT
@@ -3225,6 +3834,11 @@ impl Win32Backend {
                 // Automatic layout follows native resizes so auto-stacked
                 // children and content-sized containers stay correct.
                 let _ = self.reflow_from(widget_id);
+                // Resizing moved any tab controls; realign their pages.
+                let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+                for tabs_id in tab_ids {
+                    let _ = self.layout_tab_pages(tabs_id);
+                }
                 return Some(UiEvent::WindowResized {
                     widget_id,
                     width,
@@ -3313,20 +3927,10 @@ impl Win32Backend {
                 widget_id,
                 text: window_text(source_hwnd),
             }),
-            WidgetKind::DatePicker if notification_code == EN_CHANGE => {
-                Some(UiEvent::DateChanged {
-                    widget_id,
-                    iso_date: window_text(source_hwnd),
-                })
-            }
             WidgetKind::TextArea if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
                 widget_id,
                 text: window_text(source_hwnd),
             }),
-            WidgetKind::Slider if notification_code == EN_CHANGE => {
-                let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
-                Some(UiEvent::ValueChanged { widget_id, value })
-            }
             WidgetKind::SpinBox if notification_code == EN_CHANGE => {
                 let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
                 Some(UiEvent::ValueChanged { widget_id, value })
@@ -4361,5 +4965,204 @@ mod tests {
         if initialized {
             unsafe { CoUninitialize() };
         }
+    }
+
+    /// Runtime evidence for B-213: every attached page owns a tab-strip item,
+    /// inactive pages stay hidden, `set_selected_index` drives `TCM_SETCURSEL`,
+    /// and a `TCN_SELCHANGE` notification reaches the pump as
+    /// `UiEvent::SelectionChanged` while flipping page visibility.
+    #[test]
+    fn tab_strip_tracks_pages_and_selection() {
+        use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+
+        const WM_NOTIFY: u32 = 0x004E;
+
+        let backend = Win32Backend::new("NgrsTabStripSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Tabs smoke"))
+            .expect("window should be created");
+        let tabs = ui
+            .create(WidgetKind::Tabs, None)
+            .expect("tabs should be created");
+        let first = ui
+            .create(WidgetKind::Label, Some("First page"))
+            .expect("first page should be created");
+        let second = ui
+            .create(WidgetKind::Label, Some("Second page"))
+            .expect("second page should be created");
+
+        ui.attach(window, tabs).expect("attach tabs");
+        ui.attach(tabs, first).expect("attach first page");
+        ui.attach(tabs, second).expect("attach second page");
+        ui.set_selected_index(tabs, 0).expect("select first page");
+        ui.show(window).expect("show should succeed");
+
+        let tabs_hwnd = ui.backend().widgets.get(&tabs).expect("tabs").hwnd;
+        let first_hwnd = ui.backend().widgets.get(&first).expect("first").hwnd;
+        let second_hwnd = ui.backend().widgets.get(&second).expect("second").hwnd;
+
+        unsafe {
+            let count =
+                SendMessageW(tabs_hwnd, TCM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(count, 2, "each attached page owns a tab-strip item");
+        }
+        unsafe {
+            assert!(
+                IsWindowVisible(first_hwnd).as_bool(),
+                "the selected page is visible"
+            );
+            assert!(
+                !IsWindowVisible(second_hwnd).as_bool(),
+                "inactive pages stay hidden"
+            );
+        }
+
+        // Page content is placed below the strip instead of over the headers.
+        let mut tab_rect = RECT::default();
+        let mut page_rect = RECT::default();
+        unsafe {
+            GetWindowRect(tabs_hwnd, &mut tab_rect).expect("tabs rect");
+            GetWindowRect(first_hwnd, &mut page_rect).expect("page rect");
+        }
+        assert!(
+            page_rect.top > tab_rect.top,
+            "page content clears the tab strip"
+        );
+
+        // `set_selected_index` moves the visible selection.
+        ui.set_selected_index(tabs, 1).expect("select second page");
+        unsafe {
+            let selected =
+                SendMessageW(tabs_hwnd, TCM_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(selected, 1, "TCM_SETCURSEL follows set_selected_index");
+            assert!(
+                !IsWindowVisible(first_hwnd).as_bool(),
+                "the previous page hides"
+            );
+            assert!(
+                IsWindowVisible(second_hwnd).as_bool(),
+                "the new page shows"
+            );
+        }
+
+        // A user selection arrives at the parent as `WM_NOTIFY`; the backend
+        // bridges it through the message pump as `SelectionChanged`.
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let header = NMHDR {
+            hwndFrom: tabs_hwnd,
+            idFrom: 0,
+            code: TCN_SELCHANGE,
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_NOTIFY,
+                Some(WPARAM(0)),
+                Some(LPARAM(&header as *const NMHDR as isize)),
+            );
+        }
+
+        let mut selection = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::SelectionChanged { widget_id, index, .. }) =
+                ui.poll_event().expect("poll")
+            {
+                if widget_id == tabs {
+                    selection = index;
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            selection,
+            Some(1),
+            "TCN_SELCHANGE surfaces SelectionChanged"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-214: the picker stores an ISO date through
+    /// `DTM_SETSYSTEMTIME`, rejects malformed input with a typed error, and a
+    /// `DTN_DATETIMECHANGE` notification reaches the pump as `DateChanged`.
+    #[test]
+    fn date_picker_round_trips_iso_dates() {
+        const WM_NOTIFY: u32 = 0x004E;
+
+        let backend = Win32Backend::new("NgrsDatePickerSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Date smoke"))
+            .expect("window should be created");
+        let picker = ui
+            .create(WidgetKind::DatePicker, None)
+            .expect("date picker should be created");
+        ui.attach(window, picker).expect("attach picker");
+        ui.set_date_value(picker, "2026-03-06")
+            .expect("valid ISO dates apply");
+        ui.show(window).expect("show should succeed");
+
+        let picker_hwnd = ui.backend().widgets.get(&picker).expect("picker").hwnd;
+        assert_eq!(
+            unsafe { read_iso_date(picker_hwnd) },
+            Some("2026-03-06".to_owned()),
+            "DTM_GETSYSTEMTIME reflects the applied date"
+        );
+
+        let err = ui
+            .set_date_value(picker, "not a date")
+            .expect_err("malformed dates are rejected");
+        assert!(matches!(err, GuiError::Backend(_)));
+        assert_eq!(
+            unsafe { read_iso_date(picker_hwnd) },
+            Some("2026-03-06".to_owned()),
+            "a rejected value leaves the control untouched"
+        );
+
+        // Simulate a user selection: move the control, then deliver the
+        // notification the way the system does (WM_NOTIFY to the parent).
+        let chosen = parse_iso_date("2024-02-29").expect("valid date");
+        unsafe {
+            SendMessageW(
+                picker_hwnd,
+                DTM_SETSYSTEMTIME,
+                Some(WPARAM(GDT_VALID.0 as usize)),
+                Some(LPARAM(&chosen as *const SYSTEMTIME as isize)),
+            );
+        }
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let header = NMHDR {
+            hwndFrom: picker_hwnd,
+            idFrom: 0,
+            code: DTN_DATETIMECHANGE,
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_NOTIFY,
+                Some(WPARAM(0)),
+                Some(LPARAM(&header as *const NMHDR as isize)),
+            );
+        }
+
+        // Earlier programmatic sets may also have queued events; keep
+        // draining until the notified date surfaces.
+        let mut notified = false;
+        for _ in 0..128 {
+            if let Some(UiEvent::DateChanged { widget_id, iso_date }) =
+                ui.poll_event().expect("poll")
+            {
+                if widget_id == picker && iso_date == "2024-02-29" {
+                    notified = true;
+                    break;
+                }
+            }
+        }
+        assert!(notified, "DTN_DATETIMECHANGE surfaces DateChanged");
+
+        ui.remove(window).ok();
     }
 }

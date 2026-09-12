@@ -4,6 +4,9 @@
 # Captures are always cropped to the example's own top-level window:
 #   1. the window of the launched process is located by enumeration (never the
 #      foreground window, which may belong to the editor or another app),
+#      console host windows are never selected (a console-subsystem example
+#      also owns one, and it is often larger than the real GUI window), and a
+#      window whose class starts with "NativeGuiRs" is preferred,
 #   2. window rectangles are read as physical pixels (thread DPI awareness),
 #      so the crop matches the on-screen window exactly,
 #   3. the window is raised above overlapping windows before the region is
@@ -77,6 +80,9 @@ public class Win32Capture {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowTextLength(IntPtr hWnd);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
@@ -106,10 +112,18 @@ public class Win32Capture {
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
 
-    /// <summary>Largest visible, titled, non-tool top-level window of the process.</summary>
+    /// <summary>
+    /// Largest visible, titled, non-tool top-level window of the process.
+    /// Console host windows are never candidates: a console-subsystem example
+    /// also owns one, and it is often larger than the real GUI window. A
+    /// window whose class starts with "NativeGuiRs" is preferred over the
+    /// plain largest-window pick so the example frame always wins.
+    /// </summary>
     public static IntPtr FindWindowForProcess(uint processId) {
         IntPtr best = IntPtr.Zero;
         long bestArea = 0;
+        IntPtr bestNative = IntPtr.Zero;
+        long bestNativeArea = 0;
         EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
             uint windowProcessId;
             GetWindowThreadProcessId(hWnd, out windowProcessId);
@@ -117,6 +131,8 @@ public class Win32Capture {
             if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) { return true; }
             if ((GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) { return true; }
             if (GetWindowTextLength(hWnd) == 0) { return true; }
+            string className = GetWindowClassName(hWnd);
+            if (IsConsoleWindowClass(className)) { return true; }
             RECT rect;
             if (!GetWindowRect(hWnd, out rect)) { return true; }
             long width = rect.Right - rect.Left;
@@ -124,9 +140,31 @@ public class Win32Capture {
             if (width < 80 || height < 80) { return true; }
             long area = width * height;
             if (area > bestArea) { bestArea = area; best = hWnd; }
+            if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase) && area > bestNativeArea) {
+                bestNativeArea = area;
+                bestNative = hWnd;
+            }
             return true;
         }, IntPtr.Zero);
-        return best;
+        return bestNative != IntPtr.Zero ? bestNative : best;
+    }
+
+    /// <summary>Window class of a top-level window, or an empty string when unavailable.</summary>
+    public static string GetWindowClassName(IntPtr hWnd) {
+        System.Text.StringBuilder buffer = new System.Text.StringBuilder(256);
+        int length = GetClassNameW(hWnd, buffer, buffer.Capacity);
+        return length > 0 ? buffer.ToString(0, length) : string.Empty;
+    }
+
+    /// <summary>
+    /// True for console host windows (classic conhost, ConPTY conhost, and
+    /// Windows Terminal), which must never be captured as the example window.
+    /// </summary>
+    public static bool IsConsoleWindowClass(string className) {
+        if (String.IsNullOrEmpty(className)) { return false; }
+        return className.Equals("ConsoleWindowClass", StringComparison.OrdinalIgnoreCase)
+            || className.Equals("PseudoConsoleWindow", StringComparison.OrdinalIgnoreCase)
+            || className.Equals("CASCADIA_HOSTING_WINDOW_CLASS", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Visible window frame without the invisible resize border of GetWindowRect.</summary>
@@ -285,6 +323,14 @@ function Test-UniformBitmap {
     return $true
 }
 
+function New-NeutralNameLaunchCopy {
+    param([string]$SourcePath)
+    $examplesDir = Resolve-Path (Split-Path $SourcePath -Parent)
+    $copyPath = Join-Path $examplesDir ("ngrs_capture_" + ([guid]::NewGuid().ToString('N').Substring(0, 8)) + ".exe")
+    Copy-Item -Path $SourcePath -Destination $copyPath -Force
+    return $copyPath
+}
+
 $SuccessCount = 0
 $FailCount = 0
 
@@ -315,11 +361,46 @@ foreach ($ex in $TargetExamples) {
     }
 
     Write-Host "  Launching $ex..."
+    # Windows UAC installer detection refuses to start an executable whose file
+    # name contains installer keywords ("patch" matches "gui_event_dispatch")
+    # when it has no embedded execution-level manifest; ShellExecute then shows
+    # an elevation prompt instead of opening the window, which no capture lane
+    # can answer. A byte-identical copy under a neutral name runs normally, so
+    # such examples are launched via a copy from the start. Nothing is ever
+    # elevated and no security setting is changed. Remove this once the
+    # examples embed an asInvoker manifest (see B-220).
+    $launchCopyPath = $null
+    $launchExePath = $exePath
+    if ($ex -match '(install|setup|update|patch)') {
+        $launchCopyPath = New-NeutralNameLaunchCopy -SourcePath $exePath
+        $launchExePath = $launchCopyPath
+        Write-Host "  [INFO] File name matches UAC installer-detection keywords; launching a neutral-name copy" -ForegroundColor DarkYellow
+    }
+
+    $proc = $null
+    $launchError = $null
     try {
-        $proc = Start-Process -FilePath $exePath -PassThru
+        $proc = Start-Process -FilePath $launchExePath -PassThru
     }
     catch {
-        Write-Host "  [FAIL] Could not launch $ex : $($_.Exception.Message)" -ForegroundColor Red
+        $launchError = $_.Exception.Message
+    }
+
+    if ($null -eq $proc -and $null -eq $launchCopyPath) {
+        # Safety net for any other launch refusal: retry once through a copy.
+        Write-Host "  [INFO] Direct launch failed ($launchError); retrying via a neutral-name copy" -ForegroundColor DarkYellow
+        try {
+            $launchCopyPath = New-NeutralNameLaunchCopy -SourcePath $exePath
+            $proc = Start-Process -FilePath $launchCopyPath -PassThru
+        }
+        catch {
+            $launchError = $_.Exception.Message
+        }
+    }
+
+    if ($null -eq $proc) {
+        Write-Host "  [FAIL] Could not launch $ex : $launchError" -ForegroundColor Red
+        if ($launchCopyPath -and (Test-Path $launchCopyPath)) { Remove-Item $launchCopyPath -Force -ErrorAction SilentlyContinue }
         $FailCount++
         continue
     }
@@ -457,6 +538,9 @@ foreach ($ex in $TargetExamples) {
     finally {
         if ($proc -and -not $proc.HasExited) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        }
+        if ($launchCopyPath -and (Test-Path $launchCopyPath)) {
+            Remove-Item $launchCopyPath -Force -ErrorAction SilentlyContinue
         }
     }
 }
