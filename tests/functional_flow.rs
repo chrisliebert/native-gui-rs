@@ -71,6 +71,44 @@ fn functional_accessible_metadata_round_trips_on_mock() {
 }
 
 #[test]
+fn functional_focus_traversal_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Form")).unwrap();
+    let input = ui.create(WidgetKind::TextInput, None).unwrap();
+    let check = ui.create(WidgetKind::Checkbox, Some("Agree")).unwrap();
+    let submit = ui.create(WidgetKind::Button, Some("Submit")).unwrap();
+    ui.attach(window, input).unwrap();
+    ui.attach(window, check).unwrap();
+    ui.attach(window, submit).unwrap();
+
+    assert_eq!(ui.focus_next().unwrap(), Some(input));
+    assert_eq!(ui.focus_next().unwrap(), Some(check));
+    assert_eq!(ui.focus_next().unwrap(), Some(submit));
+    assert_eq!(ui.focus_next().unwrap(), Some(input), "tab order wraps");
+
+    // Disabling the checkbox removes it from the traversal.
+    ui.set_enabled(check, false).unwrap();
+    ui.focus(input).unwrap();
+    assert_eq!(ui.focus_next().unwrap(), Some(submit));
+
+    // Focus changes surface as events and keep the Ui record in sync.
+    let mut focused = Vec::new();
+    ui.dispatch_events(|event| {
+        if let UiEvent::FocusChanged { widget_id, focused: f } = event {
+            focused.push((widget_id, f));
+        }
+    })
+    .unwrap();
+    assert!(
+        focused.iter().any(|(id, f)| *id == submit && *f),
+        "submit gained focus: {focused:?}"
+    );
+    assert_eq!(ui.focused(), Some(submit));
+}
+
+#[test]
 fn functional_all_tier_widgets_create_and_update() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);

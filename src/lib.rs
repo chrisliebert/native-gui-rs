@@ -8,6 +8,7 @@
 //! - container orientation control (`ContainerDirection`)
 //! - data list/grid and clipboard operations (`set_data_list_items`, `set_data_grid_rows`, `copy_to_clipboard`, `paste_from_clipboard`)
 //! - portable accessibility metadata (`AccessibilitySpec`, `AccessibleRole`, `AccessibilityState`) — shared model only; native bridges land per backend (CAP-001)
+//! - focus and tab-order model (`Ui::focus`, `Ui::focus_next`, `Ui::set_focusable`; CAP-002 — native mapping lands in B-224)
 //!
 //! # Quick start (mock backend)
 //!
@@ -39,6 +40,7 @@ pub mod backend;
 pub mod declarative;
 pub mod error;
 pub mod events;
+pub mod focus;
 pub mod i18n;
 pub mod menus;
 pub mod state;
@@ -52,6 +54,7 @@ pub use async_ui::{
 };
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
+pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
 pub use taffy;
 pub use ui::{Backend, Ui, VulkanCanvasHandle};

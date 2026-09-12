@@ -13,6 +13,8 @@ use crate::{
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
     pub shown: Vec<WidgetId>,
+    /// Widget that currently holds keyboard focus (CAP-002).
+    pub focused: Option<WidgetId>,
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
@@ -550,6 +552,34 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.accessibility.description = Some(description.to_owned());
+        Ok(())
+    }
+
+    fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let previous = self.focused.replace(widget_id);
+        if let Some(previous) = previous {
+            if previous != widget_id {
+                self.push_event(UiEvent::FocusChanged {
+                    widget_id: previous,
+                    focused: false,
+                });
+            }
+        }
+        self.push_event(UiEvent::FocusChanged {
+            widget_id,
+            focused: true,
+        });
+        Ok(())
+    }
+
+    fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.focusable = Some(focusable);
         Ok(())
     }
 

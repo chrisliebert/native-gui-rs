@@ -12,12 +12,17 @@ use windows::Win32::Foundation::{
     HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetDC,
-    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle,
-    ReleaseDC, ScreenToClient, SelectObject, SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE,
-    CLEARTYPE_QUALITY,
-    CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, FW_NORMAL, HBRUSH, HDC, HGDIOBJ,
-    NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT, WHITE_BRUSH,
+    BeginPaint, CreateCompatibleDC, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush,
+    DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetObjectW, GetStockObject,
+    GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
+    ScreenToClient, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW,
+    BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
+    DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBRUSH, HBITMAP, HDC, HGDIOBJ, LOGFONTW, NULL_BRUSH,
+    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+};
+use windows::Win32::Graphics::GdiPlus::{
+    GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
+    GdipGetImageWidth, GdiplusStartup, GdiplusStartupInput, GpBitmap, GpImage,
 };
 use windows::Win32::System::Com::{
     IDispatch, IDispatch_Impl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO,
@@ -43,13 +48,13 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    DATETIMEPICK_CLASSW, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
-    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBS_HORZ,
-    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
-    TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
-    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
-    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
-    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
+    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE,
+    TBS_HORZ, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT,
+    TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW,
+    TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
+    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32,
+    UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, ReleaseCapture, SetCapture,
@@ -59,16 +64,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetMessageW, GetParent, GetPropW,
     GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW,
-    RegisterClassW, RemovePropW, SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
+    RegisterClassW, RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW,
+    SetWindowLongPtrW,
     SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
     BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK,
     CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
-    GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION,
+    GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDC_HAND, IDYES, LBS_NOTIFY, MB_ICONERROR,
+    MB_ICONINFORMATION,
     MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE,
     PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
     SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
-    WS_POPUP, WS_TABSTOP, WS_CLIPSIBLINGS, WS_VISIBLE, WS_VSCROLL,
+    WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_CLIPSIBLINGS, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
@@ -151,6 +158,93 @@ fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Multiline `EDIT` controls model and display line breaks as CRLF: a bare
+/// `\n` written through `SetWindowTextW`/`CreateWindowExW` is not treated as
+/// a line break, so the whole text collapses onto one line. Normalize
+/// app-facing text on the way in; CRLF and lone CR are unified first so a
+/// mixed input can never grow `\r\r\n`.
+fn to_multiline_text(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\n', "\r\n")
+}
+
+/// Converts CRLF back to `\n` for text returned to the app layer.
+fn from_multiline_text(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// Gives a `LinkLabel` static the GTK link affordance: an underlined variant
+/// of the stock GUI font plus the marker property the `WM_CTLCOLORSTATIC`
+/// answer uses to paint the label in link blue, and a subclass that shows the
+/// hand cursor on hover.
+unsafe fn apply_link_style(hwnd: HWND) {
+    const WM_SETFONT: u32 = 0x0030;
+
+    let mut logfont = LOGFONTW::default();
+    let stock = GetStockObject(DEFAULT_GUI_FONT);
+    let copied = GetObjectW(
+        HGDIOBJ(stock.0),
+        size_of::<LOGFONTW>() as i32,
+        Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+    );
+    if copied > 0 {
+        logfont.lfUnderline = 1;
+        let font = CreateFontIndirectW(&logfont);
+        if !font.0.is_null() {
+            SendMessageW(
+                hwnd,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(1)),
+            );
+            let _ = SetPropW(hwnd, w!("NGRS_LINK_FONT"), Some(HANDLE(font.0)));
+        }
+    }
+
+    // The marker carries the window handle itself: `GetPropW` only needs a
+    // non-null value to tell link statics apart in `WM_CTLCOLORSTATIC`.
+    let _ = SetPropW(hwnd, w!("NGRS_LINK"), Some(HANDLE(hwnd.0)));
+    let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+    let _ = SetPropW(
+        hwnd,
+        w!("NGRS_LINK_PROC"),
+        Some(HANDLE(original as usize as *mut core::ffi::c_void)),
+    );
+    SetWindowLongPtrW(
+        hwnd,
+        GWLP_WNDPROC,
+        link_static_proc as *const () as usize as isize,
+    );
+}
+
+/// Cursor behavior for a `LinkLabel` static: show the hand cursor on hover;
+/// every other message passes through to the control's original procedure.
+unsafe extern "system" fn link_static_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_SETCURSOR: u32 = 0x0020;
+    if msg == WM_SETCURSOR {
+        if let Ok(cursor) = LoadCursorW(None, IDC_HAND) {
+            let _ = SetCursor(Some(cursor));
+        }
+        return LRESULT(1);
+    }
+
+    let original = GetPropW(hwnd, w!("NGRS_LINK_PROC"));
+    if original.0.is_null() {
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+    let original_fn: WNDPROC = Some(std::mem::transmute::<
+        usize,
+        unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    >(original.0 as usize));
+    CallWindowProcW(original_fn, hwnd, msg, wparam, lparam)
+}
+
 /// Measures `text` with the control's current font, for automatic sizing.
 unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
     const WM_GETFONT: u32 = 0x0031;
@@ -190,6 +284,12 @@ const BST_UNCHECKED: usize = 0;
 const BST_CHECKED: usize = 1;
 /// `SS_ETCHEDHORZ`: horizontal etched rule used for separators.
 const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
+/// `SS_OWNERDRAW`: image statics paint through the parent's `WM_DRAWITEM`
+/// so the bitmap can be scaled to fit instead of being clipped at 1:1.
+const SS_OWNERDRAW: WINDOW_STYLE = WINDOW_STYLE(0x0000_000D);
+/// `SS_NOTIFY`: static labels with this style send `STN_CLICKED` to their
+/// parent, which is how a `LinkLabel` reports activation on Win32.
+const SS_NOTIFY: u32 = 0x0100;
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
 const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
 const WM_BRIDGED_DROP: u32 = 0x8003;
@@ -253,11 +353,15 @@ pub struct Win32Backend {
     image_sources: HashMap<WidgetId, String>,
     date_values: HashMap<WidgetId, String>,
     link_urls: HashMap<WidgetId, String>,
+    link_texts: HashMap<WidgetId, String>,
     tooltips: HashMap<WidgetId, String>,
     tooltip_controls: HashMap<WidgetId, HWND>,
     spin_buddies: HashMap<WidgetId, HWND>,
     tab_pages: HashMap<WidgetId, Vec<WidgetId>>,
     menus: HashMap<MenuId, HMENU>,
+    /// Submenus are rendered inside drop-downs, where Windows right-aligns
+    /// text after a tab; menu-bar menus must not carry shortcut text.
+    popup_menus: HashSet<MenuId>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
     context_menus: HashMap<WidgetId, MenuId>,
@@ -339,11 +443,13 @@ impl Win32Backend {
                 image_sources: HashMap::new(),
                 date_values: HashMap::new(),
                 link_urls: HashMap::new(),
+                link_texts: HashMap::new(),
                 tooltips: HashMap::new(),
                 tooltip_controls: HashMap::new(),
                 spin_buddies: HashMap::new(),
                 tab_pages: HashMap::new(),
                 menus: HashMap::new(),
+                popup_menus: HashSet::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
                 context_menus: HashMap::new(),
@@ -795,6 +901,15 @@ unsafe extern "system" fn window_proc(
         // label background. With no explicit color attached, keep it
         // transparent so text, indicators, and frames blend with whatever
         // surface the application painted behind them (theme-aware).
+        if msg == WM_CTLCOLORSTATIC {
+            // `LinkLabel` statics mark themselves so their text paints in
+            // the standard link blue instead of the system text color.
+            let link = GetPropW(child, w!("NGRS_LINK"));
+            if !link.0.is_null() {
+                let hdc = HDC(wparam.0 as *mut _);
+                let _ = SetTextColor(hdc, COLORREF(0x00CC6600));
+            }
+        }
         if msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC {
             let mut class_name = [0u16; 16];
             let class_len = GetClassNameW(child, &mut class_name).max(0);
@@ -831,6 +946,16 @@ unsafe extern "system" fn window_proc(
             LPARAM(hwnd.0 as isize),
         );
         return LRESULT(0);
+    }
+
+    if msg == WM_DRAWITEM {
+        // Owner-drawn image statics paint here so the decoded bitmap fits
+        // the control instead of being clipped at its natural size.
+        let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
+        if item.CtlType == ODT_STATIC {
+            paint_image_asset(item.hDC, item.hwndItem, &item.rcItem);
+            return LRESULT(1);
+        }
     }
 
     if msg == WM_PAINT {
@@ -1285,7 +1410,12 @@ impl IDispatch_Impl for NgrsAccessible_Impl {
 
 impl Backend for Win32Backend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
-        let text_owned = spec.text.clone().unwrap_or_default();
+        let display_text = spec.text.clone().unwrap_or_default();
+        let text_owned = if spec.kind == WidgetKind::TextArea {
+            to_multiline_text(&display_text)
+        } else {
+            display_text
+        };
         let text_w = to_wide(&text_owned);
 
         unsafe {
@@ -1409,7 +1539,7 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Image => (
                     w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER,
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | SS_OWNERDRAW,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1426,8 +1556,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::LinkLabel => (
-                    w!("BUTTON"),
-                    WS_CHILD | WS_VISIBLE,
+                    w!("STATIC"),
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(SS_NOTIFY),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -1603,6 +1733,9 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::Window {
                 self.last_window_hwnd = Some(hwnd);
             }
+            if spec.kind == WidgetKind::LinkLabel {
+                apply_link_style(hwnd);
+            }
 
             self.widgets.insert(
                 spec.id,
@@ -1647,6 +1780,15 @@ impl Backend for Win32Backend {
                 // whatever it is given).
                 if let Some(value) = &spec.date_value {
                     let _ = apply_iso_date(hwnd, value);
+                }
+            }
+
+            if spec.kind == WidgetKind::Image {
+                // Decode eagerly so the first paint has the raster. Like GTK,
+                // a broken declarative path does not fail widget creation;
+                // `set_image_source` reports it with a typed error.
+                if let Some(source) = &spec.image_source {
+                    let _ = apply_image_source(hwnd, source);
                 }
             }
 
@@ -1737,6 +1879,10 @@ impl Backend for Win32Backend {
             if let Some(link_url) = &spec.link_url {
                 self.link_urls.insert(spec.id, link_url.clone());
             }
+            if spec.kind == WidgetKind::LinkLabel {
+                self.link_texts
+                    .insert(spec.id, spec.text.clone().unwrap_or_default());
+            }
         }
 
         Ok(())
@@ -1775,6 +1921,9 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
 
             self.menus.insert(submenu_id, submenu_handle);
+            // Submenu items are rendered inside a drop-down, where Windows
+            // right-aligns text after a tab character.
+            self.popup_menus.insert(submenu_id);
         }
         Ok(())
     }
@@ -1792,10 +1941,13 @@ impl Backend for Win32Backend {
         let command_id = self.next_menu_command;
         self.next_menu_command = self.next_menu_command.saturating_add(1);
 
-        let display_text = if let Some(value) = shortcut {
-            format!("{text}\t{value}")
-        } else {
-            text.to_owned()
+        // Windows right-aligns the text after a tab inside drop-down menus
+        // but concatenates it in menu-bar captions, where shortcuts are not
+        // conventionally shown (GTK registers them as app accelerators and
+        // never renders them). Only popup items carry the tab separator.
+        let display_text = match shortcut {
+            Some(value) if self.popup_menus.contains(&menu_id) => format!("{text}\t{value}"),
+            _ => text.to_owned(),
         };
         let text_w = to_wide(&display_text);
         unsafe {
@@ -1877,7 +2029,17 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let text_w = to_wide(text);
+        let text = match widget.kind {
+            WidgetKind::TextArea => to_multiline_text(text),
+            WidgetKind::LinkLabel => {
+                // Keep the plain label so an unconfigured link still reports
+                // something when activated.
+                self.link_texts.insert(widget_id, text.to_owned());
+                text.to_owned()
+            }
+            _ => text.to_owned(),
+        };
+        let text_w = to_wide(&text);
         unsafe {
             SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -2441,12 +2603,12 @@ impl Backend for Win32Backend {
             return Err(GuiError::UnsupportedWidget("set_image_source"));
         }
 
-        self.image_sources.insert(widget_id, source.to_owned());
-        let text_w = to_wide(source);
+        let hwnd = widget.hwnd;
+        // Decode first: a failed decode must leave the previous asset intact.
         unsafe {
-            SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
-                .map_err(|e| GuiError::Backend(e.to_string()))?;
+            apply_image_source(hwnd, source)?;
         }
+        self.image_sources.insert(widget_id, source.to_owned());
         Ok(())
     }
 
@@ -2748,6 +2910,18 @@ impl Backend for Win32Backend {
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
             }
+            // Link statics own an underlined font created by
+            // `apply_link_style`.
+            let link_font = GetPropW(hwnd, w!("NGRS_LINK_FONT"));
+            if !link_font.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(link_font.0));
+            }
+            // Image statics own a decoded bitmap parked in a window prop.
+            let asset_prop = GetPropW(hwnd, w!("NGRS_IMAGE_ASSET"));
+            if !asset_prop.0.is_null() {
+                let asset = Box::from_raw(asset_prop.0 as *mut ImageAsset);
+                let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
+            }
             let _ = DestroyWindow(hwnd);
         }
 
@@ -2805,6 +2979,8 @@ impl Backend for Win32Backend {
         self.canvas_scenes.remove(&widget_id);
         self.tooltips.remove(&widget_id);
         self.tooltip_controls.remove(&widget_id);
+        self.link_urls.remove(&widget_id);
+        self.link_texts.remove(&widget_id);
         if let Some(buddy) = self.spin_buddies.remove(&widget_id) {
             unsafe {
                 let _ = DestroyWindow(buddy);
@@ -2833,6 +3009,21 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        if widget.kind == WidgetKind::LinkLabel {
+            // Statics have no `BM_CLICK`; queue the same event a real
+            // activation produces.
+            let url = self
+                .link_urls
+                .get(&widget_id)
+                .cloned()
+                .filter(|value| !value.is_empty())
+                .or_else(|| self.link_texts.get(&widget_id).cloned())
+                .unwrap_or_default();
+            self.pending_events
+                .push_back(UiEvent::LinkActivated { widget_id, url });
+            return Ok(());
+        }
 
         unsafe {
             let _ = SendMessageW(widget.hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -3166,6 +3357,141 @@ unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
         "{:04}-{:02}-{:02}",
         date.wYear, date.wMonth, date.wDay
     ))
+}
+
+/// Decoded raster owned by an image widget: the GDI bitmap plus the source
+/// pixel dimensions, parked in an `NGRS_IMAGE_ASSET` window property so
+/// `window_proc` can paint it without backend state.
+struct ImageAsset {
+    bitmap: HBITMAP,
+    width: i32,
+    height: i32,
+}
+
+/// Starts GDI+ once per process. The token is intentionally kept for the
+/// process lifetime: shutting GDI+ down would invalidate live bitmaps.
+fn ensure_gdiplus() -> GuiResult<()> {
+    use std::sync::OnceLock;
+    static STARTUP: OnceLock<Result<(), String>> = OnceLock::new();
+
+    STARTUP
+        .get_or_init(|| {
+            let input = GdiplusStartupInput {
+                GdiplusVersion: 1,
+                ..Default::default()
+            };
+            let mut token = 0usize;
+            let status = unsafe { GdiplusStartup(&mut token, &input, std::ptr::null_mut()) };
+            if status.0 != 0 {
+                return Err(format!("GdiplusStartup failed with status {}", status.0));
+            }
+            Ok(())
+        })
+        .clone()
+        .map_err(GuiError::Backend)
+}
+
+/// Decodes a PNG/JPEG/GIF/BMP file into a GDI bitmap; missing or undecodable
+/// files produce a typed error instead of a silent placeholder.
+fn decode_image(path: &str) -> GuiResult<ImageAsset> {
+    ensure_gdiplus()?;
+
+    let path_w = to_wide(path);
+    let mut bitmap: *mut GpBitmap = std::ptr::null_mut();
+    let status = unsafe { GdipCreateBitmapFromFile(PCWSTR(path_w.as_ptr()), &mut bitmap) };
+    if status.0 != 0 || bitmap.is_null() {
+        return Err(GuiError::Backend(format!(
+            "cannot decode image '{path}' (GDI+ status {})",
+            status.0
+        )));
+    }
+
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut hbitmap = HBITMAP(std::ptr::null_mut());
+    let status = unsafe {
+        let _ = GdipGetImageWidth(bitmap as *mut GpImage, &mut width);
+        let _ = GdipGetImageHeight(bitmap as *mut GpImage, &mut height);
+        let created = GdipCreateHBITMAPFromBitmap(bitmap, &mut hbitmap, 0xFFFF_FFFF);
+        let _ = GdipDisposeImage(bitmap as *mut GpImage);
+        created
+    };
+    if status.0 != 0 || hbitmap.0.is_null() {
+        return Err(GuiError::Backend(format!(
+            "cannot convert image '{path}' to a bitmap (GDI+ status {})",
+            status.0
+        )));
+    }
+
+    Ok(ImageAsset {
+        bitmap: hbitmap,
+        width: width as i32,
+        height: height as i32,
+    })
+}
+
+/// Decodes `path` and parks the bitmap on the image control, replacing (and
+/// releasing) any previous asset. The control repaints through `WM_DRAWITEM`.
+unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
+    let asset = decode_image(path)?;
+
+    let old = GetPropW(hwnd, w!("NGRS_IMAGE_ASSET"));
+    if !old.0.is_null() {
+        let previous = Box::from_raw(old.0 as *mut ImageAsset);
+        let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
+    }
+    let boxed = Box::into_raw(Box::new(asset));
+    let _ = SetPropW(hwnd, w!("NGRS_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
+    let _ = InvalidateRect(Some(hwnd), None, true);
+    Ok(())
+}
+
+/// Paints an image static: clears the frame, then scales the decoded bitmap
+/// to fit (preserving the aspect ratio) and centers it.
+unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
+    let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
+
+    let prop = GetPropW(item_hwnd, w!("NGRS_IMAGE_ASSET"));
+    if prop.0.is_null() {
+        return;
+    }
+    let asset = &*(prop.0 as *const ImageAsset);
+    if asset.width <= 0 || asset.height <= 0 {
+        return;
+    }
+
+    let memory = CreateCompatibleDC(Some(hdc));
+    if memory.0.is_null() {
+        return;
+    }
+    let previous = SelectObject(memory, HGDIOBJ(asset.bitmap.0));
+
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    if width > 0 && height > 0 {
+        let scale = (width as f64 / asset.width as f64).min(height as f64 / asset.height as f64);
+        let target_width = ((asset.width as f64 * scale).round() as i32).max(1);
+        let target_height = ((asset.height as f64 * scale).round() as i32).max(1);
+        let x = rect.left + (width - target_width) / 2;
+        let y = rect.top + (height - target_height) / 2;
+        let _ = SetStretchBltMode(hdc, HALFTONE);
+        let _ = StretchBlt(
+            hdc,
+            x,
+            y,
+            target_width,
+            target_height,
+            Some(memory),
+            0,
+            0,
+            asset.width,
+            asset.height,
+            SRCCOPY,
+        );
+    }
+
+    let _ = SelectObject(memory, previous);
+    let _ = DeleteDC(memory);
 }
 
 /// Bottom edge of a tab control's tab strip in client coordinates, used to
@@ -3929,7 +4255,7 @@ impl Win32Backend {
             }),
             WidgetKind::TextArea if notification_code == EN_CHANGE => Some(UiEvent::TextChanged {
                 widget_id,
-                text: window_text(source_hwnd),
+                text: from_multiline_text(&window_text(source_hwnd)),
             }),
             WidgetKind::SpinBox if notification_code == EN_CHANGE => {
                 let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
@@ -3952,6 +4278,8 @@ impl Win32Backend {
                     .link_urls
                     .get(&widget_id)
                     .cloned()
+                    .filter(|value| !value.is_empty())
+                    .or_else(|| self.link_texts.get(&widget_id).cloned())
                     .unwrap_or_else(|| window_text(source_hwnd));
                 Some(UiEvent::LinkActivated { widget_id, url })
             }
@@ -5162,6 +5490,295 @@ mod tests {
             }
         }
         assert!(notified, "DTN_DATETIMECHANGE surfaces DateChanged");
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-216: the multiline `TextArea` edit stores line
+    /// breaks as CRLF (so the control renders real lines), `set_text`
+    /// normalizes LF too, and `EN_CHANGE` reports text back with `\n`.
+    #[test]
+    fn text_area_preserves_line_breaks() {
+        const WM_COMMAND: u32 = 0x0111;
+        const EN_CHANGE: u16 = 0x0300;
+
+        let backend = Win32Backend::new("NgrsTextAreaSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("TextArea smoke"))
+            .expect("window should be created");
+        let area = ui
+            .create(WidgetKind::TextArea, Some("Line 1\nLine 2\nLine 3"))
+            .expect("text area should be created");
+        ui.attach(window, area).expect("attach text area");
+        ui.show(window).expect("show should succeed");
+
+        let area_hwnd = ui.backend().widgets.get(&area).expect("text area").hwnd;
+        assert_eq!(
+            unsafe { window_text(area_hwnd) },
+            "Line 1\r\nLine 2\r\nLine 3",
+            "declarative text is stored with CRLF line breaks"
+        );
+
+        ui.set_text(area, "alpha\nbeta")
+            .expect("set text should apply");
+        assert_eq!(
+            unsafe { window_text(area_hwnd) },
+            "alpha\r\nbeta",
+            "set_text normalizes LF to CRLF"
+        );
+
+        // Simulate a user edit: replace the control text the way the system
+        // does, then deliver `EN_CHANGE` to the parent.
+        let edited_w = to_wide("one\r\ntwo");
+        unsafe {
+            SetWindowTextW(area_hwnd, PCWSTR(edited_w.as_ptr())).expect("replace text");
+        }
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM((EN_CHANGE as usize) << 16)),
+                Some(LPARAM(area_hwnd.0 as isize)),
+            );
+        }
+
+        let mut text = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::TextChanged {
+                widget_id,
+                text: value,
+            }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == area {
+                    text = Some(value);
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            text.as_deref(),
+            Some("one\ntwo"),
+            "EN_CHANGE surfaces text with LF line breaks"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-217: `LinkLabel` is an `SS_NOTIFY` static
+    /// wearing the GTK link affordance (underlined stock-font variant + the
+    /// blue-text marker the `WM_CTLCOLORSTATIC` answer uses), clicking it
+    /// bridges `LinkActivated` with the configured URL, and `Ui::activate`
+    /// behaves like a real click despite statics ignoring `BM_CLICK`.
+    #[test]
+    fn link_label_activates_with_url() {
+        const WM_COMMAND: u32 = 0x0111;
+        const BN_CLICKED: u16 = 0;
+
+        let backend = Win32Backend::new("NgrsLinkLabelSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Link smoke"))
+            .expect("window should be created");
+        let link = ui
+            .create(WidgetKind::LinkLabel, Some("Open project docs"))
+            .expect("link should be created");
+        ui.attach(window, link).expect("attach link");
+        ui.set_link_url(link, "https://example.com/docs")
+            .expect("set link URL");
+        ui.show(window).expect("show should succeed");
+
+        let link_hwnd = ui.backend().widgets.get(&link).expect("link").hwnd;
+        assert_eq!(
+            unsafe { window_text(link_hwnd) },
+            "Open project docs",
+            "the visible label stays plain text"
+        );
+
+        // The link font is an underlined variant of the stock GUI font.
+        let font_prop = unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_FONT")) };
+        assert!(
+            !font_prop.0.is_null(),
+            "link statics own an underlined font"
+        );
+        let mut logfont = LOGFONTW::default();
+        let copied = unsafe {
+            GetObjectW(
+                HGDIOBJ(font_prop.0),
+                size_of::<LOGFONTW>() as i32,
+                Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+            )
+        };
+        assert!(copied > 0, "the link font is a real LOGFONTW");
+        assert_eq!(logfont.lfUnderline, 1, "the link font is underlined");
+        assert!(
+            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK")) }.0.is_null(),
+            "the blue-text marker is attached"
+        );
+        assert!(
+            !unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_PROC")) }.0.is_null(),
+            "the hand-cursor subclass is installed"
+        );
+
+        // A click arrives at the parent as `WM_COMMAND`/`STN_CLICKED`.
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM(BN_CLICKED as usize)),
+                Some(LPARAM(link_hwnd.0 as isize)),
+            );
+        }
+
+        let mut activated = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::LinkActivated { widget_id, url }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == link {
+                    activated = Some(url);
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            activated.as_deref(),
+            Some("https://example.com/docs"),
+            "STN_CLICKED surfaces LinkActivated with the stored URL"
+        );
+
+        // `Ui::activate` must keep working even though statics ignore
+        // `BM_CLICK`.
+        ui.activate(link).expect("activate should succeed");
+        let mut activated = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::LinkActivated { widget_id, url }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == link {
+                    activated = Some(url);
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            activated.as_deref(),
+            Some("https://example.com/docs"),
+            "Ui::activate emits LinkActivated"
+        );
+
+        // `set_text` updates the visible label.
+        ui.set_text(link, "Docs").expect("set text should apply");
+        assert_eq!(
+            unsafe { window_text(link_hwnd) },
+            "Docs",
+            "set_text updates the visible label"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-218: menu-bar captions carry only their label
+    /// (Windows concatenates tab-separated shortcuts there), drop-down items
+    /// keep the tab separator Windows right-aligns, and the shortcut stays
+    /// registered in both cases.
+    #[test]
+    fn menu_shortcuts_render_by_menu_level() {
+        use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
+
+        let backend = Win32Backend::new("NgrsMenuSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Menu smoke"))
+            .expect("window should be created");
+        let bar = ui.create_menu().expect("menu should be created");
+        let about = ui
+            .add_menu_item_with_shortcut(bar, "About", Some("Ctrl+A"))
+            .expect("bar item should be created");
+        let file = ui
+            .add_submenu(bar, "File")
+            .expect("submenu should be created");
+        let quit = ui
+            .add_menu_item_with_shortcut(file, "Quit", Some("Ctrl+Q"))
+            .expect("popup item should be created");
+        ui.attach_menu_to_window(window, bar)
+            .expect("attach menu");
+        ui.show(window).expect("show should succeed");
+
+        let bar_handle = *ui.backend().menus.get(&bar).expect("bar handle");
+        let mut buffer = [0u16; 64];
+        let len = unsafe { GetMenuStringW(bar_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
+        let caption = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
+        assert_eq!(caption, "About", "menu-bar captions drop the shortcut text");
+
+        let file_handle = unsafe { GetSubMenu(bar_handle, 1) };
+        let len = unsafe { GetMenuStringW(file_handle, 0, Some(&mut buffer), MF_BYPOSITION) };
+        let caption = String::from_utf16_lossy(&buffer[..len.max(0) as usize]);
+        assert_eq!(
+            caption, "Quit\tCtrl+Q",
+            "drop-down items keep the right-aligned accelerator"
+        );
+
+        let registered = |menu: MenuId, item: MenuItemId| {
+            ui.backend()
+                .menu_shortcuts
+                .values()
+                .any(|&(menu_id, item_id)| menu_id == menu && item_id == item)
+        };
+        assert!(registered(bar, about), "bar shortcut stays registered");
+        assert!(registered(file, quit), "popup shortcut stays registered");
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-215: `set_image_source` decodes the packaged
+    /// PNG through GDI+ into an owned bitmap (dimensions preserved), reports
+    /// missing/undecodable files with a typed error, and leaves the previous
+    /// asset in place when a later set fails.
+    #[test]
+    fn image_widget_decodes_raster_asset() {
+        let asset_path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/assets/image.png");
+
+        let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Image smoke"))
+            .expect("window should be created");
+        let image = ui
+            .create(WidgetKind::Image, None)
+            .expect("image should be created");
+        ui.attach(window, image).expect("attach image");
+        ui.set_image_source(image, asset_path)
+            .expect("the packaged asset decodes");
+        ui.show(window).expect("show should succeed");
+
+        let image_hwnd = ui.backend().widgets.get(&image).expect("image").hwnd;
+        unsafe {
+            let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
+            assert!(
+                !prop.0.is_null(),
+                "the decoded bitmap is parked on the control"
+            );
+            let asset = &*(prop.0 as *const ImageAsset);
+            assert_eq!((asset.width, asset.height), (320, 200));
+            assert!(!asset.bitmap.0.is_null());
+        }
+
+        let err = ui
+            .set_image_source(image, "C:\\definitely\\missing\\image.png")
+            .expect_err("missing files are typed errors");
+        assert!(matches!(err, GuiError::Backend(_)));
+        unsafe {
+            let prop = GetPropW(image_hwnd, w!("NGRS_IMAGE_ASSET"));
+            assert!(
+                !prop.0.is_null(),
+                "the previous asset survives a failed set"
+            );
+        }
 
         ui.remove(window).ok();
     }

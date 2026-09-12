@@ -317,6 +317,9 @@ pub struct WidgetSpec {
     pub tooltip: Option<String>,
     /// Portable accessibility metadata (CAP-001): name, description, role.
     pub accessibility: AccessibilitySpec,
+    /// Keyboard focusability override (CAP-002); `None` uses the per-kind
+    /// default from [`crate::focus::default_focusable`].
+    pub focusable: Option<bool>,
     /// Optional split ratio metadata (`0..=100`).
     pub split_ratio: Option<u8>,
     /// Optional scene data for `WidgetKind::Canvas`.
@@ -367,6 +370,7 @@ impl WidgetSpec {
             link_url: None,
             tooltip: None,
             accessibility: AccessibilitySpec::for_kind(kind),
+            focusable: None,
             split_ratio: None,
             canvas_scene: None,
         }
@@ -538,6 +542,13 @@ impl WidgetSpec {
     /// Sets the accessible description announced after the name (CAP-001).
     pub fn with_accessible_description(mut self, description: impl Into<String>) -> Self {
         self.accessibility.description = Some(description.into());
+        self
+    }
+
+    /// Overrides whether the widget participates in keyboard focus (CAP-002);
+    /// `None` (the default) uses the per-kind default.
+    pub fn with_focusable(mut self, focusable: bool) -> Self {
+        self.focusable = Some(focusable);
         self
     }
 

@@ -105,6 +105,11 @@ pub enum UiEvent {
         target_index: usize,
         source_indices: Vec<usize>,
     },
+    /// External files were dropped onto a window or widget from the OS shell (e.g. Explorer, Finder, Nautilus).
+    FilesDropped {
+        widget_id: WidgetId,
+        paths: Vec<String>,
+    },
     WindowResized {
         widget_id: WidgetId,
         width: i32,
@@ -145,6 +150,15 @@ pub enum UiEvent {
         ctrl: bool,
         shift: bool,
         alt: bool,
+    },
+    /// Keyboard focus moved to (`focused: true`) or away from
+    /// (`focused: false`) a widget (CAP-002). Programmatic
+    /// `Ui::focus`/`Ui::focus_next`/`Ui::focus_previous` report through this
+    /// event, and native focus changes produce it in B-224; `Ui` keeps its
+    /// focus record in sync from it.
+    FocusChanged {
+        widget_id: WidgetId,
+        focused: bool,
     },
     /// Internal wake marker posted by a backend's event-loop wake hook when
     /// background commands are queued (see `Backend::wake_handle`). `Ui`

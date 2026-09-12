@@ -64,6 +64,18 @@ Every widget carries portable accessibility metadata (CAP-001):
 
 Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for `Window`/`Container`/`SplitPane`/`Canvas`/`DataGrid` (B-206) and returns the typed error for standard controls until B-221 adds their accessible objects; GTK AT-SPI and Cocoa NSAccessibility application is tracked in B-205/B-207.
 
+## Focus and tab order
+
+Portable focus model (CAP-002):
+- `Ui::set_focusable(widget_id, focusable)` — overrides the per-kind focusability default (`WidgetSpec.focusable`).
+- `Ui::is_focusable(widget_id) -> Option<bool>` — resolved focusability (explicit override, else the per-kind default).
+- `Ui::focus(widget_id)` / `Ui::focused() -> Option<WidgetId>` — programmatic focus and the current focus record.
+- `Ui::focus_order() -> Vec<WidgetId>` — tab order: focusable widgets whose own and ancestors' `enabled` flags allow input, in creation order.
+- `Ui::focus_next()` / `Ui::focus_previous()` — wrap-around traversal; returns the newly focused widget, or `None` when nothing is focusable.
+- `UiEvent::FocusChanged { widget_id, focused }` — focus transitions (Mock emits on every programmatic focus step; native producers land in B-224).
+
+Backend contract: `Backend::set_focus`/`set_focusable` default to a typed `GuiError::UnsupportedCapability`, so native backends fail loudly until their focus mapping lands (B-224). Removing the focused widget clears the focus record.
+
 ## Category index
 
 Use this quick index to jump directly to a widget section.

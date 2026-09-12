@@ -193,6 +193,22 @@ pub trait Backend {
             "accessible description".to_owned(),
         ))
     }
+    /// Moves keyboard focus to a widget (CAP-002).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
+    /// without a native focus mapping must not silently ignore the request.
+    /// GTK/Win32/Cocoa application lands in B-224.
+    fn set_focus(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("focus".to_owned()))
+    }
+    /// Applies the focusable flag so native traversal can honor the override
+    /// (CAP-002).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] (see
+    /// [`Backend::set_focus`]).
+    fn set_focusable(&mut self, _widget_id: WidgetId, _focusable: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("focusable".to_owned()))
+    }
     /// Blocks until the next UI event is available.
     ///
     /// Unlike `poll_event`, this parks the thread inside the platform's
@@ -232,6 +248,9 @@ pub struct Ui<B: Backend> {
     on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
+    /// Widget that currently holds keyboard focus (CAP-002); updated by
+    /// programmatic focus and by `UiEvent::FocusChanged`.
+    focused: Option<WidgetId>,
     /// Window whose declarative layout is recomputed on resize events.
     layout_root: Option<WidgetId>,
     pub taffy: taffy::TaffyTree,
@@ -260,6 +279,7 @@ impl<B: Backend> Ui<B> {
             layout_root: None,
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
+            focused: None,
             taffy: taffy::TaffyTree::new(),
             taffy_nodes: std::collections::HashMap::new(),
             pending_events: VecDeque::new(),
@@ -988,6 +1008,9 @@ impl<B: Backend> Ui<B> {
         self.backend.remove(widget_id)?;
         self.widgets.remove(&widget_id);
         self.taffy_nodes.remove(&widget_id);
+        if self.focused == Some(widget_id) {
+            self.focused = None;
+        }
         Ok(())
     }
 
@@ -1058,6 +1081,105 @@ impl<B: Backend> Ui<B> {
     /// Returns the accessibility metadata of a widget, when it exists.
     pub fn accessibility(&self, widget_id: WidgetId) -> Option<&AccessibilitySpec> {
         self.widget(widget_id).map(|spec| &spec.accessibility)
+    }
+
+    /// Marks a widget as focusable (or not) for tab traversal (CAP-002).
+    pub fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.focusable = Some(focusable);
+        self.backend.set_focusable(widget_id, focusable)
+    }
+
+    /// Returns whether a widget is focusable, respecting per-kind defaults.
+    pub fn is_focusable(&self, widget_id: WidgetId) -> Option<bool> {
+        self.widget(widget_id).map(crate::focus::is_focusable)
+    }
+
+    /// Moves keyboard focus to a widget.
+    ///
+    /// Any existing widget can receive programmatic focus; traversal
+    /// ([`Self::focus_next`], [`Self::focus_previous`]) visits focusable,
+    /// enabled widgets only. The previous focus is reported as
+    /// `UiEvent::FocusChanged { focused: false }` by backends that can
+    /// report focus (Mock today; native mapping in B-224).
+    pub fn focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.backend.set_focus(widget_id)?;
+        self.focused = Some(widget_id);
+        Ok(())
+    }
+
+    /// Returns the widget that currently holds keyboard focus, when known.
+    pub fn focused(&self) -> Option<WidgetId> {
+        self.focused
+    }
+
+    /// Focus candidates in tab order: focusable widgets whose own and
+    /// ancestors' `enabled` flags allow input, in creation order (which is
+    /// also `WidgetId` order).
+    pub fn focus_order(&self) -> Vec<WidgetId> {
+        let mut ids: Vec<WidgetId> = self.widgets.keys().copied().collect();
+        ids.sort_by_key(|id| id.0);
+        ids.retain(|id| {
+            self.widgets
+                .get(id)
+                .is_some_and(crate::focus::is_focusable)
+                && self.focus_chain_enabled(*id)
+        });
+        ids
+    }
+
+    fn focus_chain_enabled(&self, widget_id: WidgetId) -> bool {
+        let mut cursor = Some(widget_id);
+        while let Some(id) = cursor {
+            let Some(spec) = self.widgets.get(&id) else {
+                return false;
+            };
+            if spec.enabled == Some(false) {
+                return false;
+            }
+            cursor = spec.parent;
+        }
+        true
+    }
+
+    /// Moves focus to the next focus candidate, wrapping at the end.
+    ///
+    /// Returns the newly focused widget, or `None` when nothing is
+    /// focusable.
+    pub fn focus_next(&mut self) -> GuiResult<Option<WidgetId>> {
+        self.focus_step(1)
+    }
+
+    /// Moves focus to the previous focus candidate, wrapping at the start.
+    pub fn focus_previous(&mut self) -> GuiResult<Option<WidgetId>> {
+        self.focus_step(-1)
+    }
+
+    fn focus_step(&mut self, direction: isize) -> GuiResult<Option<WidgetId>> {
+        let order = self.focus_order();
+        if order.is_empty() {
+            self.focused = None;
+            return Ok(None);
+        }
+        let next = match self
+            .focused
+            .and_then(|current| order.iter().position(|id| *id == current))
+        {
+            Some(position) => {
+                let len = order.len() as isize;
+                let target = (position as isize + direction).rem_euclid(len) as usize;
+                order[target]
+            }
+            None if direction >= 0 => order[0],
+            None => *order.last().expect("order is not empty"),
+        };
+        self.focus(next)?;
+        Ok(Some(next))
     }
 
     /// Returns a cloneable handle for posting commands from worker threads.
@@ -1245,6 +1367,13 @@ impl<B: Backend> Ui<B> {
         {
             if self.layout_root == Some(*widget_id) {
                 let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
+            }
+        }
+        if let UiEvent::FocusChanged { widget_id, focused } = &event {
+            if *focused {
+                self.focused = Some(*widget_id);
+            } else if self.focused == Some(*widget_id) {
+                self.focused = None;
             }
         }
         self.dispatch_registered_callbacks(&event);
@@ -2328,6 +2457,151 @@ mod tests {
             .set_accessible_name(WidgetId(9999), "missing")
             .expect_err("missing widget should fail");
         assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn focus_traversal_visits_focusable_widgets_in_creation_order() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Form")).expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let label = ui.create(WidgetKind::Label, Some("Name")).expect("label");
+        let name = ui
+            .create(WidgetKind::TextInput, None)
+            .expect("text input");
+        let save = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, label).expect("attach label");
+        ui.attach(container, name).expect("attach input");
+        ui.attach(container, save).expect("attach button");
+
+        assert_eq!(ui.focused(), None);
+        assert_eq!(ui.focus_next().expect("focus"), Some(name));
+        assert_eq!(ui.focused(), Some(name));
+        assert_eq!(ui.focus_next().expect("focus"), Some(save));
+        assert_eq!(
+            ui.focus_next().expect("focus"),
+            Some(name),
+            "traversal wraps to the start"
+        );
+        assert_eq!(
+            ui.focus_previous().expect("focus"),
+            Some(save),
+            "backwards traversal wraps too"
+        );
+    }
+
+    #[test]
+    fn focus_traversal_skips_disabled_widgets_and_their_children() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, None).expect("window");
+        let first = ui.create(WidgetKind::Button, Some("First")).expect("button");
+        let group = ui.create(WidgetKind::Container, None).expect("container");
+        let nested = ui
+            .create(WidgetKind::Checkbox, Some("Nested"))
+            .expect("checkbox");
+        let last = ui.create(WidgetKind::Button, Some("Last")).expect("button");
+        ui.attach(window, first).expect("attach first");
+        ui.attach(window, group).expect("attach group");
+        ui.attach(group, nested).expect("attach nested");
+        ui.attach(window, last).expect("attach last");
+
+        assert_eq!(ui.focus_next().expect("focus"), Some(first));
+        assert_eq!(ui.focus_next().expect("focus"), Some(nested));
+        assert_eq!(ui.focus_next().expect("focus"), Some(last));
+
+        ui.set_enabled(group, false).expect("disable group");
+        ui.focus(first).expect("focus first");
+        assert_eq!(
+            ui.focus_next().expect("focus"),
+            Some(last),
+            "disabled subtree is skipped"
+        );
+
+        ui.set_enabled(group, true).expect("enable group");
+        ui.focus(first).expect("focus first");
+        assert_eq!(ui.focus_next().expect("focus"), Some(nested));
+    }
+
+    #[test]
+    fn set_focusable_updates_spec_and_backend_and_validates() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, None).expect("window");
+        let label = ui.create(WidgetKind::Label, Some("Static")).expect("label");
+        assert_eq!(ui.is_focusable(label), Some(false));
+
+        ui.set_focusable(label, true)
+            .expect("label becomes focusable");
+        assert_eq!(ui.is_focusable(label), Some(true));
+        assert_eq!(ui.widget(label).and_then(|spec| spec.focusable), Some(true));
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&label)
+                .and_then(|spec| spec.focusable),
+            Some(true)
+        );
+
+        let order = ui.focus_order();
+        assert!(order.contains(&label), "override joins the traversal order");
+        assert!(!order.contains(&window), "window stays out of the order");
+
+        let err = ui
+            .set_focusable(WidgetId(9999), true)
+            .expect_err("unknown widget rejected");
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn focus_reports_changes_and_clears_on_remove() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, None).expect("window");
+        let first = ui.create(WidgetKind::Button, Some("First")).expect("button");
+        let second = ui.create(WidgetKind::Button, Some("Second")).expect("button");
+        ui.attach(window, first).expect("attach first");
+        ui.attach(window, second).expect("attach second");
+
+        ui.focus(first).expect("focus first");
+        assert_eq!(ui.backend().focused, Some(first));
+        ui.focus(second).expect("focus second");
+        assert_eq!(ui.backend().focused, Some(second));
+
+        let mut events = Vec::new();
+        ui.dispatch_events(|event| events.push(event))
+            .expect("dispatch");
+        let reported: Vec<(WidgetId, bool)> = events
+            .iter()
+            .filter_map(|event| match event {
+                UiEvent::FocusChanged { widget_id, focused } => Some((*widget_id, *focused)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reported, vec![(first, true), (first, false), (second, true)]);
+        assert_eq!(ui.focused(), Some(second), "dispatch keeps the Ui record in sync");
+
+        ui.remove(second).expect("remove focused widget");
+        assert_eq!(ui.focused(), None, "removing the focused widget clears focus");
+
+        let err = ui
+            .focus(WidgetId(4242))
+            .expect_err("unknown widget rejected");
+        assert_eq!(err, GuiError::WidgetNotFound(4242));
+    }
+
+    #[test]
+    fn focus_next_without_candidates_reports_none() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        ui.create(WidgetKind::Window, None).expect("window");
+        assert_eq!(ui.focus_next().expect("focus"), None);
+        assert_eq!(ui.focused(), None);
     }
 
     #[test]
