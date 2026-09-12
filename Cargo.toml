@@ -12,7 +12,7 @@ path = "src/lib.rs"
 [features]
 default = []
 gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
-windows-backend = ["dep:windows"]
+windows-backend = ["dep:windows", "dep:windows-core"]
 vulkan-demo = ["dep:ash"]
 cocoa-backend = ["dep:cocoa", "dep:objc"]
 
@@ -41,8 +41,14 @@ windows = { version = "0.62.2", optional = true, features = [
   "Win32_System_DataExchange",
   "Win32_System_Memory",
   "Win32_System_Threading",
+  "Win32_System_Ole",
+  "Win32_System_Com",
+  "Win32_System_Variant",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Shell",
   "Win32_Graphics_Gdi",
 ] }
+windows-core = { version = "0.62.2", optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4"

@@ -62,7 +62,7 @@ Every widget carries portable accessibility metadata (CAP-001):
 - `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
 - `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
 
-Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; GTK AT-SPI, Win32 MSAA/UIA, and Cocoa NSAccessibility application is tracked in B-205/B-206/B-207.
+Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for `Window`/`Container`/`SplitPane`/`Canvas`/`DataGrid` (B-206) and returns the typed error for standard controls until B-221 adds their accessible objects; GTK AT-SPI and Cocoa NSAccessibility application is tracked in B-205/B-207.
 
 ## Category index
 

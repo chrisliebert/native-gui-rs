@@ -70,8 +70,9 @@ uses `PeekMessageW(PM_REMOVE)`.
 
 **Window properties.** Static procedures have no access to the backend, so
 state crosses that boundary through properties: `NGRS_BG_BRUSH` (answered from
-`WM_CTLCOLOR*`), `NGRS_CONTEXT_MENU`, and `NGRS_CANVAS_SCENE` (an owned box
-freed on replace and in `WM_DESTROY`).
+`WM_CTLCOLOR*`), `NGRS_CONTEXT_MENU`, `NGRS_CANVAS_SCENE` (an owned box freed
+on replace and in `WM_DESTROY`), and `NGRS_A11Y` (the accessibility snapshot
+served by `WM_GETOBJECT`).
 
 **Subclassing.** `SetWindowLongPtrW(GWLP_WNDPROC)` wraps the DataGrid, its
 in-place editor, and Enter-to-submit TextInputs. Always chain to the original
@@ -82,6 +83,17 @@ procedure via `CallWindowProcW`.
 `draw_demo_cube` draws on demand. GDI limitations are declared, not hidden —
 scenes containing images are rejected with
 `UnsupportedWidget("canvas_image")`.
+
+**Accessibility (B-206).** Widget kinds whose window class belongs to the
+backend (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) store an
+`A11ySnapshot` in the `NGRS_A11Y` property and answer `WM_GETOBJECT` with a
+minimal `IAccessible` (`#[windows::core::implement]`, implemented for the
+macro-generated `NgrsAccessible_Impl` wrapper) built from it; the `set_enabled`
+and `set_accessible_*` paths update the snapshot live. Standard controls keep
+the system-provided object, so metadata overrides on them return
+`GuiError::UnsupportedCapability` until B-221 subclasses them.
+`cargo test --features windows-backend --lib accessible` runs the
+`AccessibleObjectFromWindow` smoke.
 
 **windows-rs 0.62 gotchas.** `GetParent`/`CreateWindowExW` return
 `Result<HWND>` (use `.unwrap_or_default()`); `SetFocus` lives in

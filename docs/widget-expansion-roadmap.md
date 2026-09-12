@@ -564,6 +564,8 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - **Cocoa / NSAccessibility (B-207):** apply `setAccessibilityLabel:` / `setAccessibilityHelp:` (and role strings) to the native views; evidence = live macOS smoke output, not a compile-only pass.
 - **Mock:** stores the metadata in the created spec; tests assert both the `Ui` spec and the backend copy.
 
+**Delivered (B-206, 2026-09-12):** Win32 serves `NAME`/`DESCRIPTION`/`ROLE`/`STATE`/`DEFAULT_ACTION` (plus location and hit-testing) from `WM_GETOBJECT` for the widget kinds whose window class belongs to the backend (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`): a minimal `IAccessible` object is built from an `NGRS_A11Y` snapshot, and `Ui::set_accessible_name`/`set_accessible_description` update that snapshot live. Runtime evidence: `cargo test --features windows-backend --lib accessible`. Standard controls keep the system-provided accessible object; metadata overrides on them return the typed `UnsupportedCapability` error instead of a silent no-op, and replacing that object is tracked as B-221.
+
 **Evidence rules.** A stored spec is not evidence. Each native cell must capture an accessibility-tree artifact (or equivalent query output) after widget creation and after a metadata update; the follow-up rows own their platform evidence and must keep the `UnsupportedCapability` error until the mapping is real.
 
 **Non-goals.** Inferring semantics from Canvas paint commands (interactive drawings need an explicit semantics tree — B-129); overriding native roles where the platform derives them; a full compliance/audit claim.

@@ -6,16 +6,20 @@ use std::mem::size_of;
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
-use windows::core::{w, PCWSTR, PWSTR};
+use windows::core::{w, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, COLORREF, HANDLE, HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    GetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE, HGLOBAL,
+    HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetDC,
-    GetStockObject, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC, SelectObject,
-    SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
-    DEFAULT_CHARSET, DEFAULT_PITCH, FW_NORMAL, HBRUSH, HDC, HGDIOBJ, NULL_BRUSH,
-    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT, WHITE_BRUSH,
+    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle,
+    ReleaseDC, SelectObject, SetBkMode, SetTextColor, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY,
+    CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, FW_NORMAL, HBRUSH, HDC, HGDIOBJ,
+    NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, TRANSPARENT, WHITE_BRUSH,
+};
+use windows::Win32::System::Com::{
+    IDispatch, IDispatch_Impl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -25,6 +29,15 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Variant::{VARIANT, VT_I4};
+use windows::Win32::UI::Accessibility::{
+    IAccessible, IAccessible_Impl, LresultFromObject, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON,
+    ROLE_SYSTEM_COMBOBOX, ROLE_SYSTEM_DIALOG, ROLE_SYSTEM_DROPLIST, ROLE_SYSTEM_GRAPHIC,
+    ROLE_SYSTEM_GROUPING, ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE,
+    ROLE_SYSTEM_PAGETABLIST, ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON,
+    ROLE_SYSTEM_RADIOBUTTON, ROLE_SYSTEM_SEPARATOR, ROLE_SYSTEM_SLIDER, ROLE_SYSTEM_SPINBUTTON,
+    ROLE_SYSTEM_STATICTEXT, ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_WINDOW,
+};
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
@@ -38,18 +51,20 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, DrawMenuBar, GetClientRect, GetMessageW, GetParent, GetPropW,
-    GetWindowLongPtrW, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW, LoadCursorW,
-    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
-    SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos,
-    SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK,
-    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, GWLP_WNDPROC, GWL_STYLE,
-    HMENU, IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
-    MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW, WNDPROC, WS_BORDER,
-    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW,
+    RegisterClassW, RemovePropW, SendMessageW, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
+    SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
+    BM_CLICK, BM_SETCHECK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE,
+    GWLP_WNDPROC, GWL_STYLE, HMENU, IDC_ARROW, IDYES, LBS_NOTIFY, MB_ICONERROR, MB_ICONINFORMATION,
+    MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE,
+    PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
+    SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
+    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
+use crate::access::{AccessibilityState, AccessibleRole};
 use crate::error::{GuiError, GuiResult};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, Color, ContainerDirection, MenuId,
@@ -57,6 +72,9 @@ use crate::{
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
+
+/// Spacing applied between auto-stacked siblings by the automatic layout.
+const AUTO_LAYOUT_GAP: i32 = 8;
 
 fn parse_progress_percent(spec: &WidgetSpec) -> i32 {
     let Some(text) = &spec.text else {
@@ -110,6 +128,33 @@ fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Measures `text` with the control's current font, for automatic sizing.
+unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
+    const WM_GETFONT: u32 = 0x0031;
+    let hdc = GetDC(Some(hwnd));
+    if hdc.0.is_null() {
+        return None;
+    }
+    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+    let previous = if font.0 != 0 {
+        SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
+    } else {
+        HGDIOBJ::default()
+    };
+    let mut size = SIZE::default();
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
+    if !previous.0.is_null() {
+        let _ = SelectObject(hdc, previous);
+    }
+    let _ = ReleaseDC(Some(hwnd), hdc);
+    if measured.as_bool() && size.cx > 0 {
+        Some((size.cx, size.cy))
+    } else {
+        None
+    }
+}
+
 fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
     rows.iter()
         .map(|row| row.join("\t"))
@@ -120,6 +165,8 @@ fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
 const BM_GETCHECK: u32 = 0x00F0;
 const BST_UNCHECKED: usize = 0;
 const BST_CHECKED: usize = 1;
+/// `SS_ETCHEDHORZ`: horizontal etched rule used for separators.
+const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
 const WM_BRIDGED_COMMAND: u32 = 0x8001;
 const WM_BRIDGED_TEXT_SUBMIT: u32 = 0x8002;
 const WM_BRIDGED_DROP: u32 = 0x8003;
@@ -324,63 +371,196 @@ impl Win32Backend {
         }
     }
 
-    #[allow(dead_code)]
+    /// Widget kinds that lay out their children automatically.
+    fn is_layout_container(kind: WidgetKind) -> bool {
+        matches!(
+            kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        )
+    }
+
+    /// Natural size of a control: the kind's default size, grown to fit the
+    /// rendered text for text-bearing controls (label/button/option widths
+    /// would otherwise clip at the shared defaults).
+    fn leaf_size(&self, widget: &NativeWidget) -> (i32, i32) {
+        let (mut width, mut height) = Self::default_widget_size(widget.kind);
+        let (pad_x, pad_y) = match widget.kind {
+            WidgetKind::Label | WidgetKind::LinkLabel | WidgetKind::AlertDialog => (10, 10),
+            WidgetKind::Button | WidgetKind::FileChooserDialog => (30, 18),
+            WidgetKind::Checkbox | WidgetKind::RadioButton => (30, 10),
+            _ => return (width, height),
+        };
+        let text = unsafe { window_text(widget.hwnd) };
+        if text.is_empty() {
+            return (width, height);
+        }
+        if let Some((text_width, text_height)) = unsafe { measure_text(widget.hwnd, &text) } {
+            width = width.max(text_width + pad_x);
+            height = height.max(text_height + pad_y);
+        }
+        (width, height)
+    }
+
+    /// Computes (but does not apply) the automatic layout of `parent_id`'s
+    /// children. Explicit `set_size` wins; an explicit `set_position` other
+    /// than the container origin anchors a child in place; everything else
+    /// stacks along the container direction. Returns the placements and the
+    /// resulting content size.
+    fn layout_plan(
+        &self,
+        parent_id: WidgetId,
+    ) -> GuiResult<(Vec<(WidgetId, (i32, i32, i32, i32))>, (i32, i32))> {
+        let children = self
+            .child_order
+            .get(&parent_id)
+            .cloned()
+            .unwrap_or_default();
+        let direction = self
+            .container_directions
+            .get(&parent_id)
+            .copied()
+            .unwrap_or(ContainerDirection::Vertical);
+
+        let mut cursor_x = 0;
+        let mut cursor_y = 0;
+        let mut content_width = 0;
+        let mut content_height = 0;
+        let mut placements = Vec::with_capacity(children.len());
+
+        for child_id in children {
+            let Some(_) = self.widgets.get(&child_id) else {
+                continue;
+            };
+            let (width, height) = self.preferred_size(child_id)?;
+            let anchored = self
+                .explicit_positions
+                .get(&child_id)
+                .copied()
+                .filter(|&(x, y)| x != 0 || y != 0);
+            let (x, y) = match anchored {
+                Some(position) => position,
+                None => (cursor_x, cursor_y),
+            };
+            placements.push((child_id, (x, y, width, height)));
+            content_width = content_width.max(x + width);
+            content_height = content_height.max(y + height);
+            if anchored.is_none() {
+                match direction {
+                    ContainerDirection::Vertical => cursor_y = y + height + AUTO_LAYOUT_GAP,
+                    ContainerDirection::Horizontal => cursor_x = x + width + AUTO_LAYOUT_GAP,
+                }
+            }
+        }
+
+        Ok((placements, (content_width, content_height)))
+    }
+
+    /// Size a widget occupies in automatic layout: an explicit `set_size`
+    /// wins; containers size to their laid-out content; other widgets use
+    /// their natural size. Non-positive explicit sizes are "no preference"
+    /// (GTK parity): `Ui::compute_layout` emits `0x0` for nodes taffy cannot
+    /// measure, which must not collapse the native window.
     fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
-        if let Some(size) = self.explicit_sizes.get(&widget_id).copied() {
-            return Ok((size.0.max(1), size.1.max(1)));
+        if let Some((width, height)) = self.explicit_sizes.get(&widget_id).copied() {
+            if width > 0 && height > 0 {
+                return Ok((width, height));
+            }
         }
 
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if !matches!(
-            widget.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Ok(Self::default_widget_size(widget.kind));
+        if !Self::is_layout_container(widget.kind) {
+            return Ok(self.leaf_size(widget));
         }
 
-        let children = self
-            .child_order
-            .get(&widget_id)
-            .cloned()
-            .unwrap_or_default();
-        if children.is_empty() {
+        let (placements, (content_width, content_height)) = self.layout_plan(widget_id)?;
+        if placements.is_empty() {
             return Ok((0, 0));
         }
 
-        let direction = self
-            .container_directions
-            .get(&widget_id)
-            .copied()
-            .unwrap_or(ContainerDirection::Vertical);
+        Ok((content_width.max(1), content_height.max(1)))
+    }
 
-        let mut width = 0;
-        let mut height = 0;
-        for child_id in children {
-            let (child_width, child_height) = self.preferred_size(child_id)?;
-            match direction {
-                ContainerDirection::Vertical => {
-                    width = width.max(child_width);
-                    height += child_height;
-                }
-                ContainerDirection::Horizontal => {
-                    width += child_width;
-                    height = height.max(child_height);
+    /// Applies automatic layout to `parent_id` and all nested containers:
+    /// stacks auto-positioned children along the container direction, applies
+    /// content sizing to auto-sized containers, and leaves explicitly sized or
+    /// anchored children untouched.
+    fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
+        let Some(parent_kind) = self.widgets.get(&parent_id).map(|widget| widget.kind) else {
+            return Err(GuiError::WidgetNotFound(parent_id.0));
+        };
+
+        let (placements, (content_width, content_height)) = self.layout_plan(parent_id)?;
+
+        for (child_id, (x, y, width, height)) in &placements {
+            let Some(child) = self.widgets.get(child_id) else {
+                continue;
+            };
+            unsafe {
+                let _ = SetWindowPos(
+                    child.hwnd,
+                    Some(HWND(null_mut())),
+                    *x,
+                    *y,
+                    (*width).max(1),
+                    (*height).max(1),
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+        }
+
+        // Content-size the container itself when the app never gave it a
+        // positive size; top-level windows keep their own size.
+        if Self::is_layout_container(parent_kind)
+            && content_width > 0
+            && content_height > 0
+            && !self
+                .explicit_sizes
+                .get(&parent_id)
+                .is_some_and(|&(width, height)| width > 0 && height > 0)
+        {
+            if let Some(parent) = self.widgets.get(&parent_id) {
+                unsafe {
+                    let _ = SetWindowPos(
+                        parent.hwnd,
+                        Some(HWND(null_mut())),
+                        0,
+                        0,
+                        content_width,
+                        content_height,
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
                 }
             }
         }
 
-        Ok((width.max(1), height.max(1)))
-    }
+        // Nested containers need their own children laid out inside the size
+        // they were just given.
+        for (child_id, _) in &placements {
+            let nested_container = self
+                .widgets
+                .get(child_id)
+                .is_some_and(|widget| Self::is_layout_container(widget.kind));
+            if nested_container {
+                self.reflow_children(*child_id)?;
+            }
+        }
 
-    fn reflow_from(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Ok(())
     }
 
-    #[allow(dead_code)]
-    fn reflow_children(&mut self, _parent_id: WidgetId) -> GuiResult<()> {
+    /// Re-runs automatic layout from the top-level ancestor of `widget_id`
+    /// (covers `add_child`, `show`, explicit overrides, and native resizes).
+    fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let mut root = widget_id;
+        while let Some(parent) = self.widget_parents.get(&root).copied() {
+            root = parent;
+        }
+        if self.widgets.contains_key(&root) {
+            self.reflow_children(root)?;
+        }
         Ok(())
     }
 
@@ -428,6 +608,14 @@ unsafe extern "system" fn window_proc(
     const WM_CTLCOLORLISTBOX: u32 = 0x0134;
     const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
     const WM_CTLCOLORSTATIC: u32 = 0x0138;
+
+    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
+        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+        }
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
 
     if msg == WM_COMMAND {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
@@ -562,12 +750,430 @@ unsafe extern "system" fn window_proc(
         if !scene_prop.0.is_null() {
             drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
         }
+        // Release the accessibility snapshot attached by `create_widget`.
+        drop_a11y_snapshot(hwnd);
         if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
             PostQuitMessage(0);
         }
         return LRESULT(0);
     }
     DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+/// Accessibility snapshot served by `WM_GETOBJECT` for the widget kinds whose
+/// window class belongs to this backend (`Window`, `Container`, `SplitPane`,
+/// `Canvas`, `DataGrid`). Standard controls keep the system-provided
+/// accessible object; metadata overrides on them return a typed capability
+/// error until B-209 lands.
+#[derive(Clone)]
+struct A11ySnapshot {
+    name: Option<String>,
+    description: Option<String>,
+    role: AccessibleRole,
+    state: AccessibilityState,
+    default_action: Option<&'static str>,
+}
+
+/// Widget kinds whose window class is registered by this backend, so
+/// `WM_GETOBJECT` reaches `window_proc` / `data_grid_window_proc`.
+fn serves_accessibility(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Window
+            | WidgetKind::Container
+            | WidgetKind::SplitPane
+            | WidgetKind::Canvas
+            | WidgetKind::DataGrid
+    )
+}
+
+fn default_action_for(role: AccessibleRole) -> Option<&'static str> {
+    role.default_actions().first().map(|action| action.as_str())
+}
+
+fn a11y_snapshot_for_spec(spec: &WidgetSpec) -> A11ySnapshot {
+    A11ySnapshot {
+        name: spec.accessibility.name.clone(),
+        description: spec.accessibility.description.clone(),
+        role: spec.accessibility.role,
+        state: AccessibilityState::of(spec),
+        default_action: default_action_for(spec.accessibility.role),
+    }
+}
+
+fn fallback_snapshot(kind: WidgetKind) -> A11ySnapshot {
+    let role = AccessibleRole::for_kind(kind);
+    A11ySnapshot {
+        name: None,
+        description: None,
+        role,
+        state: AccessibilityState {
+            enabled: true,
+            checked: None,
+            selected: false,
+        },
+        default_action: default_action_for(role),
+    }
+}
+
+/// Replaces the accessibility snapshot stored on `hwnd`.
+unsafe fn write_a11y_snapshot(hwnd: HWND, snapshot: A11ySnapshot) {
+    drop_a11y_snapshot(hwnd);
+    let boxed = Box::into_raw(Box::new(snapshot));
+    let _ = SetPropW(hwnd, w!("NGRS_A11Y"), Some(HANDLE(boxed as *mut _)));
+}
+
+/// Releases the accessibility snapshot stored on `hwnd`.
+unsafe fn drop_a11y_snapshot(hwnd: HWND) {
+    let prop = GetPropW(hwnd, w!("NGRS_A11Y"));
+    if !prop.0.is_null() {
+        drop(Box::from_raw(prop.0 as *mut A11ySnapshot));
+        let _ = RemovePropW(hwnd, w!("NGRS_A11Y"));
+    }
+}
+
+/// Clones the accessibility snapshot stored on `hwnd`, when present.
+unsafe fn read_a11y_snapshot(hwnd: HWND) -> Option<A11ySnapshot> {
+    let prop = GetPropW(hwnd, w!("NGRS_A11Y"));
+    if prop.0.is_null() {
+        None
+    } else {
+        Some((*(prop.0 as *const A11ySnapshot)).clone())
+    }
+}
+
+/// Read-modify-write helper: reuses the existing snapshot, or seeds a default
+/// one when the property is missing.
+unsafe fn update_a11y_snapshot(
+    hwnd: HWND,
+    kind: WidgetKind,
+    update: impl FnOnce(&mut A11ySnapshot),
+) {
+    let mut snapshot = read_a11y_snapshot(hwnd).unwrap_or_else(|| fallback_snapshot(kind));
+    update(&mut snapshot);
+    write_a11y_snapshot(hwnd, snapshot);
+}
+
+/// MSAA state bits served by `get_accState`. windows-rs 0.62 only generates
+/// `STATE_SYSTEM_NORMAL` and `STATE_SYSTEM_HASPOPUP`; these are the documented
+/// `STATE_SYSTEM_*` values.
+const STATE_SYSTEM_UNAVAILABLE: i32 = 0x0000_0001;
+const STATE_SYSTEM_SELECTED: i32 = 0x0000_0002;
+const STATE_SYSTEM_CHECKED: i32 = 0x0000_0010;
+const STATE_SYSTEM_FOCUSABLE: i32 = 0x0010_0000;
+
+fn msaa_state(state: &AccessibilityState) -> i32 {
+    let mut flags = 0;
+    if state.enabled {
+        flags |= STATE_SYSTEM_FOCUSABLE;
+    } else {
+        flags |= STATE_SYSTEM_UNAVAILABLE;
+    }
+    if state.checked == Some(true) {
+        flags |= STATE_SYSTEM_CHECKED;
+    }
+    if state.selected {
+        flags |= STATE_SYSTEM_SELECTED;
+    }
+    flags
+}
+
+fn msaa_role(role: AccessibleRole) -> i32 {
+    use AccessibleRole as Role;
+    let value = match role {
+        Role::Window => ROLE_SYSTEM_WINDOW,
+        Role::Container | Role::SplitPane => ROLE_SYSTEM_PANE,
+        Role::Dialog => ROLE_SYSTEM_DIALOG,
+        Role::Alert => ROLE_SYSTEM_ALERT,
+        Role::Label => ROLE_SYSTEM_STATICTEXT,
+        Role::Button => ROLE_SYSTEM_PUSHBUTTON,
+        Role::CheckBox => ROLE_SYSTEM_CHECKBUTTON,
+        Role::RadioButton => ROLE_SYSTEM_RADIOBUTTON,
+        Role::Slider => ROLE_SYSTEM_SLIDER,
+        Role::SpinBox => ROLE_SYSTEM_SPINBUTTON,
+        Role::ProgressBar => ROLE_SYSTEM_PROGRESSBAR,
+        Role::Separator => ROLE_SYSTEM_SEPARATOR,
+        Role::Group => ROLE_SYSTEM_GROUPING,
+        Role::TabList => ROLE_SYSTEM_PAGETABLIST,
+        Role::Image | Role::Canvas => ROLE_SYSTEM_GRAPHIC,
+        Role::DatePicker => ROLE_SYSTEM_DROPLIST,
+        Role::Link => ROLE_SYSTEM_LINK,
+        Role::TextInput | Role::TextArea => ROLE_SYSTEM_TEXT,
+        Role::ComboBox => ROLE_SYSTEM_COMBOBOX,
+        Role::List => ROLE_SYSTEM_LIST,
+        Role::Tree => ROLE_SYSTEM_OUTLINE,
+        Role::Table => ROLE_SYSTEM_TABLE,
+    };
+    value as i32
+}
+
+fn variant_i4(value: i32) -> VARIANT {
+    let mut variant = VARIANT::default();
+    unsafe {
+        (*variant.Anonymous.Anonymous).vt = VT_I4;
+        (*variant.Anonymous.Anonymous).Anonymous.lVal = value;
+    }
+    variant
+}
+
+fn variant_i4_value(variant: &VARIANT) -> Option<i32> {
+    unsafe {
+        if variant.Anonymous.Anonymous.vt == VT_I4 {
+            Some(variant.Anonymous.Anonymous.Anonymous.lVal)
+        } else {
+            None
+        }
+    }
+}
+
+fn no_impl() -> windows::core::Error {
+    windows::core::Error::from_hresult(E_NOTIMPL)
+}
+
+fn invalid_arg() -> windows::core::Error {
+    windows::core::Error::from_hresult(E_INVALIDARG)
+}
+
+fn member_not_found() -> windows::core::Error {
+    windows::core::Error::from_hresult(DISP_E_MEMBERNOTFOUND)
+}
+
+/// Minimal MSAA object served by `WM_GETOBJECT`.
+///
+/// `accChildCount` is intentionally 0: the shared model describes per-widget
+/// metadata, not a tree, and every backend-owned window is queried through its
+/// own HWND. Name/description/role/state/default action plus location and
+/// hit-testing are answered from the snapshot; the remaining navigation
+/// members return `E_NOTIMPL` so clients fall back to default behavior.
+#[windows::core::implement(IAccessible)]
+struct NgrsAccessible {
+    snapshot: A11ySnapshot,
+    hwnd: isize,
+}
+
+impl NgrsAccessible {
+    fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
+        Self {
+            snapshot,
+            hwnd: hwnd.0 as isize,
+        }
+    }
+
+    fn handle(&self) -> HWND {
+        HWND(self.hwnd as *mut core::ffi::c_void)
+    }
+
+    fn window_text(&self) -> Option<String> {
+        unsafe {
+            let len = GetWindowTextLengthW(self.handle());
+            if len <= 0 {
+                return None;
+            }
+            let mut buffer = vec![0u16; len as usize + 1];
+            let copied = GetWindowTextW(self.handle(), &mut buffer);
+            if copied <= 0 {
+                None
+            } else {
+                Some(String::from_utf16_lossy(&buffer[..copied as usize]))
+            }
+        }
+    }
+
+    /// `CHILDID_SELF` (0); non-integer variants are treated as self for
+    /// compatibility with clients that pass `VT_EMPTY`.
+    fn is_self(&self, varchild: &VARIANT) -> bool {
+        !matches!(variant_i4_value(varchild), Some(child) if child != 0)
+    }
+
+    fn window_rect(&self) -> windows::core::Result<RECT> {
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(self.handle(), &mut rect)? };
+        Ok(rect)
+    }
+}
+
+#[allow(non_snake_case)]
+impl IAccessible_Impl for NgrsAccessible_Impl {
+    fn accParent(&self) -> windows::core::Result<IDispatch> {
+        Err(no_impl())
+    }
+
+    fn accChildCount(&self) -> windows::core::Result<i32> {
+        Ok(0)
+    }
+
+    fn get_accChild(&self, _varchild: &VARIANT) -> windows::core::Result<IDispatch> {
+        Err(invalid_arg())
+    }
+
+    fn get_accName(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        if let Some(name) = &self.snapshot.name {
+            return Ok(BSTR::from(name.as_str()));
+        }
+        self.window_text()
+            .map(|value| BSTR::from(value.as_str()))
+            .ok_or_else(member_not_found)
+    }
+
+    fn get_accValue(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        Err(member_not_found())
+    }
+
+    fn get_accDescription(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        self.snapshot
+            .description
+            .as_deref()
+            .map(BSTR::from)
+            .ok_or_else(member_not_found)
+    }
+
+    fn get_accRole(&self, varchild: &VARIANT) -> windows::core::Result<VARIANT> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        Ok(variant_i4(msaa_role(self.snapshot.role)))
+    }
+
+    fn get_accState(&self, varchild: &VARIANT) -> windows::core::Result<VARIANT> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        Ok(variant_i4(msaa_state(&self.snapshot.state)))
+    }
+
+    fn get_accHelp(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        Err(member_not_found())
+    }
+
+    fn get_accHelpTopic(
+        &self,
+        _pszhelpfile: *mut BSTR,
+        _varchild: &VARIANT,
+    ) -> windows::core::Result<i32> {
+        Err(member_not_found())
+    }
+
+    fn get_accKeyboardShortcut(&self, _varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        Err(member_not_found())
+    }
+
+    fn accFocus(&self) -> windows::core::Result<VARIANT> {
+        Ok(VARIANT::default())
+    }
+
+    fn accSelection(&self) -> windows::core::Result<VARIANT> {
+        Ok(VARIANT::default())
+    }
+
+    fn get_accDefaultAction(&self, varchild: &VARIANT) -> windows::core::Result<BSTR> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        self.snapshot
+            .default_action
+            .map(BSTR::from)
+            .ok_or_else(member_not_found)
+    }
+
+    fn accSelect(&self, _flagsselect: i32, _varchild: &VARIANT) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
+
+    fn accLocation(
+        &self,
+        pxleft: *mut i32,
+        pytop: *mut i32,
+        pcxwidth: *mut i32,
+        pcyheight: *mut i32,
+        varchild: &VARIANT,
+    ) -> windows::core::Result<()> {
+        if !self.is_self(varchild) {
+            return Err(invalid_arg());
+        }
+        let rect = self.window_rect()?;
+        unsafe {
+            if !pxleft.is_null() {
+                *pxleft = rect.left;
+            }
+            if !pytop.is_null() {
+                *pytop = rect.top;
+            }
+            if !pcxwidth.is_null() {
+                *pcxwidth = rect.right - rect.left;
+            }
+            if !pcyheight.is_null() {
+                *pcyheight = rect.bottom - rect.top;
+            }
+        }
+        Ok(())
+    }
+
+    fn accNavigate(&self, _navdir: i32, _varstart: &VARIANT) -> windows::core::Result<VARIANT> {
+        Err(no_impl())
+    }
+
+    fn accHitTest(&self, xleft: i32, ytop: i32) -> windows::core::Result<VARIANT> {
+        let rect = self.window_rect()?;
+        if xleft >= rect.left && xleft < rect.right && ytop >= rect.top && ytop < rect.bottom {
+            Ok(variant_i4(0))
+        } else {
+            Ok(VARIANT::default())
+        }
+    }
+
+    fn accDoDefaultAction(&self, _varchild: &VARIANT) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
+
+    fn put_accName(&self, _varchild: &VARIANT, _szname: &BSTR) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
+
+    fn put_accValue(&self, _varchild: &VARIANT, _szvalue: &BSTR) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
+}
+
+#[allow(non_snake_case)]
+impl IDispatch_Impl for NgrsAccessible_Impl {
+    fn GetTypeInfoCount(&self) -> windows::core::Result<u32> {
+        Ok(0)
+    }
+
+    fn GetTypeInfo(&self, _itinfo: u32, _lcid: u32) -> windows::core::Result<ITypeInfo> {
+        Err(no_impl())
+    }
+
+    fn GetIDsOfNames(
+        &self,
+        _riid: *const windows::core::GUID,
+        _rgsznames: *const PCWSTR,
+        _cnames: u32,
+        _lcid: u32,
+        _rgdispid: *mut i32,
+    ) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
+
+    fn Invoke(
+        &self,
+        _dispidmember: i32,
+        _riid: *const windows::core::GUID,
+        _lcid: u32,
+        _wflags: DISPATCH_FLAGS,
+        _pdispparams: *const DISPPARAMS,
+        _pvarresult: *mut VARIANT,
+        _pexcepinfo: *mut EXCEPINFO,
+        _puargerr: *mut u32,
+    ) -> windows::core::Result<()> {
+        Err(no_impl())
+    }
 }
 
 impl Backend for Win32Backend {
@@ -674,7 +1280,7 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Separator => (
                     w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE,
+                    WS_CHILD | WS_VISIBLE | SS_ETCHEDHORZ,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -890,6 +1496,10 @@ impl Backend for Win32Backend {
                     kind: spec.kind,
                 },
             );
+
+            if serves_accessibility(spec.kind) {
+                write_a11y_snapshot(hwnd, a11y_snapshot_for_spec(spec));
+            }
 
             if spec.kind == WidgetKind::Container {
                 self.container_directions.insert(
@@ -1299,25 +1909,46 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // Non-positive dimensions mean "no preference" (GTK parity: a zero
+        // `set_size_request` is not a size). `Ui::compute_layout` emits `0x0`
+        // for nodes taffy cannot measure, which must not collapse the native
+        // window; those widgets fall back to automatic layout instead.
+        if width <= 0 && height <= 0 {
+            return Ok(());
+        }
+        let explicit_size = width > 0 && height > 0;
+        let (applied_width, applied_height) = if explicit_size {
+            (width, height)
+        } else {
+            let mut rect = RECT::default();
+            let _ = unsafe { GetWindowRect(widget.hwnd, &mut rect) };
+            let current_width = (rect.right - rect.left).max(1);
+            let current_height = (rect.bottom - rect.top).max(1);
+            (
+                if width > 0 { width } else { current_width },
+                if height > 0 { height } else { current_height },
+            )
+        };
+
         unsafe {
             SetWindowPos(
                 widget.hwnd,
                 Some(HWND(null_mut())),
                 0,
                 0,
-                width,
-                height,
+                applied_width,
+                applied_height,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
-        self.explicit_sizes.insert(widget_id, (width, height));
-        self.reflow_from(widget_id)?;
-        if let Some(parent_id) = self.widget_parents.get(&widget_id).copied() {
-            self.reflow_from(parent_id)?;
+        if explicit_size {
+            self.explicit_sizes.insert(widget_id, (width, height));
+        } else {
+            self.explicit_sizes.remove(&widget_id);
         }
-
+        self.reflow_from(widget_id)?;
         Ok(())
     }
 
@@ -1536,11 +2167,16 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
 
-        self.explicit_positions.insert(widget_id, (x, y));
-        if let Some(parent_id) = self.widget_parents.get(&widget_id).copied() {
-            self.reflow_from(parent_id)?;
+        // The container origin is not an absolute anchor: `Ui::compute_layout`
+        // emits `(0, 0)` for every node it cannot lay out, and GTK maps
+        // `set_position` to margins where a zero offset still lets the box flow
+        // its children. Non-origin positions anchor the widget in place.
+        if x != 0 || y != 0 {
+            self.explicit_positions.insert(widget_id, (x, y));
+        } else {
+            self.explicit_positions.remove(&widget_id);
         }
-
+        self.reflow_from(widget_id)?;
         Ok(())
     }
 
@@ -1852,6 +2488,11 @@ impl Backend for Win32Backend {
 
         unsafe {
             let _ = EnableWindow(widget.hwnd, enabled);
+            if serves_accessibility(widget.kind) {
+                update_a11y_snapshot(widget.hwnd, widget.kind, |snapshot| {
+                    snapshot.state.enabled = enabled;
+                });
+            }
         }
         Ok(())
     }
@@ -1935,6 +2576,46 @@ impl Backend for Win32Backend {
             let _ = CloseClipboard();
             result
         }
+    }
+
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !serves_accessibility(widget.kind) {
+            return Err(GuiError::UnsupportedCapability(
+                "accessible name on standard controls (tracked in B-209)".to_owned(),
+            ));
+        }
+        let (hwnd, kind) = (widget.hwnd, widget.kind);
+        unsafe {
+            update_a11y_snapshot(hwnd, kind, |snapshot| {
+                snapshot.name = Some(name.to_owned());
+            });
+        }
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !serves_accessibility(widget.kind) {
+            return Err(GuiError::UnsupportedCapability(
+                "accessible description on standard controls (tracked in B-209)".to_owned(),
+            ));
+        }
+        let (hwnd, kind) = (widget.hwnd, widget.kind);
+        unsafe {
+            update_a11y_snapshot(hwnd, kind, |snapshot| {
+                snapshot.description = Some(description.to_owned());
+            });
+        }
+        Ok(())
     }
 
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -2541,6 +3222,9 @@ impl Win32Backend {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                 let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
                 let height = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
+                // Automatic layout follows native resizes so auto-stacked
+                // children and content-sized containers stay correct.
+                let _ = self.reflow_from(widget_id);
                 return Some(UiEvent::WindowResized {
                     widget_id,
                     width,
@@ -3129,6 +3813,14 @@ unsafe extern "system" fn data_grid_window_proc(
     const WM_MOUSEWHEEL: u32 = 0x020A;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
+    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
+        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+        }
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+
     if msg == WM_SIZE {
         let width = (lparam.0 & 0xFFFF) as u32;
         let height = ((lparam.0 >> 16) & 0xFFFF) as u32;
@@ -3536,7 +4228,138 @@ unsafe extern "system" fn data_grid_window_proc(
         if !ptr.is_null() {
             let _ = Box::from_raw(ptr);
         }
+        drop_a11y_snapshot(hwnd);
     }
 
     DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Ui;
+    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
+
+    fn query_accessible(hwnd: HWND) -> IAccessible {
+        let mut raw: *mut core::ffi::c_void = null_mut();
+        unsafe {
+            AccessibleObjectFromWindow(hwnd, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut raw)
+                .expect("AccessibleObjectFromWindow");
+        }
+        assert!(
+            !raw.is_null(),
+            "WM_GETOBJECT must serve an accessible object"
+        );
+        unsafe { IAccessible::from_raw(raw) }
+    }
+
+    fn acc_name(object: &IAccessible, child: &VARIANT) -> String {
+        unsafe { object.get_accName(child).expect("get_accName") }.to_string()
+    }
+
+    fn acc_description(object: &IAccessible, child: &VARIANT) -> String {
+        unsafe {
+            object
+                .get_accDescription(child)
+                .expect("get_accDescription")
+        }
+        .to_string()
+    }
+
+    fn acc_role(object: &IAccessible, child: &VARIANT) -> Option<i32> {
+        let role = unsafe { object.get_accRole(child).expect("get_accRole") };
+        variant_i4_value(&role)
+    }
+
+    fn acc_state(object: &IAccessible, child: &VARIANT) -> i32 {
+        let state = unsafe { object.get_accState(child).expect("get_accState") };
+        variant_i4_value(&state).expect("state flags")
+    }
+
+    fn has_default_action(object: &IAccessible, child: &VARIANT) -> bool {
+        unsafe { object.get_accDefaultAction(child).is_ok() }
+    }
+
+    /// Smoke evidence for B-206: a named backend-owned widget answers MSAA
+    /// queries with the shared CAP-001 metadata, and standard controls report
+    /// the typed capability error instead of a silent no-op.
+    #[test]
+    fn accessible_object_exposes_shared_metadata() {
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsA11ySmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("A11y smoke"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, canvas).expect("attach should succeed");
+        ui.set_accessible_name(canvas, "Live chart")
+            .expect("accessible name should apply");
+        ui.set_accessible_description(canvas, "Renders throughput over time")
+            .expect("accessible description should apply");
+        ui.show(window).expect("show should succeed");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+
+        // Backend-owned windows answer WM_GETOBJECT from the shared model.
+        let self_child = variant_i4(0);
+        let accessible = query_accessible(canvas_hwnd);
+        assert_eq!(acc_name(&accessible, &self_child), "Live chart");
+        assert_eq!(
+            acc_description(&accessible, &self_child),
+            "Renders throughput over time"
+        );
+        assert_eq!(
+            acc_role(&accessible, &self_child),
+            Some(msaa_role(AccessibleRole::Canvas))
+        );
+        let flags = acc_state(&accessible, &self_child);
+        assert_eq!(flags & STATE_SYSTEM_UNAVAILABLE, 0);
+        assert_ne!(flags & STATE_SYSTEM_FOCUSABLE, 0);
+        assert!(
+            !has_default_action(&accessible, &self_child),
+            "Canvas declares no default action"
+        );
+        drop(accessible);
+
+        // Windows without an explicit name fall back to the window text.
+        let window_object = query_accessible(window_hwnd);
+        assert_eq!(acc_name(&window_object, &self_child), "A11y smoke");
+        drop(window_object);
+
+        // State changes are visible to the next query (the snapshot is live).
+        ui.set_enabled(canvas, false)
+            .expect("disable should succeed");
+        let disabled = query_accessible(canvas_hwnd);
+        let flags = acc_state(&disabled, &self_child);
+        assert_ne!(
+            flags & STATE_SYSTEM_UNAVAILABLE,
+            0,
+            "disabled widgets announce as unavailable"
+        );
+        drop(disabled);
+
+        // Standard controls keep the system object and report the typed
+        // capability error instead of silently ignoring the request.
+        let button = ui
+            .create(WidgetKind::Button, Some("Save"))
+            .expect("button should be created");
+        let err = ui
+            .set_accessible_name(button, "Save document")
+            .expect_err("standard controls are tracked in B-209");
+        assert!(matches!(err, GuiError::UnsupportedCapability(_)));
+
+        ui.remove(canvas).ok();
+        ui.remove(window).ok();
+
+        if initialized {
+            unsafe { CoUninitialize() };
+        }
+    }
 }
