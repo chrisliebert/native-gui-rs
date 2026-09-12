@@ -1189,53 +1189,83 @@ impl Backend for GtkBackend {
                 NativeWidget::DataList(list)
             }
             WidgetKind::DataGrid => {
-                let grid = gtk::TextView::new();
-                grid.set_editable(false);
-                grid.set_cursor_visible(false);
-                grid.set_monospace(true);
-                set_data_grid_widget_rows(&grid, &spec.data_grid_rows);
+                let area = gtk::DrawingArea::new();
+                area.set_focusable(true);
+                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> = Rc::new(RefCell::new(None));
+                
+                if !spec.data_grid_rows.is_empty() {
+                    let simple = crate::widgets::SimpleDataGridModel { rows: spec.data_grid_rows.clone() };
+                    *model_ref.borrow_mut() = Some(Box::new(simple));
+                }
 
-                // Row selection: a click resolves the line under the pointer
-                // and reports it with the row's first-column text; a
-                // double-click reports it as an activation.
+                let draw_model = Rc::clone(&model_ref);
+                area.set_draw_func(move |_area, ctx, _width, _height| {
+                    ctx.set_source_rgb(1.0, 1.0, 1.0);
+                    let _ = ctx.paint();
+                    let model_opt = draw_model.borrow();
+                    if let Some(model) = model_opt.as_ref() {
+                        let rows = model.row_count();
+                        let cols = model.col_count();
+                        let row_height = 24.0;
+                        let col_width = 120.0;
+                        
+                        ctx.set_font_size(14.0);
+                        
+                        for r in 0..rows {
+                            for c in 0..cols {
+                                let text = model.value_at(r, c);
+                                let x = (c as f64) * col_width;
+                                let y = (r as f64) * row_height;
+                                
+                                ctx.set_source_rgb(0.8, 0.8, 0.8);
+                                ctx.rectangle(x, y, col_width, row_height);
+                                let _ = ctx.stroke();
+                                
+                                ctx.set_source_rgb(0.0, 0.0, 0.0);
+                                ctx.move_to(x + 4.0, y + 18.0);
+                                let _ = ctx.show_text(&text);
+                            }
+                        }
+                    }
+                });
+
                 let widget_id = spec.id;
                 let selection_events = Rc::clone(&events);
+                let click_model = Rc::clone(&model_ref);
                 let click = gtk::GestureClick::new();
-                click.connect_released(move |gesture, _n_press, x, y| {
-                    let Some(grid) = gesture
-                        .widget()
-                        .and_then(|widget| widget.downcast::<gtk::TextView>().ok())
-                    else {
-                        return;
-                    };
-                    if let Some((index, text)) = data_grid_row_at(&grid, x, y) {
-                        selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
-                            widget_id,
-                            selected: Some(text),
-                            index: Some(index),
-                        });
+                click.connect_released(move |_gesture, _n_press, _x, y| {
+                    let r = (y / 24.0) as usize;
+                    let model_opt = click_model.borrow();
+                    if let Some(model) = model_opt.as_ref() {
+                        if r < model.row_count() {
+                            let text = if model.col_count() > 0 { model.value_at(r, 0) } else { String::new() };
+                            selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected: Some(text),
+                                index: Some(r),
+                            });
+                        }
                     }
                 });
+
                 let activated_events = Rc::clone(&events);
-                click.connect_pressed(move |gesture, n_press, x, y| {
-                    if n_press != 2 {
-                        return;
-                    }
-                    let Some(grid) = gesture
-                        .widget()
-                        .and_then(|widget| widget.downcast::<gtk::TextView>().ok())
-                    else {
-                        return;
-                    };
-                    if let Some((index, _)) = data_grid_row_at(&grid, x, y) {
-                        activated_events.borrow_mut().push_back(UiEvent::Activated {
-                            widget_id,
-                            index: Some(index),
-                        });
+                let double_click_model = Rc::clone(&model_ref);
+                click.connect_pressed(move |_gesture, n_press, _x, y| {
+                    if n_press != 2 { return; }
+                    let r = (y / 24.0) as usize;
+                    let model_opt = double_click_model.borrow();
+                    if let Some(model) = model_opt.as_ref() {
+                        if r < model.row_count() {
+                            activated_events.borrow_mut().push_back(UiEvent::Activated {
+                                widget_id,
+                                index: Some(r),
+                            });
+                        }
                     }
                 });
-                grid.add_controller(click);
-                NativeWidget::DataGrid(grid)
+                area.add_controller(click);
+
+                NativeWidget::DataGrid(NativeDataGrid { area, model: model_ref })
             }
             WidgetKind::Canvas => {
                 let area = gtk::DrawingArea::new();
@@ -1734,16 +1764,17 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, _model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let NativeWidget::DataGrid(_) = widget else {
+        let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         };
-        // Similar to Win32, GTK's TextView doesn't inherently support a Virtual Model 
-        // well for a DataGrid. For Phase 1 we accept the model and do nothing.
-        // True virtual models will require switching to `GtkColumnView`.
+        
+        *grid.model.borrow_mut() = Some(model);
+        grid.area.queue_draw();
+        
         Ok(())
     }
 

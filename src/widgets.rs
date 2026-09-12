@@ -221,6 +221,25 @@ pub trait DataGridModel {
     fn cell_span(&self, _row: usize, _col: usize) -> (usize, usize) { (1, 1) }
 }
 
+/// A simple in-memory data grid model used for compatibility with `WidgetSpec::data_grid_rows`.
+pub struct SimpleDataGridModel {
+    pub rows: Vec<Vec<String>>,
+}
+
+impl DataGridModel for SimpleDataGridModel {
+    fn row_count(&self) -> usize {
+        self.rows.len()
+    }
+    
+    fn col_count(&self) -> usize {
+        self.rows.first().map(|r| r.len()).unwrap_or(0)
+    }
+    
+    fn value_at(&self, row: usize, col: usize) -> String {
+        self.rows.get(row).and_then(|r| r.get(col)).cloned().unwrap_or_default()
+    }
+}
+
 /// In-memory widget description shared between `Ui` and backends.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WidgetSpec {
