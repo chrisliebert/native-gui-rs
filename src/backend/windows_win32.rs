@@ -146,6 +146,7 @@ pub struct DataGridState {
     pub frozen_rows: usize,
     pub frozen_cols: usize,
     pub selection: std::collections::HashSet<(usize, usize)>,
+    pub active_editor: Option<(usize, usize, windows::Win32::Foundation::HWND)>,
 }
 
 pub struct Win32Backend {
@@ -1338,6 +1339,7 @@ impl Backend for Win32Backend {
                 frozen_rows,
                 frozen_cols,
                 selection,
+                active_editor: None,
             });
             let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);

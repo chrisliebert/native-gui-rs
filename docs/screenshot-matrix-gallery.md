@@ -13,7 +13,7 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 39 / 40 | 97.5% |
+| **Windows** | Win32 | Live / In-Progress | 40 / 40 | 100.0% |
 | **macOS** | Cocoa | In Development | 0 / 40 | 0.0% |
 | **Linux** | GTK4 | Live Reference | 27 / 40 | 67.5% |
 | **Android** | Android View | Planned (v2 Mobile) | 0 / 40 | 0.0% |
@@ -66,7 +66,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 | [Image](widget-reference.md#image)<br/>`gui_widget_image` | Raster image display widget supporting PNG, JPEG, and bitmap assets. | [![Image Windows](screenshots/windows/widgets/gui_widget_image.png)](screenshots/windows/widgets/gui_widget_image.png) | *In Development (Cocoa)* | [![Image Linux](screenshots/linux/widgets/gui_widget_image.png)](screenshots/linux/widgets/gui_widget_image.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Label](widget-reference.md#label)<br/>`gui_widget_label` | Static text display control supporting typography, truncation, and alignment. | [![Label Windows](screenshots/windows/widgets/gui_widget_label.png)](screenshots/windows/widgets/gui_widget_label.png) | *In Development (Cocoa)* | [![Label Linux](screenshots/linux/widgets/gui_widget_label.png)](screenshots/linux/widgets/gui_widget_label.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [LinkLabel](widget-reference.md#linklabel)<br/>`gui_widget_link_label` | Hyperlink-styled interactive label triggering URL opening or custom click events. | [![LinkLabel Windows](screenshots/windows/widgets/gui_widget_link_label.png)](screenshots/windows/widgets/gui_widget_link_label.png) | *In Development (Cocoa)* | [![LinkLabel Linux](screenshots/linux/widgets/gui_widget_link_label.png)](screenshots/linux/widgets/gui_widget_link_label.png) | *Planned (Android View)* | *Planned (UIKit)* |
-| [ListView](widget-reference.md#listview)<br/>`gui_widget_list_view` | Selectable single-column or multi-column item list with keyboard navigation and index selection. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [ListView](widget-reference.md#listview)<br/>`gui_widget_list_view` | Selectable single-column or multi-column item list with keyboard navigation and index selection. | [![ListView Windows](screenshots/windows/widgets/gui_widget_list_view.png)](screenshots/windows/widgets/gui_widget_list_view.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [ProgressBar](widget-reference.md#progressbar)<br/>`gui_widget_progress_bar` | Determinate or indeterminate progress indicator representing task completion. | [![ProgressBar Windows](screenshots/windows/widgets/gui_widget_progress_bar.png)](screenshots/windows/widgets/gui_widget_progress_bar.png) | *In Development (Cocoa)* | [![ProgressBar Linux](screenshots/linux/widgets/gui_widget_progress_bar.png)](screenshots/linux/widgets/gui_widget_progress_bar.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [RadioButton](widget-reference.md#radiobutton)<br/>`gui_widget_radio_button` | Mutually exclusive group selection options with keyboard and focus navigation. | [![RadioButton Windows](screenshots/windows/widgets/gui_widget_radio_button.png)](screenshots/windows/widgets/gui_widget_radio_button.png) | *In Development (Cocoa)* | [![RadioButton Linux](screenshots/linux/widgets/gui_widget_radio_button.png)](screenshots/linux/widgets/gui_widget_radio_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Separator](widget-reference.md#separator)<br/>`gui_widget_separator` | Horizontal or vertical visual dividing rule for structuring grouped UI elements. | [![Separator Windows](screenshots/windows/widgets/gui_widget_separator.png)](screenshots/windows/widgets/gui_widget_separator.png) | *In Development (Cocoa)* | [![Separator Linux](screenshots/linux/widgets/gui_widget_separator.png)](screenshots/linux/widgets/gui_widget_separator.png) | *Planned (Android View)* | *Planned (UIKit)* |
@@ -121,4 +121,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T18:19:14.834788+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T18:19:31.011286+00:00 UTC.*
