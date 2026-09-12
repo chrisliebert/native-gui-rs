@@ -569,3 +569,19 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 **Evidence rules.** A stored spec is not evidence. Each native cell must capture an accessibility-tree artifact (or equivalent query output) after widget creation and after a metadata update; the follow-up rows own their platform evidence and must keep the `UnsupportedCapability` error until the mapping is real.
 
 **Non-goals.** Inferring semantics from Canvas paint commands (interactive drawings need an explicit semantics tree — B-129); overriding native roles where the platform derives them; a full compliance/audit claim.
+
+### 8) Focus, tab order, and keyboard semantics (CAP-002)
+
+**Scope.** Portable focusability, deterministic traversal, the focus-loss contract, and — in follow-ups — keyboard/char events, IME, accelerator precedence, and caret metrics. Split 2026-09-12 into B-223 (shared model + Mock, delivered), B-224 (native focus application + evidence), B-225 (keyboard/char + IME + accelerators + caret), and B-226 (keyboard/taborder examples + docs).
+
+**Shared model (delivered by B-223, 2026-09-12).**
+
+- `default_focusable(kind)` — every `WidgetKind` has an explicit default (interactive controls and `Canvas` focusable; layout/decoration kinds not). The match is exhaustive, so a new kind fails to compile until its default is chosen.
+- `WidgetSpec.focusable: Option<bool>` plus `with_focusable`; `is_focusable(spec)` resolves override-then-default.
+- Tab order is deterministic: candidates are the focusable widgets whose own and ancestors' `enabled` flags allow input, ordered by `WidgetId` (creation order). Visibility does not participate yet (the model has no per-widget hidden state).
+- `Ui::{set_focusable, is_focusable, focus, focused, focus_order, focus_next, focus_previous}` — programmatic focus for any existing widget; traversal wraps at both ends and skips disabled subtrees; removing the focused widget clears the record.
+- `UiEvent::FocusChanged { widget_id, focused }` — emitted by the backend on focus transitions (Mock today; native producers in B-224). `Ui` keeps its focus record in sync from the event.
+
+**Backend contract.** `Backend::{set_focus, set_focusable}` default to the typed `GuiError::UnsupportedCapability` — no silent no-ops until the native mapping lands (B-224: GTK `grab_focus`/`set_can_focus`, Win32 `SetFocus`/`WS_TABSTOP` with `WM_SETFOCUS`/`WM_KILLFOCUS`, Cocoa `makeFirstResponder`).
+
+**Evidence rules (B-224/B-225).** Focus is only portable when the same scenario passes on Mock and the native lanes with a focus artifact (focused-control query after `Ui::focus`, Tab/Shift+Tab traversal, focus-loss event on window deactivate). Mock fixtures are the oracle for ordering and skipping rules.
