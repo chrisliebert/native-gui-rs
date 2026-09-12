@@ -19,6 +19,31 @@ pub enum UiEvent {
         widget_id: WidgetId,
         indices: Vec<usize>,
     },
+    /// A grid cell was clicked (DataGrid).
+    GridCellClicked {
+        widget_id: WidgetId,
+        row: usize,
+        col: usize,
+    },
+    /// A range of cells was selected (DataGrid).
+    GridSelectionChanged {
+        widget_id: WidgetId,
+        /// List of (row, col) tuples representing selected cells
+        selected_ranges: Vec<(usize, usize)>,
+    },
+    /// In-place editing started on a cell.
+    GridCellEditingStarted {
+        widget_id: WidgetId,
+        row: usize,
+        col: usize,
+    },
+    /// In-place editing finished on a cell.
+    GridCellEditingFinished {
+        widget_id: WidgetId,
+        row: usize,
+        col: usize,
+        new_value: String,
+    },
     /// A row (list/tree widgets) or line (DataGrid) was activated via
     /// double-click; `index` is the row/line position when the backend can
     /// report it.

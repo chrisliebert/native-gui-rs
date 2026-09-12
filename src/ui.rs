@@ -69,8 +69,16 @@ pub trait Backend {
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
-    /// Sets row-major cell data for a data grid widget.
+    /// Sets row-major cell data for a data grid widget (legacy string matrix).
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
+    /// Sets a virtual data model for a data grid widget.
+    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()>;
+    /// Sets the height of a specific row in a data grid widget.
+    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, row: usize, height: i32) -> GuiResult<()>;
+    /// Sets the width of a specific column in a data grid widget.
+    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, col: usize, width: i32) -> GuiResult<()>;
+    /// Sets the number of frozen rows and columns in a data grid widget.
+    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, rows: usize, cols: usize) -> GuiResult<()>;
     /// Sets hierarchical items for a tree view widget.
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
     /// Sets preferred position for widgets.
@@ -476,6 +484,35 @@ impl<B: Backend> Ui<B> {
 
         spec.data_grid_rows = rows.to_vec();
         self.backend.set_data_grid_rows(widget_id, rows)
+    }
+
+    /// Sets a virtual data model for a data grid widget.
+    pub fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
+        }
+        self.backend.set_data_grid_model(widget_id, model)
+    }
+
+    /// Sets the height of a specific row in a data grid widget.
+    pub fn set_data_grid_row_height(&mut self, widget_id: WidgetId, row: usize, height: i32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        self.backend.set_data_grid_row_height(widget_id, row, height)
+    }
+
+    /// Sets the width of a specific column in a data grid widget.
+    pub fn set_data_grid_col_width(&mut self, widget_id: WidgetId, col: usize, width: i32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        self.backend.set_data_grid_col_width(widget_id, col, width)
+    }
+
+    /// Sets the number of frozen rows and columns in a data grid widget.
+    pub fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, rows: usize, cols: usize) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        self.backend.set_data_grid_frozen_panes(widget_id, rows, cols)
     }
 
     /// Sets hierarchical items for a tree view widget.

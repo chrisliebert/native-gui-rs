@@ -162,6 +162,65 @@ impl TreeItem {
     }
 }
 
+/// Text alignment for widgets and grid cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextAlignment {
+    Left,
+    Center,
+    Right,
+}
+
+/// Attributes for a `WidgetKind::DataGrid` cell (Phase 2).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct GridCellAttr {
+    pub bg_color: Option<Color>,
+    pub text_color: Option<Color>,
+    pub alignment: Option<TextAlignment>,
+    pub font_bold: bool,
+    pub font_italic: bool,
+    pub font_size: Option<u8>,
+}
+
+/// Built-in editors for a `WidgetKind::DataGrid` cell (Phase 3).
+#[derive(Debug, Clone, PartialEq)]
+pub enum GridCellEditor {
+    Text,
+    Boolean,
+    Enum(Vec<String>),
+    Number { min: i32, max: i32, step: i32 },
+}
+
+/// Built-in renderers for a `WidgetKind::DataGrid` cell (Phase 4).
+#[derive(Debug, Clone, PartialEq)]
+pub enum GridCellRenderer {
+    Text,
+    Boolean,
+    Canvas(CanvasScene),
+}
+
+/// Virtual data model for `WidgetKind::DataGrid` (Phase 1-5 implementation).
+pub trait DataGridModel {
+    /// Returns the total number of rows.
+    fn row_count(&self) -> usize;
+    /// Returns the total number of columns.
+    fn col_count(&self) -> usize;
+    /// Returns the string value for a given cell.
+    fn value_at(&self, row: usize, col: usize) -> String;
+    
+    // Phase 2: Formatting
+    fn get_attr(&self, _row: usize, _col: usize) -> Option<GridCellAttr> { None }
+    
+    // Phase 3: Editing
+    fn set_value_at(&mut self, _row: usize, _col: usize, _value: String) {}
+    fn get_editor(&self, _row: usize, _col: usize) -> Option<GridCellEditor> { None }
+    
+    // Phase 4: Custom Renderers
+    fn get_renderer(&self, _row: usize, _col: usize) -> Option<GridCellRenderer> { None }
+    
+    // Phase 5: Cell Merging
+    fn cell_span(&self, _row: usize, _col: usize) -> (usize, usize) { (1, 1) }
+}
+
 /// In-memory widget description shared between `Ui` and backends.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WidgetSpec {

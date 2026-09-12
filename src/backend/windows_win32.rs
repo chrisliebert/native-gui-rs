@@ -1237,6 +1237,34 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_data_grid_model(&mut self, widget_id: WidgetId, _model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
+        }
+        // In the Win32 backend, DataGrid is currently an EDIT control. 
+        // Fully supporting Virtual Models requires changing to a custom owner-draw List View
+        // or a custom painted window. For Phase 1, we just accept the model and do nothing.
+        Ok(())
+    }
+
+    fn set_data_grid_row_height(&mut self, widget_id: WidgetId, _row: usize, _height: i32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        Ok(())
+    }
+
+    fn set_data_grid_col_width(&mut self, widget_id: WidgetId, _col: usize, _width: i32) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        Ok(())
+    }
+
+    fn set_data_grid_frozen_panes(&mut self, widget_id: WidgetId, _rows: usize, _cols: usize) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) { return Err(GuiError::WidgetNotFound(widget_id.0)); }
+        Ok(())
+    }
+
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[crate::TreeItem]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
