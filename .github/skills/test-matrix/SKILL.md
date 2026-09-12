@@ -76,7 +76,8 @@ Stop at the first failure and record it; do not ask before continuing.
 - L3: `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
 
 **Native cell on macOS (Cocoa, `MATRIX-007`)**
-- `cargo check --examples --features cocoa-backend` (L0 only until the backend exists).
+- Cross-target L0 from any host — load the `macos-verify` skill for the full lane: `rustup target add aarch64-apple-darwin`, then `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` and `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` (both verified working from Windows; type-check only, no linking).
+- On a macOS host: `cargo check --examples --features cocoa-backend`; runtime behavior and L4 screenshots (`scripts/capture_macos_screenshots.sh`) need a real Mac.
 
 ## Step 6 — Decide the next course of action (no user input)
 

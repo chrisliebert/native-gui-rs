@@ -24,6 +24,10 @@ Read `docs/widget-expansion-roadmap.md` — it is the source of truth for widget
 8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `src/widgets.rs`/`src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
 9. **Docs** — update `docs/widget-reference.md`, the README widget table, and mark the widget done in `docs/widget-expansion-roadmap.md`.
 
+## Cocoa (macOS, in development)
+
+Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior use the `cocoa-backend` skill (AppKit mapping table, `MacosBackend` architecture, objc2 vs deprecated cocoa decision) and the `macos-verify` skill (cross-target checks that run from Windows/Linux).
+
 ## Validate
 
 - `cargo test`
@@ -32,6 +36,7 @@ Read `docs/widget-expansion-roadmap.md` — it is the source of truth for widget
 - `cargo nextest run --profile ci` (headless Mock tests)
 - `cargo run --features gtk-backend --example gui_widget_<name>` (native; needs GTK4 + display)
 - On Windows: `cargo check --examples --features windows-backend` and `cargo test --no-default-features --features windows-backend`
+- macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works from any host; details in the `macos-verify` skill)
 
 ## Verified GTK4 mappings (from `linux_gtk.rs`)
 
