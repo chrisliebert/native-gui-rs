@@ -26,6 +26,7 @@ This directory is organized by how a contributor uses the project. The files bel
 ## Product And Planning
 
 - [Product Improvements Roadmap](product-improvements-roadmap.md) - milestone sequencing and PRD story mapping.
+- [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) - quarterly horizons, agent workstreams, file ownership, capacity gates, and sprint packaging across desktop, Canvas, advanced controls, and mobile.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) - 2026-2031 strategy for PropertyGrid, StyledText, and WebView equivalents.
 - [User Stories](user-stories.md) - personas, stories, and acceptance criteria.
 - [Backlog](backlog.md) - the active development coordination log.

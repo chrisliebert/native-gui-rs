@@ -3,6 +3,8 @@
 > **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
 > **Scope note:** This is a v2+ companion to the desktop v1 roadmap. It does not change the `prd.md` decision that Android and iOS are out of scope for v1. Delivery dates assume the dedicated capacity in section 7 and do not reuse capacity already assigned to the advanced-controls program.
+>
+> **Execution note:** Quarterly mobile workstreams, sprint packaging, file ownership, and cross-program concurrency are maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md). This strategy defines mobile outcomes and gates; the execution plan defines how agents work in parallel.
 
 ---
 

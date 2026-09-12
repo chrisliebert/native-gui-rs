@@ -13,7 +13,7 @@
 - `samples/Makefile.in` at `wxWidgets/wxWidgets@master`
   - Unix aggregate makefile delegates build targets to configured `SAMPLES_SUBDIRS`; it is not itself a complete catalog.
 - Temporary sparse checkout of `wxWidgets/wxWidgets@f854225f8c6709669b9a26f1d169fea76861fe67`
-  - Pinned `master` snapshot committed 2026-09-11T16:55:12+02:00. It contains 89 top-level sample directories, 107 executable targets declared by per-sample Bakefiles, and one sample DLL target.
+  - Pinned `master` snapshot committed 2026-09-11T16:55:12+02:00. It contains 89 top-level sample directories, 107 executable targets declared by per-sample Bakefiles, one Win32 sample DLL target, and one conditional GUI renderer plugin.
   - Multi-program areas are `html` (8 executables), `opengl` (4), `ipc` (4), `sockets` (4), `dll` (2 executables plus 1 DLL), and `webview` (main executable plus a conditional CEF helper process).
 - `docs/example-gallery.md`
   - Local examples already cover five complete app workflows (TODO board, file manager, notepad, calculator, WYSIWYG designer), baseline/event/menu demonstrations, and focused examples for the implemented widget set.
@@ -50,6 +50,18 @@
   - The page itself states that its list of “almost 100” samples is incomplete. Current source areas omitted from its table of contents include `fswatcher`, `preferences`, `ribbon`, `stylus`, `taskbarbutton`, `touchtest`, `treelist`, and `xti`, confirming that repository source/build metadata must remain the inventory authority.
 - #fetch:https://docs.wxwidgets.org/latest/overview_helloworld.html
   - Official Hello World guide corroborates the minimal sample’s role as an application skeleton and distinguishes simple code-built examples from more realistic XRC-defined interfaces.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_file_system_watcher.html
+  - File watching is implemented on MSW, macOS, and GTK, but event fidelity differs: MSW does not report access, macOS reports creation/deletion but not access/modification and does not coalesce rename pairs, and recursive watching is potentially expensive outside MSW/macOS.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_task_bar_icon.html
+  - Tray/taskbar icons span Windows, macOS, and Unix, but Linux desktop availability and mouse events vary; capability detection and optional UX are required.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_power_event.html
+  - Power suspend/resume events are generated on MSW, Linux, and Cocoa, with resource acquisition required on Linux/macOS and some event/veto differences.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_task_bar_button.html
+  - Taskbar progress, overlays, thumbnail clipping/toolbars, and jump-list-adjacent behavior are wxMSW-only.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_accessible.html
+  - The sampled `wxAccessible` API implements Microsoft Active Accessibility only and is wxMSW-only; the broader accessibility concept remains a cross-platform requirement but cannot be ported by copying this API.
+- #fetch:https://docs.wxwidgets.org/latest/classwx_media_ctrl.html
+  - Media playback is a portable concept backed by platform runtimes (DirectShow/WMP, QuickTime, GStreamer), with backend-dependent playback-rate, native-controls, codec, and URI behavior.
 
 ### Project Conventions
 
@@ -83,7 +95,7 @@ Pending verified representative examples.
 ### API and Schema Documentation
 
 - Snapshot: `wxWidgets/wxWidgets@f854225f8c6709669b9a26f1d169fea76861fe67` (`master`, observed 2026-09-12).
-- Scope: 89 sample directories; 107 declared executable targets; one declared DLL target.
+- Scope: 89 sample directories; 107 declared executable targets; one declared DLL target (`my_dll`); one conditional shared renderer plugin (`renddll`).
 - Unit of catalog: one row per top-level directory, with every nested or cooperating program named in that row.
 - Port notation: `All` means conceptually cross-platform across primary wxWidgets desktop ports, subject to feature availability; explicit `Win`, `macOS`, or backend notes identify source/build restrictions.
 
