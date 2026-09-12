@@ -211,6 +211,24 @@ impl Win32Backend {
                 }
             }
 
+            let grid_class_name_w = to_wide("NgrsDataGrid");
+            let grid_wc = WNDCLASSW {
+                hCursor: cursor,
+                hInstance: hinstance.into(),
+                lpszClassName: PCWSTR(grid_class_name_w.as_ptr()),
+                style: CS_HREDRAW | CS_VREDRAW,
+                lpfnWndProc: Some(data_grid_window_proc),
+                hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH((5 + 1) as _),
+                ..Default::default()
+            };
+            let grid_atom = RegisterClassW(&grid_wc);
+            if grid_atom == 0 {
+                let err = GetLastError();
+                if err.0 != 1410 {
+                    return Err(GuiError::Backend(format!("RegisterClassW for NgrsDataGrid failed: {}", err.0)));
+                }
+            }
+
             Ok(Self {
                 widgets: HashMap::new(),
                 demo_cube_widgets: HashSet::new(),
@@ -763,14 +781,8 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::DataGrid => (
-                    w!("EDIT"),
-                    WS_CHILD
-                        | WS_VISIBLE
-                        | WS_BORDER
-                        | WS_VSCROLL
-                        | WINDOW_STYLE(ES_MULTILINE as u32)
-                        | WINDOW_STYLE(ES_AUTOVSCROLL as u32)
-                        | WINDOW_STYLE(ES_READONLY as u32),
+                    w!("NgrsDataGrid"),
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_HSCROLL,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -855,9 +867,13 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::DataGrid {
-                set_data_grid_rows(hwnd, &spec.data_grid_rows)
-                    .map_err(|e| GuiError::Backend(e.to_string()))?;
-                install_data_grid_subclass(hwnd);
+                if !spec.data_grid_rows.is_empty() {
+                    // Legacy rows support is now mapped to setting a SimpleDataGridModel
+                    let model = Box::new(crate::widgets::SimpleDataGridModel {
+                        rows: spec.data_grid_rows.clone(),
+                    });
+                    self.set_data_grid_model(spec.id, model)?;
+                }
             }
 
             if spec.kind == WidgetKind::TreeView {
@@ -1237,16 +1253,31 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn set_data_grid_model(&mut self, widget_id: WidgetId, _model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
+    fn set_data_grid_model(&mut self, widget_id: WidgetId, model: Box<dyn crate::widgets::DataGridModel>) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         }
-        // In the Win32 backend, DataGrid is currently an EDIT control. 
-        // Fully supporting Virtual Models requires changing to a custom owner-draw List View
-        // or a custom painted window. For Phase 1, we just accept the model and do nothing.
+        
+        let hwnd = self.widgets[&widget_id].hwnd;
+        unsafe {
+            // Free any previous model.
+            use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW, SetWindowLongPtrW};
+            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+            if !ptr.is_null() {
+                let _ = Box::from_raw(ptr);
+            }
+            
+            // Box the fat pointer into a thin pointer and store it.
+            let thin_ptr = Box::into_raw(Box::new(model));
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
+            
+            // Invalidate the window to trigger a repaint.
+            windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true.into());
+        }
+        
         Ok(())
     }
 
@@ -2601,6 +2632,86 @@ unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) 
         PCWSTR(title_w.as_ptr()),
         MB_OK | icon,
     );
+}
+
+unsafe extern "system" fn data_grid_window_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    const WM_PAINT: u32 = 0x000F;
+    const WM_DESTROY: u32 = 0x0002;
+    const WM_VSCROLL: u32 = 0x0115;
+    const WM_HSCROLL: u32 = 0x0114;
+    const WM_LBUTTONDOWN: u32 = 0x0201;
+    use windows::Win32::UI::WindowsAndMessaging::{GWLP_USERDATA, GetWindowLongPtrW};
+
+    if msg == WM_PAINT {
+        let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
+        let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
+        
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+        if !ptr.is_null() {
+            let model = &**ptr;
+            let row_height = 24;
+            let col_width = 120;
+            
+            let max_rows = model.row_count();
+            let max_cols = model.col_count();
+            
+            let mut y = 0;
+            for r in 0..max_rows {
+                let mut x = 0;
+                for c in 0..max_cols {
+                    let mut rect = RECT {
+                        left: x,
+                        top: y,
+                        right: x + col_width,
+                        bottom: y + row_height,
+                    };
+                    
+                    let text = model.value_at(r, c);
+                    let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                    
+                    windows::Win32::Graphics::Gdi::DrawTextW(
+                        hdc, 
+                        &mut text_w, 
+                        &mut rect as *mut _, 
+                        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(windows::Win32::Graphics::Gdi::DT_LEFT.0 | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0 | windows::Win32::Graphics::Gdi::DT_VCENTER.0)
+                    );
+                    
+                    windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                    windows::Win32::Graphics::Gdi::LineTo(hdc, x + col_width, y);
+                    windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
+                    windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + row_height);
+                    
+                    x += col_width;
+                }
+                y += row_height;
+            }
+        }
+        
+        windows::Win32::Graphics::Gdi::EndPaint(hwnd, &ps);
+        return LRESULT(0);
+    }
+
+    if msg == WM_LBUTTONDOWN {
+        let x = (lparam.0 as u32) & 0xFFFF;
+        let y = ((lparam.0 as u32) >> 16) & 0xFFFF;
+        let r = (y / 24) as usize;
+        let c = (x / 120) as usize;
+        let _ = PostMessageW(Some(hwnd), WM_BRIDGED_GRID_SELECT, WPARAM(r), LPARAM(c as isize));
+    }
+
+    if msg == WM_DESTROY {
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Box<dyn crate::widgets::DataGridModel>;
+        if !ptr.is_null() {
+            let _ = Box::from_raw(ptr);
+        }
+    }
+
+    DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
 
