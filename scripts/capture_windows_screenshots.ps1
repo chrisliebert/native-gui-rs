@@ -154,12 +154,12 @@ foreach ($ex in $TargetExamples) {
     try {
         $proc.Refresh()
         $hWnd = $proc.MainWindowHandle
-        if ($hWnd -eq [IntPtr]::Zero) {
+        if ($null -eq $hWnd -or $hWnd -eq [IntPtr]::Zero) {
             $hWnd = [Win32Capture]::GetForegroundWindow()
         }
 
         $captured = $false
-        if (-not $FullScreen -and $hWnd -ne [IntPtr]::Zero) {
+        if (-not $FullScreen -and $null -ne $hWnd -and $hWnd -ne [IntPtr]::Zero) {
             [Win32Capture]::SetForegroundWindow($hWnd) | Out-Null
             Start-Sleep -Milliseconds 200
 
