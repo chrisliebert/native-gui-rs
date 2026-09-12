@@ -1,19 +1,30 @@
 // macos_cocoa.rs
-// macOS (AppKit) backend — core milestones B-178/B-179 in `docs/backlog.md`.
+// macOS (AppKit) backend — core milestones B-178/B-179/B-190/B-191 in `docs/backlog.md`.
 //
 // Implements the shared `Backend` contract with real AppKit controls for the
 // core widget set (Window, Container, Button, Label, TextInput, Checkbox,
-// RadioButton), the widget lifecycle operations, native event translation
+// RadioButton) and the basic-control catalog (Slider, SpinBox, Separator,
+// GroupBox, ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker,
+// LinkLabel), the widget lifecycle operations, native event translation
 // (button clicks, window close/resize via an Objective-C target/delegate
 // bridge), the application menu bar, programmatic confirm dialogs (`NSAlert`),
-// and the OS clipboard (`NSPasteboard`). The remaining widget catalog arrives
-// in B-180; anything unmapped keeps failing with a structured `GuiError`
-// instead of silently doing nothing.
+// the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
+// `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
+// `Canvas` (an `NGRSCanvasView` subclass that replays `CanvasScene`
+// primitives in `drawRect:`). `VulkanCanvas` returns a structured
+// `UnsupportedWidget` because macOS has no portable Vulkan equivalent.
+//
+// The collection controls (ListView, TreeView, DataList, DataGrid) remain
+// structured errors: their `NSTableView`/`NSOutlineView` data-source bridge is
+// selector-sensitive and needs a live macOS smoke, so it is tracked separately
+// (`docs/backlog.md` B-200). Anything unmapped keeps failing with a structured
+// `GuiError` instead of silently doing nothing.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
 // bottom-left origin. Each widget keeps its desired top-left frame
 // (`x, y, width, height`, relative to its parent); the backend converts it to
-// an AppKit frame whenever the frame is applied.
+// an AppKit frame whenever the frame is applied. The canvas view overrides
+// `isFlipped` so its own drawing space is top-left as well.
 //
 // All AppKit calls must run on the main thread.
 
@@ -36,14 +47,15 @@ use cocoa::base::{id, nil, BOOL, NO, YES};
 use cocoa::foundation::{NSDate, NSPoint, NSRect, NSSize, NSString};
 use objc::declare::ClassDecl;
 use objc::runtime::{Class, Object, Sel};
-use objc::{class, msg_send, sel, sel_impl};
+use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
 
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, TreeItem, WidgetId,
+    WidgetKind, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -56,8 +68,18 @@ const NS_CONTROL_STATE_ON: i64 = 1;
 const ACTION_KIND_CLICKED: u64 = 0;
 const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
+const ACTION_KIND_FILE_CHOOSER: u64 = 3;
+const ACTION_KIND_ALERT: u64 = 4;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
+/// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
+const NS_MODAL_RESPONSE_OK: i64 = 1;
+/// `NSAlertStyle` values (warning, informational, critical).
+const NS_ALERT_STYLE_WARNING: i64 = 0;
+const NS_ALERT_STYLE_INFORMATIONAL: i64 = 1;
+const NS_ALERT_STYLE_CRITICAL: i64 = 2;
+/// `NSCompositingOperationSourceOver`, used when drawing canvas images.
+const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
 const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
 
@@ -102,6 +124,10 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Image => (200, 200),
         WidgetKind::DatePicker => (160, 24),
         WidgetKind::LinkLabel => (200, 20),
+        WidgetKind::SplitPane => (400, 300),
+        WidgetKind::FileChooserDialog => (220, 36),
+        WidgetKind::AlertDialog => (180, 40),
+        WidgetKind::Canvas => (320, 240),
         _ => (200, 24),
     }
 }
@@ -125,6 +151,8 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::SpinBox
             | WidgetKind::ComboBox
             | WidgetKind::DatePicker
+            | WidgetKind::FileChooserDialog
+            | WidgetKind::AlertDialog
     )
 }
 
@@ -147,6 +175,20 @@ thread_local! {
     /// Target URLs for `LinkLabel` widgets, read by the action bridge when a
     /// link is clicked (`LinkActivated`).
     static LINK_URLS: RefCell<HashMap<u64, String>> = RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Latest `CanvasScene` per canvas widget id; `NGRSCanvasView` replays it
+    /// in `drawRect:` and `set_canvas_scene` requests a redraw.
+    static CANVAS_SCENES: RefCell<HashMap<u64, crate::CanvasScene>> =
+        RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// Title (alert message) and severity per `AlertDialog` widget id; the
+    /// action bridge reads it when the dialog button is activated.
+    static ALERT_INFO: RefCell<HashMap<u64, (String, AlertLevel)>> =
+        RefCell::new(HashMap::new());
 }
 
 fn push_bridged_event(event: UiEvent) {
@@ -179,6 +221,17 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
                 },
                 None => return,
             },
+            ACTION_KIND_FILE_CHOOSER => UiEvent::SelectionChanged {
+                widget_id: WidgetId(first),
+                selected: run_open_panel(),
+                index: None,
+            },
+            ACTION_KIND_ALERT => {
+                show_alert_dialog_for(WidgetId(first));
+                // Modal, matching the Win32 alert-button behaviour: the
+                // activation itself produces no `UiEvent`.
+                return;
+            }
             _ => return,
         };
         push_bridged_event(event);
@@ -270,6 +323,242 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     delegate
 }
 
+/// `NSRect` as seen by the canvas `drawRect:` override. The upstream geometry
+/// types do not implement `objc::Encode`, so a transparent wrapper carries the
+/// modern `CGRect` encoding; layout and ABI match `NSRect` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+#[allow(dead_code)] // The dirty rect is provided by AppKit; its value is unused.
+struct CanvasDirtyRect(NSRect);
+
+unsafe impl Encode for CanvasDirtyRect {
+    fn encode() -> Encoding {
+        // NSRect is CGRect on 64-bit macOS: origin and size of doubles.
+        unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
+    }
+}
+
+/// Converts a shared-model canvas rectangle into an `NSRect`. The canvas view
+/// is flipped, so no coordinate translation is needed.
+fn canvas_rect(rect: CanvasRect) -> NSRect {
+    NSRect::new(
+        NSPoint::new(rect.x as f64, rect.y as f64),
+        NSSize::new(rect.width as f64, rect.height as f64),
+    )
+}
+
+/// Creates an `NSColor` for a shared-model RGB color (autoreleased).
+unsafe fn make_ns_color(color: Color) -> id {
+    msg_send![
+        class!(NSColor),
+        colorWithCalibratedRed: f64::from(color.r) / 255.0
+        green: f64::from(color.g) / 255.0
+        blue: f64::from(color.b) / 255.0
+        alpha: 1.0f64
+    ]
+}
+
+/// Sets the current fill or stroke color for canvas drawing.
+unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
+    let ns_color = make_ns_color(color);
+    if for_stroke {
+        let _: () = msg_send![ns_color, setStroke];
+    } else {
+        let _: () = msg_send![ns_color, setFill];
+    }
+}
+
+/// Replays a canvas scene into the current graphics context (called from the
+/// flipped canvas view's `drawRect:`).
+unsafe fn draw_canvas_scene(scene: &crate::CanvasScene) {
+    // Explicit white background keeps the canvas visually consistent with the
+    // other backends.
+    let white: id = msg_send![class!(NSColor), whiteColor];
+    let _: () = msg_send![white, setFill];
+    let bounds = NSRect::new(
+        NSPoint::new(0.0, 0.0),
+        NSSize::new(scene.logical_width as f64, scene.logical_height as f64),
+    );
+    let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+
+    for primitive in &scene.primitives {
+        match primitive {
+            CanvasPrimitive::Rect {
+                rect,
+                fill,
+                stroke,
+                stroke_width,
+            } => {
+                let ns_rect = canvas_rect(*rect);
+                if let Some(fill) = fill {
+                    apply_ns_color(*fill, false);
+                    let _: () = msg_send![class!(NSBezierPath), fillRect: ns_rect];
+                }
+                if let Some(stroke) = stroke {
+                    apply_ns_color(*stroke, true);
+                    let path: id = msg_send![class!(NSBezierPath), bezierPathWithRect: ns_rect];
+                    let _: () = msg_send![path, setLineWidth: f64::from((*stroke_width).max(1))];
+                    let _: () = msg_send![path, stroke];
+                }
+            }
+            CanvasPrimitive::Line {
+                from,
+                to,
+                color,
+                width,
+            } => {
+                apply_ns_color(*color, true);
+                let path: id = msg_send![class!(NSBezierPath), bezierPath];
+                let _: () =
+                    msg_send![path, moveToPoint: NSPoint::new(from.0 as f64, from.1 as f64)];
+                let _: () = msg_send![path, lineToPoint: NSPoint::new(to.0 as f64, to.1 as f64)];
+                let _: () = msg_send![path, setLineWidth: f64::from((*width).max(1))];
+                let _: () = msg_send![path, stroke];
+            }
+            CanvasPrimitive::Text {
+                pos,
+                text,
+                color,
+                size,
+            } => {
+                let value = make_nsstring(text);
+                let font: id =
+                    msg_send![class!(NSFont), systemFontOfSize: f64::from((*size).max(1))];
+                let attributes: id = msg_send![class!(NSMutableDictionary), dictionary];
+                // The runtime values of the attribute names are stable
+                // (`"NSFont"` and `"NSColor"`), avoiding extra bindings.
+                let key_font = make_nsstring("NSFont");
+                let key_color = make_nsstring("NSColor");
+                let ns_color = make_ns_color(*color);
+                let _: () = msg_send![attributes, setObject: font forKey: key_font];
+                let _: () = msg_send![attributes, setObject: ns_color forKey: key_color];
+                let _: () = msg_send![
+                    value,
+                    drawAtPoint: NSPoint::new(pos.0 as f64, pos.1 as f64)
+                    withAttributes: attributes
+                ];
+                release_object(value);
+                release_object(key_font);
+                release_object(key_color);
+            }
+            CanvasPrimitive::Image { rect, source } => {
+                let path = make_nsstring(source);
+                let image: id = msg_send![class!(NSImage), alloc];
+                let image: id = msg_send![image, initWithContentsOfFile: path];
+                release_object(path);
+                if image != nil {
+                    let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+                    let _: () = msg_send![
+                        image,
+                        drawInRect: canvas_rect(*rect)
+                        fromRect: zero
+                        operation: NS_COMPOSITING_OPERATION_SOURCE_OVER
+                        fraction: 1.0f64
+                    ];
+                    release_object(image);
+                }
+            }
+        }
+    }
+}
+
+/// Runs an `NSOpenPanel`; returns the chosen path (`None` on cancel).
+unsafe fn run_open_panel() -> Option<String> {
+    let panel: id = msg_send![class!(NSOpenPanel), alloc];
+    let panel: id = msg_send![panel, init];
+    if panel == nil {
+        return None;
+    }
+    let _: () = msg_send![panel, setCanChooseFiles: YES];
+    let _: () = msg_send![panel, setCanChooseDirectories: NO];
+    let _: () = msg_send![panel, setAllowsMultipleSelection: NO];
+    let response: i64 = msg_send![panel, runModal];
+    let mut selected = None;
+    if response == NS_MODAL_RESPONSE_OK {
+        let url: id = msg_send![panel, URL];
+        if url != nil {
+            let path: id = msg_send![url, path];
+            if path != nil {
+                let utf8: *const std::os::raw::c_char = msg_send![path, UTF8String];
+                if !utf8.is_null() {
+                    selected = Some(
+                        std::ffi::CStr::from_ptr(utf8)
+                            .to_string_lossy()
+                            .into_owned(),
+                    );
+                }
+            }
+        }
+    }
+    let _: () = msg_send![panel, release];
+    selected
+}
+
+/// Shows the `AlertDialog` message registered for `widget_id` as an app-modal
+/// `NSAlert`, mirroring the Win32 `MessageBoxW` implementation.
+unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
+    let info = ALERT_INFO.with(|map| map.borrow().get(&widget_id.0).cloned());
+    let (message, level) = info.unwrap_or_else(|| (String::new(), AlertLevel::Info));
+    let alert: id = msg_send![class!(NSAlert), alloc];
+    let alert: id = msg_send![alert, init];
+    if alert == nil {
+        return;
+    }
+    let style = match level {
+        AlertLevel::Info => NS_ALERT_STYLE_INFORMATIONAL,
+        AlertLevel::Warning => NS_ALERT_STYLE_WARNING,
+        AlertLevel::Error => NS_ALERT_STYLE_CRITICAL,
+    };
+    let _: () = msg_send![alert, setAlertStyle: style];
+    let message_text = make_nsstring(&message);
+    let ok = make_nsstring("OK");
+    let _: () = msg_send![alert, setMessageText: message_text];
+    let _: id = msg_send![alert, addButtonWithTitle: ok];
+    let _: i64 = msg_send![alert, runModal];
+    let _: () = msg_send![alert, release];
+    release_object(message_text);
+    release_object(ok);
+}
+
+/// Draws the owning widget's scene; registered as `drawRect:` on
+/// `NGRSCanvasView`.
+extern "C" fn draw_canvas_rect(this: &Object, _cmd: Sel, _dirty: CanvasDirtyRect) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let scene = CANVAS_SCENES.with(|scenes| scenes.borrow().get(&widget_id).cloned());
+        if let Some(scene) = scene {
+            draw_canvas_scene(&scene);
+        }
+    }
+}
+
+/// Reports a top-left origin for the canvas view so scene coordinates apply
+/// directly.
+extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
+    YES
+}
+
+/// Returns the process-wide canvas view class, registering it on first use.
+fn canvas_view_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSCanvasView") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSCanvasView", class!(NSView))
+        .expect("NGRSCanvasView class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(drawRect:),
+            draw_canvas_rect as extern "C" fn(&Object, Sel, CanvasDirtyRect),
+        );
+        decl.add_method(
+            sel!(isFlipped),
+            canvas_is_flipped as extern "C" fn(&Object, Sel) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
 /// Wires the native event bridge for a freshly created widget: buttons and
 /// check/radio buttons get an action target, windows get a delegate. The
 /// returned object is retained by the caller (AppKit targets/delegates are not).
@@ -284,6 +573,21 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
         WidgetKind::LinkLabel => {
             // The clicked URL is resolved from the link registry at click time.
             let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
+            NSButton::setTarget_(view, target);
+            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            Ok(Some(target))
+        }
+        WidgetKind::FileChooserDialog => {
+            // The click runs an `NSOpenPanel`; the result is pushed as
+            // `SelectionChanged`.
+            let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
+            NSButton::setTarget_(view, target);
+            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            Ok(Some(target))
+        }
+        WidgetKind::AlertDialog => {
+            // The click shows the registered message as an `NSAlert`.
+            let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
             NSButton::setTarget_(view, target);
             NSButton::setAction_(view, sel!(ngrsHandleAction:));
             Ok(Some(target))
@@ -412,7 +716,7 @@ impl MacosBackend {
 
     fn not_implemented(operation: &str) -> GuiError {
         GuiError::Backend(format!(
-            "macOS backend: {operation} is not implemented yet (see docs/backlog.md B-180)"
+            "macOS backend: {operation} is not implemented yet (see docs/backlog.md B-200)"
         ))
     }
 
@@ -785,9 +1089,49 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             link
         }
+        WidgetKind::SplitPane => {
+            let split: id = msg_send![class!(NSSplitView), alloc];
+            let split: id = msg_send![split, initWithFrame: rect];
+            split
+        }
+        WidgetKind::FileChooserDialog | WidgetKind::AlertDialog => {
+            let button = NSButton::initWithFrame_(NSButton::alloc(nil), rect);
+            NSButton::setBezelStyle_(button, NSBezelStyle::NSRoundedBezelStyle);
+            if let Some(text) = &spec.text {
+                let title = make_nsstring(text);
+                NSButton::setTitle_(button, title);
+                release_object(title);
+            }
+            if spec.kind == WidgetKind::AlertDialog {
+                ALERT_INFO.with(|map| {
+                    map.borrow_mut().insert(
+                        spec.id.0,
+                        (
+                            spec.text.clone().unwrap_or_default(),
+                            spec.alert_level.unwrap_or(AlertLevel::Info),
+                        ),
+                    );
+                });
+            }
+            button
+        }
+        WidgetKind::Canvas => {
+            let view: id = msg_send![canvas_view_class(), alloc];
+            let view: id = msg_send![view, initWithFrame: rect];
+            (*view).set_ivar("ngrsWidgetId", spec.id.0);
+            if let Some(scene) = &spec.canvas_scene {
+                CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(spec.id.0, scene.clone()));
+            }
+            view
+        }
+        WidgetKind::VulkanCanvas => {
+            // macOS has no portable Vulkan equivalent; report it honestly
+            // instead of faking a rendering surface.
+            return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
+        }
         other => {
             return Err(GuiError::Backend(format!(
-                "macOS backend: WidgetKind::{other:?} is not implemented yet (see docs/backlog.md B-191)"
+                "macOS backend: WidgetKind::{other:?} is not implemented yet (see docs/backlog.md B-200)"
             )));
         }
     };
@@ -945,10 +1289,20 @@ impl Backend for MacosBackend {
                 WidgetKind::Button
                 | WidgetKind::Checkbox
                 | WidgetKind::RadioButton
-                | WidgetKind::LinkLabel => {
+                | WidgetKind::LinkLabel
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::AlertDialog => {
                     let label = make_nsstring(text);
                     NSButton::setTitle_(view, label);
                     release_object(label);
+                    if kind == WidgetKind::AlertDialog {
+                        // Keep the modal message in sync with the button title.
+                        ALERT_INFO.with(|map| {
+                            if let Some(entry) = map.borrow_mut().get_mut(&widget_id.0) {
+                                entry.0 = text.to_owned();
+                            }
+                        });
+                    }
                 }
                 WidgetKind::Label | WidgetKind::TextInput | WidgetKind::ComboBox => {
                     let value = make_nsstring(text);
@@ -1197,17 +1551,38 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_background_color(&mut self, widget_id: WidgetId, _color: Color) -> GuiResult<()> {
-        self.native(widget_id)?;
-        Err(Self::not_implemented("set_background_color"))
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let view = self.native(widget_id)?.view;
+        unsafe {
+            // AppKit views have no background color of their own, so the
+            // color is applied to a layer-backed view (mirrors the Mock/Win32
+            // behaviour of painting behind the widget).
+            let _: () = msg_send![view, setWantsLayer: YES];
+            let layer: id = msg_send![view, layer];
+            if layer == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: the view has no backing layer".to_owned(),
+                ));
+            }
+            let ns_color = make_ns_color(color);
+            let cg_color: id = msg_send![ns_color, CGColor];
+            let _: () = msg_send![layer, setBackgroundColor: cg_color];
+        }
+        Ok(())
     }
 
-    fn set_alert_level(&mut self, widget_id: WidgetId, _level: AlertLevel) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::AlertDialog {
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        if self.kind_of(widget_id)? != WidgetKind::AlertDialog {
             return Err(GuiError::UnsupportedWidget("set_alert_level"));
         }
-        Err(Self::not_implemented("set_alert_level"))
+        ALERT_INFO.with(|map| {
+            let mut map = map.borrow_mut();
+            let entry = map
+                .entry(widget_id.0)
+                .or_insert_with(|| (String::new(), AlertLevel::Info));
+            entry.1 = level;
+        });
+        Ok(())
     }
 
     fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
@@ -1254,15 +1629,28 @@ impl Backend for MacosBackend {
     fn set_container_direction(
         &mut self,
         widget_id: WidgetId,
-        _direction: ContainerDirection,
+        direction: ContainerDirection,
     ) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if !is_container(kind) {
             return Err(GuiError::UnsupportedWidget("set_container_direction"));
         }
-        // Layout is computed by `Ui`/taffy and applied through `set_position`/
-        // `set_size`, so the direction is metadata on this backend (matches
-        // the Win32 behaviour).
+        if kind == WidgetKind::SplitPane {
+            unsafe {
+                // `NSSplitView.vertical` means "panes side by side".
+                let vertical = if direction == ContainerDirection::Horizontal {
+                    YES
+                } else {
+                    NO
+                };
+                let _: () = msg_send![view, setVertical: vertical];
+            }
+        }
+        // Other containers arrange children through the `Ui`/taffy layout
+        // applied via `set_position`/`set_size` (matches the Win32 behaviour).
         Ok(())
     }
 
@@ -1292,13 +1680,21 @@ impl Backend for MacosBackend {
     fn set_canvas_scene(
         &mut self,
         widget_id: WidgetId,
-        _scene: &crate::CanvasScene,
+        scene: &crate::CanvasScene,
     ) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
         if kind != WidgetKind::Canvas {
             return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
         }
-        Err(Self::not_implemented("set_canvas_scene"))
+        CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
+        unsafe {
+            // Replaying happens in the view's `drawRect:` override.
+            let _: () = msg_send![view, setNeedsDisplay: YES];
+        }
+        Ok(())
     }
 
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
@@ -1355,6 +1751,8 @@ impl Backend for MacosBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
+        CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
+        ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
         unsafe {
             if entry.kind == WidgetKind::Window {
                 // Detach the delegate first so closing does not deliver a
@@ -1393,7 +1791,11 @@ impl Backend for MacosBackend {
         };
         if !matches!(
             kind,
-            WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton
+            WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::FileChooserDialog
+                | WidgetKind::AlertDialog
         ) {
             return Err(GuiError::UnsupportedWidget("activate"));
         }
