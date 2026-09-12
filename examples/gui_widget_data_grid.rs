@@ -83,6 +83,7 @@ fn main() {
     let mut table = TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
         .expect("set task rows");
+    ui.set_data_grid_frozen_panes(grid, 1, 0).expect("freeze headers");
     ui.set_text(status, table.message()).expect("set status");
 
     ui.show(window).expect("show window");
@@ -124,6 +125,28 @@ fn main() {
             } if widget_id == grid => {
                 table.select(index.saturating_sub(1));
                 let _ = ui.set_text(status, table.message());
+                
+                // Highlight the selected row
+                let mut selection = Vec::new();
+                for c in 0..4 { // 4 columns in TaskTable
+                    selection.push((index, c));
+                }
+                let _ = ui.set_data_grid_selection(grid, &selection);
+            }
+            UiEvent::GridCellClicked {
+                widget_id,
+                row,
+                col: _,
+            } if widget_id == grid => {
+                table.select(row.saturating_sub(1));
+                let _ = ui.set_text(status, table.message());
+                
+                // Highlight the selected row
+                let mut selection = Vec::new();
+                for c in 0..4 {
+                    selection.push((row, c));
+                }
+                let _ = ui.set_data_grid_selection(grid, &selection);
             }
             UiEvent::Activated {
                 widget_id,

@@ -76,7 +76,7 @@ The authoritative scope is the complete `samples/` source tree on pinned commit 
 
 ### Implementation Patterns
 
-Classification uses three evidence-based labels:
+Classification uses evidence-based labels:
 
 - **APP**: a coherent end-user workflow or usable utility (for example archive manipulation, media playback, rich-text editing, or web browsing).
 - **LAB**: a broad interactive showcase/workbench combining many facets of one subsystem; useful as a reference but primarily diagnostic.
@@ -86,10 +86,25 @@ Feature gates are distinct from platform restrictions. For example OpenGL, HTML,
 
 The official manual explicitly characterizes `typetest` as more a set of tests than a didactic sample and recommends moving it under tests. This supports classifying it as a diagnostic **PROBE**, not an application example.
 
+The upstream collection is predominantly a control/API test bench, not an application gallery. The clearly application-level or application-shaped subset is:
+
+- **APP**: `archive`, `fswatcher`, `regtest`, `secretstore`, and nested `html/helpview`.
+- **APP/LAB**: `docview`, `mediaplayer`, `richtext`, `stc`, and `webview`.
+- Everything else is a broad subsystem **LAB**, focused **PROBE**, or companion **INFRA** artifact even when it has a frame, menus, and an app entry point.
+
+For local comparison, `native-gui-rs` already covers the main intent of `minimal`, most `widgets` pages, calendar/date, combo, list/tree/grid/data views, notebook/tabs, splitter, scrolling, image display, menus/shortcuts/context menus, file and alert dialogs, text editing, progress, retained 2D Canvas, and OpenGL-style native GPU hosting through Vulkan. It also already has stronger app-level examples (file manager, notepad, calculator, TODO board, WYSIWYG designer) and row-level in-app drag/drop. Upstream equivalents in those areas are best used as parity-test inventories, not copied as more examples.
+
 ### Complete Examples
 
-```text
-Pending verified representative examples.
+```yaml
+# Representative complete catalog record, verified at f854225.
+source: samples/fswatcher
+programs: [fswatcher]
+classification: APP
+category: file utility
+demonstrates: directory/tree watches, lifecycle, symlink policy, live event log
+ports: [MSW, macOS, GTK]
+caveat: event fidelity and recursive-watch cost differ by backend
 ```
 
 ### API and Schema Documentation
@@ -212,6 +227,42 @@ Classification: **APP** is a usable end-user workflow or utility; **APP/LAB** is
 | [`samples/xrc`](https://github.com/wxWidgets/wxWidgets/tree/f854225f8c6709669b9a26f1d169fea76861fe67/samples/xrc) — `xrcdemo` | Declarative UI/resources; **LAB** | XML-defined frames/dialogs/menus/toolbars, derived and custom classes, object references, ID ranges, art provider resources, platform-specific resources, and runtime loading. | All with XRC; aggregate build currently requires HTML + ribbon because the sample exercises them. |
 | [`samples/xti`](https://github.com/wxWidgets/wxWidgets/tree/f854225f8c6709669b9a26f1d169fea76861fe67/samples/xti) — `xti` | Reflection/tooling; **LAB** | Extended runtime metadata, dynamically constructing controls, enumerating registered classes/properties/handlers, XML persistence/de-persistence, and generating C++ from persisted UI metadata. | Experimental `wxUSE_EXTENDED_RTTI`; not in aggregate Bakefile list. |
 
+### Portability Ranking for native-gui-rs
+
+The score is out of 25: cross-platform semantic fit, user/workflow value, architectural leverage, feasibility for the small stated team, and size of the unmet local gap are each scored 0–5. Rank is for a reference scenario and its minimum enabling API, not permission to absorb unrelated wxWidgets subsystems. Ties are ordered by dependency value and fit with the existing roadmap.
+
+| Rank | Upstream concept(s) | Score | Local evidence and recommended port shape |
+|---:|---|---:|---|
+| 1 | Wizard + validators (`wizard`, `validate`) | 24 | Build first as a composed native + Mock workflow using existing tabs/containers, inputs, buttons, `set_enabled`, and app-owned validation. It proves multi-step state without adding a `Wizard` widget. |
+| 2 | Responsive background work (`thread`, `webrequest`, `exec`) | 23 | Direct acceptance scenario for planned M4/M15: a cancellable download/process task posts progress/results through a typed UI-thread proxy. This unlocks many production apps. |
+| 3 | Accessibility/focus/input conformance (`access`, `taborder`, `keyboard`, `uiaction`) | 22 | Implement planned M7 as portable names/roles/labels/focus order and keyboard-only completion, then make a diagnostic app and native automation smoke tests. Do not copy wxAccessible’s MSAA-only object model. |
+| 4 | Theme, display, DPI, fonts, and stock art (`artprov`, `display`, `font`, `image`) | 22 | Joint acceptance lab for planned M2/M3/M11: system-theme changes, scale/display moves, DPI-aware icon bundles, font enumeration, and image scaling. |
+| 5 | Preferences + config + window state (`preferences`, `config`) | 22 | Build a settings workflow over current controls and app-owned serde storage; add only portable preferences placement/apply semantics and M14 geometry/state helpers to the library. |
+| 6 | Localization (`internat`) | 22 | Direct M6 scenario: locale injection, translated labels/menu text, plural/context lookup, and locale-aware date/number formatting with deterministic Mock locale tests. |
+| 7 | Native dialog expansion (`dialogs`) | 22 | Implement the already-planned ColorDialog and FontDialog plus cancellable progress; keep result data typed and tokenized rather than making every dialog a `WidgetKind`. |
+| 8 | Toolbar and command state (`toolbar`, selected `menu`/`statbar` behavior) | 21 | Continue B-098/B-099: stable tool IDs, command enable/check/radio state, overflow, DPI icons, separators, and embedded controls; migrate app-local “toolbar containers” after parity. |
+| 9 | Property inspector (`propgrid`) | 21 | Follow the existing advanced-control plan: typed Rust model, validation, Mock-first behavior, native child editors, and the WYSIWYG inspector as adopter. High leverage, but larger than ranks 1–8. |
+| 10 | File watcher monitor (`fswatcher`) | 21 | Low-cost app example using a proven Rust watcher crate and existing list/text widgets; normalize event categories in app code and document backend differences. It need not expand the core GUI trait. |
+| 11 | OS file/custom-data drag and drop (`dnd`, `dragimag`) | 20 | Extend current row-only DnD under M13 to typed text/file/custom payloads, external drops, actions, cancellation, and Mock injection; keep drag imagery optional. |
+| 12 | Secret-store utility (`secretstore`) | 20 | Add as an application example using a mature credential-store crate and capability errors, not as a mandatory GUI backend method. Useful for auth-bearing desktop apps. |
+| 13 | Printing/preview/export (`printing`, `html/printing`, `svg`) | 19 | Build after the retained drawing API gains non-screen targets; share one document renderer across Canvas, preview, printer/PDF, and SVG where semantics permit. |
+| 14 | Styled source editor (`stc`) | 19 | Follow the existing bounded Scintilla/Lexilla plan and feature gate. Port the editor workflow and conformance scenarios, not the raw wxStyledTextCtrl surface. |
+| 15 | Document/view commands (`docview`) | 18 | Extract reusable document dirty/save/undo command patterns from existing notepad/WYSIWYG cores before considering framework API. Much of the application evidence already exists locally. |
+| 16 | Tray/background application (`taskbar`) | 18 | Capability-gated system-tray extension with reusable popup menu, icon, tooltip, and lifecycle semantics; make it optional on Linux and retain a normal-window fallback. |
+| 17 | Suspend/resume integration (`power`) | 18 | Small typed lifecycle event extension for saving state and pausing/restarting work; useful after async/window-state contracts exist. |
+| 18 | Help/document viewer (`help`, `html/helpview`, `html/zip`, `html/virtual`) | 18 | Start with local packaged content and app-owned navigation/search; defer rich HTML to the optional WebView tier rather than adding a second HTML renderer. |
+| 19 | Touch/stylus canvas (`touchtest`, `stylus`) | 16 | Extend Canvas input only after pointer semantics are stable: contact IDs, cancel, pressure, tilt, eraser, and Mock injection; capability-gate unsupported hardware/backends. |
+| 20 | Embedded browser (`webview`) | 16 | Retain the existing long-range optional extension-trait plan with runtime capabilities and security policy. It is not appropriate for the base crate or an early sample. |
+| 21 | Docking/ribbon workspaces (`aui`, `ribbon`) | 15 | Defer. A bounded dock/pane model could eventually be portable, but native conventions, persistence, accessibility, and custom rendering are too large for the current small core. |
+| 22 | Native media player (`mediaplayer`, `sound`) | 14 | Defer to an optional provider integration; codec/runtime distribution and backend mismatch are disproportionate to the current product focus. |
+
+Not ranked for a portable shared API:
+
+- **Already represented locally**: basic controls/layout, data lists/grids/trees, menus, text, image, Canvas/drawing, and GPU canvas examples. Mine upstream options/events for tests instead.
+- **Platform-specific escape hatches**: `dll`, `mfc`, `nativdlg`, `oleauto`, `ownerdrw`, `regtest`, and `taskbarbutton`. They may justify backend extension crates, never mandatory cross-platform trait methods.
+- **Legacy or test-only material**: `dialup`, `sashtest`, `typetest`, erase-event diagnostics, and low-level stream/type probes belong in targeted tests or external crates.
+- **Outside GUI ownership**: archive, raw sockets/IPC, joystick, and most console utilities should use focused Rust ecosystem crates unless a concrete GUI workflow requires them.
+
 ### Configuration Examples
 
 ```xml
@@ -231,11 +282,18 @@ Classification: **APP** is a usable end-user workflow or utility; **APP/LAB** is
 
 ## Recommended Approach
 
-Use the complete upstream source tree at a pinned `master` commit. Treat per-directory build definitions and source entry points as the program inventory authority, source header comments and UI/menu behavior as the purpose authority, and preprocessor/build gates as the platform authority. Recommend only concepts that fit a small backend-agnostic Rust API and can be covered by Mock plus native backends.
+Adopt a **workflow-first, gap-driven porting ladder** rather than mirroring wxWidgets sample-for-sample:
+
+1. Ship the composed wizard/validation and preferences/config workflows first; they exercise current primitives and Mock without growing `Backend`.
+2. Use the downloader/process, accessibility/focus, localization, and theme/DPI labs as executable acceptance tests for already-planned cross-cutting contracts.
+3. Add bounded native capabilities in this order: dialogs, toolbar/commands, OS drag/drop, printing/export, tray, and power lifecycle. Each needs Mock semantics, explicit capability errors, and GTK/Win32/Cocoa evidence before being called portable.
+4. Keep PropertyGrid, StyledText, and WebView in feature-gated extension traits under the existing advanced-controls strategy. Use external crates for file watching, secrets, networking, archives, and media wherever the GUI abstraction does not own the behavior.
+
+This approach preserves the project’s small shared API, converts high-value wxWidgets concepts into application-level conformance scenarios, and avoids spending scarce backend capacity duplicating upstream diagnostics or Windows-only integrations.
 
 ## Implementation Guidance
 
-- **Objectives**: Produce a compact, exhaustive, source-backed comparison catalog.
-- **Key Tasks**: Pin commit; enumerate directories/program targets; inspect purpose and platform gates; classify; compare with local examples; rank portable gaps.
-- **Dependencies**: GitHub canonical tree, per-sample build manifests/source, local example gallery and widget roadmap.
-- **Success Criteria**: Every current sample directory/program appears once with a source path/URL, purpose, classification, platform note, and a defensible portability disposition.
+- **Objectives**: Preserve this catalog as a comparison baseline and turn only the highest-ranked unmet workflows into native + Mock conformance examples.
+- **Key Tasks**: Start with wizard/validation; define the async proxy and accessibility/focus contracts; then execute the ranked bounded-capability sequence. Track upstream by pinned commit and regenerate directory/target counts before future comparisons.
+- **Dependencies**: Cocoa parity for any portable claim; existing M2–M7/M11–M15 roadmap; B-091–B-099 for dialogs/toolbar; advanced-control extension traits; mature Rust crates for non-GUI services.
+- **Success Criteria**: No mandatory backend API is added solely to imitate wxWidgets; each selected workflow has a shared app core, Mock walkthrough, GTK/Win32/Cocoa parity evidence, capability-failure tests, and documentation linking back to the upstream scenario it supersedes.

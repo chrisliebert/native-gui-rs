@@ -13,7 +13,7 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 0 / 40 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 6 / 40 | 15.0% |
 | **macOS** | Cocoa | In Development | 0 / 40 | 0.0% |
 | **Linux** | GTK4 | Live Reference | 27 / 40 | 67.5% |
 | **Android** | Android View | Planned (v2 Mobile) | 0 / 40 | 0.0% |
@@ -25,11 +25,11 @@ Full-fledged native desktop applications built on top of `native-gui-rs`, exerci
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |
 |---|---|---|---|---|---|---|
-| [Calculator](example-gallery.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
-| [File Manager](prd-file-manager.md)<br/>`gui_file_manager` | Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
-| [Notepad](example-gallery.md#app-style-applications)<br/>`gui_notepad` | Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
-| [TODO Board](example-gallery.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
-| [WYSIWYG Designer](wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Calculator](example-gallery.md#app-style-applications)<br/>`gui_calculator` | Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display. | [![Calculator Windows](screenshots/windows/apps/gui_calculator.png)](screenshots/windows/apps/gui_calculator.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [File Manager](prd-file-manager.md)<br/>`gui_file_manager` | Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar. | [![File Manager Windows](screenshots/windows/apps/gui_file_manager.png)](screenshots/windows/apps/gui_file_manager.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Notepad](example-gallery.md#app-style-applications)<br/>`gui_notepad` | Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators. | [![Notepad Windows](screenshots/windows/apps/gui_notepad.png)](screenshots/windows/apps/gui_notepad.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [TODO Board](example-gallery.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [WYSIWYG Designer](wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 
 ## Demonstrations & Composite Patterns Matrix
 
@@ -52,7 +52,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 |---|---|---|---|---|---|---|
 | [AlertDialog](widget-reference.md#alertdialog)<br/>`gui_widget_alert_dialog` | Modal message alert dialog for Information, Warning, Error, and Confirmation prompts. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![AlertDialog Linux](screenshots/linux/widgets/gui_widget_alert_dialog.png)](screenshots/linux/widgets/gui_widget_alert_dialog.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Background Colors](widget-reference.md#container)<br/>`gui_widget_background_colors` | Dynamic background color customization and container color theming. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Background Colors Linux](screenshots/linux/widgets/gui_widget_background_colors.png)](screenshots/linux/widgets/gui_widget_background_colors.png) | *Planned (Android View)* | *Planned (UIKit)* |
-| [Button](widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
+| [Button](widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | *In Development (Cocoa)* | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Checkbox](widget-reference.md#checkbox)<br/>`gui_widget_checkbox` | Two-state boolean toggle checkbox with customizable label and change notifications. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Checkbox Linux](screenshots/linux/widgets/gui_widget_checkbox.png)](screenshots/linux/widgets/gui_widget_checkbox.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [ComboBox](widget-reference.md#combobox)<br/>`gui_widget_combo_box` | Dropdown selection control presenting a pop-up list of choices. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![ComboBox Linux](screenshots/linux/widgets/gui_widget_combo_box.png)](screenshots/linux/widgets/gui_widget_combo_box.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Container](widget-reference.md#container)<br/>`gui_widget_container` | Flexible layout container organizing child controls with automatic spacing and alignment. | *Pending Capture (Win32)* | *In Development (Cocoa)* | [![Container Linux](screenshots/linux/widgets/gui_widget_container.png)](screenshots/linux/widgets/gui_widget_container.png) | *Planned (Android View)* | *Planned (UIKit)* |
@@ -121,4 +121,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T18:13:29.069852+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T18:15:53.427091+00:00 UTC.*

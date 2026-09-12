@@ -506,6 +506,7 @@ struct NativeDataGrid {
     model: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>>,
     frozen_rows: Rc<Cell<usize>>,
     frozen_cols: Rc<Cell<usize>>,
+    selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
 }
 
 enum NativeWidget {
@@ -1202,17 +1203,16 @@ impl Backend for GtkBackend {
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
-                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> =
-                    Rc::new(RefCell::new(None));
-
+                let model_ref: Rc<RefCell<Option<Box<dyn crate::widgets::DataGridModel>>>> = Rc::new(RefCell::new(None));
+                let frozen_rows = Rc::new(Cell::new(0));
+                let frozen_cols = Rc::new(Cell::new(0));
+                let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
+                
                 if !spec.data_grid_rows.is_empty() {
-                    let simple = crate::widgets::SimpleDataGridModel {
-                        rows: spec.data_grid_rows.clone(),
-                    };
+                    let simple = crate::widgets::SimpleDataGridModel { rows: spec.data_grid_rows.clone() };
                     *model_ref.borrow_mut() = Some(Box::new(simple));
                 }
 
-                // If rows were provided declaratively, set the initial size.
                 if let Some(model) = model_ref.borrow().as_ref() {
                     let rows = model.row_count();
                     let cols = model.col_count();
@@ -1221,44 +1221,80 @@ impl Backend for GtkBackend {
                 }
 
                 let draw_model = Rc::clone(&model_ref);
+                let draw_f_rows = Rc::clone(&frozen_rows);
+                let draw_f_cols = Rc::clone(&frozen_cols);
+                let draw_selection = Rc::clone(&selection);
                 area.set_draw_func(move |_area, ctx, _width, _height| {
                     ctx.set_source_rgb(1.0, 1.0, 1.0);
                     let _ = ctx.paint();
                     let model_opt = draw_model.borrow();
+                    let sel = draw_selection.borrow();
                     if let Some(model) = model_opt.as_ref() {
                         let total_rows = model.row_count();
                         let total_cols = model.col_count();
                         let row_height = 24.0;
                         let col_width = 120.0;
-
-                        // Optimize drawing by only rendering cells within the visible clip extents.
-                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((
-                            0.0,
-                            0.0,
-                            total_cols as f64 * col_width,
-                            total_rows as f64 * row_height,
-                        ));
-
-                        let r_start = ((clip_y1 / row_height).floor() as usize).min(total_rows);
+                        let f_rows = draw_f_rows.get();
+                        let f_cols = draw_f_cols.get();
+                        
+                        let (clip_x1, clip_y1, clip_x2, clip_y2) = ctx.clip_extents().unwrap_or((0.0, 0.0, total_cols as f64 * col_width, total_rows as f64 * row_height));
+                        
+                        let r_start = f_rows + ((clip_y1 / row_height).floor() as usize).saturating_sub(f_rows).min(total_rows);
                         let r_end = ((clip_y2 / row_height).ceil() as usize).min(total_rows);
-                        let c_start = ((clip_x1 / col_width).floor() as usize).min(total_cols);
+                        let c_start = f_cols + ((clip_x1 / col_width).floor() as usize).saturating_sub(f_cols).min(total_cols);
                         let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
-
+                        
                         ctx.set_font_size(14.0);
+                        
+                        let mut draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                            let y = if is_frozen_r { (r as f64) * row_height + clip_y1 } else { (r as f64) * row_height };
+                            let x = if is_frozen_c { (c as f64) * col_width + clip_x1 } else { (c as f64) * col_width };
+                            
+                            if !is_frozen_r && y < clip_y1 + (f_rows as f64 * row_height) && y >= (f_rows as f64 * row_height) { return; }
+                            if !is_frozen_c && x < clip_x1 + (f_cols as f64 * col_width) && x >= (f_cols as f64 * col_width) { return; }
+                            
+                            let text = model.value_at(r, c);
+                            let is_selected = sel.contains(&(r, c));
+                            
+                            if is_selected {
+                                ctx.set_source_rgb(0.85, 0.92, 1.0); // Light blue
+                                ctx.rectangle(x, y, col_width, row_height);
+                                let _ = ctx.fill();
+                            } else if is_frozen_r || is_frozen_c {
+                                ctx.set_source_rgb(0.93, 0.93, 0.93);
+                                ctx.rectangle(x, y, col_width, row_height);
+                                let _ = ctx.fill();
+                            }
+                            
+                            ctx.set_source_rgb(0.8, 0.8, 0.8);
+                            ctx.rectangle(x, y, col_width, row_height);
+                            let _ = ctx.stroke();
+                            
+                            ctx.set_source_rgb(0.0, 0.0, 0.0);
+                            ctx.move_to(x + 4.0, y + 18.0);
+                            let _ = ctx.show_text(&text);
+                        };
 
                         for r in r_start..r_end {
                             for c in c_start..c_end {
-                                let text = model.value_at(r, c);
-                                let x = (c as f64) * col_width;
-                                let y = (r as f64) * row_height;
-
-                                ctx.set_source_rgb(0.8, 0.8, 0.8);
-                                ctx.rectangle(x, y, col_width, row_height);
-                                let _ = ctx.stroke();
-
-                                ctx.set_source_rgb(0.0, 0.0, 0.0);
-                                ctx.move_to(x + 4.0, y + 18.0);
-                                let _ = ctx.show_text(&text);
+                                draw_cell(r, c, false, false);
+                            }
+                        }
+                        for r in r_start..r_end {
+                            for c in 0..f_cols {
+                                if c < total_cols { draw_cell(r, c, false, true); }
+                            }
+                        }
+                        for r in 0..f_rows {
+                            if r < total_rows {
+                                for c in c_start..c_end {
+                                    draw_cell(r, c, true, false);
+                                }
+                            }
+                        }
+                        for r in 0..f_rows {
+                            for c in 0..f_cols {
+                                if r < total_rows && c < total_cols { draw_cell(r, c, true, true); }
                             }
                         }
                     }
@@ -1268,23 +1304,23 @@ impl Backend for GtkBackend {
                 let selection_events = Rc::clone(&events);
                 let click_model = Rc::clone(&model_ref);
                 let click = gtk::GestureClick::new();
-                click.connect_released(move |_gesture, _n_press, _x, y| {
+                click.connect_released(move |_gesture, _n_press, x, y| {
                     let r = (y / 24.0) as usize;
+                    let c = (x / 120.0) as usize;
                     let model_opt = click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
                         if r < model.row_count() {
-                            let text = if model.col_count() > 0 {
-                                model.value_at(r, 0)
-                            } else {
-                                String::new()
-                            };
-                            selection_events
-                                .borrow_mut()
-                                .push_back(UiEvent::SelectionChanged {
-                                    widget_id,
-                                    selected: Some(text),
-                                    index: Some(r),
-                                });
+                            let text = if model.col_count() > 0 { model.value_at(r, 0) } else { String::new() };
+                            selection_events.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected: Some(text),
+                                index: Some(r),
+                            });
+                            selection_events.borrow_mut().push_back(UiEvent::GridCellClicked {
+                                widget_id,
+                                row: r,
+                                col: c,
+                            });
                         }
                     }
                 });
@@ -1292,9 +1328,7 @@ impl Backend for GtkBackend {
                 let activated_events = Rc::clone(&events);
                 let double_click_model = Rc::clone(&model_ref);
                 click.connect_pressed(move |_gesture, n_press, _x, y| {
-                    if n_press != 2 {
-                        return;
-                    }
+                    if n_press != 2 { return; }
                     let r = (y / 24.0) as usize;
                     let model_opt = double_click_model.borrow();
                     if let Some(model) = model_opt.as_ref() {
@@ -1308,10 +1342,7 @@ impl Backend for GtkBackend {
                 });
                 area.add_controller(click);
 
-                NativeWidget::DataGrid(NativeDataGrid {
-                    area,
-                    model: model_ref,
-                })
+                NativeWidget::DataGrid(NativeDataGrid { area, model: model_ref, frozen_rows, frozen_cols, selection })
             }
             WidgetKind::Canvas => {
                 let area = gtk::DrawingArea::new();
@@ -1877,6 +1908,24 @@ impl Backend for GtkBackend {
 
         grid.frozen_rows.set(rows);
         grid.frozen_cols.set(cols);
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    fn set_data_grid_selection(&mut self, widget_id: WidgetId, selection: &[(usize, usize)]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
+        };
+
+        let mut set = std::collections::HashSet::new();
+        for &(r, c) in selection {
+            set.insert((r, c));
+        }
+        *grid.selection.borrow_mut() = set;
         grid.area.queue_draw();
 
         Ok(())
