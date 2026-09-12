@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 
+use crate::access::AccessibilitySpec;
 use crate::async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
@@ -169,6 +170,29 @@ pub trait Backend {
     fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Sets tooltip text for a widget.
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
+    /// Applies an accessible name to a widget (CAP-001).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
+    /// without a native accessibility bridge must not silently ignore the
+    /// request. GTK/Win32/Cocoa apply the model in rows B-205/B-206/B-207.
+    fn set_accessible_name(&mut self, _widget_id: WidgetId, _name: &str) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "accessible name".to_owned(),
+        ))
+    }
+    /// Applies an accessible description to a widget (CAP-001).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] (see
+    /// [`Backend::set_accessible_name`]).
+    fn set_accessible_description(
+        &mut self,
+        _widget_id: WidgetId,
+        _description: &str,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "accessible description".to_owned(),
+        ))
+    }
     /// Blocks until the next UI event is available.
     ///
     /// Unlike `poll_event`, this parks the thread inside the platform's
@@ -436,10 +460,7 @@ impl<B: Backend> Ui<B> {
         };
         if !matches!(
             spec.kind,
-            WidgetKind::Tabs
-                | WidgetKind::ComboBox
-                | WidgetKind::DataList
-                | WidgetKind::ListView
+            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView
         ) {
             return Err(GuiError::UnsupportedWidget("set_selected_index"));
         }
@@ -1006,6 +1027,39 @@ impl<B: Backend> Ui<B> {
         self.backend.set_tooltip(widget_id, text)
     }
 
+    /// Sets the accessible name announced by assistive technology (CAP-001).
+    ///
+    /// Updates the shared spec and forwards to the backend; a backend whose
+    /// native accessibility bridge has not landed returns
+    /// [`GuiError::UnsupportedCapability`] instead of silently ignoring the
+    /// request.
+    pub fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.accessibility.name = Some(name.to_owned());
+        self.backend.set_accessible_name(widget_id, name)
+    }
+
+    /// Sets the accessible description announced after the name (CAP-001).
+    pub fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.accessibility.description = Some(description.to_owned());
+        self.backend
+            .set_accessible_description(widget_id, description)
+    }
+
+    /// Returns the accessibility metadata of a widget, when it exists.
+    pub fn accessibility(&self, widget_id: WidgetId) -> Option<&AccessibilitySpec> {
+        self.widget(widget_id).map(|spec| &spec.accessibility)
+    }
+
     /// Returns a cloneable handle for posting commands from worker threads.
     ///
     /// The first call creates one bounded command channel for this `Ui`
@@ -1333,6 +1387,7 @@ fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    use crate::access::AccessibleRole;
     use crate::backend::mock::MockBackend;
     use crate::events::UiEvent;
 
@@ -2234,6 +2289,45 @@ mod tests {
                 .and_then(|spec| spec.tooltip.as_deref()),
             Some("Run the build")
         );
+    }
+
+    #[test]
+    fn set_accessible_metadata_updates_spec_and_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+
+        assert_eq!(
+            ui.accessibility(canvas).map(|spec| spec.role),
+            Some(AccessibleRole::Canvas)
+        );
+
+        ui.set_accessible_name(canvas, "Live chart")
+            .expect("set_accessible_name should succeed");
+        ui.set_accessible_description(canvas, "Renders throughput over time")
+            .expect("set_accessible_description should succeed");
+
+        let spec = ui.widget(canvas).expect("widget spec");
+        assert_eq!(spec.accessibility.name.as_deref(), Some("Live chart"));
+        assert_eq!(
+            spec.accessibility.description.as_deref(),
+            Some("Renders throughput over time")
+        );
+
+        let mock_spec = ui.backend().created.get(&canvas).expect("mock spec");
+        assert_eq!(mock_spec.accessibility.name.as_deref(), Some("Live chart"));
+        assert_eq!(
+            mock_spec.accessibility.description.as_deref(),
+            Some("Renders throughput over time")
+        );
+
+        let err = ui
+            .set_accessible_name(WidgetId(9999), "missing")
+            .expect_err("missing widget should fail");
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
     }
 
     #[test]

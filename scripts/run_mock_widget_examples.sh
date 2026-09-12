@@ -36,6 +36,7 @@ examples=(
   mock_preferences
   mock_background_tasks
   mock_ui_macro
+  mock_i18n
 )
 
 for example in "${examples[@]}"; do

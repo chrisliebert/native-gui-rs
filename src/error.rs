@@ -3,8 +3,16 @@ use std::fmt::{Display, Formatter};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GuiError {
     WidgetNotFound(u64),
-    InvalidParentChild { parent: u64, child: u64 },
+    InvalidParentChild {
+        parent: u64,
+        child: u64,
+    },
     UnsupportedWidget(&'static str),
+    /// The backend does not implement the requested capability yet (for
+    /// example a native accessibility bridge). The payload names the
+    /// capability; callers should degrade gracefully rather than treat this
+    /// as a programming error.
+    UnsupportedCapability(String),
     Backend(String),
 }
 
@@ -19,6 +27,9 @@ impl Display for GuiError {
                 )
             }
             GuiError::UnsupportedWidget(kind) => write!(f, "Unsupported widget type: {kind}"),
+            GuiError::UnsupportedCapability(capability) => {
+                write!(f, "Unsupported capability: {capability}")
+            }
             GuiError::Backend(msg) => write!(f, "Backend error: {msg}"),
         }
     }

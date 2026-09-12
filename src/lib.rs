@@ -7,6 +7,7 @@
 //! - menu APIs (`create_menu`, `add_menu_item`, `attach_menu_to_window`)
 //! - container orientation control (`ContainerDirection`)
 //! - data list/grid and clipboard operations (`set_data_list_items`, `set_data_grid_rows`, `copy_to_clipboard`, `paste_from_clipboard`)
+//! - portable accessibility metadata (`AccessibilitySpec`, `AccessibleRole`, `AccessibilityState`) — shared model only; native bridges land per backend (CAP-001)
 //!
 //! # Quick start (mock backend)
 //!
@@ -32,16 +33,19 @@
 //!
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
+pub mod access;
 pub mod async_ui;
 pub mod backend;
 pub mod declarative;
 pub mod error;
 pub mod events;
+pub mod i18n;
 pub mod menus;
 pub mod state;
 pub mod ui;
 pub mod widgets;
 
+pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
 pub use async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
     DEFAULT_TASK_QUEUE_CAPACITY,
@@ -49,6 +53,7 @@ pub use async_ui::{
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use menus::{MenuId, MenuItemId};
+pub use taffy;
 pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, Color,

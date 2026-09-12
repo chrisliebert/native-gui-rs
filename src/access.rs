@@ -1,0 +1,356 @@
+//! Desktop accessibility semantics (CAP-001).
+//!
+//! Portable, backend-agnostic metadata describing how a widget should be
+//! announced by assistive technology: an accessible name, an optional
+//! description, the role derived from its [`WidgetKind`], a derived state
+//! projection, and the action vocabulary of that role.
+//!
+//! The shared model is intentionally small and evidence-driven: nothing here
+//! claims that a native accessibility tree exists yet. Each backend applies
+//! the model through its own bridge (GTK AT-SPI properties, Win32
+//! `WM_GETOBJECT`/`IAccessible`, Cocoa `NSAccessibility`) in the follow-up
+//! rows B-205/B-206/B-207; a backend whose bridge has not landed returns
+//! [`crate::GuiError::UnsupportedCapability`] from the `Backend` setter
+//! instead of silently ignoring the request. See
+//! `docs/widget-expansion-roadmap.md` ("Desktop accessibility semantics
+//! (CAP-001)") for the design and the per-backend evidence requirements.
+
+use crate::widgets::{WidgetKind, WidgetSpec};
+
+/// Portable accessibility role derived from a widget kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AccessibleRole {
+    Window,
+    Container,
+    Dialog,
+    Alert,
+    Label,
+    Button,
+    CheckBox,
+    RadioButton,
+    Slider,
+    SpinBox,
+    ProgressBar,
+    Separator,
+    Group,
+    TabList,
+    Image,
+    DatePicker,
+    Link,
+    TextInput,
+    TextArea,
+    ComboBox,
+    List,
+    Tree,
+    Table,
+    SplitPane,
+    Canvas,
+}
+
+impl AccessibleRole {
+    /// Maps a widget kind to its portable role.
+    ///
+    /// The match is exhaustive on purpose: adding a `WidgetKind` fails to
+    /// compile until its role has been chosen.
+    pub fn for_kind(kind: WidgetKind) -> Self {
+        match kind {
+            WidgetKind::Window => Self::Window,
+            WidgetKind::Container => Self::Container,
+            WidgetKind::Label => Self::Label,
+            WidgetKind::Button => Self::Button,
+            WidgetKind::RadioButton => Self::RadioButton,
+            WidgetKind::Slider => Self::Slider,
+            WidgetKind::SpinBox => Self::SpinBox,
+            WidgetKind::Separator => Self::Separator,
+            WidgetKind::GroupBox => Self::Group,
+            WidgetKind::Tabs => Self::TabList,
+            WidgetKind::Image => Self::Image,
+            WidgetKind::DatePicker => Self::DatePicker,
+            WidgetKind::LinkLabel => Self::Link,
+            WidgetKind::ListView => Self::List,
+            WidgetKind::TreeView => Self::Tree,
+            WidgetKind::SplitPane => Self::SplitPane,
+            WidgetKind::FileChooserDialog => Self::Dialog,
+            WidgetKind::AlertDialog => Self::Alert,
+            WidgetKind::TextInput => Self::TextInput,
+            WidgetKind::TextArea => Self::TextArea,
+            WidgetKind::VulkanCanvas => Self::Canvas,
+            WidgetKind::Checkbox => Self::CheckBox,
+            WidgetKind::ComboBox => Self::ComboBox,
+            WidgetKind::ProgressBar => Self::ProgressBar,
+            WidgetKind::DataList => Self::List,
+            WidgetKind::DataGrid => Self::Table,
+            WidgetKind::Canvas => Self::Canvas,
+        }
+    }
+
+    /// Stable lowercase identifier used by tests, diagnostics, and evidence
+    /// dumps. Never localized.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Window => "window",
+            Self::Container => "container",
+            Self::Dialog => "dialog",
+            Self::Alert => "alert",
+            Self::Label => "label",
+            Self::Button => "button",
+            Self::CheckBox => "checkbox",
+            Self::RadioButton => "radio",
+            Self::Slider => "slider",
+            Self::SpinBox => "spinbox",
+            Self::ProgressBar => "progressbar",
+            Self::Separator => "separator",
+            Self::Group => "group",
+            Self::TabList => "tablist",
+            Self::Image => "image",
+            Self::DatePicker => "datepicker",
+            Self::Link => "link",
+            Self::TextInput => "textinput",
+            Self::TextArea => "textarea",
+            Self::ComboBox => "combobox",
+            Self::List => "list",
+            Self::Tree => "tree",
+            Self::Table => "table",
+            Self::SplitPane => "splitpane",
+            Self::Canvas => "canvas",
+        }
+    }
+
+    /// Actions assistive technology can invoke on this role.
+    pub fn default_actions(self) -> &'static [AccessibleAction] {
+        use AccessibleAction::*;
+        const PRESS: [AccessibleAction; 1] = [Press];
+        const TOGGLE_PRESS: [AccessibleAction; 2] = [Toggle, Press];
+        const STEP: [AccessibleAction; 2] = [Increment, Decrement];
+        const OPEN: [AccessibleAction; 1] = [Open];
+        const SELECT: [AccessibleAction; 1] = [Select];
+        const TREE: [AccessibleAction; 3] = [Select, Expand, Collapse];
+        const EMPTY: [AccessibleAction; 0] = [];
+
+        match self {
+            Self::Button | Self::Link => &PRESS,
+            Self::CheckBox => &TOGGLE_PRESS,
+            Self::RadioButton => &PRESS,
+            Self::Slider | Self::SpinBox => &STEP,
+            Self::ComboBox => &OPEN,
+            Self::List | Self::Table => &SELECT,
+            Self::Tree => &TREE,
+            _ => &EMPTY,
+        }
+    }
+}
+
+/// Actions assistive technology can perform on a role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccessibleAction {
+    Press,
+    Toggle,
+    Increment,
+    Decrement,
+    Expand,
+    Collapse,
+    Open,
+    Select,
+}
+
+impl AccessibleAction {
+    /// Stable lowercase identifier used by tests and evidence dumps.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Press => "press",
+            Self::Toggle => "toggle",
+            Self::Increment => "increment",
+            Self::Decrement => "decrement",
+            Self::Expand => "expand",
+            Self::Collapse => "collapse",
+            Self::Open => "open",
+            Self::Select => "select",
+        }
+    }
+}
+
+/// Accessible metadata of one widget.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessibilitySpec {
+    /// Accessible name announced by assistive technology. `None` means the
+    /// native mapping falls back to the control's visible text where the
+    /// platform derives one.
+    pub name: Option<String>,
+    /// Optional longer description announced after the name (for example
+    /// help text for an icon-only button).
+    pub description: Option<String>,
+    /// Role derived from the widget kind when the widget was created.
+    pub role: AccessibleRole,
+}
+
+impl AccessibilitySpec {
+    /// Creates the default metadata for a widget kind.
+    pub fn for_kind(kind: WidgetKind) -> Self {
+        Self {
+            name: None,
+            description: None,
+            role: AccessibleRole::for_kind(kind),
+        }
+    }
+}
+
+/// State projected from the shared widget spec at announcement time.
+///
+/// This is a derived view, not stored state: native bridges compute the same
+/// facts from the live widget when they answer an accessibility query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessibilityState {
+    /// Whether the widget accepts input (disabled widgets announce as
+    /// unavailable).
+    pub enabled: bool,
+    /// Tri-state for checkable widgets; `None` when the concept does not
+    /// apply.
+    pub checked: Option<bool>,
+    /// Whether any item/row is currently selected.
+    pub selected: bool,
+}
+
+impl AccessibilityState {
+    /// Projects the accessible state from a widget spec.
+    pub fn of(spec: &WidgetSpec) -> Self {
+        Self {
+            enabled: spec.enabled.unwrap_or(true),
+            checked: spec.checked,
+            selected: spec.selected_index.is_some() || !spec.selected_indices.is_empty(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::{abstractable_widget_types, WidgetId};
+
+    #[test]
+    fn every_widget_kind_maps_to_the_expected_role() {
+        let expected = [
+            (WidgetKind::Window, AccessibleRole::Window),
+            (WidgetKind::Container, AccessibleRole::Container),
+            (WidgetKind::Label, AccessibleRole::Label),
+            (WidgetKind::Button, AccessibleRole::Button),
+            (WidgetKind::RadioButton, AccessibleRole::RadioButton),
+            (WidgetKind::Slider, AccessibleRole::Slider),
+            (WidgetKind::SpinBox, AccessibleRole::SpinBox),
+            (WidgetKind::Separator, AccessibleRole::Separator),
+            (WidgetKind::GroupBox, AccessibleRole::Group),
+            (WidgetKind::Tabs, AccessibleRole::TabList),
+            (WidgetKind::Image, AccessibleRole::Image),
+            (WidgetKind::DatePicker, AccessibleRole::DatePicker),
+            (WidgetKind::LinkLabel, AccessibleRole::Link),
+            (WidgetKind::ListView, AccessibleRole::List),
+            (WidgetKind::TreeView, AccessibleRole::Tree),
+            (WidgetKind::SplitPane, AccessibleRole::SplitPane),
+            (WidgetKind::FileChooserDialog, AccessibleRole::Dialog),
+            (WidgetKind::AlertDialog, AccessibleRole::Alert),
+            (WidgetKind::TextInput, AccessibleRole::TextInput),
+            (WidgetKind::TextArea, AccessibleRole::TextArea),
+            (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
+            (WidgetKind::Checkbox, AccessibleRole::CheckBox),
+            (WidgetKind::ComboBox, AccessibleRole::ComboBox),
+            (WidgetKind::ProgressBar, AccessibleRole::ProgressBar),
+            (WidgetKind::DataList, AccessibleRole::List),
+            (WidgetKind::DataGrid, AccessibleRole::Table),
+            (WidgetKind::Canvas, AccessibleRole::Canvas),
+        ];
+
+        // Canary: the table must stay in lockstep with the abstractable set.
+        assert_eq!(expected.len(), abstractable_widget_types().len());
+        for (kind, role) in expected {
+            assert_eq!(AccessibleRole::for_kind(kind), role, "role for {kind:?}");
+        }
+    }
+
+    #[test]
+    fn role_identifiers_are_stable_and_unique() {
+        let roles = [
+            AccessibleRole::Window,
+            AccessibleRole::Container,
+            AccessibleRole::Dialog,
+            AccessibleRole::Alert,
+            AccessibleRole::Label,
+            AccessibleRole::Button,
+            AccessibleRole::CheckBox,
+            AccessibleRole::RadioButton,
+            AccessibleRole::Slider,
+            AccessibleRole::SpinBox,
+            AccessibleRole::ProgressBar,
+            AccessibleRole::Separator,
+            AccessibleRole::Group,
+            AccessibleRole::TabList,
+            AccessibleRole::Image,
+            AccessibleRole::DatePicker,
+            AccessibleRole::Link,
+            AccessibleRole::TextInput,
+            AccessibleRole::TextArea,
+            AccessibleRole::ComboBox,
+            AccessibleRole::List,
+            AccessibleRole::Tree,
+            AccessibleRole::Table,
+            AccessibleRole::SplitPane,
+            AccessibleRole::Canvas,
+        ];
+
+        let mut seen = std::collections::HashSet::new();
+        for role in roles {
+            let id = role.as_str();
+            assert!(!id.is_empty(), "empty role id for {role:?}");
+            assert!(seen.insert(id), "duplicate role id {id}");
+        }
+    }
+
+    #[test]
+    fn default_actions_follow_role_semantics() {
+        assert_eq!(
+            AccessibleRole::Button.default_actions(),
+            [AccessibleAction::Press]
+        );
+        assert_eq!(
+            AccessibleRole::CheckBox.default_actions(),
+            [AccessibleAction::Toggle, AccessibleAction::Press]
+        );
+        assert_eq!(
+            AccessibleRole::Slider.default_actions(),
+            [AccessibleAction::Increment, AccessibleAction::Decrement]
+        );
+        assert_eq!(
+            AccessibleRole::Tree.default_actions(),
+            [
+                AccessibleAction::Select,
+                AccessibleAction::Expand,
+                AccessibleAction::Collapse
+            ]
+        );
+        assert!(AccessibleRole::Label.default_actions().is_empty());
+        assert!(AccessibleRole::Window.default_actions().is_empty());
+    }
+
+    #[test]
+    fn state_projection_reflects_widget_spec() {
+        let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::Checkbox);
+        let state = AccessibilityState::of(&spec);
+        assert!(state.enabled);
+        assert_eq!(state.checked, None);
+        assert!(!state.selected);
+
+        spec.enabled = Some(false);
+        spec.checked = Some(true);
+        spec.selected_indices = vec![2];
+        let state = AccessibilityState::of(&spec);
+        assert!(!state.enabled);
+        assert_eq!(state.checked, Some(true));
+        assert!(state.selected);
+    }
+
+    #[test]
+    fn accessibility_spec_defaults_track_the_widget_kind() {
+        let spec = AccessibilitySpec::for_kind(WidgetKind::DataGrid);
+        assert_eq!(spec.role, AccessibleRole::Table);
+        assert_eq!(spec.name, None);
+        assert_eq!(spec.description, None);
+    }
+}

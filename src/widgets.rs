@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::access::AccessibilitySpec;
+
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WidgetId(pub u64);
@@ -313,6 +315,8 @@ pub struct WidgetSpec {
     pub link_url: Option<String>,
     /// Optional tooltip text metadata.
     pub tooltip: Option<String>,
+    /// Portable accessibility metadata (CAP-001): name, description, role.
+    pub accessibility: AccessibilitySpec,
     /// Optional split ratio metadata (`0..=100`).
     pub split_ratio: Option<u8>,
     /// Optional scene data for `WidgetKind::Canvas`.
@@ -362,6 +366,7 @@ impl WidgetSpec {
             date_value: None,
             link_url: None,
             tooltip: None,
+            accessibility: AccessibilitySpec::for_kind(kind),
             split_ratio: None,
             canvas_scene: None,
         }
@@ -521,6 +526,18 @@ impl WidgetSpec {
     /// Sets tooltip text metadata.
     pub fn with_tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Sets the accessible name announced by assistive technology (CAP-001).
+    pub fn with_accessible_name(mut self, name: impl Into<String>) -> Self {
+        self.accessibility.name = Some(name.into());
+        self
+    }
+
+    /// Sets the accessible description announced after the name (CAP-001).
+    pub fn with_accessible_description(mut self, description: impl Into<String>) -> Self {
+        self.accessibility.description = Some(description.into());
         self
     }
 
