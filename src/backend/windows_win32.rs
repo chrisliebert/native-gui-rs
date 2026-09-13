@@ -11,14 +11,16 @@ use windows::Win32::Foundation::{
     GetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE, HGLOBAL,
     HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WPARAM,
 };
+use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateCompatibleDC, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush,
     DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetObjectW, GetStockObject,
     GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
-    ScreenToClient, SelectObject, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW,
-    BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HGDIOBJ, LOGFONTW, NULL_BRUSH,
-    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
+    StretchBlt, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
+    DEFAULT_GUI_FONT, DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
+    LOGFONTW, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
+    WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -85,6 +87,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::access::{AccessibilityState, AccessibleRole};
 use crate::error::{GuiError, GuiResult};
+use crate::theme::{Theme, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, Color, ContainerDirection, MenuId,
     MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
@@ -364,6 +367,15 @@ pub struct Win32Backend {
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
     widget_background_colors: HashMap<WidgetId, Color>,
+    /// Resolved theme applied by `set_theme` (CAP-004b); new widgets inherit
+    /// it in `create_widget` and existing widgets are restyled in place.
+    theme: Option<Theme>,
+    /// Fonts created for theme typography / `ThemeOverride::FontSize`. GDI
+    /// fonts are not owned by the controls, so they are released here.
+    theme_fonts: HashMap<WidgetId, HFONT>,
+    /// Per-widget overrides re-applied after theme application so switching
+    /// themes never clobbers them.
+    theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     alert_levels: HashMap<WidgetId, AlertLevel>,
     widget_values: HashMap<WidgetId, i32>,
     widget_ranges: HashMap<WidgetId, (i32, i32)>,
@@ -464,6 +476,9 @@ impl Win32Backend {
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
                 widget_background_colors: HashMap::new(),
+                theme: None,
+                theme_fonts: HashMap::new(),
+                theme_overrides: HashMap::new(),
                 alert_levels: HashMap::new(),
                 widget_values: HashMap::new(),
                 widget_ranges: HashMap::new(),
@@ -484,6 +499,7 @@ impl Win32Backend {
                 context_menus: HashMap::new(),
                 row_drag_sources: HashSet::new(),
                 row_drop_targets: HashSet::new(),
+                file_drop_targets: HashSet::new(),
                 active_drag: None,
                 pending_events: VecDeque::new(),
                 canvas_scenes: HashMap::new(),
@@ -793,6 +809,7 @@ unsafe extern "system" fn window_proc(
     const WM_SETFOCUS: u32 = 0x0007;
     const WM_KILLFOCUS: u32 = 0x0008;
     const WM_PAINT: u32 = 0x000F;
+    const WM_ERASEBKGND: u32 = 0x0014;
     const WM_CTLCOLORBTN: u32 = 0x0135;
     const WM_CTLCOLORDLG: u32 = 0x0136;
     const WM_CTLCOLOREDIT: u32 = 0x0133;
@@ -800,6 +817,11 @@ unsafe extern "system" fn window_proc(
     const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
     const WM_CTLCOLORSTATIC: u32 = 0x0138;
     const WM_NOTIFY: u32 = 0x004E;
+    const WM_DROPFILES: u32 = 0x0233;
+
+    if msg == WM_DROPFILES {
+        return LRESULT(0);
+    }
 
     if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
         if let Some(snapshot) = read_a11y_snapshot(hwnd) {
@@ -982,6 +1004,19 @@ unsafe extern "system" fn window_proc(
         // background brush when `set_background_color` attached one.
         let child = HWND(lparam.0 as *mut _);
         let prop = GetPropW(child, w!("NGRS_BG_BRUSH"));
+
+        // Theme application (CAP-004b) records the resolved text and surface
+        // colors as window props; per-widget overrides replace them.
+        {
+            let hdc = HDC(wparam.0 as *mut _);
+            if let Some(foreground) = read_color_prop(child, w!("NGRS_FG_COLOR")) {
+                let _ = SetTextColor(hdc, foreground);
+            }
+            if let Some(surface) = read_color_prop(child, w!("NGRS_BG_COLOR")) {
+                let _ = SetBkColor(hdc, surface);
+            }
+        }
+
         if !prop.0.is_null() {
             return LRESULT(prop.0 as isize);
         }
@@ -1046,6 +1081,19 @@ unsafe extern "system" fn window_proc(
         }
     }
 
+    if msg == WM_ERASEBKGND {
+        // Themed windows fill with their attached brush instead of the
+        // class stock background (CAP-004b); controls keep the default path.
+        let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        if !prop.0.is_null() {
+            let hdc = HDC(wparam.0 as *mut _);
+            let mut rect = RECT::default();
+            let _ = GetClientRect(hwnd, &mut rect);
+            let _ = FillRect(hdc, &rect, HBRUSH(prop.0));
+            return LRESULT(1);
+        }
+    }
+
     if msg == WM_PAINT {
         // Canvas widgets replay their stored scene; only scenes applied
         // through `set_canvas_scene` attach this property.
@@ -1065,6 +1113,10 @@ unsafe extern "system" fn window_proc(
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
         }
+        // Theme application attaches the packed surface/text colors as
+        // window props; they carry no allocation of their own.
+        let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
         // Release the canvas scene attached by `set_canvas_scene`.
         let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
         if !scene_prop.0.is_null() {
@@ -2368,6 +2420,10 @@ impl Backend for Win32Backend {
                 set_data_list_items(hwnd, &tree_rows(spec));
             }
 
+            // An active theme (CAP-004b) styles the widget as it is created;
+            // an explicit spec background below still wins for backgrounds.
+            self.apply_widget_theme(spec.id, spec.kind, hwnd)?;
+
             if let Some(color) = spec.background_color {
                 self.set_background_color(spec.id, color)?;
             }
@@ -2401,6 +2457,9 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::LinkLabel {
                 self.link_texts
                     .insert(spec.id, spec.text.clone().unwrap_or_default());
+            }
+            if spec.file_drop_target {
+                let _ = self.set_file_drop_target(spec.id, true);
             }
         }
 
@@ -2809,6 +2868,21 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        unsafe {
+            DragAcceptFiles(widget.hwnd, enabled);
+        }
+        if enabled {
+            self.file_drop_targets.insert(widget_id);
+        } else {
+            self.file_drop_targets.remove(&widget_id);
+        }
+        Ok(())
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3094,20 +3168,100 @@ impl Backend for Win32Backend {
         self.widget_background_colors.insert(widget_id, color);
 
         unsafe {
-            // Replace any previous background brush stored on the window prop
-            // so the shared `window_proc` can answer WM_CTLCOLOR* without any
-            // backend state.
-            let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
-            if !old.0.is_null() {
-                let _ = DeleteObject(HGDIOBJ(old.0));
+            // Store the brush on the window so the shared `window_proc` can
+            // answer WM_CTLCOLOR* without any backend state.
+            attach_background_brush(hwnd, color)?;
+        }
+        Ok(())
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+
+        // Restyle every existing widget; widgets created later inherit the
+        // theme from `create_widget`.
+        let widgets: Vec<(WidgetId, WidgetKind, HWND)> = self
+            .widgets
+            .iter()
+            .map(|(widget_id, widget)| (*widget_id, widget.kind, widget.hwnd))
+            .collect();
+        for (widget_id, kind, hwnd) in widgets {
+            self.apply_widget_theme(widget_id, kind, hwnd)?;
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let (kind, hwnd) = (widget.kind, widget.hwnd);
+
+        match theme_override {
+            ThemeOverride::Background(color) => self.set_background_color(widget_id, color)?,
+            ThemeOverride::Foreground(color) => {
+                if !theme_text_kind(kind) {
+                    return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                }
+                unsafe {
+                    attach_foreground_color(hwnd, color);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
             }
-            let brush = CreateSolidBrush(COLORREF(
-                (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
-            ));
-            if brush.0.is_null() {
-                return Err(GuiError::Backend("CreateSolidBrush failed".to_owned()));
+            ThemeOverride::FontSize(size) => {
+                if !theme_text_kind(kind) {
+                    return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                }
+                self.apply_widget_font(widget_id, hwnd, size)?;
             }
-            let _ = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0)));
+            // Windowed Win32 controls have no portable padding knob; report
+            // the typed capability error instead of silently ignoring it.
+            ThemeOverride::Padding(_) => {
+                return Err(GuiError::UnsupportedCapability(
+                    "theme override padding".to_owned(),
+                ))
+            }
+        }
+        self.theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let (kind, hwnd) = (widget.kind, widget.hwnd);
+
+        self.theme_overrides.remove(&widget_id);
+        self.widget_background_colors.remove(&widget_id);
+        if let Some(font) = self.theme_fonts.remove(&widget_id) {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(font.0));
+            }
+        }
+        unsafe {
+            detach_background_brush(hwnd);
+            let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
+        }
+
+        // Fall back to the active theme (or to the stock control font) so
+        // clearing an override never leaves the widget unstyled.
+        if self.theme.is_some() {
+            self.apply_widget_theme(widget_id, kind, hwnd)?;
+        } else if theme_text_kind(kind) {
+            unsafe {
+                let stock = GetStockObject(DEFAULT_GUI_FONT);
+                if !stock.0.is_null() {
+                    apply_control_font(hwnd, HFONT(stock.0));
+                }
+            }
         }
         Ok(())
     }
@@ -3438,6 +3592,12 @@ impl Backend for Win32Backend {
         if self.accelerator_consumed_char == Some(widget_id) {
             self.accelerator_consumed_char = None;
         }
+        // Theme typography fonts are owned by the backend, not the control.
+        if let Some(font) = self.theme_fonts.remove(&widget_id) {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(font.0));
+            }
+        }
 
         unsafe {
             // Child controls do not run `window_proc`, so release their
@@ -3446,6 +3606,8 @@ impl Backend for Win32Backend {
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
             }
+            let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
             // Link statics own an underlined font created by
             // `apply_link_style`.
             let link_font = GetPropW(hwnd, w!("NGRS_LINK_FONT"));
@@ -4283,6 +4445,132 @@ fn colorref(color: Color) -> COLORREF {
     COLORREF((color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16))
 }
 
+/// Attaches `color` as the fill brush plus its packed value for `hwnd`, so
+/// `window_proc` can answer `WM_ERASEBKGND`/`WM_CTLCOLOR*` without backend
+/// state (CAP-004b). A previous brush on the window is released first.
+unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
+    let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+    if !old.0.is_null() {
+        let _ = DeleteObject(HGDIOBJ(old.0));
+    }
+    let brush = CreateSolidBrush(colorref(color));
+    if brush.0.is_null() {
+        return Err(GuiError::Backend("CreateSolidBrush failed".to_owned()));
+    }
+    let _ = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0)));
+    set_color_prop(hwnd, w!("NGRS_BG_COLOR"), color);
+    Ok(())
+}
+
+/// Releases the background brush and packed surface color attached by
+/// [`attach_background_brush`] (or an explicit `set_background_color`).
+unsafe fn detach_background_brush(hwnd: HWND) {
+    let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+    if !prop.0.is_null() {
+        let _ = DeleteObject(HGDIOBJ(prop.0));
+        let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
+    }
+    let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
+}
+
+/// Records the widget text color answered by the `WM_CTLCOLOR*` paths.
+unsafe fn attach_foreground_color(hwnd: HWND, color: Color) {
+    set_color_prop(hwnd, w!("NGRS_FG_COLOR"), color);
+}
+
+/// Stores a packed color as a window property. `SetPropW` treats a null
+/// payload as removal, so the value is offset by one and pure black (0)
+/// stays distinguishable from "unset".
+unsafe fn set_color_prop(hwnd: HWND, name: PCWSTR, color: Color) {
+    let packed = colorref(color).0 as usize + 1;
+    let _ = SetPropW(hwnd, name, Some(HANDLE(packed as *mut _)));
+}
+
+/// Reads a packed color property written by the `attach_*` helpers.
+unsafe fn read_color_prop(hwnd: HWND, name: PCWSTR) -> Option<COLORREF> {
+    let prop = GetPropW(hwnd, name);
+    if prop.0.is_null() {
+        None
+    } else {
+        Some(COLORREF(prop.0 as usize as u32 - 1))
+    }
+}
+
+/// Widget kinds that paint text with the control font and therefore follow
+/// theme typography and foreground colors.
+fn theme_text_kind(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Button
+            | WidgetKind::Label
+            | WidgetKind::TextInput
+            | WidgetKind::TextArea
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::GroupBox
+    )
+}
+
+/// Creates a UI font at `point_size` logical points for `hwnd`'s DPI,
+/// matching the stock control font family so themed text stays native.
+unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> HFONT {
+    const LOGPIXELSY: i32 = 90;
+    let dpi = {
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            96
+        } else {
+            let dpi = windows::Win32::Graphics::Gdi::GetDeviceCaps(
+                Some(hdc),
+                windows::Win32::Graphics::Gdi::GET_DEVICE_CAPS_INDEX(LOGPIXELSY as u32),
+            );
+            let _ = ReleaseDC(Some(hwnd), hdc);
+            dpi.max(96)
+        }
+    } as f32;
+    let height = -((point_size * dpi / 72.0).round() as i32).max(1);
+    let face = to_wide("Segoe UI");
+    CreateFontW(
+        height,
+        0,
+        0,
+        0,
+        FW_NORMAL.0 as i32,
+        0,
+        0,
+        0,
+        DEFAULT_CHARSET,
+        OUT_DEFAULT_PRECIS,
+        CLIP_DEFAULT_PRECIS,
+        CLEARTYPE_QUALITY,
+        u32::from(DEFAULT_PITCH.0),
+        PCWSTR(face.as_ptr()),
+    )
+}
+
+/// Applies a control font through `WM_SETFONT` (repaint on the next paint).
+unsafe fn apply_control_font(hwnd: HWND, font: HFONT) {
+    const WM_SETFONT: u32 = 0x0030;
+    SendMessageW(
+        hwnd,
+        WM_SETFONT,
+        Some(WPARAM(font.0 as usize)),
+        Some(LPARAM(1)),
+    );
+}
+
+/// Applies the dark/light immersive title bar where the OS supports it; an
+/// older build without the attribute is not an error.
+unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
+    let value: i32 = i32::from(dark);
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        &value as *const i32 as *const core::ffi::c_void,
+        size_of::<i32>() as u32,
+    );
+}
+
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
 /// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
 /// carrying the `NGRS_CANVAS_SCENE` property (see `set_canvas_scene`).
@@ -4395,6 +4683,90 @@ unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene) {
 }
 
 impl Win32Backend {
+    /// Applies the active theme's defaults to one widget: window/input
+    /// surfaces, foreground text color, typography, and the immersive title
+    /// bar for windows (CAP-004b).
+    fn apply_widget_theme(
+        &mut self,
+        widget_id: WidgetId,
+        kind: WidgetKind,
+        hwnd: HWND,
+    ) -> GuiResult<()> {
+        let Some(theme) = self.theme.clone() else {
+            return Ok(());
+        };
+
+        unsafe {
+            match kind {
+                WidgetKind::Window => {
+                    // An explicit `set_background_color` always wins.
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.background)?;
+                    }
+                    apply_immersive_dark_title_bar(hwnd, theme.mode == ThemeMode::Dark);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                WidgetKind::TextInput | WidgetKind::TextArea => {
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                    }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                }
+                _ if theme_text_kind(kind) => {
+                    attach_foreground_color(hwnd, theme.colors.text);
+                }
+                _ => {}
+            }
+        }
+
+        if theme_text_kind(kind) {
+            self.apply_widget_font(widget_id, hwnd, theme.typography.body_size)?;
+        }
+
+        // Per-widget overrides win over the theme defaults, including after
+        // a theme switch re-applies everything.
+        if let Some(overrides) = self.theme_overrides.get(&widget_id).cloned() {
+            for theme_override in overrides {
+                match theme_override {
+                    ThemeOverride::Background(color) => unsafe {
+                        attach_background_brush(hwnd, color)?;
+                    },
+                    ThemeOverride::Foreground(color) => unsafe {
+                        attach_foreground_color(hwnd, color);
+                    },
+                    ThemeOverride::FontSize(size) => {
+                        self.apply_widget_font(widget_id, hwnd, size)?;
+                    }
+                    ThemeOverride::Padding(_) => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Applies a font size to one widget and keeps the GDI handle alive for
+    /// the widget's lifetime.
+    fn apply_widget_font(
+        &mut self,
+        widget_id: WidgetId,
+        hwnd: HWND,
+        point_size: f32,
+    ) -> GuiResult<()> {
+        let font = unsafe { make_ui_font(hwnd, point_size) };
+        if font.0.is_null() {
+            return Err(GuiError::Backend("CreateFontW failed".to_owned()));
+        }
+        if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(previous.0));
+            }
+        }
+        unsafe {
+            apply_control_font(hwnd, font);
+        }
+        Ok(())
+    }
+
     fn parent_hwnd(&self, parent: Option<WidgetId>) -> GuiResult<HWND> {
         if let Some(parent_id) = parent {
             let Some(parent_widget) = self.widgets.get(&parent_id) else {
@@ -4826,6 +5198,28 @@ impl Win32Backend {
                             source_indices,
                         });
                     }
+                }
+            }
+            return None;
+        }
+
+        const WM_DROPFILES: u32 = 0x0233;
+        if msg.message == WM_DROPFILES {
+            let hdrop = HDROP(msg.wParam.0 as _);
+            let count = DragQueryFileW(hdrop, 0xFFFFFFFF, None);
+            let mut paths = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                let len = DragQueryFileW(hdrop, i, None);
+                let mut buf = vec![0u16; (len + 1) as usize];
+                DragQueryFileW(hdrop, i, Some(&mut buf));
+                let path = String::from_utf16_lossy(&buf[..len as usize]);
+                paths.push(path);
+            }
+            DragFinish(hdrop);
+
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                if self.file_drop_targets.contains(&widget_id) {
+                    return Some(UiEvent::FilesDropped { widget_id, paths });
                 }
             }
             return None;
@@ -7037,6 +7431,112 @@ mod tests {
                 "the previous asset survives a failed set"
             );
         }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-230: `set_theme` records the resolved tokens as
+    /// the window properties the `WM_ERASEBKGND`/`WM_CTLCOLOR*` answers
+    /// consume, typography reaches the native control font, per-widget
+    /// overrides win over the theme and survive a mode switch, clearing falls
+    /// back to the theme, and padding reports the typed capability error.
+    #[test]
+    fn theme_applies_colors_fonts_and_survives_mode_switch() {
+        const WM_GETFONT: u32 = 0x0031;
+
+        let backend = Win32Backend::new("NgrsThemeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Theme smoke"))
+            .expect("window should be created");
+        let label = ui
+            .create(WidgetKind::Label, Some("Themed"))
+            .expect("label should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("edit"))
+            .expect("text input should be created");
+        ui.attach(window, label).expect("attach label");
+        ui.attach(window, input).expect("attach input");
+        ui.show(window).expect("show should succeed");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let label_hwnd = ui.backend().widgets.get(&label).expect("label").hwnd;
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+
+        let dark = crate::Theme::dark();
+        ui.set_theme_mode(ThemeMode::Dark)
+            .expect("apply dark theme");
+
+        unsafe {
+            // The window paints from its attached theme brush; controls
+            // answer WM_CTLCOLOR* from the packed text/surface colors.
+            assert!(
+                !GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")).0.is_null(),
+                "themed window must carry a fill brush"
+            );
+            assert_eq!(
+                read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")),
+                Some(colorref(dark.colors.text)),
+                "label foreground follows the theme"
+            );
+            assert_eq!(
+                read_color_prop(input_hwnd, w!("NGRS_BG_COLOR")),
+                Some(colorref(dark.colors.surface)),
+                "input surface follows the theme"
+            );
+            // Typography reaches the native font (WM_GETFONT matches the
+            // handle the backend keeps alive).
+            let stored = ui
+                .backend()
+                .theme_fonts
+                .get(&label)
+                .copied()
+                .expect("theme font stored");
+            let applied = SendMessageW(label_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+            assert_eq!(applied.0, stored.0 as isize, "theme font applied");
+        }
+
+        // An override wins, and a later theme switch does not clobber it.
+        let accent = Color::rgb(0x12, 0x34, 0x56);
+        ui.set_theme_override(label, ThemeOverride::Foreground(accent))
+            .expect("foreground override");
+        assert_eq!(
+            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            Some(colorref(accent))
+        );
+
+        let light = crate::Theme::light();
+        ui.set_theme_mode(ThemeMode::Light)
+            .expect("apply light theme");
+        assert_eq!(
+            unsafe { read_color_prop(input_hwnd, w!("NGRS_BG_COLOR")) },
+            Some(colorref(light.colors.surface)),
+            "theme switch restyles the input surface"
+        );
+        assert_eq!(
+            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            Some(colorref(accent)),
+            "override survives the theme switch"
+        );
+
+        // Clearing falls back to the active theme's text color.
+        ui.clear_theme_overrides(label)
+            .expect("clear overrides");
+        assert_eq!(
+            unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+            Some(colorref(light.colors.text)),
+            "cleared override falls back to the theme"
+        );
+
+        // Windowed controls have no padding knob.
+        let err = ui
+            .set_theme_override(label, ThemeOverride::Padding(4))
+            .expect_err("padding is unsupported");
+        assert!(
+            matches!(err, GuiError::UnsupportedCapability(_)),
+            "got {err:?}"
+        );
 
         ui.remove(window).ok();
     }

@@ -84,9 +84,10 @@ scene and requests a redraw). `set_background_color` paints through a
 layer-backed view, and `VulkanCanvas` returns a structured `UnsupportedWidget`
 because macOS has no portable Vulkan equivalent.
 
-Remaining work: B-200 (the selector-sensitive `NSTableView`/`NSOutlineView`
-collection bridge — ListView, TreeView, DataList, DataGrid and their setters —
-which needs a live macOS smoke), B-181 (parity evidence, `platform_backend.rs`
-macOS arm, docs/support matrix), and B-189 (context menus and row drag/drop).
-B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays with a
-module-scoped `#![allow(deprecated)]`.
+Remaining work: the live macOS smoke for B-200 (the selector-sensitive
+`NSTableView`/`NSOutlineView` collection bridge — ListView, TreeView,
+DataList, DataGrid and their setters — is implemented, but only the smoke
+proves the data-source selector wiring), B-181 (parity evidence,
+`platform_backend.rs` macOS arm, docs/support matrix), and B-189 (context
+menus). B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays
+with a module-scoped `#![allow(deprecated)]`.

@@ -22,11 +22,20 @@
 // is selector-sensitive, so `docs/backlog.md` B-207 tracks the live macOS
 // smoke that captures the accessibility evidence in the macOS CI lane.
 //
-// The collection controls (ListView, TreeView, DataList, DataGrid) remain
-// structured errors: their `NSTableView`/`NSOutlineView` data-source bridge is
-// selector-sensitive and needs a live macOS smoke, so it is tracked separately
-// (`docs/backlog.md` B-200). Anything unmapped keeps failing with a structured
-// `GuiError` instead of silently doing nothing.
+// The collection controls (ListView, TreeView, DataList, DataGrid) map to
+// `NSTableView`/`NSOutlineView` inside an `NSScrollView`, driven by a
+// runtime-declared `NGRSTableBridge` data source/delegate (B-200): the bridge
+// answers `numberOfRowsInTableView:`/`tableView:objectValueForTableColumn:row:`
+// for the flat kinds and `outlineView:numberOfChildrenOfItem:`/`child:ofItem:`
+// for the tree, reports `SelectionChanged`/`MultiSelectionChanged` from
+// `tableViewSelectionDidChange:` and `Activated` from the table's
+// `doubleAction`, and implements the row drag/drop data-source methods over a
+// custom pasteboard type. The table-view bridge is selector-sensitive and
+// cannot be exercised from a non-macOS host, so the live macOS smoke is
+// tracked in `docs/backlog.md` B-200. Frozen panes and cell-range selection
+// have no plain `NSTableView` equivalent and fail with a typed
+// `GuiError::UnsupportedCapability` instead of silently doing nothing;
+// `VulkanCanvas` keeps its structured `UnsupportedWidget`.
 //
 // Coordinates: the shared model uses top-left coordinates, AppKit views use a
 // bottom-left origin. Each widget keeps its desired top-left frame
@@ -61,6 +70,7 @@ use crate::access::AccessibleRole;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
+use crate::theme::{Theme, ThemeMode, ThemeOverride};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, TreeItem, WidgetId,
@@ -91,6 +101,15 @@ const NS_ALERT_STYLE_CRITICAL: i64 = 2;
 const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
 const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
+/// Custom pasteboard type carrying one dragged row index per pasteboard item.
+const ROW_PASTEBOARD_TYPE: &str = "rs.native-gui-rs.table-row";
+/// `NSDragOperation` values used by the row drag/drop bridge.
+const NS_DRAG_OPERATION_NONE: u64 = 0;
+const NS_DRAG_OPERATION_MOVE: u64 = 16;
+/// `NSTableViewGridStyleMask` solid horizontal + vertical grid lines.
+const NS_TABLE_GRID_LINES: u64 = 3;
+/// Default row height for the collection tables (AppKit's default is 17 pt).
+const TABLE_ROW_HEIGHT: f64 = 22.0;
 
 /// Desired frame in the library's top-left coordinate space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +153,9 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::DatePicker => (160, 24),
         WidgetKind::LinkLabel => (200, 20),
         WidgetKind::SplitPane => (400, 300),
+        WidgetKind::ListView | WidgetKind::DataList => (240, 200),
+        WidgetKind::TreeView => (240, 220),
+        WidgetKind::DataGrid => (400, 200),
         WidgetKind::FileChooserDialog => (220, 36),
         WidgetKind::AlertDialog => (180, 40),
         WidgetKind::Canvas => (320, 240),
@@ -169,6 +191,15 @@ fn is_container(kind: WidgetKind) -> bool {
     matches!(
         kind,
         WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+    )
+}
+
+/// True for the table-backed collection kinds (B-200): `ListView`, `DataList`,
+/// and `DataGrid` are `NSTableView`s, `TreeView` is an `NSOutlineView`.
+fn is_collection(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataList | WidgetKind::DataGrid
     )
 }
 
@@ -455,6 +486,71 @@ unsafe fn make_ns_color(color: Color) -> id {
     ]
 }
 
+/// Widget kinds whose AppKit view exposes `setTextColor:`/`setFont:` for the
+/// theme (CAP-004b).
+fn theme_text_kind(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Label | WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::ComboBox
+    )
+}
+
+/// Applies a background color through the view's backing layer (AppKit views
+/// have no background color of their own); shared by `set_background_color`
+/// and theme overrides.
+unsafe fn apply_view_background(view: id, color: Color) -> GuiResult<()> {
+    let _: () = msg_send![view, setWantsLayer: YES];
+    let layer: id = msg_send![view, layer];
+    if layer == nil {
+        return Err(GuiError::Backend(
+            "macOS backend: the view has no backing layer".to_owned(),
+        ));
+    }
+    let ns_color = make_ns_color(color);
+    let cg_color: id = msg_send![ns_color, CGColor];
+    let _: () = msg_send![layer, setBackgroundColor: cg_color];
+    Ok(())
+}
+
+/// Restores the default transparent layer background after
+/// `clear_theme_overrides`.
+unsafe fn clear_view_background(view: id) {
+    let layer: id = msg_send![view, layer];
+    if layer != nil {
+        let clear: id = msg_send![class!(NSColor), clearColor];
+        let cg_color: id = msg_send![clear, CGColor];
+        let _: () = msg_send![layer, setBackgroundColor: cg_color];
+    }
+}
+
+/// Applies a system font size to an AppKit control/text view.
+unsafe fn apply_control_font(view: id, point_size: f32) {
+    let font: id = msg_send![class!(NSFont), systemFontOfSize: f64::from(point_size)];
+    let _: () = msg_send![view, setFont: font];
+}
+
+/// Restores the default control font after `clear_theme_overrides`.
+unsafe fn reset_control_font(view: id) {
+    let size: f64 = msg_send![class!(NSFont), systemFontSize];
+    let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
+    let _: () = msg_send![view, setFont: font];
+}
+
+/// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
+/// control rendering (CAP-004b).
+unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
+    let name = match mode {
+        ThemeMode::Dark => "NSAppearanceNameDarkAqua",
+        ThemeMode::Light => "NSAppearanceNameAqua",
+    };
+    let ns_name = make_nsstring(name);
+    let appearance: id = msg_send![class!(NSAppearance), appearanceNamed: ns_name];
+    release_object(ns_name);
+    if appearance != nil {
+        let _: () = msg_send![app, setAppearance: appearance];
+    }
+}
+
 /// Sets the current fill or stroke color for canvas drawing.
 unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
     let ns_color = make_ns_color(color);
@@ -714,6 +810,21 @@ extern "C" fn canvas_key_up(this: &Object, _cmd: Sel, event: id) {
     }
 }
 
+/// `NSPoint` as seen by the drag delegate methods. The upstream geometry type
+/// does not implement `objc::Encode`, so a transparent wrapper carries the
+/// modern `CGPoint` encoding; layout and ABI match `NSPoint` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+#[allow(dead_code)] // The drag point is provided by AppKit; its value is unused.
+struct BridgePoint(NSPoint);
+
+unsafe impl Encode for BridgePoint {
+    fn encode() -> Encoding {
+        // NSPoint is CGPoint on 64-bit macOS: two doubles.
+        unsafe { Encoding::from_str("{CGPoint=dd}") }
+    }
+}
+
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
     if let Some(class) = Class::get("NGRSCanvasView") {
@@ -745,6 +856,965 @@ fn canvas_view_class() -> &'static Class {
         );
     }
     decl.register()
+}
+
+// ---------------------------------------------------------------------------
+// Collection bridge (B-200): ListView / DataList / DataGrid / TreeView
+// ---------------------------------------------------------------------------
+
+/// Row payload behind a collection widget. `List` backs `ListView`/`DataList`,
+/// `Grid` backs `DataGrid` (string rows or a virtual `DataGridModel`), and
+/// `Tree` is the flattened node table behind the `TreeView` outline view.
+enum CollectionRows {
+    List(Vec<String>),
+    Grid {
+        rows: Vec<Vec<String>>,
+        model: Option<Box<dyn crate::widgets::DataGridModel>>,
+    },
+    Tree {
+        /// Label per node, indexed by node (not by display row).
+        labels: Vec<String>,
+        /// Child node indices per node.
+        children: Vec<Vec<usize>>,
+        /// Root node indices, in order.
+        roots: Vec<usize>,
+    },
+}
+
+impl CollectionRows {
+    /// Number of display rows (for a virtual grid, the model's row count).
+    fn row_count(&self) -> usize {
+        match self {
+            Self::List(rows) => rows.len(),
+            Self::Grid { rows, model } => {
+                model.as_ref().map_or(rows.len(), |model| model.row_count())
+            }
+            Self::Tree { labels, .. } => labels.len(),
+        }
+    }
+
+    /// Cell text at `(row, col)`; missing cells read as empty strings.
+    fn cell(&self, row: usize, col: usize) -> String {
+        match self {
+            Self::List(rows) => rows.get(row).cloned().unwrap_or_default(),
+            Self::Grid { rows, model } => match model {
+                Some(model) => model.value_at(row, col),
+                None => rows
+                    .get(row)
+                    .and_then(|row| row.get(col))
+                    .cloned()
+                    .unwrap_or_default(),
+            },
+            Self::Tree { labels, .. } => {
+                if col == 0 {
+                    labels.get(row).cloned().unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            }
+        }
+    }
+
+    /// Number of columns the table needs (the widest grid row, at least one).
+    fn column_count(&self) -> usize {
+        match self {
+            Self::List(_) | Self::Tree { .. } => 1,
+            Self::Grid { rows, model } => match model {
+                Some(model) => model.col_count().max(1),
+                None => rows.iter().map(Vec::len).max().unwrap_or(1).max(1),
+            },
+        }
+    }
+}
+
+/// Native table state for one collection widget. The table view is owned by
+/// the enclosing scroll view, so it is only tracked here while the widget
+/// exists; the `NSNumber` node identities below are owned by this entry.
+struct CollectionEntry {
+    view: id,
+    rows: CollectionRows,
+    /// Retained `NSNumber` identities handed to the outline view (one per
+    /// node); released when the tree model is replaced or the widget removed.
+    identities: Vec<id>,
+    /// Per-row height overrides (`set_data_grid_row_height`).
+    row_heights: HashMap<usize, i32>,
+    /// Per-column width overrides (`set_data_grid_col_width`).
+    col_widths: HashMap<usize, i32>,
+    /// Frozen leading rows (`set_data_grid_frozen_panes`; `NSTableView` keeps
+    /// them visible by floating them as group rows).
+    frozen_rows: usize,
+    drag_source: bool,
+    drag_target: bool,
+}
+
+impl CollectionEntry {
+    fn new(view: id, rows: CollectionRows) -> Self {
+        Self {
+            view,
+            rows,
+            identities: Vec::new(),
+            row_heights: HashMap::new(),
+            col_widths: HashMap::new(),
+            frozen_rows: 0,
+            drag_source: false,
+            drag_target: false,
+        }
+    }
+
+    /// Replaces the tree model and rebuilds (and retains) the per-node
+    /// `NSNumber` identities the outline view hands back to the data source.
+    fn set_tree_model(&mut self, items: &[TreeItem]) {
+        let (labels, children, roots) = flatten_tree(items);
+        unsafe {
+            for identity in self.identities.drain(..) {
+                release_object(identity);
+            }
+            self.identities = (0..labels.len())
+                .map(|index| {
+                    let number: id =
+                        msg_send![class!(NSNumber), numberWithUnsignedLongLong: index as u64];
+                    let _: id = msg_send![number, retain];
+                    number
+                })
+                .collect();
+        }
+        self.rows = CollectionRows::Tree {
+            labels,
+            children,
+            roots,
+        };
+    }
+
+    /// Releases the retained node identities.
+    fn release_identities(&mut self) {
+        unsafe {
+            for identity in self.identities.drain(..) {
+                release_object(identity);
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// Native collection state (row model, per-row/column overrides, drag
+    /// flags) per widget id (B-200).
+    static COLLECTIONS: RefCell<HashMap<u64, CollectionEntry>> = RefCell::new(HashMap::new());
+}
+
+/// Runs `f` against the collection entry of `widget_id`.
+fn with_collection<R>(widget_id: WidgetId, f: impl FnOnce(&mut CollectionEntry) -> R) -> Option<R> {
+    COLLECTIONS.with(|collections| collections.borrow_mut().get_mut(&widget_id.0).map(f))
+}
+
+/// The `NSTableView`/`NSOutlineView` behind a collection widget.
+fn collection_view(widget_id: WidgetId) -> Option<id> {
+    COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id.0)
+            .map(|entry| entry.view)
+    })
+}
+
+/// Node index carried by an outline-view `NSNumber` item.
+fn nsnumber_index(item: id) -> Option<usize> {
+    if item == nil {
+        return None;
+    }
+    unsafe {
+        let value: u64 = msg_send![item, unsignedLongLongValue];
+        Some(value as usize)
+    }
+}
+
+/// Flattens a `TreeItem` forest depth-first into node labels, child links, and
+/// root indices (node order, not display order).
+fn flatten_tree(items: &[TreeItem]) -> (Vec<String>, Vec<Vec<usize>>, Vec<usize>) {
+    fn visit(
+        item: &TreeItem,
+        labels: &mut Vec<String>,
+        children: &mut Vec<Vec<usize>>,
+        parent: Option<usize>,
+    ) -> usize {
+        let index = labels.len();
+        labels.push(item.label.clone());
+        children.push(Vec::new());
+        if let Some(parent) = parent {
+            children[parent].push(index);
+        }
+        for child in &item.children {
+            visit(child, labels, children, Some(index));
+        }
+        index
+    }
+
+    let mut labels = Vec::new();
+    let mut children = Vec::new();
+    let mut roots = Vec::new();
+    for item in items {
+        roots.push(visit(item, &mut labels, &mut children, None));
+    }
+    (labels, children, roots)
+}
+
+/// Initial rows for `ListView`/`DataList`: the spec items, or the spec text
+/// split into lines when no items were set (GTK parity).
+fn initial_list_rows(spec: &WidgetSpec) -> Vec<String> {
+    if !spec.data_list_items.is_empty() {
+        return spec.data_list_items.clone();
+    }
+    spec.text
+        .iter()
+        .flat_map(|text| text.lines().map(str::trim))
+        .filter(|line| !line.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+/// `NSTableColumn` identifier for column `col` (`col0`, `col1`, ...).
+fn column_identifier(col: usize) -> String {
+    format!("col{col}")
+}
+
+/// Column index from an `NSTableColumn` identifier.
+fn column_index(column: id) -> usize {
+    if column == nil {
+        return 0;
+    }
+    unsafe {
+        let identifier: id = msg_send![column, identifier];
+        nsstring_to_string(identifier)
+            .strip_prefix("col")
+            .and_then(|index| index.parse().ok())
+            .unwrap_or(0)
+    }
+}
+
+/// Creates an autoreleased `NSMutableIndexSet` from row indices.
+unsafe fn make_index_set(indices: &[usize]) -> id {
+    let set: id = msg_send![class!(NSMutableIndexSet), indexSet];
+    for index in indices {
+        let _: () = msg_send![set, addIndex: *index];
+    }
+    set
+}
+
+/// Reads all indices from an `NSIndexSet`.
+unsafe fn index_set_values(indexes: id) -> Vec<usize> {
+    let mut values = Vec::new();
+    if indexes == nil {
+        return values;
+    }
+    let count: u64 = msg_send![indexes, count];
+    let mut current: u64 = msg_send![indexes, firstIndex];
+    while current != u64::MAX {
+        values.push(current as usize);
+        if values.len() as u64 >= count {
+            break;
+        }
+        current = msg_send![indexes, indexGreaterThanIndex: current];
+    }
+    values
+}
+
+/// Teaches the table to accept the row pasteboard type.
+unsafe fn register_row_drag_type(table: id) {
+    let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+    let types: id = msg_send![class!(NSArray), arrayWithObject: type_string];
+    release_object(type_string);
+    let _: () = msg_send![table, registerForDraggedTypes: types];
+}
+
+/// Row indices carried by a dragging pasteboard (one item per dragged row).
+unsafe fn pasteboard_row_indices(info: id) -> Vec<usize> {
+    let pasteboard: id = msg_send![info, draggingPasteboard];
+    if pasteboard == nil {
+        return Vec::new();
+    }
+    let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+    let items: id = msg_send![pasteboard, pasteboardItems];
+    let mut indices = Vec::new();
+    if items != nil {
+        let count: u64 = msg_send![items, count];
+        for position in 0..count {
+            let item: id = msg_send![items, objectAtIndex: position];
+            let value: id = msg_send![item, stringForType: type_string];
+            if value == nil {
+                continue;
+            }
+            if let Ok(index) = nsstring_to_string(value).trim().parse::<usize>() {
+                indices.push(index);
+            }
+        }
+    }
+    release_object(type_string);
+    indices
+}
+
+/// Whether the widget accepts the row drag/drop payload currently being
+/// dragged onto it.
+unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
+    let enabled = COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id)
+            .is_some_and(|entry| entry.drag_target)
+    });
+    if !enabled {
+        return false;
+    }
+    let pasteboard: id = msg_send![info, draggingPasteboard];
+    if pasteboard == nil {
+        return false;
+    }
+    let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+    let value: id = msg_send![pasteboard, stringForType: type_string];
+    release_object(type_string);
+    value != nil
+}
+
+/// Removes and re-adds one `NSTableColumn` per grid column (the column count
+/// can change with the model), applying the stored per-column widths, then
+/// reloads the row data. Cell-based tables read their values through
+/// `tableView:objectValueForTableColumn:row:`, so each column needs a data
+/// cell to render.
+unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
+    let (count, widths) = COLLECTIONS.with(|collections| {
+        let collections = collections.borrow();
+        let Some(entry) = collections.get(&widget_id.0) else {
+            return (1, HashMap::new());
+        };
+        (entry.rows.column_count(), entry.col_widths.clone())
+    });
+
+    let existing: id = msg_send![table, tableColumns];
+    if existing != nil {
+        let existing_count: u64 = msg_send![existing, count];
+        for position in 0..existing_count {
+            let column: id = msg_send![existing, objectAtIndex: position];
+            let _: () = msg_send![table, removeTableColumn: column];
+        }
+    }
+
+    for col in 0..count {
+        let identifier = make_nsstring(&column_identifier(col));
+        let column: id = msg_send![class!(NSTableColumn), alloc];
+        let column: id = msg_send![column, initWithIdentifier: identifier];
+        release_object(identifier);
+        let cell: id = msg_send![class!(NSTextFieldCell), new];
+        let _: () = msg_send![cell, setEditable: NO];
+        let _: () = msg_send![column, setDataCell: cell];
+        release_object(cell);
+        if let Some(width) = widths.get(&col) {
+            let _: () = msg_send![column, setWidth: f64::from(*width)];
+        }
+        let _: () = msg_send![table, addTableColumn: column];
+        release_object(column);
+    }
+    let _: () = msg_send![table, reloadData];
+}
+
+/// Rebuilds the grid columns (the column count may have changed) and reloads.
+unsafe fn reload_grid(widget_id: WidgetId, table: id) {
+    refresh_columns(widget_id, table);
+}
+
+/// `NGRSTableBridge` data source: row count for the flat collection tables.
+extern "C" fn table_number_of_rows(this: &Object, _cmd: Sel, _table: id) -> i64 {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    COLLECTIONS
+        .with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map(|entry| entry.rows.row_count())
+        })
+        .map_or(0, |count| count as i64)
+}
+
+/// `NGRSTableBridge` data source: cell value for the flat collection tables.
+extern "C" fn table_object_value(this: &Object, _cmd: Sel, _table: id, column: id, row: i64) -> id {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let col = column_index(column);
+        let value = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or_else(String::new, |entry| {
+                    entry.rows.cell(row.max(0) as usize, col)
+                })
+        });
+        let string = make_nsstring(&value);
+        let _: id = msg_send![string, autorelease];
+        string
+    }
+}
+
+/// `NGRSTableBridge` delegate: the selection changed on a table or outline.
+/// Reports text + index like the GTK lane and follows with
+/// `MultiSelectionChanged` while multiple selection is enabled.
+extern "C" fn table_selection_did_change(this: &Object, _cmd: Sel, notification: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let table: id = msg_send![notification, object];
+        if table == nil {
+            return;
+        }
+        let selected_row: i64 = msg_send![table, selectedRow];
+        let index = (selected_row >= 0).then_some(selected_row as usize);
+        let selected = index.and_then(|row| {
+            COLLECTIONS.with(|collections| {
+                collections
+                    .borrow()
+                    .get(&widget_id)
+                    .map(|entry| entry.rows.cell(row, 0))
+            })
+        });
+        push_bridged_event(UiEvent::SelectionChanged {
+            widget_id: WidgetId(widget_id),
+            selected,
+            index,
+        });
+        let multiple: BOOL = msg_send![table, allowsMultipleSelection];
+        if multiple == YES {
+            let indexes: id = msg_send![table, selectedRowIndexes];
+            push_bridged_event(UiEvent::MultiSelectionChanged {
+                widget_id: WidgetId(widget_id),
+                indices: index_set_values(indexes),
+            });
+        }
+    }
+}
+
+/// `NGRSTableBridge` delegate: leading grid rows float, which is how the
+/// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
+extern "C" fn table_is_group_row(this: &Object, _cmd: Sel, _table: id, row: i64) -> BOOL {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let frozen = COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id)
+            .map_or(0, |entry| entry.frozen_rows)
+    });
+    if row >= 0 && (row as usize) < frozen {
+        YES
+    } else {
+        NO
+    }
+}
+
+/// `NGRSTableBridge` delegate: per-row height override for a `DataGrid`.
+extern "C" fn table_height_of_row(this: &Object, _cmd: Sel, table: id, row: i64) -> f64 {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let height = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .and_then(|entry| entry.row_heights.get(&(row.max(0) as usize)).copied())
+        });
+        match height {
+            Some(height) => f64::from(height),
+            None => {
+                let default: f64 = msg_send![table, rowHeight];
+                default
+            }
+        }
+    }
+}
+
+/// `NGRSTableBridge` action: the table's `doubleAction` fired (row/line
+/// activation). AppKit provides no index argument, so the row is read back
+/// from the sender's `clickedRow`.
+extern "C" fn table_handle_activation(this: &Object, _cmd: Sel, sender: id) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let row: i64 = msg_send![sender, clickedRow];
+        if row >= 0 {
+            push_bridged_event(UiEvent::Activated {
+                widget_id: WidgetId(widget_id),
+                index: Some(row as usize),
+            });
+        }
+    }
+}
+
+/// Writes one pasteboard item carrying the dragged row index; `nil` when the
+/// widget is not a drag source.
+unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
+    let enabled = COLLECTIONS.with(|collections| {
+        collections
+            .borrow()
+            .get(&widget_id)
+            .is_some_and(|entry| entry.drag_source)
+    });
+    if !enabled || row < 0 {
+        return nil;
+    }
+    let item: id = msg_send![class!(NSPasteboardItem), new];
+    let type_string = make_nsstring(ROW_PASTEBOARD_TYPE);
+    let value = make_nsstring(&row.to_string());
+    let _: BOOL = msg_send![item, setString: value forType: type_string];
+    release_object(value);
+    release_object(type_string);
+    let _: id = msg_send![item, autorelease];
+    item
+}
+
+/// `NGRSTableBridge` data source: drag payload for a table row.
+extern "C" fn table_pasteboard_writer(this: &Object, _cmd: Sel, _table: id, row: i64) -> id {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        row_pasteboard_writer(widget_id, row)
+    }
+}
+
+/// `NGRSTableBridge` data source: drag payload for an outline node (the
+/// display row is what the shared event contract carries).
+extern "C" fn outline_pasteboard_writer(this: &Object, _cmd: Sel, outline: id, item: id) -> id {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let row: i64 = msg_send![outline, rowForItem: item];
+        row_pasteboard_writer(widget_id, row)
+    }
+}
+
+/// `NGRSTableBridge` delegate: a row drag began on a table.
+extern "C" fn table_drag_begin(
+    this: &Object,
+    _cmd: Sel,
+    _table: id,
+    _session: id,
+    _point: BridgePoint,
+    row_indexes: id,
+) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let indices = index_set_values(row_indexes);
+        if !indices.is_empty() {
+            push_bridged_event(UiEvent::DragStarted {
+                widget_id: WidgetId(widget_id),
+                indices,
+            });
+        }
+    }
+}
+
+/// `NGRSTableBridge` delegate: a row drag began on an outline view.
+extern "C" fn outline_drag_begin(
+    this: &Object,
+    _cmd: Sel,
+    outline: id,
+    _session: id,
+    _point: BridgePoint,
+    items: id,
+) {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let mut indices = Vec::new();
+        if items != nil {
+            let count: u64 = msg_send![items, count];
+            for position in 0..count {
+                let item: id = msg_send![items, objectAtIndex: position];
+                let row: i64 = msg_send![outline, rowForItem: item];
+                if row >= 0 {
+                    indices.push(row as usize);
+                }
+            }
+        }
+        if !indices.is_empty() {
+            push_bridged_event(UiEvent::DragStarted {
+                widget_id: WidgetId(widget_id),
+                indices,
+            });
+        }
+    }
+}
+
+/// `NGRSTableBridge` data source: accept the row payload on drag-enabled
+/// tables.
+extern "C" fn table_validate_drop(
+    this: &Object,
+    _cmd: Sel,
+    _table: id,
+    info: id,
+    _row: i64,
+    _operation: u64,
+) -> u64 {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    if unsafe { drag_target_accepts(widget_id, info) } {
+        NS_DRAG_OPERATION_MOVE
+    } else {
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `NGRSTableBridge` data source: report the dropped rows.
+extern "C" fn table_accept_drop(
+    this: &Object,
+    _cmd: Sel,
+    _table: id,
+    info: id,
+    row: i64,
+    _operation: u64,
+) -> BOOL {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let source_indices = pasteboard_row_indices(info);
+        if source_indices.is_empty() {
+            return NO;
+        }
+        let row_count = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or(0, |entry| entry.rows.row_count())
+        });
+        let target_index = if row < 0 { row_count } else { row as usize };
+        push_bridged_event(UiEvent::Dropped {
+            widget_id: WidgetId(widget_id),
+            target_index,
+            source_indices,
+        });
+        YES
+    }
+}
+
+/// `NGRSTableBridge` data source: accept the row payload on drag-enabled
+/// outline views.
+extern "C" fn outline_validate_drop(
+    this: &Object,
+    _cmd: Sel,
+    _outline: id,
+    info: id,
+    _item: id,
+    _child_index: i64,
+) -> u64 {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    if unsafe { drag_target_accepts(widget_id, info) } {
+        NS_DRAG_OPERATION_MOVE
+    } else {
+        NS_DRAG_OPERATION_NONE
+    }
+}
+
+/// `NGRSTableBridge` data source: report the dropped outline rows. The
+/// `(item, child_index)` target is mapped to a display-row insertion index.
+extern "C" fn outline_accept_drop(
+    this: &Object,
+    _cmd: Sel,
+    outline: id,
+    info: id,
+    item: id,
+    child_index: i64,
+) -> BOOL {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let source_indices = pasteboard_row_indices(info);
+        if source_indices.is_empty() {
+            return NO;
+        }
+        let target_index = if item == nil {
+            child_index.max(0) as usize
+        } else {
+            let parent_row: i64 = msg_send![outline, rowForItem: item];
+            if child_index < 0 {
+                // `NSOutlineViewDropOnItemIndex`: dropped onto the item.
+                parent_row.max(0) as usize
+            } else {
+                (parent_row.max(0) as usize) + child_index as usize
+            }
+        };
+        push_bridged_event(UiEvent::Dropped {
+            widget_id: WidgetId(widget_id),
+            target_index,
+            source_indices,
+        });
+        YES
+    }
+}
+
+/// `NGRSTableBridge` data source: children of an outline node (the root is
+/// the `nil` item).
+extern "C" fn outline_number_of_children(this: &Object, _cmd: Sel, _outline: id, item: id) -> i64 {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    COLLECTIONS
+        .with(|collections| {
+            collections.borrow().get(&widget_id).map(|entry| {
+                if let CollectionRows::Tree {
+                    children, roots, ..
+                } = &entry.rows
+                {
+                    match nsnumber_index(item) {
+                        Some(node) => children.get(node).map_or(0, Vec::len),
+                        None => roots.len(),
+                    }
+                } else {
+                    0
+                }
+            })
+        })
+        .map_or(0, |count| count as i64)
+}
+
+/// `NGRSTableBridge` data source: whether an outline node can be expanded.
+extern "C" fn outline_is_expandable(this: &Object, _cmd: Sel, _outline: id, item: id) -> BOOL {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let expandable = COLLECTIONS.with(|collections| {
+        let collections = collections.borrow();
+        let Some(entry) = collections.get(&widget_id) else {
+            return false;
+        };
+        let CollectionRows::Tree { children, .. } = &entry.rows else {
+            return false;
+        };
+        nsnumber_index(item).is_some_and(|node| {
+            children
+                .get(node)
+                .is_some_and(|children| !children.is_empty())
+        })
+    });
+    if expandable {
+        YES
+    } else {
+        NO
+    }
+}
+
+/// `NGRSTableBridge` data source: child node identity of an outline node.
+extern "C" fn outline_child(this: &Object, _cmd: Sel, _outline: id, index: i64, item: id) -> id {
+    if index < 0 {
+        return nil;
+    }
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    COLLECTIONS.with(|collections| {
+        let collections = collections.borrow();
+        let Some(entry) = collections.get(&widget_id) else {
+            return nil;
+        };
+        let CollectionRows::Tree {
+            children, roots, ..
+        } = &entry.rows
+        else {
+            return nil;
+        };
+        let child = match nsnumber_index(item) {
+            Some(node) => children
+                .get(node)
+                .and_then(|list| list.get(index as usize))
+                .copied(),
+            None => roots.get(index as usize).copied(),
+        };
+        child
+            .and_then(|child| entry.identities.get(child))
+            .copied()
+            .unwrap_or(nil)
+    })
+}
+
+/// `NGRSTableBridge` data source: outline node label.
+extern "C" fn outline_object_value(
+    this: &Object,
+    _cmd: Sel,
+    _outline: id,
+    column: id,
+    item: id,
+) -> id {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let col = column_index(column);
+        let value = COLLECTIONS.with(|collections| {
+            collections
+                .borrow()
+                .get(&widget_id)
+                .map_or_else(String::new, |entry| {
+                    let row = nsnumber_index(item).unwrap_or(usize::MAX);
+                    if row == usize::MAX {
+                        String::new()
+                    } else {
+                        entry.rows.cell(row, col)
+                    }
+                })
+        });
+        let string = make_nsstring(&value);
+        let _: id = msg_send![string, autorelease];
+        string
+    }
+}
+
+/// Returns the process-wide collection bridge class (the data source and
+/// delegate of both the `NSTableView`s and the `NSOutlineView`), registering
+/// it on first use. Every selector is declared explicitly: the data-source
+/// protocol is selector-sensitive, and the live macOS smoke in
+/// `docs/backlog.md` B-200 is what confirms the runtime wiring.
+fn table_bridge_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSTableBridge") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSTableBridge", class!(NSObject))
+        .expect("NGRSTableBridge class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(numberOfRowsInTableView:),
+            table_number_of_rows as extern "C" fn(&Object, Sel, id) -> i64,
+        );
+        decl.add_method(
+            sel!(tableView:objectValueForTableColumn:row:),
+            table_object_value as extern "C" fn(&Object, Sel, id, id, i64) -> id,
+        );
+        decl.add_method(
+            sel!(tableViewSelectionDidChange:),
+            table_selection_did_change as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(tableView:isGroupRow:),
+            table_is_group_row as extern "C" fn(&Object, Sel, id, i64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(tableView:heightOfRow:),
+            table_height_of_row as extern "C" fn(&Object, Sel, id, i64) -> f64,
+        );
+        decl.add_method(
+            sel!(ngrsHandleActivation:),
+            table_handle_activation as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(tableView:pasteboardWriterForRow:),
+            table_pasteboard_writer as extern "C" fn(&Object, Sel, id, i64) -> id,
+        );
+        decl.add_method(
+            sel!(tableView:draggingSession:willBeginAtPoint:forRowIndexes:),
+            table_drag_begin as extern "C" fn(&Object, Sel, id, id, BridgePoint, id),
+        );
+        decl.add_method(
+            sel!(tableView:validateDrop:proposedRow:proposedDropOperation:),
+            table_validate_drop as extern "C" fn(&Object, Sel, id, id, i64, u64) -> u64,
+        );
+        decl.add_method(
+            sel!(tableView:acceptDrop:row:dropOperation:),
+            table_accept_drop as extern "C" fn(&Object, Sel, id, id, i64, u64) -> BOOL,
+        );
+        decl.add_method(
+            sel!(outlineView:numberOfChildrenOfItem:),
+            outline_number_of_children as extern "C" fn(&Object, Sel, id, id) -> i64,
+        );
+        decl.add_method(
+            sel!(outlineView:isItemExpandable:),
+            outline_is_expandable as extern "C" fn(&Object, Sel, id, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(outlineView:child:ofItem:),
+            outline_child as extern "C" fn(&Object, Sel, id, i64, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:objectValueForTableColumn:byItem:),
+            outline_object_value as extern "C" fn(&Object, Sel, id, id, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:pasteboardWriterForItem:),
+            outline_pasteboard_writer as extern "C" fn(&Object, Sel, id, id) -> id,
+        );
+        decl.add_method(
+            sel!(outlineView:draggingSession:willBeginAtPoint:forItems:),
+            outline_drag_begin as extern "C" fn(&Object, Sel, id, id, BridgePoint, id),
+        );
+        decl.add_method(
+            sel!(outlineView:validateDrop:proposedItem:proposedChildIndex:),
+            outline_validate_drop as extern "C" fn(&Object, Sel, id, id, id, i64) -> u64,
+        );
+        decl.add_method(
+            sel!(outlineView:acceptDrop:item:childIndex:),
+            outline_accept_drop as extern "C" fn(&Object, Sel, id, id, id, i64) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a bridge instance bound to `widget_id`.
+unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
+    let bridge: id = msg_send![table_bridge_class(), new];
+    (*bridge).set_ivar("ngrsWidgetId", widget_id.0);
+    bridge
+}
+
+/// Creates the `NSTableView`/`NSOutlineView` collection view inside an
+/// `NSScrollView`, registers its row model, and seeds the declarative state
+/// (items/rows/tree, selection, row drag flags).
+unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
+    let scroll: id = msg_send![class!(NSScrollView), alloc];
+    let scroll: id = msg_send![scroll, initWithFrame: rect];
+    let table: id = if spec.kind == WidgetKind::TreeView {
+        let outline: id = msg_send![class!(NSOutlineView), alloc];
+        msg_send![outline, initWithFrame: rect]
+    } else {
+        let table: id = msg_send![class!(NSTableView), alloc];
+        msg_send![table, initWithFrame: rect]
+    };
+    let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+    let _: () = msg_send![table, setHeaderView: nil];
+    let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
+    let _: () = msg_send![table, setAllowsEmptySelection: YES];
+    let _: () = msg_send![table, setAllowsMultipleSelection: NO];
+    // The table tracks the scroll view's content size.
+    let _: () = msg_send![table, setAutoresizingMask: 18u64];
+    if spec.kind == WidgetKind::DataGrid {
+        let _: () = msg_send![scroll, setHasHorizontalScroller: YES];
+        let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
+    }
+    let _: () = msg_send![scroll, setDocumentView: table];
+
+    let rows = match spec.kind {
+        WidgetKind::DataGrid => CollectionRows::Grid {
+            rows: spec.data_grid_rows.clone(),
+            model: None,
+        },
+        WidgetKind::TreeView => CollectionRows::Tree {
+            labels: Vec::new(),
+            children: Vec::new(),
+            roots: Vec::new(),
+        },
+        _ => CollectionRows::List(initial_list_rows(spec)),
+    };
+    let mut entry = CollectionEntry::new(table, rows);
+    entry.drag_source = spec.row_drag_source;
+    entry.drag_target = spec.row_drop_target;
+    if spec.kind == WidgetKind::TreeView {
+        entry.set_tree_model(&spec.tree_items);
+    }
+    COLLECTIONS.with(|collections| {
+        collections.borrow_mut().insert(spec.id.0, entry);
+    });
+
+    refresh_columns(spec.id, table);
+    if spec.kind == WidgetKind::TreeView {
+        // The shared tree model has no expansion state yet, so the whole
+        // hierarchy shows like the GTK/Win32 indented-row lanes.
+        let _: () = msg_send![table, expandItem: nil expandChildren: YES];
+    }
+    if matches!(spec.kind, WidgetKind::ListView | WidgetKind::DataList) {
+        if let Some(index) = spec.selected_index {
+            let index_set = make_index_set(&[index]);
+            let _: () = msg_send![table, selectRowIndexes: index_set byExtendingSelection: NO];
+        }
+    }
+    if !spec.selected_indices.is_empty() {
+        let _: () = msg_send![table, setAllowsMultipleSelection: YES];
+        let index_set = make_index_set(&spec.selected_indices);
+        let _: () = msg_send![table, selectRowIndexes: index_set byExtendingSelection: NO];
+    }
+    if spec.row_drag_source || spec.row_drop_target {
+        register_row_drag_type(table);
+    }
+    if spec.row_drag_source {
+        let _: () =
+            msg_send![table, setDraggingSourceOperationMask: NS_DRAG_OPERATION_MOVE forLocal: YES];
+        let _: () =
+            msg_send![table, setDraggingSourceOperationMask: NS_DRAG_OPERATION_NONE forLocal: NO];
+    }
+    release_object(table); // the scroll view retains its document view
+    scroll
 }
 
 /// Wires the native event bridge for a freshly created widget: buttons and
@@ -784,6 +1854,26 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let delegate = make_window_delegate(spec.id);
             NSWindow::setDelegate_(view, delegate);
             Ok(Some(delegate))
+        }
+        WidgetKind::ListView
+        | WidgetKind::TreeView
+        | WidgetKind::DataList
+        | WidgetKind::DataGrid => {
+            // The bridge is the table's data source and delegate (both weak
+            // AppKit references) and its double-click target, so it must be
+            // retained by the widget entry.
+            let table: id = msg_send![view, documentView];
+            if table == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: collection view has no table view".to_owned(),
+                ));
+            }
+            let bridge = make_table_bridge(spec.id);
+            let _: () = msg_send![table, setDataSource: bridge];
+            let _: () = msg_send![table, setDelegate: bridge];
+            let _: () = msg_send![table, setTarget: bridge];
+            let _: () = msg_send![table, setDoubleAction: sel!(ngrsHandleActivation:)];
+            Ok(Some(bridge))
         }
         _ => Ok(None),
     }
@@ -872,6 +1962,11 @@ pub struct MacosBackend {
     menu_items: HashMap<(MenuId, MenuItemId), id>,
     /// Retained action target per menu item.
     menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
+    /// Resolved theme applied by `set_theme` (CAP-004b).
+    theme: Option<Theme>,
+    /// Per-widget overrides re-applied after theme application so switching
+    /// themes never clobbers them.
+    theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
 }
 
 impl MacosBackend {
@@ -898,14 +1993,14 @@ impl MacosBackend {
                 menus: HashMap::new(),
                 menu_items: HashMap::new(),
                 menu_item_targets: HashMap::new(),
+                theme: None,
+                theme_overrides: HashMap::new(),
             })
         }
     }
 
     fn not_implemented(operation: &str) -> GuiError {
-        GuiError::Backend(format!(
-            "macOS backend: {operation} is not implemented yet (see docs/backlog.md B-200)"
-        ))
+        GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))
     }
 
     fn native(&self, widget_id: WidgetId) -> GuiResult<&NativeWidget> {
@@ -916,6 +2011,52 @@ impl MacosBackend {
 
     fn kind_of(&self, widget_id: WidgetId) -> GuiResult<WidgetKind> {
         Ok(self.native(widget_id)?.kind)
+    }
+
+    /// Applies the active theme's defaults to one widget: window background,
+    /// text color, and typography (CAP-004b). Recorded overrides are
+    /// re-applied on top so a theme switch never clobbers them.
+    fn apply_widget_theme(&self, widget_id: WidgetId, kind: WidgetKind, view: id) {
+        let Some(theme) = &self.theme else {
+            return;
+        };
+        unsafe {
+            match kind {
+                WidgetKind::Window => {
+                    let background = make_ns_color(theme.colors.background);
+                    let _: () = msg_send![view, setBackgroundColor: background];
+                }
+                _ if theme_text_kind(kind) => {
+                    let text = make_ns_color(theme.colors.text);
+                    let _: () = msg_send![view, setTextColor: text];
+                    apply_control_font(view, theme.typography.body_size);
+                }
+                _ if is_control(kind) => {
+                    apply_control_font(view, theme.typography.body_size);
+                }
+                _ => {}
+            }
+
+            if let Some(overrides) = self.theme_overrides.get(&widget_id) {
+                for theme_override in overrides {
+                    match theme_override {
+                        ThemeOverride::Background(color) => {
+                            let _ = apply_view_background(view, *color);
+                        }
+                        ThemeOverride::Foreground(color) if theme_text_kind(kind) => {
+                            let text = make_ns_color(*color);
+                            let _: () = msg_send![view, setTextColor: text];
+                        }
+                        ThemeOverride::FontSize(size)
+                            if theme_text_kind(kind) || is_control(kind) =>
+                        {
+                            apply_control_font(view, *size);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
     }
 
     /// Height of the coordinate space a child is placed in: the parent view,
@@ -1034,6 +2175,11 @@ impl MacosBackend {
 
 impl Drop for MacosBackend {
     fn drop(&mut self) {
+        COLLECTIONS.with(|collections| {
+            for (_, mut entry) in collections.borrow_mut().drain() {
+                entry.release_identities();
+            }
+        });
         unsafe {
             for (_, entry) in self.widgets.drain() {
                 if let Some(event_object) = entry.event_object {
@@ -1065,8 +2211,7 @@ unsafe fn release_object(object: id) {
     let _: () = msg_send![object, release];
 }
 
-/// Creates the AppKit control for a widget spec. Kinds outside the core set
-/// fail with a structured error until B-156 lands.
+/// Creates the AppKit control for a widget spec.
 unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
     let rect = NSRect::new(
         NSPoint::new(0.0, 0.0),
@@ -1317,11 +2462,10 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // instead of faking a rendering surface.
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
         }
-        other => {
-            return Err(GuiError::Backend(format!(
-                "macOS backend: WidgetKind::{other:?} is not implemented yet (see docs/backlog.md B-200)"
-            )));
-        }
+        WidgetKind::ListView
+        | WidgetKind::TreeView
+        | WidgetKind::DataList
+        | WidgetKind::DataGrid => create_collection_view(spec, rect),
     };
 
     if spec.enabled == Some(false) && is_control(spec.kind) {
@@ -1603,14 +2747,21 @@ impl Backend for MacosBackend {
                 WidgetKind::Tabs => {
                     let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
                 }
-                WidgetKind::DataList => return Err(Self::not_implemented("set_selected_index")),
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    let table =
+                        collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+                    let index_set = make_index_set(&[index]);
+                    let _: () =
+                        msg_send![table, selectRowIndexes: index_set byExtendingSelection: NO];
+                    let _: () = msg_send![table, scrollRowToVisible: index as i64];
+                }
                 _ => return Err(GuiError::UnsupportedWidget("set_selected_index")),
             }
         }
         Ok(())
     }
 
-    fn set_selected_indices(&mut self, widget_id: WidgetId, _indices: &[usize]) -> GuiResult<()> {
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if !matches!(
             kind,
@@ -1618,21 +2769,57 @@ impl Backend for MacosBackend {
         ) {
             return Err(GuiError::UnsupportedWidget("set_selected_indices"));
         }
-        Err(Self::not_implemented("set_selected_indices"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            // AppKit reports `MultiSelectionChanged` only while multiple
+            // selection is allowed; the GTK lane switches to
+            // `SelectionMode::Multiple` for a non-empty index set too.
+            if !indices.is_empty() {
+                let _: () = msg_send![table, setAllowsMultipleSelection: YES];
+            }
+            let index_set = make_index_set(indices);
+            let _: () = msg_send![table, selectRowIndexes: index_set byExtendingSelection: NO];
+            if let Some(first) = indices.first() {
+                let _: () = msg_send![table, scrollRowToVisible: *first as i64];
+            }
+        }
+        Ok(())
     }
 
-    fn set_row_drag(&mut self, widget_id: WidgetId, _source: bool, _target: bool) -> GuiResult<()> {
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if !matches!(
-            kind,
-            WidgetKind::ListView
-                | WidgetKind::DataList
-                | WidgetKind::DataGrid
-                | WidgetKind::TreeView
-        ) {
+        if !is_collection(kind) {
             return Err(GuiError::UnsupportedWidget("set_row_drag"));
         }
-        Err(Self::not_implemented("set_row_drag"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.drag_source = source;
+            entry.drag_target = target;
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            if source || target {
+                register_row_drag_type(table);
+            }
+            if source {
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_MOVE
+                    forLocal: YES
+                ];
+                let _: () = msg_send![
+                    table,
+                    setDraggingSourceOperationMask: NS_DRAG_OPERATION_NONE
+                    forLocal: NO
+                ];
+            }
+        }
+        Ok(())
+    }
+
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+        self.native(widget_id)?;
+        Ok(())
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
@@ -1645,71 +2832,142 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_data_list_items(&mut self, widget_id: WidgetId, _items: &[String]) -> GuiResult<()> {
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataList {
+        if !matches!(kind, WidgetKind::DataList | WidgetKind::ListView) {
             return Err(GuiError::UnsupportedWidget("set_data_list_items"));
         }
-        Err(Self::not_implemented("set_data_list_items"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows = CollectionRows::List(items.to_vec());
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            let _: () = msg_send![table, reloadData];
+        }
+        Ok(())
     }
 
-    fn set_data_grid_rows(&mut self, widget_id: WidgetId, _rows: &[Vec<String>]) -> GuiResult<()> {
+    fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
         }
-        Err(Self::not_implemented("set_data_grid_rows"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows = CollectionRows::Grid {
+                rows: rows.to_vec(),
+                model: None,
+            };
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            reload_grid(widget_id, table);
+        }
+        Ok(())
     }
 
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        _model: Box<dyn crate::widgets::DataGridModel>,
+        model: Box<dyn crate::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         }
-        Err(Self::not_implemented("set_data_grid_model"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows = CollectionRows::Grid {
+                rows: Vec::new(),
+                model: Some(model),
+            };
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            reload_grid(widget_id, table);
+        }
+        Ok(())
     }
 
     fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
-        _row: usize,
-        _height: i32,
+        row: usize,
+        height: i32,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
         }
-        Err(Self::not_implemented("set_data_grid_row_height"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.row_heights.insert(row, height);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            let index_set = make_index_set(&[row]);
+            let _: () = msg_send![table, noteHeightOfRowsWithIndexesChanged: index_set];
+        }
+        Ok(())
     }
 
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
+        col: usize,
+        width: i32,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
         }
-        Err(Self::not_implemented("set_data_grid_col_width"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.col_widths.insert(col, width);
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            let identifier = make_nsstring(&column_identifier(col));
+            let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
+            release_object(identifier);
+            if column != nil {
+                let _: () = msg_send![column, setWidth: f64::from(width)];
+            }
+        }
+        Ok(())
     }
 
     fn set_data_grid_frozen_panes(
         &mut self,
         widget_id: WidgetId,
-        _rows: usize,
-        _cols: usize,
+        rows: usize,
+        cols: usize,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
         }
-        Err(Self::not_implemented("set_data_grid_frozen_panes"))
+        if cols > 0 {
+            // A plain `NSTableView` scrolls all columns together; there is no
+            // native frozen-column support to map this to honestly.
+            return Err(GuiError::UnsupportedCapability(
+                "set_data_grid_frozen_panes with frozen columns on macOS (NSTableView cannot freeze columns)"
+                    .to_owned(),
+            ));
+        }
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.frozen_rows = rows;
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            // Frozen leading rows stay visible by floating them as group rows
+            // (the native `NSTableView` mechanism for pinned headers).
+            let floats = if rows > 0 { YES } else { NO };
+            let _: () = msg_send![table, setFloatsGroupRows: floats];
+        }
+        Ok(())
     }
 
     fn set_data_grid_selection(
@@ -1721,15 +2979,27 @@ impl Backend for MacosBackend {
         if kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
         }
-        Err(Self::not_implemented("set_data_grid_selection"))
+        // Cell-range selection has no plain `NSTableView` equivalent (the
+        // table selects whole rows), so report it instead of silently
+        // selecting rows the caller did not ask for.
+        Err(GuiError::UnsupportedCapability(
+            "set_data_grid_selection (NSTableView selects whole rows)".to_owned(),
+        ))
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, _items: &[TreeItem]) -> GuiResult<()> {
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::TreeView {
             return Err(GuiError::UnsupportedWidget("set_tree_items"));
         }
-        Err(Self::not_implemented("set_tree_items"))
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| entry.set_tree_model(items))
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            let _: () = msg_send![table, reloadData];
+            let _: () = msg_send![table, expandItem: nil expandChildren: YES];
+        }
+        Ok(())
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
@@ -1744,21 +3014,93 @@ impl Backend for MacosBackend {
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
         let view = self.native(widget_id)?.view;
+        // AppKit views have no background color of their own, so the color is
+        // applied to a layer-backed view (mirrors the Mock/Win32 behaviour of
+        // painting behind the widget).
+        unsafe { apply_view_background(view, color) }
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
         unsafe {
-            // AppKit views have no background color of their own, so the
-            // color is applied to a layer-backed view (mirrors the Mock/Win32
-            // behaviour of painting behind the widget).
-            let _: () = msg_send![view, setWantsLayer: YES];
-            let layer: id = msg_send![view, layer];
-            if layer == nil {
-                return Err(GuiError::Backend(
-                    "macOS backend: the view has no backing layer".to_owned(),
-                ));
-            }
-            let ns_color = make_ns_color(color);
-            let cg_color: id = msg_send![ns_color, CGColor];
-            let _: () = msg_send![layer, setBackgroundColor: cg_color];
+            // App-level appearance switches AppKit's own control rendering
+            // (scroll bars, focus rings, menus).
+            apply_app_appearance(self.app, theme.mode);
         }
+        let widgets: Vec<(WidgetId, WidgetKind, id)> = self
+            .widgets
+            .iter()
+            .map(|(widget_id, widget)| (*widget_id, widget.kind, widget.view))
+            .collect();
+        for (widget_id, kind, view) in widgets {
+            self.apply_widget_theme(widget_id, kind, view);
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        unsafe {
+            match theme_override {
+                ThemeOverride::Background(color) => apply_view_background(view, color)?,
+                ThemeOverride::Foreground(color) => {
+                    if !theme_text_kind(kind) {
+                        return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                    }
+                    let text = make_ns_color(color);
+                    let _: () = msg_send![view, setTextColor: text];
+                }
+                ThemeOverride::FontSize(size) => {
+                    if !theme_text_kind(kind) && !is_control(kind) {
+                        return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                    }
+                    apply_control_font(view, size);
+                }
+                // AppKit control padding is not a portable per-view knob.
+                ThemeOverride::Padding(_) => {
+                    return Err(GuiError::UnsupportedCapability(
+                        "theme override padding".to_owned(),
+                    ))
+                }
+            }
+        }
+        self.theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        self.theme_overrides.remove(&widget_id);
+        unsafe {
+            clear_view_background(view);
+            if theme_text_kind(kind) {
+                let text: id = msg_send![class!(NSColor), controlTextColor];
+                let _: () = msg_send![view, setTextColor: text];
+            }
+            if theme_text_kind(kind) || is_control(kind) {
+                reset_control_font(view);
+            }
+            if kind == WidgetKind::Window {
+                let background: id = msg_send![class!(NSColor), windowBackgroundColor];
+                let _: () = msg_send![view, setBackgroundColor: background];
+            }
+        }
+        // Fall back to the active theme so clearing an override never leaves
+        // the widget unstyled.
+        self.apply_widget_theme(widget_id, kind, view);
         Ok(())
     }
 
@@ -1944,6 +3286,11 @@ impl Backend for MacosBackend {
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
+        COLLECTIONS.with(|collections| {
+            if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
+                entry.release_identities();
+            }
+        });
         unsafe {
             if entry.kind == WidgetKind::Window {
                 // Detach the delegate first so closing does not deliver a
@@ -2287,6 +3634,91 @@ mod tests {
                 None,
                 "kind {kind:?} should keep its AppKit-derived role"
             );
+        }
+    }
+
+    /// The tree data source flattens the hierarchy depth-first and links each
+    /// node to its children (B-200).
+    #[test]
+    fn tree_model_flattens_depth_first_with_child_links() {
+        let items = vec![
+            TreeItem::new("src")
+                .with_child(TreeItem::new("main.rs").with_child(TreeItem::new("fn main"))),
+            TreeItem::new("README.md"),
+        ];
+        let (labels, children, roots) = flatten_tree(&items);
+        assert_eq!(labels, vec!["src", "main.rs", "fn main", "README.md"]);
+        assert_eq!(roots, vec![0, 3]);
+        assert_eq!(children[0], vec![1]);
+        assert_eq!(children[1], vec![2]);
+        assert!(children[2].is_empty());
+        assert!(children[3].is_empty());
+    }
+
+    /// The flat row models answer the row/cell/column questions the table
+    /// data source asks.
+    #[test]
+    fn collection_rows_serve_rows_cells_and_columns() {
+        let list = CollectionRows::List(vec!["one".to_owned(), "two".to_owned()]);
+        assert_eq!(list.row_count(), 2);
+        assert_eq!(list.column_count(), 1);
+        assert_eq!(list.cell(1, 0), "two");
+        assert_eq!(list.cell(9, 0), "");
+
+        let grid = CollectionRows::Grid {
+            rows: vec![vec!["A".to_owned(), "B".to_owned()], vec!["C".to_owned()]],
+            model: None,
+        };
+        assert_eq!(grid.row_count(), 2);
+        assert_eq!(grid.column_count(), 2);
+        assert_eq!(grid.cell(0, 1), "B");
+        assert_eq!(grid.cell(1, 1), "");
+
+        let model_grid = CollectionRows::Grid {
+            rows: Vec::new(),
+            model: Some(Box::new(crate::widgets::SimpleDataGridModel {
+                rows: vec![vec!["m".to_owned()]],
+            })),
+        };
+        assert_eq!(model_grid.row_count(), 1);
+        assert_eq!(model_grid.column_count(), 1);
+        assert_eq!(model_grid.cell(0, 0), "m");
+    }
+
+    /// List rows come from the spec items, falling back to the spec text
+    /// lines (GTK parity).
+    #[test]
+    fn initial_list_rows_prefer_items_and_fall_back_to_text() {
+        let mut spec = WidgetSpec::new(WidgetId(1), WidgetKind::DataList);
+        assert!(initial_list_rows(&spec).is_empty());
+
+        spec.text = Some("alpha\n  beta  \n\n".to_owned());
+        assert_eq!(initial_list_rows(&spec), vec!["alpha", "beta"]);
+
+        spec.data_list_items = vec!["item".to_owned()];
+        assert_eq!(initial_list_rows(&spec), vec!["item"]);
+    }
+
+    /// Exactly the four collection kinds share the table bridge.
+    #[test]
+    fn collection_kinds_are_scoped_to_the_table_bridge() {
+        for kind in [
+            WidgetKind::ListView,
+            WidgetKind::TreeView,
+            WidgetKind::DataList,
+            WidgetKind::DataGrid,
+        ] {
+            assert!(is_collection(kind), "{kind:?} should be table-backed");
+        }
+        for kind in [
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::Button,
+            WidgetKind::ComboBox,
+            WidgetKind::Tabs,
+            WidgetKind::SplitPane,
+        ] {
+            assert!(!is_collection(kind), "{kind:?} is not table-backed");
         }
     }
 }

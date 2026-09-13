@@ -49,6 +49,8 @@ windows = { version = "0.62.2", optional = true, features = [
   "Win32_UI_Shell",
   "Win32_Graphics_Gdi",
   "Win32_Graphics_GdiPlus",
+  "Win32_Graphics_Dwm",
+  "Win32_System_Registry",
 ] }
 windows-core = { version = "0.62.2", optional = true }
 
