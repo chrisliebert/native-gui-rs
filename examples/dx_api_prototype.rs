@@ -2,10 +2,12 @@
 //! the current public API only, proving the ergonomics targeted by
 //! `docs/spikes/app-authoring-dx-research.md`.
 //!
-//! It prototypes three candidate library additions without touching the core:
+//! It prototypes the remaining candidate library additions without touching
+//! the core:
 //!
-//! 1. [`Routes`] — an id → message routing table, so app code stops matching
-//!    `UiEvent` variants and comparing `WidgetId`s by hand.
+//! 1. [`Routes`] — lifted into the library (DX-004, `native_gui_rs::Routes`);
+//!    the prototype now imports it, and the route translation tests moved to
+//!    `src/routes.rs`.
 //! 2. [`Bindings`] — retained property writers that skip unchanged values, so
 //!    idle event-loop passes perform zero widget writes (the pattern the todo
 //!    board hand-rolls with per-column dirty flags, generalized).
@@ -22,86 +24,16 @@
 use std::collections::HashMap;
 
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Backend, GuiResult, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKind};
 
 // ---------------------------------------------------------------------------
 // Candidate 1: `Routes<M>` — typed event routes.
 // ---------------------------------------------------------------------------
 
-type Mapper<M> = Box<dyn Fn(&UiEvent) -> Option<M>>;
-
-/// Maps backend events on registered widget/menu ids to application messages.
-///
-/// Routes are keyed by id, so a widget that is not registered is simply
-/// ignored — no `match` on 32 event variants, no `widget_id ==` chains.
-pub struct Routes<M> {
-    widget: HashMap<WidgetId, Mapper<M>>,
-    menu: HashMap<MenuItemId, Mapper<M>>,
-}
-
-impl<M> Default for Routes<M> {
-    fn default() -> Self {
-        Self {
-            widget: HashMap::new(),
-            menu: HashMap::new(),
-        }
-    }
-}
-
-impl<M: Clone + 'static> Routes<M> {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Routes every event addressed to `id` to a fixed message.
-    pub fn on(&mut self, id: WidgetId, msg: M) {
-        self.widget
-            .insert(id, Box::new(move |_event| Some(msg.clone())));
-    }
-
-    /// Routes events on `id` through a mapper, for payload-bearing events
-    /// (`Toggled { checked }`, `TextSubmitted { text }`, …).
-    pub fn on_event(&mut self, id: WidgetId, mapper: impl Fn(&UiEvent) -> Option<M> + 'static) {
-        self.widget.insert(id, Box::new(mapper));
-    }
-
-    /// Routes menu-item selections to a fixed message.
-    pub fn on_menu(&mut self, id: MenuItemId, msg: M) {
-        self.menu.insert(id, Box::new(move |_event| Some(msg.clone())));
-    }
-
-    /// Maps a backend event to an application message, when a route matches.
-    pub fn translate(&self, event: &UiEvent) -> Option<M> {
-        if let UiEvent::MenuItemSelected { item_id, .. } = event {
-            let mapper = self.menu.get(item_id)?.as_ref();
-            return mapper(event);
-        }
-        let widget_id = widget_id_of(event)?;
-        let mapper = self.widget.get(&widget_id)?.as_ref();
-        mapper(event)
-    }
-}
-
-/// The widget an event is addressed to, when it has one.
-fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
-    match event {
-        UiEvent::Clicked { widget_id }
-        | UiEvent::Toggled { widget_id, .. }
-        | UiEvent::TextChanged { widget_id, .. }
-        | UiEvent::TextSubmitted { widget_id, .. }
-        | UiEvent::SelectionChanged { widget_id, .. }
-        | UiEvent::MultiSelectionChanged { widget_id, .. }
-        | UiEvent::Activated { widget_id, .. }
-        | UiEvent::ValueChanged { widget_id, .. }
-        | UiEvent::DateChanged { widget_id, .. }
-        | UiEvent::LinkActivated { widget_id, .. }
-        | UiEvent::ProgressChanged { widget_id, .. }
-        | UiEvent::DragStarted { widget_id, .. }
-        | UiEvent::Dropped { widget_id, .. }
-        | UiEvent::FilesDropped { widget_id, .. } => Some(*widget_id),
-        _ => None,
-    }
-}
+// `Routes<M>` lives in the library now (`native_gui_rs::Routes`, DX-004); the
+// prototype consumes it directly and its translation tests moved to
+// `src/routes.rs`. The rest of this file still exercises the table end to end
+// through `step`/`drain`.
 
 // ---------------------------------------------------------------------------
 // Candidate 2: `Bindings` — retained, change-only property writers.
@@ -514,68 +446,6 @@ fn main() {
 mod tests {
     use super::*;
     use native_gui_rs::GuiError;
-
-    #[test]
-    fn routes_translate_payload_events_to_messages() {
-        let (_ui, _app, ids, routes, _bindings) = fixture();
-
-        // A fixed-message route answers every event addressed to the widget.
-        assert_eq!(
-            routes.translate(&UiEvent::Clicked { widget_id: ids.inc }),
-            Some(DemoMsg::Inc)
-        );
-        // Payload mappers forward the event value.
-        assert_eq!(
-            routes.translate(&UiEvent::Toggled {
-                widget_id: ids.toggle,
-                checked: false
-            }),
-            Some(DemoMsg::Toggle(false))
-        );
-        assert_eq!(
-            routes.translate(&UiEvent::TextSubmitted {
-                widget_id: ids.note_input,
-                text: "hello".into()
-            }),
-            Some(DemoMsg::Submit("hello".into()))
-        );
-        assert_eq!(
-            routes.translate(&UiEvent::SelectionChanged {
-                widget_id: ids.note_list,
-                selected: Some("first".into()),
-                index: Some(1)
-            }),
-            Some(DemoMsg::Select(Some(1)))
-        );
-        // Window-level events carry no widget route.
-        assert_eq!(
-            routes.translate(&UiEvent::WindowResized {
-                widget_id: ids.window,
-                width: 800,
-                height: 600
-            }),
-            None
-        );
-    }
-
-    #[test]
-    fn menu_routes_translate_menu_item_selection() {
-        let mut ui = Ui::new(MockBackend::default());
-        let mut routes = Routes::new();
-        let ids = DemoApp::build(&mut ui, &mut routes).expect("build");
-        let menu = ui.create_menu().expect("menu");
-        let item = ui.add_menu_item(menu, "Add note").expect("item");
-        routes.on_menu(item, DemoMsg::AddNote);
-
-        assert_eq!(
-            routes.translate(&UiEvent::MenuItemSelected {
-                menu_id: menu,
-                item_id: item
-            }),
-            Some(DemoMsg::AddNote)
-        );
-        let _ = ids;
-    }
 
     #[test]
     fn bindings_write_once_then_suppress_unchanged_values() {

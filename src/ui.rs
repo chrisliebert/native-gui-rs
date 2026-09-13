@@ -9,6 +9,7 @@ use crate::async_ui::{
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
+use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::widgets::{
     AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId,
@@ -1720,6 +1721,41 @@ impl<B: Backend> Ui<B> {
         }
     }
 
+    /// Runs the application event loop with typed message routing.
+    ///
+    /// Each event is translated through `routes` (ignore-by-default); when a
+    /// route matches, `handler` receives the typed message with `&mut Ui`.
+    /// Registered `Ui::on_*` callbacks still run first, exactly like
+    /// [`Self::run_until_closed_with`]. The loop ends after the handler sees
+    /// a `WindowClosed` event, or early when the handler returns
+    /// [`LoopFlow::Exit`].
+    pub fn run_routed<M, F>(&mut self, routes: &Routes<M>, mut handler: F) -> GuiResult<()>
+    where
+        M: Clone + 'static,
+        F: FnMut(&mut Ui<B>, M) -> GuiResult<LoopFlow>,
+    {
+        self.run_until_closed_with(|ui, event| match routes.translate(&event) {
+            Some(message) => handler(ui, message),
+            None => Ok(LoopFlow::Continue),
+        })
+    }
+
+    /// Drains queued events with typed message routing.
+    ///
+    /// Like [`Self::dispatch_events_with`], but each event is translated
+    /// through `routes` first. Returns the number of dispatched events
+    /// (routed or ignored).
+    pub fn dispatch_routed<M, F>(&mut self, routes: &Routes<M>, mut handler: F) -> GuiResult<usize>
+    where
+        M: Clone + 'static,
+        F: FnMut(&mut Ui<B>, M) -> GuiResult<LoopFlow>,
+    {
+        self.dispatch_events_with(|ui, event| match routes.translate(&event) {
+            Some(message) => handler(ui, message),
+            None => Ok(LoopFlow::Continue),
+        })
+    }
+
     fn dispatch_event<F>(&mut self, event: UiEvent, handler: &mut F)
     where
         F: FnMut(UiEvent),
@@ -2208,6 +2244,103 @@ mod tests {
 
         assert_eq!(clicks, 2, "the handler-produced click is delivered");
         assert_eq!(dispatched, 2);
+    }
+
+    #[test]
+    fn dispatch_routed_translates_messages_and_keeps_callback_order() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Routed"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Go"))
+            .expect("button should be created");
+        let label = ui
+            .create(WidgetKind::Label, Some("idle"))
+            .expect("label should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.attach(window, label).expect("attach label");
+        ui.show(window).expect("show window");
+
+        // Registered callbacks run before the routed handler.
+        let order = Rc::new(RefCell::new(Vec::new()));
+        let callback_order = Rc::clone(&order);
+        ui.on_window_close(window, move || {
+            callback_order.borrow_mut().push("callback");
+        })
+        .expect("register close callback");
+
+        let mut routes = Routes::new();
+        routes.on(button, "go");
+        routes.on_event(window, |event| match event {
+            UiEvent::WindowClosed { .. } => Some("closed"),
+            _ => None,
+        });
+
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: button });
+        // Unrouted events never reach the handler.
+        ui.backend_mut().push_event(UiEvent::Toggled {
+            widget_id: label,
+            checked: true,
+        });
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
+
+        let handler_order = Rc::clone(&order);
+        let dispatched = ui
+            .dispatch_routed(&routes, |ui, message| {
+                handler_order.borrow_mut().push(message);
+                if message == "go" {
+                    ui.set_text(label, "clicked")?;
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("routed dispatch should succeed");
+
+        assert_eq!(dispatched, 3, "every event is drained");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("clicked"),
+            "the routed handler updates widgets inline"
+        );
+        assert_eq!(&*order.borrow(), &["go", "callback", "closed"]);
+    }
+
+    #[test]
+    fn run_routed_hands_typed_messages_and_stops_on_exit() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Routed"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Quit"))
+            .expect("button should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.show(window).expect("show window");
+
+        let mut routes = Routes::new();
+        routes.on(button, "quit");
+
+        // No WindowClosed is queued: the loop must stop on `LoopFlow::Exit`
+        // alone (and would otherwise block on `wait_event`).
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: button });
+        let mut messages = Vec::new();
+        ui.run_routed(&routes, |_ui, message| {
+            messages.push(message);
+            Ok(LoopFlow::Exit)
+        })
+        .expect("routed runner should stop on Exit");
+
+        assert_eq!(messages, vec!["quit"]);
     }
 
     #[test]
