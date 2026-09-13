@@ -37,6 +37,7 @@
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
 pub mod access;
+pub mod artprov;
 pub mod async_ui;
 pub mod backend;
 pub mod declarative;
@@ -51,6 +52,7 @@ pub mod ui;
 pub mod widgets;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
+pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 pub use async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
     DEFAULT_TASK_QUEUE_CAPACITY,
