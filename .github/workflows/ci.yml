@@ -103,6 +103,10 @@ jobs:
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --doc
 
+      - name: Test MCP stdio prototype (tooling)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo test --example mcp_stdio_prototype
+
       - name: Run GTK widget examples headless
         if: matrix.backend == 'gtk'
         timeout-minutes: 30
@@ -159,6 +163,24 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Check formatting
         run: cargo fmt --all -- --check
+
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check backlog table hygiene
+        run: python3 scripts/check_backlog.py
+      - name: Check example coverage
+        run: python3 scripts/check_example_coverage.py
+      - name: Check shell script syntax
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "${script}"
+          done
+      - name: Check Python script syntax
+        run: python3 -m py_compile scripts/*.py
 
   coverage:
     name: coverage
