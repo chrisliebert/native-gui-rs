@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 use native_gui_rs::{ImageFit, TreeItem};
 
 use super::layout;
+use super::library::PhotoId;
+use super::ratings::MAX_RATING;
 use super::state::{Filter, GalleryModel, RatingLookup, SortKey};
 
 /// Grid shape the native shell lays out (B-315): `GRID_ROWS` row containers
@@ -57,6 +59,27 @@ pub struct ShellEffects {
     /// Folder to (re)scan; the host owns the `PhotoSource` and cancel token.
     pub scan: Option<PathBuf>,
     /// True when the visible projection, page, or selection could have moved.
+    pub dirty: bool,
+}
+
+/// Mutable ratings contract the inspector drives (B-316). `RatingsStore`
+/// implements it; `apply` keeps reading through [`RatingLookup`] only.
+pub trait RatingEdit: RatingLookup {
+    /// Sets the rating for `id` (`0` clears it, values clamp to
+    /// `MAX_RATING`).
+    fn set_rating(&mut self, id: &PhotoId, rating: u8);
+    /// Sets or clears the favorite flag for `id`.
+    fn set_favorite(&mut self, id: &PhotoId, favorite: bool);
+}
+
+/// What an inspector rating or favorite edit changed (B-316).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RatingEffects {
+    /// The store was written; the host should persist and refresh the
+    /// inspector.
+    pub changed: bool,
+    /// The visible projection can differ because the current filter or sort
+    /// reads ratings; the host should re-render the grid too.
     pub dirty: bool,
 }
 
@@ -224,6 +247,125 @@ pub fn sort_index(sort: SortKey) -> usize {
     }
 }
 
+/// Read-only snapshot the inspector pane renders for the selection (B-316).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InspectorInfo {
+    pub name: String,
+    pub path: String,
+    /// Formatted file size (`2.0 KB`).
+    pub size: String,
+    /// Formatted modified time (`2023-11-14 22:13 UTC` or `unknown`).
+    pub modified: String,
+    pub rating: u8,
+    /// Filled and empty stars (`★★★★☆`).
+    pub stars: String,
+    pub favorite: bool,
+}
+
+impl InspectorInfo {
+    /// Accessible announcement for the pane (GH-047):
+    /// `"a.jpg, 4 stars, favorite"`.
+    pub fn announcement(&self) -> String {
+        let mut text = format!(
+            "{}, {} star{}",
+            self.name,
+            self.rating,
+            if self.rating == 1 { "" } else { "s" }
+        );
+        if self.favorite {
+            text.push_str(", favorite");
+        }
+        text
+    }
+}
+
+/// Library-wide counts for the filter combo positions (B-316 inspector
+/// counts; the same positions as `FILTER_LABELS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FilterCounts {
+    pub all: usize,
+    pub favorites: usize,
+    pub five: usize,
+    pub four_plus: usize,
+    pub three_plus: usize,
+    pub two_plus: usize,
+}
+
+impl FilterCounts {
+    /// Count for a combo position; out-of-range falls back to `All`.
+    pub fn for_index(self, index: usize) -> usize {
+        match index {
+            1 => self.favorites,
+            2 => self.five,
+            3 => self.four_plus,
+            4 => self.three_plus,
+            5 => self.two_plus,
+            _ => self.all,
+        }
+    }
+}
+
+/// Human-readable file size (binary units, one decimal above bytes).
+pub fn format_size(bytes: u64) -> String {
+    const KB: u64 = 1024;
+    const MB: u64 = 1024 * 1024;
+    const GB: u64 = 1024 * 1024 * 1024;
+    if bytes >= GB {
+        format!("{:.1} GB", bytes as f64 / GB as f64)
+    } else if bytes >= MB {
+        format!("{:.1} MB", bytes as f64 / MB as f64)
+    } else if bytes >= KB {
+        format!("{:.1} KB", bytes as f64 / KB as f64)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// Formats a modified time (epoch seconds) as `YYYY-MM-DD HH:MM UTC`;
+/// `None` reports `unknown` so the inspector never invents a date.
+pub fn format_modified(modified: Option<u64>) -> String {
+    match modified {
+        Some(seconds) => format_epoch_utc(seconds),
+        None => "unknown".to_owned(),
+    }
+}
+
+/// Dependency-free civil-date conversion (the gallery has no chrono).
+fn format_epoch_utc(seconds: u64) -> String {
+    let days = (seconds / 86_400) as i64;
+    let seconds_of_day = seconds % 86_400;
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02} UTC",
+        seconds_of_day / 3600,
+        (seconds_of_day % 3600) / 60
+    )
+}
+
+/// Howard Hinnant's `civil_from_days`: days since 1970-01-01 to `(y, m, d)`.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097; // [0, 146096]
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32; // [1, 12]
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+/// Filled and empty stars for a rating (`0..=MAX_RATING`, clamped).
+pub fn rating_stars(rating: u8) -> String {
+    let filled = rating.min(MAX_RATING) as usize;
+    let mut stars = String::with_capacity(MAX_RATING as usize);
+    for index in 0..MAX_RATING as usize {
+        stars.push(if index < filled { '★' } else { '☆' });
+    }
+    stars
+}
+
 /// The shell's shared state: the gallery model, the open folder, and the
 /// page size.
 #[derive(Debug, Clone, Default)]
@@ -382,6 +524,96 @@ impl ShellState {
         true
     }
 
+    /// Inspector snapshot for the current selection (B-316); `None` when
+    /// nothing is selected.
+    pub fn inspector(&self, ratings: &dyn RatingLookup) -> Option<InspectorInfo> {
+        let photo = self.model.selected()?;
+        let rating = ratings.rating(&photo.id);
+        Some(InspectorInfo {
+            name: photo.file_name(),
+            path: photo.id.0.clone(),
+            size: format_size(photo.size),
+            modified: format_modified(photo.modified),
+            rating,
+            stars: rating_stars(rating),
+            favorite: ratings.is_favorite(&photo.id),
+        })
+    }
+
+    /// Applies a rating (`0` clears it) to the selection. Without a selection
+    /// or without a value change this is a no-op.
+    pub fn rate_selection(&mut self, ratings: &mut dyn RatingEdit, rating: u8) -> RatingEffects {
+        let Some(id) = self.model.selection.clone() else {
+            return RatingEffects::default();
+        };
+        let rating = rating.min(MAX_RATING);
+        if ratings.rating(&id) == rating {
+            return RatingEffects::default();
+        }
+        ratings.set_rating(&id, rating);
+        RatingEffects {
+            changed: true,
+            dirty: self.projection_reads_ratings(),
+        }
+    }
+
+    /// Sets the favorite flag on the selection (explicit value so a
+    /// programmatic checkbox sync cannot echo back as a toggle).
+    pub fn set_favorite_selection(
+        &mut self,
+        ratings: &mut dyn RatingEdit,
+        favorite: bool,
+    ) -> RatingEffects {
+        let Some(id) = self.model.selection.clone() else {
+            return RatingEffects::default();
+        };
+        if ratings.is_favorite(&id) == favorite {
+            return RatingEffects::default();
+        }
+        ratings.set_favorite(&id, favorite);
+        RatingEffects {
+            changed: true,
+            dirty: self.projection_reads_ratings(),
+        }
+    }
+
+    /// Library-wide counts per filter position (B-316); search is ignored so
+    /// the counts describe the whole library like the sidebar collections.
+    pub fn filter_counts(&self, ratings: &dyn RatingLookup) -> FilterCounts {
+        let count = |predicate: &dyn Fn(&PhotoId) -> bool| {
+            self.model
+                .photos
+                .iter()
+                .filter(|photo| predicate(&photo.id))
+                .count()
+        };
+        let rating_at_least = |minimum: u8| count(&|id: &PhotoId| ratings.rating(id) >= minimum);
+        FilterCounts {
+            all: self.model.photos.len(),
+            favorites: count(&|id: &PhotoId| ratings.is_favorite(id)),
+            five: rating_at_least(5),
+            four_plus: rating_at_least(4),
+            three_plus: rating_at_least(3),
+            two_plus: rating_at_least(2),
+        }
+    }
+
+    /// Compact filter-count summary for the inspector label.
+    pub fn filter_counts_summary(&self, ratings: &dyn RatingLookup) -> String {
+        let counts = self.filter_counts(ratings);
+        format!(
+            "All {} · Favorites {} · 5★ {} · 4★+ {} · 3★+ {} · 2★+ {}",
+            counts.all, counts.favorites, counts.five, counts.four_plus, counts.three_plus,
+            counts.two_plus
+        )
+    }
+
+    /// True when the current filter or sort reads ratings, so an edit can
+    /// move photos into or out of the visible projection.
+    fn projection_reads_ratings(&self) -> bool {
+        !matches!(self.model.filter, Filter::All) || self.model.sort == SortKey::Rating
+    }
+
     /// Page indicator for the toolbar: `Page 2 / 5`.
     pub fn page_label(&self, ratings: &dyn RatingLookup) -> String {
         let count = self.visible_page_count(ratings);
@@ -465,6 +697,25 @@ mod tests {
 
         fn is_favorite(&self, id: &PhotoId) -> bool {
             self.1.iter().any(|favorite| favorite == id.as_str())
+        }
+    }
+
+    impl RatingEdit for Ratings {
+        fn set_rating(&mut self, id: &PhotoId, rating: u8) {
+            let rating = rating.min(MAX_RATING);
+            if rating == 0 {
+                self.0.remove(id.as_str());
+            } else {
+                self.0.insert(id.0.clone(), rating);
+            }
+        }
+
+        fn set_favorite(&mut self, id: &PhotoId, favorite: bool) {
+            if favorite {
+                self.1.insert(id.0.clone());
+            } else {
+                self.1.remove(id.as_str());
+            }
         }
     }
 
@@ -759,5 +1010,149 @@ mod tests {
         }
         assert_eq!(filter_combo_label(), FILTER_LABELS.join("|"));
         assert_eq!(sort_combo_label(), SORT_LABELS.join("|"));
+    }
+
+    #[test]
+    fn inspector_reports_metadata_stars_and_favorite() {
+        let mut state = state();
+        let mut ratings = Ratings::default();
+        assert_eq!(state.inspector(&ratings), None, "no selection: no snapshot");
+
+        state.apply(&ratings, ShellCommand::SelectPageRow(1));
+        let info = state.inspector(&ratings).expect("selection snapshot");
+        assert_eq!(info.name, "01.jpg");
+        assert_eq!(info.path, "/photos/01.jpg");
+        assert_eq!(info.size, "2 B");
+        assert_eq!(info.modified, "1970-01-01 00:00 UTC");
+        assert_eq!(info.rating, 0);
+        assert_eq!(info.stars, "☆☆☆☆☆");
+        assert!(!info.favorite);
+        assert_eq!(info.announcement(), "01.jpg, 0 stars");
+
+        ratings.0.insert("/photos/01.jpg".to_owned(), 4);
+        ratings.1.insert("/photos/01.jpg".to_owned());
+        let info = state.inspector(&ratings).expect("rated snapshot");
+        assert_eq!(info.rating, 4);
+        assert_eq!(info.stars, "★★★★☆");
+        assert!(info.favorite);
+        assert_eq!(info.announcement(), "01.jpg, 4 stars, favorite");
+    }
+
+    #[test]
+    fn rating_and_favorite_edits_update_the_store_and_respect_projection() {
+        let mut state = state();
+        let mut ratings = Ratings::default();
+        assert_eq!(
+            state.rate_selection(&mut ratings, 3),
+            RatingEffects::default(),
+            "no selection: rating is a no-op"
+        );
+        assert_eq!(
+            state.set_favorite_selection(&mut ratings, true),
+            RatingEffects::default(),
+            "no selection: favorite is a no-op"
+        );
+
+        state.apply(&ratings, ShellCommand::SelectPageRow(2));
+        let effects = state.rate_selection(&mut ratings, 3);
+        assert!(
+            effects.changed && !effects.dirty,
+            "All + name sort ignores ratings, so the grid is not dirtied"
+        );
+        assert_eq!(ratings.0.get("/photos/02.jpg"), Some(&3));
+        assert_eq!(
+            state.rate_selection(&mut ratings, 3),
+            RatingEffects::default(),
+            "re-rating to the same value is not a change"
+        );
+        assert_eq!(
+            state.inspector(&ratings).map(|info| info.stars),
+            Some("★★★☆☆".to_owned())
+        );
+
+        let favorited = state.set_favorite_selection(&mut ratings, true);
+        assert!(favorited.changed && !favorited.dirty);
+        assert!(ratings.1.contains("/photos/02.jpg"));
+        assert_eq!(
+            state.set_favorite_selection(&mut ratings, true),
+            RatingEffects::default(),
+            "setting the same favorite value is not a change"
+        );
+
+        state.apply(&ratings, ShellCommand::SetSort(SortKey::Rating));
+        let effects = state.rate_selection(&mut ratings, 5);
+        assert!(
+            effects.changed && effects.dirty,
+            "rating-sorted projections depend on the edit"
+        );
+        let effects = state.rate_selection(&mut ratings, 0);
+        assert!(effects.changed && effects.dirty, "clearing is a change");
+        assert_eq!(ratings.0.get("/photos/02.jpg"), None);
+
+        state.apply(&ratings, ShellCommand::SetFilter(Filter::Favorites));
+        let effects = state.set_favorite_selection(&mut ratings, false);
+        assert!(
+            effects.changed && effects.dirty,
+            "favorites-filtered projections depend on favorite edits"
+        );
+        assert!(!ratings.1.contains("/photos/02.jpg"));
+    }
+
+    #[test]
+    fn filter_counts_track_the_store_and_format_a_summary() {
+        let state = state();
+        let mut ratings = Ratings::default();
+        let counts = state.filter_counts(&ratings);
+        assert_eq!(counts.all, 10);
+        assert_eq!(counts.favorites, 0);
+        assert_eq!(counts.five, 0);
+        assert_eq!(counts.four_plus, 0);
+        assert_eq!(counts.three_plus, 0);
+        assert_eq!(counts.two_plus, 0);
+        assert_eq!(
+            state.filter_counts_summary(&ratings),
+            "All 10 · Favorites 0 · 5★ 0 · 4★+ 0 · 3★+ 0 · 2★+ 0"
+        );
+
+        ratings.0.insert("/photos/00.jpg".to_owned(), 5);
+        ratings.0.insert("/photos/01.jpg".to_owned(), 4);
+        ratings.0.insert("/photos/02.jpg".to_owned(), 2);
+        ratings.1.insert("/photos/03.jpg".to_owned());
+        let counts = state.filter_counts(&ratings);
+        assert_eq!(counts.five, 1);
+        assert_eq!(counts.four_plus, 2);
+        assert_eq!(counts.three_plus, 2);
+        assert_eq!(counts.two_plus, 3);
+        assert_eq!(counts.favorites, 1);
+        assert_eq!(counts.for_index(1), 1);
+        assert_eq!(counts.for_index(2), 1);
+        assert_eq!(counts.for_index(5), 3);
+        assert_eq!(counts.for_index(9), 10, "out-of-range falls back to All");
+        assert_eq!(
+            state.filter_counts_summary(&ratings),
+            "All 10 · Favorites 1 · 5★ 1 · 4★+ 2 · 3★+ 2 · 2★+ 3"
+        );
+    }
+
+    #[test]
+    fn size_modified_and_star_formatters_are_stable() {
+        assert_eq!(format_size(0), "0 B");
+        assert_eq!(format_size(512), "512 B");
+        assert_eq!(format_size(1024), "1.0 KB");
+        assert_eq!(format_size(2048), "2.0 KB");
+        assert_eq!(format_size(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(format_size(2 * 1024 * 1024 * 1024), "2.0 GB");
+
+        assert_eq!(format_modified(None), "unknown");
+        assert_eq!(format_modified(Some(0)), "1970-01-01 00:00 UTC");
+        assert_eq!(
+            format_modified(Some(1_700_000_000)),
+            "2023-11-14 22:13 UTC"
+        );
+
+        assert_eq!(rating_stars(0), "☆☆☆☆☆");
+        assert_eq!(rating_stars(3), "★★★☆☆");
+        assert_eq!(rating_stars(5), "★★★★★");
+        assert_eq!(rating_stars(9), "★★★★★", "out-of-range clamps");
     }
 }

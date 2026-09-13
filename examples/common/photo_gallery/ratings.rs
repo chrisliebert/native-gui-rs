@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::library::PhotoId;
+use super::shell::RatingEdit;
 use super::state::RatingLookup;
 
 /// Schema version written by this build.
@@ -196,6 +197,16 @@ impl RatingLookup for RatingsStore {
 
     fn is_favorite(&self, id: &PhotoId) -> bool {
         self.favorites.contains(id.as_str())
+    }
+}
+
+impl RatingEdit for RatingsStore {
+    fn set_rating(&mut self, id: &PhotoId, rating: u8) {
+        RatingsStore::set_rating(self, id, rating);
+    }
+
+    fn set_favorite(&mut self, id: &PhotoId, favorite: bool) {
+        RatingsStore::set_favorite(self, id, favorite);
     }
 }
 

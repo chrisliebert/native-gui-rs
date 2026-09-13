@@ -5,7 +5,9 @@
 //! collections, search/filter/sort controls, the page list, and the status
 //! bar forward every intent through `photo_gallery::shell` (the
 //! backend-agnostic command layer), which owns the model mutations and the
-//! chrome text. The paged thumbnail grid and the inspector land with B-315.
+//! chrome text. The paged thumbnail grid landed with B-315 and the inspector
+//! pane (preview, metadata, rating/favorite controls, filter counts) with
+//! B-316.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -57,6 +59,11 @@ fn main() {
         CollectionRow(usize),
         SelectTile(usize),
         SetTileFit(ImageFit),
+        /// Rating for the selection (`0` clears it).
+        Rate(u8),
+        /// Favorite flag for the selection (explicit value: the checkbox
+        /// syncs programmatically and must not echo back as a toggle).
+        SetFavorite(bool),
         DrainThumbnails,
         Search(String),
         About,
@@ -67,6 +74,8 @@ fn main() {
     /// background change).
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
+    /// Inspector preview letterbox while no thumbnail is available.
+    const PREVIEW_COLOR: Color = Color::rgb(0x14, 0x17, 0x1C);
 
     /// Re-renders the chrome text from the shell state.
     fn refresh_shell<B: Backend>(
@@ -134,6 +143,64 @@ fn main() {
         }
     }
 
+    /// Renders the inspector pane (B-316): the selection preview, metadata
+    /// labels, rating stars and favorite state, and the library-wide filter
+    /// counts. The preview reuses the PG-111 thumbnail pipeline, so it is
+    /// ready whenever the tile thumbnail has been produced.
+    #[allow(clippy::too_many_arguments)]
+    fn render_inspector<B: Backend>(
+        ui: &mut Ui<B>,
+        state: &ShellState,
+        ratings: &dyn RatingLookup,
+        preview: WidgetId,
+        preview_id: &mut Option<PhotoId>,
+        name_label: WidgetId,
+        path_label: WidgetId,
+        meta_label: WidgetId,
+        stars_label: WidgetId,
+        favorite_check: WidgetId,
+        counts_label: WidgetId,
+        cache: &ThumbnailCache,
+        pool: &ThumbnailPool,
+        generation: u64,
+    ) {
+        let _ = ui.set_text(counts_label, &state.filter_counts_summary(ratings));
+        let Some(info) = state.inspector(ratings) else {
+            let _ = ui.set_text(name_label, "No selection");
+            let _ = ui.set_text(path_label, "");
+            let _ = ui.set_text(meta_label, "");
+            let _ = ui.set_text(stars_label, "");
+            let _ = ui.set_checked(favorite_check, false);
+            let _ = ui.hide(preview);
+            *preview_id = None;
+            return;
+        };
+        let _ = ui.set_text(name_label, &info.name);
+        let _ = ui.set_text(path_label, &info.path);
+        let _ = ui.set_text(meta_label, &format!("{} · {}", info.size, info.modified));
+        let _ = ui.set_text(stars_label, &format!("{}  {}/5", info.stars, info.rating));
+        let _ = ui.set_checked(favorite_check, info.favorite);
+
+        let Some(photo) = state.model.selected() else {
+            return;
+        };
+        if preview_id.as_ref() == Some(&photo.id) {
+            return;
+        }
+        let id = photo.id.clone();
+        match cache.lookup(photo) {
+            Some(path) => {
+                let _ = ui.set_image_source(preview, &path.display().to_string());
+                let _ = ui.show(preview);
+            }
+            None => {
+                let _ = ui.hide(preview);
+                let _ = pool.submit(photo, generation);
+            }
+        }
+        *preview_id = Some(id);
+    }
+
     /// Scans `path` into the model and reports a status notice.
     fn scan_folder<B: Backend>(
         ui: &mut Ui<B>,
@@ -183,6 +250,16 @@ fn main() {
         .expect("create right column");
     ui.set_container_direction(right, ContainerDirection::Vertical)
         .expect("right direction");
+    let content_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("create content row");
+    ui.set_container_direction(content_row, ContainerDirection::Horizontal)
+        .expect("content row direction");
+    let inspector = ui
+        .create(WidgetKind::Container, None)
+        .expect("create inspector");
+    ui.set_container_direction(inspector, ContainerDirection::Vertical)
+        .expect("inspector direction");
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("create toolbar");
@@ -219,6 +296,69 @@ fn main() {
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
 
+    // --- Inspector pane (B-316) ------------------------------------------
+    let inspector_title = ui
+        .create(WidgetKind::Label, Some("Inspector"))
+        .expect("create inspector title");
+    let inspector_preview = ui
+        .create(WidgetKind::Image, None)
+        .expect("create inspector preview");
+    ui.set_size(inspector_preview, 320, 240)
+        .expect("preview size");
+    ui.set_image_fit(inspector_preview, ImageFit::Contain)
+        .expect("preview fit");
+    ui.set_background_color(inspector_preview, PREVIEW_COLOR)
+        .expect("preview background");
+    ui.set_accessible_name(inspector_preview, "Preview of the selected photo")
+        .expect("preview name");
+    ui.hide(inspector_preview).expect("preview starts hidden");
+    let selected_name = ui
+        .create(WidgetKind::Label, Some("No selection"))
+        .expect("create selected name");
+    let selected_path = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create selected path");
+    let selected_meta = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create selected meta");
+    let selected_stars = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create selected stars");
+    let rating_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("create rating row");
+    ui.set_container_direction(rating_row, ContainerDirection::Horizontal)
+        .expect("rating row direction");
+    let rate_buttons: Vec<WidgetId> = (1..=5u8)
+        .map(|value| {
+            let button = ui
+                .create(WidgetKind::Button, Some(&value.to_string()))
+                .expect("create rate button");
+            ui.set_accessible_name(
+                button,
+                &format!("Rate {value} star{}", if value == 1 { "" } else { "s" }),
+            )
+            .expect("rate button name");
+            ui.attach(rating_row, button).expect("attach rate button");
+            button
+        })
+        .collect();
+    let clear_rating = ui
+        .create(WidgetKind::Button, Some("Clear"))
+        .expect("create clear rating");
+    ui.set_accessible_name(clear_rating, "Clear rating")
+        .expect("clear rating name");
+    let favorite_check = ui
+        .create(WidgetKind::Checkbox, Some("Favorite"))
+        .expect("create favorite");
+    ui.set_accessible_name(favorite_check, "Favorite")
+        .expect("favorite name");
+    let counts_label = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create filter counts");
+    ui.set_accessible_name(counts_label, "Filter counts")
+        .expect("counts name");
+
     let open_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Open Folder…"))
         .expect("create open chooser");
@@ -253,12 +393,30 @@ fn main() {
     ui.attach(root, split).expect("attach split");
     ui.attach(root, status).expect("attach status");
     ui.attach(split, left).expect("attach left");
-    ui.attach(split, right).expect("attach right");
+    ui.attach(split, content_row).expect("attach content row");
+    ui.attach(content_row, right).expect("attach right column");
+    ui.attach(content_row, inspector).expect("attach inspector");
     ui.attach(left, places_list).expect("attach places");
     ui.attach(left, collections).expect("attach collections");
     ui.attach(right, toolbar).expect("attach toolbar");
     ui.attach(right, controls).expect("attach controls");
     ui.attach(right, grid).expect("attach grid");
+    ui.attach(inspector, inspector_title)
+        .expect("attach inspector title");
+    ui.attach(inspector, inspector_preview)
+        .expect("attach inspector preview");
+    ui.attach(inspector, selected_name)
+        .expect("attach selected name");
+    ui.attach(inspector, selected_path)
+        .expect("attach selected path");
+    ui.attach(inspector, selected_meta)
+        .expect("attach selected meta");
+    ui.attach(inspector, selected_stars)
+        .expect("attach selected stars");
+    ui.attach(inspector, rating_row).expect("attach rating row");
+    ui.attach(rating_row, clear_rating).expect("attach clear rating");
+    ui.attach(inspector, favorite_check).expect("attach favorite");
+    ui.attach(inspector, counts_label).expect("attach counts");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
     ui.attach(toolbar, rescan_btn).expect("attach rescan");
     ui.attach(toolbar, prev_btn).expect("attach prev");
@@ -378,6 +536,7 @@ fn main() {
     let thumb_signal = pool.signal().id();
     let mut generation: u64 = 1;
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
+    let mut inspector_preview_id: Option<PhotoId> = None;
 
     let places = shell::places();
     let _ = ui.set_data_list_items(
@@ -432,6 +591,22 @@ fn main() {
         &pool,
         generation,
     );
+    render_inspector(
+        &mut ui,
+        &state,
+        &store,
+        inspector_preview,
+        &mut inspector_preview_id,
+        selected_name,
+        selected_path,
+        selected_meta,
+        selected_stars,
+        favorite_check,
+        counts_label,
+        &cache,
+        &pool,
+        generation,
+    );
 
     // --- Event loop -----------------------------------------------------
     let should_exit = Rc::new(std::cell::Cell::new(false));
@@ -446,6 +621,7 @@ fn main() {
         let pending_loop = Rc::clone(&pending);
         let places_snapshot = places.clone();
         let tiles_snapshot = tiles.clone();
+        let rate_buttons_snapshot = rate_buttons.clone();
         ui.dispatch_events(|event| {
             let mut actions = pending_loop.borrow_mut();
             match event {
@@ -460,6 +636,12 @@ fn main() {
                         tiles_snapshot.iter().position(|id| *id == widget_id)
                     {
                         actions.push(Action::SelectTile(index));
+                    } else if let Some(value) =
+                        rate_buttons_snapshot.iter().position(|id| *id == widget_id)
+                    {
+                        actions.push(Action::Rate((value + 1) as u8));
+                    } else if widget_id == clear_rating {
+                        actions.push(Action::Rate(0));
                     }
                 }
                 UiEvent::Activated { widget_id, .. } => {
@@ -497,6 +679,8 @@ fn main() {
                 UiEvent::Toggled { widget_id, checked } => {
                     if widget_id == descending {
                         actions.push(Action::SetDescending(checked));
+                    } else if widget_id == favorite_check {
+                        actions.push(Action::SetFavorite(checked));
                     }
                 }
                 UiEvent::TextChanged { widget_id, text } => {
@@ -564,6 +748,8 @@ fn main() {
 
         let actions: Vec<Action> = pending.borrow_mut().drain(..).collect();
         let mut dirty = false;
+        let mut shell_dirty = false;
+        let mut inspector_dirty = false;
         let mut sync_controls = false;
         for action in actions {
             match action {
@@ -650,6 +836,57 @@ fn main() {
                 Action::SetTileFit(fit) => {
                     dirty |= state.apply(&store, ShellCommand::SetTileFit(fit)).dirty;
                 }
+                Action::Rate(value) => {
+                    let effects = state.rate_selection(&mut store, value);
+                    if effects.changed {
+                        dirty |= effects.dirty;
+                        shell_dirty = true;
+                        inspector_dirty = true;
+                        let name = state
+                            .model
+                            .selected()
+                            .map(|photo| photo.file_name())
+                            .unwrap_or_default();
+                        let rating = state
+                            .model
+                            .selection
+                            .as_ref()
+                            .map(|id| store.rating(id))
+                            .unwrap_or(0);
+                        notice = Some(if rating == 0 {
+                            format!("{name}: rating cleared")
+                        } else {
+                            format!(
+                                "{name}: {rating} star{}",
+                                if rating == 1 { "" } else { "s" }
+                            )
+                        });
+                        if let Err(error) = store.save_to(&store_path) {
+                            notice = Some(format!("Could not save ratings ({error})"));
+                        }
+                    }
+                }
+                Action::SetFavorite(favorite) => {
+                    let effects = state.set_favorite_selection(&mut store, favorite);
+                    if effects.changed {
+                        dirty |= effects.dirty;
+                        shell_dirty = true;
+                        inspector_dirty = true;
+                        let name = state
+                            .model
+                            .selected()
+                            .map(|photo| photo.file_name())
+                            .unwrap_or_default();
+                        notice = Some(if favorite {
+                            format!("{name}: added to favorites")
+                        } else {
+                            format!("{name}: removed from favorites")
+                        });
+                        if let Err(error) = store.save_to(&store_path) {
+                            notice = Some(format!("Could not save ratings ({error})"));
+                        }
+                    }
+                }
                 Action::DrainThumbnails => {
                     for result in pool.fresh_results() {
                         if let ThumbOutcome::Ready(path) = result.outcome {
@@ -660,6 +897,14 @@ fn main() {
                                 let _ =
                                     ui.set_image_source(tiles[index], &path.display().to_string());
                                 let _ = ui.show(tiles[index]);
+                            }
+                            if state.model.selection.as_ref() == Some(&result.id) {
+                                let _ = ui.set_image_source(
+                                    inspector_preview,
+                                    &path.display().to_string(),
+                                );
+                                let _ = ui.show(inspector_preview);
+                                inspector_preview_id = Some(result.id.clone());
                             }
                         }
                     }
@@ -679,7 +924,7 @@ fn main() {
                 let _ = ui.set_text(search, "");
             }
         }
-        if dirty {
+        if dirty || shell_dirty {
             refresh_shell(
                 &mut ui,
                 &state,
@@ -689,12 +934,32 @@ fn main() {
                 status,
                 page_label,
             );
+        }
+        if dirty {
             render_grid(
                 &mut ui,
                 &state,
                 &store,
                 &tiles,
                 &mut tile_ids,
+                &cache,
+                &pool,
+                generation,
+            );
+        }
+        if dirty || inspector_dirty {
+            render_inspector(
+                &mut ui,
+                &state,
+                &store,
+                inspector_preview,
+                &mut inspector_preview_id,
+                selected_name,
+                selected_path,
+                selected_meta,
+                selected_stars,
+                favorite_check,
+                counts_label,
                 &cache,
                 &pool,
                 generation,

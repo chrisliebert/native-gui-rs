@@ -1,11 +1,17 @@
-//! Headless walkthrough of the paint engine (default features, no display).
+//! Headless walkthrough of the paint engine and shell command layer (default
+//! features, no display).
 //!
 //! Proves the "open an image, edit it, save it" loop of
 //! `examples/common/paint_core.rs` (PA-100 / B-248) on real files in the
-//! system temp directory. Design: `docs/prd-paint-app.md`.
+//! system temp directory, plus the GH-059 keyboard-first, save-decision, and
+//! close-guard flows of `examples/common/paint_shell_core.rs` (PA-101e /
+//! B-305). Design: `docs/prd-paint-app.md`.
 
 #[path = "common/paint_core.rs"]
 mod paint_core;
+
+#[path = "common/paint_shell_core.rs"]
+mod paint_shell_core;
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -295,7 +301,147 @@ fn main() {
         &mut failed,
     );
 
-    for path in [&fixture, &edited, &jpeg_path] {
+    // 16. Keyboard map (GH-059): tool letters, history shortcuts, brackets.
+    let palette_ok = paint_shell_core::PALETTE.len() == 16
+        && paint_shell_core::PALETTE[0] == ("Black", [0, 0, 0])
+        && paint_shell_core::PALETTE[4] == ("Red", [220, 30, 30]);
+    let mapped_tool = paint_shell_core::key_action("L", false)
+        == Some(paint_shell_core::KeyAction::SelectTool(PaintTool::Line));
+    let mapped_history = paint_shell_core::key_action("z", true)
+        == Some(paint_shell_core::KeyAction::Undo)
+        && paint_shell_core::key_action("Y", true) == Some(paint_shell_core::KeyAction::Redo);
+    let mapped_brackets = paint_shell_core::key_action("[", false)
+        == Some(paint_shell_core::KeyAction::BrushSizeDelta(-1))
+        && paint_shell_core::key_action("bracketright", false)
+            == Some(paint_shell_core::KeyAction::BrushSizeDelta(1));
+    check(
+        "palette and keyboard map cover swatches, tool letters, history shortcuts, and bracket aliases",
+        palette_ok
+            && mapped_tool
+            && mapped_history
+            && mapped_brackets
+            && paint_shell_core::key_action("q", false).is_none()
+            && paint_shell_core::key_action("l", true).is_none(),
+        &mut passed,
+        &mut failed,
+    );
+
+    // 17. Brush deltas clamp at both ends of the engine's range.
+    let mut sizes = PaintDocument::new(16, 16).expect("sizes doc");
+    sizes.set_brush_size(3);
+    let stepped = paint_shell_core::apply_brush_delta(&mut sizes, -1);
+    sizes.set_brush_size(1);
+    let floor = paint_shell_core::apply_brush_delta(&mut sizes, -1);
+    sizes.set_brush_size(u32::MAX);
+    let ceiling = paint_shell_core::apply_brush_delta(&mut sizes, 1);
+    check(
+        "brush deltas step, clamp at one, and respect the engine maximum",
+        stepped == 2 && floor == 1 && (2..=32).contains(&ceiling),
+        &mut passed,
+        &mut failed,
+    );
+
+    // 18. Chrome text: title/status track name, tool, and dirty state.
+    let mut chrome = PaintDocument::new(64, 48).expect("chrome doc");
+    let (fresh_title, fresh_status) = paint_shell_core::chrome_texts(&chrome);
+    chrome.set_tool(PaintTool::Rectangle);
+    chrome.set_primary(red());
+    chrome.begin_stroke(6, 6);
+    chrome.stroke_to(20, 20);
+    chrome.end_stroke().expect("chrome stroke");
+    let (dirty_title, dirty_status) = paint_shell_core::chrome_texts(&chrome);
+    check(
+        "chrome text tracks the document name, tool, and dirty marker",
+        fresh_title == "Paint — Untitled"
+            && fresh_status == "64×48 · Pencil · Untitled · saved"
+            && dirty_title == "Paint — Untitled *"
+            && dirty_status.ends_with("· modified")
+            && dirty_status.contains("Rectangle")
+            && paint_shell_core::status_with_pointer(&chrome, 5, 7).ends_with("pos 5,7"),
+        &mut passed,
+        &mut failed,
+    );
+
+    // 19. Save decision and close guard (GH-056): existing path wins, else
+    // app-data, else temp; the guard only asks while changes are unsaved.
+    let app_data_path =
+        paint_shell_core::save_path(&chrome, Some(std::path::Path::new("/app-data")));
+    let app_data_ok = app_data_path
+        == std::path::Path::new("/app-data")
+            .join("native-gui-rs")
+            .join("paint")
+            .join("untitled.png");
+    let temp_fallback_ok =
+        paint_shell_core::save_path(&chrome, None).starts_with(std::env::temp_dir());
+    let guard_before =
+        paint_shell_core::close_intent(&chrome) == paint_shell_core::CloseIntent::Confirm;
+    let shell_save = temp_path("shell_save.png");
+    paint_shell_core::save_document(&mut chrome, &shell_save).expect("shell save");
+    let guard_after = paint_shell_core::close_intent(&chrome)
+        == paint_shell_core::CloseIntent::Close
+        && paint_shell_core::save_path(&chrome, None) == shell_save;
+    check(
+        "save path and close guard follow the GH-056 decisions",
+        app_data_ok && temp_fallback_ok && guard_before && guard_after,
+        &mut passed,
+        &mut failed,
+    );
+
+    // 20. Keyboard-first flow end to end: shortcut selects the tool, a stroke
+    // commits, picks and history actions drive the refresh policy, and the
+    // saved result round-trips.
+    let mut flow = PaintDocument::new(48, 48).expect("flow doc");
+    let mut refreshes = 0;
+    if let Some(paint_shell_core::KeyAction::SelectTool(tool)) =
+        paint_shell_core::key_action("p", false)
+    {
+        flow.set_tool(tool);
+    }
+    flow.set_brush_size(3);
+    flow.set_primary(blue());
+    if paint_shell_core::refresh_after_pointer_down(flow.begin_stroke(10, 10)) {
+        refreshes += 1;
+    }
+    flow.stroke_to(38, 38);
+    flow.end_stroke().expect("flow pencil commits");
+    if let Some(paint_shell_core::KeyAction::SelectTool(tool)) =
+        paint_shell_core::key_action("i", false)
+    {
+        flow.set_tool(tool);
+    }
+    if paint_shell_core::refresh_after_pointer_down(flow.begin_stroke(10, 10)) {
+        refreshes += 1;
+    }
+    if paint_shell_core::refresh_after_key_action(paint_shell_core::KeyAction::Undo) {
+        flow.undo().expect("flow undo");
+        refreshes += 1;
+    }
+    if paint_shell_core::refresh_after_key_action(paint_shell_core::KeyAction::Redo) {
+        flow.redo().expect("flow redo");
+        refreshes += 1;
+    }
+    if paint_shell_core::refresh_after_key_action(paint_shell_core::KeyAction::SelectTool(
+        PaintTool::Pencil,
+    )) {
+        refreshes += 100;
+    }
+    if paint_shell_core::refresh_after_key_action(paint_shell_core::KeyAction::BrushSizeDelta(1)) {
+        refreshes += 100;
+    }
+    let flow_path = temp_path("shell_flow.png");
+    paint_shell_core::save_document(&mut flow, &flow_path).expect("flow save");
+    let flow_reopened = PaintDocument::open(&flow_path).expect("flow reopen");
+    check(
+        "keyboard-first flow: select, commit, pick, refresh policy, save",
+        refreshes == 3
+            && flow.tool() == PaintTool::Eyedropper
+            && flow.primary() == blue()
+            && flow_reopened.pixel(10, 10) == Some(blue()),
+        &mut passed,
+        &mut failed,
+    );
+
+    for path in [&fixture, &edited, &jpeg_path, &shell_save, &flow_path] {
         let _ = std::fs::remove_file(path);
     }
 
