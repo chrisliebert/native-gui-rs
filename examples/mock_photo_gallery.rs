@@ -373,6 +373,74 @@ fn main() {
         first_page && selected && paged && fit,
     ));
 
+    // 13. The inspector pane: metadata, rating edits, and filter counts (B-316).
+    let mut inspector_state = ShellState::new(10);
+    inspector_state.model.apply_scan(vec![
+        Photo::from_parts(Path::new("/shots/one.jpg"), 2048, Some(0)),
+        Photo::from_parts(
+            Path::new("/shots/two.png"),
+            3 * 1024 * 1024,
+            Some(1_700_000_000),
+        ),
+    ]);
+    inspector_state.apply(&ratings, ShellCommand::SelectPageRow(0));
+    let info = inspector_state
+        .inspector(&ratings)
+        .expect("selection snapshot");
+    results.push((
+        "the inspector reports the selected photo's metadata",
+        info.name == "one.jpg"
+            && info.path == "/shots/one.jpg"
+            && info.size == "2.0 KB"
+            && info.modified == "1970-01-01 00:00 UTC"
+            && info.stars == "☆☆☆☆☆",
+    ));
+
+    let mut inspector_ratings = RatingsStore::new();
+    let rated = inspector_state.rate_selection(&mut inspector_ratings, 2);
+    let counts = inspector_state.filter_counts(&inspector_ratings);
+    let snapshot = inspector_state
+        .inspector(&inspector_ratings)
+        .expect("rated snapshot");
+    results.push((
+        "rating edits update the store, the stars, and the filter counts",
+        rated.changed
+            && !rated.dirty
+            && counts.five == 0
+            && counts.two_plus == 1
+            && snapshot.rating == 2
+            && snapshot.stars == "★★☆☆☆",
+    ));
+
+    let no_selection = !ShellState::new(10)
+        .rate_selection(&mut inspector_ratings, 5)
+        .changed;
+    let favorited = inspector_state.set_favorite_selection(&mut inspector_ratings, true);
+    inspector_state.apply(
+        &inspector_ratings,
+        ShellCommand::SetFilter(Filter::Favorites),
+    );
+    let filtered = inspector_state.page_positions(&inspector_ratings).len() == 1;
+    let rescored = inspector_state.rate_selection(&mut inspector_ratings, 5);
+    results.push((
+        "favorites and rating edits update reading filters",
+        no_selection && favorited.changed && filtered && rescored.changed && rescored.dirty,
+    ));
+
+    let inspector_file =
+        std::env::temp_dir().join(format!("ngrs-gallery-inspector-{}.json", std::process::id()));
+    let saved = inspector_ratings.save_to(&inspector_file).is_ok();
+    let reloaded = matches!(
+        RatingsStore::load_from(&inspector_file),
+        StoreLoad::Loaded(store)
+            if store.ratings.get("/shots/one.jpg").copied() == Some(5)
+    );
+    results.push((
+        "inspector rating edits round-trip through the store file",
+        saved && reloaded,
+    ));
+    let _ = std::fs::remove_file(&inspector_file);
+
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
     for (name, ok) in &results {

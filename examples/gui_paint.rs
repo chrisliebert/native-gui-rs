@@ -4,7 +4,10 @@
 //! size and a palette; a `Canvas` that displays the document through
 //! `Ui::set_canvas_surface`; pointer painting mapped to image pixels; menus,
 //! shortcuts, and a status line. The pixel engine lives in
-//! `examples/common/paint_core.rs` (PA-100); design: `docs/prd-paint-app.md`.
+//! `examples/common/paint_core.rs` (PA-100) and the command layer — shortcut
+//! map, save decisions, chrome text, refresh policy, close guard — in
+//! `examples/common/paint_shell_core.rs` (PA-101e), so this shell stays a
+//! thin renderer; design: `docs/prd-paint-app.md`.
 //!
 //! Smoke self-demo (used by verification and CI):
 //! - `NGRS_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.
@@ -24,6 +27,13 @@ mod platform_backend;
 ))]
 #[path = "common/paint_core.rs"]
 mod paint_core;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/paint_shell_core.rs"]
+mod paint_shell_core;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -50,31 +60,12 @@ use native_gui_rs::{
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use paint_core::{PaintDocument, PaintTool, StrokeOutcome};
-
-/// Fixed palette swatches (name for accessibility, fill color).
+use paint_core::{PaintDocument, PaintTool};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-const PALETTE: &[(&str, Color)] = &[
-    ("Black", Color::rgb(0, 0, 0)),
-    ("White", Color::rgb(255, 255, 255)),
-    ("Gray", Color::rgb(128, 128, 128)),
-    ("Dark red", Color::rgb(120, 20, 20)),
-    ("Red", Color::rgb(220, 30, 30)),
-    ("Orange", Color::rgb(245, 130, 32)),
-    ("Yellow", Color::rgb(250, 220, 60)),
-    ("Green", Color::rgb(60, 170, 70)),
-    ("Teal", Color::rgb(30, 150, 150)),
-    ("Light blue", Color::rgb(170, 200, 240)),
-    ("Blue", Color::rgb(40, 80, 200)),
-    ("Dark blue", Color::rgb(20, 40, 90)),
-    ("Purple", Color::rgb(120, 60, 180)),
-    ("Pink", Color::rgb(240, 130, 180)),
-    ("Brown", Color::rgb(150, 90, 50)),
-    ("Light green", Color::rgb(180, 230, 180)),
-];
+use paint_shell_core::{CloseIntent, KeyAction};
 
 /// Menu item handles captured at creation; compared in the event loop.
 #[cfg(any(
@@ -106,50 +97,6 @@ fn apply_surface<B: Backend>(
             .map_err(|error| error.to_string())?;
     ui.set_canvas_surface(canvas, &surface)
         .map_err(|error| error.to_string())
-}
-
-/// Window title and status line for the current document state.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn chrome_texts(doc: &PaintDocument) -> (String, String) {
-    let name = doc
-        .path()
-        .and_then(|path| path.file_name())
-        .and_then(|name| name.to_str())
-        .unwrap_or("Untitled");
-    let mark = if doc.dirty() { " *" } else { "" };
-    let state = if doc.dirty() { "modified" } else { "saved" };
-    (
-        format!("Paint — {name}{mark}"),
-        format!(
-            "{}×{} · {} · {name} · {state}",
-            doc.width(),
-            doc.height(),
-            doc.tool().label()
-        ),
-    )
-}
-
-/// Saves by extension so a JPEG source round-trips as JPEG (alpha flattened).
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn save_document(doc: &mut PaintDocument, path: &Path) -> Result<(), String> {
-    let is_jpeg = path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .map(|extension| {
-            extension.eq_ignore_ascii_case("jpg") || extension.eq_ignore_ascii_case("jpeg")
-        })
-        .unwrap_or(false);
-    if is_jpeg {
-        doc.save_jpeg(path, 90).map_err(|error| error.to_string())
-    } else {
-        doc.save_png(path).map_err(|error| error.to_string())
-    }
 }
 
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
@@ -255,16 +202,17 @@ fn native_main() {
     ui.attach(toolbar, size_spin).expect("attach size spin");
 
     let mut palette_buttons: Vec<(WidgetId, Color)> = Vec::new();
-    for (name, color) in PALETTE {
+    for (name, rgb) in paint_shell_core::PALETTE {
+        let color = Color::rgb(rgb[0], rgb[1], rgb[2]);
         let swatch = ui
             .create(WidgetKind::Button, Some(""))
             .expect("palette swatch");
         ui.set_size(swatch, 26, 26).expect("swatch size");
-        ui.set_background_color(swatch, *color)
+        ui.set_background_color(swatch, color)
             .expect("swatch color");
         let _ = ui.set_accessible_name(swatch, name);
         ui.attach(toolbar, swatch).expect("attach swatch");
-        palette_buttons.push((swatch, *color));
+        palette_buttons.push((swatch, color));
     }
 
     let open_chooser = ui
@@ -297,7 +245,7 @@ fn native_main() {
     ui.set_layout_root(window).expect("layout root");
 
     let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
-        let (title, status_text) = chrome_texts(doc);
+        let (title, status_text) = paint_shell_core::chrome_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
     };
@@ -333,7 +281,7 @@ fn native_main() {
         }
     }
     if let Ok(out) = std::env::var("NGRS_PAINT_SELF_SAVE") {
-        match save_document(&mut doc, Path::new(&out)) {
+        match paint_shell_core::save_document(&mut doc, Path::new(&out)) {
             Ok(()) => println!("[gui_paint] self-demo saved {out}"),
             Err(error) => println!("[gui_paint] self-demo save failed: {error}"),
         }
@@ -374,13 +322,11 @@ fn native_main() {
                 } if widget_id == canvas && button == 1 => {
                     let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
                     last_pointer = (image_x, image_y);
-                    match doc.begin_stroke(image_x, image_y) {
-                        StrokeOutcome::Picked(_) | StrokeOutcome::Committed => {
-                            if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
-                                report_surface_error(&mut ui, error);
-                            }
+                    let outcome = doc.begin_stroke(image_x, image_y);
+                    if paint_shell_core::refresh_after_pointer_down(outcome) {
+                        if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
+                            report_surface_error(&mut ui, error);
                         }
-                        StrokeOutcome::Started | StrokeOutcome::Busy | StrokeOutcome::NoOp => {}
                     }
                 }
                 UiEvent::PointerMove { widget_id, x, y } if widget_id == canvas => {
@@ -395,9 +341,10 @@ fn native_main() {
                                 report_surface_error(&mut ui, error);
                             }
                         }
-                        let (_, status_text) = chrome_texts(&doc);
-                        let _ = ui
-                            .set_text(status, &format!("{status_text} · pos {image_x},{image_y}"));
+                        let _ = ui.set_text(
+                            status,
+                            &paint_shell_core::status_with_pointer(&doc, image_x, image_y),
+                        );
                     }
                 }
                 UiEvent::PointerUp { widget_id, .. } if widget_id == canvas => {
@@ -415,45 +362,29 @@ fn native_main() {
                     ctrl,
                     shift: _,
                     alt: _,
-                } if widget_id == canvas => {
-                    let normalized = key.to_lowercase();
-                    if ctrl {
-                        match normalized.as_str() {
-                            "z" => {
-                                doc.undo();
-                                let _ = apply_surface(&mut ui, canvas, &doc);
-                                sync_chrome(&mut ui, &doc);
-                            }
-                            "y" => {
-                                doc.redo();
-                                let _ = apply_surface(&mut ui, canvas, &doc);
-                                sync_chrome(&mut ui, &doc);
-                            }
-                            _ => {}
+                } if widget_id == canvas => match paint_shell_core::key_action(&key, ctrl) {
+                    Some(action @ (KeyAction::Undo | KeyAction::Redo)) => {
+                        if action == KeyAction::Undo {
+                            doc.undo();
+                        } else {
+                            doc.redo();
                         }
-                    } else {
-                        let tool = match normalized.as_str() {
-                            "p" => Some(PaintTool::Pencil),
-                            "e" => Some(PaintTool::Eraser),
-                            "l" => Some(PaintTool::Line),
-                            "r" => Some(PaintTool::Rectangle),
-                            "o" => Some(PaintTool::Ellipse),
-                            "f" => Some(PaintTool::FloodFill),
-                            "i" => Some(PaintTool::Eyedropper),
-                            _ => None,
-                        };
-                        if let Some(tool) = tool {
-                            doc.set_tool(tool);
-                        } else if normalized == "[" || normalized == "bracketleft" {
-                            doc.set_brush_size(doc.brush_size().saturating_sub(1).max(1));
-                            let _ = ui.set_value(size_spin, doc.brush_size() as i32);
-                        } else if normalized == "]" || normalized == "bracketright" {
-                            doc.set_brush_size(doc.brush_size() + 1);
-                            let _ = ui.set_value(size_spin, doc.brush_size() as i32);
+                        if paint_shell_core::refresh_after_key_action(action) {
+                            let _ = apply_surface(&mut ui, canvas, &doc);
                         }
                         sync_chrome(&mut ui, &doc);
                     }
-                }
+                    Some(KeyAction::SelectTool(tool)) => {
+                        doc.set_tool(tool);
+                        sync_chrome(&mut ui, &doc);
+                    }
+                    Some(KeyAction::BrushSizeDelta(delta)) => {
+                        let size = paint_shell_core::apply_brush_delta(&mut doc, delta);
+                        let _ = ui.set_value(size_spin, size as i32);
+                        sync_chrome(&mut ui, &doc);
+                    }
+                    None => {}
+                },
                 UiEvent::SelectionChanged {
                     widget_id,
                     selected,
@@ -491,6 +422,11 @@ fn native_main() {
                     );
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                    if paint_shell_core::close_intent(&doc) == CloseIntent::Confirm {
+                        eprintln!(
+                            "[gui_paint] closing with unsaved changes (prompt lands with B-249)"
+                        );
+                    }
                     running = false;
                 }
                 _ => {}
@@ -545,17 +481,12 @@ fn handle_menu(
             let _ = apply_surface(ui, canvas, doc);
         }
     } else if item_id == item_save {
-        let path = doc
-            .path()
-            .map(|path| path.to_path_buf())
-            .unwrap_or_else(|| {
-                let dir = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
-                dir.join("native-gui-rs").join("paint").join("untitled.png")
-            });
+        let app_data_dir = ui.app_data_dir().ok();
+        let path = paint_shell_core::save_path(doc, app_data_dir.as_deref());
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        match save_document(doc, &path) {
+        match paint_shell_core::save_document(doc, &path) {
             Ok(()) => println!("[gui_paint] saved {}", path.display()),
             Err(error) => {
                 let _ = ui.set_text(status, &format!("Save failed: {error}"));
@@ -578,7 +509,7 @@ fn handle_menu(
         );
         return;
     }
-    let (title, status_text) = chrome_texts(doc);
+    let (title, status_text) = paint_shell_core::chrome_texts(doc);
     let _ = ui.set_text(window, &title);
     let _ = ui.set_text(status, &status_text);
 }
