@@ -172,6 +172,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Check backlog table hygiene
         run: python3 scripts/check_backlog.py
+      - name: Check backlog checker self-tests
+        run: python3 scripts/check_backlog_test.py
       - name: Check example coverage
         run: python3 scripts/check_example_coverage.py
       - name: Check shell script syntax
