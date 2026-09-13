@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 use native_gui_rs::{ImageFit, TreeItem};
 
 use super::layout;
-use super::library::PhotoId;
+use super::library::{Photo, PhotoId};
 use super::ratings::MAX_RATING;
-use super::state::{Filter, GalleryModel, RatingLookup, SortKey};
+use super::state::{Filter, FitMode, GalleryModel, RatingLookup, SlideTick, SortKey};
 
 /// Grid shape the native shell lays out (B-315): `GRID_ROWS` row containers
 /// of `GRID_COLUMNS` fixed-size `Image` tiles each.
@@ -51,6 +51,27 @@ pub enum ShellCommand {
     ShowRecentlyModified,
     /// Tile fit mode for the thumbnail grid (B-315).
     SetTileFit(ImageFit),
+    /// Opens the full-area viewer at the selection (PG-113).
+    OpenViewer,
+    /// `Esc`: exits the slideshow first; otherwise closes the viewer and
+    /// returns to the viewed photo.
+    ViewerEscape,
+    ViewerPrev,
+    ViewerNext,
+    ViewerFirst,
+    ViewerLast,
+    /// Toggles the viewer between fit and 1:1.
+    ToggleViewerFit,
+    /// Starts the slideshow at the current photo, or stops it while playing.
+    ToggleSlideshow,
+    SetSlideshowInterval(u32),
+    SetSlideshowLoop(bool),
+    /// Grid navigation: moves the selection by `delta` visible positions.
+    MoveSelection(isize),
+    SelectFirst,
+    SelectLast,
+    /// `Esc` on the grid: clears the search first, then the selection.
+    ClearSearchOrSelection,
 }
 
 /// What `apply` wants the host shell to do beyond re-rendering.
@@ -60,6 +81,8 @@ pub struct ShellEffects {
     pub scan: Option<PathBuf>,
     /// True when the visible projection, page, or selection could have moved.
     pub dirty: bool,
+    /// True when the viewer/slideshow pane needs re-rendering (PG-113).
+    pub viewer: bool,
 }
 
 /// Mutable ratings contract the inspector drives (B-316). `RatingsStore`
@@ -247,6 +270,41 @@ pub fn sort_index(sort: SortKey) -> usize {
     }
 }
 
+/// Slideshow interval choices (seconds) for the inspector combo and the
+/// View menu (PG-113).
+pub const SLIDESHOW_INTERVALS: [u32; 3] = [2, 5, 10];
+
+/// ComboBox creation label for the interval combo (`2 s|5 s|10 s`).
+pub fn slideshow_interval_label() -> String {
+    SLIDESHOW_INTERVALS
+        .iter()
+        .map(|seconds| format!("{seconds} s"))
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+/// Interval for a combo position; out-of-range falls back to the default 5 s.
+pub fn interval_for_index(index: usize) -> u32 {
+    SLIDESHOW_INTERVALS.get(index).copied().unwrap_or(5)
+}
+
+/// Combo position for an interval; unknown values fall back to 5 s.
+pub fn interval_index(interval: u32) -> usize {
+    SLIDESHOW_INTERVALS
+        .iter()
+        .position(|seconds| *seconds == interval)
+        .unwrap_or(1)
+}
+
+/// Viewer fit mode to the portable image fit: `Fit` letterboxes the photo
+/// and `Actual` shows it at natural size (1:1).
+pub fn viewer_image_fit(fit: FitMode) -> ImageFit {
+    match fit {
+        FitMode::Fit => ImageFit::Contain,
+        FitMode::Actual => ImageFit::None,
+    }
+}
+
 /// Read-only snapshot the inspector pane renders for the selection (B-316).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectorInfo {
@@ -366,6 +424,74 @@ pub fn rating_stars(rating: u8) -> String {
     stars
 }
 
+/// Normalized navigation keys shared by the grid, viewer, and slideshow
+/// (PRD section 5.6). [`nav_key`] produces them from the per-backend key
+/// names: Win32 reports `U+00XX` virtual-key codes and GTK reports GDK key
+/// names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Enter,
+    Space,
+    Escape,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    /// `0`-`5`: rating keys (`0` clears the rating).
+    Digit(u8),
+    Favorite,
+    Rescan,
+    OpenFolder,
+    FocusSearch,
+}
+
+/// Normalizes a backend key name to a [`NavKey`]. `ctrl` disambiguates the
+/// accelerator keys (`Ctrl+O`, `Ctrl+R`, `Ctrl+F`).
+pub fn nav_key(key: &str, ctrl: bool) -> Option<NavKey> {
+    match key {
+        "U+0025" | "Left" => Some(NavKey::Left),
+        "U+0027" | "Right" => Some(NavKey::Right),
+        "U+0026" | "Up" => Some(NavKey::Up),
+        "U+0028" | "Down" => Some(NavKey::Down),
+        "U+000D" | "Return" | "KP_Enter" => Some(NavKey::Enter),
+        "U+0020" | "space" => Some(NavKey::Space),
+        "U+001B" | "Escape" => Some(NavKey::Escape),
+        "U+0024" | "Home" => Some(NavKey::Home),
+        "U+0023" | "End" => Some(NavKey::End),
+        "U+0021" | "Page_Up" => Some(NavKey::PageUp),
+        "U+0022" | "Page_Down" => Some(NavKey::PageDown),
+        "U+0074" | "F5" => Some(NavKey::Rescan),
+        "U+0030" | "0" => Some(NavKey::Digit(0)),
+        "U+0031" | "1" => Some(NavKey::Digit(1)),
+        "U+0032" | "2" => Some(NavKey::Digit(2)),
+        "U+0033" | "3" => Some(NavKey::Digit(3)),
+        "U+0034" | "4" => Some(NavKey::Digit(4)),
+        "U+0035" | "5" => Some(NavKey::Digit(5)),
+        "U+0046" | "f" | "F" => Some(if ctrl {
+            NavKey::FocusSearch
+        } else {
+            NavKey::Favorite
+        }),
+        "U+004F" | "o" | "O" if ctrl => Some(NavKey::OpenFolder),
+        "U+0052" | "r" | "R" if ctrl => Some(NavKey::Rescan),
+        _ => None,
+    }
+}
+
+/// One key-driven intent (PG-113). Store-backed intents (`Rate`,
+/// `ToggleFavorite`) are applied by the host through
+/// [`ShellState::rate_selection`] / [`ShellState::set_favorite_selection`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum KeyCommand {
+    Shell(ShellCommand),
+    Rate(u8),
+    ToggleFavorite,
+}
+
 /// The shell's shared state: the gallery model, the open folder, and the
 /// page size.
 #[derive(Debug, Clone, Default)]
@@ -375,6 +501,12 @@ pub struct ShellState {
     pub tiles_per_page: usize,
     /// Fit mode applied to every grid tile (cover crops to fill the tile).
     pub tile_fit: ImageFit,
+    /// Slideshow interval used by the next start (PG-113).
+    pub slideshow_interval: u32,
+    /// Whether the slideshow loops when it reaches the end.
+    pub slideshow_loop: bool,
+    /// True after a non-looping slideshow reached the last photo.
+    pub end_of_album: bool,
 }
 
 impl ShellState {
@@ -384,6 +516,9 @@ impl ShellState {
             root: None,
             tiles_per_page: tiles_per_page.max(1),
             tile_fit: ImageFit::Cover,
+            slideshow_interval: 5,
+            slideshow_loop: true,
+            end_of_album: false,
         }
     }
 
@@ -457,6 +592,48 @@ impl ShellState {
             ShellCommand::SetTileFit(fit) => {
                 self.tile_fit = fit;
                 effects.dirty = true;
+            }
+            ShellCommand::OpenViewer => {
+                effects.viewer = self.open_viewer_at_selection(ratings);
+            }
+            ShellCommand::ViewerEscape => {
+                effects.viewer = self.viewer_escape(ratings);
+            }
+            ShellCommand::ViewerPrev => {
+                effects.viewer = self.viewer_step(ratings, -1);
+            }
+            ShellCommand::ViewerNext => {
+                effects.viewer = self.viewer_step(ratings, 1);
+            }
+            ShellCommand::ViewerFirst => {
+                effects.viewer = self.viewer_jump(ratings, false);
+            }
+            ShellCommand::ViewerLast => {
+                effects.viewer = self.viewer_jump(ratings, true);
+            }
+            ShellCommand::ToggleViewerFit => {
+                effects.viewer = self.toggle_viewer_fit();
+            }
+            ShellCommand::ToggleSlideshow => {
+                effects.viewer = self.toggle_slideshow(ratings);
+            }
+            ShellCommand::SetSlideshowInterval(seconds) => {
+                effects.dirty = self.set_slideshow_interval(seconds);
+            }
+            ShellCommand::SetSlideshowLoop(looping) => {
+                effects.dirty = self.set_slideshow_loop(looping);
+            }
+            ShellCommand::MoveSelection(delta) => {
+                effects.dirty = self.move_selection(ratings, delta);
+            }
+            ShellCommand::SelectFirst => {
+                effects.dirty = self.select_edge(ratings, false);
+            }
+            ShellCommand::SelectLast => {
+                effects.dirty = self.select_edge(ratings, true);
+            }
+            ShellCommand::ClearSearchOrSelection => {
+                effects.dirty = self.clear_search_or_selection();
             }
         }
         effects
@@ -618,6 +795,364 @@ impl ShellState {
         !matches!(self.model.filter, Filter::All) || self.model.sort == SortKey::Rating
     }
 
+    /// True when the full-area viewer is open (PG-113).
+    pub fn viewer_open(&self) -> bool {
+        self.model.viewer.is_some()
+    }
+
+    /// 1-based viewer position and projection length: `(42, 310)`.
+    pub fn viewer_position(&self, ratings: &dyn RatingLookup) -> Option<(usize, usize)> {
+        let viewer = self.model.viewer?;
+        let len = self.model.visible(ratings).len();
+        if len == 0 {
+            return None;
+        }
+        Some((viewer.index.min(len - 1) + 1, len))
+    }
+
+    /// Photo currently shown by the viewer.
+    pub fn viewer_photo(&self, ratings: &dyn RatingLookup) -> Option<&Photo> {
+        let viewer = self.model.viewer?;
+        let visible = self.model.visible(ratings);
+        let index = *visible.get(viewer.index)?;
+        self.model.photos.get(index)
+    }
+
+    /// Viewer overlay text: `IMG_1234.jpg — 42 / 310`.
+    pub fn viewer_label(&self, ratings: &dyn RatingLookup) -> String {
+        let name = self
+            .viewer_photo(ratings)
+            .map(Photo::file_name)
+            .unwrap_or_default();
+        match self.viewer_position(ratings) {
+            Some((position, len)) => format!("{name} — {position} / {len}"),
+            None => name,
+        }
+    }
+
+    /// `42 / 310` for the status line while the viewer is open.
+    pub fn viewer_position_label(&self, ratings: &dyn RatingLookup) -> Option<String> {
+        self.viewer_position(ratings)
+            .map(|(position, len)| format!("{position} / {len}"))
+    }
+
+    /// Current viewer fit mode.
+    pub fn viewer_fit(&self) -> Option<FitMode> {
+        self.model.viewer.map(|viewer| viewer.fit)
+    }
+
+    /// True while the slideshow timer runs.
+    pub fn slideshow_playing(&self) -> bool {
+        self.model.slideshow_playing()
+    }
+
+    /// Interval of the running slideshow, or the pending setting.
+    pub fn slideshow_interval(&self) -> u32 {
+        self.model
+            .viewer
+            .and_then(|viewer| viewer.slideshow)
+            .map(|slideshow| slideshow.interval_secs)
+            .unwrap_or(self.slideshow_interval)
+    }
+
+    /// Status indicator while playing: `▶ 5 s`.
+    pub fn slideshow_indicator(&self) -> Option<String> {
+        self.slideshow_playing()
+            .then(|| format!("▶ {} s", self.slideshow_interval()))
+    }
+
+    /// `End of album — Space to replay` after a non-looping slideshow ended.
+    pub fn viewer_hint(&self) -> Option<&'static str> {
+        self.end_of_album
+            .then_some("End of album — Space to replay")
+    }
+
+    /// The sidebar, toolbar, controls, and inspector hide during playback.
+    pub fn chrome_visible(&self) -> bool {
+        !self.slideshow_playing()
+    }
+
+    /// Opens the viewer at the selection (or the first photo). No-op when a
+    /// viewer is already open or the projection is empty.
+    pub fn open_viewer_at_selection(&mut self, ratings: &dyn RatingLookup) -> bool {
+        if self.model.viewer.is_some() {
+            return false;
+        }
+        let visible = self.model.visible(ratings);
+        if visible.is_empty() {
+            return false;
+        }
+        let position = self
+            .model
+            .selection
+            .as_ref()
+            .and_then(|id| {
+                visible
+                    .iter()
+                    .position(|index| &self.model.photos[*index].id == id)
+            })
+            .unwrap_or(0);
+        self.model.open_viewer(position, visible.len());
+        self.sync_selection_to_viewer(ratings);
+        self.end_of_album = false;
+        true
+    }
+
+    /// Keeps the grid selection tracking the viewed photo (PRD 5.4: rating
+    /// keys act on the current photo in the viewer and slideshow).
+    fn sync_selection_to_viewer(&mut self, ratings: &dyn RatingLookup) {
+        let Some(viewer) = self.model.viewer else {
+            return;
+        };
+        let visible = self.model.visible(ratings);
+        if let Some(index) = visible.get(viewer.index) {
+            self.model.selection = Some(self.model.photos[*index].id.clone());
+        }
+    }
+
+    /// Closes the viewer, selecting the viewed photo and rendering its page.
+    pub fn close_viewer_to_selection(&mut self, ratings: &dyn RatingLookup) -> bool {
+        let Some(viewer) = self.model.viewer.take() else {
+            return false;
+        };
+        let visible = self.model.visible(ratings);
+        if let Some(index) = visible.get(viewer.index) {
+            let id = self.model.photos[*index].id.clone();
+            self.model.selection = Some(id);
+            self.model.page = layout::clamp_page(
+                viewer.index / self.tiles_per_page,
+                visible.len(),
+                self.tiles_per_page,
+            );
+        }
+        self.end_of_album = false;
+        true
+    }
+
+    /// `Esc`: exits a playing slideshow first, otherwise closes the viewer.
+    pub fn viewer_escape(&mut self, ratings: &dyn RatingLookup) -> bool {
+        if self.model.viewer.is_none() {
+            return false;
+        }
+        if self.model.slideshow_playing() {
+            self.model.slideshow_stop();
+            self.end_of_album = false;
+            return true;
+        }
+        self.close_viewer_to_selection(ratings)
+    }
+
+    /// Steps the viewer by `delta` with wrap-around; a running slideshow
+    /// pauses first (PRD 5.5).
+    pub fn viewer_step(&mut self, ratings: &dyn RatingLookup, delta: isize) -> bool {
+        if self.model.viewer.is_none() {
+            return false;
+        }
+        if self.model.slideshow_playing() {
+            self.model.slideshow_stop();
+        }
+        self.end_of_album = false;
+        let before = self.model.viewer.map(|viewer| viewer.index);
+        let len = self.model.visible(ratings).len();
+        let stepped = self.model.viewer_step(delta, len);
+        self.sync_selection_to_viewer(ratings);
+        stepped.is_some() && stepped != before
+    }
+
+    /// Jumps the viewer to the first or last photo; pauses a running
+    /// slideshow.
+    pub fn viewer_jump(&mut self, ratings: &dyn RatingLookup, last: bool) -> bool {
+        if self.model.viewer.is_none() {
+            return false;
+        }
+        if self.model.slideshow_playing() {
+            self.model.slideshow_stop();
+        }
+        self.end_of_album = false;
+        let len = self.model.visible(ratings).len();
+        if len == 0 {
+            return false;
+        }
+        let target = if last { len - 1 } else { 0 };
+        let before = self.model.viewer.map(|viewer| viewer.index);
+        if let Some(viewer) = self.model.viewer.as_mut() {
+            viewer.index = target;
+        }
+        self.sync_selection_to_viewer(ratings);
+        before != Some(target)
+    }
+
+    /// Toggles the viewer between fit and 1:1.
+    pub fn toggle_viewer_fit(&mut self) -> bool {
+        self.model.viewer_toggle_fit().is_some()
+    }
+
+    /// Toggles the slideshow: starts at the current photo (opening the
+    /// viewer when needed) or stops while playing. After a non-looping
+    /// slideshow ended, replay restarts from the first photo.
+    pub fn toggle_slideshow(&mut self, ratings: &dyn RatingLookup) -> bool {
+        if self.model.slideshow_playing() {
+            self.model.slideshow_stop();
+            self.end_of_album = false;
+            return true;
+        }
+        if self.model.viewer.is_none() && !self.open_viewer_at_selection(ratings) {
+            return false;
+        }
+        if self.end_of_album {
+            if let Some(viewer) = self.model.viewer.as_mut() {
+                viewer.index = 0;
+            }
+        }
+        self.end_of_album = false;
+        let started = self
+            .model
+            .slideshow_start(self.slideshow_interval, self.slideshow_loop)
+            .is_some();
+        self.sync_selection_to_viewer(ratings);
+        started
+    }
+
+    /// Applies one slideshow timer tick; the end-of-album hint follows the
+    /// `Ended` tick.
+    pub fn tick_slideshow(&mut self, ratings: &dyn RatingLookup) -> SlideTick {
+        let len = self.model.visible(ratings).len();
+        let tick = self.model.slideshow_tick(len);
+        match tick {
+            SlideTick::Ended => self.end_of_album = true,
+            SlideTick::Advanced(_) => {
+                self.end_of_album = false;
+                self.sync_selection_to_viewer(ratings);
+            }
+            SlideTick::Idle => {}
+        }
+        tick
+    }
+
+    /// Sets the slideshow interval; a running slideshow restarts with it.
+    pub fn set_slideshow_interval(&mut self, seconds: u32) -> bool {
+        let seconds = seconds.clamp(1, 60);
+        if seconds == self.slideshow_interval {
+            return false;
+        }
+        self.slideshow_interval = seconds;
+        if self.model.slideshow_playing() {
+            self.model.slideshow_start(seconds, self.slideshow_loop);
+        }
+        true
+    }
+
+    /// Sets the slideshow loop flag; a running slideshow restarts with it.
+    pub fn set_slideshow_loop(&mut self, looping: bool) -> bool {
+        if looping == self.slideshow_loop {
+            return false;
+        }
+        self.slideshow_loop = looping;
+        if self.model.slideshow_playing() {
+            self.model.slideshow_start(self.slideshow_interval, looping);
+        }
+        true
+    }
+
+    /// Moves the grid selection by `delta` visible positions (clamped) and
+    /// renders the page that contains it.
+    pub fn move_selection(&mut self, ratings: &dyn RatingLookup, delta: isize) -> bool {
+        let visible = self.model.visible(ratings);
+        if visible.is_empty() {
+            return false;
+        }
+        let current = self.model.selection.as_ref().and_then(|id| {
+            visible
+                .iter()
+                .position(|index| &self.model.photos[*index].id == id)
+        });
+        let target = match current {
+            Some(position) => {
+                (position as isize + delta).clamp(0, visible.len() as isize - 1) as usize
+            }
+            None => 0,
+        };
+        let id = self.model.photos[visible[target]].id.clone();
+        if self.model.selection.as_ref() == Some(&id) {
+            return false;
+        }
+        self.model.selection = Some(id);
+        self.model.page = layout::clamp_page(
+            target / self.tiles_per_page,
+            visible.len(),
+            self.tiles_per_page,
+        );
+        true
+    }
+
+    /// Selects the first or last visible photo (`Home`/`End`).
+    pub fn select_edge(&mut self, ratings: &dyn RatingLookup, last: bool) -> bool {
+        let visible = self.model.visible(ratings);
+        if visible.is_empty() {
+            return false;
+        }
+        let target = if last { visible.len() - 1 } else { 0 };
+        let id = self.model.photos[visible[target]].id.clone();
+        if self.model.selection.as_ref() == Some(&id) {
+            return false;
+        }
+        self.model.selection = Some(id);
+        self.model.page = layout::clamp_page(
+            target / self.tiles_per_page,
+            visible.len(),
+            self.tiles_per_page,
+        );
+        true
+    }
+
+    /// `Esc` on the grid: clears the search first, then the selection.
+    pub fn clear_search_or_selection(&mut self) -> bool {
+        if !self.model.search.is_empty() {
+            self.model.search.clear();
+            self.reset_projection();
+            return true;
+        }
+        self.model.selection.take().is_some()
+    }
+
+    /// Maps a normalized key to an intent for the current mode: the viewer
+    /// when it is open, otherwise the grid. Accelerators (`Ctrl+O`,
+    /// `Ctrl+R`, `Ctrl+F`) are host-level actions and return `None`.
+    pub fn key_command(&self, key: NavKey) -> Option<KeyCommand> {
+        if self.model.viewer.is_some() {
+            return match key {
+                NavKey::Left => Some(KeyCommand::Shell(ShellCommand::ViewerPrev)),
+                NavKey::Right => Some(KeyCommand::Shell(ShellCommand::ViewerNext)),
+                NavKey::Home => Some(KeyCommand::Shell(ShellCommand::ViewerFirst)),
+                NavKey::End => Some(KeyCommand::Shell(ShellCommand::ViewerLast)),
+                NavKey::Space => Some(KeyCommand::Shell(ShellCommand::ToggleSlideshow)),
+                NavKey::Escape => Some(KeyCommand::Shell(ShellCommand::ViewerEscape)),
+                NavKey::Digit(rating) => Some(KeyCommand::Rate(rating)),
+                NavKey::Favorite => Some(KeyCommand::ToggleFavorite),
+                _ => None,
+            };
+        }
+        match key {
+            NavKey::Left => Some(KeyCommand::Shell(ShellCommand::MoveSelection(-1))),
+            NavKey::Right => Some(KeyCommand::Shell(ShellCommand::MoveSelection(1))),
+            NavKey::Up => Some(KeyCommand::Shell(ShellCommand::MoveSelection(
+                -(GRID_COLUMNS as isize),
+            ))),
+            NavKey::Down => Some(KeyCommand::Shell(ShellCommand::MoveSelection(
+                GRID_COLUMNS as isize,
+            ))),
+            NavKey::Home => Some(KeyCommand::Shell(ShellCommand::SelectFirst)),
+            NavKey::End => Some(KeyCommand::Shell(ShellCommand::SelectLast)),
+            NavKey::PageUp => Some(KeyCommand::Shell(ShellCommand::PrevPage)),
+            NavKey::PageDown => Some(KeyCommand::Shell(ShellCommand::NextPage)),
+            NavKey::Enter => Some(KeyCommand::Shell(ShellCommand::OpenViewer)),
+            NavKey::Escape => Some(KeyCommand::Shell(ShellCommand::ClearSearchOrSelection)),
+            NavKey::Digit(rating) => Some(KeyCommand::Rate(rating)),
+            NavKey::Favorite => Some(KeyCommand::ToggleFavorite),
+            _ => None,
+        }
+    }
+
     /// Page indicator for the toolbar: `Page 2 / 5`.
     pub fn page_label(&self, ratings: &dyn RatingLookup) -> String {
         let count = self.visible_page_count(ratings);
@@ -654,6 +1189,12 @@ impl ShellState {
         );
         if let Some(photo) = self.model.selected() {
             status.push_str(&format!(" · {} selected", photo.file_name()));
+        }
+        if let Some(indicator) = self.slideshow_indicator() {
+            status.push_str(&format!(" · {indicator}"));
+        }
+        if let Some(position) = self.viewer_position_label(ratings) {
+            status.push_str(&format!(" · {position}"));
         }
         status
     }
@@ -1155,5 +1696,289 @@ mod tests {
         assert_eq!(rating_stars(3), "★★★☆☆");
         assert_eq!(rating_stars(5), "★★★★★");
         assert_eq!(rating_stars(9), "★★★★★", "out-of-range clamps");
+    }
+
+    #[test]
+    fn viewer_opens_at_the_selection_steps_with_wrap_and_escapes_back() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        assert_eq!(state.viewer_position(&ratings), None);
+        assert!(!state.viewer_escape(&ratings), "no viewer: Esc is a no-op");
+
+        state.apply(&ratings, ShellCommand::SelectPageRow(2));
+        let effects = state.apply(&ratings, ShellCommand::OpenViewer);
+        assert!(effects.viewer && !effects.dirty, "viewer state changed");
+        assert!(state.viewer_open());
+        assert_eq!(state.viewer_position(&ratings), Some((3, 10)));
+        assert_eq!(state.viewer_label(&ratings), "02.jpg — 3 / 10");
+        assert_eq!(state.viewer_fit(), Some(FitMode::Fit));
+        assert!(
+            !state.apply(&ratings, ShellCommand::OpenViewer).viewer,
+            "already open: no change"
+        );
+
+        assert!(state.viewer_step(&ratings, 1));
+        assert_eq!(state.viewer_label(&ratings), "03.jpg — 4 / 10");
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("03.jpg".to_owned()),
+            "the selection tracks the viewer so rating keys act on it"
+        );
+        assert!(state.viewer_step(&ratings, -3));
+        assert_eq!(
+            state.viewer_label(&ratings),
+            "00.jpg — 1 / 10",
+            "steps wrap both ways"
+        );
+        assert!(state.viewer_jump(&ratings, true));
+        assert_eq!(state.viewer_position(&ratings), Some((10, 10)));
+        assert!(state.viewer_step(&ratings, 1));
+        assert_eq!(
+            state.viewer_label(&ratings),
+            "00.jpg — 1 / 10",
+            "next wraps at the end"
+        );
+        assert!(state.toggle_viewer_fit());
+        assert_eq!(state.viewer_fit(), Some(FitMode::Actual));
+        assert!(state.toggle_viewer_fit());
+        assert_eq!(state.viewer_fit(), Some(FitMode::Fit));
+
+        let effects = state.apply(&ratings, ShellCommand::ViewerEscape);
+        assert!(effects.viewer);
+        assert!(!state.viewer_open());
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("00.jpg".to_owned()),
+            "closing selects the viewed photo"
+        );
+        assert_eq!(state.model.page, 0, "and renders its page");
+        assert!(!state.viewer_escape(&ratings), "closing twice is a no-op");
+    }
+
+    #[test]
+    fn slideshow_toggles_ticks_and_reports_the_end_of_the_album() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        assert_eq!(state.slideshow_indicator(), None);
+        assert!(state.viewer_hint().is_none());
+
+        assert!(
+            state.toggle_slideshow(&ratings),
+            "starts from nothing after opening the viewer"
+        );
+        assert!(state.viewer_open());
+        assert!(state.slideshow_playing());
+        assert_eq!(state.slideshow_interval(), 5);
+        assert_eq!(state.slideshow_indicator().as_deref(), Some("▶ 5 s"));
+        assert!(!state.chrome_visible(), "chrome hides during playback");
+
+        assert_eq!(state.tick_slideshow(&ratings), SlideTick::Advanced(1));
+        assert_eq!(state.viewer_position(&ratings), Some((2, 10)));
+        assert!(
+            state.viewer_step(&ratings, 1),
+            "stepping works while playing"
+        );
+        assert!(!state.slideshow_playing(), "navigation pauses playback");
+        assert!(state.chrome_visible());
+
+        state.set_slideshow_loop(false);
+        state.viewer_jump(&ratings, true);
+        assert!(state.toggle_slideshow(&ratings));
+        assert_eq!(
+            state.tick_slideshow(&ratings),
+            SlideTick::Ended,
+            "non-looping slideshow ends at the last photo"
+        );
+        assert!(!state.slideshow_playing());
+        assert_eq!(state.viewer_hint(), Some("End of album — Space to replay"));
+
+        assert!(state.toggle_slideshow(&ratings), "Space replays");
+        assert_eq!(
+            state.viewer_position(&ratings),
+            Some((1, 10)),
+            "replay restarts from the first photo"
+        );
+        assert!(state.viewer_hint().is_none());
+
+        state.set_slideshow_loop(true);
+        state.viewer_jump(&ratings, true);
+        assert!(state.toggle_slideshow(&ratings));
+        assert_eq!(
+            state.tick_slideshow(&ratings),
+            SlideTick::Advanced(0),
+            "looping slideshow wraps"
+        );
+        assert!(
+            state.viewer_escape(&ratings),
+            "Esc exits the slideshow first"
+        );
+        assert!(!state.slideshow_playing());
+        assert!(state.viewer_open());
+        assert!(
+            state.viewer_escape(&ratings),
+            "a second Esc closes the viewer"
+        );
+        assert!(!state.viewer_open());
+    }
+
+    #[test]
+    fn slideshow_interval_and_loop_setters_restart_a_running_slideshow() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        assert_eq!(state.slideshow_interval, 5);
+        assert_eq!(slideshow_interval_label(), "2 s|5 s|10 s");
+        assert_eq!(interval_index(2), 0);
+        assert_eq!(interval_index(9), 1, "unknown intervals fall back to 5 s");
+        assert_eq!(interval_for_index(2), 10);
+        assert_eq!(interval_for_index(9), 5);
+        assert!(state.set_slideshow_interval(2));
+        assert!(!state.set_slideshow_interval(2), "same value: no change");
+        assert!(state.toggle_slideshow(&ratings));
+        assert!(state.set_slideshow_interval(10));
+        assert_eq!(state.slideshow_interval(), 10, "restarts with the interval");
+        assert!(state.set_slideshow_loop(false));
+        assert_eq!(state.slideshow_interval(), 10, "loop change keeps it");
+        assert!(!state.set_slideshow_loop(false), "same value: no change");
+    }
+
+    #[test]
+    fn grid_keys_move_the_selection_and_clear_state() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        state.apply(&ratings, ShellCommand::SelectPageRow(0));
+        assert_eq!(
+            state.key_command(NavKey::Right),
+            Some(KeyCommand::Shell(ShellCommand::MoveSelection(1)))
+        );
+        state.apply(&ratings, ShellCommand::MoveSelection(1));
+        state.apply(&ratings, ShellCommand::MoveSelection(1));
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("02.jpg".to_owned())
+        );
+
+        state.apply(&ratings, ShellCommand::MoveSelection(GRID_COLUMNS as isize));
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("06.jpg".to_owned()),
+            "down moves a grid row"
+        );
+        assert_eq!(state.model.page, 1, "and renders the next page");
+        state.apply(
+            &ratings,
+            ShellCommand::MoveSelection(-(GRID_COLUMNS as isize)),
+        );
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("02.jpg".to_owned())
+        );
+        assert_eq!(state.model.page, 0);
+
+        assert!(state.select_edge(&ratings, true));
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("09.jpg".to_owned())
+        );
+        assert_eq!(state.model.page, 2);
+        assert!(state.select_edge(&ratings, false));
+        assert_eq!(
+            state.model.selected().map(Photo::file_name),
+            Some("00.jpg".to_owned())
+        );
+        assert!(!state.move_selection(&ratings, -1), "clamped at the start");
+
+        state.model.search = "0".to_owned();
+        assert!(state.clear_search_or_selection(), "Esc clears the search");
+        assert!(state.model.search.is_empty());
+        assert!(state.model.selection.is_some());
+        assert!(state.clear_search_or_selection(), "then the selection");
+        assert!(state.model.selection.is_none());
+        assert!(!state.clear_search_or_selection(), "then nothing");
+    }
+
+    #[test]
+    fn navigation_keys_normalize_across_backends() {
+        assert_eq!(nav_key("U+0025", false), Some(NavKey::Left));
+        assert_eq!(nav_key("Left", false), Some(NavKey::Left));
+        assert_eq!(nav_key("U+0027", false), Some(NavKey::Right));
+        assert_eq!(nav_key("U+0026", false), Some(NavKey::Up));
+        assert_eq!(nav_key("Down", false), Some(NavKey::Down));
+        assert_eq!(nav_key("U+000D", false), Some(NavKey::Enter));
+        assert_eq!(nav_key("Return", false), Some(NavKey::Enter));
+        assert_eq!(nav_key("space", false), Some(NavKey::Space));
+        assert_eq!(nav_key("Escape", false), Some(NavKey::Escape));
+        assert_eq!(nav_key("Home", false), Some(NavKey::Home));
+        assert_eq!(nav_key("U+0023", false), Some(NavKey::End));
+        assert_eq!(nav_key("Page_Up", false), Some(NavKey::PageUp));
+        assert_eq!(nav_key("U+0022", false), Some(NavKey::PageDown));
+        assert_eq!(nav_key("U+0035", false), Some(NavKey::Digit(5)));
+        assert_eq!(nav_key("3", false), Some(NavKey::Digit(3)));
+        assert_eq!(nav_key("U+0046", false), Some(NavKey::Favorite));
+        assert_eq!(nav_key("f", false), Some(NavKey::Favorite));
+        assert_eq!(nav_key("f", true), Some(NavKey::FocusSearch));
+        assert_eq!(nav_key("U+004F", true), Some(NavKey::OpenFolder));
+        assert_eq!(nav_key("o", false), None, "Ctrl+O only");
+        assert_eq!(nav_key("U+0074", false), Some(NavKey::Rescan));
+        assert_eq!(nav_key("F5", false), Some(NavKey::Rescan));
+        assert_eq!(nav_key("z", false), None);
+    }
+
+    #[test]
+    fn key_commands_follow_the_viewer_and_grid_modes() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        assert_eq!(
+            state.key_command(NavKey::Enter),
+            Some(KeyCommand::Shell(ShellCommand::OpenViewer))
+        );
+        assert_eq!(
+            state.key_command(NavKey::PageDown),
+            Some(KeyCommand::Shell(ShellCommand::NextPage))
+        );
+
+        state.open_viewer_at_selection(&ratings);
+        assert_eq!(
+            state.key_command(NavKey::Left),
+            Some(KeyCommand::Shell(ShellCommand::ViewerPrev))
+        );
+        assert_eq!(
+            state.key_command(NavKey::Space),
+            Some(KeyCommand::Shell(ShellCommand::ToggleSlideshow))
+        );
+        assert_eq!(
+            state.key_command(NavKey::Digit(4)),
+            Some(KeyCommand::Rate(4))
+        );
+        assert_eq!(
+            state.key_command(NavKey::Favorite),
+            Some(KeyCommand::ToggleFavorite)
+        );
+        assert_eq!(
+            state.key_command(NavKey::Up),
+            None,
+            "vertical keys do not apply in the viewer"
+        );
+        assert_eq!(
+            state.key_command(NavKey::OpenFolder),
+            None,
+            "accelerators are host-level actions"
+        );
+    }
+
+    #[test]
+    fn status_line_reports_the_viewer_and_slideshow() {
+        let mut state = state();
+        let ratings = Ratings::default();
+        state.apply(&ratings, ShellCommand::SelectPageRow(0));
+        state.apply(&ratings, ShellCommand::OpenViewer);
+        assert_eq!(
+            state.status_line(&ratings),
+            "10 photos · 10 shown · Page 1 / 3 · 00.jpg selected · 1 / 10"
+        );
+        state.toggle_slideshow(&ratings);
+        assert_eq!(
+            state.status_line(&ratings),
+            "10 photos · 10 shown · Page 1 / 3 · 00.jpg selected · ▶ 5 s · 1 / 10"
+        );
     }
 }
