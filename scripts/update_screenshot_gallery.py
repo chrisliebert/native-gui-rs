@@ -349,6 +349,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Dynamic background color customization and container color theming.",
         "widget_doc": "widget-reference.md#container",
     },
+    "gui_widget_theme": {
+        "title": "Theme",
+        "category": "widget",
+        "description": "Resolved theme tokens applied to native controls: dark/light mode switching, typography, and per-widget overrides.",
+        "widget_doc": "widget-reference.md#theme-tokens",
+    },
     "gui_widget_vulkan_canvas": {
         "title": "VulkanCanvas",
         "category": "widget",
@@ -405,6 +411,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_widget_combo_box": "Compact option selection from a drop-down.",
     "gui_widget_progress_bar": "Progress reporting for bounded work.",
     "gui_widget_background_colors": "Per-widget background styling through the shared API.",
+    "gui_widget_theme": "Theme tokens applied natively: the startup dark theme restyles window, surface, and text colors, the button switches modes at runtime, and per-widget overrides survive the switch.",
     "gui_widget_vulkan_canvas": "Embeds a native host surface for Vulkan rendering.",
 }
 

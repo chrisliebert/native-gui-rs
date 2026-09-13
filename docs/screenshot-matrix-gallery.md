@@ -13,11 +13,11 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 45 / 45 | 100.0% |
-| **macOS** | Cocoa | In Development | 0 / 45 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 26 / 45 | 57.8% |
-| **Android** | Android View | Planned (v2 Mobile) | 0 / 45 | 0.0% |
-| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 45 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 46 / 46 | 100.0% |
+| **macOS** | Cocoa | In Development | 0 / 46 | 0.0% |
+| **Linux** | GTK4 | Live Reference | 26 / 46 | 56.5% |
+| **Android** | Android View | Planned (v2 Mobile) | 0 / 46 | 0.0% |
+| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 46 | 0.0% |
 
 ## Application Examples Matrix
 
@@ -81,6 +81,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 | [Tabs](widget-reference.md#tabs)<br/>`gui_widget_tabs` | Multi-page tabbed container switching between distinct content views. | [![Tabs Windows](screenshots/windows/widgets/gui_widget_tabs.png)](screenshots/windows/widgets/gui_widget_tabs.png) | *In Development (Cocoa)* | [![Tabs Linux](screenshots/linux/widgets/gui_widget_tabs.png)](screenshots/linux/widgets/gui_widget_tabs.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [TextArea](widget-reference.md#textarea)<br/>`gui_widget_text_area` | Multiline scrollable text editor supporting word wrapping and cursor navigation. | [![TextArea Windows](screenshots/windows/widgets/gui_widget_text_area.png)](screenshots/windows/widgets/gui_widget_text_area.png) | *In Development (Cocoa)* | [![TextArea Linux](screenshots/linux/widgets/gui_widget_text_area.png)](screenshots/linux/widgets/gui_widget_text_area.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [TextInput](widget-reference.md#textinput)<br/>`gui_widget_text_input` | Single-line editable text field with placeholder, selection, and change hooks. | [![TextInput Windows](screenshots/windows/widgets/gui_widget_text_input.png)](screenshots/windows/widgets/gui_widget_text_input.png) | *In Development (Cocoa)* | [![TextInput Linux](screenshots/linux/widgets/gui_widget_text_input.png)](screenshots/linux/widgets/gui_widget_text_input.png) | *Planned (Android View)* | *Planned (UIKit)* |
+| [Theme](widget-reference.md#theme-tokens)<br/>`gui_widget_theme` | Resolved theme tokens applied to native controls: dark/light mode switching, typography, and per-widget overrides. | [![Theme Windows](screenshots/windows/widgets/gui_widget_theme.png)](screenshots/windows/widgets/gui_widget_theme.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [TreeView](widget-reference.md#treeview)<br/>`gui_widget_tree_view` | Hierarchical tree structure with expandable nodes, nested levels, and selection tracking. | [![TreeView Windows](screenshots/windows/widgets/gui_widget_tree_view.png)](screenshots/windows/widgets/gui_widget_tree_view.png) | *In Development (Cocoa)* | [![TreeView Linux](screenshots/linux/widgets/gui_widget_tree_view.png)](screenshots/linux/widgets/gui_widget_tree_view.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [VulkanCanvas](widget-reference.md#vulkancanvas)<br/>`gui_widget_vulkan_canvas` | Embedded Vulkan rendering target integrated seamlessly into the native widget tree. | [![VulkanCanvas Windows](screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Window](widget-reference.md#window)<br/>`gui_widget_window` | Top-level native desktop and dialog window frame with title bar, window controls, and lifecycle events. | [![Window Windows](screenshots/windows/widgets/gui_widget_window.png)](screenshots/windows/widgets/gui_widget_window.png) | *In Development (Cocoa)* | [![Window Linux](screenshots/linux/widgets/gui_widget_window.png)](screenshots/linux/widgets/gui_widget_window.png) | *Planned (Android View)* | *Planned (UIKit)* |
@@ -126,4 +127,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-12T23:27:02.238160+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-13T00:20:21.446219+00:00 UTC.*

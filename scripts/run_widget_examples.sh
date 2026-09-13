@@ -33,6 +33,7 @@ examples=(
   gui_widget_data_list
   gui_widget_data_grid
   gui_widget_background_colors
+  gui_widget_theme
   gui_menu_example
   gui_event_dispatch
   gui_calculator
