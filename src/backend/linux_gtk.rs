@@ -1323,8 +1323,9 @@ impl Backend for GtkBackend {
                 chooser_modes
                     .borrow_mut()
                     .insert(spec.id, spec.file_chooser_mode);
-                let chooser_state =
-                    Rc::new(RefCell::new(None::<(gtk::FileChooserNative, FileChooserMode)>));
+                let chooser_state = Rc::new(RefCell::new(
+                    None::<(gtk::FileChooserNative, FileChooserMode)>,
+                ));
                 let chooser_state_click = Rc::clone(&chooser_state);
                 button.connect_clicked(move |value| {
                     let owner_window = value

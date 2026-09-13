@@ -1,0 +1,34 @@
+//! Backend-agnostic photo gallery core (PG-110, backlog B-238).
+//!
+//! The module is the application core for the `gui_photo_gallery` /
+//! `mock_photo_gallery` pair. It owns the photo library model (scanning,
+//! identity, filter/search/sort, selection, paging, viewer and slideshow
+//! state), the versioned ratings/settings store, and the tile-grid math —
+//! never a `Ui` or a backend type, so every rule is unit-testable headlessly.
+//!
+//! Design: `docs/prd-photo-gallery.md` sections 7.2-7.5. The shell (PG-112)
+//! and the full walkthrough (PG-114) consume this module.
+
+#![allow(dead_code)]
+// The facade re-exports are the module's public surface for PG-112/PG-114;
+// the current skeletons import through the submodules directly.
+#![allow(unused_imports)]
+
+pub mod layout;
+pub mod library;
+pub mod ratings;
+pub mod state;
+
+pub use layout::{
+    clamp_page, columns_for, content_size, grid_shape, page_count, page_window, rows_for,
+    tile_position, GridShape,
+};
+pub use library::{
+    is_supported_image, Album, MockPhotoSource, Photo, PhotoId, PhotoSource, RealPhotoSource,
+    ScanOutcome, SourceMetadata, IMAGE_EXTENSIONS, SCAN_ENTRY_LIMIT,
+};
+pub use ratings::{GallerySettings, RatingsStore, StoreLoad, MAX_RATING, RATINGS_VERSION};
+pub use state::{
+    Filter, FitMode, GalleryModel, NoRatings, RatingLookup, SlideTick, SlideshowState, SortKey,
+    ViewerState,
+};

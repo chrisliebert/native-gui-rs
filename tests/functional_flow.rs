@@ -634,7 +634,10 @@ fn functional_file_chooser_mode_round_trips_on_mock() {
         Some(FileChooserMode::PickFolder)
     );
     assert_eq!(
-        ui.backend().created.get(&chooser).map(|spec| spec.file_chooser_mode),
+        ui.backend()
+            .created
+            .get(&chooser)
+            .map(|spec| spec.file_chooser_mode),
         Some(FileChooserMode::PickFolder),
         "the Mock backend records the requested mode"
     );

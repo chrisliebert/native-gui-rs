@@ -48,6 +48,7 @@ examples=(
   gui_taborder
   gui_keyboard
   gui_artprov
+  gui_photo_gallery
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

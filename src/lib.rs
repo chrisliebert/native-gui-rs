@@ -69,7 +69,7 @@ pub use taffy;
 pub use theme::{
     Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,
 };
-pub use ui::{Backend, Ui, VulkanCanvasHandle};
+pub use ui::{Backend, LoopFlow, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
     Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,

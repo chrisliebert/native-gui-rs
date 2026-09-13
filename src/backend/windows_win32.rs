@@ -2520,7 +2520,7 @@ impl Backend for Win32Backend {
                     hwnd,
                     w!("NGRS_FILE_CHOOSER_MODE"),
                     Some(HANDLE(
-                        file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _
+                        file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _,
                     )),
                 );
             }
