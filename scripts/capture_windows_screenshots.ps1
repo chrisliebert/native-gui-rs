@@ -285,7 +285,8 @@ $DemoExamples = @(
     'gui_vulkan_paint',
     'gui_background_tasks',
     'gui_taborder',
-    'gui_keyboard'
+    'gui_keyboard',
+    'gui_artprov'
 )
 
 $TargetExamples = @()

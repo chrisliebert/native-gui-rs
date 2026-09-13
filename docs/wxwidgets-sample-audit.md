@@ -250,7 +250,7 @@ Several families in the disposition matrix have progressed since the
   B-232 (claimed).
 - `thread`/`exec`/`fswatcher`/`sockets`/`webrequest`: the UI-thread proxy
   shipped (B-149); the follow-on examples it needed are now filed as
-  ASYNC-002…ASYNC-005 in `docs/backlog.md` (filed from the Qt/GTK audits).
+  ASYNC-003…ASYNC-006 in `docs/backlog.md` (filed from the Qt/GTK audits).
 - `calendar` now has both levels: the B-148 planner application pair and the
   month-grid widget CAL-001.
 - `text` remaining gaps (password/read-only modes) are filed as INPUT-002;

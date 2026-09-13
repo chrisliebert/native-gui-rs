@@ -44,7 +44,7 @@ platform behavior, additive public API)?
    contents; there is no memoization or keyed sync helper. Any state change risks a full reload,
    which destroys scroll position and hover state — the exact defect class B-016 fixed by hand.
 
-**Recommendation.** Sequence eight additive items (**DX-002 … DX-009**, filed as B-247…B-254):
+**Recommendation.** Sequence eight additive items (**DX-002 … DX-009**, filed as B-256…B-263):
 bootstrap API → handler context → event routes + message step → retained bindings → `ui!`/`menu!`
 extensions → typed-handle/proc-macro RFC (gated) → docs + starter refresh → keyed collection
 APIs (design-first). The first four are small, need **no backend work**, are fully testable on
@@ -293,7 +293,7 @@ What it does **not** prove (honest limits):
 Each item is scoped to land independently with Mock tests, and any native code follows the
 existing parity rules.
 
-### DX-002 — Application bootstrap API (B-247, P1)
+### DX-002 — Application bootstrap API (B-256, P1)
 
 **Outcome.** `native_gui_rs::app` with `App::run(title, build)` / `run_app(...)`: picks the
 compile-time backend (GTK/Win32/Cocoa behind existing features), falls back to Mock under default
@@ -305,7 +305,7 @@ removal of ~40 cfg/boilerplate lines each; Mock test drives `run_app` to `Window
 public signature (e.g., `App<B: Backend>` leaks), ship bootstrap helpers per backend
 (`native_gui_rs::app::run_default`) instead of a generic builder.
 
-### DX-003 — Handler context access (B-248, P1, small)
+### DX-003 — Handler context access (B-257, P1, small)
 
 **Outcome.** Additive runner/step APIs that hand handlers `&mut Ui<B>`:
 `Ui::run_until_closed_with(|ui, event| ...)` and `Ui::dispatch_events_with(|ui, event| ...)`,
@@ -316,7 +316,7 @@ cross-check with B-134's `DesktopEventSource` design so the mobile split adopts 
 **Kill criterion.** If reentrancy proves unsound (an event produced by a handler drops output),
 restrict to a `Ctx` newtype that hides event-source methods.
 
-### DX-004 — Event routes + message step (B-249, P1)
+### DX-004 — Event routes + message step (B-258, P1)
 
 **Outcome.** `Routes<M>` (prototype lift) plus an integration point: either
 `run_app(|ui, app| ...)`-style step or `Ui::run_routed(&routes, |ui, msg| ...)`. Ignore-by-default
@@ -326,7 +326,7 @@ routes and compare line counts (expected: the 3-phase queue collapses to `update
 **Kill criterion.** If every real example needs mappers that return `Option<M>` with no reduction
 in code, keep `Routes` as an example/utility crate instead of core.
 
-### DX-005 — Retained bindings + `Signal` bridge (B-250, P1)
+### DX-005 — Retained bindings + `Signal` bridge (B-259, P1)
 
 **Outcome.** `Bindings` (five property writers + rows) in the shared crate, documented
 one-way model→widget flow; `Signal` gains a documented bridge pattern (subscribe → bounded queue →
@@ -337,7 +337,7 @@ IME echo rules are settled; document the guard when it lands.
 **Kill criterion.** If `Bindings` grows per-widget special cases beyond simple scalars/rows,
 split it: keep scalar writers, and push collections into DX-009.
 
-### DX-006 — `ui!` attributes and `menu!` (B-251, P2)
+### DX-006 — `ui!` attributes and `menu!` (B-260, P2)
 
 **Outcome.** `ui!` accepts per-node attributes (`size`, `gap`, `padding`, `direction`, `bg`,
 `checked`, `value`, `tooltip`, `enabled`) and keeps a static-tree contract; `menu!` builds,
@@ -347,7 +347,7 @@ attaches, and returns named menu/item ids; both documented as macros over the sa
 **Kill criterion.** If macro grammar needs error-prone punctuation (lookahead hacks), stop at
 `menu!` and route attributes through a `style`/`props` builder method instead.
 
-### DX-007 — Typed handles / proc-macro decision (B-252, P2, gated)
+### DX-007 — Typed handles / proc-macro decision (B-261, P2, gated)
 
 **Outcome.** An RFC deciding whether `native-gui-rs-macros` (proc macro crate, optional feature)
 should provide `view!` with typed handles (`LabelId`, `ButtonId`) and compile-time attribute
@@ -358,14 +358,14 @@ example and reports error quality.
 **Kill criterion.** If the macro cannot improve on `ui!` for the three migrated apps, close as
 "not pursuing" and invest in DX-009 instead.
 
-### DX-008 — DX docs, prelude, starter refresh (B-253, P2)
+### DX-008 — DX docs, prelude, starter refresh (B-262, P2)
 
 **Outcome.** `native_gui_rs::prelude`; tutorial rewritten to "app in ~30 lines" on
 DX-002…005; `starter-template/` updated; cookbook page (dialogs, persistence, async, menus,
 theming); `docs/example-gallery.md` before/after entry; roadmap M8 status corrected; CHANGELOG.
 **Evidence plan.** Doc builds + `cargo check` on the template; links verified per B-065 rules.
 
-### DX-009 — Keyed collection updates (B-254, P2, design-first)
+### DX-009 — Keyed collection updates (B-263, P2, design-first)
 
 **Outcome.** Doc-first design in `docs/widget-expansion-roadmap.md` for stable-key row updates
 (`set_rows_keyed` or `RowSet` with keys) including removal/insert/update semantics per backend,

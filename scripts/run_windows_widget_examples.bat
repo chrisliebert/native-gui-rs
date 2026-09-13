@@ -39,6 +39,7 @@ for %%E in (
   gui_background_tasks
   gui_taborder
   gui_keyboard
+  gui_artprov
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

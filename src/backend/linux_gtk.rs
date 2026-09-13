@@ -840,10 +840,15 @@ fn bridge_im_context_events(
     use gtk::prelude::*;
     let commit_events = Rc::clone(events);
     im_context.connect_commit(move |_context, text| {
-        commit_events.borrow_mut().push_back(UiEvent::Char {
-            widget_id,
-            text: text.to_string(),
-        });
+        // Control characters are keys, not text (the documented contract);
+        // the Win32 lane filters them per code unit in `join_char_unit`.
+        let text: String = text.chars().filter(|ch| !ch.is_control()).collect();
+        if text.is_empty() {
+            return;
+        }
+        commit_events
+            .borrow_mut()
+            .push_back(UiEvent::Char { widget_id, text });
     });
     // Preedit changes are the composition lifecycle: report updates while
     // composing and one `None` when the preedit clears.

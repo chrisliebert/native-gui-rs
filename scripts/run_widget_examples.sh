@@ -46,6 +46,7 @@ examples=(
   gui_background_tasks
   gui_taborder
   gui_keyboard
+  gui_artprov
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

@@ -32,6 +32,8 @@ pub struct MockBackend {
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
+    /// Last surface recorded by `set_canvas_surface` (PA-101a).
+    pub last_canvas_surface: Option<crate::CanvasSurface>,
     /// Set by `UiProxy` posts; `wait_event`/`poll_event` report the internal
     /// `UiEvent::TasksPending` once per set so `Ui` can drain the queue.
     wake_flag: Arc<AtomicBool>,
@@ -52,6 +54,11 @@ impl MockBackend {
 
     pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
         self.last_canvas_scene.as_ref()
+    }
+
+    /// Surface most recently recorded by `set_canvas_surface`.
+    pub fn last_canvas_surface(&self) -> Option<&crate::CanvasSurface> {
+        self.last_canvas_surface.as_ref()
     }
 
     /// Injects the reported OS light/dark preference (CAP-004c).
@@ -477,6 +484,22 @@ impl Backend for MockBackend {
         }
         spec.canvas_scene = Some(scene.clone());
         self.last_canvas_scene = Some(scene.clone());
+        Ok(())
+    }
+
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &crate::CanvasSurface,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        }
+        spec.canvas_surface = Some(surface.clone());
+        self.last_canvas_surface = Some(surface.clone());
         Ok(())
     }
 

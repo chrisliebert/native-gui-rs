@@ -60,7 +60,7 @@ The genuinely untracked gaps are:
 | Checkable/radio menu items | CAP-027 | Menu (check/radio items) | The menu API has plain items only; View-menu toggles in our examples cannot show state. |
 | Screen/region capture | CAP-026 | Screenshot (GNOME), gtk4-demo screenshot page | Capability-gated capture, also usable by the B-203 paint-evidence harness. |
 | Document polish pack (undo/redo, find & replace, Open Recent) | APP-001 | Text Editor (gedit-style), GNOME Text Editor | The notepad core has none of these; WYSIWYG already proves the command/history pattern in-repo. |
-| Async examples on the shipped proxy | ASYNC-002…ASYNC-005 | GNOME System Monitor, Clocks-style polling, download tools | B-149 shipped the UI-thread proxy; the wx audit recorded these follow-on examples as "still to be filed". |
+| Async examples on the shipped proxy | ASYNC-003…ASYNC-006 | GNOME System Monitor, Clocks-style polling, download tools | B-149 shipped the UI-thread proxy; the wx audit recorded these follow-on examples as "still to be filed". |
 
 No GTK-specific capability rows beyond those are filed: popovers/pages under
 `gtk4-demo` map to tracked rows (B-161 popups, B-160 notifications, B-170
@@ -146,7 +146,7 @@ printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
 2. **INPUT-002** and **CAP-027** - smallest app-facing gaps.
 3. **APP-001** - the notepad quality pack.
 4. **INPUT-001**, then **CAL-001** (doc-first) and **TREE-001** (doc-first).
-5. **ASYNC-002…005** examples on the shipped `UiProxy`.
+5. **ASYNC-003…006** examples on the shipped `UiProxy`.
 6. **WSTATE-001**, **CAP-024**, **CAP-025**, **CAP-026** as polish capacity
    allows; **CAP-025** must map GTK to `gtk::Spinner` or the pulse style without
    silently pretending determinate.

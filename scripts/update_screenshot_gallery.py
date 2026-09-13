@@ -179,6 +179,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards.",
         "widget_doc": "widget-reference.md#keyboard-char-ime-and-accelerator-precedence",
     },
+    "gui_artprov": {
+        "title": "Stock Art Provider",
+        "category": "demo",
+        "description": "Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps.",
+        "widget_doc": "widget-reference.md#stock-art-and-icon-provider-cap-004d",
+    },
 
     # Core Widgets
     "gui_widget_window": {
@@ -382,6 +388,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_background_tasks": "Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively.",
     "gui_taborder": "A small form whose tab order is creation-order focusable widgets only: the disabled checkbox, the non-focusable label, and the `set_focusable(false)` delete button are skipped, and the status line reports the current position.",
     "gui_keyboard": "Focus the message field and type: every stroke lands in the log as `KeyDown` -> `Char` -> `KeyUp`, IME preedits arrive as `CompositionChanged`, and the counters flag contract violations.",
+    "gui_artprov": "One row per role with the provider's small (32 px) and large (64 px) 2x rasters, Light/Dark buttons that re-resolve the palette, and a native-tier probe that shows real Win32 system icons or the typed `UnsupportedCapability` message.",
     # Core widgets
     "gui_widget_window": "Creates and shows a native window.",
     "gui_widget_container": "Attaches child widgets in a container.",

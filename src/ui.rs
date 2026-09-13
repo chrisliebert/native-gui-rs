@@ -141,6 +141,15 @@ pub trait Backend {
         widget_id: WidgetId,
         scene: &crate::CanvasScene,
     ) -> GuiResult<()>;
+    /// Sets the raster surface painted beneath a `WidgetKind::Canvas` scene
+    /// (PA-101a). Backends without an implementation return a typed error.
+    fn set_canvas_surface(
+        &mut self,
+        _widget_id: WidgetId,
+        _surface: &crate::CanvasSurface,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_canvas_surface"))
+    }
     /// Returns backend-native handle information for a Vulkan canvas widget.
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
     /// Adds a child widget to a parent widget.
@@ -786,6 +795,28 @@ impl<B: Backend> Ui<B> {
 
         spec.canvas_scene = Some(scene.clone());
         self.backend.set_canvas_scene(widget_id, scene)
+    }
+
+    /// Sets the raster surface painted beneath a canvas widget's scene.
+    ///
+    /// The surface is clipped to the widget and composited over the canvas
+    /// background, so transparent pixels display as the background while the
+    /// stored buffer keeps its alpha. Replacing the surface repaints it
+    /// immediately; full typed image resources remain B-125's scope.
+    pub fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &crate::CanvasSurface,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        }
+
+        spec.canvas_surface = Some(surface.clone());
+        self.backend.set_canvas_surface(widget_id, surface)
     }
 
     /// Copies a widget's content into the shared clipboard.
@@ -1767,6 +1798,45 @@ mod tests {
             ui.widget(text_area).and_then(|spec| spec.text.as_deref()),
             Some("line 1\nline 2")
         );
+    }
+
+    #[test]
+    fn canvas_surface_round_trips_and_rejects_other_kinds() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("button"))
+            .expect("button should be created");
+
+        let mut pixels = vec![0u8; 4 * 4 * 4];
+        for pixel in pixels.chunks_exact_mut(4) {
+            pixel[3] = 255;
+        }
+        let surface = crate::CanvasSurface::from_rgba(4, 4, pixels).expect("valid surface");
+        assert_eq!(surface.width(), 4);
+        assert_eq!(surface.height(), 4);
+        assert_eq!(surface.pixels().len(), 64);
+
+        ui.set_canvas_surface(canvas, &surface)
+            .expect("canvas accepts a surface");
+        assert_eq!(
+            ui.widget(canvas)
+                .and_then(|spec| spec.canvas_surface.as_ref()),
+            Some(&surface)
+        );
+        assert_eq!(ui.backend().last_canvas_surface(), Some(&surface));
+
+        let err = ui
+            .set_canvas_surface(button, &surface)
+            .expect_err("only canvases accept surfaces");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_canvas_surface"));
+
+        assert!(crate::CanvasSurface::from_rgba(4, 4, vec![0; 63]).is_err());
+        assert!(crate::CanvasSurface::from_rgba(0, 4, Vec::new()).is_err());
     }
 
     #[test]

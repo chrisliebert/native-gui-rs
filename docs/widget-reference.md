@@ -116,6 +116,19 @@ System light/dark detection (CAP-004c):
 - `Ui::system_theme_mode()` reads the OS preference: Win32 `AppsUseLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, GTK `gtk-theme-name` / `gtk-application-prefer-dark-theme`, Cocoa `NSApp.effectiveAppearance`. The Mock never reads the OS: `MockBackend::inject_system_theme_mode(mode)` records a mode, flips the capability flags on, and queues the transition event.
 - `UiEvent::ThemeChanged { mode }` reports real light/dark transitions (backends de-duplicate): Win32 re-reads the registry on `WM_SETTINGCHANGE`, GTK listens to `gtk-theme-name` / `gtk-application-prefer-dark-theme` notifications, and Cocoa observes `AppleInterfaceThemeChangedNotification`. The event is informational — the active `Theme` is unchanged until the app decides to follow the system with `Ui::set_theme_mode`.
 
+## Stock art and icon provider (CAP-004d)
+
+Role-based icon lookup with DPI variants and theme-aware resolution:
+
+- `IconRole` — 24 portable stock roles (`New`, `Open`, `Save`, `Close`, `Delete`, `Copy`, `Paste`, `Undo`, `Redo`, `Refresh`, `Search`, `Preferences`, `Home`, `Folder`, `File`, `Information`, `Warning`, `Error`, `Question`, `Help`, `Play`, `Stop`, `NavigateUp`, `Application`), each with a stable `as_str()` identifier, a freedesktop `xdg_name()`, and a deterministic portable glyph. `IconRole::ALL` is the enumeration canary for coverage tests.
+- `IconSize` — DPI variants `Small` (16 logical px) and `Large` (32 logical px); `pixels()` returns the base edge.
+- `Ui::stock_icon(role, size)` / `Ui::stock_icon_at_scale(role, size, scale)` — resolve a portable raster (`StockIcon { role, size, mode, scale, source, width, height, pixels }`). The palette follows the active theme mode (severity roles use `warning`/`error`, actions use `accent`, structure uses `text`, cut-outs use `surface`), so light and dark mode yield different pixels from the same role; `scale` models the display density (1 = 96 dpi, clamped to 1..=4) and the raster edge is `size.pixels() * scale`. Rendering is deterministic and dependency-free.
+- `StockIcon::to_bmp(background)` — encodes the raster as a 24-bit BMP with straight alpha composited over `background`; `Image` widgets decode BMP on every lane, which is the bridge to `Ui::set_image_source` until typed image resources accept pixels directly.
+- `Ui::native_stock_icon(role, size)` — the lane's OS-native tier: Win32 resolves `Application`/`Error`/`Question`/`Warning`/`Information` through `LoadImageW` + `GetIconInfo` (color/mask bitmaps composed to RGBA), GTK looks the role's `xdg_name()` up in the icon theme, and Cocoa maps `Application`/`Folder`/`Information`/`Warning` to `NSImageName*` assets. Lanes without a mapping for a role return the typed `GuiError::UnsupportedCapability` with the role and size in the message — never a fabricated placeholder; the portable renderer covers every role on every lane.
+- `Ui::art_capabilities()` — `ArtCapabilities { native_icons, dpi_variants, theme_aware }`, describing the native tier only (the trait default is `none()`; Mock and headless lanes report no OS art). `theme_aware` is `false` where system art ignores the application `ThemeMode`.
+
+Example pair: `gui_artprov` / `mock_artprov` show eight roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and a native-tier probe per severity role that renders the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
+
 ## Category index
 
 Use this quick index to jump directly to a widget section.
@@ -144,11 +157,13 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach_menu_to_window(window_id, menu_id)`
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
+  - `Ui::set_file_drop_target(widget_id, enabled)` — enables external file drops from the native OS shell (Explorer, Finder, Nautilus); drops emit `UiEvent::FilesDropped { widget_id, paths }`
   - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
   - `Ui::reparent(widget_id, new_parent)` — moves a widget under another parent without destroying it (self- and cycle-parenting are rejected)
 - Events:
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`
+  - `UiEvent::FilesDropped { widget_id, paths }`
 - Example: `examples/gui_widget_window.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_window.png`
 

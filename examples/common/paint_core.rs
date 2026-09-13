@@ -152,8 +152,8 @@ impl Rgba8Image {
 
     /// Decodes encoded image bytes (PNG/JPEG/GIF/BMP/WebP).
     pub fn decode_bytes(bytes: &[u8]) -> Result<Self, PaintError> {
-        let decoded =
-            image::load_from_memory(bytes).map_err(|error| PaintError::Decode(error.to_string()))?;
+        let decoded = image::load_from_memory(bytes)
+            .map_err(|error| PaintError::Decode(error.to_string()))?;
         Self::from_dynamic(decoded)
     }
 
@@ -183,12 +183,7 @@ impl Rgba8Image {
         }
         let file = File::create(path).map_err(io_error)?;
         JpegEncoder::new_with_quality(file, quality.clamp(1, 100))
-            .encode(
-                &rgb,
-                self.width,
-                self.height,
-                ExtendedColorType::Rgb8,
-            )
+            .encode(&rgb, self.width, self.height, ExtendedColorType::Rgb8)
             .map_err(|error| PaintError::Encode(error.to_string()))
     }
 
@@ -399,7 +394,14 @@ impl History {
 
     fn undo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
         let patch = self.undo.pop()?;
-        write_rect(image, patch.x, patch.y, patch.width, patch.height, &patch.before);
+        write_rect(
+            image,
+            patch.x,
+            patch.y,
+            patch.width,
+            patch.height,
+            &patch.before,
+        );
         self.bytes -= patch.bytes();
         let rect = patch.rect();
         self.redo.push(patch);
@@ -408,7 +410,14 @@ impl History {
 
     fn redo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
         let patch = self.redo.pop()?;
-        write_rect(image, patch.x, patch.y, patch.width, patch.height, &patch.after);
+        write_rect(
+            image,
+            patch.x,
+            patch.y,
+            patch.width,
+            patch.height,
+            &patch.after,
+        );
         self.bytes += patch.bytes();
         let rect = patch.rect();
         self.undo.push(patch);
@@ -1198,7 +1207,15 @@ mod tests {
         assert_eq!(doc.begin_stroke(2, 5), StrokeOutcome::Started);
         assert!(doc.stroke_to(12, 5));
         let rect = doc.end_stroke().expect("commit");
-        assert_eq!(rect, DirtyRect { x: 2, y: 5, width: 11, height: 1 });
+        assert_eq!(
+            rect,
+            DirtyRect {
+                x: 2,
+                y: 5,
+                width: 11,
+                height: 1
+            }
+        );
         for x in 2..=12 {
             assert_eq!(doc.pixel(x, 5), Some(red()), "pixel {x} painted");
         }

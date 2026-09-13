@@ -49,8 +49,8 @@ Canvas program (B-118…B-131) already track PropertyGrid, StyledText-class code
 editing, WebView, color/font dialogs, toolbars, printing, and vector/raster
 rendering.
 
-The audit did find **thirteen real gaps** that no existing backlog row covers.
-They collapse into five coherent workstreams rather than thirteen tiny demos:
+The audit did find **fifteen real gaps** that no existing backlog row covers.
+They collapse into seven coherent workstreams rather than fifteen tiny demos:
 
 | Proposed work | Backlog label | Qt inspiration | What it proves |
 |---|---|---|---|
@@ -60,7 +60,7 @@ They collapse into five coherent workstreams rather than thirteen tiny demos:
 | Text input completion + echo modes | INPUT-001, INPUT-002 | Tree Model Completer, Completer, Custom Completer, Line Edits | Two independent gaps: suggestion popups/filtering/commit (nothing exists in `src/` today) and password/read-only modes (flagged as a gap by the wx audit `text` family but never filed). |
 | Window-state persistence, cursor styles, indeterminate progress, checkable menus, screen capture | WSTATE-001, CAP-024, CAP-025, CAP-026, CAP-027 | Application (saveGeometry), Cursor, progress-bar busy mode, Menus (checkable/radio items), Screenshot | Small, broadly used app-facing capabilities that every toolkit ships and our shared API lacks. Each returns typed capability errors where a backend cannot comply; none may be a silent no-op. |
 | Document polish pack: undo/redo, find & replace, Open Recent | APP-001 | Undo Framework, Undo, Text Edit (find), Recent Files | The WYSIWYG core already demonstrates the command/history pattern; the notepad core has no undo, in-document find, or MRU list. This is the cheapest high-visibility application lesson left. |
-| Desktop integration examples after the async proxy | ASYNC-002, ASYNC-003, ASYNC-004, ASYNC-005 | Process/progress patterns, Download Manager, QNetworkClient, WebSockets echo | B-149 shipped the UI-thread command proxy (`UiProxy`, cancellation, wakeups) and its own example. The wx audit recorded the follow-on examples as "still to be filed"; this audit files them: process monitor, folder watcher, download manager, and a socket echo/chat client. |
+| Desktop integration examples after the async proxy | ASYNC-003, ASYNC-004, ASYNC-005, ASYNC-006 | Process/progress patterns, Download Manager, QNetworkClient, WebSockets echo | B-149 shipped the UI-thread command proxy (`UiProxy`, cancellation, wakeups) and its own example. The wx audit recorded the follow-on examples as "still to be filed"; this audit files them: process monitor, folder watcher, download manager, and a socket echo/chat client. |
 
 Everything else is Covered, already tracked, or a deliberate Defer (see the
 matrix). In particular: no new drawing rows are filed - Qt's painting and
@@ -69,8 +69,9 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 
 ## Completeness check
 
-- Every **Add now** or **API first** row below is either Covered by an existing
-  example/row, maps to a tracked program, or cites one of the labels above.
+- Every **Covered** row maps to a shipped example or tracked program, and every
+  **Add now**/**API first** row either maps to an existing program row or cites
+  one of the labels above.
 - Regression risk of the new rows is low: all are additive examples or
   capability-gated APIs, none change existing widget behavior.
 - The largest new piece of platform work is CAL-001 (three native mappings);
@@ -158,7 +159,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 4. **INPUT-001** (completion) and **CAL-001** (month grid) are the two larger
    widget programs; run CAL-001 doc-first through
    `docs/widget-expansion-roadmap.md` before code.
-5. **ASYNC-002…005** examples as capacity allows on top of the shipped
+5. **ASYNC-003…006** examples as capacity allows on top of the shipped
    `UiProxy`; **WSTATE-001**, **CAP-024**, **CAP-025**, **CAP-026** and
    **TREE-001** are the remaining polish/backlog stream.
 
