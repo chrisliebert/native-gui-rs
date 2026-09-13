@@ -5,7 +5,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel, Backend, Color, ContainerDirection, MenuId, MenuItemId, UiEvent,
+    AlertLevel, Backend, Color, ContainerDirection, ImageFit, MenuId, MenuItemId, UiEvent,
     VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
@@ -394,6 +394,18 @@ impl Backend for MockBackend {
         }
 
         spec.image_source = Some(source.to_owned());
+        Ok(())
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_fit"));
+        }
+
+        spec.image_fit = fit;
         Ok(())
     }
 

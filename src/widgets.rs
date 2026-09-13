@@ -58,6 +58,35 @@ pub enum AlertLevel {
     Error,
 }
 
+/// How an image scales into its widget bounds (PG-102).
+///
+/// Every mode centers its result; `None` draws at the image's natural size
+/// (one image pixel per device-independent pixel) and clips to the widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum ImageFit {
+    /// Scale uniformly so both axes fit (letterbox on the shorter axis).
+    #[default]
+    Contain,
+    /// Scale uniformly to fill both axes, center-cropping the overflow.
+    Cover,
+    /// Stretch non-uniformly to both axes (no crop, no letterbox).
+    Fill,
+    /// Draw at the image's natural size, centered and clipped.
+    None,
+}
+
+impl ImageFit {
+    /// Stable identifier used by docs, diagnostics, and capability errors.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Contain => "contain",
+            Self::Cover => "cover",
+            Self::Fill => "fill",
+            Self::None => "none",
+        }
+    }
+}
+
 /// RGB background color used for widget styling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Color {
@@ -368,6 +397,8 @@ pub struct WidgetSpec {
     pub file_drop_target: bool,
     /// Optional image source metadata.
     pub image_source: Option<String>,
+    /// How the image scales into its widget bounds (PG-102).
+    pub image_fit: ImageFit,
     /// Optional date metadata (`YYYY-MM-DD`).
     pub date_value: Option<String>,
     /// Optional link URL metadata.
@@ -428,6 +459,7 @@ impl WidgetSpec {
             row_drop_target: false,
             file_drop_target: false,
             image_source: None,
+            image_fit: ImageFit::default(),
             date_value: None,
             link_url: None,
             tooltip: None,
@@ -581,6 +613,12 @@ impl WidgetSpec {
     /// Sets image source metadata.
     pub fn with_image_source(mut self, source: impl Into<String>) -> Self {
         self.image_source = Some(source.into());
+        self
+    }
+
+    /// Sets how the image scales into its bounds (PG-102).
+    pub fn with_image_fit(mut self, fit: ImageFit) -> Self {
+        self.image_fit = fit;
         self
     }
 

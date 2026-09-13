@@ -4,41 +4,49 @@
 //! The shared model lives in `examples/common/controls_lab.rs`; the headless
 //! counterpart is `examples/mock_controls_lab.rs`.
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 #[path = "common/controls_lab.rs"]
 mod controls_lab;
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-#[path = "common/platform_backend.rs"]
-mod platform_backend;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 use controls_lab::{Category, LabState};
+use native_gui_rs::app::{self, App, AppFlow};
+use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
+/// Widget ids created by [`build_widgets`].
+#[derive(Clone, Copy)]
+struct Ids {
+    window: WidgetId,
+    search: WidgetId,
+    categories: WidgetId,
+    entries: WidgetId,
+    preview_container: WidgetId,
+    text_input: WidgetId,
+    value_slider: WidgetId,
+    enabled_toggle: WidgetId,
+    hidden_toggle: WidgetId,
+    reset_button: WidgetId,
+    status: WidgetId,
+    log_label: WidgetId,
+}
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsControlsLab").expect("create backend");
-    let mut ui = Ui::new(backend);
-    let mut lab = LabState::new();
+/// App state driven by [`app::run`].
+struct ControlsLabApp {
+    ids: Option<Ids>,
+    lab: LabState,
+    preview: Option<WidgetId>,
+}
 
+impl ControlsLabApp {
+    fn new() -> Self {
+        Self {
+            ids: None,
+            lab: LabState::new(),
+            preview: None,
+        }
+    }
+}
+
+/// Builds the widget tree; returns the ids the event loop works with.
+fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let window = ui
         .create(WidgetKind::Window, Some("Controls Lab"))
         .expect("window should be created");
@@ -88,7 +96,7 @@ fn main() {
     ui.attach(root, entries).expect("attach entries");
     ui.set_position(entries, 240, 60).expect("position entries");
     ui.set_size(entries, 400, 180).expect("size entries");
-    refresh_entries(&mut ui, entries, &lab);
+    refresh_entries(ui, entries, lab);
 
     // Preview area.
     let preview_container = ui
@@ -100,7 +108,6 @@ fn main() {
         .expect("position preview container");
     ui.set_size(preview_container, 620, 200)
         .expect("size preview container");
-    let mut preview: Option<WidgetId> = None;
 
     // Inspector controls.
     let text_input = ui
@@ -179,119 +186,132 @@ fn main() {
         .expect("position log label");
     ui.set_size(log_label, 860, 80).expect("size log label");
 
-    ui.show(window).expect("show window");
+    Ok(Ids {
+        window,
+        search,
+        categories,
+        entries,
+        preview_container,
+        text_input,
+        value_slider,
+        enabled_toggle,
+        hidden_toggle,
+        reset_button,
+        status,
+        log_label,
+    })
+}
 
-    loop {
-        let event = match ui.wait_event() {
-            Ok(event) => event,
-            Err(err) => {
-                eprintln!("event loop error: {err}");
-                break;
-            }
-        };
+impl<B: Backend> App<B> for ControlsLabApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let ids = build_widgets(ui, &self.lab)?;
+        self.ids = Some(ids);
+        Ok(ids.window)
+    }
+
+    /// One event-loop step; `app::run` hands over `&mut Ui`, so lists and
+    /// previews refresh inline.
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if matches!(event, UiEvent::WindowClosed { .. }) {
+            return Ok(AppFlow::Exit);
+        }
+        let ids = self.ids.expect("build() runs first");
 
         match event {
-            UiEvent::WindowClosed { .. } => break,
             UiEvent::SelectionChanged {
                 widget_id,
                 index: Some(index),
                 ..
-            } if widget_id == categories => {
+            } if widget_id == ids.categories => {
                 let category = if index == 0 {
                     None
                 } else {
                     Category::ALL.get(index - 1).copied()
                 };
-                lab.set_category(category);
-                refresh_entries(&mut ui, entries, &lab);
-                log_event(&mut ui, log_label, &mut lab, &event);
+                self.lab.set_category(category);
+                refresh_entries(ui, ids.entries, &self.lab);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             UiEvent::SelectionChanged {
                 widget_id,
                 index: Some(index),
                 ..
-            } if widget_id == entries => {
-                lab.select_row(index);
-                rebuild_preview(&mut ui, preview_container, &mut preview, &lab);
-                ui.set_text(status, &lab.status_line())
+            } if widget_id == ids.entries => {
+                self.lab.select_row(index);
+                rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
+                ui.set_text(ids.status, &self.lab.status_line())
                     .expect("status update should succeed");
-                log_event(&mut ui, log_label, &mut lab, &event);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             UiEvent::TextChanged {
                 widget_id,
                 ref text,
-            } if widget_id == search => {
-                lab.set_query(text);
-                refresh_entries(&mut ui, entries, &lab);
-                log_event(&mut ui, log_label, &mut lab, &event);
+            } if widget_id == ids.search => {
+                self.lab.set_query(text);
+                refresh_entries(ui, ids.entries, &self.lab);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             UiEvent::TextChanged {
                 widget_id,
                 ref text,
-            } if widget_id == text_input => {
-                lab.set_text(text);
-                if let Some(preview) = preview {
+            } if widget_id == ids.text_input => {
+                self.lab.set_text(text);
+                if let Some(preview) = self.preview {
                     let _ = ui.set_text(preview, text);
                 }
-                log_event(&mut ui, log_label, &mut lab, &event);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
-            UiEvent::ValueChanged { widget_id, value } if widget_id == value_slider => {
-                lab.set_value(value);
-                if let Some(preview) = preview {
+            UiEvent::ValueChanged { widget_id, value } if widget_id == ids.value_slider => {
+                self.lab.set_value(value);
+                if let Some(preview) = self.preview {
                     let _ = ui.set_value(preview, value);
                 }
-                log_event(&mut ui, log_label, &mut lab, &event);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == enabled_toggle => {
-                lab.set_enabled(checked);
-                ui.set_checked(enabled_toggle, checked)
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.enabled_toggle => {
+                self.lab.set_enabled(checked);
+                ui.set_checked(ids.enabled_toggle, checked)
                     .expect("toggle update should succeed");
-                if let Some(preview) = preview {
+                if let Some(preview) = self.preview {
                     let _ = ui.set_enabled(preview, checked);
                 }
-                log_event(&mut ui, log_label, &mut lab, &event);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == hidden_toggle => {
-                lab.set_visible(!checked);
-                if let Some(preview) = preview {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.hidden_toggle => {
+                self.lab.set_visible(!checked);
+                if let Some(preview) = self.preview {
                     if checked {
                         let _ = ui.hide(preview);
                     } else {
                         let _ = ui.show(preview);
                     }
                 }
-                log_event(&mut ui, log_label, &mut lab, &event);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
-            UiEvent::Clicked { widget_id } if widget_id == reset_button => {
-                lab.reset();
-                ui.set_text(text_input, lab.text())
+            UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
+                self.lab.reset();
+                ui.set_text(ids.text_input, self.lab.text())
                     .expect("text reset should succeed");
-                ui.set_value(value_slider, lab.value())
+                ui.set_value(ids.value_slider, self.lab.value())
                     .expect("slider reset should succeed");
-                ui.set_checked(enabled_toggle, lab.enabled())
+                ui.set_checked(ids.enabled_toggle, self.lab.enabled())
                     .expect("enabled reset should succeed");
-                ui.set_checked(hidden_toggle, !lab.visible())
+                ui.set_checked(ids.hidden_toggle, !self.lab.visible())
                     .expect("hidden reset should succeed");
-                rebuild_preview(&mut ui, preview_container, &mut preview, &lab);
-                log_event(&mut ui, log_label, &mut lab, &event);
+                rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
+                log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             other => {
-                log_event(&mut ui, log_label, &mut lab, &other);
+                log_event(ui, ids.log_label, &mut self.lab, &other);
             }
         }
+
+        Ok(AppFlow::Continue)
     }
 }
 
 /// Rebuilds the entry rows from the lab's current filter.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn refresh_entries(
-    ui: &mut Ui<platform_backend::NativeBackend>,
-    entries: WidgetId,
-    lab: &LabState,
-) {
+fn refresh_entries<B: Backend>(ui: &mut Ui<B>, entries: WidgetId, lab: &LabState) {
     let rows = lab.visible_rows();
     if let Err(err) = ui.set_data_list_items(entries, &rows) {
         eprintln!("entry refresh failed: {err}");
@@ -299,12 +319,8 @@ fn refresh_entries(
 }
 
 /// Recreates the preview widget for the selected catalog entry.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn rebuild_preview(
-    ui: &mut Ui<platform_backend::NativeBackend>,
+fn rebuild_preview<B: Backend>(
+    ui: &mut Ui<B>,
     preview_container: WidgetId,
     preview: &mut Option<WidgetId>,
     lab: &LabState,
@@ -340,16 +356,7 @@ fn rebuild_preview(
 }
 
 /// Appends an event to the lab log and refreshes the log label.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn log_event(
-    ui: &mut Ui<platform_backend::NativeBackend>,
-    log_label: WidgetId,
-    lab: &mut LabState,
-    event: &UiEvent,
-) {
+fn log_event<B: Backend>(ui: &mut Ui<B>, log_label: WidgetId, lab: &mut LabState, event: &UiEvent) {
     if !lab.record_event(event) {
         return;
     }
@@ -363,10 +370,13 @@ fn log_event(
     }
 }
 
-#[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-)))]
-fn main() {
-    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+fn main() -> GuiResult<()> {
+    if !app::has_native_backend() {
+        eprintln!(
+            "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+        );
+        return Ok(());
+    }
+
+    app::run("Controls Lab", ControlsLabApp::new())
 }

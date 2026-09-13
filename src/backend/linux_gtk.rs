@@ -18,8 +18,8 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ContainerDirection, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind,
-    WidgetSpec,
+    ContainerDirection, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
+    WidgetKind, WidgetSpec,
 };
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
@@ -927,6 +927,23 @@ fn bridge_im_context_events(
     });
 }
 
+/// Applies a portable `ImageFit` to a GTK picture (PG-102).
+///
+/// `ContentFit` has no natural-size value, so `ImageFit::None` reports the
+/// typed capability error instead of approximating; the candidate mapping
+/// (`ContentFit::ScaleDown` plus `set_can_shrink(false)`) needs Linux-lane
+/// verification before it can be claimed.
+fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
+    let content_fit = match fit {
+        ImageFit::Contain => gtk::ContentFit::Contain,
+        ImageFit::Cover => gtk::ContentFit::Cover,
+        ImageFit::Fill => gtk::ContentFit::Fill,
+        ImageFit::None => return Err(GuiError::UnsupportedCapability("image_fit_none")),
+    };
+    picture.set_content_fit(content_fit);
+    Ok(())
+}
+
 impl Backend for GtkBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
@@ -1101,6 +1118,11 @@ impl Backend for GtkBackend {
                 } else {
                     gtk::Picture::new()
                 };
+
+                // Creation is best-effort like `image_source`: an unsupported
+                // mode is reported by `set_image_fit` rather than blocking
+                // widget creation.
+                let _ = apply_image_fit(&picture, spec.image_fit);
 
                 // PG-101: the first click reports `Clicked` on release; the
                 // second press of a double click reports `Activated`, so a
@@ -2753,6 +2775,18 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_image_source"))
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if let NativeWidget::Image(image) = widget {
+            return apply_image_fit(image, fit);
+        }
+
+        Err(GuiError::UnsupportedWidget("set_image_fit"))
     }
 
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {

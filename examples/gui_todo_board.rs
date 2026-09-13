@@ -135,7 +135,11 @@ impl<B: Backend> App<B> for TodoBoardApp {
             }
         }
 
-        Ok(if quit { AppFlow::Exit } else { AppFlow::Continue })
+        Ok(if quit {
+            AppFlow::Exit
+        } else {
+            AppFlow::Continue
+        })
     }
 
     /// Final save after the loop ends (window close or menu quit).

@@ -712,3 +712,77 @@ fn functional_files_dropped_round_trips_on_mock() {
         }]
     );
 }
+
+// `app::run` resolves to the compiled-in backend, so this Mock-app test only
+// compiles when no native backend feature is active (mirrors the `app` module
+// cfg); the native lanes exercise the same loop through their own coverage.
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+)))]
+#[test]
+fn functional_app_runner_drives_to_window_closed() {
+    use native_gui_rs::app::{self, App, AppFlow};
+    use native_gui_rs::GuiResult;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct RunnerApp {
+        status: WidgetId,
+        seen: Rc<RefCell<Vec<UiEvent>>>,
+        finished: Rc<RefCell<bool>>,
+    }
+
+    impl App<MockBackend> for RunnerApp {
+        fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
+            let window = ui.create(WidgetKind::Window, Some("Runner app"))?;
+            self.status = ui.create(WidgetKind::Label, Some("count: 0"))?;
+            ui.attach(window, self.status)?;
+            ui.backend_mut().push_event(UiEvent::Clicked {
+                widget_id: self.status,
+            });
+            ui.backend_mut()
+                .push_event(UiEvent::WindowClosed { widget_id: window });
+            Ok(window)
+        }
+
+        fn update(&mut self, ui: &mut Ui<MockBackend>, event: UiEvent) -> GuiResult<AppFlow> {
+            self.seen.borrow_mut().push(event.clone());
+            if matches!(event, UiEvent::Clicked { .. }) {
+                ui.set_text(self.status, "count: 1")?;
+                assert_eq!(
+                    ui.widget(self.status).and_then(|spec| spec.text.as_deref()),
+                    Some("count: 1"),
+                    "update has live ui access"
+                );
+            }
+            Ok(AppFlow::Continue)
+        }
+
+        fn finish(&mut self) {
+            *self.finished.borrow_mut() = true;
+        }
+    }
+
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let finished = Rc::new(RefCell::new(false));
+    let app = RunnerApp {
+        status: WidgetId(0),
+        seen: Rc::clone(&seen),
+        finished: Rc::clone(&finished),
+    };
+
+    app::run("Runner functional", app).expect("runner should exit at WindowClosed");
+
+    let events = seen.borrow();
+    assert!(
+        matches!(events.first(), Some(UiEvent::Clicked { .. })),
+        "the click reaches update: {events:?}"
+    );
+    assert!(
+        matches!(events.last(), Some(UiEvent::WindowClosed { .. })),
+        "the close event reaches update: {events:?}"
+    );
+    assert!(*finished.borrow(), "finish ran after the loop");
+}

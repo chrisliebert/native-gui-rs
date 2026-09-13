@@ -74,7 +74,7 @@ use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
-    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, TreeItem, WidgetId,
+    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, ImageFit, TreeItem, WidgetId,
     WidgetKind, WidgetSpec,
 };
 
@@ -2116,6 +2116,23 @@ unsafe fn populate_combo_items(combo: id, items: &[String]) {
     }
 }
 
+/// `NSImageScaling` value for a portable `ImageFit` (PG-102), or `None`
+/// where AppKit cannot express the mode.
+///
+/// The values used here are `NSImageScaleAxesIndependently` (1),
+/// `NSImageScaleNone` (2), and `NSImageScaleProportionallyUpOrDown` (3).
+/// `Cover` needs the `NGRSImageView` draw path (scale to fill plus center
+/// crop), so it reports a typed capability error until that lands with the
+/// macOS smoke lane instead of silently letterboxing.
+fn ns_image_scaling(fit: ImageFit) -> Option<u64> {
+    match fit {
+        ImageFit::Contain => Some(3),
+        ImageFit::Fill => Some(1),
+        ImageFit::None => Some(2),
+        ImageFit::Cover => None,
+    }
+}
+
 /// Loads `source` into an `NSImageView`; missing or undecodable files leave
 /// the view empty (standard `NSImage` semantics).
 unsafe fn apply_image_source(image_view: id, source: &str) {
@@ -2742,6 +2759,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let image_view: id = msg_send![image_view_class(), alloc];
             let image_view: id = msg_send![image_view, initWithFrame: rect];
             (*image_view).set_ivar("ngrsWidgetId", spec.id.0);
+            if let Some(scaling) = ns_image_scaling(spec.image_fit) {
+                let _: () = msg_send![image_view, setImageScaling: scaling];
+            }
             if let Some(source) = &spec.image_source {
                 apply_image_source(image_view, source);
             }
@@ -3471,6 +3491,23 @@ impl Backend for MacosBackend {
             return Err(GuiError::UnsupportedWidget("set_image_source"));
         }
         unsafe { apply_image_source(view, source) };
+        Ok(())
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_fit"));
+        }
+        let Some(scaling) = ns_image_scaling(fit) else {
+            return Err(GuiError::UnsupportedCapability("image_fit_cover"));
+        };
+        unsafe {
+            let _: () = msg_send![view, setImageScaling: scaling];
+        }
         Ok(())
     }
 
