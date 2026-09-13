@@ -19,6 +19,11 @@ pub struct MockBackend {
     pub theme: Option<crate::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<crate::ThemeOverride>>,
+    /// System light/dark preference injected by `inject_system_theme_mode`
+    /// (CAP-004c); `None` models "unknown / no detection".
+    pub system_theme: Option<crate::ThemeMode>,
+    /// Detection capability flags reported by `theme_capabilities`.
+    pub theme_capabilities: crate::ThemeCapabilities,
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
@@ -47,6 +52,19 @@ impl MockBackend {
 
     pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
         self.last_canvas_scene.as_ref()
+    }
+
+    /// Injects the reported OS light/dark preference (CAP-004c).
+    ///
+    /// The Mock never reads the operating system. Fixtures call this to model
+    /// a system transition: the mode becomes readable through
+    /// `system_theme_mode`, the detection capability flags switch to
+    /// [`crate::ThemeCapabilities::all`], and the matching
+    /// [`UiEvent::ThemeChanged`] is queued for the event loop.
+    pub fn inject_system_theme_mode(&mut self, mode: crate::ThemeMode) {
+        self.system_theme = Some(mode);
+        self.theme_capabilities = crate::ThemeCapabilities::all();
+        self.push_event(UiEvent::ThemeChanged { mode });
     }
 }
 
@@ -621,6 +639,14 @@ impl Backend for MockBackend {
         }
         self.theme_overrides.remove(&widget_id);
         Ok(())
+    }
+
+    fn theme_capabilities(&self) -> crate::ThemeCapabilities {
+        self.theme_capabilities
+    }
+
+    fn system_theme_mode(&self) -> Option<crate::ThemeMode> {
+        self.system_theme
     }
 
     fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {

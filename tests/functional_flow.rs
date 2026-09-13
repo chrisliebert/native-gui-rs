@@ -139,6 +139,47 @@ fn functional_theme_tokens_round_trip_on_mock() {
     assert!(ui.theme_overrides(button).is_empty());
 }
 
+/// B-230 semantics: a theme switch replaces the resolved tokens but keeps the
+/// per-widget overrides registered, so the native backends can re-apply them
+/// on top of the new theme (the Win32 runtime test asserts the visual half).
+#[test]
+fn functional_theme_switch_keeps_widget_overrides() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Themed")).unwrap();
+    let panel = ui.create(WidgetKind::Label, Some("Panel")).unwrap();
+    ui.attach(window, panel).unwrap();
+
+    ui.set_theme_mode(ThemeMode::Dark).unwrap();
+    ui.set_theme_override(
+        panel,
+        ThemeOverride::Background(Theme::dark().colors.surface),
+    )
+    .unwrap();
+    ui.set_theme_override(panel, ThemeOverride::FontSize(18.0))
+        .unwrap();
+
+    // Switch back to light: the resolved theme changes, overrides stay.
+    ui.set_theme_mode(ThemeMode::Light).unwrap();
+    assert_eq!(ui.theme_mode(), ThemeMode::Light);
+    assert_eq!(
+        ui.theme_overrides(panel).to_vec(),
+        vec![
+            ThemeOverride::Background(Theme::dark().colors.surface),
+            ThemeOverride::FontSize(18.0)
+        ]
+    );
+    assert_eq!(
+        ui.backend().theme.as_ref().map(|theme| theme.mode),
+        Some(ThemeMode::Light)
+    );
+    assert_eq!(
+        ui.backend().theme_overrides.get(&panel).map(Vec::len),
+        Some(2)
+    );
+}
+
 #[test]
 fn functional_all_tier_widgets_create_and_update() {
     let backend = MockBackend::default();

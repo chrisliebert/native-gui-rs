@@ -1,0 +1,10 @@
+Diff in \\?\C:\Users\cbert\Projects\native-gui-rs\src\backend\windows_win32.rs:7534:
+         );
+ 
+         // Clearing falls back to the active theme's text color.
+[31m-        ui.clear_theme_overrides(label)
+[0m[31m-            .expect("clear overrides");
+[0m[32m+        ui.clear_theme_overrides(label).expect("clear overrides");
+[0m         assert_eq!(
+             unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
+             Some(colorref(light.colors.text)),

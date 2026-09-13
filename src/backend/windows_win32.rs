@@ -87,7 +87,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::access::{AccessibilityState, AccessibleRole};
 use crate::error::{GuiError, GuiResult};
-use crate::theme::{Theme, ThemeMode, ThemeOverride};
+use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, Color, ContainerDirection, MenuId,
     MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
@@ -376,6 +376,9 @@ pub struct Win32Backend {
     /// Per-widget overrides re-applied after theme application so switching
     /// themes never clobbers them.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
+    /// Last OS light/dark preference observed, for de-duplicating
+    /// `UiEvent::ThemeChanged` on `WM_SETTINGCHANGE` broadcasts (CAP-004c).
+    last_system_theme: Option<ThemeMode>,
     alert_levels: HashMap<WidgetId, AlertLevel>,
     widget_values: HashMap<WidgetId, i32>,
     widget_ranges: HashMap<WidgetId, (i32, i32)>,
@@ -479,6 +482,7 @@ impl Win32Backend {
                 theme: None,
                 theme_fonts: HashMap::new(),
                 theme_overrides: HashMap::new(),
+                last_system_theme: read_apps_use_light_theme(),
                 alert_levels: HashMap::new(),
                 widget_values: HashMap::new(),
                 widget_ranges: HashMap::new(),
@@ -3785,6 +3789,14 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        read_apps_use_light_theme()
+    }
+
     fn data_dir(&self) -> GuiResult<PathBuf> {
         // Roaming app data, e.g. C:\Users\<name>\AppData\Roaming.
         Ok(std::env::var_os("APPDATA")
@@ -4458,6 +4470,37 @@ fn colorref(color: Color) -> COLORREF {
     COLORREF((color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16))
 }
 
+/// Reads the Windows "app mode" light/dark preference (CAP-004c):
+/// `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` →
+/// `AppsUseLightTheme` (DWORD, non-zero = light). Returns `None` when the
+/// value is missing or unreadable, so callers report "unknown" instead of
+/// guessing.
+fn read_apps_use_light_theme() -> Option<ThemeMode> {
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+
+    let mut value: u32 = 0;
+    let mut size = size_of::<u32>() as u32;
+    unsafe {
+        let result = RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut u32 as *mut core::ffi::c_void),
+            Some(&mut size),
+        );
+        if result.0 != 0 {
+            return None;
+        }
+    }
+    Some(if value == 0 {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    })
+}
+
 /// Attaches `color` as the fill brush plus its packed value for `hwnd`, so
 /// `window_proc` can answer `WM_ERASEBKGND`/`WM_CTLCOLOR*` without backend
 /// state (CAP-004b). A previous brush on the window is released first.
@@ -4926,6 +4969,7 @@ impl Win32Backend {
     unsafe fn map_message_to_event(&mut self, msg: &MSG) -> Option<UiEvent> {
         const WM_COMMAND: u32 = 0x0111;
         const WM_KEYDOWN: u32 = 0x0100;
+        const WM_SETTINGCHANGE: u32 = 0x001A;
         const WM_SYSKEYDOWN: u32 = 0x0104;
         const WM_CLOSE: u32 = 0x0010;
         const WM_DESTROY: u32 = 0x0002;
@@ -4938,6 +4982,19 @@ impl Win32Backend {
 
         if msg.message == WM_TASK_WAKE {
             return Some(UiEvent::TasksPending);
+        }
+
+        if msg.message == WM_SETTINGCHANGE {
+            // Windows broadcasts a settings change when the app theme flips
+            // (and for other preference changes), so re-read the registry
+            // and report only actual light/dark transitions (CAP-004c).
+            if let Some(mode) = self.system_theme_mode() {
+                if self.last_system_theme != Some(mode) {
+                    self.last_system_theme = Some(mode);
+                    return Some(UiEvent::ThemeChanged { mode });
+                }
+            }
+            return None;
         }
 
         if msg.message == WM_CLOSE {
@@ -7534,8 +7591,7 @@ mod tests {
         );
 
         // Clearing falls back to the active theme's text color.
-        ui.clear_theme_overrides(label)
-            .expect("clear overrides");
+        ui.clear_theme_overrides(label).expect("clear overrides");
         assert_eq!(
             unsafe { read_color_prop(label_hwnd, w!("NGRS_FG_COLOR")) },
             Some(colorref(light.colors.text)),
