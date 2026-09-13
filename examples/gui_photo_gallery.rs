@@ -5,9 +5,11 @@
 //! collections, search/filter/sort controls, the page list, and the status
 //! bar forward every intent through `photo_gallery::shell` (the
 //! backend-agnostic command layer), which owns the model mutations and the
-//! chrome text. The paged thumbnail grid landed with B-315 and the inspector
+//! chrome text. The paged thumbnail grid landed with B-315, the inspector
 //! pane (preview, metadata, rating/favorite controls, filter counts) with
-//! B-316.
+//! B-316, and the full-area viewer plus slideshow (PG-113, keyboard map,
+//! chrome hiding, bounded polling ticks) with B-241. `NGRS_GALLERY_SELF_DEMO`
+//! (`viewer` or `slideshow`) opens that pane at startup for capture tooling.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -31,6 +33,7 @@ fn main() {
     use std::cell::RefCell;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
+    use std::time::{Duration, Instant};
 
     use native_gui_rs::{
         Backend, Color, ContainerDirection, FileChooserMode, ImageFit, TaskEvent, Ui, UiEvent,
@@ -39,7 +42,7 @@ fn main() {
     use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
     use photo_gallery::shell::{self, ShellCommand, ShellState};
-    use photo_gallery::state::{RatingLookup, SortKey};
+    use photo_gallery::state::{FitMode, RatingLookup, SlideTick, SortKey};
     use photo_gallery::thumbs::{ThumbOutcome, ThumbnailCache, ThumbnailPool, MAX_WORKERS};
 
     /// One user intent collected from the event loop.
@@ -64,6 +67,10 @@ fn main() {
         /// Favorite flag for the selection (explicit value: the checkbox
         /// syncs programmatically and must not echo back as a toggle).
         SetFavorite(bool),
+        /// Viewer/slideshow or grid-navigation command (PG-113).
+        Shell(ShellCommand),
+        /// `Ctrl+F`: moves focus to the search input.
+        FocusSearch,
         DrainThumbnails,
         Search(String),
         About,
@@ -76,6 +83,8 @@ fn main() {
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
     /// Inspector preview letterbox while no thumbnail is available.
     const PREVIEW_COLOR: Color = Color::rgb(0x14, 0x17, 0x1C);
+    /// Viewer backdrop (PRD 5.4: near-black regardless of theme).
+    const VIEWER_BACKDROP: Color = Color::rgb(0x10, 0x10, 0x12);
 
     /// Re-renders the chrome text from the shell state.
     fn refresh_shell<B: Backend>(
@@ -200,6 +209,109 @@ fn main() {
             }
         }
         *preview_id = Some(id);
+    }
+
+    /// Widget handles of the viewer pane (PG-113).
+    struct ViewerPane {
+        pane: WidgetId,
+        grid: WidgetId,
+        image: WidgetId,
+        play: WidgetId,
+        label: WidgetId,
+        hint: WidgetId,
+        error: WidgetId,
+        sidebar: WidgetId,
+        toolbar: WidgetId,
+        controls: WidgetId,
+        inspector: WidgetId,
+    }
+
+    /// Renders the full-area viewer (PG-113): swaps the grid for the viewer
+    /// pane, hides the chrome during playback, binds the viewed photo,
+    /// applies the fit, and shows the hint/error labels. Returns true when
+    /// the backend cannot apply the requested 1:1 fit so the host can return
+    /// to fit (GTK has no `ImageFit::None`).
+    fn render_viewer<B: Backend>(
+        ui: &mut Ui<B>,
+        state: &ShellState,
+        ratings: &dyn RatingLookup,
+        pane: &ViewerPane,
+        viewed: &mut Option<PhotoId>,
+        error: &mut Option<String>,
+    ) -> bool {
+        let open = state.viewer_open();
+        let _ = if open {
+            ui.show(pane.pane)
+        } else {
+            ui.hide(pane.pane)
+        };
+        let _ = if open {
+            ui.hide(pane.grid)
+        } else {
+            ui.show(pane.grid)
+        };
+        let chrome = state.chrome_visible();
+        for widget in [pane.sidebar, pane.toolbar, pane.controls, pane.inspector] {
+            let _ = if chrome {
+                ui.show(widget)
+            } else {
+                ui.hide(widget)
+            };
+        }
+        let _ = ui.set_text(
+            pane.play,
+            if state.slideshow_playing() {
+                "Pause"
+            } else {
+                "Play"
+            },
+        );
+        let _ = ui.set_text(pane.label, &state.viewer_label(ratings));
+        match state.viewer_hint() {
+            Some(hint) => {
+                let _ = ui.set_text(pane.hint, hint);
+                let _ = ui.show(pane.hint);
+            }
+            None => {
+                let _ = ui.hide(pane.hint);
+            }
+        }
+
+        let Some(photo) = state.viewer_photo(ratings) else {
+            *viewed = None;
+            let _ = ui.hide(pane.image);
+            let _ = ui.hide(pane.error);
+            return false;
+        };
+        let id = photo.id.clone();
+        if viewed.as_ref() != Some(&id) {
+            *viewed = Some(id.clone());
+            let source = id.path().display().to_string();
+            match ui.set_image_source(pane.image, &source) {
+                Ok(()) => {
+                    *error = None;
+                    let _ = ui.show(pane.image);
+                }
+                Err(problem) => {
+                    *error = Some(problem.to_string());
+                    let _ = ui.hide(pane.image);
+                }
+            }
+        }
+        match error {
+            Some(reason) => {
+                let _ = ui.set_text(pane.error, &format!("Could not open this photo: {reason}"));
+                let _ = ui.show(pane.error);
+            }
+            None => {
+                let _ = ui.hide(pane.error);
+            }
+        }
+
+        let fit = state.viewer_fit().unwrap_or(FitMode::Fit);
+        ui.set_image_fit(pane.image, shell::viewer_image_fit(fit))
+            .is_err()
+            && fit == FitMode::Actual
     }
 
     /// Scans `path` into the model and reports a status notice.
@@ -359,6 +471,75 @@ fn main() {
         .expect("create filter counts");
     ui.set_accessible_name(counts_label, "Filter counts")
         .expect("counts name");
+    let interval_combo = ui
+        .create(
+            WidgetKind::ComboBox,
+            Some(&shell::slideshow_interval_label()),
+        )
+        .expect("create interval combo");
+    ui.set_accessible_name(interval_combo, "Slideshow interval")
+        .expect("interval name");
+    let loop_check = ui
+        .create(WidgetKind::Checkbox, Some("Loop slideshow"))
+        .expect("create loop check");
+    ui.set_accessible_name(loop_check, "Loop slideshow")
+        .expect("loop name");
+
+    // --- Viewer pane (PG-113) -------------------------------------------
+    let viewer_pane = ui
+        .create(WidgetKind::Container, None)
+        .expect("create viewer pane");
+    ui.set_container_direction(viewer_pane, ContainerDirection::Vertical)
+        .expect("viewer direction");
+    let viewer_controls = ui
+        .create(WidgetKind::Container, None)
+        .expect("create viewer controls");
+    ui.set_container_direction(viewer_controls, ContainerDirection::Horizontal)
+        .expect("viewer controls direction");
+    let viewer_prev = ui
+        .create(WidgetKind::Button, Some("←"))
+        .expect("create viewer prev");
+    ui.set_tooltip(viewer_prev, "← Previous (Left arrow)")
+        .expect("prev tooltip");
+    let viewer_play = ui
+        .create(WidgetKind::Button, Some("Play"))
+        .expect("create viewer play");
+    ui.set_tooltip(viewer_play, "Play / pause the slideshow (Space)")
+        .expect("play tooltip");
+    let viewer_next = ui
+        .create(WidgetKind::Button, Some("→"))
+        .expect("create viewer next");
+    ui.set_tooltip(viewer_next, "Next (Right arrow)")
+        .expect("next tooltip");
+    let viewer_fit = ui
+        .create(WidgetKind::Button, Some("Fit"))
+        .expect("create viewer fit");
+    ui.set_tooltip(viewer_fit, "Toggle fit / 1:1")
+        .expect("fit tooltip");
+    let viewer_label = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create viewer label");
+    let viewer_image = ui
+        .create(WidgetKind::Image, None)
+        .expect("create viewer image");
+    ui.set_size(viewer_image, 720, 420)
+        .expect("viewer image size");
+    ui.set_background_color(viewer_image, VIEWER_BACKDROP)
+        .expect("viewer backdrop");
+    ui.set_image_fit(viewer_image, ImageFit::Contain)
+        .expect("viewer fit");
+    ui.set_focusable(viewer_image, true)
+        .expect("viewer takes focus");
+    ui.set_accessible_name(viewer_image, "Photo viewer")
+        .expect("viewer name");
+    let viewer_hint = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create viewer hint");
+    let viewer_error_label = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create viewer error");
+    ui.hide(viewer_hint).expect("hint starts hidden");
+    ui.hide(viewer_error_label).expect("error starts hidden");
 
     let open_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Open Folder…"))
@@ -420,6 +601,28 @@ fn main() {
     ui.attach(inspector, favorite_check)
         .expect("attach favorite");
     ui.attach(inspector, counts_label).expect("attach counts");
+    ui.attach(inspector, interval_combo)
+        .expect("attach interval");
+    ui.attach(inspector, loop_check).expect("attach loop");
+    ui.attach(right, viewer_pane).expect("attach viewer pane");
+    ui.attach(viewer_pane, viewer_controls)
+        .expect("attach viewer controls");
+    ui.attach(viewer_controls, viewer_prev)
+        .expect("attach viewer prev");
+    ui.attach(viewer_controls, viewer_play)
+        .expect("attach viewer play");
+    ui.attach(viewer_controls, viewer_next)
+        .expect("attach viewer next");
+    ui.attach(viewer_controls, viewer_fit)
+        .expect("attach viewer fit");
+    ui.attach(viewer_controls, viewer_label)
+        .expect("attach viewer label");
+    ui.attach(viewer_pane, viewer_image)
+        .expect("attach viewer image");
+    ui.attach(viewer_pane, viewer_hint)
+        .expect("attach viewer hint");
+    ui.attach(viewer_pane, viewer_error_label)
+        .expect("attach viewer error");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
     ui.attach(toolbar, rescan_btn).expect("attach rescan");
     ui.attach(toolbar, prev_btn).expect("attach prev");
@@ -480,6 +683,27 @@ fn main() {
     let mi_fit_fill = ui
         .add_menu_item(view_menu, "Tile Fit: Fill")
         .expect("add Tile Fit Fill");
+    let mi_viewer = ui
+        .add_menu_item(view_menu, "Open Viewer")
+        .expect("add Open Viewer");
+    let mi_slideshow = ui
+        .add_menu_item(view_menu, "Toggle Slideshow")
+        .expect("add Toggle Slideshow");
+    let mi_viewer_fit = ui
+        .add_menu_item(view_menu, "Toggle Fit: Fit / 1:1")
+        .expect("add Toggle Fit");
+    let mi_slide_2 = ui
+        .add_menu_item(view_menu, "Slideshow: 2 s")
+        .expect("add Slideshow 2 s");
+    let mi_slide_5 = ui
+        .add_menu_item(view_menu, "Slideshow: 5 s")
+        .expect("add Slideshow 5 s");
+    let mi_slide_10 = ui
+        .add_menu_item(view_menu, "Slideshow: 10 s")
+        .expect("add Slideshow 10 s");
+    let mi_slide_loop = ui
+        .add_menu_item(view_menu, "Loop Slideshow")
+        .expect("add Loop Slideshow");
     let go_menu = ui.add_submenu(menu, "Go").expect("add Go");
     let mi_prev = ui
         .add_menu_item(go_menu, "Previous Page")
@@ -540,6 +764,22 @@ fn main() {
     let mut generation: u64 = 1;
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
+    let mut viewed_photo: Option<PhotoId> = None;
+    let mut viewer_error: Option<String> = None;
+    let mut slideshow_deadline: Option<Instant> = None;
+    let viewer_pane_ids = ViewerPane {
+        pane: viewer_pane,
+        grid,
+        image: viewer_image,
+        play: viewer_play,
+        label: viewer_label,
+        hint: viewer_hint,
+        error: viewer_error_label,
+        sidebar: left,
+        toolbar,
+        controls,
+        inspector,
+    };
 
     let places = shell::places();
     let _ = ui.set_data_list_items(
@@ -559,9 +799,16 @@ fn main() {
         _ => SortKey::Name,
     };
     state.model.sort_descending = store.settings.sort_descending;
+    state.slideshow_interval = store.settings.slide_interval_secs.clamp(1, 60);
+    state.slideshow_loop = store.settings.loop_slideshow;
     let _ = ui.set_selected_index(filter_combo, shell::filter_index(state.model.filter));
     let _ = ui.set_selected_index(sort_combo, shell::sort_index(state.model.sort));
     let _ = ui.set_checked(descending, state.model.sort_descending);
+    let _ = ui.set_selected_index(
+        interval_combo,
+        shell::interval_index(state.slideshow_interval),
+    );
+    let _ = ui.set_checked(loop_check, state.slideshow_loop);
 
     let initial_root: Option<PathBuf> = store
         .last_folder
@@ -574,6 +821,19 @@ fn main() {
         let scan_notice = scan_folder(&mut ui, &mut state, &root_path);
         state.root = Some(root_path);
         notice = scan_notice.or(notice);
+    }
+    // Smoke hook: `NGRS_GALLERY_SELF_DEMO=viewer` opens the viewer and
+    // `=slideshow` starts playback after the initial scan, so capture tooling
+    // can evidence the PG-113 pane without input automation.
+    match std::env::var("NGRS_GALLERY_SELF_DEMO").as_deref() {
+        Ok("viewer") => {
+            let _ = state.apply(&store, ShellCommand::OpenViewer);
+        }
+        Ok("slideshow") => {
+            let _ = state.apply(&store, ShellCommand::OpenViewer);
+            let _ = state.apply(&store, ShellCommand::ToggleSlideshow);
+        }
+        _ => {}
     }
     refresh_shell(
         &mut ui,
@@ -610,6 +870,14 @@ fn main() {
         &pool,
         generation,
     );
+    render_viewer(
+        &mut ui,
+        &state,
+        &store,
+        &viewer_pane_ids,
+        &mut viewed_photo,
+        &mut viewer_error,
+    );
 
     // --- Event loop -----------------------------------------------------
     let should_exit = Rc::new(std::cell::Cell::new(false));
@@ -645,6 +913,14 @@ fn main() {
                         actions.push(Action::Rate((value + 1) as u8));
                     } else if widget_id == clear_rating {
                         actions.push(Action::Rate(0));
+                    } else if widget_id == viewer_prev {
+                        actions.push(Action::Shell(ShellCommand::ViewerPrev));
+                    } else if widget_id == viewer_next {
+                        actions.push(Action::Shell(ShellCommand::ViewerNext));
+                    } else if widget_id == viewer_play {
+                        actions.push(Action::Shell(ShellCommand::ToggleSlideshow));
+                    } else if widget_id == viewer_fit {
+                        actions.push(Action::Shell(ShellCommand::ToggleViewerFit));
                     }
                 }
                 UiEvent::Activated { widget_id, .. } => {
@@ -677,6 +953,12 @@ fn main() {
                         if let Some(index) = index {
                             actions.push(Action::CollectionRow(index));
                         }
+                    } else if widget_id == interval_combo {
+                        if let Some(index) = index {
+                            actions.push(Action::Shell(ShellCommand::SetSlideshowInterval(
+                                shell::interval_for_index(index),
+                            )));
+                        }
                     }
                 }
                 UiEvent::Toggled { widget_id, checked } => {
@@ -684,6 +966,8 @@ fn main() {
                         actions.push(Action::SetDescending(checked));
                     } else if widget_id == favorite_check {
                         actions.push(Action::SetFavorite(checked));
+                    } else if widget_id == loop_check {
+                        actions.push(Action::Shell(ShellCommand::SetSlideshowLoop(checked)));
                     }
                 }
                 UiEvent::TextChanged { widget_id, text } => {
@@ -724,6 +1008,22 @@ fn main() {
                         actions.push(Action::SetTileFit(ImageFit::Contain));
                     } else if item_id == mi_fit_fill {
                         actions.push(Action::SetTileFit(ImageFit::Fill));
+                    } else if item_id == mi_viewer {
+                        actions.push(Action::Shell(ShellCommand::OpenViewer));
+                    } else if item_id == mi_slideshow {
+                        actions.push(Action::Shell(ShellCommand::ToggleSlideshow));
+                    } else if item_id == mi_viewer_fit {
+                        actions.push(Action::Shell(ShellCommand::ToggleViewerFit));
+                    } else if item_id == mi_slide_2 {
+                        actions.push(Action::Shell(ShellCommand::SetSlideshowInterval(2)));
+                    } else if item_id == mi_slide_5 {
+                        actions.push(Action::Shell(ShellCommand::SetSlideshowInterval(5)));
+                    } else if item_id == mi_slide_10 {
+                        actions.push(Action::Shell(ShellCommand::SetSlideshowInterval(10)));
+                    } else if item_id == mi_slide_loop {
+                        actions.push(Action::Shell(ShellCommand::SetSlideshowLoop(
+                            !state.slideshow_loop,
+                        )));
                     } else if item_id == mi_prev {
                         actions.push(Action::PrevPage);
                     } else if item_id == mi_next {
@@ -734,6 +1034,44 @@ fn main() {
                         actions.push(Action::LastPage);
                     } else if item_id == mi_about {
                         actions.push(Action::About);
+                    }
+                }
+                UiEvent::KeyDown {
+                    widget_id,
+                    key,
+                    ctrl,
+                    ..
+                } => {
+                    if let Some(nav) = shell::nav_key(&key, ctrl) {
+                        match nav {
+                            shell::NavKey::OpenFolder => actions.push(Action::OpenRequested),
+                            shell::NavKey::Rescan => actions.push(Action::Rescan),
+                            shell::NavKey::FocusSearch => actions.push(Action::FocusSearch),
+                            _ => {
+                                let focused = tiles_snapshot.contains(&widget_id)
+                                    || widget_id == viewer_image;
+                                if focused {
+                                    match state.key_command(nav) {
+                                        Some(shell::KeyCommand::Rate(value)) => {
+                                            actions.push(Action::Rate(value));
+                                        }
+                                        Some(shell::KeyCommand::ToggleFavorite) => {
+                                            let favorite = state
+                                                .model
+                                                .selection
+                                                .as_ref()
+                                                .map(|id| store.is_favorite(id))
+                                                .unwrap_or(false);
+                                            actions.push(Action::SetFavorite(!favorite));
+                                        }
+                                        Some(shell::KeyCommand::Shell(command)) => {
+                                            actions.push(Action::Shell(command));
+                                        }
+                                        None => {}
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 UiEvent::Task(TaskEvent::Progress { task, .. }) if task == thumb_signal => {
@@ -753,6 +1091,7 @@ fn main() {
         let mut dirty = false;
         let mut shell_dirty = false;
         let mut inspector_dirty = false;
+        let mut viewer_dirty = false;
         let mut sync_controls = false;
         for action in actions {
             match action {
@@ -839,6 +1178,30 @@ fn main() {
                 Action::SetTileFit(fit) => {
                     dirty |= state.apply(&store, ShellCommand::SetTileFit(fit)).dirty;
                 }
+                Action::Shell(command) => {
+                    let settings_changed = matches!(
+                        command,
+                        ShellCommand::SetSlideshowInterval(_) | ShellCommand::SetSlideshowLoop(_)
+                    );
+                    let was_open = state.viewer_open();
+                    let effects = state.apply(&store, command);
+                    dirty |= effects.dirty;
+                    viewer_dirty |= effects.viewer;
+                    shell_dirty |= effects.viewer;
+                    if !was_open && state.viewer_open() {
+                        let _ = ui.focus(viewer_image);
+                    }
+                    if settings_changed {
+                        sync_controls = true;
+                        slideshow_deadline = None;
+                    }
+                    if !state.slideshow_playing() {
+                        slideshow_deadline = None;
+                    }
+                }
+                Action::FocusSearch => {
+                    let _ = ui.focus(search);
+                }
                 Action::Rate(value) => {
                     let effects = state.rate_selection(&mut store, value);
                     if effects.changed {
@@ -892,23 +1255,42 @@ fn main() {
                 }
                 Action::DrainThumbnails => {
                     for result in pool.fresh_results() {
-                        if let ThumbOutcome::Ready(path) = result.outcome {
-                            if let Some(index) = tile_ids
-                                .iter()
-                                .position(|id| id.as_ref() == Some(&result.id))
-                            {
-                                let _ =
-                                    ui.set_image_source(tiles[index], &path.display().to_string());
-                                let _ = ui.show(tiles[index]);
+                        match result.outcome {
+                            ThumbOutcome::Ready(path) => {
+                                if let Some(index) = tile_ids
+                                    .iter()
+                                    .position(|id| id.as_ref() == Some(&result.id))
+                                {
+                                    let _ = ui.set_image_source(
+                                        tiles[index],
+                                        &path.display().to_string(),
+                                    );
+                                    let _ = ui.show(tiles[index]);
+                                }
+                                if state.model.selection.as_ref() == Some(&result.id) {
+                                    let _ = ui.set_image_source(
+                                        inspector_preview,
+                                        &path.display().to_string(),
+                                    );
+                                    let _ = ui.show(inspector_preview);
+                                    inspector_preview_id = Some(result.id.clone());
+                                }
+                                if state.viewer_photo(&store).map(|photo| &photo.id)
+                                    == Some(&result.id)
+                                {
+                                    viewer_error = None;
+                                    viewer_dirty = true;
+                                }
                             }
-                            if state.model.selection.as_ref() == Some(&result.id) {
-                                let _ = ui.set_image_source(
-                                    inspector_preview,
-                                    &path.display().to_string(),
-                                );
-                                let _ = ui.show(inspector_preview);
-                                inspector_preview_id = Some(result.id.clone());
+                            ThumbOutcome::Failed(reason) => {
+                                if state.viewer_photo(&store).map(|photo| &photo.id)
+                                    == Some(&result.id)
+                                {
+                                    viewer_error = Some(reason);
+                                    viewer_dirty = true;
+                                }
                             }
+                            ThumbOutcome::Cancelled => {}
                         }
                     }
                 }
@@ -923,21 +1305,40 @@ fn main() {
             let _ = ui.set_selected_index(filter_combo, shell::filter_index(state.model.filter));
             let _ = ui.set_selected_index(sort_combo, shell::sort_index(state.model.sort));
             let _ = ui.set_checked(descending, state.model.sort_descending);
+            let _ = ui.set_selected_index(
+                interval_combo,
+                shell::interval_index(state.slideshow_interval),
+            );
+            let _ = ui.set_checked(loop_check, state.slideshow_loop);
             if state.model.search.is_empty() {
                 let _ = ui.set_text(search, "");
             }
         }
-        if dirty || shell_dirty {
-            refresh_shell(
-                &mut ui,
-                &state,
-                &store,
-                notice.as_deref(),
-                window,
-                status,
-                page_label,
-            );
+
+        // Slideshow timing (PG-113): the UI loop polls a deadline; prompt
+        // background wake-ups on GTK/Cocoa depend on B-199, so the bounded
+        // polling fallback documented in the PRD stays in place.
+        if state.slideshow_playing() {
+            let now = Instant::now();
+            let due = match slideshow_deadline {
+                Some(deadline) => now >= deadline,
+                None => true,
+            };
+            if due {
+                match state.tick_slideshow(&store) {
+                    SlideTick::Advanced(_) | SlideTick::Ended => {
+                        viewer_dirty = true;
+                        shell_dirty = true;
+                    }
+                    SlideTick::Idle => {}
+                }
+                slideshow_deadline =
+                    Some(now + Duration::from_secs(u64::from(state.slideshow_interval())));
+            }
+        } else {
+            slideshow_deadline = None;
         }
+
         if dirty {
             render_grid(
                 &mut ui,
@@ -950,7 +1351,7 @@ fn main() {
                 generation,
             );
         }
-        if dirty || inspector_dirty {
+        if dirty || inspector_dirty || viewer_dirty {
             render_inspector(
                 &mut ui,
                 &state,
@@ -968,6 +1369,32 @@ fn main() {
                 generation,
             );
         }
+        let mut unsupported_fit = false;
+        if dirty || viewer_dirty {
+            unsupported_fit = render_viewer(
+                &mut ui,
+                &state,
+                &store,
+                &viewer_pane_ids,
+                &mut viewed_photo,
+                &mut viewer_error,
+            );
+            if unsupported_fit {
+                state.toggle_viewer_fit();
+                notice = Some("1:1 is not supported on this backend; showing fit".to_owned());
+            }
+        }
+        if dirty || shell_dirty || viewer_dirty || unsupported_fit {
+            refresh_shell(
+                &mut ui,
+                &state,
+                &store,
+                notice.as_deref(),
+                window,
+                status,
+                page_label,
+            );
+        }
     }
 
     pool.cancel_all();
@@ -977,6 +1404,8 @@ fn main() {
     store.last_folder = state.root.as_ref().map(|root| root.display().to_string());
     store.settings.sort = shell::SORT_LABELS[shell::sort_index(state.model.sort)].to_lowercase();
     store.settings.sort_descending = state.model.sort_descending;
+    store.settings.slide_interval_secs = state.slideshow_interval;
+    store.settings.loop_slideshow = state.slideshow_loop;
     let _ = store.save_to(&store_path);
 }
 

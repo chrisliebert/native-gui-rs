@@ -8,7 +8,7 @@
 //! invalid-file containment), the grid math, and the thumbnail cache/queue
 //! (production, cache hits and invalidation, failure containment, coalescing,
 //! stale-generation rejection), and the shell grid layer (paging, tile
-//! selection, tile fit).
+//! selection, tile fit, inspector, viewer/slideshow flow, keyboard map).
 
 #[path = "common/photo_gallery/mod.rs"]
 mod photo_gallery;
@@ -442,6 +442,109 @@ fn main() {
         saved && reloaded,
     ));
     let _ = std::fs::remove_file(&inspector_file);
+
+    // 14. Shell viewer flow (PG-113, B-241): open at the selection with
+    // wrap-around stepping, fit toggling, and Escape back to the grid.
+    let mut viewer_state = ShellState::new(6);
+    viewer_state.model.apply_scan(
+        (0..7)
+            .map(|index| {
+                Photo::from_parts(
+                    Path::new(&format!("/view/{index:02}.jpg")),
+                    index + 1,
+                    Some(index),
+                )
+            })
+            .collect(),
+    );
+    let flat = RatingsStore::new();
+    viewer_state.apply(&flat, ShellCommand::SelectPageRow(1));
+    let opened = viewer_state.apply(&flat, ShellCommand::OpenViewer).viewer;
+    let label = viewer_state.viewer_label(&flat) == "01.jpg — 2 / 7";
+    let stepped =
+        viewer_state.viewer_step(&flat, -2) && viewer_state.viewer_position(&flat) == Some((7, 7));
+    let wrapped =
+        viewer_state.viewer_step(&flat, 1) && viewer_state.viewer_position(&flat) == Some((1, 7));
+    let fit = viewer_state.toggle_viewer_fit()
+        && viewer_state.viewer_fit() == Some(FitMode::Actual)
+        && viewer_state.toggle_viewer_fit();
+    let escaped = viewer_state.viewer_escape(&flat)
+        && !viewer_state.viewer_open()
+        && viewer_state.model.selected().map(Photo::file_name) == Some("00.jpg".to_owned());
+    results.push((
+        "the shell viewer opens, steps with wrap, toggles fit, and escapes back",
+        opened && label && stepped && wrapped && fit && escaped,
+    ));
+
+    // 15. Shell slideshow flow (PG-113): Space toggles, ticks advance, the
+    // non-looping end hints, replay restarts, and chrome hides while playing.
+    let started = viewer_state
+        .apply(&flat, ShellCommand::ToggleSlideshow)
+        .viewer;
+    let playing = viewer_state.slideshow_playing()
+        && viewer_state.slideshow_indicator().as_deref() == Some("▶ 5 s")
+        && !viewer_state.chrome_visible();
+    let advanced = viewer_state.tick_slideshow(&flat) == SlideTick::Advanced(1);
+    let mut viewer_ratings = RatingsStore::new();
+    let rated_current = viewer_state.rate_selection(&mut viewer_ratings, 4).changed
+        && viewer_ratings.ratings.get("/view/01.jpg").copied() == Some(4);
+    let paused = viewer_state.viewer_step(&flat, 1) && !viewer_state.slideshow_playing();
+    viewer_state.set_slideshow_loop(false);
+    viewer_state.viewer_jump(&flat, true);
+    let restarted = viewer_state.toggle_slideshow(&flat);
+    let ended = viewer_state.tick_slideshow(&flat) == SlideTick::Ended
+        && viewer_state.viewer_hint() == Some("End of album — Space to replay");
+    let replay = viewer_state.toggle_slideshow(&flat)
+        && viewer_state.viewer_position(&flat) == Some((1, 7))
+        && viewer_state.viewer_hint().is_none();
+    let interval = viewer_state.set_slideshow_interval(2) && viewer_state.slideshow_interval() == 2;
+    results.push((
+        "the shell slideshow toggles, ticks, ends, and replays",
+        started
+            && playing
+            && advanced
+            && rated_current
+            && paused
+            && restarted
+            && ended
+            && replay
+            && interval,
+    ));
+
+    // 16. Grid keyboard map (PG-113): normalized keys drive selection,
+    // paging, rating, and clear-on-Escape while the viewer is closed.
+    let mut key_state = ShellState::new(6);
+    key_state.model.apply_scan(
+        (0..9)
+            .map(|index| {
+                Photo::from_parts(
+                    Path::new(&format!("/keys/{index:02}.jpg")),
+                    index + 1,
+                    Some(index),
+                )
+            })
+            .collect(),
+    );
+    let left = key_state.key_command(shell::NavKey::Left)
+        == Some(shell::KeyCommand::Shell(ShellCommand::MoveSelection(-1)));
+    let enter = key_state.key_command(shell::NavKey::Enter)
+        == Some(shell::KeyCommand::Shell(ShellCommand::OpenViewer));
+    let digit = key_state.key_command(shell::NavKey::Digit(3)) == Some(shell::KeyCommand::Rate(3));
+    let favorite =
+        key_state.key_command(shell::NavKey::Favorite) == Some(shell::KeyCommand::ToggleFavorite);
+    let normalized = shell::nav_key("U+0027", false) == Some(shell::NavKey::Right)
+        && shell::nav_key("Right", false) == Some(shell::NavKey::Right)
+        && shell::nav_key("F5", false) == Some(shell::NavKey::Rescan)
+        && shell::nav_key("f", true) == Some(shell::NavKey::FocusSearch);
+    let moved = key_state.apply(&flat, ShellCommand::MoveSelection(1)).dirty
+        && key_state.model.selected().map(Photo::file_name) == Some("00.jpg".to_owned());
+    let home = key_state.select_edge(&flat, true)
+        && key_state.model.selected().map(Photo::file_name) == Some("08.jpg".to_owned());
+    let cleared = key_state.clear_search_or_selection() && key_state.model.selection.is_none();
+    results.push((
+        "the grid keyboard map normalizes and drives the shell",
+        left && enter && digit && favorite && normalized && moved && home && cleared,
+    ));
 
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
