@@ -19,6 +19,8 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 
 - `cargo nextest run --profile ci` — L1–L2 tests (Mock backend, works headless); `cargo test` also works.
 - `cargo check --examples` — type-check every example (default features).
+- `python scripts/check_backlog.py` — validate backlog table hygiene (8 cells per row, unique ids, valid status/priority) after editing `docs/backlog.md`; `--fix` repairs malformed rows in place.
+- `python scripts/check_example_coverage.py` — verify `gui_widget_*`/`mock_widget_*` twins and mock/native runner-script wiring for every example.
 - `cargo check --features gtk-backend --lib` — check the Linux backend.
 - `cargo check --examples --features gtk-backend` — type-check native examples against GTK.
 - `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).

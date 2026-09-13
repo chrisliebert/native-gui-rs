@@ -8,6 +8,7 @@ set -euo pipefail
 
 examples=(
   gui_multi_widget
+  gui_declarative_demo
   gui_widget_window
   gui_widget_container
   gui_widget_container_directions

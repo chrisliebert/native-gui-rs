@@ -54,6 +54,11 @@ cross-compile checks you can run without a Mac.
   cargo run --features gtk-backend --example gui_widget_button
   bash scripts/run_widget_examples_headless.sh   # Linux, headless
 
+- Validate repository hygiene (fast, no Rust build needed):
+
+  python scripts/check_backlog.py            # backlog table structure and ids
+  python scripts/check_example_coverage.py   # example twins and runner wiring
+
 ## Code style
 
 - Keep public API additions small and backend-agnostic.
@@ -68,6 +73,7 @@ cross-compile checks you can run without a Mac.
 - [ ] Native and Mock examples updated when relevant.
 - [ ] Documentation updated.
 - [ ] cargo nextest run --profile ci passes locally.
+- [ ] python scripts/check_backlog.py and python scripts/check_example_coverage.py pass.
 
 ## Community and sponsorship
 
