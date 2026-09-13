@@ -1582,29 +1582,58 @@ impl<B: Backend> Ui<B> {
         }
     }
 
+    /// Runs the event loop until `WindowClosed`, handing `handler` both the
+    /// UI and the event so it can mutate widgets inline.
+    ///
+    /// This is the loop behind the `app` bootstrap: each event gets the same
+    /// pre-handler treatment as [`Self::dispatch_events`] (layout-root
+    /// recompute, focus bookkeeping, registered callbacks), then `handler`
+    /// runs with `&mut Ui`. Returning `Ok(false)` stops the loop early;
+    /// `WindowClosed` always stops it after the handler has seen the event.
+    pub(crate) fn run_event_loop_with<F>(&mut self, mut handler: F) -> GuiResult<()>
+    where
+        F: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<bool>,
+    {
+        loop {
+            let event = self.wait_event()?;
+            let closed = matches!(event, UiEvent::WindowClosed { .. });
+            self.pre_dispatch(&event);
+            let keep_running = handler(self, event)?;
+            if closed || !keep_running {
+                return Ok(());
+            }
+        }
+    }
+
     fn dispatch_event<F>(&mut self, event: UiEvent, handler: &mut F)
     where
         F: FnMut(UiEvent),
     {
+        self.pre_dispatch(&event);
+        handler(event);
+    }
+
+    /// Work shared by every dispatch path: layout recompute for the layout
+    /// root, focus bookkeeping, and registered callbacks.
+    fn pre_dispatch(&mut self, event: &UiEvent) {
         if let UiEvent::WindowResized {
             widget_id,
             width,
             height,
-        } = &event
+        } = event
         {
             if self.layout_root == Some(*widget_id) {
                 let _ = self.compute_layout(*widget_id, *width as f32, *height as f32);
             }
         }
-        if let UiEvent::FocusChanged { widget_id, focused } = &event {
+        if let UiEvent::FocusChanged { widget_id, focused } = event {
             if *focused {
                 self.focused = Some(*widget_id);
             } else if self.focused == Some(*widget_id) {
                 self.focused = None;
             }
         }
-        self.dispatch_registered_callbacks(&event);
-        handler(event);
+        self.dispatch_registered_callbacks(event);
     }
 
     /// Registers a callback triggered when the given window closes.
