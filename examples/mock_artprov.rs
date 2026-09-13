@@ -95,8 +95,10 @@ fn main() {
     for role in IconRole::ALL {
         for size in IconSize::ALL {
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
-                let first = native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
-                let second = native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                let first =
+                    native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                let second =
+                    native_gui_rs::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
                 coverage &= first.width == size.pixels() * PREVIEW_SCALE
                     && first.height == size.pixels() * PREVIEW_SCALE
                     && first.has_visible_pixels()
@@ -199,16 +201,19 @@ fn main() {
     let dark_written = demo.written.clone();
     harness.check(
         dark_written.len() == PREVIEW_ROLES.len() * 2
-            && dark_written.iter().all(|path| path
-                .file_name()
-                .map(|name| name.to_string_lossy().contains("_dark_"))
-                .unwrap_or(false)),
+            && dark_written.iter().all(|path| {
+                path.file_name()
+                    .map(|name| name.to_string_lossy().contains("_dark_"))
+                    .unwrap_or(false)
+            }),
         "dark render writes a fresh dark-mode raster per variant",
     );
     let light_reference = before_files
         .first()
         .and_then(|path| std::fs::read(path).ok());
-    let dark_reference = dark_written.first().and_then(|path| std::fs::read(path).ok());
+    let dark_reference = dark_written
+        .first()
+        .and_then(|path| std::fs::read(path).ok());
     harness.check(
         match (&light_reference, &dark_reference) {
             (Some(light), Some(dark)) => light != dark,
@@ -249,20 +254,17 @@ fn main() {
         "every native probe row reports the typed capability error verbatim",
     );
     harness.check(
-        ui.backend().shown.iter().all(|shown| {
-            !widgets
-                .native
-                .iter()
-                .any(|row| row.image == *shown)
-        }),
+        ui.backend()
+            .shown
+            .iter()
+            .all(|shown| !widgets.native.iter().any(|row| row.image == *shown)),
         "native probe images stay hidden when the lane has no system art",
     );
 
     // 9. Status lines summarize coverage and capability flags.
     harness.check(
-        label_text(&ui, widgets.status).is_some_and(|text| {
-            text.contains("24 roles") && text.contains("native: icons=false")
-        }),
+        label_text(&ui, widgets.status)
+            .is_some_and(|text| text.contains("24 roles") && text.contains("native: icons=false")),
         "status line summarizes coverage and capability flags",
     );
     harness.check(

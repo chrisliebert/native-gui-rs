@@ -17,7 +17,7 @@ use windows::Win32::Graphics::Gdi::{
     DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetDIBits, GetObjectW, GetStockObject,
     GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
     ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
-    StretchBlt, TextOutW, BACKGROUND_MODE, BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
+    StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
     CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH,
     DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, LOGFONTW,
     NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
@@ -92,8 +92,8 @@ use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon}
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
-    AlertLevel, Backend, CanvasPrimitive, CanvasScene, Color, ContainerDirection, MenuId,
-    MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
+    MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -412,6 +412,7 @@ pub struct Win32Backend {
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
+    canvas_surfaces: HashMap<WidgetId, CanvasSurface>,
     /// Live IME preedit string per widget while a composition is active;
     /// used to de-duplicate repeated `WM_IME_COMPOSITION` notifications.
     ime_preedits: HashMap<WidgetId, String>,
@@ -514,6 +515,7 @@ impl Win32Backend {
                 active_drag: None,
                 pending_events: VecDeque::new(),
                 canvas_scenes: HashMap::new(),
+                canvas_surfaces: HashMap::new(),
                 ime_preedits: HashMap::new(),
                 pending_high_surrogates: HashMap::new(),
                 accelerator_consumed_char: None,
@@ -1123,13 +1125,24 @@ unsafe extern "system" fn window_proc(
     }
 
     if msg == WM_PAINT {
-        // Canvas widgets replay their stored scene; only scenes applied
-        // through `set_canvas_scene` attach this property.
-        let prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
-        if !prop.0.is_null() {
+        // Canvas widgets replay their raster surface (PA-101a) and/or their
+        // stored scene; both are attached as window properties by
+        // `set_canvas_surface`/`set_canvas_scene`.
+        let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
+        let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+        if !surface_prop.0.is_null() || !scene_prop.0.is_null() {
             let mut ps = PAINTSTRUCT::default();
             let hdc = BeginPaint(hwnd, &mut ps);
-            paint_canvas_scene(hdc, &*(prop.0 as *const CanvasScene));
+            if !surface_prop.0.is_null() {
+                paint_canvas_surface(hdc, &*(surface_prop.0 as *const CanvasSurfaceProp));
+            }
+            if !scene_prop.0.is_null() {
+                paint_canvas_scene(
+                    hdc,
+                    &*(scene_prop.0 as *const CanvasScene),
+                    surface_prop.0.is_null(),
+                );
+            }
             let _ = EndPaint(hwnd, &ps);
             return LRESULT(0);
         }
@@ -1149,6 +1162,11 @@ unsafe extern "system" fn window_proc(
         let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
         if !scene_prop.0.is_null() {
             drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
+        }
+        // Release the raster surface attached by `set_canvas_surface`.
+        let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
+        if !surface_prop.0.is_null() {
+            drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
         }
         // Release the accessibility snapshot attached by `create_widget`.
         drop_a11y_snapshot(hwnd);
@@ -2424,7 +2442,8 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::Canvas {
                 // Seed from a declarative spec so the first paint already has
-                // the scene; `set_canvas_scene` handles later replacements.
+                // the scene and surface; `set_canvas_scene`/`set_canvas_surface`
+                // handle later replacements.
                 if let Some(scene) = &spec.canvas_scene {
                     if !scene
                         .primitives
@@ -2435,6 +2454,15 @@ impl Backend for Win32Backend {
                         let _ =
                             SetPropW(hwnd, w!("NGRS_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
                     }
+                }
+                if let Some(surface) = &spec.canvas_surface {
+                    self.canvas_surfaces.insert(spec.id, surface.clone());
+                    let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
+                    let _ = SetPropW(
+                        hwnd,
+                        w!("NGRS_CANVAS_SURFACE"),
+                        Some(HANDLE(boxed as *mut _)),
+                    );
                 }
             }
 
@@ -3560,6 +3588,29 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_canvas_surface(&mut self, widget_id: WidgetId, surface: &CanvasSurface) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        }
+        let hwnd = widget.hwnd;
+        self.canvas_surfaces.insert(widget_id, surface.clone());
+        unsafe {
+            // The native window owns the display bitmap through a property so
+            // `window_proc` can blit it during `WM_PAINT`.
+            let existing = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
+            if !existing.0.is_null() {
+                drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
+            }
+            let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
+            let _ = SetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"), Some(HANDLE(boxed as *mut _)));
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        Ok(())
+    }
+
     fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
         // Drop the old child-order entry, then re-attach (SetParent moves the
         // native window without destroying it).
@@ -3717,6 +3768,7 @@ impl Backend for Win32Backend {
         }
         self.demo_cube_widgets.remove(&widget_id);
         self.canvas_scenes.remove(&widget_id);
+        self.canvas_surfaces.remove(&widget_id);
         self.tooltips.remove(&widget_id);
         self.tooltip_controls.remove(&widget_id);
         self.link_urls.remove(&widget_id);
@@ -4311,14 +4363,12 @@ unsafe fn compose_icon_bitmaps(
 }
 
 /// Reads a device-dependent bitmap as top-down BGRA quads via `GetDIBits`.
-unsafe fn read_icon_bitmap_bgra(
-    bitmap: HBITMAP,
-    width: u32,
-    height: u32,
-) -> GuiResult<Vec<u8>> {
+unsafe fn read_icon_bitmap_bgra(bitmap: HBITMAP, width: u32, height: u32) -> GuiResult<Vec<u8>> {
     let hdc = GetDC(None);
     if hdc.0.is_null() {
-        return Err(GuiError::Backend("GetDC failed for icon decoding".to_owned()));
+        return Err(GuiError::Backend(
+            "GetDC failed for icon decoding".to_owned(),
+        ));
     }
 
     let mut header = BITMAPINFO {
@@ -4875,22 +4925,85 @@ unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
     );
 }
 
+/// Display form of a `CanvasSurface` for GDI: BGRA rows with alpha
+/// composited over white, because `StretchDIBits` ignores the alpha channel.
+struct CanvasSurfaceProp {
+    width: u32,
+    height: u32,
+    dib: Vec<u8>,
+}
+
+impl CanvasSurfaceProp {
+    fn new(surface: &CanvasSurface) -> Self {
+        let mut dib = Vec::with_capacity(surface.pixels().len());
+        for pixel in surface.pixels().chunks_exact(4) {
+            let alpha = u32::from(pixel[3]);
+            let blend = |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha)) / 255) as u8;
+            dib.push(blend(pixel[2]));
+            dib.push(blend(pixel[1]));
+            dib.push(blend(pixel[0]));
+            dib.push(255);
+        }
+        Self {
+            width: surface.width(),
+            height: surface.height(),
+            dib,
+        }
+    }
+}
+
+/// Blits the composited surface into `hdc` at 1:1. Called from `WM_PAINT` for
+/// windows carrying the `NGRS_CANVAS_SURFACE` property.
+unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: surface.width as i32,
+            biHeight: -(surface.height as i32), // top-down rows
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let _ = StretchDIBits(
+        hdc,
+        0,
+        0,
+        surface.width as i32,
+        surface.height as i32,
+        0,
+        0,
+        surface.width as i32,
+        surface.height as i32,
+        Some(surface.dib.as_ptr() as *const core::ffi::c_void),
+        &info,
+        DIB_RGB_COLORS,
+        SRCCOPY,
+    );
+}
+
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
 /// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
 /// carrying the `NGRS_CANVAS_SCENE` property (see `set_canvas_scene`).
 ///
 /// Scenes containing `CanvasPrimitive::Image` are rejected before they are
-/// stored, because GDI cannot decode image files.
-unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene) {
+/// stored, because GDI cannot decode image files. When a raster surface was
+/// painted first (`paint_background == false`), the white background fill is
+/// skipped so the scene overlays the surface.
+unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene, paint_background: bool) {
     // Deterministic white background, matching the other backends.
-    let bounds = RECT {
-        left: 0,
-        top: 0,
-        right: scene.logical_width.max(0.0) as i32,
-        bottom: scene.logical_height.max(0.0) as i32,
-    };
-    let white = GetStockObject(WHITE_BRUSH);
-    FillRect(hdc, &bounds, HBRUSH(white.0));
+    if paint_background {
+        let bounds = RECT {
+            left: 0,
+            top: 0,
+            right: scene.logical_width.max(0.0) as i32,
+            bottom: scene.logical_height.max(0.0) as i32,
+        };
+        let white = GetStockObject(WHITE_BRUSH);
+        FillRect(hdc, &bounds, HBRUSH(white.0));
+    }
 
     for primitive in &scene.primitives {
         match primitive {
@@ -8045,6 +8158,63 @@ mod tests {
                 !prop.0.is_null(),
                 "the previous asset survives a failed set"
             );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for PA-101a (B-272): `set_canvas_surface` blits the
+    /// composited RGBA buffer into the canvas window and the retained scene
+    /// draws on top of it.
+    #[test]
+    fn canvas_surface_paints_pixels_and_scene_overlays() {
+        use windows::Win32::Graphics::Gdi::GetPixel;
+        use windows::Win32::UI::WindowsAndMessaging::UpdateWindow;
+
+        let backend = Win32Backend::new("NgrsSurfaceSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Surface smoke"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.set_size(canvas, 8, 8).expect("canvas size");
+
+        let mut pixels = Vec::new();
+        for _ in 0..(8 * 8) {
+            pixels.extend_from_slice(&[255, 0, 0, 255]);
+        }
+        let surface = crate::CanvasSurface::from_rgba(8, 8, pixels).expect("surface");
+        ui.set_canvas_surface(canvas, &surface).expect("surface set");
+
+        let mut scene = crate::CanvasScene::new(8.0, 8.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: crate::CanvasRect {
+                x: 4,
+                y: 4,
+                width: 2,
+                height: 2,
+            },
+            fill: Some(Color::rgb(0, 0, 255)),
+            stroke: None,
+            stroke_width: 1,
+        });
+        ui.set_canvas_scene(canvas, &scene).expect("scene set");
+        ui.show(window).expect("show could succeed");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        unsafe {
+            let _ = UpdateWindow(canvas_hwnd);
+            let hdc = GetDC(Some(canvas_hwnd));
+            assert!(!hdc.0.is_null(), "canvas device context");
+            let surface_pixel = GetPixel(hdc, 1, 1);
+            let scene_pixel = GetPixel(hdc, 5, 5);
+            let _ = ReleaseDC(Some(canvas_hwnd), hdc);
+            assert_eq!(surface_pixel, colorref(Color::rgb(255, 0, 0)), "surface pixel");
+            assert_eq!(scene_pixel, colorref(Color::rgb(0, 0, 255)), "scene overlays the surface");
         }
 
         ui.remove(window).ok();

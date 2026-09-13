@@ -2343,8 +2343,12 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
         ));
     }
 
-    let (width, height, row_stride, samples) =
-        (width as usize, height as usize, bytes_per_row as usize, samples as usize);
+    let (width, height, row_stride, samples) = (
+        width as usize,
+        height as usize,
+        bytes_per_row as usize,
+        samples as usize,
+    );
     let mut rgba = vec![0u8; width * height * 4];
     for y in 0..height {
         for x in 0..width {
