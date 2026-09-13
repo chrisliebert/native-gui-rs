@@ -217,9 +217,7 @@ where
     ui.set_text(window, title)?;
     ui.show(window)?;
 
-    ui.run_event_loop_with(|ui, event| {
-        Ok(matches!(app.update(ui, event)?, AppFlow::Continue))
-    })?;
+    ui.run_event_loop_with(|ui, event| Ok(matches!(app.update(ui, event)?, AppFlow::Continue)))?;
 
     app.finish();
     Ok(())
@@ -263,6 +261,13 @@ mod tests {
     #[derive(Clone, Default)]
     struct Log(Rc<RefCell<Vec<String>>>);
 
+    /// The tests always drive the Mock backend; `run` resolves to the
+    /// compiled-in native backend under a feature lane, so the shared
+    /// `run_with` core is used directly and the module compiles everywhere.
+    fn run_mock<A: App<MockBackend>>(title: &str, app: A) -> GuiResult<()> {
+        run_with(title, MockBackend::default(), app)
+    }
+
     impl Log {
         fn push(&self, entry: impl Into<String>) {
             self.0.borrow_mut().push(entry.into());
@@ -285,7 +290,8 @@ mod tests {
             self.log.push("build");
             // Queue the close before the loop starts so `run` terminates
             // without a window manager.
-            ui.backend_mut().push_event(UiEvent::WindowClosed { widget_id: window });
+            ui.backend_mut()
+                .push_event(UiEvent::WindowClosed { widget_id: window });
             Ok(window)
         }
 
@@ -293,7 +299,8 @@ mod tests {
             let window = self.window.borrow().expect("build ran first");
             let shown = ui.backend_mut().shown.contains(&window);
             let title = ui.widget(window).and_then(|spec| spec.text.clone());
-            self.log.push(format!("update:{event:?}:shown={shown}:title={title:?}"));
+            self.log
+                .push(format!("update:{event:?}:shown={shown}:title={title:?}"));
             Ok(AppFlow::Continue)
         }
 
@@ -310,7 +317,7 @@ mod tests {
             window: Rc::default(),
         };
 
-        run("runner title", app).expect("runner should exit cleanly");
+        run_mock("runner title", app).expect("runner should exit cleanly");
 
         let entries = log.entries();
         assert_eq!(entries.first().map(String::as_str), Some("build"));
@@ -340,7 +347,8 @@ mod tests {
     impl App<MockBackend> for ExitOnFirstEvent {
         fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
             let window = ui.create(WidgetKind::Window, Some("exit test"))?;
-            ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+            ui.backend_mut()
+                .push_event(UiEvent::Clicked { widget_id: window });
             Ok(window)
         }
 
@@ -359,7 +367,7 @@ mod tests {
         let log = Log::default();
         let app = ExitOnFirstEvent { log: log.clone() };
 
-        run("exit", app).expect("AppFlow::Exit should end the loop");
+        run_mock("exit", app).expect("AppFlow::Exit should end the loop");
 
         let entries = log.entries();
         assert_eq!(entries.len(), 2, "one update plus finish: {entries:?}");
@@ -378,7 +386,7 @@ mod tests {
 
     #[test]
     fn non_window_root_is_rejected_with_a_typed_error() {
-        let err = run("bad root", BadBuild).expect_err("label roots must be rejected");
+        let err = run_mock("bad root", BadBuild).expect_err("label roots must be rejected");
         assert!(
             matches!(err, GuiError::Backend(ref message) if message.contains("root Window")),
             "unexpected error: {err:?}"
@@ -395,7 +403,7 @@ mod tests {
 
     #[test]
     fn build_errors_propagate_before_the_loop_starts() {
-        let err = run("failing", FailingBuild).expect_err("build errors must surface");
+        let err = run_mock("failing", FailingBuild).expect_err("build errors must surface");
         assert_eq!(err, GuiError::UnsupportedWidget("test build failure"));
     }
 
@@ -436,7 +444,7 @@ mod tests {
             seen_window_resized: Rc::clone(&seen),
         };
 
-        run("resize", app).expect("runner should exit cleanly");
+        run_mock("resize", app).expect("runner should exit cleanly");
         assert_eq!(*seen.borrow(), Some((800, 600)));
     }
 }

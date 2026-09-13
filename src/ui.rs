@@ -11,7 +11,7 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Color, ContainerDirection, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -116,6 +116,14 @@ pub trait Backend {
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()>;
     /// Sets image source for image-capable widgets.
     fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()>;
+
+    /// Sets how an image scales into its bounds (PG-102).
+    ///
+    /// The default returns a typed capability error so a backend without an
+    /// image surface never silently ignores the request.
+    fn set_image_fit(&mut self, _widget_id: WidgetId, _fit: ImageFit) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("set_image_fit".to_owned()))
+    }
     /// Sets date value (`YYYY-MM-DD`) for date-capable widgets.
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()>;
     /// Sets URL for link-capable widgets.
@@ -921,6 +929,22 @@ impl<B: Backend> Ui<B> {
 
         spec.image_source = Some(source.to_owned());
         self.backend.set_image_source(widget_id, source)
+    }
+
+    /// Sets how an image scales into its bounds (PG-102).
+    ///
+    /// Validates the widget kind, records the mode on the shared spec, then
+    /// forwards to the backend so unsupported lanes report a typed error.
+    pub fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_fit"));
+        }
+
+        spec.image_fit = fit;
+        self.backend.set_image_fit(widget_id, fit)
     }
 
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.

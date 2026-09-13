@@ -93,7 +93,7 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
-    MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -2425,6 +2425,12 @@ impl Backend for Win32Backend {
                 if let Some(source) = &spec.image_source {
                     let _ = apply_image_source(hwnd, source);
                 }
+                // `paint_image_asset` reads the fit mode from this property.
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NGRS_IMAGE_FIT"),
+                    Some(HANDLE(image_fit_code(spec.image_fit) as usize as *mut _)),
+                );
             }
 
             if spec.kind == WidgetKind::SpinBox {
@@ -3369,6 +3375,26 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Image {
+            return Err(GuiError::UnsupportedWidget("set_image_fit"));
+        }
+
+        let hwnd = widget.hwnd;
+        unsafe {
+            let _ = SetPropW(
+                hwnd,
+                w!("NGRS_IMAGE_FIT"),
+                Some(HANDLE(image_fit_code(fit) as usize as *mut _)),
+            );
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        Ok(())
+    }
+
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3852,7 +3878,8 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::Image {
             // Owner-drawn statics ignore `BM_CLICK`; queue the same event a
             // real click produces (PG-101), mirroring the LinkLabel arm.
-            self.pending_events.push_back(UiEvent::Clicked { widget_id });
+            self.pending_events
+                .push_back(UiEvent::Clicked { widget_id });
             return Ok(());
         }
 
@@ -4511,8 +4538,100 @@ unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
     Ok(())
 }
 
-/// Paints an image static: clears the frame, then scales the decoded bitmap
-/// to fit (preserving the aspect ratio) and centers it.
+/// Encodes an `ImageFit` for the `NGRS_IMAGE_FIT` window property.
+fn image_fit_code(fit: ImageFit) -> u32 {
+    match fit {
+        ImageFit::Contain => 0,
+        ImageFit::Cover => 1,
+        ImageFit::Fill => 2,
+        ImageFit::None => 3,
+    }
+}
+
+/// Decodes an `NGRS_IMAGE_FIT` window-property value (unknown -> `Contain`).
+fn image_fit_from_code(code: usize) -> ImageFit {
+    match code {
+        1 => ImageFit::Cover,
+        2 => ImageFit::Fill,
+        3 => ImageFit::None,
+        _ => ImageFit::Contain,
+    }
+}
+
+/// Destination and source rectangles for one `ImageFit` mode, relative to the
+/// item rectangle. Extracted from the paint path so the math is unit-testable
+/// without a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ImageFitGeometry {
+    dest_x: i32,
+    dest_y: i32,
+    dest_w: i32,
+    dest_h: i32,
+    src_x: i32,
+    src_y: i32,
+    src_w: i32,
+    src_h: i32,
+}
+
+/// Computes the `ImageFit` destination and source rectangles (PG-102).
+///
+/// Returns `None` for degenerate rectangles, which is also when the paint
+/// path has nothing to draw. All modes center their destination; `Cover`
+/// center-crops the source, `None` stays at the image's natural size.
+fn image_fit_geometry(
+    width: i32,
+    height: i32,
+    image_width: i32,
+    image_height: i32,
+    fit: ImageFit,
+) -> Option<ImageFitGeometry> {
+    if width <= 0 || height <= 0 || image_width <= 0 || image_height <= 0 {
+        return None;
+    }
+
+    let (dest_w, dest_h, src_x, src_y, src_w, src_h) = match fit {
+        ImageFit::Contain => {
+            let scale = (width as f64 / image_width as f64).min(height as f64 / image_height as f64);
+            (
+                ((image_width as f64 * scale).round() as i32).max(1),
+                ((image_height as f64 * scale).round() as i32).max(1),
+                0,
+                0,
+                image_width,
+                image_height,
+            )
+        }
+        ImageFit::Cover => {
+            let scale = (width as f64 / image_width as f64).max(height as f64 / image_height as f64);
+            let src_w = ((width as f64 / scale).round() as i32).clamp(1, image_width);
+            let src_h = ((height as f64 / scale).round() as i32).clamp(1, image_height);
+            (
+                width,
+                height,
+                (image_width - src_w) / 2,
+                (image_height - src_h) / 2,
+                src_w,
+                src_h,
+            )
+        }
+        ImageFit::Fill => (width, height, 0, 0, image_width, image_height),
+        ImageFit::None => (image_width, image_height, 0, 0, image_width, image_height),
+    };
+
+    Some(ImageFitGeometry {
+        dest_x: (width - dest_w) / 2,
+        dest_y: (height - dest_h) / 2,
+        dest_w,
+        dest_h,
+        src_x,
+        src_y,
+        src_w,
+        src_h,
+    })
+}
+
+/// Paints an image static: clears the frame, then applies the widget's
+/// `ImageFit` mode (PG-102) through `image_fit_geometry`.
 unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
     let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
 
@@ -4533,24 +4652,20 @@ unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
 
     let width = rect.right - rect.left;
     let height = rect.bottom - rect.top;
-    if width > 0 && height > 0 {
-        let scale = (width as f64 / asset.width as f64).min(height as f64 / asset.height as f64);
-        let target_width = ((asset.width as f64 * scale).round() as i32).max(1);
-        let target_height = ((asset.height as f64 * scale).round() as i32).max(1);
-        let x = rect.left + (width - target_width) / 2;
-        let y = rect.top + (height - target_height) / 2;
+    let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize);
+    if let Some(geometry) = image_fit_geometry(width, height, asset.width, asset.height, fit) {
         let _ = SetStretchBltMode(hdc, HALFTONE);
         let _ = StretchBlt(
             hdc,
-            x,
-            y,
-            target_width,
-            target_height,
+            rect.left + geometry.dest_x,
+            rect.top + geometry.dest_y,
+            geometry.dest_w,
+            geometry.dest_h,
             Some(memory),
-            0,
-            0,
-            asset.width,
-            asset.height,
+            geometry.src_x,
+            geometry.src_y,
+            geometry.src_w,
+            geometry.src_h,
             SRCCOPY,
         );
     }
@@ -5836,12 +5951,10 @@ impl Win32Backend {
                 // `STN_CLICKED` shares `BN_CLICKED`'s value 0.
                 Some(UiEvent::Clicked { widget_id })
             }
-            WidgetKind::Image if notification_code == STN_DBLCLK => {
-                Some(UiEvent::Activated {
-                    widget_id,
-                    index: None,
-                })
-            }
+            WidgetKind::Image if notification_code == STN_DBLCLK => Some(UiEvent::Activated {
+                widget_id,
+                index: None,
+            }),
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_DBLCLK
                     && self.row_drag_sources.contains(&widget_id) =>
@@ -8095,6 +8208,47 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// Unit evidence for PG-102: the four `ImageFit` modes differ exactly in
+    /// scale policy, and `Cover` center-crops the overflow.
+    #[test]
+    fn image_fit_geometry_covers_all_modes() {
+        // A 2x1 image in a 4x4 box: contain letterboxes vertically, cover
+        // crops to the center square, fill stretches, none stays natural.
+        let contain = image_fit_geometry(4, 4, 2, 1, ImageFit::Contain).expect("contain");
+        assert_eq!(
+            (contain.dest_w, contain.dest_h, contain.dest_x, contain.dest_y),
+            (4, 2, 0, 1)
+        );
+        assert_eq!(
+            (contain.src_x, contain.src_y, contain.src_w, contain.src_h),
+            (0, 0, 2, 1)
+        );
+
+        let cover = image_fit_geometry(4, 4, 2, 1, ImageFit::Cover).expect("cover");
+        assert_eq!((cover.dest_w, cover.dest_h), (4, 4));
+        assert_eq!(
+            (cover.src_x, cover.src_y, cover.src_w, cover.src_h),
+            (0, 0, 1, 1)
+        );
+
+        let fill = image_fit_geometry(4, 4, 2, 1, ImageFit::Fill).expect("fill");
+        assert_eq!((fill.dest_w, fill.dest_h), (4, 4));
+        assert_eq!((fill.src_w, fill.src_h), (2, 1));
+
+        let natural = image_fit_geometry(4, 4, 2, 1, ImageFit::None).expect("none");
+        assert_eq!(
+            (
+                natural.dest_w,
+                natural.dest_h,
+                natural.dest_x,
+                natural.dest_y
+            ),
+            (2, 1, 1, 1)
+        );
+
+        assert!(image_fit_geometry(0, 4, 2, 1, ImageFit::Contain).is_none());
+    }
+
     /// Runtime evidence for PG-101 (B-235): an `Image` is an `SS_NOTIFY`
     /// owner-drawn static whose `STN_CLICKED`/`STN_DBLCLK` notifications
     /// surface as `Clicked`/`Activated`, `Ui::activate` behaves like a real
@@ -8204,6 +8358,14 @@ mod tests {
             )),
             "Return on a focused image reports Activated"
         );
+
+        // PG-102: `set_image_fit` records the fit for the paint path.
+        let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        assert_eq!(image_fit_from_code(fit_prop), ImageFit::Contain);
+        ui.set_image_fit(image, ImageFit::Cover)
+            .expect("set fit");
+        let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
+        assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
         ui.remove(window).ok();
     }

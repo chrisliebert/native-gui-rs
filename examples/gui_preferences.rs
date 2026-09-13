@@ -5,58 +5,70 @@
 //! The shared model lives in `examples/common/preferences_core.rs`; the
 //! headless counterpart is `examples/mock_preferences.rs`.
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 #[path = "common/preferences_core.rs"]
 mod preferences_core;
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-#[path = "common/platform_backend.rs"]
-mod platform_backend;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
+use native_gui_rs::app::{self, App, AppFlow};
+use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use preferences_core::{LogLevel, Preferences, Theme};
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-type LabUi = Ui<platform_backend::NativeBackend>;
+/// Widget ids created by [`build_widgets`].
+#[derive(Clone, Copy)]
+struct Ids {
+    window: WidgetId,
+    restore: WidgetId,
+    updates: WidgetId,
+    theme_list: WidgetId,
+    font_spin: WidgetId,
+    wrap: WidgetId,
+    recent_spin: WidgetId,
+    expand: WidgetId,
+    advanced_box: WidgetId,
+    logging: WidgetId,
+    level_list: WidgetId,
+    save_button: WidgetId,
+    reset_button: WidgetId,
+    revert_button: WidgetId,
+    status: WidgetId,
+    message: WidgetId,
+}
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsPreferences").expect("create backend");
-    let mut ui = Ui::new(backend);
-    let mut prefs = Preferences::new();
-
-    let data_dir = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
-    let path = Preferences::default_path(&data_dir);
-    if let Err(err) = prefs.load_from(&path) {
-        prefs.message = format!("Preferences file could not be read: {err}");
+impl Ids {
+    /// The subset synchronized from the settings model.
+    fn controls(&self) -> Controls {
+        Controls {
+            restore: self.restore,
+            updates: self.updates,
+            theme_list: self.theme_list,
+            font_spin: self.font_spin,
+            wrap: self.wrap,
+            recent_spin: self.recent_spin,
+            logging: self.logging,
+            level_list: self.level_list,
+        }
     }
+}
 
+/// App state driven by [`app::run`].
+struct PreferencesApp {
+    prefs: Preferences,
+    path: PathBuf,
+    ids: Option<Ids>,
+}
+
+impl PreferencesApp {
+    fn new() -> Self {
+        Self {
+            prefs: Preferences::new(),
+            path: PathBuf::new(),
+            ids: None,
+        }
+    }
+}
+
+/// Builds the widget tree; returns the ids the event loop works with.
+fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -> GuiResult<Ids> {
     let window = ui
         .create(WidgetKind::Window, Some("Preferences"))
         .expect("window should be created");
@@ -278,7 +290,7 @@ fn main() {
 
     // Initial synchronization + visibility of the collapsible section.
     sync_controls(
-        &mut ui,
+        ui,
         Controls {
             restore,
             updates,
@@ -289,120 +301,122 @@ fn main() {
             logging,
             level_list,
         },
-        &prefs,
+        prefs,
     );
-    apply_advanced_visibility(&mut ui, advanced_box, prefs.advanced_expanded());
-    refresh_chrome(&mut ui, window, status, message, &prefs, &path);
+    apply_advanced_visibility(ui, advanced_box, prefs.advanced_expanded());
+    refresh_chrome(ui, window, status, message, prefs, path);
 
-    ui.show(window).expect("show window");
+    Ok(Ids {
+        window,
+        restore,
+        updates,
+        theme_list,
+        font_spin,
+        wrap,
+        recent_spin,
+        expand,
+        advanced_box,
+        logging,
+        level_list,
+        save_button,
+        reset_button,
+        revert_button,
+        status,
+        message,
+    })
+}
 
-    loop {
-        let event = match ui.wait_event() {
-            Ok(event) => event,
-            Err(err) => {
-                eprintln!("event loop error: {err}");
-                break;
-            }
-        };
+impl<B: Backend> App<B> for PreferencesApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let data_dir = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
+        self.path = Preferences::default_path(&data_dir);
+        if let Err(err) = self.prefs.load_from(&self.path) {
+            self.prefs.message = format!("Preferences file could not be read: {err}");
+        }
+
+        let ids = build_widgets(ui, &self.prefs, &self.path)?;
+        self.ids = Some(ids);
+        Ok(ids.window)
+    }
+
+    /// One event-loop step; `app::run` hands over `&mut Ui`, so the controls
+    /// and chrome refresh inline.
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if matches!(event, UiEvent::WindowClosed { .. }) {
+            return Ok(AppFlow::Exit);
+        }
+        let ids = self.ids.expect("build() runs first");
+        let path = &self.path;
 
         let mut handled = true;
         match event {
-            UiEvent::WindowClosed { .. } => break,
-            UiEvent::Toggled { widget_id, checked } if widget_id == restore => {
-                prefs.set_restore_session(checked)
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.restore => {
+                self.prefs.set_restore_session(checked)
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == updates => {
-                prefs.set_check_updates(checked)
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.updates => {
+                self.prefs.set_check_updates(checked)
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == wrap => {
-                prefs.set_word_wrap(checked)
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.wrap => {
+                self.prefs.set_word_wrap(checked)
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == logging => {
-                prefs.set_advanced_logging(checked)
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.logging => {
+                self.prefs.set_advanced_logging(checked)
             }
-            UiEvent::Toggled { widget_id, checked } if widget_id == expand => {
-                if checked != prefs.advanced_expanded() {
-                    prefs.toggle_advanced();
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.expand => {
+                if checked != self.prefs.advanced_expanded() {
+                    self.prefs.toggle_advanced();
                 }
-                apply_advanced_visibility(&mut ui, advanced_box, checked);
+                apply_advanced_visibility(ui, ids.advanced_box, checked);
             }
-            UiEvent::ValueChanged { widget_id, value } if widget_id == font_spin => {
-                let _ = prefs.set_font_size(value.clamp(0, 999) as u32);
+            UiEvent::ValueChanged { widget_id, value } if widget_id == ids.font_spin => {
+                let _ = self.prefs.set_font_size(value.clamp(0, 999) as u32);
             }
-            UiEvent::ValueChanged { widget_id, value } if widget_id == recent_spin => {
-                let _ = prefs.set_recent_files(value.clamp(0, 999) as u32);
+            UiEvent::ValueChanged { widget_id, value } if widget_id == ids.recent_spin => {
+                let _ = self.prefs.set_recent_files(value.clamp(0, 999) as u32);
             }
             UiEvent::SelectionChanged {
                 widget_id,
                 index: Some(index),
                 ..
-            } if widget_id == theme_list => {
+            } if widget_id == ids.theme_list => {
                 if let Some(theme) = Theme::ALL.get(index) {
-                    prefs.set_theme(*theme);
+                    self.prefs.set_theme(*theme);
                 }
             }
             UiEvent::SelectionChanged {
                 widget_id,
                 index: Some(index),
                 ..
-            } if widget_id == level_list => {
+            } if widget_id == ids.level_list => {
                 if let Some(level) = LogLevel::ALL.get(index) {
-                    prefs.set_log_level(*level);
+                    self.prefs.set_log_level(*level);
                 }
             }
-            UiEvent::Clicked { widget_id } if widget_id == save_button => {
-                if let Err(err) = prefs.save_to(&path) {
-                    prefs.message = format!("Save failed: {err}");
+            UiEvent::Clicked { widget_id } if widget_id == ids.save_button => {
+                if let Err(err) = self.prefs.save_to(path) {
+                    self.prefs.message = format!("Save failed: {err}");
                 }
             }
-            UiEvent::Clicked { widget_id } if widget_id == reset_button => {
-                prefs.reset_defaults();
-                sync_controls(
-                    &mut ui,
-                    Controls {
-                        restore,
-                        updates,
-                        theme_list,
-                        font_spin,
-                        wrap,
-                        recent_spin,
-                        logging,
-                        level_list,
-                    },
-                    &prefs,
-                );
+            UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
+                self.prefs.reset_defaults();
+                sync_controls(ui, ids.controls(), &self.prefs);
             }
-            UiEvent::Clicked { widget_id } if widget_id == revert_button => {
-                prefs.revert();
-                sync_controls(
-                    &mut ui,
-                    Controls {
-                        restore,
-                        updates,
-                        theme_list,
-                        font_spin,
-                        wrap,
-                        recent_spin,
-                        logging,
-                        level_list,
-                    },
-                    &prefs,
-                );
+            UiEvent::Clicked { widget_id } if widget_id == ids.revert_button => {
+                self.prefs.revert();
+                sync_controls(ui, ids.controls(), &self.prefs);
             }
             _ => handled = false,
         }
 
         if handled {
-            refresh_chrome(&mut ui, window, status, message, &prefs, &path);
+            refresh_chrome(ui, ids.window, ids.status, ids.message, &self.prefs, path);
         }
+
+        Ok(AppFlow::Continue)
     }
 }
 
 /// Widget ids synchronized from the settings model.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
 #[derive(Clone, Copy)]
 struct Controls {
     restore: WidgetId,
@@ -416,11 +430,7 @@ struct Controls {
 }
 
 /// Pushes the current settings into the controls.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn sync_controls(ui: &mut LabUi, controls: Controls, prefs: &Preferences) {
+fn sync_controls<B: Backend>(ui: &mut Ui<B>, controls: Controls, prefs: &Preferences) {
     let settings = prefs.settings();
     let _ = ui.set_checked(controls.restore, settings.restore_session);
     let _ = ui.set_checked(controls.updates, settings.check_updates);
@@ -445,11 +455,7 @@ fn sync_controls(ui: &mut LabUi, controls: Controls, prefs: &Preferences) {
 }
 
 /// Shows or hides the collapsible advanced section.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn apply_advanced_visibility(ui: &mut LabUi, advanced_box: WidgetId, expanded: bool) {
+fn apply_advanced_visibility<B: Backend>(ui: &mut Ui<B>, advanced_box: WidgetId, expanded: bool) {
     if expanded {
         let _ = ui.show(advanced_box);
     } else {
@@ -458,12 +464,8 @@ fn apply_advanced_visibility(ui: &mut LabUi, advanced_box: WidgetId, expanded: b
 }
 
 /// Refreshes the window title, status line, and message label.
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-))]
-fn refresh_chrome(
-    ui: &mut LabUi,
+fn refresh_chrome<B: Backend>(
+    ui: &mut Ui<B>,
     window: WidgetId,
     status: WidgetId,
     message: WidgetId,
@@ -486,10 +488,13 @@ fn refresh_chrome(
     let _ = ui.set_text(message, &prefs.message);
 }
 
-#[cfg(not(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-)))]
-fn main() {
-    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+fn main() -> GuiResult<()> {
+    if !app::has_native_backend() {
+        eprintln!(
+            "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+        );
+        return Ok(());
+    }
+
+    app::run("Preferences", PreferencesApp::new())
 }
