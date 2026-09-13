@@ -12,7 +12,7 @@ use std::path::Path;
 
 use native_gui_rs::declarative::{DeclarativeUi, Node};
 use native_gui_rs::{
-    Backend, Color, GuiError, GuiResult, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Color, GuiError, GuiResult, MenuItemId, Routes, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use taffy::style::FlexDirection;
 
@@ -230,9 +230,41 @@ pub enum Action {
     Quit,
 }
 
+/// Typed messages produced by the board's event-route table (DX-004).
+///
+/// The former `handle_event` match is now a [`Routes`] table built from the
+/// widget ids plus one [`TodoBoard::handle_message`] arm per message, so the
+/// widget-id comparisons live in one place and unrouted events are ignored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BoardMessage {
+    /// Add the current draft (Add button or the New Task menu item).
+    AddDraft,
+    /// Add the submitted text (Enter on the task input).
+    SubmitDraft(String),
+    /// The draft input changed.
+    DraftChanged(String),
+    /// Remove every task from the Done column.
+    ClearDone,
+    /// Quit the app (Quit menu item or the window closing).
+    Quit,
+    /// A column list selection changed.
+    Select {
+        col: Column,
+        selected: Option<String>,
+        index: Option<usize>,
+    },
+    /// Move the selected task of `col` one column left.
+    MoveLeft(Column),
+    /// Move the selected task of `col` one column right.
+    MoveRight(Column),
+    /// Delete the selected task of `col`.
+    Delete(Column),
+}
+
 pub struct TodoBoard {
     pub state: AppState,
     pub widgets: Widgets,
+    routes: Routes<BoardMessage>,
     /// Selection per column, by (title, index), mirrored from native events.
     pub selection: [Option<Selection>; 3],
     /// Live draft text from the add-task input.
@@ -287,6 +319,52 @@ fn column_node<'a>(col: Column, widgets: &'a mut ColumnWidgets) -> Node<'a> {
     );
 
     node
+}
+
+/// Builds the board's event-route table once the widget ids are known
+/// (DX-004).
+///
+/// Fixed messages cover the buttons and menu items; payload mappers cover the
+/// input (`TextChanged`/`TextSubmitted`), each column list (`SelectionChanged`
+/// carries the column), and the window (only `WindowClosed` maps to `Quit`,
+/// so resize events stay unrouted).
+fn build_routes(widgets: &Widgets) -> Routes<BoardMessage> {
+    let mut routes = Routes::new();
+
+    routes.on(widgets.add_button, BoardMessage::AddDraft);
+    routes.on(widgets.clear_done_button, BoardMessage::ClearDone);
+    routes.on_menu(widgets.menu_new_task, BoardMessage::AddDraft);
+    routes.on_menu(widgets.menu_clear_done, BoardMessage::ClearDone);
+    routes.on_menu(widgets.menu_quit, BoardMessage::Quit);
+
+    routes.on_event(widgets.window, |event| match event {
+        UiEvent::WindowClosed { .. } => Some(BoardMessage::Quit),
+        _ => None,
+    });
+    routes.on_event(widgets.input, |event| match event {
+        UiEvent::TextChanged { text, .. } => Some(BoardMessage::DraftChanged(text.clone())),
+        UiEvent::TextSubmitted { text, .. } => Some(BoardMessage::SubmitDraft(text.clone())),
+        _ => None,
+    });
+
+    for col in Column::ALL {
+        let column_widgets = widgets.column(col);
+        routes.on(column_widgets.move_left, BoardMessage::MoveLeft(col));
+        routes.on(column_widgets.move_right, BoardMessage::MoveRight(col));
+        routes.on(column_widgets.delete, BoardMessage::Delete(col));
+        routes.on_event(column_widgets.list, move |event| match event {
+            UiEvent::SelectionChanged {
+                selected, index, ..
+            } => Some(BoardMessage::Select {
+                col,
+                selected: selected.clone(),
+                index: *index,
+            }),
+            _ => None,
+        });
+    }
+
+    routes
 }
 
 impl TodoBoard {
@@ -430,9 +508,14 @@ impl TodoBoard {
         ui.set_tooltip(widgets.add_button, "Add the task from the input")?;
         ui.set_tooltip(widgets.clear_done_button, "Remove all completed tasks")?;
 
+        // DX-004: route each widget/menu id to a typed message once, now that
+        // the ids exist; `handle_event` then only translates and dispatches.
+        let routes = build_routes(&widgets);
+
         Ok(Self {
             state: AppState::default(),
             widgets,
+            routes,
             selection: [None, None, None],
             draft: None,
             note: None,
@@ -442,100 +525,71 @@ impl TodoBoard {
         })
     }
 
-    /// Maps one native event to a list of actions. Pure state-machine code:
-    /// no widget updates happen here, so it runs identically on every
-    /// backend and in tests.
+    /// Maps one native event to a list of actions through the board's route
+    /// table (DX-004): [`Routes`] decides which [`BoardMessage`] the event
+    /// carries and [`Self::handle_message`] owns the state transition, so the
+    /// former `widget_id ==` chains are gone and unrouted events are ignored.
     pub fn handle_event(&mut self, event: UiEvent) -> Vec<Action> {
+        match self.routes.translate(&event) {
+            Some(message) => self.handle_message(message),
+            None => Vec::new(),
+        }
+    }
+
+    /// Applies one routed message to the state machine. Pure state-machine
+    /// code: no widget updates happen here, so it runs identically on every
+    /// backend and in tests.
+    pub fn handle_message(&mut self, message: BoardMessage) -> Vec<Action> {
         let mut actions = Vec::new();
-        match event {
-            UiEvent::Clicked { widget_id } => {
-                if widget_id == self.widgets.add_button {
-                    if let Some(draft) = self.draft.take() {
-                        let title = draft.trim().to_owned();
-                        if !title.is_empty() {
-                            actions.push(Action::AddTask(title));
-                        }
-                    }
-                } else if widget_id == self.widgets.clear_done_button {
-                    actions.push(Action::ClearDone);
-                } else {
-                    for col in Column::ALL {
-                        let (move_left, move_right, delete) = {
-                            let column_widgets = self.widgets.column(col);
-                            (
-                                column_widgets.move_left,
-                                column_widgets.move_right,
-                                column_widgets.delete,
-                            )
-                        };
-                        if widget_id == move_left {
-                            match (self.take_selected_id(col), col.prev()) {
-                                (Some(task_id), Some(target)) => actions.push(Action::MoveTask {
-                                    task_id,
-                                    to: target,
-                                }),
-                                (None, _) => self.set_note("Select a task first"),
-                                _ => self.set_note("Already at the leftmost column"),
-                            }
-                        } else if widget_id == move_right {
-                            match (self.take_selected_id(col), col.next()) {
-                                (Some(task_id), Some(target)) => actions.push(Action::MoveTask {
-                                    task_id,
-                                    to: target,
-                                }),
-                                (None, _) => self.set_note("Select a task first"),
-                                _ => self.set_note("Already at the rightmost column"),
-                            }
-                        } else if widget_id == delete {
-                            if let Some(task_id) = self.take_selected_id(col) {
-                                actions.push(Action::DeleteTask { task_id });
-                            } else {
-                                self.set_note("Select a task first");
-                            }
-                        }
+        match message {
+            BoardMessage::AddDraft => {
+                if let Some(draft) = self.draft.take() {
+                    let title = draft.trim().to_owned();
+                    if !title.is_empty() {
+                        actions.push(Action::AddTask(title));
                     }
                 }
             }
-            UiEvent::TextChanged { widget_id, text } if widget_id == self.widgets.input => {
-                self.draft = Some(text);
-            }
-            UiEvent::TextSubmitted { widget_id, text } if widget_id == self.widgets.input => {
+            BoardMessage::SubmitDraft(text) => {
                 let title = text.trim().to_owned();
                 if !title.is_empty() {
                     actions.push(Action::AddTask(title));
                 }
             }
-            UiEvent::SelectionChanged {
-                widget_id,
+            BoardMessage::DraftChanged(text) => self.draft = Some(text),
+            BoardMessage::ClearDone => actions.push(Action::ClearDone),
+            BoardMessage::Quit => actions.push(Action::Quit),
+            BoardMessage::Select {
+                col,
                 selected,
                 index,
             } => {
-                if let Some(col) = Column::ALL
-                    .into_iter()
-                    .find(|col| widget_id == self.widgets.column(*col).list)
-                {
-                    self.selection[col.index()] = match (selected, index) {
-                        (Some(title), Some(index)) => Some(Selection { title, index }),
-                        _ => None,
-                    };
+                self.selection[col.index()] = match (selected, index) {
+                    (Some(title), Some(index)) => Some(Selection { title, index }),
+                    _ => None,
+                };
+            }
+            BoardMessage::MoveLeft(col) => match (self.take_selected_id(col), col.prev()) {
+                (Some(task_id), Some(target)) => {
+                    actions.push(Action::MoveTask { task_id, to: target });
+                }
+                (None, _) => self.set_note("Select a task first"),
+                _ => self.set_note("Already at the leftmost column"),
+            },
+            BoardMessage::MoveRight(col) => match (self.take_selected_id(col), col.next()) {
+                (Some(task_id), Some(target)) => {
+                    actions.push(Action::MoveTask { task_id, to: target });
+                }
+                (None, _) => self.set_note("Select a task first"),
+                _ => self.set_note("Already at the rightmost column"),
+            },
+            BoardMessage::Delete(col) => {
+                if let Some(task_id) = self.take_selected_id(col) {
+                    actions.push(Action::DeleteTask { task_id });
+                } else {
+                    self.set_note("Select a task first");
                 }
             }
-            UiEvent::MenuItemSelected { item_id, .. } => {
-                if item_id == self.widgets.menu_new_task {
-                    if let Some(draft) = self.draft.take() {
-                        let title = draft.trim().to_owned();
-                        if !title.is_empty() {
-                            actions.push(Action::AddTask(title));
-                        }
-                    }
-                } else if item_id == self.widgets.menu_clear_done {
-                    actions.push(Action::ClearDone);
-                } else if item_id == self.widgets.menu_quit {
-                    actions.push(Action::Quit);
-                }
-            }
-            UiEvent::WindowClosed { .. } => actions.push(Action::Quit),
-            _ => {}
         }
         actions
     }

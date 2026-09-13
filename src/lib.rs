@@ -49,6 +49,7 @@ pub mod events;
 pub mod focus;
 pub mod i18n;
 pub mod menus;
+pub mod routes;
 pub mod state;
 pub mod theme;
 pub mod ui;
@@ -65,6 +66,7 @@ pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
+pub use routes::Routes;
 pub use taffy;
 pub use theme::{
     Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,

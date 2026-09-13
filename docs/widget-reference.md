@@ -67,6 +67,21 @@ drain) early; `WindowClosed` always stops the loop after the handler sees it.
 The `app` bootstrap (`app::run`) builds on this runner and mirrors the flow as
 `app::AppFlow`.
 
+Event routes (DX-004): `Routes<M>` maps events on registered widget/menu ids
+to application-defined messages, so apps answer typed messages instead of
+matching `UiEvent` variants and comparing ids. Register fixed messages with
+`Routes::on`/`on_menu` and payload-bearing events with
+`on_event`/`on_menu_event`; `translate` matches menu selections by
+`MenuItemId` first and every other widget-addressed event by `WidgetId`.
+Routing is ignore-by-default (no route, or a mapper returning `None`, drops
+the event) and re-registering an id replaces the earlier route.
+`Ui::run_routed` / `Ui::dispatch_routed` pair the table with the handler
+runners: registered `Ui::on_*` callbacks still fire before translation, a
+callback and a matching route both run for the same event, and the handler
+receives the typed message with `&mut Ui` plus `LoopFlow` control. The todo
+board core is the reference adopter (`examples/common/todo_board.rs`:
+`BoardMessage` + `build_routes`).
+
 ## Accessibility metadata
 
 Every widget carries portable accessibility metadata (CAP-001):
