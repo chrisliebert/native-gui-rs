@@ -13,11 +13,11 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 47 / 48 | 97.9% |
-| **macOS** | Cocoa | In Development | 0 / 48 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 26 / 48 | 54.2% |
-| **Android** | Android View | Planned (v2 Mobile) | 0 / 48 | 0.0% |
-| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 48 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 47 / 49 | 95.9% |
+| **macOS** | Cocoa | In Development | 0 / 49 | 0.0% |
+| **Linux** | GTK4 | Live Reference | 26 / 49 | 53.1% |
+| **Android** | Android View | Planned (v2 Mobile) | 0 / 49 | 0.0% |
+| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 49 | 0.0% |
 
 ## Application Examples Matrix
 
@@ -47,6 +47,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [Native Menus & Shortcuts](example-gallery.md#application-and-api-demonstrations)<br/>`gui_menu_example` | Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks. | [![Native Menus & Shortcuts Windows](screenshots/windows/widgets/gui_menu_example.png)](screenshots/windows/widgets/gui_menu_example.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Multi-Widget Baseline](example-gallery.md#application-and-api-demonstrations)<br/>`gui_multi_widget` | Composite window demonstrating multiple core controls assembled in one responsive native layout. | [![Multi-Widget Baseline Windows](screenshots/windows/widgets/gui_multi_widget.png)](screenshots/windows/widgets/gui_multi_widget.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Paint](widget-reference.md)<br/>`gui_paint` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Photo Gallery](widget-reference.md)<br/>`gui_photo_gallery` | Example demonstration. | *Pending Capture (Win32)* | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Spin Control Pattern](example-gallery.md#application-and-api-demonstrations)<br/>`gui_spin_control` | Composite speed and numeric controller combining checkboxes, sliders, and spin boxes with bidirectional data flow. | [![Spin Control Pattern Windows](screenshots/windows/widgets/gui_spin_control.png)](screenshots/windows/widgets/gui_spin_control.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Tab Order](widget-reference.md#focus-and-tab-order)<br/>`gui_taborder` | Focus traversal over a small form: creation-order tabbing that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides. | [![Tab Order Windows](screenshots/windows/widgets/gui_taborder.png)](screenshots/windows/widgets/gui_taborder.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Vulkan Paint Surface](example-gallery.md#application-and-api-demonstrations)<br/>`gui_vulkan_paint` | High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame. | [![Vulkan Paint Surface Windows](screenshots/windows/widgets/gui_vulkan_paint.png)](screenshots/windows/widgets/gui_vulkan_paint.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
@@ -129,4 +130,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-13T01:09:21.112236+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-13T03:48:18.864968+00:00 UTC.*
