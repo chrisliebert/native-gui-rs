@@ -311,6 +311,9 @@ thread_local! {
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
     static CANVAS_SCENES: RefCell<HashMap<u64, crate::CanvasScene>> =
         RefCell::new(HashMap::new());
+    /// Latest raster surface per canvas widget id (PA-101a).
+    static CANVAS_SURFACES: RefCell<HashMap<u64, crate::CanvasSurface>> =
+        RefCell::new(HashMap::new());
 }
 
 thread_local! {
@@ -609,18 +612,80 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
     }
 }
 
+/// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
+/// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
+unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
+    let width = surface.width() as isize;
+    let height = surface.height() as isize;
+    let bytes_per_row = width * 4;
+    let space = make_nsstring("NSDeviceRGBColorSpace");
+    let rep: id = msg_send![class!(NSBitmapImageRep), alloc];
+    let rep: id = msg_send![
+        rep,
+        initWithBitmapDataPlanes: std::ptr::null_mut::<*mut u8>()
+        pixelsWide: width
+        pixelsHigh: height
+        bitsPerSample: 8isize
+        samplesPerPixel: 4isize
+        hasAlpha: YES
+        isPlanar: NO
+        colorSpaceName: space
+        bytesPerRow: bytes_per_row
+        bitsPerPixel: 32isize
+    ];
+    release_object(space);
+    if rep == nil {
+        return;
+    }
+    let data: *mut u8 = msg_send![rep, bitmapData];
+    if !data.is_null() {
+        for (index, pixel) in surface.pixels().chunks_exact(4).enumerate() {
+            let alpha = u32::from(pixel[3]);
+            let blend = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
+            let offset = index * 4;
+            std::ptr::write(data.add(offset), blend(pixel[0]));
+            std::ptr::write(data.add(offset + 1), blend(pixel[1]));
+            std::ptr::write(data.add(offset + 2), blend(pixel[2]));
+            std::ptr::write(data.add(offset + 3), pixel[3]);
+        }
+    }
+    let image: id = msg_send![class!(NSImage), alloc];
+    let image: id = msg_send![image, initWithSize: NSSize::new(width as f64, height as f64)];
+    if image == nil {
+        release_object(rep);
+        return;
+    }
+    let _: () = msg_send![image, addRepresentation: rep];
+    let destination = NSRect::new(
+        NSPoint::new(0.0, 0.0),
+        NSSize::new(width as f64, height as f64),
+    );
+    let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+    let _: () = msg_send![
+        image,
+        drawInRect: destination
+        fromRect: zero
+        operation: NS_COMPOSITING_OPERATION_SOURCE_OVER
+        fraction: 1.0f64
+    ];
+    release_object(image);
+    release_object(rep);
+}
+
 /// Replays a canvas scene into the current graphics context (called from the
 /// flipped canvas view's `drawRect:`).
-unsafe fn draw_canvas_scene(scene: &crate::CanvasScene) {
+unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) {
     // Explicit white background keeps the canvas visually consistent with the
-    // other backends.
-    let white: id = msg_send![class!(NSColor), whiteColor];
-    let _: () = msg_send![white, setFill];
-    let bounds = NSRect::new(
-        NSPoint::new(0.0, 0.0),
-        NSSize::new(scene.logical_width as f64, scene.logical_height as f64),
-    );
-    let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+    // other backends; skipped when a raster surface already painted it.
+    if paint_background {
+        let white: id = msg_send![class!(NSColor), whiteColor];
+        let _: () = msg_send![white, setFill];
+        let bounds = NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(scene.logical_width as f64, scene.logical_height as f64),
+        );
+        let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+    }
 
     for primitive in &scene.primitives {
         match primitive {
@@ -766,9 +831,18 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
 extern "C" fn draw_canvas_rect(this: &Object, _cmd: Sel, _dirty: CanvasDirtyRect) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
         let scene = CANVAS_SCENES.with(|scenes| scenes.borrow().get(&widget_id).cloned());
+        // White background, then the raster surface, then scene primitives.
+        let white: id = msg_send![class!(NSColor), whiteColor];
+        let _: () = msg_send![white, setFill];
+        let bounds: NSRect = msg_send![this, bounds];
+        let _: () = msg_send![class!(NSBezierPath), fillRect: bounds];
+        if let Some(surface) = surface {
+            draw_canvas_surface(&surface);
+        }
         if let Some(scene) = scene {
-            draw_canvas_scene(&scene);
+            draw_canvas_scene(&scene, false);
         }
     }
 }
@@ -3401,6 +3475,27 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &crate::CanvasSurface,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if kind != WidgetKind::Canvas {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        }
+        CANVAS_SURFACES
+            .with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+        unsafe {
+            // Replaying happens in the view's `drawRect:` override.
+            let _: () = msg_send![view, setNeedsDisplay: YES];
+        }
+        Ok(())
+    }
+
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
         let kind = self.kind_of(widget_id)?;
         if kind != WidgetKind::VulkanCanvas {
@@ -3456,6 +3551,7 @@ impl Backend for MacosBackend {
         };
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
+        CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {

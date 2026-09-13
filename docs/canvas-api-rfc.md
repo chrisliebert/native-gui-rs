@@ -209,9 +209,11 @@ that unblocks it:
   it is not a scene primitive and does not mint resource handles.
 - `Ui::set_canvas_surface(canvas, &surface)` attaches it to a
   `WidgetKind::Canvas`; the surface paints **beneath** the retained scene and
-  is clipped to the canvas widget. Scene primitives remain the overlay and
-  preview channel (the paint shell previews in-progress strokes as `Line`
-  primitives above the committed surface).
+  is clipped to the canvas widget. Scene primitives remain the overlay
+  channel (apps may draw annotations above the raster); the paint shell
+  refreshes the surface per pointer move because the engine keeps live
+  previews in the buffer, and relies on B-127 for damage-based optimization
+  later.
 - Backends composite the surface over the canvas background, so transparent
   pixels display as the canvas background (the paint app's white canvas)
   while the stored document keeps true alpha for PNG export. Replacement

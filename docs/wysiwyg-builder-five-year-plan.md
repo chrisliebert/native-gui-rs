@@ -108,9 +108,9 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Hypothesis:** Completing the claimed B-056 command/interaction work with full gesture, snap, selection, and history semantics is the single highest-value next step; every other bet is blocked or diluted without it.
 - **Confidence:** H - the design contract is detailed, the data model and JSON already exist (T1), and the remaining work is enumerated in the design doc's sections 3-5 (T1).
 - **Investment:** 1.6 planned engineer-years (Year 1 heavy).
-- **Success criteria:** B-056 done with gesture coalescing, 3 px drag threshold, 8 px snap, marquee and multi-select, arrow-key nudge, cut/copy/paste/duplicate, and 200-entry history proven in Mock; all 11+ Mock scenarios and the JSON golden files green; preview applied from the same operation list on `Ui<MockBackend>`; `cargo check --examples` keeps both editor examples compiling with default features.
+- **Success criteria:** B-056 done with gesture coalescing, 3 px drag threshold, 8 px snap, multi-select (Shift+click; marquee selection is a post-v1 extension tracked in B-293), arrow-key nudge, cut/copy/paste/duplicate, and 200-entry history proven in Mock; all 11+ Mock scenarios and the JSON golden files green; preview applied from the same operation list on `Ui<MockBackend>`; `cargo check --examples` keeps both editor examples compiling with default features.
 - **Kill criteria:** None for completion - this is owed scope. If B-056's stale claim is not released or completed within one sprint, take over per backlog rule 4 and re-sequence everything else behind it.
-- **Key assumption:** The interaction state machine in `interaction.rs` can carry snap/ marquee/multi-select without a rewrite; if not, split the work rather than smuggling a redesign into the completion.
+- **Key assumption:** The interaction state machine in `interaction.rs` can carry snap/alignment/multi-select without a rewrite; if not, split the work rather than smuggling a redesign into the completion.
 
 ### Bet 2: One-Quarter Feature-Ingestion Pipeline
 
@@ -294,7 +294,7 @@ Severity taxonomy (Nielsen-derived): 1 = cosmetic; 2 = minor friction/workaround
 
 | ID | Capability group | Minimum outcome | Target |
 |---|---|---|---|
-| F1 | Canvas interaction core | Place, select, multi-select, move, resize, reparent (M13-gated), snap, threshold, marquee, nudge, z-order | Y1 |
+| F1 | Canvas interaction core | Place, select, multi-select (Shift+click), move, resize, reparent (cut/paste + tree reorder in v1; drag-onto-container at M13), snap, threshold, nudge, z-order | Y1 |
 | F2 | Palette and placement | All placeable kinds, categories, defaults, drag-to-place where DnD lands, keyboard placement | Y1-Y2 |
 | F3 | Inspector coverage | Every editable `WidgetSpec` field mapped; multi-select common fields; validation mirroring `GuiError` semantics; PropertyGrid swap | Y2-Y3 |
 | F4 | Document model and JSON | Versioned schema, migrations, structural invariants, 10k-node cap, golden fixtures | Y1 |
@@ -329,7 +329,7 @@ Quarters are program-relative: Year 1 Q1 is October-December 2026; Year 5 Q4 is 
 | Quarter | Primary focus | Gate criteria (pass/fail) | Adaptation trigger | Kill or defer criterion |
 |---|---|---|---|---|
 | Y1 Q1 | Core unblock | B-056 completed or formally taken over and re-sequenced; quality baseline intake starts (tokens/a11y/focus adoption plan) | B-056 still unclaimed after takeover window | None - core is owed scope |
-| Y1 Q2 | Interaction completeness | Snap/threshold/marquee/multi-select/undo scenarios green in Mock; preview pipeline asserts on `Ui<MockBackend>` | State machine requires redesign | Split the redesign into its own row rather than silently expanding |
+| Y1 Q2 | Interaction completeness | Snap/threshold/multi-select/undo scenarios green in Mock; preview pipeline asserts on `Ui<MockBackend>` | State machine requires redesign | Split the redesign into its own row rather than silently expanding |
 | Y1 Q3 | Quality baseline | Chrome + canvas use theme tokens in both modes; focus order and keyboard map drafted; coverage ledger generated | Token adoption exposes library gaps | File library gaps; do not fork styling per example |
 | Y1 Q4 | First quality report | Heuristic review #1 with burn-down; keyboard-only script v1; ledger drift check green in CI | Review finds > 2 severity-3 findings | Freeze new palette features until severity-3s have owners and dates |
 | Y2 Q1 | Accessibility conformance | WCAG 2.2 AA audit; screen-reader scripts pass on Windows + Linux lanes | Severity-1/2 findings | Freeze features until green (quality contract) |
@@ -432,20 +432,22 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 
 ---
 
-## 13. Deferred Follow-ups (for claim-time filing)
+## 13. Follow-up Rows
 
-The following are deliberately **not filed as backlog rows yet**; they are candidates to file as `PLAN-002+` when the first gate approves the plan, to avoid reserving engineering rows before the strategy is reviewed:
+Filed 2026-09-13 at user request: the program epic is **B-292**, and these follow-ups are **B-293-B-302** (`PLAN-002`-`PLAN-011`). The list is retained here as the rationale summary.
 
-1. Snap guides, alignment/distribute, measurement feedback in `interaction.rs`.
-2. Autosave/journal + recovery UI in the editor shell.
-3. Preview auto-refresh via diffed `set_*` operations (design doc v2 item).
-4. Multi-document tabs + recent-files (design doc v2 item).
-5. `docs/wysiwyg-coverage.md` generator + drift test.
-6. Code-export module skeleton behind the Bet 4 gate.
-7. Template/onboarding gallery.
-8. Component/symbol design spike (only after the adopter gate).
-9. Editor UI localization adoption (B-184 consumer row).
-10. Builder screenshot lanes added to the release checklist and gallery review.
+1. B-293 (`PLAN-002`) - snap guides, alignment/distribute, measurement feedback in `interaction.rs`, plus marquee selection as a post-v1 interaction extension.
+2. B-294 (`PLAN-003`) - autosave/journal + recovery UI in the editor shell.
+3. B-295 (`PLAN-004`) - preview auto-refresh via diffed `set_*` operations (design doc v2 item).
+4. B-296 (`PLAN-005`) - multi-document tabs + recent design list (design doc v2 item).
+5. B-297 (`PLAN-006`) - `docs/wysiwyg-coverage.md` generator + drift test (P1).
+6. B-298 (`PLAN-007`) - code-export skeleton behind the Bet 4 gate (gated on the Year 2 Q2 disconfirming check).
+7. B-299 (`PLAN-008`) - first-run template/onboarding gallery.
+8. B-300 (`PLAN-009`) - component/symbol design spike (gated on the adopter check).
+9. B-301 (`PLAN-010`) - editor UI localization adoption (B-184 consumer row).
+10. B-302 (`PLAN-011`) - builder screenshot lanes in the release checklist and gallery review.
+
+The epic closes only when the WYS-F and WYS-UX groups are green per the quarterly gates.
 
 ---
 
