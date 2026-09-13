@@ -837,3 +837,94 @@ fn functional_app_runner_drives_to_window_closed() {
     );
     assert!(*finished.borrow(), "finish ran after the loop");
 }
+
+#[test]
+fn functional_close_guard_confirms_before_closing_on_mock() {
+    use native_gui_rs::app::{self, App, AppFlow};
+    use native_gui_rs::GuiResult;
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::rc::Rc;
+
+    struct GuardApp {
+        window: WidgetId,
+        pending: Option<u64>,
+        /// Answers fed to successive confirm dialogs: No aborts, Yes closes.
+        answers: VecDeque<bool>,
+        seen: Rc<RefCell<Vec<UiEvent>>>,
+        aborted_with_window_open: Rc<RefCell<bool>>,
+    }
+
+    impl App<MockBackend> for GuardApp {
+        fn build(&mut self, ui: &mut Ui<MockBackend>) -> GuiResult<WidgetId> {
+            self.window = ui.create(WidgetKind::Window, Some("Guard app"))?;
+            ui.set_close_guard(self.window, true)?;
+            ui.backend_mut().inject_close_request(self.window);
+            Ok(self.window)
+        }
+
+        fn update(&mut self, ui: &mut Ui<MockBackend>, event: UiEvent) -> GuiResult<AppFlow> {
+            self.seen.borrow_mut().push(event.clone());
+            match event {
+                UiEvent::CloseRequested { widget_id } if widget_id == self.window => {
+                    let token = ui.show_confirm_dialog("Unsaved changes", "Discard?")?;
+                    self.pending = Some(token);
+                    // Feed the scripted answer; a real user answers the dialog.
+                    let confirmed = self.answers.pop_front().expect("scripted answer");
+                    ui.backend_mut()
+                        .push_event(UiEvent::DialogResponse { token, confirmed });
+                }
+                UiEvent::DialogResponse { token, confirmed } if self.pending == Some(token) => {
+                    self.pending = None;
+                    if confirmed {
+                        assert!(
+                            ui.widget(self.window).is_some(),
+                            "the window is still open when the close is approved"
+                        );
+                        ui.set_close_guard(self.window, false)?;
+                        ui.remove(self.window)?;
+                        assert!(ui.widget(self.window).is_none());
+                        ui.backend_mut().push_event(UiEvent::WindowClosed {
+                            widget_id: self.window,
+                        });
+                    } else {
+                        *self.aborted_with_window_open.borrow_mut() =
+                            ui.widget(self.window).is_some();
+                        // Aborted: ask again to exercise the approve path.
+                        ui.backend_mut().inject_close_request(self.window);
+                    }
+                }
+                _ => {}
+            }
+            Ok(AppFlow::Continue)
+        }
+    }
+
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let aborted_ok = Rc::new(RefCell::new(false));
+    let app = GuardApp {
+        window: WidgetId(0),
+        pending: None,
+        answers: [false, true].into_iter().collect(),
+        seen: Rc::clone(&seen),
+        aborted_with_window_open: Rc::clone(&aborted_ok),
+    };
+    app::run("Close guard functional", app).expect("runner exits once the close is approved");
+
+    let events = seen.borrow();
+    let kinds: Vec<&str> = events
+        .iter()
+        .map(|event| match event {
+            UiEvent::CloseRequested { .. } => "requested",
+            UiEvent::DialogResponse { .. } => "answered",
+            UiEvent::WindowClosed { .. } => "closed",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        vec!["requested", "answered", "requested", "answered", "closed"],
+        "the No answer retried, the Yes answer closed: {events:?}"
+    );
+    assert!(*aborted_ok.borrow(), "the No answer left the window open");
+}

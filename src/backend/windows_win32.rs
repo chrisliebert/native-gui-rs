@@ -339,6 +339,10 @@ const WM_BRIDGED_IME_END: u32 = 0x8015;
 /// text controls (B-228); the result string is snapshotted by
 /// `control_subclass_proc` and popped by the pump as one `UiEvent::Char`.
 const WM_BRIDGED_IME_COMMIT: u32 = 0x8016;
+/// Bridged from `window_proc` when a guarded window receives `WM_CLOSE`
+/// (PA-101f): the pump maps it to `UiEvent::CloseRequested` instead of
+/// letting the window close.
+const WM_BRIDGED_CLOSE_REQUEST: u32 = 0x8017;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -821,6 +825,7 @@ unsafe extern "system" fn window_proc(
     const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
     const WM_IME_COMPOSITION: u32 = 0x010F;
     const WM_CONTEXTMENU: u32 = 0x007B;
+    const WM_CLOSE: u32 = 0x0010;
     const WM_DESTROY: u32 = 0x0002;
     const WM_SETFOCUS: u32 = 0x0007;
     const WM_KILLFOCUS: u32 = 0x0008;
@@ -837,6 +842,17 @@ unsafe extern "system" fn window_proc(
 
     if msg == WM_DROPFILES {
         return LRESULT(0);
+    }
+
+    if msg == WM_CLOSE {
+        // PA-101f: a guarded window reports the request instead of closing;
+        // the app answers through `set_close_guard` + `remove` and the window
+        // stays alive in the meantime. Unguarded windows fall through to the
+        // default handling (destroy + `WM_DESTROY`).
+        if !GetPropW(hwnd, w!("NGRS_CLOSE_GUARD")).0.is_null() {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CLOSE_REQUEST, WPARAM(0), LPARAM(0));
+            return LRESULT(0);
+        }
     }
 
     if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
@@ -2692,6 +2708,23 @@ impl Backend for Win32Backend {
         let confirmed = result == IDYES;
         self.pending_events
             .push_back(UiEvent::DialogResponse { token, confirmed });
+        Ok(())
+    }
+
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = widget.hwnd;
+        if guarded {
+            unsafe {
+                let _ = SetPropW(hwnd, w!("NGRS_CLOSE_GUARD"), Some(HANDLE(1usize as *mut _)));
+            }
+        } else {
+            unsafe {
+                let _ = RemovePropW(hwnd, w!("NGRS_CLOSE_GUARD"));
+            }
+        }
         Ok(())
     }
 
@@ -5522,9 +5555,22 @@ impl Win32Backend {
         }
 
         if msg.message == WM_CLOSE {
+            // A guarded window does not close on WM_CLOSE (PA-101f): the
+            // bridged request carries `CloseRequested` while the window stays
+            // alive.
+            if !GetPropW(msg.hwnd, w!("NGRS_CLOSE_GUARD")).0.is_null() {
+                return None;
+            }
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                 return Some(UiEvent::WindowClosed { widget_id });
             }
+        }
+
+        if msg.message == WM_BRIDGED_CLOSE_REQUEST {
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                return Some(UiEvent::CloseRequested { widget_id });
+            }
+            return None;
         }
 
         if msg.message == WM_DESTROY {
@@ -7167,6 +7213,59 @@ mod tests {
             }
             other => panic!("expected UnsupportedCapability, got {other:?}"),
         }
+    }
+
+    /// PA-101f runtime evidence: a guarded window survives `WM_CLOSE` and
+    /// reports `CloseRequested`; once the guard is lifted the same message
+    /// destroys the window and reports `WindowClosed`.
+    #[test]
+    fn close_guard_intercepts_wm_close_until_it_is_lifted() {
+        use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+
+        const WM_CLOSE: u32 = 0x0010;
+        let backend = Win32Backend::new("NgrsCloseGuardSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Guard"))
+            .expect("window");
+        ui.show(window).expect("show");
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        ui.set_close_guard(window, true).expect("guard on");
+        unsafe {
+            PostMessageW(Some(window_hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).expect("post close");
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(|event| matches!(event,
+                UiEvent::CloseRequested { widget_id } if *widget_id == window)),
+            "guarded close reports CloseRequested: {events:?}"
+        );
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, UiEvent::WindowClosed { .. })),
+            "guarded close must not close the window: {events:?}"
+        );
+        assert!(
+            unsafe { IsWindow(Some(window_hwnd)).as_bool() },
+            "the window stays alive while guarded"
+        );
+
+        ui.set_close_guard(window, false).expect("guard off");
+        unsafe {
+            PostMessageW(Some(window_hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).expect("post close");
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(|event| matches!(event,
+                UiEvent::WindowClosed { widget_id } if *widget_id == window)),
+            "unguarded close reports WindowClosed: {events:?}"
+        );
+        assert!(
+            !unsafe { IsWindow(Some(window_hwnd)).as_bool() },
+            "the window is destroyed once the guard is lifted"
+        );
     }
 
     /// Smoke evidence for B-206: a named backend-owned widget answers MSAA

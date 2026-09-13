@@ -19,9 +19,13 @@ Let's look at the memory profile of a simple "Hello World" application:
 | :--- | :--- | :--- |
 | Electron | ~150 MB | ~120 MB |
 | Tauri (WebKit) | ~50 MB | ~10 MB |
-| **native-gui-rs (Win32)** | **< 5 MB** | **< 2 MB** |
+| **native-gui-rs (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
 
-*Note: Benchmarks reflect a minimal application on Windows 11.*
+*native-gui-rs figures are measured (2026-09-13, single-window release build on
+Windows 11 ARM64: 16.31 MiB working set / 2.44 MiB private commit, 0.66 MiB
+binary); see [benchmark-results.md](benchmark-results.md). Electron/Tauri
+figures are vendor estimates for comparable minimal apps, and the working-set
+metric is used consistently across rows.*
 
 Even with Tauri's massive improvements over Electron (by using the system's Edge/WebKit renderer), the operating system still has to spin up a heavily sandboxed browser engine process, allocate V8 memory, and bridge IPC calls back to your Rust backend.
 

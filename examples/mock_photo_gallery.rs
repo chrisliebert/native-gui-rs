@@ -427,8 +427,10 @@ fn main() {
         no_selection && favorited.changed && filtered && rescored.changed && rescored.dirty,
     ));
 
-    let inspector_file =
-        std::env::temp_dir().join(format!("ngrs-gallery-inspector-{}.json", std::process::id()));
+    let inspector_file = std::env::temp_dir().join(format!(
+        "ngrs-gallery-inspector-{}.json",
+        std::process::id()
+    ));
     let saved = inspector_ratings.save_to(&inspector_file).is_ok();
     let reloaded = matches!(
         RatingsStore::load_from(&inspector_file),

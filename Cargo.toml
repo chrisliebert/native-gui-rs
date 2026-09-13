@@ -76,6 +76,24 @@ image = { version = "0.25", default-features = false, features = [
   "bmp",
   "webp",
 ] }
+criterion = "0.8.2"
+
+# Backlog B-326 / DEFENSE-001: Criterion benchmark suite (MockBackend, headless).
+[[bench]]
+name = "widget_creation"
+harness = false
+
+[[bench]]
+name = "event_dispatch"
+harness = false
+
+[[bench]]
+name = "layout_computation"
+harness = false
+
+[[bench]]
+name = "memory_footprint"
+harness = false
 
 # `objc` 0.2's `msg_send!`/`sel_impl!` expansion evaluates `cfg(feature = "cargo-clippy")`
 # against the calling crate, which is what breaks the macOS `-D warnings` clippy lane

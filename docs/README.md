@@ -11,6 +11,7 @@ This directory is organized by how a contributor uses the project. The files bel
 - [Test Plan](test-plan.md) - test levels, regression expectations, and platform smoke checks.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) - capability, security, accessibility, performance, and execution gates for the advanced-control roadmap.
 - [Testing Matrix](testing-matrix.md) - canonical CI/platform matrix and screenshot status.
+- [Benchmark Results](benchmark-results.md) - measured performance evidence (Criterion suite, memory, binary size) and budget verdicts.
 - [Release Checklist](release-checklist.md) - release validation and finalization steps.
 
 ## Design And API Sources

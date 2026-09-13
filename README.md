@@ -314,7 +314,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 | Looks 100% native | ✅ out of the box | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
-| Footprint | Tiny, no browser | Small | Small | Small | Ships a webview |
+| Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmark-results.md)) | Small | Small | Small | Ships a webview |
 
 **The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
