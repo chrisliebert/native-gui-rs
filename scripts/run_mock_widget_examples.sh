@@ -39,6 +39,7 @@ examples=(
   mock_i18n
   mock_taborder
   mock_keyboard
+  mock_paint
 )
 
 for example in "${examples[@]}"; do

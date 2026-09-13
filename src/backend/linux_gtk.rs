@@ -13,8 +13,9 @@ use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
+use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
-use crate::theme::{Theme, ThemeCapabilities, ThemeOverride};
+use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection,
     MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
@@ -430,6 +431,54 @@ fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
     })
 }
 
+/// Converts a gdk-pixbuf into the shared straight-alpha RGBA contract,
+/// scaling to the requested edge while preserving the aspect ratio
+/// (CAP-004d).
+fn pixbuf_to_stock_raster(
+    pixbuf: &gtk::gdk_pixbuf::Pixbuf,
+    requested: u32,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    let width = pixbuf.width().max(0) as u32;
+    let height = pixbuf.height().max(0) as u32;
+    if width == 0 || height == 0 {
+        return Err(GuiError::Backend("GTK icon has no pixels".to_owned()));
+    }
+    let row_stride = pixbuf.rowstride().max(0) as usize;
+    let channels = pixbuf.n_channels().max(0) as usize;
+    let has_alpha = pixbuf.has_alpha();
+    let bytes = pixbuf.read_pixel_bytes();
+    let data: &[u8] = bytes.as_ref();
+    if channels < 3 || data.len() < row_stride * height as usize {
+        return Err(GuiError::Backend(
+            "GTK icon pixel buffer is malformed".to_owned(),
+        ));
+    }
+
+    let mut rgba = vec![0u8; (width * height * 4) as usize];
+    for y in 0..height as usize {
+        for x in 0..width as usize {
+            let offset = y * row_stride + x * channels;
+            let (r, g, b, a) = if has_alpha {
+                (
+                    data[offset],
+                    data[offset + 1],
+                    data[offset + 2],
+                    data[offset + 3],
+                )
+            } else {
+                (data[offset], data[offset + 1], data[offset + 2], 255)
+            };
+            let target = (y * width as usize + x) * 4;
+            rgba[target] = r;
+            rgba[target + 1] = g;
+            rgba[target + 2] = b;
+            rgba[target + 3] = a;
+        }
+    }
+
+    crate::artprov::resample_rgba_centered(&rgba, width, height, requested)
+}
+
 /// Provider CSS for a resolved theme (CAP-004b): token colors, typography
 /// through `font-size`, and spacing through padding rules (plus utility
 /// classes for the remaining scale steps the built-in controls do not use).
@@ -751,6 +800,9 @@ impl GtkBackend {
 /// only observes that context instead of installing a second one, which would
 /// fight over the platform IME.
 fn find_text_control_im_context(widget: &gtk::Widget) -> Option<gtk::IMContext> {
+    // `gtk::prelude` re-exports the glib/gdk traits, but `ListModelExt`
+    // (for `n_items`/`item`) lives in the gio prelude.
+    use gtk::gio::prelude::ListModelExt;
     use gtk::prelude::*;
     let mut pending = vec![widget.clone()];
     while let Some(current) = pending.pop() {
@@ -2508,6 +2560,62 @@ impl Backend for GtkBackend {
 
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         theme_mode_from_settings(&gtk::Settings::default()?)
+    }
+
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // The icon theme serves both requested sizes; its recoloring follows
+        // the GTK theme, not the application's `ThemeMode`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        use gtk::gio::prelude::FileExt;
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no default GTK display",
+            ));
+        };
+        let theme = gtk::IconTheme::for_display(&display);
+        let paintable = theme.lookup_icon(
+            role.xdg_name(),
+            &[],
+            size.pixels() as i32,
+            1,
+            gtk::TextDirection::None,
+            gtk::IconLookupFlags::empty(),
+        );
+        let Some(path) = paintable.file().and_then(|file| file.path()) else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "icon theme has no file-backed match",
+            ));
+        };
+        let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_size(
+            &path,
+            size.pixels() as i32,
+            size.pixels() as i32,
+        )
+        .map_err(|error| GuiError::Backend(format!("GTK icon load failed: {error}")))?;
+
+        let (width, height, pixels) = pixbuf_to_stock_raster(&pixbuf, size.pixels())?;
+        Ok(StockIcon {
+            role,
+            size,
+            mode: self
+                .theme
+                .as_ref()
+                .map(|theme| theme.mode)
+                .unwrap_or(ThemeMode::Light),
+            scale: 1,
+            source: IconSource::Native,
+            width,
+            height,
+            pixels,
+        })
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {

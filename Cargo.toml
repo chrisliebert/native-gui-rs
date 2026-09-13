@@ -59,6 +59,15 @@ pretty_assertions = "1.4"
 dirs = "6.0"
 open = "5"
 trash = "5"
+# Paint engine and (planned) photo-gallery thumbnails: example-level codec
+# dependency only; the library itself stays codec-free. See docs/prd-paint-app.md.
+image = { version = "0.25", default-features = false, features = [
+  "png",
+  "jpeg",
+  "gif",
+  "bmp",
+  "webp",
+] }
 
 # `objc` 0.2's `msg_send!`/`sel_impl!` expansion evaluates `cfg(feature = "cargo-clippy")`
 # against the calling crate, which is what breaks the macOS `-D warnings` clippy lane
