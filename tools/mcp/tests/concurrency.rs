@@ -67,9 +67,8 @@ fn concurrent_process_claims_have_exactly_one_winner() {
     let root = temp_repo("claim-race");
     let children: Vec<_> = (0..6)
         .map(|worker| {
-            let arguments = format!(
-                r#"{{"id":"B-001","agent":"agent-{worker} 2026-09-13 04:0{worker} UTC"}}"#
-            );
+            let arguments =
+                format!(r#"{{"id":"B-001","agent":"agent-{worker} 2026-09-13 04:0{worker} UTC"}}"#);
             spawn_tool(&root, "backlog_claim", &arguments)
         })
         .collect();
@@ -116,9 +115,8 @@ fn concurrent_process_appends_allocate_distinct_ids() {
     let root = temp_repo("append-race");
     let children: Vec<_> = (0..5)
         .map(|worker| {
-            let arguments = format!(
-                r#"{{"priority":"P2","item":"worker {worker}","source":"process-race"}}"#
-            );
+            let arguments =
+                format!(r#"{{"priority":"P2","item":"worker {worker}","source":"process-race"}}"#);
             spawn_tool(&root, "backlog_append", &arguments)
         })
         .collect();

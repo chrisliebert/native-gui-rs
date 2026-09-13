@@ -379,7 +379,10 @@ pub fn serve_stdio(server: &Server) -> std::io::Result<()> {
     }
 }
 
-pub(crate) fn optional_str<'a>(arguments: &'a Value, key: &str) -> Result<Option<&'a str>, ToolError> {
+pub(crate) fn optional_str<'a>(
+    arguments: &'a Value,
+    key: &str,
+) -> Result<Option<&'a str>, ToolError> {
     match arguments.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) => Ok(Some(value.as_str())),

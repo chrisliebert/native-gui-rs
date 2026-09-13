@@ -132,9 +132,8 @@ fn validate_cell_text(field: &str, value: &str) -> Result<(), ToolError> {
 }
 
 fn validate_id(id: &str) -> Result<(), ToolError> {
-    let shape_ok = id.len() == 5
-        && id.starts_with("B-")
-        && id[2..].bytes().all(|b| b.is_ascii_digit());
+    let shape_ok =
+        id.len() == 5 && id.starts_with("B-") && id[2..].bytes().all(|b| b.is_ascii_digit());
     if shape_ok {
         Ok(())
     } else {
@@ -163,7 +162,8 @@ fn format_row(cells: &[String]) -> String {
 
 fn read_backlog(repo_root: &Path) -> Result<String, ToolError> {
     let path = backlog_path(repo_root);
-    fs::read_to_string(&path).map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))
+    fs::read_to_string(&path)
+        .map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))
 }
 
 /// Structural validation with line-numbered issues, mirroring the
@@ -201,8 +201,7 @@ fn validate_table(text: &str) -> (usize, Vec<String>, Vec<String>) {
             continue;
         }
         let (_, priority, item, source, status, claimed, _plan, notes) = (
-            &cells[0], &cells[1], &cells[2], &cells[3], &cells[4], &cells[5], &cells[6],
-            &cells[7],
+            &cells[0], &cells[1], &cells[2], &cells[3], &cells[4], &cells[5], &cells[6], &cells[7],
         );
         if item.is_empty() {
             issues.push(format!("line {number}{label}: empty item cell"));
@@ -224,7 +223,9 @@ fn validate_table(text: &str) -> (usize, Vec<String>, Vec<String>) {
             ));
         }
         if status == "done" && notes.is_empty() {
-            warnings.push(format!("line {number}{label}: done row without a result note"));
+            warnings.push(format!(
+                "line {number}{label}: done row without a result note"
+            ));
         }
         if let Some(first) = seen.get(&id) {
             issues.push(format!(
@@ -278,11 +279,7 @@ fn acquire_lock(repo_root: &Path) -> Result<LockGuard, ToolError> {
     loop {
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(mut file) => {
-                let _ = writeln!(
-                    file,
-                    "pid {}",
-                    std::process::id()
-                );
+                let _ = writeln!(file, "pid {}", std::process::id());
                 return Ok(LockGuard { path });
             }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -321,10 +318,7 @@ fn atomic_write(path: &Path, text: &str) -> Result<(), ToolError> {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.subsec_nanos())
         .unwrap_or(0);
-    let tmp = dir.join(format!(
-        ".backlog.md.tmp-{}-{nanos}",
-        std::process::id()
-    ));
+    let tmp = dir.join(format!(".backlog.md.tmp-{}-{nanos}", std::process::id()));
     let written = (|| -> std::io::Result<()> {
         let mut file = File::create(&tmp)?;
         file.write_all(text.as_bytes())?;
@@ -370,7 +364,9 @@ impl EditSession {
 
     /// Index of the last row chunk (the table's end).
     fn last_row(&self) -> Option<usize> {
-        self.chunks.iter().rposition(|chunk| is_row_candidate(chunk))
+        self.chunks
+            .iter()
+            .rposition(|chunk| is_row_candidate(chunk))
     }
 
     fn cells(&self, index: usize) -> Vec<String> {
@@ -837,10 +833,8 @@ mod tests {
     use super::*;
 
     fn fixture(tag: &str, body: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!(
-            "ngrs-mcp-backlog-{tag}-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("ngrs-mcp-backlog-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("docs")).expect("docs dir");
         fs::write(
@@ -902,15 +896,21 @@ mod tests {
             .collect();
         assert_eq!(report["issue_count"], issues.len());
         assert!(
-            issues.iter().any(|issue| issue.contains("expected 8 cells, found 5")),
+            issues
+                .iter()
+                .any(|issue| issue.contains("expected 8 cells, found 5")),
             "{issues:?}"
         );
         assert!(
-            issues.iter().any(|issue| issue.contains("invalid priority")),
+            issues
+                .iter()
+                .any(|issue| issue.contains("invalid priority")),
             "{issues:?}"
         );
         assert!(
-            issues.iter().any(|issue| issue.contains("claimed row without a claimant")),
+            issues
+                .iter()
+                .any(|issue| issue.contains("claimed row without a claimant")),
             "{issues:?}"
         );
         assert!(
@@ -924,7 +924,9 @@ mod tests {
             .filter_map(Value::as_str)
             .collect();
         assert!(
-            warnings.iter().any(|warning| warning.contains("without a result note")),
+            warnings
+                .iter()
+                .any(|warning| warning.contains("without a result note")),
             "{warnings:?}"
         );
         let _ = fs::remove_dir_all(&root);
@@ -976,7 +978,10 @@ mod tests {
         assert!(matches!(missing, ToolError::Conflict(_)), "{missing:?}");
 
         let bad_shape = err(claim(&root, &json!({ "id": "B-01", "agent": "x" })));
-        assert!(matches!(bad_shape, ToolError::InvalidArguments(_)), "{bad_shape:?}");
+        assert!(
+            matches!(bad_shape, ToolError::InvalidArguments(_)),
+            "{bad_shape:?}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1072,7 +1077,10 @@ mod tests {
         let empty = err(update(&root, &json!({ "id": "B-001" })));
         assert!(matches!(empty, ToolError::InvalidArguments(_)), "{empty:?}");
 
-        let anonymous_claim = err(update(&root, &json!({ "id": "B-001", "status": "claimed" })));
+        let anonymous_claim = err(update(
+            &root,
+            &json!({ "id": "B-001", "status": "claimed" }),
+        ));
         assert!(
             matches!(anonymous_claim, ToolError::InvalidArguments(_)),
             "{anonymous_claim:?}"
@@ -1105,7 +1113,10 @@ mod tests {
             .filter(|line| is_row_candidate(line))
             .next_back()
             .unwrap();
-        assert!(last.starts_with("| B-008 | P1 | new work | test | open |"), "{last}");
+        assert!(
+            last.starts_with("| B-008 | P1 | new work | test | open |"),
+            "{last}"
+        );
         let validate_report = payload(validate(&root));
         assert_eq!(validate_report["issue_count"], 0, "{validate_report}");
         assert_eq!(validate_report["rows"], 3);
@@ -1183,7 +1194,10 @@ mod tests {
         assert_eq!(escaped["appended"], true);
 
         let bad_claim = err(update(&root, &json!({ "id": "B-001", "plan": "x | y" })));
-        assert!(matches!(bad_claim, ToolError::InvalidArguments(_)), "{bad_claim:?}");
+        assert!(
+            matches!(bad_claim, ToolError::InvalidArguments(_)),
+            "{bad_claim:?}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
