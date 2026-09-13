@@ -97,6 +97,15 @@ Example pair: `gui_keyboard` / `mock_keyboard` show the live stream — `KeyDown
 
 Caret contract (documentation only): caret geometry for custom editors is owned by the text/Canvas work — `Canvas` text layout (B-126) and `StyledText` (B-079) supply caret position and metrics; the keyboard events above are the input half, and no caret engine or caret event exists in the shared API yet.
 
+## Theme tokens
+
+Portable theming model (CAP-004):
+- `Ui::set_theme(theme)` / `Ui::set_theme_mode(ThemeMode::Light | ThemeMode::Dark)` — replaces the active resolved token set; `Ui::theme()` / `Ui::theme_mode()` read it back.
+- `Theme` tokens: `colors` (background, surface, text, text_muted, accent, border, warning, error), `spacing` (xs/sm/md/lg/xl in logical pixels), `typography` (body/label/title/heading sizes in points). `Theme::light()`/`Theme::dark()` are the built-in sets; `Theme::for_mode` resolves one.
+- Per-widget overrides: `Ui::set_theme_override(widget_id, ThemeOverride::{Background, Foreground, Padding, FontSize})`, `Ui::theme_overrides(widget_id)`, `Ui::clear_theme_overrides(widget_id)`.
+
+Backend contract: `Backend::set_theme`/`set_theme_override`/`clear_theme_overrides` default to a typed `GuiError::UnsupportedCapability`, so native backends fail loudly until their theming mapping lands (B-230). The `Ui` records the resolved theme and overrides regardless, so apps can resolve tokens today.
+
 ## Category index
 
 Use this quick index to jump directly to a widget section.

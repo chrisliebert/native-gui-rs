@@ -9,6 +9,7 @@
 //! - data list/grid and clipboard operations (`set_data_list_items`, `set_data_grid_rows`, `copy_to_clipboard`, `paste_from_clipboard`)
 //! - portable accessibility metadata (`AccessibilitySpec`, `AccessibleRole`, `AccessibilityState`) — shared model only; native bridges land per backend (CAP-001)
 //! - focus and tab-order model (`Ui::focus`, `Ui::focus_next`, `Ui::set_focusable`; CAP-002 — native mapping lands in B-224)
+//! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`; CAP-004a — native mapping lands in B-230)
 //!
 //! # Quick start (mock backend)
 //!
@@ -44,6 +45,7 @@ pub mod focus;
 pub mod i18n;
 pub mod menus;
 pub mod state;
+pub mod theme;
 pub mod ui;
 pub mod widgets;
 
@@ -57,6 +59,7 @@ pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
 pub use taffy;
+pub use theme::{Theme, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography};
 pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, Color,

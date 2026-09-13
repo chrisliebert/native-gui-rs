@@ -587,6 +587,23 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Evidence rules (B-224/B-225).** Focus is only portable when the same scenario passes on Mock and the native lanes with a focus artifact (focused-control query after `Ui::focus`, Tab/Shift+Tab traversal, focus-loss event on window deactivate). Mock fixtures are the oracle for ordering and skipping rules.
 
+### 9) Theming and art provider (CAP-004)
+
+**Scope.** Theme tokens (colors, spacing, typography), per-widget overrides, system light/dark detection with change events, and stock art/icon lookup with DPI variants. Split 2026-09-12 into B-229 (shared model + Mock, delivered), B-230 (native application + screenshot evidence), B-231 (system detection + `ThemeChanged` + capability reporting), and B-232 (art/icon provider + artprov example + docs).
+
+**Shared model (delivered by B-229, 2026-09-12).**
+
+- `ThemeMode::{Light, Dark}` with stable `as_str` identifiers and built-in `Theme::{light, dark}` token sets: colors (background, surface, text, text_muted, accent, border, warning, error), spacing (xs/sm/md/lg/xl logical pixels), typography (body/label/title/heading points). Spacing and typography scales are shared across modes; colors differ.
+- `Ui::{set_theme, set_theme_mode, theme, theme_mode}` — the resolved theme is recorded on the `Ui` even when the backend cannot apply it yet; the backend error is still returned so a missing native mapping is never silent.
+- Per-widget overrides: `ThemeOverride::{Background, Foreground, Padding, FontSize}` stored through `Ui::{set_theme_override, theme_overrides, clear_theme_overrides}` with widget validation (no `WidgetSpec` field needed, so widget construction stays untouched).
+- `Backend::{set_theme, set_theme_override, clear_theme_overrides}` default to the typed `GuiError::UnsupportedCapability` — no silent no-ops until the native mapping lands.
+
+**Native application (B-230) and evidence.** GTK maps tokens through a CSS provider; Win32 maps colors to brushes (`WM_CTLCOLOR*` paths and custom classes) and typography to fonts; Cocoa maps to appearance/`NSColor`/`NSFont`. Acceptance is per-lane screenshot evidence that native control rendering does not regress and that token application is observable (background/text color change in a capture), not merely stored.
+
+**Detection and events (B-231).** `Backend::system_theme_mode` plus `UiEvent::ThemeChanged` for light/dark transitions with capability flags; Mock fixtures inject modes deterministically (no OS reads in tests).
+
+**Non-goals.** A CSS-like styling language; per-state (hover/pressed) theming beyond what native backends expose; pixel-identical cross-platform rendering.
+
 **Keyboard, char, IME, and accelerator contract (delivered by B-225, 2026-09-12; GTK/macOS evidence pending).**
 
 - **Events.** `UiEvent::KeyDown`/`KeyUp` carry the raw stroke (backend key name plus ctrl/shift/alt) for every widget the backend owns, generalizing the Canvas-only B-058 path. `UiEvent::Char` carries committed text — direct typing and IME results alike, one event per commit, possibly several scalars — and `UiEvent::CompositionChanged` carries the IME preedit (`Some(preedit)` while composing, one `None` when the composition ends).

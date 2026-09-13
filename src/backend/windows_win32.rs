@@ -64,6 +64,7 @@ use windows::Win32::UI::Input::Ime::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, GetFocus, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
 };
+use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetMessageW, GetParent, GetPropW,
@@ -385,6 +386,7 @@ pub struct Win32Backend {
     context_menus: HashMap<WidgetId, MenuId>,
     row_drag_sources: HashSet<WidgetId>,
     row_drop_targets: HashSet<WidgetId>,
+    file_drop_targets: HashSet<WidgetId>,
     active_drag: Option<(WidgetId, Vec<usize>)>,
     pending_events: VecDeque<UiEvent>,
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
