@@ -18,6 +18,7 @@ pub mod layout;
 pub mod library;
 pub mod ratings;
 pub mod state;
+pub mod thumbs;
 
 pub use layout::{
     clamp_page, columns_for, content_size, grid_shape, page_count, page_window, rows_for,
@@ -31,4 +32,8 @@ pub use ratings::{GallerySettings, RatingsStore, StoreLoad, MAX_RATING, RATINGS_
 pub use state::{
     Filter, FitMode, GalleryModel, NoRatings, RatingLookup, SlideTick, SlideshowState, SortKey,
     ViewerState,
+};
+pub use thumbs::{
+    cache_key, photo_cache_key, produce_thumbnail, write_fixture_png, ThumbOutcome, ThumbResult,
+    ThumbnailCache, ThumbnailPool, MAX_WORKERS, THUMB_HEIGHT, THUMB_QUALITY, THUMB_WIDTH,
 };

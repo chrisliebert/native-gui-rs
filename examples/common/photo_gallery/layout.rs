@@ -62,12 +62,7 @@ pub fn page_window(photo_count: usize, page: usize, tiles_per_page: usize) -> (u
 }
 
 /// Content size of the full grid (all pages) for scroll extents.
-pub fn content_size(
-    photo_count: usize,
-    columns: usize,
-    tile: (u32, u32),
-    gap: u32,
-) -> (u32, u32) {
+pub fn content_size(photo_count: usize, columns: usize, tile: (u32, u32), gap: u32) -> (u32, u32) {
     let columns = columns.max(1);
     let rows = photo_count.div_ceil(columns);
     if rows == 0 {
@@ -83,10 +78,7 @@ pub fn tile_position(index: usize, columns: usize, tile: (u32, u32), gap: u32) -
     let columns = columns.max(1);
     let column = index % columns;
     let row = index / columns;
-    (
-        column as u32 * (tile.0 + gap),
-        row as u32 * (tile.1 + gap),
-    )
+    (column as u32 * (tile.0 + gap), row as u32 * (tile.1 + gap))
 }
 
 #[cfg(test)]

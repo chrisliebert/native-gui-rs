@@ -353,11 +353,9 @@ mod tests {
     fn mock_scan_filters_supported_hidden_and_unrelated_paths() {
         let (_proxy, cancel) = token();
         let mut progress = Vec::new();
-        let outcome = fixture_source().scan(
-            Path::new("/photos"),
-            &cancel,
-            &mut |count| progress.push(count),
-        );
+        let outcome = fixture_source().scan(Path::new("/photos"), &cancel, &mut |count| {
+            progress.push(count)
+        });
         assert_eq!(
             outcome,
             ScanOutcome::Completed {
