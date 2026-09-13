@@ -55,6 +55,18 @@ Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 after running the layout-root and callback hooks; `Ui::poll_event()` stays
 non-blocking for legacy busy loops.
 
+Handler-context runners (DX-003): `Ui::run_until_closed_with(|ui, event| ...)`
+and `Ui::dispatch_events_with(|ui, event| ...)` deliver `&mut Ui` to the
+handler so widgets can be updated inline. Registered `Ui::on_*` callbacks run
+before the handler for the same event, exactly like the `FnMut(UiEvent)`
+variants; a handler may call any `Ui` API (re-entering a runner is prevented by
+the borrow); events produced by a handler are queued and delivered on later
+iterations, never dropped. Handlers return `LoopFlow::{Continue, Exit}` —
+`Exit` stops `run_until_closed_with` (or the current `dispatch_events_with`
+drain) early; `WindowClosed` always stops the loop after the handler sees it.
+The `app` bootstrap (`app::run`) builds on this runner and mirrors the flow as
+`app::AppFlow`.
+
 ## Accessibility metadata
 
 Every widget carries portable accessibility metadata (CAP-001):
@@ -393,9 +405,10 @@ Use this quick index to jump directly to a widget section.
 
 - Kind: `WidgetKind::FileChooserDialog`
 - Purpose: open native system file picker from a widget button.
-- Key options: `text` (button label), `size`.
-- Common APIs: `Ui::set_text(...)`.
+- Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`.
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
+- Mode: `PickFolder` maps to GTK `FileChooserAction::SelectFolder`, Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: `examples/gui_widget_file_chooser_dialog.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_file_chooser_dialog.png`
 

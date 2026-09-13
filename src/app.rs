@@ -53,7 +53,7 @@
 //! reports [`AppFlow::Exit`].
 
 use crate::error::{GuiError, GuiResult};
-use crate::ui::{Backend, Ui};
+use crate::ui::{Backend, LoopFlow, Ui};
 use crate::widgets::{WidgetId, WidgetKind};
 use crate::UiEvent;
 
@@ -217,7 +217,12 @@ where
     ui.set_text(window, title)?;
     ui.show(window)?;
 
-    ui.run_event_loop_with(|ui, event| Ok(matches!(app.update(ui, event)?, AppFlow::Continue)))?;
+    ui.run_until_closed_with(|ui, event| {
+        Ok(match app.update(ui, event)? {
+            AppFlow::Continue => LoopFlow::Continue,
+            AppFlow::Exit => LoopFlow::Exit,
+        })
+    })?;
 
     app.finish();
     Ok(())

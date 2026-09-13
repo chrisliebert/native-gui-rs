@@ -41,6 +41,7 @@ examples=(
   mock_keyboard
   mock_paint
   mock_artprov
+  mock_photo_gallery
 )
 
 for example in "${examples[@]}"; do

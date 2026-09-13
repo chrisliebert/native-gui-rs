@@ -52,6 +52,7 @@ examples=(
   gui_taborder
   gui_keyboard
   gui_artprov
+  gui_photo_gallery
 )
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"

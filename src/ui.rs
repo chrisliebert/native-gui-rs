@@ -11,8 +11,8 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind,
-    WidgetSpec,
+    AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId,
+    WidgetKind, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -26,6 +26,20 @@ pub enum VulkanCanvasHandle {
     X11 { window: u64, display: usize },
     /// Mock backend token.
     Mock { token: usize },
+}
+
+/// Control-flow answer for the UI event runners (`*_with` variants).
+///
+/// [`LoopFlow::Continue`] keeps the runner going; [`LoopFlow::Exit`] stops
+/// it after the current event. The `app` bootstrap mirrors these values as
+/// `app::AppFlow` for the [`crate::App`] trait.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LoopFlow {
+    /// Keep dispatching events (the default).
+    #[default]
+    Continue,
+    /// Stop the runner after this event.
+    Exit,
 }
 
 /// Backend contract implemented by platform-specific renderers.
@@ -1622,6 +1636,32 @@ impl<B: Backend> Ui<B> {
         Ok(dispatched)
     }
 
+    /// Drains queued events, running registered callbacks and invoking
+    /// `handler` with `&mut Ui` so it can mutate widgets inline (DX-003).
+    ///
+    /// Returns the number of dispatched events. Each event gets the same
+    /// pre-handler treatment as [`Self::dispatch_events`] — layout-root
+    /// recompute, focus bookkeeping, then the callbacks registered through
+    /// `Ui::on_*` — and only then `handler` runs. Returning
+    /// [`LoopFlow::Exit`] stops the drain early; events produced by the
+    /// handler are queued, never dropped, and are delivered in the same
+    /// drain (see [`Self::run_until_closed_with`] for the ordering and
+    /// reentrancy rules).
+    pub fn dispatch_events_with<F>(&mut self, mut handler: F) -> GuiResult<usize>
+    where
+        F: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
+    {
+        let mut dispatched = 0;
+        while let Some(event) = self.poll_event()? {
+            self.pre_dispatch(&event);
+            dispatched += 1;
+            if handler(self, event)? == LoopFlow::Exit {
+                break;
+            }
+        }
+        Ok(dispatched)
+    }
+
     /// Runs the application event loop until a `WindowClosed` event arrives.
     ///
     /// Blocks efficiently (no 16 ms sleep loop): `wait_event` parks the
@@ -1642,24 +1682,39 @@ impl<B: Backend> Ui<B> {
         }
     }
 
-    /// Runs the event loop until `WindowClosed`, handing `handler` both the
-    /// UI and the event so it can mutate widgets inline.
+    /// Runs the application event loop until a `WindowClosed` event arrives,
+    /// handing `handler` both the UI and the event so it can mutate widgets
+    /// inline (DX-003).
     ///
-    /// This is the loop behind the `app` bootstrap: each event gets the same
-    /// pre-handler treatment as [`Self::dispatch_events`] (layout-root
-    /// recompute, focus bookkeeping, registered callbacks), then `handler`
-    /// runs with `&mut Ui`. Returning `Ok(false)` stops the loop early;
-    /// `WindowClosed` always stops it after the handler has seen the event.
-    pub(crate) fn run_event_loop_with<F>(&mut self, mut handler: F) -> GuiResult<()>
+    /// Blocks efficiently (no poll loop): `wait_event` parks the backend
+    /// until an event is ready. Each event gets the same pre-handler
+    /// treatment as [`Self::dispatch_events`] — layout-root recompute, focus
+    /// bookkeeping, then the callbacks registered through `Ui::on_*` — and
+    /// only then `handler` runs with `&mut Ui`. Returning
+    /// [`LoopFlow::Exit`] stops the loop early; `WindowClosed` always stops
+    /// it after the handler has seen the event.
+    ///
+    /// # Reentrancy and ordering
+    ///
+    /// - A handler may call any `Ui` API; re-entering this runner or
+    ///   [`Self::dispatch_events_with`] is prevented at compile time by the
+    ///   `&mut Ui` borrow.
+    /// - Registered callbacks run before the handler for the same event,
+    ///   exactly like [`Self::dispatch_events`].
+    /// - Events produced by a handler (for example `Ui::activate` on the
+    ///   Mock backend) are queued, never dropped, and are delivered on
+    ///   subsequent iterations; a handler that unconditionally produces
+    ///   events keeps the loop busy, so guards belong in app code.
+    pub fn run_until_closed_with<F>(&mut self, mut handler: F) -> GuiResult<()>
     where
-        F: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<bool>,
+        F: FnMut(&mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
         loop {
             let event = self.wait_event()?;
             let closed = matches!(event, UiEvent::WindowClosed { .. });
             self.pre_dispatch(&event);
-            let keep_running = handler(self, event)?;
-            if closed || !keep_running {
+            let flow = handler(self, event)?;
+            if closed || flow == LoopFlow::Exit {
                 return Ok(());
             }
         }
@@ -2023,6 +2078,136 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn dispatch_events_with_hands_ui_to_handler_and_preserves_order() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Runner"))
+            .expect("window should be created");
+        let label = ui
+            .create(WidgetKind::Label, Some("before"))
+            .expect("label should be created");
+        ui.attach(window, label).expect("attach label");
+        ui.show(window).expect("show window");
+
+        // Registered callbacks must run before the handler for the same
+        // event, exactly like `dispatch_events` does.
+        let order = Rc::new(RefCell::new(Vec::new()));
+        let callback_order = Rc::clone(&order);
+        ui.on_window_close(window, move || {
+            callback_order.borrow_mut().push("callback");
+        })
+        .expect("register close callback");
+
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: label });
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
+
+        let handler_order = Rc::clone(&order);
+        let dispatched = ui
+            .dispatch_events_with(|ui, event| {
+                handler_order.borrow_mut().push(match &event {
+                    UiEvent::Clicked { .. } => "click",
+                    UiEvent::WindowClosed { .. } => "close",
+                    _ => "other",
+                });
+                if matches!(event, UiEvent::Clicked { .. }) {
+                    ui.set_text(label, "mutated")?;
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("dispatch should succeed");
+
+        assert_eq!(dispatched, 2);
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("mutated"),
+            "the handler mutates widgets inline"
+        );
+        assert_eq!(&*order.borrow(), &["click", "callback", "close"]);
+    }
+
+    #[test]
+    fn run_until_closed_with_can_mutate_and_exit_early() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Runner"))
+            .expect("window should be created");
+        let label = ui
+            .create(WidgetKind::Label, Some("idle"))
+            .expect("label should be created");
+        ui.attach(window, label).expect("attach label");
+        ui.show(window).expect("show window");
+
+        // No WindowClosed is queued: the loop must stop on `LoopFlow::Exit`
+        // alone (and would otherwise block on `wait_event`).
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: label });
+        let mut seen = 0;
+        ui.run_until_closed_with(|ui, event| {
+            if matches!(event, UiEvent::Clicked { .. }) {
+                seen += 1;
+                ui.set_text(label, "clicked")?;
+                return Ok(LoopFlow::Exit);
+            }
+            Ok(LoopFlow::Continue)
+        })
+        .expect("runner should stop on Exit");
+
+        assert_eq!(seen, 1);
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("clicked")
+        );
+    }
+
+    #[test]
+    fn handler_produced_events_are_delivered_not_dropped() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Runner"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Go"))
+            .expect("button should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.show(window).expect("show window");
+
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: button });
+
+        // `Ui::activate` queues a new `Clicked` event while the handler runs;
+        // the drain must deliver it on a later iteration instead of losing
+        // it, and must terminate once the queue empties.
+        let mut produced = false;
+        let mut clicks = 0;
+        let dispatched = ui
+            .dispatch_events_with(|ui, event| {
+                if matches!(event, UiEvent::Clicked { .. }) {
+                    clicks += 1;
+                    if !produced {
+                        produced = true;
+                        ui.activate(button)?;
+                    }
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("dispatch should succeed");
+
+        assert_eq!(clicks, 2, "the handler-produced click is delivered");
+        assert_eq!(dispatched, 2);
     }
 
     #[test]
@@ -2758,7 +2943,10 @@ mod tests {
             Some(FileChooserMode::PickFolder)
         );
         assert_eq!(
-            ui.backend().created.get(&chooser).map(|spec| spec.file_chooser_mode),
+            ui.backend()
+                .created
+                .get(&chooser)
+                .map(|spec| spec.file_chooser_mode),
             Some(FileChooserMode::PickFolder),
             "the backend records the mode too"
         );
