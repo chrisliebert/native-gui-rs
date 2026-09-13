@@ -2269,8 +2269,7 @@ impl Drop for MacosBackend {
                 release_object(menu);
             }
             if let Some(observer) = self.appearance_observer.take() {
-                let center: id =
-                    msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
+                let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
                 let _: () = msg_send![center, removeObserver: observer];
                 release_object(observer);
             }
