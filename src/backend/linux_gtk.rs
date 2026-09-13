@@ -709,13 +709,16 @@ impl GtkBackend {
                 }
             });
             let theme_events = Rc::clone(&events);
-            settings.connect_notify(Some("gtk-application-prefer-dark-theme"), move |settings, _| {
-                if let Some(mode) = theme_mode_from_settings(settings) {
-                    theme_events
-                        .borrow_mut()
-                        .push_back(UiEvent::ThemeChanged { mode });
-                }
-            });
+            settings.connect_notify(
+                Some("gtk-application-prefer-dark-theme"),
+                move |settings, _| {
+                    if let Some(mode) = theme_mode_from_settings(settings) {
+                        theme_events
+                            .borrow_mut()
+                            .push_back(UiEvent::ThemeChanged { mode });
+                    }
+                },
+            );
         }
         Self {
             app,

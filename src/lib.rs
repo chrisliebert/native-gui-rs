@@ -9,7 +9,8 @@
 //! - data list/grid and clipboard operations (`set_data_list_items`, `set_data_grid_rows`, `copy_to_clipboard`, `paste_from_clipboard`)
 //! - portable accessibility metadata (`AccessibilitySpec`, `AccessibleRole`, `AccessibilityState`) — shared model only; native bridges land per backend (CAP-001)
 //! - focus and tab-order model (`Ui::focus`, `Ui::focus_next`, `Ui::set_focusable`; CAP-002 — native mapping lands in B-224)
-//! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`; CAP-004a — native mapping lands in B-230)
+//! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`; CAP-004), including native application and per-lane evidence (B-230)
+//! - system light/dark detection with change events (`Ui::theme_capabilities`, `Ui::system_theme_mode`, `UiEvent::ThemeChanged`; CAP-004c)
 //!
 //! # Quick start (mock backend)
 //!
