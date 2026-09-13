@@ -4967,7 +4967,7 @@ unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
         },
         ..Default::default()
     };
-    let _ = StretchDIBits(
+    let _ = windows::Win32::Graphics::Gdi::StretchDIBits(
         hdc,
         0,
         0,
@@ -8168,8 +8168,7 @@ mod tests {
     /// draws on top of it.
     #[test]
     fn canvas_surface_paints_pixels_and_scene_overlays() {
-        use windows::Win32::Graphics::Gdi::GetPixel;
-        use windows::Win32::UI::WindowsAndMessaging::UpdateWindow;
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NgrsSurfaceSmoke").expect("backend");
         let mut ui = Ui::new(backend);

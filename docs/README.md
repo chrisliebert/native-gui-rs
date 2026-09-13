@@ -35,6 +35,7 @@ This directory is organized by how a contributor uses the project. The files bel
 - [GTK Sample Audit](gtk-sample-audit.md) - gtk4-demo, gtk-rs, and GNOME application comparison using the same disposition method.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) - quarterly horizons, agent workstreams, file ownership, capacity gates, and sprint packaging across desktop, Canvas, advanced controls, and mobile.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) - 2026-2031 strategy for PropertyGrid, StyledText, and WebView equivalents.
+- [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) - 2026-2031 improvement strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, code export/templates/components, quarterly gates, and capacity model.
 - [User Stories](user-stories.md) - personas, stories, and acceptance criteria.
 - [Backlog](backlog.md) - the active development coordination log.
 
