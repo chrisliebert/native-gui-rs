@@ -40,6 +40,7 @@ examples=(
   mock_taborder
   mock_keyboard
   mock_paint
+  mock_artprov
 )
 
 for example in "${examples[@]}"; do

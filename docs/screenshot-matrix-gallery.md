@@ -13,11 +13,11 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 46 / 46 | 100.0% |
-| **macOS** | Cocoa | In Development | 0 / 46 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 26 / 46 | 56.5% |
-| **Android** | Android View | Planned (v2 Mobile) | 0 / 46 | 0.0% |
-| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 46 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 47 / 47 | 100.0% |
+| **macOS** | Cocoa | In Development | 0 / 47 | 0.0% |
+| **Linux** | GTK4 | Live Reference | 26 / 47 | 55.3% |
+| **Android** | Android View | Planned (v2 Mobile) | 0 / 47 | 0.0% |
+| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 47 | 0.0% |
 
 ## Application Examples Matrix
 
@@ -39,6 +39,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |
 |---|---|---|---|---|---|---|
+| [Stock Art Provider](widget-reference.md#stock-art-and-icon-provider-cap-004d)<br/>`gui_artprov` | Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps. | [![Stock Art Provider Windows](screenshots/windows/widgets/gui_artprov.png)](screenshots/windows/widgets/gui_artprov.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Background Tasks](example-gallery.md#application-and-api-demonstrations)<br/>`gui_background_tasks` | Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation. | [![Background Tasks Windows](screenshots/windows/widgets/gui_background_tasks.png)](screenshots/windows/widgets/gui_background_tasks.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Declarative UI Demo](example-gallery.md#application-and-api-demonstrations)<br/>`gui_declarative_demo` | Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies. | [![Declarative UI Demo Windows](screenshots/windows/widgets/gui_declarative_demo.png)](screenshots/windows/widgets/gui_declarative_demo.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Event Dispatch & Layout](example-gallery.md#application-and-api-demonstrations)<br/>`gui_event_dispatch` | Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation. | [![Event Dispatch & Layout Windows](screenshots/windows/widgets/gui_event_dispatch.png)](screenshots/windows/widgets/gui_event_dispatch.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
@@ -127,4 +128,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-13T00:50:44.380384+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-13T00:58:21.709547+00:00 UTC.*

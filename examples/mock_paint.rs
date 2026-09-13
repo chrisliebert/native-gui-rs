@@ -303,7 +303,10 @@ fn main() {
     if failed == 0 {
         println!("mock_paint PASS — {passed} scenarios");
     } else {
-        eprintln!("mock_paint FAIL — {failed} of {} scenarios failed", passed + failed);
+        eprintln!(
+            "mock_paint FAIL — {failed} of {} scenarios failed",
+            passed + failed
+        );
         std::process::exit(1);
     }
 }

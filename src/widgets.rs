@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::access::AccessibilitySpec;
+use crate::error::GuiError;
 
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -77,6 +80,60 @@ pub struct CanvasRect {
     pub y: i32,
     pub width: i32,
     pub height: i32,
+}
+
+/// Immutable RGBA8 raster surface painted beneath a `WidgetKind::Canvas`
+/// scene (PA-101a).
+///
+/// The buffer is row-major with four bytes per pixel (`width * height * 4`)
+/// and is shared behind an `Arc`, so cloning a surface into the widget spec,
+/// the backend, and a paint property is cheap. Backends composite it over the
+/// canvas background and clip it to the widget; the retained scene draws on
+/// top. Full typed image resources with source rectangles and sampling remain
+/// B-125's scope (`docs/canvas-api-rfc.md`, superseding note).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanvasSurface {
+    width: u32,
+    height: u32,
+    pixels: Arc<Vec<u8>>,
+}
+
+impl CanvasSurface {
+    /// Wraps a row-major RGBA8 buffer after validating its dimensions.
+    pub fn from_rgba(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, GuiError> {
+        if width == 0 || height == 0 {
+            return Err(GuiError::Backend(
+                "canvas surface dimensions must be non-zero".to_owned(),
+            ));
+        }
+        let expected = width as usize * height as usize * 4;
+        if pixels.len() != expected {
+            return Err(GuiError::Backend(format!(
+                "canvas surface expects {expected} bytes, found {}",
+                pixels.len()
+            )));
+        }
+        Ok(Self {
+            width,
+            height,
+            pixels: Arc::new(pixels),
+        })
+    }
+
+    /// Surface width in pixels.
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Surface height in pixels.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Row-major RGBA8 bytes.
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
 }
 
 /// A canvas scene is a logical drawing surface of primitives.
@@ -326,6 +383,8 @@ pub struct WidgetSpec {
     pub split_ratio: Option<u8>,
     /// Optional scene data for `WidgetKind::Canvas`.
     pub canvas_scene: Option<CanvasScene>,
+    /// Optional raster surface painted beneath the canvas scene (PA-101a).
+    pub canvas_surface: Option<CanvasSurface>,
 }
 
 impl WidgetSpec {
@@ -376,6 +435,7 @@ impl WidgetSpec {
             focusable: None,
             split_ratio: None,
             canvas_scene: None,
+            canvas_surface: None,
         }
     }
 
@@ -570,6 +630,12 @@ impl WidgetSpec {
     /// Sets the canvas drawing scene for `WidgetKind::Canvas`.
     pub fn with_canvas_scene(mut self, scene: CanvasScene) -> Self {
         self.canvas_scene = Some(scene);
+        self
+    }
+
+    /// Sets the raster surface painted beneath the canvas scene.
+    pub fn with_canvas_surface(mut self, surface: CanvasSurface) -> Self {
+        self.canvas_surface = Some(surface);
         self
     }
 }

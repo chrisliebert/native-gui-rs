@@ -192,3 +192,38 @@ logical_height }` is a **legacy scene** until the implementation rows land:
   optional, B-130).
 - Runtime JS-like scriptability, HTML, or vector-format export on the
   recorder; export targets live around scenes (B-128).
+
+---
+
+## Superseding note: PA-101a full-canvas raster surface (2026-09-13, B-272)
+
+The paint application (`docs/prd-paint-app.md`) needs one capability before
+B-122/B-124/B-125 can generalize it: display an application-owned RGBA buffer
+on a Canvas and replace it as the document changes. Per the change policy at
+the top of this document, B-272 records the superseding, additive extension
+that unblocks it:
+
+- `CanvasSurface` is an immutable, cheap-to-clone RGBA8 buffer
+  (`Arc<Vec<u8>>`, row-major, `width * height * 4` bytes) with synchronous
+  construction-time validation. It is an *input* to the affected Canvas only;
+  it is not a scene primitive and does not mint resource handles.
+- `Ui::set_canvas_surface(canvas, &surface)` attaches it to a
+  `WidgetKind::Canvas`; the surface paints **beneath** the retained scene and
+  is clipped to the canvas widget. Scene primitives remain the overlay and
+  preview channel (the paint shell previews in-progress strokes as `Line`
+  primitives above the committed surface).
+- Backends composite the surface over the canvas background, so transparent
+  pixels display as the canvas background (the paint app's white canvas)
+  while the stored document keeps true alpha for PNG export. Replacement
+  repaints immediately; backends without an override return the typed
+  `UnsupportedWidget("set_canvas_surface")` error rather than drawing
+  nothing silently.
+- Full resources from section 8 (`ImageId` handles minted by
+  `Ui::load_canvas_image(...)`, `draw_image` with source rectangles, sampling,
+  opacity, DPI variants, and scene-held lifetime) remain B-125's scope. When
+  B-125 lands, `CanvasSurface` either folds into the resource model as a
+  full-canvas layer or survives as a documented convenience; this note is the
+  compatibility record either way.
+- Partial invalidation stays with B-127: B-272 repaints the whole surface on
+  replacement and claims no damage tracking, culling, or performance
+  budgets beyond "replacement is one pass over the buffer".

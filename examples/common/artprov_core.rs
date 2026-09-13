@@ -1,0 +1,425 @@
+//! Backend-agnostic model for the stock-art/icon-provider example pair
+//! (CAP-004d).
+//!
+//! Both `gui_artprov` and `mock_artprov` drive this module. It builds a demo
+//! window that resolves every role through the portable provider, shows the
+//! small/large DPI variants at 2x, switches light/dark themes, and probes the
+//! lane's native stock-art tier, reporting the typed capability error
+//! verbatim when a lane has no system art.
+//!
+//! Resolved rasters are written as 24-bit BMPs under the platform app-data
+//! directory and displayed through `Image` widgets — the shared provider's
+//! `StockIcon::to_bmp` bridge — so the native entries show the pixels the
+//! provider actually produced, never a hand-drawn placeholder.
+
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+
+use native_gui_rs::{
+    Backend, GuiError, GuiResult, IconRole, IconSize, StockIcon, ThemeMode, Ui, UiEvent, WidgetId,
+    WidgetKind,
+};
+
+/// DPI scale used for the preview rasters: small resolves to 32 px and large
+/// to 64 px, so the capture shows real scale-factor output instead of a
+/// stretched bitmap.
+pub const PREVIEW_SCALE: u32 = 2;
+
+/// Roles shown as preview rows (small + large DPI variants each).
+pub const PREVIEW_ROLES: [(IconRole, &str); 8] = [
+    (IconRole::New, "New document"),
+    (IconRole::Open, "Open"),
+    (IconRole::Save, "Save"),
+    (IconRole::Delete, "Delete"),
+    (IconRole::Search, "Search"),
+    (IconRole::Preferences, "Preferences"),
+    (IconRole::Warning, "Warning"),
+    (IconRole::Error, "Error"),
+];
+
+/// Roles probed through the lane's native tier, in probe order.
+pub const NATIVE_ROLES: [IconRole; 5] = [
+    IconRole::Information,
+    IconRole::Warning,
+    IconRole::Error,
+    IconRole::Question,
+    IconRole::Application,
+];
+
+/// One preview row: a role with its small/large variant widgets.
+#[derive(Debug, Clone, Copy)]
+pub struct PreviewRow {
+    pub role: IconRole,
+    pub label: WidgetId,
+    pub small: WidgetId,
+    pub large: WidgetId,
+    pub caption: WidgetId,
+}
+
+/// One native-tier probe row.
+#[derive(Debug, Clone, Copy)]
+pub struct NativeRow {
+    pub role: IconRole,
+    pub label: WidgetId,
+    pub image: WidgetId,
+    pub status: WidgetId,
+}
+
+/// Widgets created by [`ArtprovDemo::build`].
+#[derive(Debug, Clone)]
+pub struct ArtprovWidgets {
+    pub window: WidgetId,
+    pub heading: WidgetId,
+    pub subtitle: WidgetId,
+    pub light_button: WidgetId,
+    pub dark_button: WidgetId,
+    pub mode_label: WidgetId,
+    pub previews: Vec<PreviewRow>,
+    pub native_heading: WidgetId,
+    pub native: Vec<NativeRow>,
+    pub status: WidgetId,
+}
+
+/// Stock-art walkthrough state shared by the native and headless entries.
+pub struct ArtprovDemo {
+    pub widgets: ArtprovWidgets,
+    /// Theme mode the previews were last resolved for.
+    pub resolved_mode: ThemeMode,
+    /// Directory the preview BMPs are written to.
+    pub art_dir: PathBuf,
+    /// Portable rasters resolved by the last render (role/size/scale/mode).
+    pub resolved: Vec<StockIcon>,
+    /// One status line per native probe, in probe order.
+    pub native_lines: Vec<String>,
+    /// Files written by the last render.
+    pub written: Vec<PathBuf>,
+    /// Widget updates applied by the last render (0 when nothing changed).
+    pub last_updates: usize,
+    dirty: bool,
+}
+
+impl ArtprovDemo {
+    /// Builds the demo window on `ui` and returns its state.
+    pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
+        let window = ui.create(
+            WidgetKind::Window,
+            Some("Stock art & icon provider — role / DPI / theme resolution (CAP-004d)"),
+        )?;
+        ui.set_size(window, 980, 880)?;
+
+        let art_dir = ui
+            .app_data_dir()?
+            .join("native-gui-rs")
+            .join("artprov");
+        std::fs::create_dir_all(&art_dir)
+            .map_err(|error| GuiError::Backend(format!("cannot create art dir: {error}")))?;
+
+        let heading = ui.create(
+            WidgetKind::Label,
+            Some("Portable stock art: 24 roles x 2 DPI variants x light/dark themes"),
+        )?;
+        ui.attach(window, heading)?;
+        ui.set_position(heading, 20, 16)?;
+        ui.set_size(heading, 940, 22)?;
+
+        let subtitle = ui.create(
+            WidgetKind::Label,
+            Some(
+                "Previews are the provider's own rasters (small 16 px / large 32 px at 2x), written as BMP and shown through Image widgets.",
+            ),
+        )?;
+        ui.attach(window, subtitle)?;
+        ui.set_position(subtitle, 20, 40)?;
+        ui.set_size(subtitle, 940, 20)?;
+
+        let light_button = ui.create(WidgetKind::Button, Some("Light theme"))?;
+        ui.attach(window, light_button)?;
+        ui.set_position(light_button, 20, 68)?;
+        ui.set_size(light_button, 120, 30)?;
+        ui.set_tooltip(
+            light_button,
+            "Re-resolve every preview with the light palette",
+        )?;
+
+        let dark_button = ui.create(WidgetKind::Button, Some("Dark theme"))?;
+        ui.attach(window, dark_button)?;
+        ui.set_position(dark_button, 150, 68)?;
+        ui.set_size(dark_button, 120, 30)?;
+        ui.set_tooltip(dark_button, "Re-resolve every preview with the dark palette")?;
+
+        let mode_label = ui.create(WidgetKind::Label, Some(""))?;
+        ui.attach(window, mode_label)?;
+        ui.set_position(mode_label, 290, 74)?;
+        ui.set_size(mode_label, 670, 20)?;
+
+        let mut previews = Vec::with_capacity(PREVIEW_ROLES.len());
+        for (index, (role, title)) in PREVIEW_ROLES.iter().enumerate() {
+            let x = 20 + (index as i32 % 2) * 480;
+            let y = 112 + (index as i32 / 2) * 118;
+
+            let label = ui.create(
+                WidgetKind::Label,
+                Some(&format!("{title}  ({})", role.as_str())),
+            )?;
+            ui.attach(window, label)?;
+            ui.set_position(label, x, y)?;
+            ui.set_size(label, 300, 18)?;
+
+            let small = ui.create(WidgetKind::Image, None)?;
+            ui.attach(window, small)?;
+            ui.set_position(small, x, y + 22)?;
+            ui.set_size(small, 32, 32)?;
+            ui.set_tooltip(small, "Small variant at 2x (32 px raster)")?;
+
+            let large = ui.create(WidgetKind::Image, None)?;
+            ui.attach(window, large)?;
+            ui.set_position(large, x + 44, y + 22)?;
+            ui.set_size(large, 64, 64)?;
+            ui.set_tooltip(large, "Large variant at 2x (64 px raster)")?;
+
+            let caption = ui.create(WidgetKind::Label, Some(""))?;
+            ui.attach(window, caption)?;
+            ui.set_position(caption, x + 122, y + 38)?;
+            ui.set_size(caption, 330, 20)?;
+
+            previews.push(PreviewRow {
+                role: *role,
+                label,
+                small,
+                large,
+                caption,
+            });
+        }
+
+        let native_heading = ui.create(
+            WidgetKind::Label,
+            Some("Native tier: OS stock art where the lane provides it, typed UnsupportedCapability otherwise"),
+        )?;
+        ui.attach(window, native_heading)?;
+        ui.set_position(native_heading, 20, 600)?;
+        ui.set_size(native_heading, 940, 18)?;
+
+        let mut native = Vec::with_capacity(NATIVE_ROLES.len());
+        for (index, role) in NATIVE_ROLES.iter().enumerate() {
+            let y = 626 + index as i32 * 38;
+
+            let label = ui.create(WidgetKind::Label, Some(&format!("{} (large)", role.as_str())))?;
+            ui.attach(window, label)?;
+            ui.set_position(label, 20, y)?;
+            ui.set_size(label, 190, 20)?;
+
+            let image = ui.create(WidgetKind::Image, None)?;
+            ui.attach(window, image)?;
+            ui.set_position(image, 214, y - 6)?;
+            ui.set_size(image, 32, 32)?;
+
+            let status = ui.create(WidgetKind::Label, Some(""))?;
+            ui.attach(window, status)?;
+            ui.set_position(status, 256, y)?;
+            ui.set_size(status, 704, 20)?;
+
+            native.push(NativeRow {
+                role: *role,
+                label,
+                image,
+                status,
+            });
+        }
+
+        let status = ui.create(WidgetKind::Label, Some(""))?;
+        ui.attach(window, status)?;
+        ui.set_position(status, 20, 826)?;
+        ui.set_size(status, 940, 20)?;
+
+        Ok(Self {
+            widgets: ArtprovWidgets {
+                window,
+                heading,
+                subtitle,
+                light_button,
+                dark_button,
+                mode_label,
+                previews,
+                native_heading,
+                native,
+                status,
+            },
+            resolved_mode: ui.theme_mode(),
+            art_dir,
+            resolved: Vec::new(),
+            native_lines: Vec::new(),
+            written: Vec::new(),
+            last_updates: 0,
+            dirty: true,
+        })
+    }
+
+    /// Switches the demo theme through the shared `Ui` API.
+    pub fn set_mode<B: Backend>(&mut self, ui: &mut Ui<B>, mode: ThemeMode) -> GuiResult<()> {
+        ui.set_theme_mode(mode)?;
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// Applies a UI event to the demo state (returns `true` when it used it).
+    pub fn on_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: &UiEvent) -> GuiResult<bool> {
+        if let UiEvent::Clicked { widget_id } = event {
+            if *widget_id == self.widgets.light_button {
+                self.set_mode(ui, ThemeMode::Light)?;
+                return Ok(true);
+            }
+            if *widget_id == self.widgets.dark_button {
+                self.set_mode(ui, ThemeMode::Dark)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Resolves the previews for the active theme and repaints the widgets.
+    ///
+    /// Mutation-driven: a render without changes writes no files and touches
+    /// no widgets, so the event loop can call it every frame (mirrors the
+    /// todo-board contract).
+    pub fn render<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<usize> {
+        let mode = ui.theme_mode();
+        if !self.dirty && mode == self.resolved_mode {
+            self.last_updates = 0;
+            return Ok(0);
+        }
+
+        let background = ui.theme().colors.surface;
+        let mut updates = 0;
+
+        self.resolved.clear();
+        self.written.clear();
+        let mut preview_updates = Vec::new();
+        let preview_rows = self.widgets.previews.clone();
+        for row in &preview_rows {
+            let small = ui.stock_icon_at_scale(row.role, IconSize::Small, PREVIEW_SCALE);
+            let large = ui.stock_icon_at_scale(row.role, IconSize::Large, PREVIEW_SCALE);
+            let small_path = self.write_icon(&small, background, "portable")?;
+            let large_path = self.write_icon(&large, background, "portable")?;
+            preview_updates.push((row.small, small_path, row.large, large_path, row.caption));
+            self.resolved.push(small);
+            self.resolved.push(large);
+        }
+
+        for (small, small_path, large, large_path, caption) in preview_updates {
+            ui.set_image_source(small, &path_string(&small_path))?;
+            ui.set_image_source(large, &path_string(&large_path))?;
+            ui.set_text(
+                caption,
+                &format!(
+                    "small {} px / large {} px at {}x ({})",
+                    IconSize::Small.pixels() * PREVIEW_SCALE,
+                    IconSize::Large.pixels() * PREVIEW_SCALE,
+                    PREVIEW_SCALE,
+                    mode.as_str()
+                ),
+            )?;
+            updates += 3;
+        }
+
+        self.native_lines.clear();
+        let mut native_updates = Vec::new();
+        let native_rows = self.widgets.native.clone();
+        for row in &native_rows {
+            let (line, path) = match ui.native_stock_icon(row.role, IconSize::Large) {
+                Ok(icon) => {
+                    let path = self.write_icon(&icon, background, "native")?;
+                    (
+                        format!(
+                            "native · {}×{} px · {} · source={}",
+                            icon.width,
+                            icon.height,
+                            icon.role.as_str(),
+                            icon.source.as_str()
+                        ),
+                        Some(path),
+                    )
+                }
+                Err(GuiError::UnsupportedCapability(message)) => {
+                    (format!("UnsupportedCapability: {message}"), None)
+                }
+                Err(other) => (format!("error: {other}"), None),
+            };
+            self.native_lines.push(line);
+            native_updates.push((row.image, row.status, path));
+        }
+
+        for (index, (image, status, path)) in native_updates.iter().enumerate() {
+            match path {
+                Some(path) => {
+                    ui.set_image_source(*image, &path_string(path))?;
+                    ui.show(*image)?;
+                }
+                None => {
+                    ui.hide(*image)?;
+                }
+            }
+            let line = self.native_lines.get(index).cloned().unwrap_or_default();
+            ui.set_text(*status, &line)?;
+            updates += 2;
+        }
+
+        let capabilities = ui.art_capabilities();
+        ui.set_text(
+            self.widgets.mode_label,
+            &format!(
+                "Active theme: {} · previews re-resolve per mode; native tier: {}",
+                mode.as_str(),
+                if capabilities.native_icons {
+                    "system art available"
+                } else {
+                    "no native art (portable renderer only)"
+                }
+            ),
+        )?;
+        ui.set_text(
+            self.widgets.status,
+            &format!(
+                "{} roles · {} DPI variants · 2 themes · {} portable rasters written · native: icons={} dpi={} theme={}",
+                IconRole::ALL.len(),
+                IconSize::ALL.len(),
+                self.resolved.len(),
+                capabilities.native_icons,
+                capabilities.dpi_variants,
+                capabilities.theme_aware
+            ),
+        )?;
+        updates += 2;
+
+        self.resolved_mode = mode;
+        self.dirty = false;
+        self.last_updates = updates;
+        Ok(updates)
+    }
+
+    /// Writes one resolved raster as a BMP; returns the file path.
+    fn write_icon(
+        &mut self,
+        icon: &StockIcon,
+        background: native_gui_rs::Color,
+        tier: &str,
+    ) -> GuiResult<PathBuf> {
+        let path = self.art_dir.join(format!(
+            "{tier}_{}_{}_{}_{}x.bmp",
+            icon.role.as_str(),
+            icon.size.as_str(),
+            icon.mode.as_str(),
+            icon.scale
+        ));
+        std::fs::write(&path, icon.to_bmp(background))
+            .map_err(|error| GuiError::Backend(format!("cannot write {path:?}: {error}")))?;
+        self.written.push(path.clone());
+        Ok(path)
+    }
+}
+
+/// `Ui::set_image_source` takes a `&str`; the provider always writes UTF-8
+/// paths under the app-data directory.
+fn path_string(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
