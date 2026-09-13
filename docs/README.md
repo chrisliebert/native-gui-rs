@@ -19,6 +19,7 @@ This directory is organized by how a contributor uses the project. The files bel
 - [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) - host-driven Android/iOS lifecycle, semantic profiles, package boundaries, and mobile release gates.
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) - Canvas lifecycle audit, API options, migration contract, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) - developer-experience audit, friction inventory, option families, the staged DX-002 through DX-009 plan, and prototype evidence for high-level app authoring.
+- [MCP Development Acceleration](spikes/mcp-development-acceleration.md) - MCP integration tiers, tool inventory, safety model, the staged MCP-001 through MCP-005 plan, and stdio protocol prototype evidence.
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) - editor architecture, document model, interaction, and preview design.
 - [macOS Requirements](macos-requirements.md) - Cocoa backend requirements and acceptance scope.
 - [macOS Detailed Design](macos-detailed-design.md) - Cocoa backend architecture and implementation plan.

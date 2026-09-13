@@ -17,32 +17,79 @@ use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon}
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
-    AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection,
-    MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
+    ContainerDirection, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind,
+    WidgetSpec,
 };
 
-/// Renders a canvas scene through cairo: white background, 8 px grid dots,
-/// then the primitives in order (wireframe first cut — `Image` is skipped).
-fn draw_canvas_scene(ctx: &gtk::cairo::Context, scene: &Option<CanvasScene>) {
+/// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
+/// into cairo's native-endian `ARgb32` layout.
+fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
+    let width = surface.width() as i32;
+    let height = surface.height() as i32;
+    let stride = gtk::cairo::Format::ARgb32
+        .stride_for_width(surface.width())
+        .unwrap_or(width * 4);
+    let mut data = vec![0u8; stride as usize * height as usize];
+    for (row, pixels) in surface
+        .pixels()
+        .chunks_exact(surface.width() as usize * 4)
+        .enumerate()
+    {
+        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
+            let alpha = f64::from(pixel[3]) / 255.0;
+            let offset = row * stride as usize + column * 4;
+            data[offset] = (f64::from(pixel[2]) * alpha) as u8;
+            data[offset + 1] = (f64::from(pixel[1]) * alpha) as u8;
+            data[offset + 2] = (f64::from(pixel[0]) * alpha) as u8;
+            data[offset + 3] = pixel[3];
+        }
+    }
+    if let Ok(image) = gtk::cairo::ImageSurface::create_for_data(
+        data,
+        gtk::cairo::Format::ARgb32,
+        width,
+        height,
+        stride,
+    ) {
+        ctx.set_source_surface(&image, 0.0, 0.0);
+        let _ = ctx.paint();
+    }
+}
+
+/// Renders the canvas content through cairo: white background, then the
+/// raster surface (PA-101a) or the editor grid dots, then the primitives in
+/// order (wireframe first cut — scene `Image` is skipped).
+fn draw_canvas_content(
+    ctx: &gtk::cairo::Context,
+    scene: &Option<CanvasScene>,
+    surface: &Option<CanvasSurface>,
+) {
     let channel = |value: u8| value as f64 / 255.0;
     ctx.set_source_rgb(1.0, 1.0, 1.0);
     let _ = ctx.paint();
+
+    if let Some(surface) = surface {
+        draw_canvas_surface(ctx, surface);
+    }
 
     let Some(scene) = scene else {
         return;
     };
 
-    ctx.set_source_rgb(0.85, 0.85, 0.85);
-    let mut dot_y = 8.0f64;
-    while dot_y < scene.logical_height as f64 {
-        let mut dot_x = 8.0f64;
-        while dot_x < scene.logical_width as f64 {
-            ctx.rectangle(dot_x, dot_y, 1.0, 1.0);
-            dot_x += 8.0;
+    if surface.is_none() {
+        ctx.set_source_rgb(0.85, 0.85, 0.85);
+        let mut dot_y = 8.0f64;
+        while dot_y < scene.logical_height as f64 {
+            let mut dot_x = 8.0f64;
+            while dot_x < scene.logical_width as f64 {
+                ctx.rectangle(dot_x, dot_y, 1.0, 1.0);
+                dot_x += 8.0;
+            }
+            dot_y += 8.0;
         }
-        dot_y += 8.0;
+        let _ = ctx.fill();
     }
-    let _ = ctx.fill();
 
     for primitive in &scene.primitives {
         match primitive {
@@ -731,6 +778,7 @@ pub struct GtkBackend {
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
     row_drop_targets: HashSet<WidgetId>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
+    canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     css_providers: Vec<gtk::CssProvider>,
@@ -778,6 +826,7 @@ impl GtkBackend {
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             canvas_scenes: HashMap::new(),
+            canvas_surfaces: HashMap::new(),
             events,
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
@@ -1768,9 +1817,15 @@ impl Backend for GtkBackend {
                 area.set_content_height(200);
                 area.set_focusable(true);
                 let scene_cell = Rc::new(RefCell::new(spec.canvas_scene.clone()));
-                let draw_cell = Rc::clone(&scene_cell);
+                let surface_cell = Rc::new(RefCell::new(spec.canvas_surface.clone()));
+                let draw_scene_cell = Rc::clone(&scene_cell);
+                let draw_surface_cell = Rc::clone(&surface_cell);
                 area.set_draw_func(move |_area, ctx, _width, _height| {
-                    draw_canvas_scene(ctx, &draw_cell.borrow());
+                    draw_canvas_content(
+                        ctx,
+                        &draw_scene_cell.borrow(),
+                        &draw_surface_cell.borrow(),
+                    );
                 });
                 let widget_id = spec.id;
                 let pointer_events = Rc::clone(&events);
@@ -1807,6 +1862,7 @@ impl Backend for GtkBackend {
                 area.add_controller(motion);
 
                 self.canvas_scenes.insert(spec.id, scene_cell);
+                self.canvas_surfaces.insert(spec.id, surface_cell);
                 NativeWidget::Canvas(area)
             }
         };
@@ -2874,6 +2930,20 @@ impl Backend for GtkBackend {
         };
         if let Some(cell) = self.canvas_scenes.get(&widget_id) {
             *cell.borrow_mut() = Some(scene.clone());
+            area.queue_draw();
+        }
+        Ok(())
+    }
+
+    fn set_canvas_surface(&mut self, widget_id: WidgetId, surface: &CanvasSurface) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::Canvas(area) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        };
+        if let Some(cell) = self.canvas_surfaces.get(&widget_id) {
+            *cell.borrow_mut() = Some(surface.clone());
             area.queue_draw();
         }
         Ok(())
