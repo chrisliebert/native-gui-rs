@@ -87,6 +87,26 @@ impl ImageFit {
     }
 }
 
+/// What a `WidgetKind::FileChooserDialog` lets the user pick (PG-103).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum FileChooserMode {
+    /// Pick an existing file (the historical behavior).
+    #[default]
+    OpenFile,
+    /// Pick a folder ("Open Folder…").
+    PickFolder,
+}
+
+impl FileChooserMode {
+    /// Stable identifier used by docs, diagnostics, and capability errors.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenFile => "open-file",
+            Self::PickFolder => "pick-folder",
+        }
+    }
+}
+
 /// RGB background color used for widget styling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Color {
@@ -399,6 +419,8 @@ pub struct WidgetSpec {
     pub image_source: Option<String>,
     /// How the image scales into its widget bounds (PG-102).
     pub image_fit: ImageFit,
+    /// What the file chooser dialog lets the user pick (PG-103).
+    pub file_chooser_mode: FileChooserMode,
     /// Optional date metadata (`YYYY-MM-DD`).
     pub date_value: Option<String>,
     /// Optional link URL metadata.
@@ -460,6 +482,7 @@ impl WidgetSpec {
             file_drop_target: false,
             image_source: None,
             image_fit: ImageFit::default(),
+            file_chooser_mode: FileChooserMode::default(),
             date_value: None,
             link_url: None,
             tooltip: None,
@@ -619,6 +642,12 @@ impl WidgetSpec {
     /// Sets how the image scales into its bounds (PG-102).
     pub fn with_image_fit(mut self, fit: ImageFit) -> Self {
         self.image_fit = fit;
+        self
+    }
+
+    /// Sets what the file chooser dialog lets the user pick (PG-103).
+    pub fn with_file_chooser_mode(mut self, mode: FileChooserMode) -> Self {
+        self.file_chooser_mode = mode;
         self
     }
 

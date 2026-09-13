@@ -74,8 +74,8 @@ use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
-    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, ImageFit, TreeItem, WidgetId,
-    WidgetKind, WidgetSpec,
+    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, FileChooserMode, ImageFit,
+    TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -324,6 +324,13 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
+thread_local! {
+    /// Picker mode per `FileChooserDialog` widget id (PG-103); the action
+    /// bridge reads it when the button is activated.
+    static FILE_CHOOSER_MODES: RefCell<HashMap<u64, FileChooserMode>> =
+        RefCell::new(HashMap::new());
+}
+
 fn push_bridged_event(event: UiEvent) {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
 }
@@ -354,11 +361,16 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
                 },
                 None => return,
             },
-            ACTION_KIND_FILE_CHOOSER => UiEvent::SelectionChanged {
-                widget_id: WidgetId(first),
-                selected: run_open_panel(),
-                index: None,
-            },
+            ACTION_KIND_FILE_CHOOSER => {
+                let mode = FILE_CHOOSER_MODES
+                    .with(|modes| modes.borrow().get(&first).copied())
+                    .unwrap_or_default();
+                UiEvent::SelectionChanged {
+                    widget_id: WidgetId(first),
+                    selected: run_open_panel(mode),
+                    index: None,
+                }
+            }
             ACTION_KIND_ALERT => {
                 show_alert_dialog_for(WidgetId(first));
                 // Modal, matching the Win32 alert-button behaviour: the
@@ -784,15 +796,20 @@ unsafe fn draw_canvas_scene(scene: &crate::CanvasScene, paint_background: bool) 
     }
 }
 
-/// Runs an `NSOpenPanel`; returns the chosen path (`None` on cancel).
-unsafe fn run_open_panel() -> Option<String> {
+/// Runs an `NSOpenPanel` for the widget's mode (PG-103); returns the chosen
+/// path (`None` on cancel).
+unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
     let panel: id = msg_send![class!(NSOpenPanel), alloc];
     let panel: id = msg_send![panel, init];
     if panel == nil {
         return None;
     }
-    let _: () = msg_send![panel, setCanChooseFiles: YES];
-    let _: () = msg_send![panel, setCanChooseDirectories: NO];
+    let (choose_files, choose_directories) = match mode {
+        FileChooserMode::OpenFile => (YES, NO),
+        FileChooserMode::PickFolder => (NO, YES),
+    };
+    let _: () = msg_send![panel, setCanChooseFiles: choose_files];
+    let _: () = msg_send![panel, setCanChooseDirectories: choose_directories];
     let _: () = msg_send![panel, setAllowsMultipleSelection: NO];
     let response: i64 = msg_send![panel, runModal];
     let mut selected = None;
@@ -2035,8 +2052,11 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             Ok(Some(target))
         }
         WidgetKind::FileChooserDialog => {
-            // The click runs an `NSOpenPanel`; the result is pushed as
-            // `SelectionChanged`.
+            // The click runs an `NSOpenPanel` using the widget's current mode
+            // (PG-103); the result is pushed as `SelectionChanged`.
+            FILE_CHOOSER_MODES.with(|modes| {
+                modes.borrow_mut().insert(spec.id.0, spec.file_chooser_mode);
+            });
             let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
             NSButton::setTarget_(view, target);
             NSButton::setAction_(view, sel!(ngrsHandleAction:));
@@ -3494,6 +3514,19 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let kind = self.native(widget_id)?.kind;
+        if kind != WidgetKind::FileChooserDialog {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+        FILE_CHOOSER_MODES.with(|modes| modes.borrow_mut().insert(widget_id.0, mode));
+        Ok(())
+    }
+
     fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -3503,7 +3536,9 @@ impl Backend for MacosBackend {
             return Err(GuiError::UnsupportedWidget("set_image_fit"));
         }
         let Some(scaling) = ns_image_scaling(fit) else {
-            return Err(GuiError::UnsupportedCapability("image_fit_cover"));
+            return Err(GuiError::UnsupportedCapability(
+                "image_fit_cover".to_owned(),
+            ));
         };
         unsafe {
             let _: () = msg_send![view, setImageScaling: scaling];

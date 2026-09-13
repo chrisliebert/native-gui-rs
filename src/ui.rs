@@ -11,7 +11,8 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind,
+    WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -123,6 +124,20 @@ pub trait Backend {
     /// image surface never silently ignores the request.
     fn set_image_fit(&mut self, _widget_id: WidgetId, _fit: ImageFit) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("set_image_fit".to_owned()))
+    }
+
+    /// Sets what a `FileChooserDialog` lets the user pick (PG-103).
+    ///
+    /// The default returns a typed capability error so a backend that cannot
+    /// present a folder picker never silently shows the wrong dialog.
+    fn set_file_chooser_mode(
+        &mut self,
+        _widget_id: WidgetId,
+        _mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "file_chooser_pick_folder".to_owned(),
+        ))
     }
     /// Sets date value (`YYYY-MM-DD`) for date-capable widgets.
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()>;
@@ -945,6 +960,27 @@ impl<B: Backend> Ui<B> {
 
         spec.image_fit = fit;
         self.backend.set_image_fit(widget_id, fit)
+    }
+
+    /// Sets what a `FileChooserDialog` lets the user pick (PG-103).
+    ///
+    /// Validates the widget kind, records the mode on the shared spec, then
+    /// forwards to the backend so an unsupported picker reports a typed
+    /// error instead of showing the wrong dialog.
+    pub fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::FileChooserDialog {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+
+        spec.file_chooser_mode = mode;
+        self.backend.set_file_chooser_mode(widget_id, mode)
     }
 
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.
@@ -2664,6 +2700,77 @@ mod tests {
             .set_image_source(label, "./icon.png")
             .expect_err("non-image widget should be rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_image_source"));
+    }
+
+    #[test]
+    fn set_image_fit_round_trips_and_rejects_non_image() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let image = ui
+            .create(WidgetKind::Image, None)
+            .expect("image should be created");
+        assert_eq!(
+            ui.widget(image).map(|spec| spec.image_fit),
+            Some(ImageFit::Contain),
+            "the default preserves the existing letterbox behavior"
+        );
+
+        ui.set_image_fit(image, ImageFit::Cover)
+            .expect("set_image_fit should succeed");
+        assert_eq!(
+            ui.widget(image).map(|spec| spec.image_fit),
+            Some(ImageFit::Cover)
+        );
+        assert_eq!(
+            ui.backend().created.get(&image).map(|spec| spec.image_fit),
+            Some(ImageFit::Cover),
+            "the backend records the mode too"
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        let err = ui
+            .set_image_fit(label, ImageFit::Fill)
+            .expect_err("non-image widget should be rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_image_fit"));
+    }
+
+    #[test]
+    fn set_file_chooser_mode_round_trips_and_rejects_non_chooser() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open Folder…"))
+            .expect("chooser should be created");
+        assert_eq!(
+            ui.widget(chooser).map(|spec| spec.file_chooser_mode),
+            Some(FileChooserMode::OpenFile),
+            "the default keeps the open-file dialog"
+        );
+
+        ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
+            .expect("set_file_chooser_mode should succeed");
+        assert_eq!(
+            ui.widget(chooser).map(|spec| spec.file_chooser_mode),
+            Some(FileChooserMode::PickFolder)
+        );
+        assert_eq!(
+            ui.backend().created.get(&chooser).map(|spec| spec.file_chooser_mode),
+            Some(FileChooserMode::PickFolder),
+            "the backend records the mode too"
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        assert_eq!(
+            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_file_chooser_mode")
+        );
     }
 
     #[test]

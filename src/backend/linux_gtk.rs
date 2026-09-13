@@ -18,8 +18,8 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ContainerDirection, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
-    WidgetKind, WidgetSpec,
+    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
+    WidgetId, WidgetKind, WidgetSpec,
 };
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
@@ -781,6 +781,8 @@ pub struct GtkBackend {
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
+    /// Picker mode per file chooser, read at dialog time (PG-103).
+    file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
     css_providers: Vec<gtk::CssProvider>,
     /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
     /// into a single display provider that is reloaded in place.
@@ -829,6 +831,7 @@ impl GtkBackend {
             canvas_surfaces: HashMap::new(),
             events,
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
+            file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
             theme: None,
             theme_provider: None,
@@ -938,7 +941,7 @@ fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
         ImageFit::Contain => gtk::ContentFit::Contain,
         ImageFit::Cover => gtk::ContentFit::Cover,
         ImageFit::Fill => gtk::ContentFit::Fill,
-        ImageFit::None => return Err(GuiError::UnsupportedCapability("image_fit_none")),
+        ImageFit::None => return Err(GuiError::UnsupportedCapability("image_fit_none".to_owned())),
     };
     picture.set_content_fit(content_fit);
     Ok(())
@@ -1313,23 +1316,48 @@ impl Backend for GtkBackend {
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                let chooser_state = Rc::new(RefCell::new(None::<gtk::FileChooserNative>));
+                // The mode is read at click time so `Ui::set_file_chooser_mode`
+                // applies to the next invocation; a cached dialog of a
+                // different mode is dropped and re-created (PG-103).
+                let chooser_modes = Rc::clone(&self.file_chooser_modes);
+                chooser_modes
+                    .borrow_mut()
+                    .insert(spec.id, spec.file_chooser_mode);
+                let chooser_state =
+                    Rc::new(RefCell::new(None::<(gtk::FileChooserNative, FileChooserMode)>));
                 let chooser_state_click = Rc::clone(&chooser_state);
                 button.connect_clicked(move |value| {
                     let owner_window = value
                         .root()
                         .and_then(|root| root.downcast::<gtk::Window>().ok());
+                    let mode = chooser_modes
+                        .borrow()
+                        .get(&widget_id)
+                        .copied()
+                        .unwrap_or_default();
 
-                    if let Some(chooser) = chooser_state_click.borrow().as_ref() {
-                        chooser.show();
-                        return;
+                    if let Some((chooser, cached_mode)) = chooser_state_click.borrow().as_ref() {
+                        if *cached_mode == mode {
+                            chooser.show();
+                            return;
+                        }
                     }
 
+                    let (title, action, accept) = match mode {
+                        FileChooserMode::OpenFile => {
+                            ("Select File", gtk::FileChooserAction::Open, "Open")
+                        }
+                        FileChooserMode::PickFolder => (
+                            "Select Folder",
+                            gtk::FileChooserAction::SelectFolder,
+                            "Select Folder",
+                        ),
+                    };
                     let chooser = gtk::FileChooserNative::new(
-                        Some("Select File"),
+                        Some(title),
                         owner_window.as_ref(),
-                        gtk::FileChooserAction::Open,
-                        Some("Open"),
+                        action,
+                        Some(accept),
                         Some("Cancel"),
                     );
 
@@ -1358,9 +1386,12 @@ impl Backend for GtkBackend {
                         }
                     });
 
-                    *chooser_state_click.borrow_mut() = Some(chooser);
+                    *chooser_state_click.borrow_mut() = Some((chooser, mode));
                     let chooser = chooser_state_click.borrow();
-                    let chooser = chooser.as_ref().expect("file chooser should be retained");
+                    let chooser = chooser
+                        .as_ref()
+                        .map(|(chooser, _)| chooser)
+                        .expect("file chooser should be retained");
                     chooser.show();
                 });
 
@@ -2787,6 +2818,22 @@ impl Backend for GtkBackend {
         }
 
         Err(GuiError::UnsupportedWidget("set_image_fit"))
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(widget, NativeWidget::FileChooserDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+
+        self.file_chooser_modes.borrow_mut().insert(widget_id, mode);
+        Ok(())
     }
 
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
