@@ -43,6 +43,7 @@ pub mod app;
 pub mod artprov;
 pub mod async_ui;
 pub mod backend;
+pub mod bindings;
 pub mod declarative;
 pub mod error;
 pub mod events;
@@ -62,6 +63,7 @@ pub use async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
     DEFAULT_TASK_QUEUE_CAPACITY,
 };
+pub use bindings::Bindings;
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};

@@ -36,7 +36,8 @@ fn main() {
     let status = board.widgets.status;
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 3);
 
-    // Idle render is a no-op: dirty-flag rendering writes nothing (F5).
+    // Idle render is a no-op: retained bindings skip unchanged values (F5/
+    // DX-005; the old per-column dirty flags are gone).
     assert_eq!(board.render(&mut ui).expect("idle render"), 0);
 
     // The status label uses the canonical shared formatter (F6).
@@ -78,6 +79,10 @@ fn main() {
         Some("3 tasks · 1 in progress · 0 done")
     );
     assert_eq!(ui.widget(board.widgets.progress).unwrap().value, Some(0));
+
+    // After the move the bindings are current again: another render writes
+    // nothing (identical behavior to the former dirty-flag rendering).
+    assert_eq!(board.render(&mut ui).expect("idle render after move"), 0);
 
     // Delete a task via the column button.
     ui.backend_mut().push_event(UiEvent::SelectionChanged {

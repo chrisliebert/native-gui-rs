@@ -82,6 +82,19 @@ receives the typed message with `&mut Ui` plus `LoopFlow` control. The todo
 board core is the reference adopter (`examples/common/todo_board.rs`:
 `BoardMessage` + `build_routes`).
 
+Retained widget bindings (DX-005): `Bindings` memoizes the last value written
+per widget and performs the `Ui::set_*` call only when the value changed, so a
+render pass that syncs the model unconditionally performs zero native work
+when nothing changed. Five writers cover the common properties — `text`,
+`checked`, `value`, `enabled`, `rows` — each returning whether it actually
+wrote, with `writes()`/`skipped()` counters for tests. The flow is one-way
+(model → widget); `Bindings::clear()` forgets the cache to force a full
+rewrite after out-of-band widget changes. Two-way text binding stays
+unshipped until the IME echo rules (B-016/B-225/B-228) settle. The todo board
+core is the reference adopter: its former per-column dirty flags are now
+`Bindings`, with `mock_todo_board` asserting zero idle writes before and after
+mutations.
+
 ## Accessibility metadata
 
 Every widget carries portable accessibility metadata (CAP-001):

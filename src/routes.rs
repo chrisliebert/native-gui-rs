@@ -276,7 +276,12 @@ mod tests {
             None
         );
         // Not widget-addressed at all.
-        assert_eq!(routes.translate(&UiEvent::ThemeChanged { mode: crate::ThemeMode::Dark }), None);
+        assert_eq!(
+            routes.translate(&UiEvent::ThemeChanged {
+                mode: crate::ThemeMode::Dark
+            }),
+            None
+        );
     }
 
     #[test]

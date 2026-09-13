@@ -8,9 +8,10 @@
 //! 1. [`Routes`] — lifted into the library (DX-004, `native_gui_rs::Routes`);
 //!    the prototype now imports it, and the route translation tests moved to
 //!    `src/routes.rs`.
-//! 2. [`Bindings`] — retained property writers that skip unchanged values, so
-//!    idle event-loop passes perform zero widget writes (the pattern the todo
-//!    board hand-rolls with per-column dirty flags, generalized).
+//! 2. [`Bindings`] — lifted into the library (DX-005,
+//!    `native_gui_rs::Bindings`); the prototype now imports it, and the
+//!    writer tests moved to `src/bindings.rs`. The app-level `sync` flow below
+//!    still shows how a model render pass uses it.
 //! 3. [`step`] — a message-driven update step where the app's `update` and
 //!    `sync` get `&mut Ui` directly (`app.update(ui, msg)`), replacing the
 //!    "collect actions, then apply, then render" dance forced by the current
@@ -21,10 +22,8 @@
 //! `cargo test --example dx_api_prototype` or
 //! `cargo run --example dx_api_prototype` (both headless, default features).
 
-use std::collections::HashMap;
-
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Backend, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKind};
 
 // ---------------------------------------------------------------------------
 // Candidate 1: `Routes<M>` — typed event routes.
@@ -39,112 +38,9 @@ use native_gui_rs::{Backend, GuiResult, Routes, Ui, UiEvent, WidgetId, WidgetKin
 // Candidate 2: `Bindings` — retained, change-only property writers.
 // ---------------------------------------------------------------------------
 
-/// Last-written widget property values; `set_*` runs only when a value
-/// actually changed. Idle passes therefore touch no native widgets.
-#[derive(Default)]
-pub struct Bindings {
-    text: HashMap<WidgetId, String>,
-    checked: HashMap<WidgetId, bool>,
-    value: HashMap<WidgetId, i32>,
-    enabled: HashMap<WidgetId, bool>,
-    rows: HashMap<WidgetId, Vec<String>>,
-    writes: usize,
-    skipped: usize,
-}
-
-impl Bindings {
-    /// Widget writes performed since construction (observable in tests).
-    pub fn writes(&self) -> usize {
-        self.writes
-    }
-
-    /// Values that were already up to date and skipped.
-    pub fn skipped(&self) -> usize {
-        self.skipped
-    }
-
-    pub fn text<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        id: WidgetId,
-        value: &str,
-    ) -> GuiResult<bool> {
-        if self.text.get(&id).map(String::as_str) == Some(value) {
-            self.skipped += 1;
-            return Ok(false);
-        }
-        self.text.insert(id, value.to_owned());
-        ui.set_text(id, value)?;
-        self.writes += 1;
-        Ok(true)
-    }
-
-    pub fn checked<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        id: WidgetId,
-        value: bool,
-    ) -> GuiResult<bool> {
-        if self.checked.get(&id) == Some(&value) {
-            self.skipped += 1;
-            return Ok(false);
-        }
-        self.checked.insert(id, value);
-        ui.set_checked(id, value)?;
-        self.writes += 1;
-        Ok(true)
-    }
-
-    pub fn value<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        id: WidgetId,
-        value: i32,
-    ) -> GuiResult<bool> {
-        if self.value.get(&id) == Some(&value) {
-            self.skipped += 1;
-            return Ok(false);
-        }
-        self.value.insert(id, value);
-        ui.set_value(id, value)?;
-        self.writes += 1;
-        Ok(true)
-    }
-
-    pub fn enabled<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        id: WidgetId,
-        value: bool,
-    ) -> GuiResult<bool> {
-        if self.enabled.get(&id) == Some(&value) {
-            self.skipped += 1;
-            return Ok(false);
-        }
-        self.enabled.insert(id, value);
-        ui.set_enabled(id, value)?;
-        self.writes += 1;
-        Ok(true)
-    }
-
-    /// Memoized `set_data_list_items`: a list is reloaded only when its rows
-    /// actually changed.
-    pub fn rows<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        id: WidgetId,
-        value: &[String],
-    ) -> GuiResult<bool> {
-        if self.rows.get(&id).map(Vec::as_slice) == Some(value) {
-            self.skipped += 1;
-            return Ok(false);
-        }
-        self.rows.insert(id, value.to_vec());
-        ui.set_data_list_items(id, value)?;
-        self.writes += 1;
-        Ok(true)
-    }
-}
+// `Bindings` lives in the library now (`native_gui_rs::Bindings`, DX-005); the
+// prototype consumes it directly and the writer tests moved to
+// `src/bindings.rs`. `DemoApp::sync` below still shows the app-level flow.
 
 // ---------------------------------------------------------------------------
 // Candidate 3: a message-driven app step with direct `&mut Ui` access.
