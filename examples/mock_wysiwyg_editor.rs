@@ -15,6 +15,15 @@ use wysiwyg_editor::document::{
 use wysiwyg_editor::json;
 
 fn main() {
+    // Ledger generator (PLAN-006, B-297): rewrite the checked-in coverage
+    // markdown from the table (run from the workspace root).
+    if std::env::args().any(|arg| arg == "--coverage") {
+        let path = std::path::Path::new("docs/wysiwyg-coverage.md");
+        std::fs::write(path, wysiwyg_editor::coverage::markdown()).expect("write coverage ledger");
+        println!("wrote {}", path.display());
+        return;
+    }
+
     // 1. A fresh document has exactly one Window root and passes invariants.
     let mut doc = DesignDocument::new("Sign in");
     assert!(validate_structure(&doc).is_empty());

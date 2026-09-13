@@ -141,6 +141,15 @@ pub trait PhotoSource {
         on_progress: &mut dyn FnMut(usize),
     ) -> ScanOutcome;
 
+    /// Like [`PhotoSource::scan`], but also returns the `Photo`s so a shell
+    /// can populate its model; `scan` is the counting-only convenience.
+    fn collect(
+        &self,
+        root: &Path,
+        cancel: &TaskToken,
+        on_progress: &mut dyn FnMut(usize),
+    ) -> (Vec<Photo>, ScanOutcome);
+
     /// Metadata for one path, when the source knows the path.
     fn metadata(&self, path: &Path) -> Option<SourceMetadata>;
 }
@@ -156,6 +165,16 @@ impl PhotoSource for RealPhotoSource {
         cancel: &TaskToken,
         on_progress: &mut dyn FnMut(usize),
     ) -> ScanOutcome {
+        let (_, outcome) = self.collect(root, cancel, on_progress);
+        outcome
+    }
+
+    fn collect(
+        &self,
+        root: &Path,
+        cancel: &TaskToken,
+        on_progress: &mut dyn FnMut(usize),
+    ) -> (Vec<Photo>, ScanOutcome) {
         let mut photos = Vec::new();
         let mut visited = 0usize;
         let mut truncated = false;
@@ -163,9 +182,8 @@ impl PhotoSource for RealPhotoSource {
 
         while let Some(directory) = stack.pop() {
             if cancel.is_cancelled() {
-                return ScanOutcome::Cancelled {
-                    photos: photos.len(),
-                };
+                let found = photos.len();
+                return (photos, ScanOutcome::Cancelled { photos: found });
             }
             let Ok(entries) = fs::read_dir(&directory) else {
                 continue;
@@ -183,9 +201,8 @@ impl PhotoSource for RealPhotoSource {
                     break;
                 }
                 if cancel.is_cancelled() {
-                    return ScanOutcome::Cancelled {
-                        photos: photos.len(),
-                    };
+                    let found = photos.len();
+                    return (photos, ScanOutcome::Cancelled { photos: found });
                 }
                 if path.is_dir() {
                     if !is_hidden(&path) {
@@ -206,10 +223,11 @@ impl PhotoSource for RealPhotoSource {
             }
         }
 
-        ScanOutcome::Completed {
+        let outcome = ScanOutcome::Completed {
             photos: photos.len(),
             truncated,
-        }
+        };
+        (photos, outcome)
     }
 
     fn metadata(&self, path: &Path) -> Option<SourceMetadata> {
@@ -250,28 +268,42 @@ impl PhotoSource for MockPhotoSource {
         cancel: &TaskToken,
         on_progress: &mut dyn FnMut(usize),
     ) -> ScanOutcome {
+        let (_, outcome) = self.collect(root, cancel, on_progress);
+        outcome
+    }
+
+    fn collect(
+        &self,
+        root: &Path,
+        cancel: &TaskToken,
+        on_progress: &mut dyn FnMut(usize),
+    ) -> (Vec<Photo>, ScanOutcome) {
         let mut photos = Vec::new();
         for (visited, (path, metadata)) in self.entries.iter().enumerate() {
             if visited >= SCAN_ENTRY_LIMIT {
-                return ScanOutcome::Completed {
-                    photos: photos.len(),
-                    truncated: true,
-                };
+                let found = photos.len();
+                return (
+                    photos,
+                    ScanOutcome::Completed {
+                        photos: found,
+                        truncated: true,
+                    },
+                );
             }
             if cancel.is_cancelled() {
-                return ScanOutcome::Cancelled {
-                    photos: photos.len(),
-                };
+                let found = photos.len();
+                return (photos, ScanOutcome::Cancelled { photos: found });
             }
             if path.starts_with(root) && is_supported_image(path) && !is_hidden(path) {
                 photos.push(Photo::from_parts(path, metadata.size, metadata.modified));
                 on_progress(photos.len());
             }
         }
-        ScanOutcome::Completed {
+        let outcome = ScanOutcome::Completed {
             photos: photos.len(),
             truncated: false,
-        }
+        };
+        (photos, outcome)
     }
 
     fn metadata(&self, path: &Path) -> Option<SourceMetadata> {
@@ -394,6 +426,38 @@ mod tests {
     }
 
     #[test]
+    fn mock_collect_returns_the_matching_photos_with_metadata() {
+        let (_proxy, cancel) = token();
+        let (photos, outcome) =
+            fixture_source().collect(Path::new("/photos"), &cancel, &mut |_| {});
+        assert_eq!(
+            outcome,
+            ScanOutcome::Completed {
+                photos: 2,
+                truncated: false
+            }
+        );
+        let names: Vec<String> = photos.iter().map(Photo::file_name).collect();
+        assert_eq!(names, vec!["a.jpg", "b.PNG"]);
+        assert_eq!(photos[1].size, 20, "metadata rides along with the photo");
+    }
+
+    #[test]
+    fn collect_returns_the_photos_found_before_cancellation() {
+        let (_proxy, cancel) = token();
+        let handle = cancel.clone();
+        let (photos, outcome) =
+            fixture_source().collect(Path::new("/photos"), &cancel, &mut |count| {
+                if count == 1 {
+                    handle.cancel();
+                }
+            });
+        assert_eq!(outcome, ScanOutcome::Cancelled { photos: 1 });
+        assert_eq!(photos.len(), 1, "the partial result is returned too");
+        assert_eq!(photos[0].file_name(), "a.jpg");
+    }
+
+    #[test]
     fn mock_metadata_reads_registered_entries() {
         let source = fixture_source();
         let metadata = source.metadata(Path::new("/photos/a.jpg")).expect("known");
@@ -414,7 +478,7 @@ mod tests {
         fs::write(nested.join("readme.txt"), b"x").expect("fixture");
 
         let (_proxy, cancel) = token();
-        let outcome = RealPhotoSource.scan(&root, &cancel, &mut |_| {});
+        let (photos, outcome) = RealPhotoSource.collect(&root, &cancel, &mut |_| {});
         assert_eq!(
             outcome,
             ScanOutcome::Completed {
@@ -422,6 +486,8 @@ mod tests {
                 truncated: false
             }
         );
+        let names: Vec<String> = photos.iter().map(Photo::file_name).collect();
+        assert_eq!(names, vec!["a.jpg", "b.png", "c.JPG"], "sorted walk order");
 
         let metadata = RealPhotoSource
             .metadata(&root.join("a.jpg"))

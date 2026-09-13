@@ -8,6 +8,7 @@
 #![allow(dead_code)]
 
 pub mod commands;
+pub mod coverage;
 pub mod document;
 pub mod interaction;
 pub mod json;

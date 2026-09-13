@@ -151,34 +151,10 @@ fn main() {
     let mut selected: Option<NodeId> = None;
     let mut preview_windows: Vec<WidgetId> = Vec::new();
 
-    // Palette: every placeable kind except Window, grouped by category prefix.
-    let palette_kinds: Vec<WidgetKind> = vec![
-        WidgetKind::Label,
-        WidgetKind::Button,
-        WidgetKind::Checkbox,
-        WidgetKind::RadioButton,
-        WidgetKind::TextInput,
-        WidgetKind::TextArea,
-        WidgetKind::ComboBox,
-        WidgetKind::Slider,
-        WidgetKind::SpinBox,
-        WidgetKind::ProgressBar,
-        WidgetKind::Separator,
-        WidgetKind::GroupBox,
-        WidgetKind::Container,
-        WidgetKind::Tabs,
-        WidgetKind::SplitPane,
-        WidgetKind::DataList,
-        WidgetKind::ListView,
-        WidgetKind::DataGrid,
-        WidgetKind::TreeView,
-        WidgetKind::Image,
-        WidgetKind::DatePicker,
-        WidgetKind::LinkLabel,
-        WidgetKind::FileChooserDialog,
-        WidgetKind::AlertDialog,
-        WidgetKind::VulkanCanvas,
-    ];
+    // Palette: the coverage ledger (B-297) is the source of truth for which
+    // kinds are placeable and in what order, so the shell and the checked-in
+    // ledger cannot drift.
+    let palette_kinds: Vec<WidgetKind> = wysiwyg_editor::coverage::palette_kinds();
     let palette_labels: Vec<String> = palette_kinds
         .iter()
         .map(|kind| format!("{kind:?}"))
