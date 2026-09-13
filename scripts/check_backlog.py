@@ -13,8 +13,13 @@ Checks (exit 1 when any fail):
 2. Ids are unique.
 3. Priority is one of P0-P3 and status one of open/claimed/done.
 4. Claimed rows name a claimant.
+5. The data rows form one contiguous markdown table: no blank, heading, or
+   prose line between the first and last row (one blank line splits the table in
+   two and drops the header row from the second half).
 
-Warnings (reported, exit 0): done rows without a result note.
+Warnings (reported, exit 0): done rows without a result note, ``claimed`` rows
+older than 24 hours (claiming rule 4 allows takeover), and ``B-nnn`` mentions
+with no matching row that are not in ``RETIRED_IDS``.
 
 Usage::
 
@@ -25,7 +30,8 @@ Usage::
 
 ``--fix`` escapes unescaped pipes that cannot be cell separators (no space
 padding on at least one side, or inside a backtick code span) so the rendered
-markdown keeps the same text; it never rewrites cell content otherwise.
+markdown keeps the same text, and deletes blank lines that split the data
+table; it never rewrites cell content otherwise. Line endings are preserved.
 
 Exit codes: 0 clean (warnings allowed), 1 issues found, 2 usage or I/O error.
 """
@@ -36,13 +42,19 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROW_RE = re.compile(r"^\|\s*(B-\d{3})\s*\|")
+ID_RE = re.compile(r"B-\d{3}")
+CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})")
 EXPECTED_CELLS = 8
 PRIORITIES = {"P0", "P1", "P2", "P3"}
 STATUSES = {"open", "claimed", "done"}
 MAX_WARNINGS_PRINTED = 20
+CLAIM_STALE_AFTER_HOURS = 24
+# Renumbered ids that history notes may mention but that have no row.
+RETIRED_IDS = frozenset({"B-154", "B-155", "B-156", "B-157", "B-291"})
 
 
 def repo_root() -> Path:
@@ -112,7 +124,9 @@ def escape_raw_pipes(line: str) -> str:
     return "".join(out)
 
 
-def check(text: str, *, apply_fix: bool = False) -> tuple[str, dict]:
+def check(
+    text: str, *, apply_fix: bool = False, now: datetime | None = None
+) -> tuple[str, dict]:
     """Return (possibly fixed text, report)."""
     lines = text.splitlines()
     issues: list[str] = []
@@ -120,14 +134,20 @@ def check(text: str, *, apply_fix: bool = False) -> tuple[str, dict]:
     fixes: list[str] = []
     seen: dict[str, int] = {}
     out_lines: list[str] = []
+    row_numbers: list[int] = []
+    references: dict[str, list[int]] = {}
+    current = now or datetime.now(timezone.utc)
 
     for number, line in enumerate(lines, start=1):
+        for reference in ID_RE.findall(line):
+            references.setdefault(reference, []).append(number)
         match = ROW_RE.match(line)
         if not match:
             out_lines.append(line)
             continue
 
         row_id = match.group(1)
+        row_numbers.append(number)
         if apply_fix:
             candidate, actions = normalize_row(line)
             if actions:
@@ -139,6 +159,8 @@ def check(text: str, *, apply_fix: bool = False) -> tuple[str, dict]:
             issues.append(
                 f"line {number} ({row_id}): expected {EXPECTED_CELLS} cells, found {len(cells)}"
             )
+            # Register the id anyway so its own mentions do not look orphaned.
+            seen.setdefault(row_id, number)
             out_lines.append(line)
             continue
 
@@ -153,6 +175,17 @@ def check(text: str, *, apply_fix: bool = False) -> tuple[str, dict]:
             issues.append(f"line {number} ({row_id}): invalid status '{status}'")
         if status == "claimed" and not claimed:
             issues.append(f"line {number} ({row_id}): claimed row without a claimant")
+        if status == "claimed" and claimed:
+            stamp_match = CLAIMED_AT_RE.search(claimed)
+            if stamp_match:
+                year, month, day, hour, minute = stamp_match.groups()
+                stamp = datetime.strptime(f"{year}-{month}-{day} {hour}:{minute}", "%Y-%m-%d %H:%M")
+                age_hours = (current - stamp.replace(tzinfo=timezone.utc)).total_seconds() / 3600
+                if age_hours > CLAIM_STALE_AFTER_HOURS:
+                    warnings.append(
+                        f"line {number} ({row_id}): claim is {age_hours:.0f} h old "
+                        f"(> {CLAIM_STALE_AFTER_HOURS} h; rule 4 allows takeover)"
+                    )
         if status == "done" and not notes:
             warnings.append(f"line {number} ({row_id}): done row without a result note")
         if row_id in seen:
@@ -164,13 +197,47 @@ def check(text: str, *, apply_fix: bool = False) -> tuple[str, dict]:
 
         out_lines.append(line)
 
+    if row_numbers:
+        first_row, last_row = row_numbers[0], row_numbers[-1]
+        row_set = set(row_numbers)
+        for number in range(first_row, last_row + 1):
+            if number in row_set:
+                continue
+            stray = lines[number - 1]
+            if not stray.strip() and apply_fix:
+                fixes.append(f"line {number}: removed blank line inside the data table")
+                continue
+            description = (
+                "blank line" if not stray.strip() else f"non-row line {stray.strip()[:60]!r}"
+            )
+            issues.append(
+                f"line {number}: {description} inside the data table (rows must be "
+                "contiguous; move headings above the table and run --fix to drop blank lines)"
+            )
+        if apply_fix:
+            out_lines = [
+                line
+                for number, line in enumerate(out_lines, start=1)
+                if not (first_row < number < last_row and not line.strip())
+            ]
+
+    for reference in sorted(references):
+        if reference in seen or reference in RETIRED_IDS:
+            continue
+        where = ", ".join(str(number) for number in references[reference][:4])
+        warnings.append(
+            f"{reference} is referenced on line(s) {where} but has no row and is not a"
+            " retired id"
+        )
+
     report = {
         "rows": len(seen),
         "issues": issues,
         "warnings": warnings,
         "fixes": fixes,
     }
-    fixed_text = "\n".join(out_lines) + ("\n" if text.endswith("\n") else "")
+    newline = "\r\n" if "\r\n" in text else "\n"
+    fixed_text = newline.join(out_lines) + (newline if text.endswith(("\n", "\r")) else "")
     return fixed_text, report
 
 
@@ -256,14 +323,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fix",
         action="store_true",
-        help="escape raw pipes that corrupt table cells, then re-write the file",
+        help="escape raw pipes that corrupt table cells and drop table-splitting "
+        "blank lines, then re-write the file",
     )
     args = parser.parse_args(argv)
 
     path = args.file or (repo_root() / "docs" / "backlog.md")
     try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as err:
+        # Read bytes so ``--fix`` preserves the file's original line endings.
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as err:
         print(f"error: cannot read {path}: {err}", file=sys.stderr)
         return 2
 
@@ -272,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.fix and fixed_text != text:
         try:
-            path.write_text(fixed_text, encoding="utf-8")
+            path.write_bytes(fixed_text.encode("utf-8"))
         except OSError as err:
             print(f"error: cannot write {path}: {err}", file=sys.stderr)
             return 2

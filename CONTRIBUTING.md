@@ -56,7 +56,8 @@ cross-compile checks you can run without a Mac.
 
 - Validate repository hygiene (fast, no Rust build needed):
 
-  python scripts/check_backlog.py            # backlog table structure and ids
+  python scripts/check_backlog.py            # backlog table: structure, ids, claims, references
+  python scripts/check_backlog_test.py       # checker self-tests
   python scripts/check_example_coverage.py   # example twins and runner wiring
 
 ## Code style
@@ -73,7 +74,7 @@ cross-compile checks you can run without a Mac.
 - [ ] Native and Mock examples updated when relevant.
 - [ ] Documentation updated.
 - [ ] cargo nextest run --profile ci passes locally.
-- [ ] python scripts/check_backlog.py and python scripts/check_example_coverage.py pass.
+- [ ] python scripts/check_backlog.py, python scripts/check_backlog_test.py, and python scripts/check_example_coverage.py pass.
 
 ## Community and sponsorship
 
