@@ -98,7 +98,8 @@ fn main() {
         }
     }
 
-    let backend = platform_backend::make_backend("NativeGuiRsPhotoGallery").expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiRsPhotoGallery").expect("create backend");
     let mut ui = Ui::new(backend);
 
     // --- Shell widgets -------------------------------------------------
@@ -250,8 +251,7 @@ fn main() {
         .expect("add Last Page");
     let help_menu = ui.add_submenu(menu, "Help").expect("add Help");
     let mi_about = ui.add_menu_item(help_menu, "About").expect("add About");
-    ui.attach_menu_to_window(window, menu)
-        .expect("attach menu");
+    ui.attach_menu_to_window(window, menu).expect("attach menu");
 
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 1100, 700).expect("set size");
@@ -504,7 +504,9 @@ fn main() {
                     dirty |= state.apply(&store, command).dirty;
                 }
                 Action::ShowRecentlyModified => {
-                    dirty |= state.apply(&store, ShellCommand::ShowRecentlyModified).dirty;
+                    dirty |= state
+                        .apply(&store, ShellCommand::ShowRecentlyModified)
+                        .dirty;
                     sync_controls = true;
                 }
                 Action::PrevPage => dirty |= state.apply(&store, ShellCommand::PrevPage).dirty,

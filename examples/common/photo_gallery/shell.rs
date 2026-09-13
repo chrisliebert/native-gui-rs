@@ -336,8 +336,7 @@ impl ShellState {
     /// Indices into `model.photos` of the photos on the current page.
     pub fn page_positions(&self, ratings: &dyn RatingLookup) -> Vec<usize> {
         let visible = self.model.visible(ratings);
-        let (start, end) =
-            layout::page_window(visible.len(), self.model.page, self.tiles_per_page);
+        let (start, end) = layout::page_window(visible.len(), self.model.page, self.tiles_per_page);
         visible[start..end].to_vec()
     }
 
@@ -566,7 +565,11 @@ mod tests {
             BTreeSet::new(),
         );
         state.apply(&ratings, ShellCommand::SelectPageRow(2));
-        assert!(state.apply(&ratings, ShellCommand::SetFilter(Filter::MinRating(5))).dirty);
+        assert!(
+            state
+                .apply(&ratings, ShellCommand::SetFilter(Filter::MinRating(5)))
+                .dirty
+        );
         assert_eq!(state.model.page, 0, "filtering returns to the first page");
         assert_eq!(
             state.model.selected().map(Photo::file_name),
@@ -633,7 +636,11 @@ mod tests {
             Collection::RecentlyModified.command(),
             ShellCommand::ShowRecentlyModified
         );
-        assert_eq!(collection_for_row(9), None, "beyond the tree: no collection");
+        assert_eq!(
+            collection_for_row(9),
+            None,
+            "beyond the tree: no collection"
+        );
 
         let items = collection_items();
         assert_eq!(items.len(), 1);
