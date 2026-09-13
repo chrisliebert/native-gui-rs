@@ -67,6 +67,7 @@ use objc::runtime::{Class, Object, Sel};
 use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
 
 use crate::access::AccessibleRole;
+use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
@@ -2288,6 +2289,95 @@ unsafe fn release_object(object: id) {
     let _: () = msg_send![object, release];
 }
 
+/// AppKit `NSImageName*` assets for the roles the platform ships art for
+/// (CAP-004d); everything else returns the typed capability error.
+fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
+    match role {
+        IconRole::Application => Some("NSApplicationIcon"),
+        IconRole::Folder => Some("NSFolder"),
+        IconRole::Information => Some("NSInfo"),
+        IconRole::Warning => Some("NSCaution"),
+        _ => None,
+    }
+}
+
+/// Materializes a named `NSImage` into the shared straight-alpha RGBA
+/// contract at the requested edge size (CAP-004d).
+///
+/// `TIFFRepresentation` + `NSBitmapImageRep` avoid a bitmap-context drawing
+/// pass: the default TIFF decode is 8 bits per sample, non-planar, RGBA with
+/// premultiplied (alpha-last) components, which this function un-premultiplies.
+unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+    let tiff: id = msg_send![image, TIFFRepresentation];
+    if tiff == nil {
+        return Err(GuiError::Backend(
+            "macOS backend: image has no TIFF representation".to_owned(),
+        ));
+    }
+    let rep: id = msg_send![class!(NSBitmapImageRep), imageRepWithData: tiff];
+    if rep == nil {
+        return Err(GuiError::Backend(
+            "macOS backend: image data could not be decoded".to_owned(),
+        ));
+    }
+
+    let width: i64 = msg_send![rep, pixelsWide];
+    let height: i64 = msg_send![rep, pixelsHigh];
+    let samples: i64 = msg_send![rep, samplesPerPixel];
+    let bits_per_sample: i64 = msg_send![rep, bitsPerSample];
+    let bytes_per_row: i64 = msg_send![rep, bytesPerRow];
+    let planar: BOOL = msg_send![rep, isPlanar];
+    let has_alpha: BOOL = msg_send![rep, hasAlpha];
+    let data: *const u8 = msg_send![rep, bitmapData];
+
+    if width <= 0
+        || height <= 0
+        || data.is_null()
+        || samples < 3
+        || bits_per_sample != 8
+        || planar == YES
+        || bytes_per_row < width * samples
+    {
+        return Err(GuiError::Backend(
+            "macOS backend: unsupported image format for icon conversion".to_owned(),
+        ));
+    }
+
+    let (width, height, row_stride, samples) =
+        (width as usize, height as usize, bytes_per_row as usize, samples as usize);
+    let mut rgba = vec![0u8; width * height * 4];
+    for y in 0..height {
+        for x in 0..width {
+            let offset = y * row_stride + x * samples;
+            let (r, g, b) = (
+                *data.add(offset),
+                *data.add(offset + 1),
+                *data.add(offset + 2),
+            );
+            let alpha = if has_alpha == YES && samples >= 4 {
+                *data.add(offset + 3)
+            } else {
+                255
+            };
+            // Un-premultiply (AppKit's default bitmap format).
+            let unpremultiply = |channel: u8| -> u8 {
+                if alpha > 0 && alpha < 255 {
+                    ((channel as u32 * 255) / alpha as u32).min(255) as u8
+                } else {
+                    channel
+                }
+            };
+            let target = (y * width + x) * 4;
+            rgba[target] = unpremultiply(r);
+            rgba[target + 1] = unpremultiply(g);
+            rgba[target + 2] = unpremultiply(b);
+            rgba[target + 3] = alpha;
+        }
+    }
+
+    crate::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
+}
+
 /// Creates the AppKit control for a widget spec.
 unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
     let rect = NSRect::new(
@@ -3492,6 +3582,51 @@ impl Backend for MacosBackend {
 
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         unsafe { effective_theme_mode(self.app) }
+    }
+
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // AppKit's named assets ship at several representations and cover a
+        // small role subset; they do not follow the application's `ThemeMode`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        let Some(name) = cocoa_image_name(role) else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no AppKit NSImageName for this role",
+            ));
+        };
+
+        unsafe {
+            let string = make_nsstring(name);
+            let image: id = msg_send![class!(NSImage), imageNamed: string];
+            release_object(string);
+            if image == nil {
+                return Err(crate::artprov::unsupported_native_icon(
+                    role,
+                    size,
+                    "AppKit has no image for this name",
+                ));
+            }
+
+            let (width, height, pixels) = nsimage_to_rgba(image, size.pixels())?;
+            Ok(StockIcon {
+                role,
+                size,
+                mode: self
+                    .theme
+                    .as_ref()
+                    .map(|theme| theme.mode)
+                    .unwrap_or(ThemeMode::Light),
+                scale: 1,
+                source: IconSource::Native,
+                width,
+                height,
+                pixels,
+            })
+        }
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {

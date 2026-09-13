@@ -647,6 +647,7 @@ mod tests {
     #[test]
     fn unknown_events_are_ignored_without_touching_widgets() {
         let (mut ui, mut app, ids, routes, mut bindings) = fixture();
+        app.sync(&mut ui, &ids, &mut bindings).expect("initial sync");
         let writes = bindings.writes();
         let handled = step(
             &mut ui,
@@ -660,7 +661,11 @@ mod tests {
         )
         .expect("step");
         assert!(!handled, "unrouted events report no message");
-        assert_eq!(bindings.writes(), writes, "state is unchanged");
+        assert_eq!(
+            bindings.writes(),
+            writes,
+            "an unrouted event performs no widget writes"
+        );
     }
 
     #[test]
