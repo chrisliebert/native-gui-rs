@@ -59,7 +59,9 @@ pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
 pub use taffy;
-pub use theme::{Theme, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography};
+pub use theme::{
+    Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,
+};
 pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, Color,

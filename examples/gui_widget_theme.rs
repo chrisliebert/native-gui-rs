@@ -24,8 +24,7 @@ use native_gui_rs::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 fn main() {
-    let backend =
-        platform_backend::make_backend("NativeGuiRsTheme").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsTheme").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui
@@ -89,11 +88,13 @@ fn main() {
     ui.set_size(input, 280, 32).expect("size input");
     ui.set_position(area, 20, 176).expect("position area");
     ui.set_size(area, 280, 120).expect("size area");
-    ui.set_position(checkbox, 330, 128).expect("position checkbox");
+    ui.set_position(checkbox, 330, 128)
+        .expect("position checkbox");
     ui.set_size(checkbox, 240, 28).expect("size checkbox");
     ui.set_position(combo, 330, 168).expect("position combo");
     ui.set_size(combo, 220, 32).expect("size combo");
-    ui.set_position(progress, 330, 212).expect("position progress");
+    ui.set_position(progress, 330, 212)
+        .expect("position progress");
     ui.set_size(progress, 220, 24).expect("size progress");
     ui.set_position(panel, 20, 316).expect("position panel");
     ui.set_size(panel, 530, 40).expect("size panel");

@@ -2,6 +2,7 @@ use crate::WidgetId;
 use crate::{MenuId, MenuItemId};
 
 use crate::async_ui::TaskEvent;
+use crate::theme::ThemeMode;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
@@ -197,6 +198,17 @@ pub enum UiEvent {
     FocusChanged {
         widget_id: WidgetId,
         focused: bool,
+    },
+    /// The OS light/dark preference changed (CAP-004c).
+    ///
+    /// Reported by backends whose `Backend::theme_capabilities().change_events`
+    /// is true when the system setting transitions; the backend de-duplicates
+    /// so the event only arrives on an actual mode change. It is informational:
+    /// the active [`crate::Theme`] is unchanged until the app decides to follow
+    /// the system (for example by calling `Ui::set_theme_mode`), and the current
+    /// preference can always be re-read through `Ui::system_theme_mode`.
+    ThemeChanged {
+        mode: ThemeMode,
     },
     /// Internal wake marker posted by a backend's event-loop wake hook when
     /// background commands are queued (see `Backend::wake_handle`). `Ui`

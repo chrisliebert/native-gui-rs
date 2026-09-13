@@ -154,6 +154,7 @@ One row per `gui_widget_*` example. Screenshots are captured automatically by th
 | gui_widget_tabs | ![gui_widget_tabs](screenshots/widgets/gui_widget_tabs.png) | captured |
 | gui_widget_text_area | ![gui_widget_text_area](screenshots/widgets/gui_widget_text_area.png) | captured |
 | gui_widget_text_input | ![gui_widget_text_input](screenshots/widgets/gui_widget_text_input.png) | captured |
+| gui_widget_theme | Pending native capture | pending |
 | gui_widget_tree_view | ![gui_widget_tree_view](screenshots/widgets/gui_widget_tree_view.png) | captured |
 | gui_widget_vulkan_canvas | Pending native capture | pending |
 | gui_widget_window | ![gui_widget_window](screenshots/widgets/gui_widget_window.png) | captured |

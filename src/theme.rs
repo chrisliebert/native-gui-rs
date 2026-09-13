@@ -26,6 +26,40 @@ impl ThemeMode {
     }
 }
 
+/// Backend capability flags for system light/dark detection (CAP-004c).
+///
+/// A backend that cannot observe the OS preference reports
+/// [`ThemeCapabilities::none`] and returns `None` from
+/// `Backend::system_theme_mode`, so apps can gate their follow-the-system
+/// logic on real support instead of guessing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ThemeCapabilities {
+    /// The backend can report the OS light/dark preference through
+    /// `Backend::system_theme_mode`.
+    pub system_detection: bool,
+    /// The backend reports light/dark transitions through
+    /// [`crate::UiEvent::ThemeChanged`] as the OS preference changes.
+    pub change_events: bool,
+}
+
+impl ThemeCapabilities {
+    /// No detection and no change events.
+    pub const fn none() -> Self {
+        Self {
+            system_detection: false,
+            change_events: false,
+        }
+    }
+
+    /// Full detection with change events (native backends, injectable Mock).
+    pub const fn all() -> Self {
+        Self {
+            system_detection: true,
+            change_events: true,
+        }
+    }
+}
+
 /// Named colors resolved by a theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThemeColors {

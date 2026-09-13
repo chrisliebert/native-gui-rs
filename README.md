@@ -421,7 +421,8 @@ MIT © `native-gui-rs` contributors.
 
 ### Styling demo
 
-- `gui_widget_background_colors`
+- `gui_widget_background_colors` — per-widget background styling through the shared API
+- `gui_widget_theme` — resolved theme tokens applied natively: dark/light switch, typography, and per-widget overrides
 
 ### Headless coverage
 
@@ -450,6 +451,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
 | `gui_widget_data_grid` | Interactive task table with filtering, sorting, selection, and activation | GTK, Win32 (+ Mock twin) |
+| `gui_widget_theme` | Theme tokens applied natively: dark/light switch, typography, per-widget overrides | GTK, Win32; GTK/macOS visual evidence pending B-230 |
 
 ### Run tests (portable)
 

@@ -8,7 +8,7 @@ use crate::async_ui::{
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::theme::{Theme, ThemeMode, ThemeOverride};
+use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::widgets::{
     AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };
@@ -240,6 +240,20 @@ pub trait Backend {
     /// [`Backend::set_theme`]).
     fn clear_theme_overrides(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme override".to_owned()))
+    }
+    /// Reports the backend's system light/dark detection support (CAP-004c).
+    ///
+    /// Default: [`ThemeCapabilities::none`] — a capability query, so an
+    /// honest default instead of the typed error used by setters.
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::none()
+    }
+    /// Returns the OS light/dark preference when the backend can detect it
+    /// (CAP-004c); `None` means unknown or unsupported.
+    ///
+    /// Change notifications arrive as [`UiEvent::ThemeChanged`].
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        None
     }
     /// Blocks until the next UI event is available.
     ///
@@ -1261,6 +1275,17 @@ impl<B: Backend> Ui<B> {
     /// Returns the active theme mode.
     pub fn theme_mode(&self) -> ThemeMode {
         self.theme.mode
+    }
+
+    /// Returns the backend's system theme detection capabilities (CAP-004c).
+    pub fn theme_capabilities(&self) -> ThemeCapabilities {
+        self.backend.theme_capabilities()
+    }
+
+    /// Returns the OS light/dark preference when the backend can detect it
+    /// (CAP-004c).
+    pub fn system_theme_mode(&self) -> Option<ThemeMode> {
+        self.backend.system_theme_mode()
     }
 
     /// Adds a theme override for one widget (CAP-004).
