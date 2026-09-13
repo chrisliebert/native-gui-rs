@@ -7609,4 +7609,42 @@ mod tests {
 
         ui.remove(window).ok();
     }
+
+    /// Runtime evidence for B-231: the backend advertises system detection and
+    /// change events, `system_theme_mode` resolves the Windows app theme from
+    /// the registry (matching a direct probe), and a `WM_SETTINGCHANGE`
+    /// broadcast only reports an actual light/dark transition.
+    #[test]
+    fn system_theme_detection_reports_only_real_transitions() {
+        const WM_SETTINGCHANGE: u32 = 0x001A;
+
+        let mut backend = Win32Backend::new("NgrsSystemThemeSmoke").expect("backend");
+        assert_eq!(backend.theme_capabilities(), ThemeCapabilities::all());
+        assert_eq!(backend.system_theme_mode(), read_apps_use_light_theme());
+
+        // `new()` seeds the last observed mode, so an unrelated settings
+        // broadcast reports nothing.
+        let broadcast = MSG {
+            message: WM_SETTINGCHANGE,
+            ..Default::default()
+        };
+        let transition = unsafe { backend.map_message_to_event(&broadcast) };
+        assert_eq!(transition, None);
+
+        // Once the recorded mode differs from the registry, the next broadcast
+        // reports the transition exactly once.
+        let current = backend
+            .system_theme_mode()
+            .expect("the test host reports an app theme");
+        let other = match current {
+            ThemeMode::Dark => ThemeMode::Light,
+            ThemeMode::Light => ThemeMode::Dark,
+        };
+        backend.last_system_theme = Some(other);
+        assert_eq!(
+            unsafe { backend.map_message_to_event(&broadcast) },
+            Some(UiEvent::ThemeChanged { mode: current })
+        );
+        assert_eq!(unsafe { backend.map_message_to_event(&broadcast) }, None);
+    }
 }
