@@ -12,14 +12,19 @@
 
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::TreeItem;
+use native_gui_rs::{ImageFit, TreeItem};
 
 use super::layout;
 use super::state::{Filter, GalleryModel, RatingLookup, SortKey};
 
-/// Tiles per page the native shell reserves for the grid (PG-112 uses a
-/// 4 x 3 tile page at the default window size).
-pub const DEFAULT_TILES_PER_PAGE: usize = 12;
+/// Grid shape the native shell lays out (B-315): `GRID_ROWS` row containers
+/// of `GRID_COLUMNS` fixed-size `Image` tiles each.
+pub const GRID_COLUMNS: usize = 4;
+pub const GRID_ROWS: usize = 3;
+
+/// Tiles per page the native shell reserves for the grid (a 4 x 3 tile page
+/// at the default window size).
+pub const DEFAULT_TILES_PER_PAGE: usize = GRID_COLUMNS * GRID_ROWS;
 
 /// One user intent from the shell chrome.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +47,8 @@ pub enum ShellCommand {
     SetSortDescending(bool),
     /// The "Recently Modified" collection: modified time, newest first.
     ShowRecentlyModified,
+    /// Tile fit mode for the thumbnail grid (B-315).
+    SetTileFit(ImageFit),
 }
 
 /// What `apply` wants the host shell to do beyond re-rendering.
@@ -224,6 +231,8 @@ pub struct ShellState {
     pub model: GalleryModel,
     pub root: Option<PathBuf>,
     pub tiles_per_page: usize,
+    /// Fit mode applied to every grid tile (cover crops to fill the tile).
+    pub tile_fit: ImageFit,
 }
 
 impl ShellState {
@@ -232,6 +241,7 @@ impl ShellState {
             model: GalleryModel::new(),
             root: None,
             tiles_per_page: tiles_per_page.max(1),
+            tile_fit: ImageFit::Cover,
         }
     }
 
@@ -300,6 +310,10 @@ impl ShellState {
                 self.model.sort = SortKey::Modified;
                 self.model.sort_descending = true;
                 self.clamp_page_visible(ratings);
+                effects.dirty = true;
+            }
+            ShellCommand::SetTileFit(fit) => {
+                self.tile_fit = fit;
                 effects.dirty = true;
             }
         }
@@ -703,6 +717,23 @@ mod tests {
             "10 photos · 0 shown · Page 1 / 1 · 01.jpg selected"
         );
         assert_eq!(state.title(), "Photo Gallery - photos");
+    }
+
+    #[test]
+    fn tile_fit_defaults_to_cover_and_set_tile_fit_updates_it() {
+        let mut state = state();
+        assert_eq!(state.tile_fit, ImageFit::Cover, "tiles fill their cells");
+        let effects = state.apply(
+            &Ratings::default(),
+            ShellCommand::SetTileFit(ImageFit::Contain),
+        );
+        assert!(effects.dirty);
+        assert_eq!(state.tile_fit, ImageFit::Contain);
+        assert_eq!(
+            DEFAULT_TILES_PER_PAGE,
+            GRID_COLUMNS * GRID_ROWS,
+            "the grid constant and page size agree"
+        );
     }
 
     #[test]

@@ -31,12 +31,14 @@ fn main() {
     use std::rc::Rc;
 
     use native_gui_rs::{
-        Backend, ContainerDirection, FileChooserMode, Ui, UiEvent, WidgetId, WidgetKind,
+        Backend, Color, ContainerDirection, FileChooserMode, ImageFit, TaskEvent, Ui, UiEvent,
+        WidgetId, WidgetKind,
     };
-    use photo_gallery::library::{PhotoSource, RealPhotoSource, ScanOutcome};
+    use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
     use photo_gallery::shell::{self, ShellCommand, ShellState};
     use photo_gallery::state::{RatingLookup, SortKey};
+    use photo_gallery::thumbs::{ThumbOutcome, ThumbnailCache, ThumbnailPool, MAX_WORKERS};
 
     /// One user intent collected from the event loop.
     enum Action {
@@ -53,19 +55,26 @@ fn main() {
         ShowRecentlyModified,
         PlaceIndex(usize),
         CollectionRow(usize),
-        SelectRow(usize),
+        SelectTile(usize),
+        SetTileFit(ImageFit),
+        DrainThumbnails,
         Search(String),
         About,
     }
 
-    /// Re-renders the chrome text and page rows from the shell state.
+    /// Tile colors: every tile gets the neutral cell color and the selection
+    /// the accent color (there is no border API, so selection is a
+    /// background change).
+    const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
+    const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
+
+    /// Re-renders the chrome text from the shell state.
     fn refresh_shell<B: Backend>(
         ui: &mut Ui<B>,
         state: &ShellState,
         ratings: &dyn RatingLookup,
         notice: Option<&str>,
         window: WidgetId,
-        page_list: WidgetId,
         status: WidgetId,
         page_label: WidgetId,
     ) {
@@ -76,7 +85,53 @@ fn main() {
         }
         let _ = ui.set_text(status, &status_text);
         let _ = ui.set_text(page_label, &state.page_label(ratings));
-        let _ = ui.set_data_list_items(page_list, &state.page_names(ratings));
+    }
+
+    /// Renders the current page into the fixed tile grid: binds ids, applies
+    /// the fit and selection colors, shows cached thumbnails, and queues the
+    /// rest for the pool.
+    fn render_grid<B: Backend>(
+        ui: &mut Ui<B>,
+        state: &ShellState,
+        ratings: &dyn RatingLookup,
+        tiles: &[WidgetId],
+        tile_ids: &mut [Option<PhotoId>],
+        cache: &ThumbnailCache,
+        pool: &ThumbnailPool,
+        generation: u64,
+    ) {
+        let positions = state.page_positions(ratings);
+        let selected = state.model.selection.clone();
+        for (index, tile) in tiles.iter().enumerate() {
+            let tile = *tile;
+            let Some(position) = positions.get(index) else {
+                tile_ids[index] = None;
+                let _ = ui.hide(tile);
+                continue;
+            };
+            let photo = &state.model.photos[*position];
+            let id = photo.id.clone();
+            let _ = ui.set_image_fit(tile, state.tile_fit);
+            let color = if selected.as_ref() == Some(&id) {
+                SELECTED_COLOR
+            } else {
+                CELL_COLOR
+            };
+            let _ = ui.set_background_color(tile, color);
+            if tile_ids[index].as_ref() != Some(&id) {
+                tile_ids[index] = Some(id.clone());
+                let _ = ui.hide(tile);
+            }
+            match cache.lookup(photo) {
+                Some(path) => {
+                    let _ = ui.set_image_source(tile, &path.display().to_string());
+                    let _ = ui.show(tile);
+                }
+                None => {
+                    let _ = pool.submit(photo, generation);
+                }
+            }
+        }
     }
 
     /// Scans `path` into the model and reports a status notice.
@@ -138,9 +193,28 @@ fn main() {
         .expect("create controls row");
     ui.set_container_direction(controls, ContainerDirection::Horizontal)
         .expect("controls direction");
-    let page_list = ui
-        .create(WidgetKind::DataList, None)
-        .expect("create page list");
+    let grid = ui.create(WidgetKind::Container, None).expect("create grid");
+    ui.set_container_direction(grid, ContainerDirection::Vertical)
+        .expect("grid direction");
+    ui.set_container_scroll(grid, false, true)
+        .expect("grid scrolls vertically");
+    let mut tiles: Vec<WidgetId> = Vec::with_capacity(shell::DEFAULT_TILES_PER_PAGE);
+    for _ in 0..shell::GRID_ROWS {
+        let row = ui
+            .create(WidgetKind::Container, None)
+            .expect("create tile row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("tile row direction");
+        ui.attach(grid, row).expect("attach tile row");
+        for _ in 0..shell::GRID_COLUMNS {
+            let tile = ui.create(WidgetKind::Image, None).expect("create tile");
+            ui.set_size(tile, 160, 120).expect("tile size");
+            ui.set_focusable(tile, true).expect("tiles opt into focus");
+            ui.attach(row, tile).expect("attach tile");
+            ui.hide(tile).expect("tiles start hidden");
+            tiles.push(tile);
+        }
+    }
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
@@ -184,7 +258,7 @@ fn main() {
     ui.attach(left, collections).expect("attach collections");
     ui.attach(right, toolbar).expect("attach toolbar");
     ui.attach(right, controls).expect("attach controls");
-    ui.attach(right, page_list).expect("attach page list");
+    ui.attach(right, grid).expect("attach grid");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
     ui.attach(toolbar, rescan_btn).expect("attach rescan");
     ui.attach(toolbar, prev_btn).expect("attach prev");
@@ -236,6 +310,15 @@ fn main() {
     let mi_ascending = ui
         .add_menu_item(view_menu, "Oldest First")
         .expect("add Oldest First");
+    let mi_fit_cover = ui
+        .add_menu_item(view_menu, "Tile Fit: Cover")
+        .expect("add Tile Fit Cover");
+    let mi_fit_contain = ui
+        .add_menu_item(view_menu, "Tile Fit: Contain")
+        .expect("add Tile Fit Contain");
+    let mi_fit_fill = ui
+        .add_menu_item(view_menu, "Tile Fit: Fill")
+        .expect("add Tile Fit Fill");
     let go_menu = ui.add_submenu(menu, "Go").expect("add Go");
     let mi_prev = ui
         .add_menu_item(go_menu, "Previous Page")
@@ -280,6 +363,22 @@ fn main() {
         ),
     };
 
+    let thumbs_dir = store_path
+        .parent()
+        .map(|dir| dir.join("thumbs"))
+        .unwrap_or_else(|| PathBuf::from("thumbs"));
+    let cache = ThumbnailCache::new(thumbs_dir);
+    let proxy = ui.task_proxy();
+    let pool = ThumbnailPool::start(
+        cache.clone(),
+        MAX_WORKERS,
+        proxy.clone(),
+        proxy.start_task(),
+    );
+    let thumb_signal = pool.signal().id();
+    let mut generation: u64 = 1;
+    let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
+
     let places = shell::places();
     let _ = ui.set_data_list_items(
         places_list,
@@ -320,9 +419,18 @@ fn main() {
         &store,
         notice.as_deref(),
         window,
-        page_list,
         status,
         page_label,
+    );
+    render_grid(
+        &mut ui,
+        &state,
+        &store,
+        &tiles,
+        &mut tile_ids,
+        &cache,
+        &pool,
+        generation,
     );
 
     // --- Event loop -----------------------------------------------------
@@ -337,6 +445,7 @@ fn main() {
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
         let places_snapshot = places.clone();
+        let tiles_snapshot = tiles.clone();
         ui.dispatch_events(|event| {
             let mut actions = pending_loop.borrow_mut();
             match event {
@@ -347,6 +456,15 @@ fn main() {
                         actions.push(Action::PrevPage);
                     } else if widget_id == next_btn {
                         actions.push(Action::NextPage);
+                    } else if let Some(index) =
+                        tiles_snapshot.iter().position(|id| *id == widget_id)
+                    {
+                        actions.push(Action::SelectTile(index));
+                    }
+                }
+                UiEvent::Activated { widget_id, .. } => {
+                    if let Some(index) = tiles_snapshot.iter().position(|id| *id == widget_id) {
+                        actions.push(Action::SelectTile(index));
                     }
                 }
                 UiEvent::SelectionChanged {
@@ -373,10 +491,6 @@ fn main() {
                     } else if widget_id == collections {
                         if let Some(index) = index {
                             actions.push(Action::CollectionRow(index));
-                        }
-                    } else if widget_id == page_list {
-                        if let Some(index) = index {
-                            actions.push(Action::SelectRow(index));
                         }
                     }
                 }
@@ -417,6 +531,12 @@ fn main() {
                         actions.push(Action::SetDescending(true));
                     } else if item_id == mi_ascending {
                         actions.push(Action::SetDescending(false));
+                    } else if item_id == mi_fit_cover {
+                        actions.push(Action::SetTileFit(ImageFit::Cover));
+                    } else if item_id == mi_fit_contain {
+                        actions.push(Action::SetTileFit(ImageFit::Contain));
+                    } else if item_id == mi_fit_fill {
+                        actions.push(Action::SetTileFit(ImageFit::Fill));
                     } else if item_id == mi_prev {
                         actions.push(Action::PrevPage);
                     } else if item_id == mi_next {
@@ -428,6 +548,9 @@ fn main() {
                     } else if item_id == mi_about {
                         actions.push(Action::About);
                     }
+                }
+                UiEvent::Task(TaskEvent::Progress { task, .. }) if task == thumb_signal => {
+                    actions.push(Action::DrainThumbnails);
                 }
                 UiEvent::WindowClosed { widget_id } => {
                     if widget_id == window {
@@ -459,6 +582,8 @@ fn main() {
                     let effects = state.apply(&store, ShellCommand::OpenFolder(path));
                     if let Some(root_path) = effects.scan {
                         notice = scan_folder(&mut ui, &mut state, &root_path);
+                        generation += 1;
+                        pool.set_generation(generation);
                     }
                     dirty = true;
                     sync_controls = true;
@@ -468,6 +593,8 @@ fn main() {
                     let effects = state.apply(&store, ShellCommand::Rescan);
                     if let Some(root_path) = effects.scan {
                         notice = scan_folder(&mut ui, &mut state, &root_path);
+                        generation += 1;
+                        pool.set_generation(generation);
                     }
                     dirty = true;
                 }
@@ -478,6 +605,8 @@ fn main() {
                         let effects = state.apply(&store, ShellCommand::OpenFolder(path));
                         if let Some(root_path) = effects.scan {
                             notice = scan_folder(&mut ui, &mut state, &root_path);
+                            generation += 1;
+                            pool.set_generation(generation);
                         }
                         dirty = true;
                         sync_controls = true;
@@ -513,8 +642,27 @@ fn main() {
                 Action::NextPage => dirty |= state.apply(&store, ShellCommand::NextPage).dirty,
                 Action::FirstPage => dirty |= state.apply(&store, ShellCommand::FirstPage).dirty,
                 Action::LastPage => dirty |= state.apply(&store, ShellCommand::LastPage).dirty,
-                Action::SelectRow(row) => {
-                    dirty |= state.apply(&store, ShellCommand::SelectPageRow(row)).dirty;
+                Action::SelectTile(index) => {
+                    dirty |= state
+                        .apply(&store, ShellCommand::SelectPageRow(index))
+                        .dirty;
+                }
+                Action::SetTileFit(fit) => {
+                    dirty |= state.apply(&store, ShellCommand::SetTileFit(fit)).dirty;
+                }
+                Action::DrainThumbnails => {
+                    for result in pool.fresh_results() {
+                        if let ThumbOutcome::Ready(path) = result.outcome {
+                            if let Some(index) = tile_ids
+                                .iter()
+                                .position(|id| id.as_ref() == Some(&result.id))
+                            {
+                                let _ =
+                                    ui.set_image_source(tiles[index], &path.display().to_string());
+                                let _ = ui.show(tiles[index]);
+                            }
+                        }
+                    }
                 }
                 Action::Search(text) => {
                     dirty |= state.apply(&store, ShellCommand::SetSearch(text)).dirty;
@@ -538,12 +686,24 @@ fn main() {
                 &store,
                 notice.as_deref(),
                 window,
-                page_list,
                 status,
                 page_label,
             );
+            render_grid(
+                &mut ui,
+                &state,
+                &store,
+                &tiles,
+                &mut tile_ids,
+                &cache,
+                &pool,
+                generation,
+            );
         }
     }
+
+    pool.cancel_all();
+    pool.shutdown();
 
     // Persist ratings/settings on exit.
     store.last_folder = state.root.as_ref().map(|root| root.display().to_string());
