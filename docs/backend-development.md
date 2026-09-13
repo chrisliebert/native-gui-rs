@@ -172,9 +172,10 @@ encoding.
 **Verification reality check.** From Windows/Linux you can cross-compile
 (`cargo check --target aarch64-apple-darwin --features cocoa-backend`, add
 `--all-targets`) and run the cross clippy lane, but runtime behavior is only
-provable on a macOS host or CI. Selector-sensitive work — the NSTableView /
-NSOutlineView data-source bridge (B-200) is the current example — must be
-paired with a live macOS smoke rather than trusted from a compile-only pass.
+provable on a macOS host or CI. Selector-sensitive work — the Cocoa
+`NSTableView`/`NSOutlineView` data-source bridge landed in B-200 is the
+current example — must be paired with a live macOS smoke rather than trusted
+from a compile-only pass.
 
 ## 6. Unsafe FFI boundary rules
 

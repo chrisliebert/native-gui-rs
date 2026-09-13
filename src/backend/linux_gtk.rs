@@ -14,6 +14,7 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 
 use crate::error::{GuiError, GuiResult};
+use crate::theme::{Theme, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection,
     MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
@@ -409,6 +410,83 @@ fn apply_widget_background_color(
     Ok(())
 }
 
+/// Formats a shared-model color as a GTK CSS `rgb()` value.
+fn rgb(color: Color) -> String {
+    format!("rgb({}, {}, {})", color.r, color.g, color.b)
+}
+
+/// Provider CSS for a resolved theme (CAP-004b): token colors, typography
+/// through `font-size`, and spacing through padding rules (plus utility
+/// classes for the remaining scale steps the built-in controls do not use).
+fn theme_css(theme: &Theme) -> String {
+    let colors = theme.colors;
+    let typography = theme.typography;
+    let spacing = theme.spacing;
+    format!(
+        concat!(
+            "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
+            "entry, spinbutton, textview, listbox, treeview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
+            "button {{ color: {text}; padding: {sm}px; }}\n",
+            "label {{ color: {text}; }}\n",
+            "separator {{ background-color: {border}; }}\n",
+            ".ngrs-title {{ font-size: {title}pt; }}\n",
+            ".ngrs-heading {{ font-size: {heading}pt; }}\n",
+            ".ngrs-muted {{ color: {muted}; }}\n",
+            ".ngrs-accent {{ color: {accent}; }}\n",
+            ".ngrs-warning {{ color: {warning}; }}\n",
+            ".ngrs-error {{ color: {error}; }}\n",
+            ".ngrs-pad-md {{ padding: {md}px; }}\n",
+            ".ngrs-pad-lg {{ padding: {lg}px; }}\n",
+            ".ngrs-pad-xl {{ padding: {xl}px; }}\n"
+        ),
+        background = rgb(colors.background),
+        surface = rgb(colors.surface),
+        text = rgb(colors.text),
+        muted = rgb(colors.text_muted),
+        accent = rgb(colors.accent),
+        border = rgb(colors.border),
+        warning = rgb(colors.warning),
+        error = rgb(colors.error),
+        body = typography.body_size,
+        title = typography.title_size,
+        heading = typography.heading_size,
+        xs = spacing.xs,
+        sm = spacing.sm,
+        md = spacing.md,
+        lg = spacing.lg,
+        xl = spacing.xl,
+    )
+}
+
+/// CSS class carrying one per-widget theme override.
+fn theme_override_class(widget_id: WidgetId, theme_override: ThemeOverride) -> String {
+    let role = match theme_override {
+        ThemeOverride::Background(_) => "bg",
+        ThemeOverride::Foreground(_) => "fg",
+        ThemeOverride::Padding(_) => "pad",
+        ThemeOverride::FontSize(_) => "font",
+    };
+    format!("ngrs-ov-{role}-{}", widget_id.0)
+}
+
+/// Provider CSS for one per-widget override; the child combinator recolors
+/// the label/entry subwidgets the way `apply_widget_background_color` does.
+fn theme_override_css(class: &str, theme_override: ThemeOverride) -> String {
+    match theme_override {
+        ThemeOverride::Background(color) => format!(
+            ".{class}, .{class} > * {{ background-color: {}; background-image: none; }}",
+            rgb(color)
+        ),
+        ThemeOverride::Foreground(color) => {
+            format!(".{class}, .{class} > * {{ color: {}; }}", rgb(color))
+        }
+        ThemeOverride::Padding(padding) => format!(".{class} {{ padding: {padding}px; }}"),
+        ThemeOverride::FontSize(size) => {
+            format!(".{class}, .{class} > * {{ font-size: {size}pt; }}")
+        }
+    }
+}
+
 fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
     match widget {
         NativeWidget::Window(_) => {}
@@ -592,6 +670,10 @@ pub struct GtkBackend {
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     css_providers: Vec<gtk::CssProvider>,
+    /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
+    /// into a single display provider that is reloaded in place.
+    theme: Option<Theme>,
+    theme_provider: Option<gtk::CssProvider>,
 }
 
 impl GtkBackend {
@@ -611,6 +693,8 @@ impl GtkBackend {
             events: Rc::new(RefCell::new(VecDeque::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
+            theme: None,
+            theme_provider: None,
         }
     }
 
@@ -1691,6 +1775,9 @@ impl Backend for GtkBackend {
         if spec.row_drag_source {
             let _ = self.set_row_drag(spec.id, true, false);
         }
+        if spec.file_drop_target {
+            let _ = self.set_file_drop_target(spec.id, true);
+        }
         Ok(())
     }
 
@@ -2051,6 +2138,43 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if enabled {
+            let events = Rc::clone(&self.events);
+            let drop_target =
+                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+            drop_target.connect_drop(move |_target, value, _x, _y| {
+                if let Ok(text) = value.get::<String>() {
+                    let paths: Vec<String> = text
+                        .lines()
+                        .map(|line| line.trim())
+                        .filter(|line| !line.is_empty())
+                        .map(|line| {
+                            if let Some(stripped) = line.strip_prefix("file://") {
+                                stripped.to_string()
+                            } else {
+                                line.to_string()
+                            }
+                        })
+                        .collect();
+                    if !paths.is_empty() {
+                        events.borrow_mut().push_back(UiEvent::FilesDropped {
+                            widget_id,
+                            paths,
+                        });
+                        return true;
+                    }
+                }
+                false
+            });
+            widget.widget().add_controller(drop_target);
+        }
+        Ok(())
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -2218,6 +2342,76 @@ impl Backend for GtkBackend {
         };
 
         apply_widget_background_color(widget.widget(), widget_id, color, &mut self.css_providers)
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let css = theme_css(theme);
+        // One provider for the whole theme: reloading it in place replaces
+        // the previous tokens instead of stacking providers per call.
+        match &self.theme_provider {
+            Some(provider) => provider.load_from_data(&css),
+            None => {
+                let provider = gtk::CssProvider::new();
+                provider.load_from_data(&css);
+                gtk::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+                self.theme_provider = Some(provider);
+            }
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let class = theme_override_class(widget_id, theme_override);
+        let provider = gtk::CssProvider::new();
+        provider.load_from_data(&theme_override_css(&class, theme_override));
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        widget.widget().add_css_class(&class);
+        self.css_providers.push(provider);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // Removing the classes neutralizes the providers pushed by
+        // `set_theme_override`; the providers themselves stay installed for
+        // the process lifetime like the background-color ones.
+        for role in ["bg", "fg", "pad", "font"] {
+            widget
+                .widget()
+                .remove_css_class(&format!("ngrs-ov-{role}-{}", widget_id.0));
+        }
+        Ok(())
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
