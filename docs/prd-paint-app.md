@@ -439,7 +439,7 @@ PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully
 |----------|--------|--------------|
 | 12 MP JPEG open + decode | ≤ 2 s | walkthrough timing note |
 | Stroke segment handling | O(segment length), ≤ 16 ms for a 1000 px segment at size 32 | core unit timing (informal) |
-| Shape drag move | O(perimeter), no full-buffer copy or scan | structural review + test |
+| Shape drag move | O(perimeter) for outlines; filled drags bound by the drag area; never a full-buffer copy or scan | structural review + test |
 | Flood fill 2000×2000 half-region | ≤ 250 ms | unit test bound (generous, CI-safe) |
 | PNG save 12 MP | ≤ 1.5 s | walkthrough timing note |
 | History memory | ≤ 64 MB default cap; one patch per operation | unit test with small cap |
