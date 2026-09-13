@@ -1,6 +1,7 @@
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::{
-    AccessibleRole, GuiError, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+    AccessibleRole, GuiError, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 #[test]
@@ -178,6 +179,29 @@ fn functional_theme_switch_keeps_widget_overrides() {
         ui.backend().theme_overrides.get(&panel).map(Vec::len),
         Some(2)
     );
+}
+
+/// B-231: the Mock never reads the operating system. A fresh instance
+/// advertises no detection; injection models a system transition
+/// deterministically and queues the matching `UiEvent::ThemeChanged`.
+#[test]
+fn functional_mock_system_theme_detection_is_injectable() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    assert_eq!(ui.theme_capabilities(), ThemeCapabilities::none());
+    assert_eq!(ui.system_theme_mode(), None);
+
+    ui.backend_mut().inject_system_theme_mode(ThemeMode::Dark);
+    assert_eq!(ui.theme_capabilities(), ThemeCapabilities::all());
+    assert_eq!(ui.system_theme_mode(), Some(ThemeMode::Dark));
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::ThemeChanged {
+            mode: ThemeMode::Dark
+        })
+    );
+    assert_eq!(ui.poll_event().unwrap(), None);
 }
 
 #[test]

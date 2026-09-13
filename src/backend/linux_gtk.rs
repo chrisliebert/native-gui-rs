@@ -14,7 +14,7 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 
 use crate::error::{GuiError, GuiResult};
-use crate::theme::{Theme, ThemeOverride};
+use crate::theme::{Theme, ThemeCapabilities, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection,
     MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
@@ -415,6 +415,21 @@ fn rgb(color: Color) -> String {
     format!("rgb({}, {}, {})", color.r, color.g, color.b)
 }
 
+/// Resolves the GTK light/dark preference (CAP-004c): the explicit
+/// `gtk-application-prefer-dark-theme` flag wins, otherwise a `-dark` theme
+/// name counts as dark.
+fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
+    if settings.is_gtk_application_prefer_dark_theme() {
+        return Some(ThemeMode::Dark);
+    }
+    let name = settings.gtk_theme_name()?;
+    Some(if name.to_lowercase().contains("dark") {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    })
+}
+
 /// Provider CSS for a resolved theme (CAP-004b): token colors, typography
 /// through `font-size`, and spacing through padding rules (plus utility
 /// classes for the remaining scale steps the built-in controls do not use).
@@ -681,6 +696,27 @@ impl GtkBackend {
         let app = gtk::Application::builder().application_id(app_id).build();
         app.connect_activate(|_| {});
         let _ = app.register(None::<&gtk::gio::Cancellable>);
+        let events = Rc::new(RefCell::new(VecDeque::new()));
+        // Report system light/dark transitions through the event stream
+        // (CAP-004c): GTK's settings object owns the desktop preference.
+        if let Some(settings) = gtk::Settings::default() {
+            let theme_events = Rc::clone(&events);
+            settings.connect_notify(Some("gtk-theme-name"), move |settings, _| {
+                if let Some(mode) = theme_mode_from_settings(settings) {
+                    theme_events
+                        .borrow_mut()
+                        .push_back(UiEvent::ThemeChanged { mode });
+                }
+            });
+            let theme_events = Rc::clone(&events);
+            settings.connect_notify(Some("gtk-application-prefer-dark-theme"), move |settings, _| {
+                if let Some(mode) = theme_mode_from_settings(settings) {
+                    theme_events
+                        .borrow_mut()
+                        .push_back(UiEvent::ThemeChanged { mode });
+                }
+            });
+        }
         Self {
             app,
             widgets: HashMap::new(),
@@ -690,7 +726,7 @@ impl GtkBackend {
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             canvas_scenes: HashMap::new(),
-            events: Rc::new(RefCell::new(VecDeque::new())),
+            events,
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             css_providers: Vec::new(),
             theme: None,
@@ -2412,6 +2448,14 @@ impl Backend for GtkBackend {
                 .remove_css_class(&format!("ngrs-ov-{role}-{}", widget_id.0));
         }
         Ok(())
+    }
+
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        theme_mode_from_settings(&gtk::Settings::default()?)
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {

@@ -70,7 +70,7 @@ use crate::access::AccessibleRole;
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
-use crate::theme::{Theme, ThemeMode, ThemeOverride};
+use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, TreeItem, WidgetId,
@@ -433,6 +433,53 @@ fn window_delegate_class() -> &'static Class {
         );
     }
     decl.register()
+}
+
+/// Returns the process-wide appearance observer class, registering it on
+/// first use (CAP-004c).
+fn appearance_observer_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSAppearanceObserver") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSAppearanceObserver", class!(NSObject))
+        .expect("NGRSAppearanceObserver class registration");
+    unsafe {
+        decl.add_method(
+            sel!(ngrsAppearanceChanged:),
+            handle_appearance_change as extern "C" fn(&Object, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// `AppleInterfaceThemeChangedNotification` handler: the notification carries
+/// no payload, so the current effective appearance is resolved and reported
+/// as [`UiEvent::ThemeChanged`].
+extern "C" fn handle_appearance_change(_this: &Object, _cmd: Sel, _notification: id) {
+    unsafe {
+        if let Some(mode) = effective_theme_mode(NSApp()) {
+            push_bridged_event(UiEvent::ThemeChanged { mode });
+        }
+    }
+}
+
+/// Resolves the app's `effectiveAppearance` into a light/dark mode
+/// (CAP-004c); `None` when AppKit reports no appearance (for example before
+/// the app is fully initialized).
+unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
+    let appearance: id = msg_send![app, effectiveAppearance];
+    if appearance == nil {
+        return None;
+    }
+    let name: id = msg_send![appearance, name];
+    let dark_name = make_nsstring("NSAppearanceNameDarkAqua");
+    let is_dark: BOOL = msg_send![name, isEqualToString: dark_name];
+    release_object(dark_name);
+    Some(if is_dark == YES {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    })
 }
 
 /// Creates an action-target instance carrying `(kind, first, second)`.
@@ -1974,6 +2021,10 @@ pub struct MacosBackend {
     /// Per-widget overrides re-applied after theme application so switching
     /// themes never clobbers them.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
+    /// Retained `NGRSAppearanceObserver` watching
+    /// `AppleInterfaceThemeChangedNotification` (CAP-004c); the distributed
+    /// notification center does not retain its observers.
+    appearance_observer: Option<id>,
 }
 
 impl MacosBackend {
@@ -1992,6 +2043,19 @@ impl MacosBackend {
                 NSApplicationActivationPolicy::NSApplicationActivationPolicyRegular,
             );
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
+            // Observe the system appearance so `UiEvent::ThemeChanged` fires
+            // when the user flips light/dark (CAP-004c).
+            let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
+            let observer: id = msg_send![appearance_observer_class(), new];
+            let notification_name = make_nsstring("AppleInterfaceThemeChangedNotification");
+            let _: () = msg_send![
+                center,
+                addObserver: observer
+                selector: sel!(ngrsAppearanceChanged:)
+                name: notification_name
+                object: nil
+            ];
+            release_object(notification_name);
             Ok(Self {
                 app,
                 run_loop_mode,
@@ -2002,6 +2066,7 @@ impl MacosBackend {
                 menu_item_targets: HashMap::new(),
                 theme: None,
                 theme_overrides: HashMap::new(),
+                appearance_observer: Some(observer),
             })
         }
     }
@@ -2202,6 +2267,12 @@ impl Drop for MacosBackend {
             }
             for (_, menu) in self.menus.drain() {
                 release_object(menu);
+            }
+            if let Some(observer) = self.appearance_observer.take() {
+                let center: id =
+                    msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
+                let _: () = msg_send![center, removeObserver: observer];
+                release_object(observer);
             }
             release_object(self.run_loop_mode);
         }
@@ -3414,6 +3485,14 @@ impl Backend for MacosBackend {
             let _: () = msg_send![view, performClick: nil];
         }
         Ok(())
+    }
+
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        unsafe { effective_theme_mode(self.app) }
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {
