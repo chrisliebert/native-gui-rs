@@ -326,6 +326,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
+- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_list_view.rs`
 - Screenshot: pending native capture (`docs/screenshots/widgets/gui_widget_list_view.png` is not committed yet)
 
@@ -338,6 +339,7 @@ Use this quick index to jump directly to a widget section.
 - Common APIs:
   - `Ui::set_tree_items(...)`
 - Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`; `UiEvent::Activated` (double-click).
+- Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; live macOS smoke pending). Expansion events are not part of the shared contract yet.
 - Example: `examples/gui_widget_tree_view.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_tree_view.png`
 
@@ -471,6 +473,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
+- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_data_list.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_data_list.png`
 
@@ -485,6 +488,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
+- Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_data_grid.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_data_grid.png`
 

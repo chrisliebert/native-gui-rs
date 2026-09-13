@@ -1049,6 +1049,19 @@ unsafe extern "system" fn window_proc(
                 false
             };
             if transparent_background {
+                // Static labels and option controls paint their background
+                // with the returned brush even when the DC is transparent, so
+                // on a themed surface answer with the nearest ancestor's
+                // theme brush; without one, keep the classic transparent
+                // fallback (the parent paints behind the control).
+                let mut ancestor = GetParent(child).unwrap_or_default();
+                while !ancestor.0.is_null() {
+                    let ancestor_brush = GetPropW(ancestor, w!("NGRS_BG_BRUSH"));
+                    if !ancestor_brush.0.is_null() {
+                        return LRESULT(ancestor_brush.0 as isize);
+                    }
+                    ancestor = GetParent(ancestor).unwrap_or_default();
+                }
                 let hdc = HDC(wparam.0 as *mut _);
                 let _ = SetBkMode(hdc, TRANSPARENT);
                 return LRESULT(GetStockObject(NULL_BRUSH).0 as isize);

@@ -30,6 +30,7 @@ $examples = @(
   'gui_widget_data_list'
   'gui_widget_data_grid'
   'gui_widget_background_colors'
+  'gui_widget_theme'
   'gui_calculator'
   'gui_notepad'
   'gui_controls_lab'

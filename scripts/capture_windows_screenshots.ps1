@@ -262,6 +262,7 @@ $WidgetExamples = @(
     'gui_widget_alert_dialog',
     'gui_widget_file_chooser_dialog',
     'gui_widget_background_colors',
+    'gui_widget_theme',
     'gui_widget_vulkan_canvas'
 )
 

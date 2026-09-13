@@ -1188,28 +1188,35 @@ unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
     });
 
     let existing: id = msg_send![table, tableColumns];
-    if existing != nil {
-        let existing_count: u64 = msg_send![existing, count];
+    let existing_count = if existing == nil {
+        0
+    } else {
+        let count: u64 = msg_send![existing, count];
+        count as usize
+    };
+    // Rebuild only when the column count changed, so user-resized widths and
+    // the columns' data cells survive frequent row refreshes.
+    if existing_count != count {
         for position in 0..existing_count {
             let column: id = msg_send![existing, objectAtIndex: position];
             let _: () = msg_send![table, removeTableColumn: column];
         }
-    }
 
-    for col in 0..count {
-        let identifier = make_nsstring(&column_identifier(col));
-        let column: id = msg_send![class!(NSTableColumn), alloc];
-        let column: id = msg_send![column, initWithIdentifier: identifier];
-        release_object(identifier);
-        let cell: id = msg_send![class!(NSTextFieldCell), new];
-        let _: () = msg_send![cell, setEditable: NO];
-        let _: () = msg_send![column, setDataCell: cell];
-        release_object(cell);
-        if let Some(width) = widths.get(&col) {
-            let _: () = msg_send![column, setWidth: f64::from(*width)];
+        for col in 0..count {
+            let identifier = make_nsstring(&column_identifier(col));
+            let column: id = msg_send![class!(NSTableColumn), alloc];
+            let column: id = msg_send![column, initWithIdentifier: identifier];
+            release_object(identifier);
+            let cell: id = msg_send![class!(NSTextFieldCell), new];
+            let _: () = msg_send![cell, setEditable: NO];
+            let _: () = msg_send![column, setDataCell: cell];
+            release_object(cell);
+            if let Some(width) = widths.get(&col) {
+                let _: () = msg_send![column, setWidth: f64::from(*width)];
+            }
+            let _: () = msg_send![table, addTableColumn: column];
+            release_object(column);
         }
-        let _: () = msg_send![table, addTableColumn: column];
-        release_object(column);
     }
     let _: () = msg_send![table, reloadData];
 }
