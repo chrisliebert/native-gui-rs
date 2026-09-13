@@ -558,6 +558,47 @@ fn functional_activate_emits_click_and_text_clipboard() {
 }
 
 #[test]
+fn functional_image_click_activate_and_focus_opt_in() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Gallery")).unwrap();
+    let tile = ui.create(WidgetKind::Image, None).unwrap();
+    ui.attach(window, tile).unwrap();
+    ui.show(window).unwrap();
+
+    // Images are static by default: they stay out of the tab order (PG-101).
+    assert_eq!(ui.is_focusable(tile), Some(false));
+    assert!(!ui.focus_order().contains(&tile));
+
+    // The per-tile opt-in joins traversal (the gallery-grid pattern).
+    ui.set_focusable(tile, true).unwrap();
+    assert_eq!(ui.is_focusable(tile), Some(true));
+    assert!(ui.focus_order().contains(&tile));
+
+    // A pointer click reports `Clicked`; a double click reports `Activated`
+    // with no row index; `Ui::activate` behaves like the click path.
+    ui.activate(tile).unwrap();
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::Clicked { widget_id: tile })
+    );
+    ui.backend_mut().push_event(UiEvent::Activated {
+        widget_id: tile,
+        index: None,
+    });
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::Activated {
+            widget_id: tile,
+            index: None
+        })
+    );
+
+    ui.remove(window).ok();
+}
+
+#[test]
 fn functional_reparent_moves_child_between_parents() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);

@@ -11,6 +11,8 @@
 //! - focus and tab-order model (`Ui::focus`, `Ui::focus_next`, `Ui::set_focusable`; CAP-002 — native mapping lands in B-224)
 //! - theme tokens and light/dark modes (`Theme`, `Ui::set_theme`, `Ui::set_theme_override`; CAP-004), including native application and per-lane evidence (B-230)
 //! - system light/dark detection with change events (`Ui::theme_capabilities`, `Ui::system_theme_mode`, `UiEvent::ThemeChanged`; CAP-004c)
+//! - application bootstrap (`app::run`, `app::App`) that selects the compile-time backend,
+//!   falls back to Mock when no backend feature is enabled, and owns the event loop (DX-002)
 //!
 //! # Quick start (mock backend)
 //!
@@ -37,6 +39,7 @@
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
 pub mod access;
+pub mod app;
 pub mod artprov;
 pub mod async_ui;
 pub mod backend;
@@ -52,6 +55,7 @@ pub mod ui;
 pub mod widgets;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
+pub use app::{App, AppFlow};
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 pub use async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,

@@ -1101,6 +1101,56 @@ impl Backend for GtkBackend {
                 } else {
                     gtk::Picture::new()
                 };
+
+                // PG-101: the first click reports `Clicked` on release; the
+                // second press of a double click reports `Activated`, so a
+                // grid observes selection before activation (the same split
+                // the row widgets use).
+                let widget_id = spec.id;
+                let click = gtk::GestureClick::new();
+                click.set_button(gtk::gdk::BUTTON_PRIMARY);
+                let press_events = Rc::clone(&events);
+                click.connect_pressed(move |_gesture, n_press, _x, _y| {
+                    if n_press == 2 {
+                        press_events.borrow_mut().push_back(UiEvent::Activated {
+                            widget_id,
+                            index: None,
+                        });
+                    }
+                });
+                let release_events = Rc::clone(&events);
+                click.connect_released(move |_gesture, n_press, _x, _y| {
+                    if n_press == 1 {
+                        release_events
+                            .borrow_mut()
+                            .push_back(UiEvent::Clicked { widget_id });
+                    }
+                });
+                picture.add_controller(click);
+
+                // Keyboard activation follows the CAP-002 opt-in: the image
+                // becomes focusable through `Ui::set_focusable`, and Enter or
+                // Space on the focused picture reports `Activated` like the
+                // other controls' native activation.
+                let keys = gtk::EventControllerKey::new();
+                let key_events = Rc::clone(&events);
+                keys.connect_key_pressed(move |controller, key, _keycode, _state| {
+                    let focused = controller.widget().map(|w| w.is_focus()).unwrap_or(false);
+                    if focused
+                        && matches!(
+                            key,
+                            gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::space
+                        )
+                    {
+                        key_events.borrow_mut().push_back(UiEvent::Activated {
+                            widget_id,
+                            index: None,
+                        });
+                    }
+                    gtk::glib::Propagation::Proceed
+                });
+                picture.add_controller(keys);
+
                 NativeWidget::Image(picture)
             }
             WidgetKind::DatePicker => {

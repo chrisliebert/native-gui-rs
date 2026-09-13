@@ -342,6 +342,7 @@ const WM_BRIDGED_IME_COMMIT: u32 = 0x8016;
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
 const VK_RETURN: usize = 0x0D;
+const VK_SPACE: usize = 0x20;
 
 #[derive(Clone, Copy)]
 struct NativeWidget {
@@ -2164,7 +2165,10 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Image => (
                     w!("STATIC"),
-                    WS_CHILD | WS_VISIBLE | WS_BORDER | SS_OWNERDRAW,
+                    // `SS_NOTIFY` delivers single/double clicks as
+                    // `STN_CLICKED`/`STN_DBLCLK` (PG-101); painting still runs
+                    // through `SS_OWNERDRAW` + `WM_DRAWITEM`.
+                    WS_CHILD | WS_VISIBLE | WS_BORDER | SS_OWNERDRAW | WINDOW_STYLE(SS_NOTIFY),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
                     spec.position.map(|value| value.1).unwrap_or(0),
@@ -3845,6 +3849,13 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        if widget.kind == WidgetKind::Image {
+            // Owner-drawn statics ignore `BM_CLICK`; queue the same event a
+            // real click produces (PG-101), mirroring the LinkLabel arm.
+            self.pending_events.push_back(UiEvent::Clicked { widget_id });
+            return Ok(());
+        }
+
         if widget.kind == WidgetKind::LinkLabel {
             // Statics have no `BM_CLICK`; queue the same event a real
             // activation produces.
@@ -5523,7 +5534,8 @@ impl Win32Backend {
             // owns (CAP-002c generalized the Canvas-only B-058 events); the
             // bridged message is posted from the focused widget's procedure,
             // so `msg.hwnd` is the widget that owns the stroke.
-            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+            let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+            let is_image = native.kind == WidgetKind::Image;
             let key_code = (msg.wParam.0 & 0xFFFF) as u16;
             let ctrl = GetAsyncKeyState(0x11) < 0;
             let shift = GetAsyncKeyState(0x10) < 0;
@@ -5550,6 +5562,14 @@ impl Win32Backend {
                     return Some(UiEvent::MenuItemSelected {
                         menu_id: *menu_id,
                         item_id: *item_id,
+                    });
+                }
+                if is_image && (key_code == VK_RETURN as u16 || key_code == VK_SPACE as u16) {
+                    // PG-101: Enter/Space activates a focused image; other
+                    // widgets keep their native activation paths.
+                    self.pending_events.push_back(UiEvent::Activated {
+                        widget_id,
+                        index: None,
                     });
                 }
             }
@@ -5737,6 +5757,10 @@ impl Win32Backend {
 
         let (widget_id, native) = self.find_widget_by_hwnd(source_hwnd)?;
 
+        // `STN_DBLCLK` (double click on an `SS_NOTIFY` static); the single
+        // click code (`STN_CLICKED`) shares `BN_CLICKED`'s value 0.
+        const STN_DBLCLK: u16 = 1;
+
         match native.kind {
             WidgetKind::Button if notification_code == BN_CLICKED => {
                 Some(UiEvent::Clicked { widget_id })
@@ -5807,6 +5831,16 @@ impl Win32Backend {
                     .or_else(|| self.link_texts.get(&widget_id).cloned())
                     .unwrap_or_else(|| window_text(source_hwnd));
                 Some(UiEvent::LinkActivated { widget_id, url })
+            }
+            WidgetKind::Image if notification_code == BN_CLICKED => {
+                // `STN_CLICKED` shares `BN_CLICKED`'s value 0.
+                Some(UiEvent::Clicked { widget_id })
+            }
+            WidgetKind::Image if notification_code == STN_DBLCLK => {
+                Some(UiEvent::Activated {
+                    widget_id,
+                    index: None,
+                })
             }
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_DBLCLK
@@ -8056,6 +8090,119 @@ mod tests {
             unsafe { window_text(link_hwnd) },
             "Docs",
             "set_text updates the visible label"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for PG-101 (B-235): an `Image` is an `SS_NOTIFY`
+    /// owner-drawn static whose `STN_CLICKED`/`STN_DBLCLK` notifications
+    /// surface as `Clicked`/`Activated`, `Ui::activate` behaves like a real
+    /// click despite statics ignoring `BM_CLICK`, and Return on the widget
+    /// reports `Activated` through the standard-control keyboard bridge.
+    #[test]
+    fn image_click_activate_and_keyboard_events() {
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+
+        const WM_COMMAND: u32 = 0x0111;
+        const WM_KEYDOWN: u32 = 0x0100;
+        const STN_CLICKED: u16 = 0; // shares `BN_CLICKED`'s value
+        const STN_DBLCLK: u16 = 1;
+
+        let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Image smoke"))
+            .expect("window should be created");
+        let image = ui
+            .create(WidgetKind::Image, None)
+            .expect("image should be created");
+        ui.attach(window, image).expect("attach image");
+        ui.show(window).expect("show should succeed");
+
+        let image_hwnd = ui.backend().widgets.get(&image).expect("image").hwnd;
+        let style = unsafe { GetWindowLongW(image_hwnd, GWL_STYLE) as u32 };
+        assert_ne!(style & SS_NOTIFY, 0, "SS_NOTIFY is part of the style");
+        assert_ne!(style & SS_OWNERDRAW.0, 0, "the drawing path is unchanged");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        // Bounded scan: message-driven events arrive through the pump, queued
+        // events (`Ui::activate`) sit in `pending_events` and surface from
+        // `poll_event` directly.
+        fn saw_event(ui: &mut Ui<Win32Backend>, wanted: impl Fn(&UiEvent) -> bool) -> bool {
+            for _ in 0..256 {
+                if let Some(event) = ui.poll_event().expect("poll") {
+                    if wanted(&event) {
+                        return true;
+                    }
+                }
+            }
+            false
+        }
+
+        // Single click -> `Clicked`.
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM(STN_CLICKED as usize)),
+                Some(LPARAM(image_hwnd.0 as isize)),
+            );
+        }
+        assert!(
+            saw_event(&mut ui, |event| matches!(
+                event,
+                UiEvent::Clicked { widget_id } if *widget_id == image
+            )),
+            "STN_CLICKED surfaces Clicked"
+        );
+
+        // Double click -> `Activated` with no row index.
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM((STN_DBLCLK as usize) << 16)),
+                Some(LPARAM(image_hwnd.0 as isize)),
+            );
+        }
+        assert!(
+            saw_event(&mut ui, |event| matches!(
+                event,
+                UiEvent::Activated { widget_id, index } if *widget_id == image && index.is_none()
+            )),
+            "STN_DBLCLK surfaces Activated without a row index"
+        );
+
+        // `Ui::activate` queues the click event (statics ignore `BM_CLICK`).
+        ui.activate(image).expect("activate should succeed");
+        assert!(
+            saw_event(&mut ui, |event| matches!(
+                event,
+                UiEvent::Clicked { widget_id } if *widget_id == image
+            )),
+            "Ui::activate emits Clicked"
+        );
+
+        // Return on the focusable image reports `Activated` through the
+        // standard-control keyboard bridge (PG-101).
+        ui.set_focusable(image, true).expect("set tab stop");
+        unsafe {
+            SendMessageW(
+                image_hwnd,
+                WM_KEYDOWN,
+                Some(WPARAM(VK_RETURN)),
+                Some(key_lparam(VK_RETURN, false)),
+            );
+        }
+        assert!(
+            saw_event(&mut ui, |event| matches!(
+                event,
+                UiEvent::Activated { widget_id, .. } if *widget_id == image
+            )),
+            "Return on a focused image reports Activated"
         );
 
         ui.remove(window).ok();

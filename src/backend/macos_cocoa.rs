@@ -183,6 +183,7 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::SpinBox
             | WidgetKind::ComboBox
             | WidgetKind::DatePicker
+            | WidgetKind::Image
             | WidgetKind::FileChooserDialog
             | WidgetKind::AlertDialog
     )
@@ -370,6 +371,17 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
     }
 }
 
+/// Double-click handler for clickable images (PG-101): `NSClickGestureRecognizer`
+/// instances wired to this selector report `Activated`, keeping the
+/// click-then-activate order the GTK lane produces.
+extern "C" fn handle_image_activated(this: &Object, _cmd: Sel, _sender: id) {
+    let first: u64 = unsafe { *this.get_ivar("ngrsFirstId") };
+    push_bridged_event(UiEvent::Activated {
+        widget_id: WidgetId(first),
+        index: None,
+    });
+}
+
 extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
@@ -413,6 +425,10 @@ fn action_target_class() -> &'static Class {
         decl.add_method(
             sel!(ngrsHandleAction:),
             handle_action as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(ngrsHandleImageActivated:),
+            handle_image_activated as extern "C" fn(&Object, Sel, id),
         );
     }
     decl.register()
@@ -978,6 +994,60 @@ fn canvas_view_class() -> &'static Class {
         );
     }
     decl.register()
+}
+
+/// Returns the process-wide clickable image view class (PG-101), registering
+/// it on first use. Subclassing `NSImageView` gives the tile a first-responder
+/// and `keyDown:` story so a focused tile activates with Return/Space;
+/// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
+/// `wire_events`.
+fn image_view_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSImageView") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSImageView", class!(NSImageView))
+        .expect("NGRSImageView class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(acceptsFirstResponder),
+            image_accepts_first_responder as extern "C" fn(&Object, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(keyDown:),
+            image_key_down as extern "C" fn(&Object, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
+/// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
+extern "C" fn image_accepts_first_responder(this: &Object, _cmd: Sel) -> BOOL {
+    unsafe {
+        let refuses: BOOL = msg_send![this, refusesFirstResponder];
+        if refuses == NO {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+/// Reports Return/Space on a focused image as `Activated` (PG-101); other
+/// strokes are ignored, matching the Win32/GTK first cut.
+extern "C" fn image_key_down(this: &Object, _cmd: Sel, event: id) {
+    unsafe {
+        let characters: id = msg_send![event, characters];
+        let text = nsstring_to_string(characters);
+        if text == "\r" || text == " " {
+            let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+            push_bridged_event(UiEvent::Activated {
+                widget_id: WidgetId(widget_id),
+                index: None,
+            });
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1979,6 +2049,34 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             NSButton::setAction_(view, sel!(ngrsHandleAction:));
             Ok(Some(target))
         }
+        WidgetKind::Image => {
+            // Pointer: single and double clicks arrive through AppKit click
+            // gesture recognizers (PG-101). Both recognizers share the
+            // retained target; the double-click selector reports `Activated`.
+            let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
+            let single: id = msg_send![class!(NSClickGestureRecognizer), alloc];
+            let click_action: Sel = sel!(ngrsHandleAction:);
+            let single: id = msg_send![single, initWithTarget: target action: click_action];
+            if single == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSClickGestureRecognizer could not be created".to_owned(),
+                ));
+            }
+            let _: () = msg_send![view, addGestureRecognizer: single];
+            release_object(single); // the view retains it
+            let double: id = msg_send![class!(NSClickGestureRecognizer), alloc];
+            let activated_action: Sel = sel!(ngrsHandleImageActivated:);
+            let double: id = msg_send![double, initWithTarget: target action: activated_action];
+            if double == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: double-click recognizer could not be created".to_owned(),
+                ));
+            }
+            let _: () = msg_send![double, setNumberOfClicksRequired: 2i64];
+            let _: () = msg_send![view, addGestureRecognizer: double];
+            release_object(double); // the view retains it
+            Ok(Some(target))
+        }
         WidgetKind::Window => {
             let delegate = make_window_delegate(spec.id);
             NSWindow::setDelegate_(view, delegate);
@@ -2641,8 +2739,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             tabs
         }
         WidgetKind::Image => {
-            let image_view: id = msg_send![class!(NSImageView), alloc];
+            let image_view: id = msg_send![image_view_class(), alloc];
             let image_view: id = msg_send![image_view, initWithFrame: rect];
+            (*image_view).set_ivar("ngrsWidgetId", spec.id.0);
             if let Some(source) = &spec.image_source {
                 apply_image_source(image_view, source);
             }
@@ -3658,6 +3757,12 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        if kind == WidgetKind::Image {
+            // `NGRSImageView` has no button-style click action; queue the
+            // event a real pointer click produces (PG-101).
+            push_bridged_event(UiEvent::Clicked { widget_id });
+            return Ok(());
+        }
         if !matches!(
             kind,
             WidgetKind::Button
