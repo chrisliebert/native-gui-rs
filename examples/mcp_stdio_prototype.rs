@@ -12,7 +12,9 @@
 //!
 //! This is a spike artifact, not a supported server: it is intentionally not
 //! wired into the example runners, exposes no mutating tools, and pins a
-//! protocol revision instead of negotiating through an SDK.
+//! protocol revision instead of negotiating through an SDK. The production
+//! home for this protocol core is the `ngrs-mcp` crate (backlog B-281,
+//! `tools/mcp/`); keep this example green as the historical spike record.
 //!
 //! Run the server (MCP stdio): `cargo run --example mcp_stdio_prototype`
 //! Call one tool for a human-readable smoke: `cargo run --example mcp_stdio_prototype -- --tool backlog_query '{"status":"open","limit":5}'`
@@ -425,7 +427,9 @@ mod tests {
 
         let (_, by_id) = tool_call("backlog_query", json!({ "id": "B-280" }));
         assert_eq!(by_id["matched"], 1);
-        assert_eq!(by_id["rows"][0]["status"], "claimed");
+        // Row status is volatile (items move through the backlog); assert
+        // identity only so this spike's tests never rot with table state.
+        assert_eq!(by_id["rows"][0]["id"], "B-280");
 
         let (_, limited) = tool_call("backlog_query", json!({ "limit": 3 }));
         assert_eq!(limited["returned"], 3);

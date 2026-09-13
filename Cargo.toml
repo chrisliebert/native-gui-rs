@@ -9,6 +9,13 @@ license = "MIT"
 name = "native_gui_rs"
 path = "src/lib.rs"
 
+# Development tooling lives in workspace members under `tools/`. The root
+# package stays the default `cargo test` target, so existing lanes are
+# untouched; see `tools/mcp/README.md` for the MCP server.
+[workspace]
+resolver = "2"
+members = ["tools/mcp"]
+
 [features]
 default = []
 gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]

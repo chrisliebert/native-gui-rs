@@ -184,6 +184,21 @@ jobs:
       - name: Check Python script syntax
         run: python3 -m py_compile scripts/*.py
 
+  mcp:
+    name: mcp
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Test ngrs-mcp (protocol, tools, parsing)
+        run: cargo test -p ngrs-mcp
+      - name: Smoke the stdio session end to end
+        run: python3 scripts/mcp_stdio_smoke.py
+
   coverage:
     name: coverage
     runs-on: ubuntu-latest

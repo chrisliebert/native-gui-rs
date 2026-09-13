@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""End-to-end stdio smoke test for the ngrs-mcp server (backlog B-281, MCP-001).
+
+Spawns the server binary, runs a scripted MCP session over newline-delimited
+JSON-RPC 2.0 on stdio, and asserts the responses:
+
+    initialize -> notifications/initialized -> ping -> tools/list
+    -> tools/call widget_catalog -> EOF shutdown
+
+Exit code 0 means every check passed. Output is one line per check.
+
+Usage:
+    python3 scripts/mcp_stdio_smoke.py                # cargo run -p ngrs-mcp
+    python3 scripts/mcp_stdio_smoke.py --binary PATH  # prebuilt executable
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import queue
+import subprocess
+import sys
+import threading
+import time
+
+PROTOCOL_VERSION = "2025-06-18"
+SERVER_NAME = "ngrs-mcp"
+READ_TIMEOUT = 30.0
+
+
+class Smoke:
+    """Collects named checks so one failure does not abort the session."""
+
+    def __init__(self) -> None:
+        self.failures = 0
+        self.passes = 0
+
+    def check(self, name: str, condition: bool, detail: str = "") -> bool:
+        if condition:
+            self.passes += 1
+            print(f"[pass] {name}")
+            return True
+        self.failures += 1
+        suffix = f" ({detail})" if detail else ""
+        print(f"[fail] {name}{suffix}")
+        return False
+
+    def summary(self) -> int:
+        print(f"mcp stdio smoke: {self.passes} passed, {self.failures} failed")
+        return 1 if self.failures else 0
+
+
+def spawn(binary: str | None) -> subprocess.Popen:
+    if binary:
+        command = [binary]
+    else:
+        command = ["cargo", "run", "--quiet", "-p", "ngrs-mcp"]
+    return subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        bufsize=1,
+    )
+
+
+def start_reader(process: subprocess.Popen) -> "queue.Queue":
+    lines: "queue.Queue[str | None]" = queue.Queue()
+
+    def pump() -> None:
+        assert process.stdout is not None
+        for line in process.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    thread = threading.Thread(target=pump, daemon=True)
+    thread.start()
+    return lines
+
+
+def send(process: subprocess.Popen, message: dict) -> None:
+    assert process.stdin is not None
+    process.stdin.write(json.dumps(message) + "\n")
+    process.stdin.flush()
+
+
+def receive(smoke: Smoke, lines: "queue.Queue", name: str) -> dict | None:
+    try:
+        line = lines.get(timeout=READ_TIMEOUT)
+    except queue.Empty:
+        smoke.check(name, False, f"no response within {READ_TIMEOUT:.0f}s")
+        return None
+    if line is None:
+        smoke.check(name, False, "server closed stdout early")
+        return None
+    try:
+        return json.loads(line)
+    except json.JSONDecodeError as error:
+        smoke.check(name, False, f"non-JSON line: {error}: {line!r}")
+        return None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--binary",
+        help="prebuilt ngrs-mcp executable (default: cargo run -p ngrs-mcp)",
+    )
+    args = parser.parse_args()
+
+    smoke = Smoke()
+    process = spawn(args.binary)
+    lines = start_reader(process)
+
+    try:
+        # 1. initialize -> capabilities + protocol revision.
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "mcp_stdio_smoke", "version": "1.0"},
+                },
+            },
+        )
+        response = receive(smoke, lines, "initialize responds")
+        if response is not None:
+            result = response.get("result", {})
+            smoke.check(
+                "initialize protocol version",
+                result.get("protocolVersion") == PROTOCOL_VERSION,
+                f"got {result.get('protocolVersion')!r}",
+            )
+            smoke.check(
+                "initialize server name",
+                result.get("serverInfo", {}).get("name") == SERVER_NAME,
+                f"got {result.get('serverInfo', {}).get('name')!r}",
+            )
+            smoke.check(
+                "initialize advertises tools",
+                "tools" in result.get("capabilities", {}),
+                f"capabilities: {result.get('capabilities')!r}",
+            )
+
+        # 2. initialized notification gets no response; ping still answers.
+        send(process, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+        send(process, {"jsonrpc": "2.0", "id": 2, "method": "ping"})
+        response = receive(smoke, lines, "ping responds after notification")
+        if response is not None:
+            smoke.check(
+                "notification produced no response",
+                response.get("id") == 2,
+                f"expected id 2, got {response.get('id')!r}",
+            )
+            smoke.check("ping returns a result", "result" in response)
+
+        # 3. tools/list -> the three read-only tools.
+        send(process, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+        response = receive(smoke, lines, "tools/list responds")
+        if response is not None:
+            tools = response.get("result", {}).get("tools", [])
+            names = [tool.get("name") for tool in tools]
+            for expected in ("widget_catalog", "example_parity", "backlog_query"):
+                smoke.check(f"tools/list includes {expected}", expected in names, f"got {names!r}")
+            smoke.check(
+                "every tool carries a schema",
+                all(tool.get("inputSchema", {}).get("type") == "object" for tool in tools),
+            )
+
+        # 4. tools/call widget_catalog -> valid JSON payload with the catalog.
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "widget_catalog", "arguments": {}},
+            },
+        )
+        response = receive(smoke, lines, "tools/call responds")
+        if response is not None:
+            result = response.get("result", {})
+            smoke.check("tool call is not an error", result.get("isError") is False)
+            content = result.get("content", [])
+            text = content[0].get("text", "") if content else ""
+            try:
+                payload = json.loads(text)
+            except json.JSONDecodeError:
+                payload = None
+            smoke.check(
+                "tool payload parses as JSON",
+                isinstance(payload, dict),
+                f"text: {text[:120]!r}",
+            )
+            if isinstance(payload, dict):
+                smoke.check(
+                    "widget catalog is non-trivial",
+                    isinstance(payload.get("count"), int) and payload["count"] >= 20,
+                    f"count: {payload.get('count')!r}",
+                )
+
+        # 5. EOF shutdown: closing stdin must end the server cleanly.
+        assert process.stdin is not None
+        process.stdin.close()
+        try:
+            exit_code = process.wait(timeout=10)
+            smoke.check("server exits on stdin EOF", exit_code == 0, f"exit code {exit_code}")
+        except subprocess.TimeoutExpired:
+            process.kill()
+            smoke.check("server exits on stdin EOF", False, "did not exit within 10s")
+
+        # stdout must have carried protocol lines only (reader drained it).
+        drain_deadline = time.time() + 2.0
+        while time.time() < drain_deadline:
+            try:
+                leftover = lines.get(timeout=0.1)
+            except queue.Empty:
+                break
+            if leftover:
+                smoke.check(
+                    "stdout carries protocol lines only",
+                    False,
+                    f"unexpected extra line: {leftover[:120]!r}",
+                )
+    finally:
+        if process.poll() is None:
+            process.kill()
+        if process.stderr is not None:
+            noise = process.stderr.read()
+            if noise.strip():
+                print("--- server stderr ---")
+                print(noise.rstrip())
+
+    return smoke.summary()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
