@@ -12,7 +12,8 @@ use std::path::Path;
 
 use native_gui_rs::declarative::{DeclarativeUi, Node};
 use native_gui_rs::{
-    Backend, Color, GuiError, GuiResult, MenuItemId, Routes, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use taffy::style::FlexDirection;
 
@@ -271,9 +272,10 @@ pub struct TodoBoard {
     pub draft: Option<String>,
     /// Transient feedback shown next to the status line (e.g. save errors).
     pub note: Option<String>,
-    dirty_columns: [bool; 3],
-    chrome_dirty: bool,
-    rendered_input: Option<String>,
+    /// Retained widget writers (DX-005): render passes call them
+    /// unconditionally and unchanged values are skipped, so idle renders do
+    /// no native work without per-column dirty flags.
+    bindings: Bindings,
 }
 
 /// One column of the board as a declarative node.
@@ -519,9 +521,7 @@ impl TodoBoard {
             selection: [None, None, None],
             draft: None,
             note: None,
-            dirty_columns: [true; 3],
-            chrome_dirty: true,
-            rendered_input: None,
+            bindings: Bindings::default(),
         })
     }
 
@@ -571,14 +571,20 @@ impl TodoBoard {
             }
             BoardMessage::MoveLeft(col) => match (self.take_selected_id(col), col.prev()) {
                 (Some(task_id), Some(target)) => {
-                    actions.push(Action::MoveTask { task_id, to: target });
+                    actions.push(Action::MoveTask {
+                        task_id,
+                        to: target,
+                    });
                 }
                 (None, _) => self.set_note("Select a task first"),
                 _ => self.set_note("Already at the leftmost column"),
             },
             BoardMessage::MoveRight(col) => match (self.take_selected_id(col), col.next()) {
                 (Some(task_id), Some(target)) => {
-                    actions.push(Action::MoveTask { task_id, to: target });
+                    actions.push(Action::MoveTask {
+                        task_id,
+                        to: target,
+                    });
                 }
                 (None, _) => self.set_note("Select a task first"),
                 _ => self.set_note("Already at the rightmost column"),
@@ -602,7 +608,6 @@ impl TodoBoard {
 
     fn set_note(&mut self, note: &str) {
         self.note = Some(note.to_owned());
-        self.chrome_dirty = true;
     }
 
     /// Applies actions to the state. Returns `(mutations, quit)`.
@@ -619,8 +624,6 @@ impl TodoBoard {
                         title: title.clone(),
                     });
                     self.draft = None;
-                    self.dirty_columns[Column::ToDo.index()] = true;
-                    self.chrome_dirty = true;
                     mutations += 1;
                 }
                 Action::MoveTask { task_id, to } => {
@@ -629,9 +632,6 @@ impl TodoBoard {
                         self.state.column_mut(*to).push(task);
                         self.selection[from.index()] = None;
                         self.selection[to.index()] = None;
-                        self.dirty_columns[from.index()] = true;
-                        self.dirty_columns[to.index()] = true;
-                        self.chrome_dirty = true;
                         mutations += 1;
                     }
                 }
@@ -639,8 +639,6 @@ impl TodoBoard {
                     if let Some((from, index)) = self.state.locate(*task_id) {
                         self.state.column_mut(from).remove(index);
                         self.selection[from.index()] = None;
-                        self.dirty_columns[from.index()] = true;
-                        self.chrome_dirty = true;
                         mutations += 1;
                     }
                 }
@@ -648,8 +646,6 @@ impl TodoBoard {
                     if !self.state.done.is_empty() {
                         self.state.done.clear();
                         self.selection[Column::Done.index()] = None;
-                        self.dirty_columns[Column::Done.index()] = true;
-                        self.chrome_dirty = true;
                         mutations += 1;
                     }
                 }
@@ -659,78 +655,69 @@ impl TodoBoard {
         (mutations, quit)
     }
 
-    /// Renders only the widgets that changed since the last call and returns
-    /// how many widget writes happened. An idle render (no state changes in
-    /// between) is a no-op and returns `0`.
+    /// Syncs the model into the widgets through the retained [`Bindings`] and
+    /// returns how many widget writes happened.
+    ///
+    /// The writers run unconditionally and skip values that are already
+    /// current, so an idle render performs zero native work and returns `0`
+    /// (DX-005; the former per-column dirty flags are gone).
     pub fn render<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<usize> {
-        let mut updates = 0;
+        let before = self.bindings.writes();
+        let mut selection_writes = 0;
 
         for col in Column::ALL {
-            if !self.dirty_columns[col.index()] {
-                continue;
-            }
-            self.dirty_columns[col.index()] = false;
-
             let column_widgets = self.widgets.column(col);
             let tasks = self.state.column(col);
-            ui.set_text(
+            self.bindings.text(
+                ui,
                 column_widgets.header,
                 &format!("{} · {}", col.title(), tasks.len()),
             )?;
-            updates += 1;
 
             let titles: Vec<String> = tasks.iter().map(|task| task.title.clone()).collect();
-            ui.set_data_list_items(column_widgets.list, &titles)?;
-            updates += 1;
-
-            // Restore selection by position (titles may repeat), clamped to
-            // the new list length, then re-mirror what is now displayed.
-            if let Some(selection) = self.selection[col.index()].clone() {
-                let index = selection.index.min(tasks.len().saturating_sub(1));
-                let _ = ui.set_selected_index(column_widgets.list, index);
-                updates += 1;
-                if let Some(task) = tasks.get(index) {
-                    self.selection[col.index()] = Some(Selection {
-                        title: task.title.clone(),
-                        index,
-                    });
-                } else {
-                    self.selection[col.index()] = None;
+            if self.bindings.rows(ui, column_widgets.list, &titles)? {
+                // The list actually reloaded, so restore the selection by
+                // position (titles may repeat), clamped to the new list
+                // length, then re-mirror what is now displayed.
+                if let Some(selection) = self.selection[col.index()].clone() {
+                    let index = selection.index.min(tasks.len().saturating_sub(1));
+                    let _ = ui.set_selected_index(column_widgets.list, index);
+                    selection_writes += 1;
+                    if let Some(task) = tasks.get(index) {
+                        self.selection[col.index()] = Some(Selection {
+                            title: task.title.clone(),
+                            index,
+                        });
+                    } else {
+                        self.selection[col.index()] = None;
+                    }
                 }
             }
         }
 
-        if self.chrome_dirty {
-            self.chrome_dirty = false;
-            let (done, total) = self.state.progress();
-            let percent = if total == 0 { 0 } else { (done * 100) / total };
-            ui.set_value(self.widgets.progress, percent as i32)?;
-            ui.set_text(self.widgets.progress_label, &format!("{percent}%"))?;
-            updates += 2;
+        let (done, total) = self.state.progress();
+        let percent = if total == 0 { 0 } else { (done * 100) / total };
+        self.bindings
+            .value(ui, self.widgets.progress, percent as i32)?;
+        self.bindings
+            .text(ui, self.widgets.progress_label, &format!("{percent}%"))?;
 
-            let mut status = status_text(&self.state);
-            if let Some(note) = self.note.take() {
-                status.push_str(" — ");
-                status.push_str(&note);
-            }
-            ui.set_text(self.widgets.status, &status)?;
-            updates += 1;
+        let mut status = status_text(&self.state);
+        if let Some(note) = self.note.take() {
+            status.push_str(" — ");
+            status.push_str(&note);
         }
+        self.bindings.text(ui, self.widgets.status, &status)?;
+        self.bindings
+            .text(ui, self.widgets.input, self.draft.as_deref().unwrap_or(""))?;
 
-        if self.rendered_input != self.draft {
-            ui.set_text(self.widgets.input, self.draft.as_deref().unwrap_or(""))?;
-            self.rendered_input = self.draft.clone();
-            updates += 1;
-        }
-
-        Ok(updates)
+        Ok(self.bindings.writes() - before + selection_writes)
     }
 
-    /// Marks every widget dirty so the next [`Self::render`] refreshes all.
+    /// Forces the next [`Self::render`] to rewrite every widget, for example
+    /// after [`Self::load_from`] replaced the state.
     pub fn mark_all_dirty(&mut self) {
-        self.dirty_columns = [true; 3];
-        self.chrome_dirty = true;
-        self.rendered_input = None;
+        self.bindings.clear();
     }
 
     /// Saves state as pretty JSON via an atomic temp-file rename.
