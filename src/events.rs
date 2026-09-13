@@ -116,6 +116,13 @@ pub enum UiEvent {
         width: i32,
         height: i32,
     },
+    /// An OS close request (the window's X button, Alt+F4, the system menu)
+    /// for a window with close interception enabled (`Ui::set_close_guard`,
+    /// PA-101f). The window stays open until the app approves the close —
+    /// typically after asking through `Ui::show_confirm_dialog` (GH-056).
+    CloseRequested {
+        widget_id: WidgetId,
+    },
     WindowClosed {
         widget_id: WidgetId,
     },

@@ -31,6 +31,9 @@ pub struct MockBackend {
     pub context_menus: HashMap<WidgetId, MenuId>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
+    /// Per-window close-request interception flags (PA-101f); a guarded
+    /// window reports `CloseRequested` instead of `WindowClosed`.
+    pub close_guards: HashMap<WidgetId, bool>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
@@ -72,6 +75,14 @@ impl MockBackend {
         self.system_theme = Some(mode);
         self.theme_capabilities = crate::ThemeCapabilities::all();
         self.push_event(UiEvent::ThemeChanged { mode });
+    }
+
+    /// Injects an OS close request for a window (PA-101f).
+    ///
+    /// Models the platform message behind the X button/Alt+F4; guarded
+    /// windows answer with `UiEvent::CloseRequested` through the event loop.
+    pub fn inject_close_request(&mut self, widget_id: WidgetId) {
+        self.push_event(UiEvent::CloseRequested { widget_id });
     }
 }
 
@@ -137,6 +148,14 @@ impl Backend for MockBackend {
         // `UiEvent::DialogResponse` to simulate the user's answer.
         self.confirm_requests
             .push((token, title.to_owned(), message.to_owned()));
+        Ok(())
+    }
+
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.close_guards.insert(widget_id, guarded);
         Ok(())
     }
 

@@ -288,6 +288,16 @@ fn native_main() {
     }
     sync_chrome(&mut ui, &doc);
 
+    // GH-056: intercept close requests so unsaved changes get a confirmation;
+    // lanes without interception keep closing directly (typed capability
+    // error, no silent behavior change).
+    if let Err(error) = ui.set_close_guard(window, true) {
+        eprintln!(
+            "[gui_paint] close guard unavailable ({error}); closing discards unsaved changes"
+        );
+    }
+    let mut pending_close_token: Option<u64> = None;
+
     ui.show(window).expect("show should succeed");
 
     let autoclose = std::env::var("NGRS_PAINT_AUTOCLOSE_MS")
@@ -405,9 +415,21 @@ fn native_main() {
                         sync_chrome(&mut ui, &doc);
                     }
                 }
+                UiEvent::CloseRequested { widget_id } if widget_id == window => {
+                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                }
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_close_token == Some(token) =>
+                {
+                    pending_close_token = None;
+                    if confirmed {
+                        let _ = ui.set_close_guard(window, false);
+                        let _ = ui.remove(window);
+                        running = false;
+                    }
+                }
                 UiEvent::MenuItemSelected { item_id, .. } if item_id == item_exit => {
-                    let _ = ui.remove(window);
-                    running = false;
+                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     handle_menu(
@@ -424,7 +446,7 @@ fn native_main() {
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
                     if paint_shell_core::close_intent(&doc) == CloseIntent::Confirm {
                         eprintln!(
-                            "[gui_paint] closing with unsaved changes (prompt lands with B-249)"
+                            "[gui_paint] closing with unsaved changes (this lane has no close guard)"
                         );
                     }
                     running = false;
@@ -512,6 +534,41 @@ fn handle_menu(
     let (title, status_text) = paint_shell_core::chrome_texts(doc);
     let _ = ui.set_text(window, &title);
     let _ = ui.set_text(status, &status_text);
+}
+
+/// GH-056: routes a close request through the unsaved-changes guard — clean
+/// documents close immediately, dirty ones ask first (Yes approves the
+/// close, No keeps the window open). Menu Exit and the window's X button
+/// share this path.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn request_close<B: Backend>(
+    ui: &mut Ui<B>,
+    window: WidgetId,
+    status: WidgetId,
+    doc: &PaintDocument,
+    pending: &mut Option<u64>,
+) {
+    if pending.is_some() {
+        return;
+    }
+    match paint_shell_core::close_intent(doc) {
+        CloseIntent::Close => {
+            let _ = ui.set_close_guard(window, false);
+            let _ = ui.remove(window);
+        }
+        CloseIntent::Confirm => match ui.show_confirm_dialog(
+            "Unsaved changes",
+            "Close Paint and discard the unsaved changes?",
+        ) {
+            Ok(token) => *pending = Some(token),
+            Err(error) => {
+                let _ = ui.set_text(status, &format!("Close blocked: {error}"));
+            }
+        },
+    }
 }
 
 #[cfg(not(any(

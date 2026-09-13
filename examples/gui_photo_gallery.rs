@@ -99,6 +99,7 @@ fn main() {
     /// Renders the current page into the fixed tile grid: binds ids, applies
     /// the fit and selection colors, shows cached thumbnails, and queues the
     /// rest for the pool.
+    #[allow(clippy::too_many_arguments)]
     fn render_grid<B: Backend>(
         ui: &mut Ui<B>,
         state: &ShellState,
@@ -414,8 +415,10 @@ fn main() {
     ui.attach(inspector, selected_stars)
         .expect("attach selected stars");
     ui.attach(inspector, rating_row).expect("attach rating row");
-    ui.attach(rating_row, clear_rating).expect("attach clear rating");
-    ui.attach(inspector, favorite_check).expect("attach favorite");
+    ui.attach(rating_row, clear_rating)
+        .expect("attach clear rating");
+    ui.attach(inspector, favorite_check)
+        .expect("attach favorite");
     ui.attach(inspector, counts_label).expect("attach counts");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
     ui.attach(toolbar, rescan_btn).expect("attach rescan");

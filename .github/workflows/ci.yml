@@ -107,6 +107,13 @@ jobs:
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --example mcp_stdio_prototype
 
+      # Backlog B-326 / DEFENSE-001: run every Criterion benchmark once
+      # (test mode) so the suite cannot regress into a non-building state and
+      # the PRD section 8.3 budgets keep a CI-visible execution path.
+      - name: Benchmark smoke (criterion test mode)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo bench --benches -- --test
+
       - name: Run GTK widget examples headless
         if: matrix.backend == 'gtk'
         timeout-minutes: 30

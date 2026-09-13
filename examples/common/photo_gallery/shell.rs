@@ -603,7 +603,11 @@ impl ShellState {
         let counts = self.filter_counts(ratings);
         format!(
             "All {} · Favorites {} · 5★ {} · 4★+ {} · 3★+ {} · 2★+ {}",
-            counts.all, counts.favorites, counts.five, counts.four_plus, counts.three_plus,
+            counts.all,
+            counts.favorites,
+            counts.five,
+            counts.four_plus,
+            counts.three_plus,
             counts.two_plus
         )
     }
@@ -1145,10 +1149,7 @@ mod tests {
 
         assert_eq!(format_modified(None), "unknown");
         assert_eq!(format_modified(Some(0)), "1970-01-01 00:00 UTC");
-        assert_eq!(
-            format_modified(Some(1_700_000_000)),
-            "2023-11-14 22:13 UTC"
-        );
+        assert_eq!(format_modified(Some(1_700_000_000)), "2023-11-14 22:13 UTC");
 
         assert_eq!(rating_stars(0), "☆☆☆☆☆");
         assert_eq!(rating_stars(3), "★★★☆☆");

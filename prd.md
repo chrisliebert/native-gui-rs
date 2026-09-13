@@ -214,7 +214,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 - Rendering and event handling must not block the UI thread; the async bridge marshals background results onto the UI thread.
 - Data widgets accept batch updates so large tables avoid per-cell API churn.
 - Property changes update `WidgetSpec` metadata and are applied on the next backend sync.
-- Performance budgets: individual widget graph mutations complete in under 100 us on Mock with 10,000 nodes, and `poll_event` dispatch completes in under 1 ms; enforced by CI benchmarks.
+- Performance budgets: individual widget graph mutations complete in under 100 us on Mock with 10,000 nodes, and `poll_event` dispatch completes in under 1 ms; enforced by CI benchmarks. Measured 2026-09-13 (`benches/`, backlog B-326): mutations 26-103 ns, `poll_event` 60-93 ns, flat 10,000-node tree construction 28-40 ms, layout 1.2-1.3 ms per pass — budgets validated with ~1,000x margin; results in `docs/benchmark-results.md`.
 
 ### 8.4 Potential challenges
 

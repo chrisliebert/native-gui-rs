@@ -346,6 +346,19 @@ pub trait Backend {
     /// Shows a modal Yes/No confirm dialog; the answer is delivered as
     /// `UiEvent::DialogResponse { token, confirmed }`.
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
+
+    /// Enables or disables close-request interception for a window (PA-101f).
+    ///
+    /// While guarded, an OS close request (the X button, Alt+F4, the system
+    /// menu) emits [`UiEvent::CloseRequested`] and the window stays open; the
+    /// app approves a close by lifting the guard and removing the window.
+    /// Default: [`GuiError::UnsupportedCapability`] — a lane without close
+    /// interception must not silently close.
+    fn set_close_guard(&mut self, _widget_id: WidgetId, _guarded: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_close_guard".to_owned(),
+        ))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -522,6 +535,23 @@ impl<B: Backend> Ui<B> {
         self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         self.backend.show_confirm_dialog(token, title, message)?;
         Ok(token)
+    }
+
+    /// Enables or disables close-request interception for a window (GH-056).
+    ///
+    /// A guarded window reports [`UiEvent::CloseRequested`] instead of
+    /// closing; the app answers the request (for example through
+    /// [`Ui::show_confirm_dialog`]) and approves a close by disabling the
+    /// guard and calling [`Ui::remove`]. Lanes without interception return
+    /// [`GuiError::UnsupportedCapability`].
+    pub fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_close_guard"));
+        }
+        self.backend.set_close_guard(widget_id, guarded)
     }
 
     /// Updates text content for a widget.
@@ -3559,6 +3589,28 @@ mod tests {
                 confirmed: true
             })
         );
+    }
+
+    #[test]
+    fn close_guard_records_per_window_and_rejects_other_kinds() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Guard"))
+            .expect("window should be created");
+        ui.set_close_guard(window, true).expect("guard on");
+        assert_eq!(ui.backend().close_guards.get(&window), Some(&true));
+        ui.set_close_guard(window, false).expect("guard off");
+        assert_eq!(ui.backend().close_guards.get(&window), Some(&false));
+
+        let label = ui
+            .create(WidgetKind::Label, Some("not a window"))
+            .expect("label should be created");
+        let err = ui
+            .set_close_guard(label, true)
+            .expect_err("labels cannot be guarded");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_close_guard"));
     }
 
     #[test]
