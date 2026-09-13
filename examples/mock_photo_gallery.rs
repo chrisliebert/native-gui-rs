@@ -7,7 +7,8 @@
 //! machines, the versioned ratings store (round-trip, pruning, foreign and
 //! invalid-file containment), the grid math, and the thumbnail cache/queue
 //! (production, cache hits and invalidation, failure containment, coalescing,
-//! stale-generation rejection).
+//! stale-generation rejection), and the shell grid layer (paging, tile
+//! selection, tile fit).
 
 #[path = "common/photo_gallery/mod.rs"]
 mod photo_gallery;
@@ -21,6 +22,7 @@ use photo_gallery::library::{
     MockPhotoSource, Photo, PhotoId, PhotoSource, ScanOutcome, SourceMetadata,
 };
 use photo_gallery::ratings::{RatingsStore, StoreLoad};
+use photo_gallery::shell::{self, ShellCommand, ShellState};
 use photo_gallery::state::{Filter, FitMode, GalleryModel, SlideTick, SortKey};
 use photo_gallery::thumbs::{
     produce_thumbnail, write_fixture_png, ThumbOutcome, ThumbnailCache, ThumbnailPool,
@@ -340,6 +342,36 @@ fn main() {
         first && coalesced && stale_rejected,
     ));
     let _ = std::fs::remove_dir_all(&thumb_root);
+
+    // 12. The shell grid layer pages, selects by tile, and tracks the fit.
+    let mut shell_state = ShellState::new(shell::DEFAULT_TILES_PER_PAGE);
+    shell_state.model.apply_scan(
+        (0..14)
+            .map(|index| {
+                Photo::from_parts(
+                    Path::new(&format!("/grid/{index:02}.jpg")),
+                    index + 1,
+                    Some(index),
+                )
+            })
+            .collect(),
+    );
+    let first_page = shell_state.page_positions(&ratings).len() == shell::DEFAULT_TILES_PER_PAGE
+        && shell_state.page_names(&ratings).first().map(String::as_str) == Some("00.jpg");
+    shell_state.apply(&ratings, ShellCommand::SelectPageRow(1));
+    let selected = shell_state.model.selected().map(Photo::file_name) == Some("01.jpg".to_owned());
+    shell_state.apply(&ratings, ShellCommand::NextPage);
+    let paged = shell_state.page_positions(&ratings).len() == 2
+        && shell_state.page_label(&ratings) == "Page 2 / 2";
+    shell_state.apply(
+        &ratings,
+        ShellCommand::SetTileFit(native_gui_rs::ImageFit::Contain),
+    );
+    let fit = shell_state.tile_fit == native_gui_rs::ImageFit::Contain;
+    results.push((
+        "the shell grid pages, selects by tile, and tracks the tile fit",
+        first_page && selected && paged && fit,
+    ));
 
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
