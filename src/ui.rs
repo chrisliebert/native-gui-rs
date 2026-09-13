@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 
 use crate::access::AccessibilitySpec;
+use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
 use crate::async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
@@ -254,6 +255,28 @@ pub trait Backend {
     /// Change notifications arrive as [`UiEvent::ThemeChanged`].
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         None
+    }
+    /// Reports the lane's native stock-art support (CAP-004d).
+    ///
+    /// The portable renderer ([`Ui::stock_icon`]) is library-owned art and is
+    /// available on every backend; this describes the optional OS-native
+    /// lookup served by [`Backend::native_stock_icon`]. Default: no native
+    /// art, so the capability query stays honest without a typed error.
+    fn art_capabilities(&self) -> ArtCapabilities {
+        ArtCapabilities::none()
+    }
+    /// Resolves an OS-native stock icon for a role and DPI variant
+    /// (CAP-004d).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] — a lane without
+    /// a native mapping must not fabricate art or return a placeholder.
+    /// Apps that want platform-independent art use [`Ui::stock_icon`] instead.
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        Err(crate::artprov::unsupported_native_icon(
+            role,
+            size,
+            "no native mapping on this backend",
+        ))
     }
     /// Blocks until the next UI event is available.
     ///
@@ -1286,6 +1309,38 @@ impl<B: Backend> Ui<B> {
     /// (CAP-004c).
     pub fn system_theme_mode(&self) -> Option<ThemeMode> {
         self.backend.system_theme_mode()
+    }
+
+    /// Resolves a portable stock icon at the 96 dpi baseline (CAP-004d).
+    ///
+    /// The icon's palette follows the active theme (light/dark), so callers
+    /// re-resolve after [`Ui::set_theme_mode`]; see
+    /// [`Ui::stock_icon_at_scale`] for DPI variants.
+    pub fn stock_icon(&self, role: IconRole, size: IconSize) -> StockIcon {
+        self.stock_icon_at_scale(role, size, 1)
+    }
+
+    /// Resolves a portable stock icon at an explicit DPI scale factor.
+    ///
+    /// `scale` models the display density (1 = 96 dpi, 2 = 200 %, …) and is
+    /// clamped to `1..=4`; the raster edge is `size.pixels() * scale`.
+    pub fn stock_icon_at_scale(&self, role: IconRole, size: IconSize, scale: u32) -> StockIcon {
+        crate::artprov::render_stock_icon(role, size, self.theme.mode, scale)
+    }
+
+    /// Resolves an OS-native stock icon when the lane provides one
+    /// (CAP-004d).
+    ///
+    /// Lanes without a native mapping return the typed
+    /// [`GuiError::UnsupportedCapability`]; portable art is always available
+    /// through [`Ui::stock_icon`].
+    pub fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        self.backend.native_stock_icon(role, size)
+    }
+
+    /// Returns the lane's native stock-art capabilities (CAP-004d).
+    pub fn art_capabilities(&self) -> ArtCapabilities {
+        self.backend.art_capabilities()
     }
 
     /// Adds a theme override for one widget (CAP-004).
@@ -2815,6 +2870,52 @@ mod tests {
     }
 
     #[test]
+    fn stock_icon_resolution_follows_theme_mode_and_dpi_scale() {
+        use crate::artprov::IconSource;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let light_small = ui.stock_icon(IconRole::Warning, IconSize::Small);
+        assert_eq!(light_small.mode, ThemeMode::Light);
+        assert_eq!(light_small.size, IconSize::Small);
+        assert_eq!((light_small.width, light_small.height), (16, 16));
+        assert_eq!(light_small.source, IconSource::Portable);
+        assert!(light_small.has_visible_pixels());
+
+        let light_large_2x = ui.stock_icon_at_scale(IconRole::Warning, IconSize::Large, 2);
+        assert_eq!((light_large_2x.width, light_large_2x.height), (64, 64));
+        assert_eq!(light_large_2x.scale, 2);
+
+        ui.set_theme_mode(ThemeMode::Dark)
+            .expect("theme mode should apply");
+        let dark_small = ui.stock_icon(IconRole::Warning, IconSize::Small);
+        assert_eq!(dark_small.mode, ThemeMode::Dark);
+        assert_ne!(
+            dark_small.pixels, light_small.pixels,
+            "theme mode must change the resolved pixels"
+        );
+    }
+
+    #[test]
+    fn native_stock_icon_is_a_typed_capability_error_on_mock() {
+        let backend = MockBackend::default();
+        let ui = Ui::new(backend);
+
+        assert_eq!(ui.art_capabilities(), ArtCapabilities::none());
+        let err = ui
+            .native_stock_icon(IconRole::Information, IconSize::Large)
+            .expect_err("mock has no native stock art");
+        match err {
+            GuiError::UnsupportedCapability(message) => {
+                assert!(message.contains("information"), "message: {message}");
+                assert!(message.contains("large"), "message: {message}");
+            }
+            other => panic!("expected UnsupportedCapability, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn attach_context_menu_binds_menu_to_widget_and_validates() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -3152,6 +3253,54 @@ mod tests {
         assert_eq!(
             proxy.set_text(WidgetId(1), "late"),
             Err(TaskSendError::Closed)
+        );
+    }
+
+    #[test]
+    fn set_file_drop_target_updates_spec_and_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("DropWindow")).unwrap();
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.set_file_drop_target(window, true).unwrap();
+        assert!(ui.widget(window).unwrap().file_drop_target);
+        assert!(ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.set_file_drop_target(window, false).unwrap();
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        let err = ui.set_file_drop_target(WidgetId(9999), true).unwrap_err();
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn files_dropped_event_dispatches_paths() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Main")).unwrap();
+        let mut seen = Vec::new();
+        let paths = vec![
+            "/home/user/doc.txt".to_string(),
+            "/home/user/img.png".to_string(),
+        ];
+
+        ui.backend_mut().push_event(UiEvent::FilesDropped {
+            widget_id: window,
+            paths: paths.clone(),
+        });
+
+        ui.dispatch_events(|event| seen.push(event)).unwrap();
+        assert_eq!(
+            seen,
+            vec![UiEvent::FilesDropped {
+                widget_id: window,
+                paths,
+            }]
         );
     }
 }

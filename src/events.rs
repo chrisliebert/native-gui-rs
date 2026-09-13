@@ -168,8 +168,11 @@ pub enum UiEvent {
     /// arrive without a preceding `KeyDown` (an IME candidate picked with
     /// the pointer) and is never interleaved with an unfinished IME
     /// composition — while a composition is active, text stays in
-    /// [`UiEvent::CompositionChanged`]. Standard text controls also report
-    /// their value changes through [`UiEvent::TextChanged`].
+    /// [`UiEvent::CompositionChanged`]. Standard text controls report their
+    /// value changes through [`UiEvent::TextChanged`] on top of the commit
+    /// `Char`; backends observe the platform IME result for those controls
+    /// (Win32 `GCS_RESULTSTR`, GTK's widget input context), so apps do not
+    /// need a separate text-input path per control.
     Char {
         widget_id: WidgetId,
         text: String,

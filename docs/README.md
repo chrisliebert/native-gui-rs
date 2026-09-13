@@ -23,6 +23,8 @@ This directory is organized by how a contributor uses the project. The files bel
 - [macOS Detailed Design](macos-detailed-design.md) - Cocoa backend architecture and implementation plan.
 - [macOS Test Plan](macos-test-plan.md) - platform-specific Cocoa validation.
 - [File Manager PRD](prd-file-manager.md) - file-manager product scope and acceptance criteria.
+- [Photo Gallery PRD](prd-photo-gallery.md) - photo-gallery user stories, UX design, architecture, and delivery plan.
+- [Paint App PRD](prd-paint-app.md) - paint application user stories, tool/UX specification, engine architecture, and delivery plan.
 
 ## Product And Planning
 

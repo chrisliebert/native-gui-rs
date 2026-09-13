@@ -642,3 +642,32 @@ fn functional_tree_items_populate_on_mock() {
         .expect_err("button should be rejected");
     assert_eq!(err, GuiError::UnsupportedWidget("set_tree_items"));
 }
+
+#[test]
+fn functional_files_dropped_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("DropWindow")).unwrap();
+    ui.set_file_drop_target(window, true).unwrap();
+    assert!(ui.widget(window).unwrap().file_drop_target);
+
+    let paths = vec![
+        "/workspace/file1.txt".to_string(),
+        "/workspace/file2.rs".to_string(),
+    ];
+    ui.backend_mut().push_event(UiEvent::FilesDropped {
+        widget_id: window,
+        paths: paths.clone(),
+    });
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|ev| seen.push(ev)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::FilesDropped {
+            widget_id: window,
+            paths,
+        }]
+    );
+}

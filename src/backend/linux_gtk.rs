@@ -742,6 +742,85 @@ impl GtkBackend {
     }
 }
 
+/// Locates the input-method context a standard text control uses. `GtkEntry`
+/// keeps its text in an internal `GtkText` child and `GtkTextView` handles its
+/// own editing, but both create a `GtkIMMulticontext` and attach it to an
+/// internal `GtkEventControllerKey` that is registered with
+/// `gtk_widget_add_controller` (verified against the GTK 4.6/4.12/4.16
+/// sources), so the controller list exposes GTK's own context. The backend
+/// only observes that context instead of installing a second one, which would
+/// fight over the platform IME.
+fn find_text_control_im_context(widget: &gtk::Widget) -> Option<gtk::IMContext> {
+    use gtk::prelude::*;
+    let mut pending = vec![widget.clone()];
+    while let Some(current) = pending.pop() {
+        let controllers = current.observe_controllers();
+        for index in 0..controllers.n_items() {
+            let Some(object) = controllers.item(index) else {
+                continue;
+            };
+            let Ok(controller) = object.downcast::<gtk::EventControllerKey>() else {
+                continue;
+            };
+            if let Some(context) = controller.im_context() {
+                return Some(context);
+            }
+        }
+        let mut child = current.first_child();
+        while let Some(next) = child {
+            pending.push(next.clone());
+            child = next.next_sibling();
+        }
+    }
+    None
+}
+
+/// Reports committed text and the composition lifecycle from an IM context as
+/// the CAP-002c `Char`/`CompositionChanged` events (B-225, extended to the
+/// standard text controls in B-228). One `Char` is reported per commit;
+/// preedit updates are de-duplicated and the end of a composition reports
+/// `None` exactly once, matching the Win32 lane's contract.
+fn bridge_im_context_events(
+    im_context: &gtk::IMContext,
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+) {
+    use gtk::prelude::*;
+    let commit_events = Rc::clone(events);
+    im_context.connect_commit(move |_context, text| {
+        commit_events.borrow_mut().push_back(UiEvent::Char {
+            widget_id,
+            text: text.to_string(),
+        });
+    });
+    // Preedit changes are the composition lifecycle: report updates while
+    // composing and one `None` when the preedit clears.
+    let preedit_events = Rc::clone(events);
+    let preedit_state: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    im_context.connect_preedit_changed(move |context| {
+        let preedit = context.preedit_string().0.to_string();
+        let mut state = preedit_state.borrow_mut();
+        if preedit.is_empty() {
+            if state.take().is_some() {
+                preedit_events
+                    .borrow_mut()
+                    .push_back(UiEvent::CompositionChanged {
+                        widget_id,
+                        text: None,
+                    });
+            }
+        } else if state.as_deref() != Some(preedit.as_str()) {
+            *state = Some(preedit.clone());
+            preedit_events
+                .borrow_mut()
+                .push_back(UiEvent::CompositionChanged {
+                    widget_id,
+                    text: Some(preedit),
+                });
+        }
+    });
+}
+
 impl Backend for GtkBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
@@ -1722,53 +1801,23 @@ impl Backend for GtkBackend {
         }
 
         // CAP-002c keyboard bridge: focusable widgets report raw key
-        // transitions, and the backend-owned canvas also reports committed
-        // text and the IME composition lifecycle through a dedicated input
-        // context. Standard text controls keep their native IM handling and
-        // report committed text through `TextChanged`.
+        // transitions. Committed text and the IME composition lifecycle are
+        // observed from an input context: the canvas owns a dedicated one,
+        // while standard text controls use GTK's own context (B-228), so
+        // direct typing and IME commits both report `Char` and `TextChanged`
+        // stays the value-level signal.
         if crate::focus::is_focusable(spec) {
             use gtk::prelude::*;
             let keys = gtk::EventControllerKey::new();
             if spec.kind == WidgetKind::Canvas {
                 let im_context = gtk::IMMulticontext::new();
                 im_context.set_client_widget(Some(native.widget()));
-                let commit_events = Rc::clone(&events);
-                let widget_id = spec.id;
-                im_context.connect_commit(move |_context, text| {
-                    commit_events.borrow_mut().push_back(UiEvent::Char {
-                        widget_id,
-                        text: text.to_string(),
-                    });
-                });
-                let preedit_events = Rc::clone(&events);
-                let widget_id = spec.id;
-                // Preedit changes are the composition lifecycle: report
-                // updates while composing and one `None` when the preedit
-                // clears, matching the Win32 lane's contract.
-                let preedit_state: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
-                im_context.connect_preedit_changed(move |context| {
-                    let preedit = context.preedit_string().0.to_string();
-                    let mut state = preedit_state.borrow_mut();
-                    if preedit.is_empty() {
-                        if state.take().is_some() {
-                            preedit_events
-                                .borrow_mut()
-                                .push_back(UiEvent::CompositionChanged {
-                                    widget_id,
-                                    text: None,
-                                });
-                        }
-                    } else if state.as_deref() != Some(preedit.as_str()) {
-                        *state = Some(preedit.clone());
-                        preedit_events
-                            .borrow_mut()
-                            .push_back(UiEvent::CompositionChanged {
-                                widget_id,
-                                text: Some(preedit),
-                            });
-                    }
-                });
+                bridge_im_context_events(&im_context, spec.id, &events);
                 keys.set_im_context(Some(&im_context));
+            } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                if let Some(im_context) = find_text_control_im_context(native.widget()) {
+                    bridge_im_context_events(&im_context, spec.id, &events);
+                }
             }
             let key_events = Rc::clone(&events);
             let has_focus_for_keys = Rc::clone(&has_focus);

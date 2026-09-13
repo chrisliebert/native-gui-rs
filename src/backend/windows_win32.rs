@@ -14,13 +14,13 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateCompatibleDC, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush,
-    DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetObjectW, GetStockObject,
+    DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetDIBits, GetObjectW, GetStockObject,
     GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
     ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
-    StretchBlt, TextOutW, BACKGROUND_MODE, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
-    DEFAULT_GUI_FONT, DEFAULT_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
-    LOGFONTW, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
-    WHITE_BRUSH,
+    StretchBlt, TextOutW, BACKGROUND_MODE, BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
+    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH,
+    DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, LOGFONTW,
+    NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -61,7 +61,8 @@ use windows::Win32::UI::Controls::{
     UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
-    ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR,
+    ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
+    IME_COMPOSITION_STRING,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, GetFocus, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
@@ -69,15 +70,16 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetMessageW, GetParent, GetPropW,
-    GetWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, IsWindowVisible, LoadCursorW, MessageBoxW, PeekMessageW, PostMessageW,
-    PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
-    SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
-    ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX,
-    BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
-    ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_STYLE, GW_HWNDFIRST,
-    GW_HWNDNEXT, GW_HWNDPREV, HMENU, IDC_ARROW, IDC_HAND, IDYES, LBS_NOTIFY, MB_ICONERROR,
+    DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo, GetMessageW,
+    GetParent, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW,
+    PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW,
+    SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
+    SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK,
+    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK, CS_HREDRAW,
+    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
+    GWLP_WNDPROC, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO,
+    IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
     MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
     OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
@@ -86,6 +88,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
+use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
@@ -331,6 +334,10 @@ const WM_BRIDGED_CHAR: u32 = 0x8012;
 const WM_BRIDGED_IME_START: u32 = 0x8013;
 const WM_BRIDGED_IME_UPDATE: u32 = 0x8014;
 const WM_BRIDGED_IME_END: u32 = 0x8015;
+/// IME commit result (`WM_IME_COMPOSITION | GCS_RESULTSTR`) for standard
+/// text controls (B-228); the result string is snapshotted by
+/// `control_subclass_proc` and popped by the pump as one `UiEvent::Char`.
+const WM_BRIDGED_IME_COMMIT: u32 = 0x8016;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -598,6 +605,7 @@ impl Win32Backend {
     /// than the container origin anchors a child in place; everything else
     /// stacks along the container direction. Returns the placements and the
     /// resulting content size.
+    #[allow(clippy::type_complexity)]
     fn layout_plan(
         &self,
         parent_id: WidgetId,
@@ -929,11 +937,14 @@ unsafe extern "system" fn window_proc(
     }
 
     if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
-        // IME composition lifecycle (CAP-002c). `WM_IME_COMPOSITION` also
-        // reports commit results (`GCS_RESULTSTR`), which reach the app as
-        // `WM_CHAR`, so only preedit updates are bridged; the message falls
-        // through to the default procedure so the system keeps its own
-        // composition handling.
+        // IME composition lifecycle (CAP-002c). Backend-owned window classes
+        // fall through to the default procedure, which turns commit results
+        // (`GCS_RESULTSTR`) into `WM_CHAR` messages that the `WM_CHAR`
+        // branch above bridges; only the preedit half is bridged here, so
+        // these windows report one `Char` per commit. Standard controls
+        // process commits internally without that `WM_CHAR`, so their
+        // result strings are bridged by `control_subclass_proc` instead
+        // (B-228).
         let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
         if is_preedit {
             let bridge = match msg {
@@ -1317,9 +1328,22 @@ unsafe extern "system" fn control_subclass_proc(
         let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
     }
     if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
-        // Only the preedit half of `WM_IME_COMPOSITION` is bridged; commit
-        // results stay with the control (value-level `TextChanged`) while
-        // the composition lifecycle is still observable.
+        // IME commit results (B-228): a standard text control processes its
+        // composition internally, so the committed text never reaches the
+        // application as `WM_CHAR` (direct typing still does, and stays on
+        // that path with no second event here). Snapshot the result string
+        // while the IME context holds it and bridge the commit so the pump
+        // reports the CAP-002c `UiEvent::Char`.
+        if msg == WM_IME_COMPOSITION && (lparam.0 as u32 & GCS_RESULTSTR.0) != 0 {
+            if let Some(text) = read_ime_result(hwnd) {
+                if !text.is_empty() {
+                    store_ime_result(hwnd, text);
+                }
+            }
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_IME_COMMIT, wparam, lparam);
+        }
+        // The preedit half of `WM_IME_COMPOSITION` carries the composition
+        // lifecycle alongside the control's own handling (CAP-002c).
         let is_preedit = msg != WM_IME_COMPOSITION || (lparam.0 as u32 & GCS_COMPSTR.0) != 0;
         if is_preedit {
             let bridge = match msg {
@@ -1332,6 +1356,7 @@ unsafe extern "system" fn control_subclass_proc(
     }
     if msg == WM_DESTROY {
         drop_a11y_snapshot(hwnd);
+        drop_ime_result(hwnd);
     }
 
     let original = GetPropW(hwnd, w!("NGRS_A11Y_ORIG_PROC"));
@@ -3797,6 +3822,28 @@ impl Backend for Win32Backend {
         read_apps_use_light_theme()
     }
 
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // System icons exist in both DPI variants; they do not follow the
+        // application theme, so `theme_aware` stays honest at `false`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        let Some(system_id) = win32_stock_icon_id(role) else {
+            return Err(crate::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no Win32 system icon for this role",
+            ));
+        };
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|theme| theme.mode)
+            .unwrap_or(ThemeMode::Light);
+        unsafe { load_native_stock_icon(system_id, role, size, mode) }
+    }
+
     fn data_dir(&self) -> GuiResult<PathBuf> {
         // Roaming app data, e.g. C:\Users\<name>\AppData\Roaming.
         Ok(std::env::var_os("APPDATA")
@@ -4113,6 +4160,207 @@ unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
         "{:04}-{:02}-{:02}",
         date.wYear, date.wMonth, date.wDay
     ))
+}
+
+/// System-icon identifiers (`IDI_*`) for the roles Win32 ships art for.
+///
+/// Document/action roles have no system icon and return the typed capability
+/// error instead of a fabricated glyph; the portable renderer covers them on
+/// every lane.
+fn win32_stock_icon_id(role: IconRole) -> Option<u16> {
+    match role {
+        IconRole::Application => Some(32512), // IDI_APPLICATION
+        IconRole::Error => Some(32513),       // IDI_ERROR (IDI_HAND)
+        IconRole::Question => Some(32514),    // IDI_QUESTION
+        IconRole::Warning => Some(32515),     // IDI_WARNING (IDI_EXCLAMATION)
+        IconRole::Information => Some(32516), // IDI_INFORMATION (IDI_ASTERISK)
+        _ => None,
+    }
+}
+
+/// Loads a system icon at the requested DPI variant and converts it into the
+/// shared RGBA raster (CAP-004d).
+unsafe fn load_native_stock_icon(
+    system_id: u16,
+    role: IconRole,
+    size: IconSize,
+    mode: ThemeMode,
+) -> GuiResult<StockIcon> {
+    let extent = size.pixels() as i32;
+    let handle = LoadImageW(
+        None,
+        PCWSTR(system_id as usize as *const u16),
+        IMAGE_ICON,
+        extent,
+        extent,
+        LR_SHARED,
+    )
+    .map_err(|e| GuiError::Backend(format!("LoadImageW failed: {e}")))?;
+    if handle.0.is_null() {
+        return Err(GuiError::Backend(
+            "LoadImageW returned no system icon".to_owned(),
+        ));
+    }
+
+    let (width, height, pixels) = icon_to_rgba(HICON(handle.0), size.pixels())?;
+    Ok(StockIcon {
+        role,
+        size,
+        mode,
+        // The native raster serves the requested variant directly; it carries
+        // no additional density.
+        scale: 1,
+        source: IconSource::Native,
+        width,
+        height,
+        pixels,
+    })
+}
+
+/// Converts an `HICON` into straight-alpha RGBA at the requested edge size.
+unsafe fn icon_to_rgba(hicon: HICON, requested: u32) -> GuiResult<(u32, u32, Vec<u8>)> {
+    let mut info = ICONINFO::default();
+    GetIconInfo(hicon, &mut info)
+        .map_err(|e| GuiError::Backend(format!("GetIconInfo failed: {e}")))?;
+
+    let result = compose_icon_bitmaps(info.hbmColor, info.hbmMask, requested);
+
+    // GetIconInfo hands over freshly created bitmaps that the caller owns.
+    if !info.hbmColor.0.is_null() {
+        let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+    }
+    if !info.hbmMask.0.is_null() {
+        let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+    }
+    result
+}
+
+/// Composes the color/mask bitmaps of an icon into RGBA.
+///
+/// Icons with a real alpha channel keep it; legacy icons (all-zero alpha) use
+/// the AND mask for transparency, which is what `LoadImageW` returns for the
+/// classic system icons.
+unsafe fn compose_icon_bitmaps(
+    color: HBITMAP,
+    mask: HBITMAP,
+    requested: u32,
+) -> GuiResult<(u32, u32, Vec<u8>)> {
+    if color.0.is_null() {
+        return Err(GuiError::Backend("icon has no color bitmap".to_owned()));
+    }
+
+    let mut bitmap = BITMAP::default();
+    if GetObjectW(
+        HGDIOBJ(color.0),
+        size_of::<BITMAP>() as i32,
+        Some(&mut bitmap as *mut BITMAP as *mut core::ffi::c_void),
+    ) == 0
+    {
+        return Err(GuiError::Backend(
+            "GetObjectW failed for the icon bitmap".to_owned(),
+        ));
+    }
+    let source_width = bitmap.bmWidth.max(0) as u32;
+    let source_height = bitmap.bmHeight.max(0) as u32;
+    if source_width == 0 || source_height == 0 {
+        return Err(GuiError::Backend("icon bitmap has no pixels".to_owned()));
+    }
+
+    let color_pixels = read_icon_bitmap_bgra(color, source_width, source_height)?;
+    let mask_pixels = if mask.0.is_null() {
+        None
+    } else {
+        read_icon_bitmap_bgra(mask, source_width, source_height).ok()
+    };
+    let has_alpha = color_pixels.chunks_exact(4).any(|px| px[3] != 0);
+
+    let mut rgba = vec![0u8; (source_width * source_height * 4) as usize];
+    for (index, chunk) in color_pixels.chunks_exact(4).enumerate() {
+        let (b, g, r, alpha) = (chunk[0], chunk[1], chunk[2], chunk[3]);
+        let alpha = if has_alpha {
+            alpha
+        } else {
+            let masked_out = mask_pixels
+                .as_ref()
+                .and_then(|mask| mask.get(index * 4..index * 4 + 3))
+                .map(|px| px == [0, 0, 0])
+                .unwrap_or(false);
+            if masked_out {
+                0
+            } else {
+                255
+            }
+        };
+        rgba[index * 4] = r;
+        rgba[index * 4 + 1] = g;
+        rgba[index * 4 + 2] = b;
+        rgba[index * 4 + 3] = alpha;
+    }
+
+    if source_width == requested && source_height == requested {
+        Ok((source_width, source_height, rgba))
+    } else {
+        crate::artprov::resample_rgba(
+            &rgba,
+            source_width,
+            source_height,
+            requested.max(1),
+            requested.max(1),
+        )
+    }
+}
+
+/// Reads a device-dependent bitmap as top-down BGRA quads via `GetDIBits`.
+unsafe fn read_icon_bitmap_bgra(
+    bitmap: HBITMAP,
+    width: u32,
+    height: u32,
+) -> GuiResult<Vec<u8>> {
+    let hdc = GetDC(None);
+    if hdc.0.is_null() {
+        return Err(GuiError::Backend("GetDC failed for icon decoding".to_owned()));
+    }
+
+    let mut header = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width as i32,
+            biHeight: height as i32,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut buffer = vec![0u8; (width * height * 4) as usize];
+    let lines = GetDIBits(
+        hdc,
+        bitmap,
+        0,
+        height,
+        Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
+        &mut header,
+        DIB_RGB_COLORS,
+    );
+    let _ = ReleaseDC(None, hdc);
+
+    if lines == 0 {
+        return Err(GuiError::Backend(
+            "GetDIBits failed for the icon bitmap".to_owned(),
+        ));
+    }
+
+    // `GetDIBits` returns bottom-up rows for positive heights; flip to
+    // top-down so the raster follows the shared row-major contract.
+    let row = (width * 4) as usize;
+    let mut flipped = vec![0u8; buffer.len()];
+    for y in 0..height as usize {
+        let source = y * row;
+        let target = (height as usize - 1 - y) * row;
+        flipped[target..target + row].copy_from_slice(&buffer[source..source + row]);
+    }
+    Ok(flipped)
 }
 
 /// Decoded raster owned by an image widget: the GDI bitmap plus the source
@@ -5223,13 +5471,28 @@ impl Win32Backend {
             return Some(UiEvent::Char { widget_id, text });
         }
 
+        if msg.message == WM_BRIDGED_IME_COMMIT {
+            // Standard-control IME commits (B-228): the result string was
+            // snapshotted by `control_subclass_proc` while the IME context
+            // held it. Each commit reports exactly one `Char`; direct typing
+            // arrives through `WM_BRIDGED_CHAR` instead, so the two paths
+            // never double-report the same text.
+            let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
+            let text = take_ime_result(msg.hwnd)?;
+            if text.is_empty() {
+                return None;
+            }
+            return Some(UiEvent::Char { widget_id, text });
+        }
+
         if matches!(
             msg.message,
             WM_BRIDGED_IME_START | WM_BRIDGED_IME_UPDATE | WM_BRIDGED_IME_END
         ) {
-            // IME composition lifecycle (CAP-002c). Commit results arrive as
-            // `WM_CHAR` on Win32 (they are bridged there), so this branch
-            // only carries the preedit half of the contract.
+            // IME composition lifecycle (CAP-002c): this branch carries the
+            // preedit half of the contract. Commits report separately —
+            // backend-owned windows through the `WM_CHAR` bridge, standard
+            // controls through `WM_BRIDGED_IME_COMMIT` (B-228).
             let (widget_id, _) = self.find_widget_by_hwnd(msg.hwnd)?;
             if msg.message == WM_BRIDGED_IME_END {
                 self.ime_preedits.remove(&widget_id);
@@ -5485,20 +5748,21 @@ impl Win32Backend {
     }
 }
 
-/// Reads the live IME preedit string (`GCS_COMPSTR`) for `hwnd`. Returns
-/// `None` when the window has no IME context (no IME installed, or the
-/// context was already released); the pump reports that as an empty preedit.
-unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
+/// Reads a live IME string for `hwnd`: the preedit (`GCS_COMPSTR`) or the
+/// result string of a commit (`GCS_RESULTSTR`). Returns `None` when the
+/// window has no IME context (no IME installed, or the context was already
+/// released).
+unsafe fn read_ime_string(hwnd: HWND, flag: IME_COMPOSITION_STRING) -> Option<String> {
     let context = ImmGetContext(hwnd);
     if context.0.is_null() {
         return None;
     }
-    let byte_len = ImmGetCompositionStringW(context, GCS_COMPSTR, None, 0);
+    let byte_len = ImmGetCompositionStringW(context, flag, None, 0);
     let text = if byte_len > 0 {
         let mut buffer = vec![0u16; (byte_len as usize).div_ceil(2)];
         let copied = ImmGetCompositionStringW(
             context,
-            GCS_COMPSTR,
+            flag,
             Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
             byte_len as u32,
         );
@@ -5512,6 +5776,62 @@ unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
     };
     let _ = ImmReleaseContext(hwnd, context);
     text
+}
+
+/// Reads the live IME preedit string (`GCS_COMPSTR`) for `hwnd`. The pump
+/// reports a missing context as an empty preedit.
+unsafe fn read_ime_preedit(hwnd: HWND) -> Option<String> {
+    read_ime_string(hwnd, GCS_COMPSTR)
+}
+
+/// Reads the IME commit result string (`GCS_RESULTSTR`) for `hwnd` while the
+/// composition still holds it; used by the standard-control subclass, which
+/// snapshots the text before the control processes the message (B-228).
+unsafe fn read_ime_result(hwnd: HWND) -> Option<String> {
+    read_ime_string(hwnd, GCS_RESULTSTR)
+}
+
+/// Queues an IME commit result string on `hwnd` for the pump (B-228). The
+/// queue keeps every commit in message order even when several commits
+/// arrive before the application pumps.
+unsafe fn store_ime_result(hwnd: HWND, text: String) {
+    let mut prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    if prop.0.is_null() {
+        let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
+        let _ = SetPropW(hwnd, w!("NGRS_IME_RESULT"), Some(HANDLE(queue as *mut _)));
+        prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+        if prop.0.is_null() {
+            // The property could not be attached; reclaim the queue.
+            drop(Box::from_raw(queue));
+            return;
+        }
+    }
+    (*(prop.0 as *mut VecDeque<String>)).push_back(text);
+}
+
+/// Pops the oldest queued IME commit result from `hwnd`, releasing the queue
+/// when it empties.
+unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
+    let prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    if prop.0.is_null() {
+        return None;
+    }
+    let queue = &mut *(prop.0 as *mut VecDeque<String>);
+    let text = queue.pop_front();
+    if queue.is_empty() {
+        let _ = RemovePropW(hwnd, w!("NGRS_IME_RESULT"));
+        drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
+    }
+    text
+}
+
+/// Releases any queued IME commit results on `hwnd` (window destruction).
+unsafe fn drop_ime_result(hwnd: HWND) {
+    let prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    if !prop.0.is_null() {
+        drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
+        let _ = RemovePropW(hwnd, w!("NGRS_IME_RESULT"));
+    }
 }
 
 fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
@@ -6413,6 +6733,60 @@ mod tests {
         Some(acc_name(&target_object, &variant_i4(0)))
     }
 
+    /// CAP-004d runtime evidence: the native tier resolves system art for the
+    /// severity roles in both DPI variants, reports honest capability flags,
+    /// and returns the typed capability error for roles without system art.
+    #[test]
+    fn native_stock_icons_resolve_system_art_and_reject_unmapped_roles() {
+        let backend = Win32Backend::new("NgrsArtprovSmoke").expect("backend");
+        let ui = Ui::new(backend);
+
+        let capabilities = ui.art_capabilities();
+        assert!(capabilities.native_icons);
+        assert!(capabilities.dpi_variants);
+        assert!(!capabilities.theme_aware);
+
+        for role in [
+            IconRole::Information,
+            IconRole::Warning,
+            IconRole::Error,
+            IconRole::Question,
+            IconRole::Application,
+        ] {
+            for size in IconSize::ALL {
+                let icon = ui
+                    .native_stock_icon(role, size)
+                    .unwrap_or_else(|err| panic!("{role:?}/{size:?}: {err:?}"));
+                assert_eq!(icon.source, IconSource::Native);
+                assert_eq!(icon.role, role);
+                assert_eq!(icon.size, size);
+                assert_eq!(icon.scale, 1);
+                assert_eq!(icon.width, size.pixels());
+                assert_eq!(icon.height, size.pixels());
+                assert_eq!(icon.pixels.len(), (icon.width * icon.height * 4) as usize);
+                assert!(
+                    icon.has_visible_pixels(),
+                    "{role:?}/{size:?} decoded to a fully transparent raster"
+                );
+                // The native path uses theme-independent system art, so the
+                // same request must be stable apart from the recorded mode.
+                let again = ui.native_stock_icon(role, size).expect("second fetch");
+                assert_eq!(icon.pixels, again.pixels, "native art must be stable");
+            }
+        }
+
+        let err = ui
+            .native_stock_icon(IconRole::New, IconSize::Small)
+            .expect_err("document roles have no Win32 system icon");
+        match err {
+            GuiError::UnsupportedCapability(message) => {
+                assert!(message.contains("new"), "message: {message}");
+                assert!(message.contains("small"), "message: {message}");
+            }
+            other => panic!("expected UnsupportedCapability, got {other:?}"),
+        }
+    }
+
     /// Smoke evidence for B-206: a named backend-owned widget answers MSAA
     /// queries with the shared CAP-001 metadata, and standard controls report
     /// the typed capability error instead of a silent no-op.
@@ -7006,6 +7380,177 @@ mod tests {
                 UiEvent::CompositionChanged { widget_id, text: None } if *widget_id == canvas
             )),
             "composition end reports None: {events:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-228: a standard text control reports an IME
+    /// commit as one `Char` carrying the result string, ordered before the
+    /// composition end. A live IME cannot be driven deterministically from a
+    /// test, so the result-string snapshot the subclass takes from
+    /// `ImmGetCompositionStringW` is seeded the same way `store_ime_result`
+    /// records it, and the real message sequence (`WM_IME_COMPOSITION` with
+    /// `GCS_RESULTSTR`, then `WM_IME_ENDCOMPOSITION`) drives the bridge.
+    #[test]
+    fn ime_commit_result_reports_char_before_composition_end() {
+        const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+        const WM_IME_COMPOSITION: u32 = 0x010F;
+        /// `GCS_RESULTSTR`: the message carries the committed string.
+        const GCS_RESULTSTR_FLAG: u32 = 0x0800;
+
+        let backend = Win32Backend::new("NgrsImeCommitSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("IME commit smoke"))
+            .expect("window should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, Some(""))
+            .expect("input should be created");
+        ui.attach(window, input).expect("attach input");
+        ui.show(window).expect("show should succeed");
+
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+
+        // The subclass snapshots the result string while the IME context
+        // holds it; seed the queue with the committed text.
+        unsafe { store_ime_result(input_hwnd, "日本".to_owned()) };
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_IME_COMPOSITION,
+                WPARAM(0),
+                LPARAM(GCS_RESULTSTR_FLAG as isize),
+            );
+        }
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_IME_ENDCOMPOSITION,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+
+        let events = drain_all_events(&mut ui);
+        let observed: Vec<&UiEvent> = events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    UiEvent::Char { .. } | UiEvent::CompositionChanged { .. }
+                )
+            })
+            .collect();
+        assert!(
+            matches!(
+                observed.as_slice(),
+                [UiEvent::Char { widget_id, text }, UiEvent::CompositionChanged { widget_id: end_id, text: None }]
+                    if *widget_id == input && *end_id == input && text == "日本"
+            ),
+            "the IME commit reports one Char before the composition end: {events:?}"
+        );
+
+        // The queued result is consumed: draining again reports nothing.
+        let events = drain_all_events(&mut ui);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, UiEvent::Char { .. })),
+            "a commit reports exactly once: {events:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-228: the commit bridge does not double-report
+    /// direct typing. A typed stroke on a standard text control still yields
+    /// exactly one `Char` through the `WM_CHAR` path, and a later IME commit
+    /// adds its own single `Char` carrying the result string.
+    #[test]
+    fn ime_commit_bridge_keeps_direct_typing_to_one_char() {
+        const WM_KEYDOWN: u32 = 0x0100;
+        const WM_KEYUP: u32 = 0x0101;
+        const WM_IME_COMPOSITION: u32 = 0x010F;
+        const VK_B: usize = 0x42;
+        /// `GCS_RESULTSTR`: the message carries the committed string.
+        const GCS_RESULTSTR_FLAG: u32 = 0x0800;
+
+        let backend = Win32Backend::new("NgrsImeDedupSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("IME dedup smoke"))
+            .expect("window should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, Some(""))
+            .expect("input should be created");
+        ui.attach(window, input).expect("attach input");
+        ui.show(window).expect("show should succeed");
+
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+
+        // Direct typing: the pump translates the stroke into `WM_CHAR`.
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_B),
+                key_lparam(VK_B, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        let chars: Vec<&String> = events
+            .iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            chars.len(),
+            1,
+            "direct typing reports exactly one Char: {events:?}"
+        );
+
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_KEYUP,
+                WPARAM(VK_B),
+                key_lparam(VK_B, true),
+            );
+        }
+        let _ = drain_all_events(&mut ui);
+
+        // An IME commit adds one more Char — never a second one for the
+        // already-reported stroke.
+        unsafe { store_ime_result(input_hwnd, "한".to_owned()) };
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_IME_COMPOSITION,
+                WPARAM(0),
+                LPARAM(GCS_RESULTSTR_FLAG as isize),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        let commits: Vec<&String> = events
+            .iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            commits.len(),
+            1,
+            "the IME commit adds exactly one Char: {events:?}"
+        );
+        assert_eq!(
+            commits[0], "한",
+            "the commit carries the result string: {events:?}"
         );
 
         ui.remove(window).ok();
