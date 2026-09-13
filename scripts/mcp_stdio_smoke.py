@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""End-to-end stdio smoke test for the ngrs-mcp server (backlog B-281, MCP-001).
+"""End-to-end stdio smoke test for the ngrs-mcp server (MCP-001/MCP-002).
 
 Spawns the server binary, runs a scripted MCP session over newline-delimited
 JSON-RPC 2.0 on stdio, and asserts the responses:
 
     initialize -> notifications/initialized -> ping -> tools/list
     -> tools/call widget_catalog -> EOF shutdown
+
+A second phase drives the serialized backlog tools against a scratch
+repository (validate, claim, competing claim, update) so the write path is
+exercised end to end without touching the real `docs/backlog.md`.
 
 Exit code 0 means every check passed. Output is one line per check.
 
@@ -18,9 +22,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import queue
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -51,11 +58,13 @@ class Smoke:
         return 1 if self.failures else 0
 
 
-def spawn(binary: str | None) -> subprocess.Popen:
+def spawn(binary: str | None, repo_root: str | None = None) -> subprocess.Popen:
     if binary:
         command = [binary]
     else:
-        command = ["cargo", "run", "--quiet", "-p", "ngrs-mcp"]
+        command = ["cargo", "run", "--quiet", "-p", "ngrs-mcp", "--"]
+    if repo_root:
+        command += ["--repo-root", repo_root]
     return subprocess.Popen(
         command,
         stdin=subprocess.PIPE,
@@ -101,6 +110,163 @@ def receive(smoke: Smoke, lines: "queue.Queue", name: str) -> dict | None:
     except json.JSONDecodeError as error:
         smoke.check(name, False, f"non-JSON line: {error}: {line!r}")
         return None
+
+
+def call_tool(
+    smoke: Smoke,
+    process: subprocess.Popen,
+    lines: "queue.Queue",
+    call_id: int,
+    name: str,
+    arguments: dict,
+    check_name: str,
+) -> dict | None:
+    """Calls one tool and returns `{is_error, payload}` (payload = parsed text)."""
+    send(
+        process,
+        {
+            "jsonrpc": "2.0",
+            "id": call_id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        },
+    )
+    response = receive(smoke, lines, check_name)
+    if response is None:
+        return None
+    result = response.get("result", {})
+    content = result.get("content", [])
+    text = content[0].get("text", "") if content else ""
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        payload = None
+    return {"is_error": result.get("isError"), "payload": payload}
+
+
+def run_backlog_round_trip(smoke: Smoke, binary: str | None) -> None:
+    """Phase 2: serialize a claim/update/validate cycle on a scratch repo."""
+    root = tempfile.mkdtemp(prefix="ngrs-mcp-smoke-")
+    try:
+        docs = os.path.join(root, "docs")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "backlog.md"), "w", encoding="utf-8") as handle:
+            handle.write(
+                "# Backlog\n\n"
+                "| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes |\n"
+                "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+                "| B-001 | P1 | alpha | src | open | | | |\n"
+                "| B-002 | P1 | beta | src | open | | | |\n"
+            )
+
+        process = spawn(binary, root)
+        lines = start_reader(process)
+        try:
+            send(
+                process,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 20,
+                    "method": "initialize",
+                    "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {}},
+                },
+            )
+            receive(smoke, lines, "scratch initialize responds")
+            send(process, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+            validate = call_tool(
+                smoke, process, lines, 21, "backlog_validate", {}, "backlog_validate responds"
+            )
+            if validate is not None:
+                payload = validate["payload"] or {}
+                smoke.check(
+                    "backlog_validate reports the scratch repo clean",
+                    validate["is_error"] is False and payload.get("issue_count") == 0,
+                    f"{validate}",
+                )
+                smoke.check(
+                    "backlog_validate counts both rows",
+                    payload.get("rows") == 2,
+                    f"rows: {payload.get('rows')!r}",
+                )
+
+            claim = call_tool(
+                smoke,
+                process,
+                lines,
+                22,
+                "backlog_claim",
+                {"id": "B-001", "agent": "smoke-agent 2026-09-13 04:00 UTC"},
+                "backlog_claim responds",
+            )
+            if claim is not None:
+                payload = claim["payload"] or {}
+                smoke.check(
+                    "backlog_claim wins the open row",
+                    claim["is_error"] is False and payload.get("claimed") is True,
+                    f"{claim}",
+                )
+
+            rival = call_tool(
+                smoke,
+                process,
+                lines,
+                23,
+                "backlog_claim",
+                {"id": "B-001", "agent": "rival 2026-09-13 04:01 UTC"},
+                "second claim responds",
+            )
+            if rival is not None:
+                payload = rival["payload"] or {}
+                smoke.check(
+                    "second claim on the same row is a typed conflict",
+                    rival["is_error"] is True
+                    and payload.get("error", {}).get("kind") == "conflict",
+                    f"{rival}",
+                )
+
+            update = call_tool(
+                smoke,
+                process,
+                lines,
+                24,
+                "backlog_update",
+                {"id": "B-001", "append_notes": "smoke verification"},
+                "backlog_update responds",
+            )
+            if update is not None:
+                payload = update["payload"] or {}
+                smoke.check(
+                    "backlog_update appends notes",
+                    update["is_error"] is False and payload.get("updated") is True,
+                    f"{update}",
+                )
+
+            with open(os.path.join(docs, "backlog.md"), encoding="utf-8") as handle:
+                table = handle.read()
+            smoke.check(
+                "scratch table records the winning claimant",
+                "| claimed | smoke-agent 2026-09-13 04:00 UTC |" in table,
+                table[:200],
+            )
+        finally:
+            if process.stdin is not None:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            if process.stderr is not None:
+                noise = process.stderr.read()
+                if noise.strip():
+                    print("--- scratch server stderr ---")
+                    print(noise.rstrip())
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def main() -> int:
@@ -161,13 +327,21 @@ def main() -> int:
             )
             smoke.check("ping returns a result", "result" in response)
 
-        # 3. tools/list -> the three read-only tools.
+        # 3. tools/list -> every registered tool carries a schema.
         send(process, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
         response = receive(smoke, lines, "tools/list responds")
         if response is not None:
             tools = response.get("result", {}).get("tools", [])
             names = [tool.get("name") for tool in tools]
-            for expected in ("widget_catalog", "example_parity", "backlog_query"):
+            for expected in (
+                "widget_catalog",
+                "example_parity",
+                "backlog_query",
+                "backlog_validate",
+                "backlog_claim",
+                "backlog_update",
+                "backlog_append",
+            ):
                 smoke.check(f"tools/list includes {expected}", expected in names, f"got {names!r}")
             smoke.check(
                 "every tool carries a schema",
@@ -206,7 +380,10 @@ def main() -> int:
                     f"count: {payload.get('count')!r}",
                 )
 
-        # 5. EOF shutdown: closing stdin must end the server cleanly.
+        # 5. Serialized backlog tools against a scratch repository.
+        run_backlog_round_trip(smoke, args.binary)
+
+        # 6. EOF shutdown: closing stdin must end the server cleanly.
         assert process.stdin is not None
         process.stdin.close()
         try:

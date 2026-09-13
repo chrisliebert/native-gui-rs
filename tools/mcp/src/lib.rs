@@ -1,8 +1,9 @@
 //! MCP (Model Context Protocol) stdio server core for native-gui-rs tooling.
 //!
 //! `ngrs-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio — the MCP
-//! stdio transport — and exposes a small **read-only** tool registry that
-//! lets agent tooling read repository knowledge without shelling out:
+//! stdio transport — and exposes a small tool registry that lets agent
+//! tooling read repository knowledge and coordinate through the shared
+//! backlog without shelling out:
 //!
 //! - `widget_catalog` — the portable widget kinds, read from the library's
 //!   own metadata (`native_gui_rs::abstractable_widget_types`).
@@ -11,6 +12,11 @@
 //! - `backlog_query` — typed `docs/backlog.md` row queries by id, status,
 //!   priority, and limit, with escaped-pipe-aware row parsing and a
 //!   `malformed_rows` count for table hygiene.
+//! - `backlog_validate` — CI-friendly structural checks over the table
+//!   (cell count, id shape, duplicate ids, vocabulary, claimants).
+//! - `backlog_claim` / `backlog_update` / `backlog_append` — serialized
+//!   mutations (advisory lock, atomic write, re-read and verify) that keep
+//!   markdown the source of truth; see [`backlog`].
 //!
 //! Every tool answers from an explicit repository root ([`Server::new`]);
 //! the binary defaults to the checkout that contains this crate and accepts
@@ -31,6 +37,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
+
+mod backlog;
 
 /// Pinned MCP protocol revision reported by `initialize`.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -53,7 +61,12 @@ pub enum ToolError {
     UnknownTool(String),
     /// Arguments did not match the tool's JSON schema.
     InvalidArguments(String),
-    /// The tool could not read its data source.
+    /// The requested change is not possible against the row's current state
+    /// (missing row, already claimed, changed underneath the caller).
+    Conflict(String),
+    /// Another writer holds the advisory lock on the backlog.
+    Locked(String),
+    /// The tool could not read or write its data source.
     Io(String),
 }
 
@@ -63,6 +76,8 @@ impl ToolError {
         match self {
             ToolError::UnknownTool(_) => "unknown_tool",
             ToolError::InvalidArguments(_) => "invalid_arguments",
+            ToolError::Conflict(_) => "conflict",
+            ToolError::Locked(_) => "locked",
             ToolError::Io(_) => "io",
         }
     }
@@ -72,6 +87,8 @@ impl ToolError {
         match self {
             ToolError::UnknownTool(message)
             | ToolError::InvalidArguments(message)
+            | ToolError::Conflict(message)
+            | ToolError::Locked(message)
             | ToolError::Io(message) => message,
         }
     }
@@ -189,6 +206,61 @@ impl Server {
                     "additionalProperties": false,
                 },
             },
+            {
+                "name": "backlog_validate",
+                "description": "Structural checks over docs/backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, and claimants on claimed rows. Read-only.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            },
+            {
+                "name": "backlog_claim",
+                "description": "Claims an open backlog row as its single winner: advisory lock, re-read, verify open, write, verify after write. The agent string should be name plus UTC timestamp.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string", "description": "Row id to claim, for example B-282." },
+                        "agent": { "type": "string", "description": "Claimant recorded in Claimed by, for example backlog-dev 2026-09-13 04:00 UTC." },
+                        "plan": { "type": "string", "description": "Optional plan to record in the Plan column." },
+                        "expected_status": { "type": "string", "enum": ["open", "claimed", "done"], "description": "Status the caller last observed; defaults to open." },
+                    },
+                    "required": ["id", "agent"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "backlog_update",
+                "description": "Updates status, claimant, plan, or notes on one row with the same lock and verify-after-write protocol.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string" },
+                        "status": { "type": "string", "enum": ["open", "claimed", "done"] },
+                        "claimed_by": { "type": "string" },
+                        "plan": { "type": "string" },
+                        "notes": { "type": "string", "description": "Replaces the Notes column." },
+                        "append_notes": { "type": "string", "description": "Appends to the Notes column after a space." },
+                    },
+                    "required": ["id"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "backlog_append",
+                "description": "Appends a new row with the next free B-nnn id, allocated under the same lock. Cell text must avoid raw pipes (escape as backslash-pipe) and line breaks.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+                        "item": { "type": "string" },
+                        "source": { "type": "string" },
+                        "plan": { "type": "string" },
+                        "notes": { "type": "string" },
+                        "status": { "type": "string", "enum": ["open", "claimed", "done"], "description": "Defaults to open." },
+                        "claimed_by": { "type": "string", "description": "Required when status is claimed." },
+                    },
+                    "required": ["priority", "item", "source"],
+                    "additionalProperties": false,
+                },
+            },
         ])
     }
 
@@ -197,7 +269,11 @@ impl Server {
         match name {
             "widget_catalog" => self.tool_widget_catalog(),
             "example_parity" => self.tool_example_parity(),
-            "backlog_query" => self.tool_backlog_query(arguments),
+            "backlog_query" => backlog::query(&self.repo_root, arguments),
+            "backlog_validate" => backlog::validate(&self.repo_root),
+            "backlog_claim" => backlog::claim(&self.repo_root, arguments),
+            "backlog_update" => backlog::update(&self.repo_root, arguments),
+            "backlog_append" => backlog::append(&self.repo_root, arguments),
             other => Err(ToolError::UnknownTool(format!("unknown tool: {other}"))),
         }
     }
@@ -273,96 +349,6 @@ impl Server {
     // -----------------------------------------------------------------------
     // Tool: backlog_query
     // -----------------------------------------------------------------------
-
-    fn tool_backlog_query(&self, arguments: &Value) -> ToolResult {
-        let id_filter = optional_str(arguments, "id")?;
-        let status_filter = optional_str(arguments, "status")?;
-        let priority_filter = optional_str(arguments, "priority")?;
-
-        if let Some(status) = status_filter {
-            if !matches!(status, "open" | "claimed" | "done") {
-                return Err(ToolError::InvalidArguments(format!(
-                    "status must be one of open, claimed, done (got {status})"
-                )));
-            }
-        }
-        if let Some(priority) = priority_filter {
-            if !matches!(priority, "P0" | "P1" | "P2" | "P3") {
-                return Err(ToolError::InvalidArguments(format!(
-                    "priority must be one of P0, P1, P2, P3 (got {priority})"
-                )));
-            }
-        }
-
-        let limit = match arguments.get("limit") {
-            None => DEFAULT_QUERY_LIMIT,
-            Some(value) => {
-                let Some(limit) = value.as_u64() else {
-                    return Err(ToolError::InvalidArguments(
-                        "limit must be an integer between 1 and 200".to_owned(),
-                    ));
-                };
-                if limit < 1 || limit as usize > MAX_QUERY_LIMIT {
-                    return Err(ToolError::InvalidArguments(format!(
-                        "limit must be between 1 and {MAX_QUERY_LIMIT} (got {limit})"
-                    )));
-                }
-                limit as usize
-            }
-        };
-
-        let path = self.repo_root.join("docs").join("backlog.md");
-        let text = std::fs::read_to_string(&path)
-            .map_err(|err| ToolError::Io(format!("read {}: {err}", path.display())))?;
-
-        let mut rows = Vec::new();
-        let mut malformed = 0usize;
-        for line in text.lines() {
-            if !line.trim_start().starts_with("| B-") {
-                continue;
-            }
-            let cells = split_markdown_row(line);
-            // A well-formed row is exactly
-            // `| id | priority | item | source | status | claimed | plan | notes |`,
-            // i.e. eight cells (the empty table boundaries are stripped).
-            // Anything else means a separator shifted columns; count the row
-            // instead of reading it wrong.
-            if cells.len() != 8 {
-                malformed += 1;
-                continue;
-            }
-            let row = json!({
-                "id": cells[0].as_str(),
-                "priority": cells[1].as_str(),
-                "status": cells[4].as_str(),
-                "claimed_by": cells[5].as_str(),
-                "item": cells[2].as_str(),
-            });
-            if id_filter.is_some_and(|want| want != row["id"].as_str().unwrap_or_default()) {
-                continue;
-            }
-            if status_filter.is_some_and(|want| want != row["status"].as_str().unwrap_or_default())
-            {
-                continue;
-            }
-            if priority_filter
-                .is_some_and(|want| want != row["priority"].as_str().unwrap_or_default())
-            {
-                continue;
-            }
-            rows.push(row);
-        }
-
-        let matched = rows.len();
-        rows.truncate(limit);
-        to_text(&json!({
-            "matched": matched,
-            "returned": rows.len(),
-            "limit": limit,
-            "malformed_rows": malformed,
-            "rows": rows,
-        }))
-    }
 }
 
 /// Serves newline-delimited JSON-RPC on stdio until EOF.
@@ -393,42 +379,7 @@ pub fn serve_stdio(server: &Server) -> std::io::Result<()> {
     }
 }
 
-/// Splits one markdown table row into cells with the same semantics as
-/// `scripts/check_backlog.py::split_row_cells`:
-///
-/// - every unescaped `|` is a separator; `\|` is cell content and is kept
-///   verbatim (escapes are not resolved, matching the hygiene checker's
-///   reporting);
-/// - cells are trimmed and the empty table boundaries are stripped, so a
-///   well-formed row yields exactly eight cells.
-fn split_markdown_row(line: &str) -> Vec<String> {
-    let mut cells = Vec::new();
-    let mut current = String::new();
-    let mut escaped = false;
-    for ch in line.trim().chars() {
-        if escaped {
-            current.push(ch);
-            escaped = false;
-        } else if ch == '\\' {
-            current.push(ch);
-            escaped = true;
-        } else if ch == '|' {
-            cells.push(std::mem::take(&mut current).trim().to_owned());
-        } else {
-            current.push(ch);
-        }
-    }
-    cells.push(current.trim().to_owned());
-    if cells.first().is_some_and(String::is_empty) {
-        cells.remove(0);
-    }
-    if cells.last().is_some_and(String::is_empty) {
-        cells.pop();
-    }
-    cells
-}
-
-fn optional_str<'a>(arguments: &'a Value, key: &str) -> Result<Option<&'a str>, ToolError> {
+pub(crate) fn optional_str<'a>(arguments: &'a Value, key: &str) -> Result<Option<&'a str>, ToolError> {
     match arguments.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) => Ok(Some(value.as_str())),
@@ -438,7 +389,7 @@ fn optional_str<'a>(arguments: &'a Value, key: &str) -> Result<Option<&'a str>, 
     }
 }
 
-fn to_text(payload: &Value) -> ToolResult {
+pub(crate) fn to_text(payload: &Value) -> ToolResult {
     serde_json::to_string_pretty(payload).map_err(|err| ToolError::Io(err.to_string()))
 }
 
@@ -550,7 +501,15 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            vec!["widget_catalog", "example_parity", "backlog_query"]
+            vec![
+                "widget_catalog",
+                "example_parity",
+                "backlog_query",
+                "backlog_validate",
+                "backlog_claim",
+                "backlog_update",
+                "backlog_append"
+            ]
         );
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "schema for {tool}");
@@ -688,16 +647,6 @@ mod tests {
         let value: Value = serde_json::from_str(&response).expect("JSON");
         assert_eq!(value["error"]["code"], -32700);
         assert_eq!(value["id"], Value::Null);
-    }
-
-    #[test]
-    fn escaped_pipes_stay_inside_cells() {
-        // Same rule as scripts/check_backlog.py: split on every unescaped
-        // pipe, keep `\|` as content verbatim, trim cells, drop the empty
-        // table boundaries.
-        let cells = split_markdown_row("| B-1 | P1 | a \\| b | src | open | | | |");
-        assert_eq!(cells.len(), 8);
-        assert_eq!(cells[2], "a \\| b");
     }
 
     #[test]

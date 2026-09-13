@@ -194,10 +194,31 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Cache cargo artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Test ngrs-mcp (protocol, tools, parsing)
+      - name: Test ngrs-mcp (protocol, tools, parsing, concurrency)
         run: cargo test -p ngrs-mcp
       - name: Smoke the stdio session end to end
         run: python3 scripts/mcp_stdio_smoke.py
+      - name: Validate the shared backlog through the MCP tool
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys
+
+          result = subprocess.run(
+              ["cargo", "run", "--quiet", "-p", "ngrs-mcp", "--", "--tool", "backlog_validate"],
+              capture_output=True,
+              text=True,
+              check=True,
+          )
+          report = json.loads(result.stdout)
+          for issue in report["issues"]:
+              print(f"issue: {issue}")
+          if report["issues"]:
+              sys.exit(f"backlog_validate found {len(report['issues'])} issue(s)")
+          print(
+              f"backlog_validate: {report['rows']} rows, "
+              f"0 issues, {len(report['warnings'])} warning(s)"
+          )
+          PY
 
   coverage:
     name: coverage
