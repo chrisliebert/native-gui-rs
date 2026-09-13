@@ -40,6 +40,7 @@ for %%E in (
   gui_taborder
   gui_keyboard
   gui_artprov
+  gui_photo_gallery
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

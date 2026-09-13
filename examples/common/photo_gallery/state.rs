@@ -140,9 +140,7 @@ impl GalleryModel {
                     .cmp(&right.file_name().to_lowercase()),
                 SortKey::Modified => left.modified.cmp(&right.modified),
                 SortKey::Size => left.size.cmp(&right.size),
-                SortKey::Rating => ratings
-                    .rating(&left.id)
-                    .cmp(&ratings.rating(&right.id)),
+                SortKey::Rating => ratings.rating(&left.id).cmp(&ratings.rating(&right.id)),
             }
             .then_with(|| left.file_name().cmp(&right.file_name()));
             if self.sort_descending {
@@ -473,12 +471,18 @@ mod tests {
         model.open_viewer(0, 3);
         model.slideshow_start(0, true);
         assert_eq!(
-            model.viewer.and_then(|viewer| viewer.slideshow).map(|s| s.interval_secs),
+            model
+                .viewer
+                .and_then(|viewer| viewer.slideshow)
+                .map(|s| s.interval_secs),
             Some(1)
         );
         model.slideshow_start(600, true);
         assert_eq!(
-            model.viewer.and_then(|viewer| viewer.slideshow).map(|s| s.interval_secs),
+            model
+                .viewer
+                .and_then(|viewer| viewer.slideshow)
+                .map(|s| s.interval_secs),
             Some(60)
         );
     }

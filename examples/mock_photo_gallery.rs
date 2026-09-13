@@ -1,9 +1,13 @@
-//! Headless walkthrough for the photo gallery core (PG-110, B-238).
+//! Headless walkthrough for the photo gallery core (PG-110/PG-111/PG-114,
+//! B-238/B-239/B-242) — the GH-048 proof of the workflow.
 //!
-//! Proves the backend-agnostic core headlessly: scanning (including
-//! cancellation), filtering/sorting, selection identity, paging, the viewer
-//! and slideshow machines, the versioned ratings store, and the grid math.
-//! PG-114 expands this into the full GH-048 scenario proof.
+//! Runs with default features in CI and covers scanning (filtering,
+//! per-photo progress, cancellation), sorting/filtering (including search
+//! within a filter), selection stability, paging, the viewer and slideshow
+//! machines, the versioned ratings store (round-trip, pruning, foreign and
+//! invalid-file containment), the grid math, and the thumbnail cache/queue
+//! (production, cache hits and invalidation, failure containment, coalescing,
+//! stale-generation rejection).
 
 #[path = "common/photo_gallery/mod.rs"]
 mod photo_gallery;
@@ -13,9 +17,14 @@ use std::path::Path;
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::Ui;
 use photo_gallery::layout;
-use photo_gallery::library::{MockPhotoSource, Photo, PhotoId, PhotoSource, ScanOutcome, SourceMetadata};
+use photo_gallery::library::{
+    MockPhotoSource, Photo, PhotoId, PhotoSource, ScanOutcome, SourceMetadata,
+};
 use photo_gallery::ratings::{RatingsStore, StoreLoad};
-use photo_gallery::state::{Filter, GalleryModel, SlideTick, SortKey};
+use photo_gallery::state::{Filter, FitMode, GalleryModel, SlideTick, SortKey};
+use photo_gallery::thumbs::{
+    produce_thumbnail, write_fixture_png, ThumbOutcome, ThumbnailCache, ThumbnailPool,
+};
 
 fn main() {
     let mut results: Vec<(&str, bool)> = Vec::new();
@@ -56,7 +65,10 @@ fn main() {
     let token = proxy.start_task();
 
     // 1. Scan filters by extension and skips hidden entries.
-    let outcome = source.scan(Path::new("/photos"), &token, &mut |_| {});
+    let mut scan_progress = Vec::new();
+    let outcome = source.scan(Path::new("/photos"), &token, &mut |count| {
+        scan_progress.push(count);
+    });
     results.push((
         "scan finds only supported, non-hidden photos",
         outcome
@@ -64,6 +76,10 @@ fn main() {
                 photos: 2,
                 truncated: false,
             },
+    ));
+    results.push((
+        "scan reports progress once per photo",
+        scan_progress == vec![1, 2],
     ));
 
     // 2. Cancellation stops the walk.
@@ -103,6 +119,13 @@ fn main() {
         names(&model, &ratings) == vec!["b.png", "a.jpg"],
     ));
 
+    model.sort = SortKey::Rating;
+    model.sort_descending = false;
+    results.push((
+        "rating sort follows the stored ratings",
+        names(&model, &ratings) == vec!["b.png", "a.jpg"],
+    ));
+
     model.sort = SortKey::Name;
     model.sort_descending = false;
     model.filter = Filter::Favorites;
@@ -115,7 +138,17 @@ fn main() {
         "the rating filter uses stored ratings",
         names(&model, &ratings) == vec!["a.jpg"],
     ));
+    model.filter = Filter::Favorites;
+    model.search = "png".to_owned();
+    let narrowed = names(&model, &ratings);
+    model.search = "jpg".to_owned();
+    let emptied_by_search = names(&model, &ratings).is_empty();
+    model.search.clear();
     model.filter = Filter::All;
+    results.push((
+        "search narrows within the active filter",
+        narrowed == vec!["b.png"] && emptied_by_search,
+    ));
 
     // 4. Selection survives sorting and is pruned by rescans.
     model.select(Some(PhotoId("/photos/a.jpg".to_owned())));
@@ -124,7 +157,11 @@ fn main() {
         "selection is an id, not a row index",
         model.selected().map(|photo| photo.file_name()) == Some("a.jpg".to_owned()),
     ));
-    model.apply_scan(vec![Photo::from_parts(Path::new("/photos/b.png"), 20, Some(2))]);
+    model.apply_scan(vec![Photo::from_parts(
+        Path::new("/photos/b.png"),
+        20,
+        Some(2),
+    )]);
     results.push((
         "a rescan prunes a vanished selection",
         model.selection.is_none(),
@@ -137,11 +174,12 @@ fn main() {
             .collect(),
     );
     let visible = model.visible(&ratings);
+    let first_page = model.page_slice(&visible, 4);
     model.page = 99;
     model.clamp_page(4);
     results.push((
         "page requests clamp to the last page",
-        model.page == 2 && model.page_slice(&visible, 4).len() == 2,
+        model.page == 2 && model.page_slice(&visible, 4).len() == 2 && first_page.len() == 4,
     ));
 
     // 6. Viewer navigation wraps; slideshow advances and stops.
@@ -150,6 +188,11 @@ fn main() {
     results.push((
         "viewer navigation wraps backwards",
         stepped == Some(visible.len() - 1),
+    ));
+    results.push((
+        "viewer toggles between fit and 1:1",
+        model.viewer_toggle_fit() == Some(FitMode::Actual)
+            && model.viewer_toggle_fit() == Some(FitMode::Fit),
     ));
     // Restart from the first photo: the wrap test above left the viewer on
     // the last one, where a non-looping slideshow ends immediately.
@@ -169,6 +212,23 @@ fn main() {
     results.push((
         "a non-looping slideshow advances to the end and stops",
         ticks == visible.len() - 1 && !model.slideshow_playing(),
+    ));
+    model.open_viewer(0, visible.len());
+    model.slideshow_start(5, true);
+    let mut advanced = 0;
+    let mut wrapped = false;
+    for _ in 0..visible.len() {
+        match model.slideshow_tick(visible.len()) {
+            SlideTick::Advanced(next) => {
+                advanced += 1;
+                wrapped |= next == 0;
+            }
+            _ => break,
+        }
+    }
+    results.push((
+        "a looping slideshow wraps back to the first photo",
+        advanced == visible.len() && wrapped && model.slideshow_playing(),
     ));
 
     // 7. Ratings store round-trips and prunes.
@@ -193,6 +253,20 @@ fn main() {
         store.prune_missing()
     };
     results.push(("missing-file pruning drops both entries", pruned == 2));
+
+    // 7b. Store error containment: foreign versions and invalid files.
+    let broken = file.with_file_name("broken.json");
+    std::fs::write(&broken, "{\"version\": 99}").expect("write foreign");
+    let foreign = matches!(
+        RatingsStore::load_from(&broken),
+        StoreLoad::ForeignVersion(99)
+    );
+    std::fs::write(&broken, "not json").expect("write invalid");
+    let invalid = matches!(RatingsStore::load_from(&broken), StoreLoad::Invalid(_));
+    results.push((
+        "foreign-version and invalid stores are contained",
+        foreign && invalid,
+    ));
     let _ = std::fs::remove_dir_all(file.parent().expect("parent"));
 
     // 8. Grid math.
@@ -201,6 +275,71 @@ fn main() {
         "grid math fits a page window",
         shape.columns == 4 && shape.tiles_per_page == 8,
     ));
+
+    // 9. Thumbnail pipeline: cold cache, produced thumbnail, then a hit.
+    let thumb_root =
+        std::env::temp_dir().join(format!("ngrs-gallery-thumbs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&thumb_root);
+    let thumb_source = thumb_root.join("wide.png");
+    write_fixture_png(&thumb_source, 400, 120).expect("thumbnail fixture");
+    let thumb_photo = Photo::from_parts(
+        &thumb_source,
+        std::fs::metadata(&thumb_source)
+            .map(|meta| meta.len())
+            .unwrap_or(0),
+        Some(9),
+    );
+    let cache = ThumbnailCache::new(thumb_root.join("cache"));
+    let fresh = proxy.start_task();
+    let cold = cache.lookup(&thumb_photo).is_none();
+    let produced = matches!(
+        produce_thumbnail(&thumb_photo, &cache, &fresh),
+        ThumbOutcome::Ready(_)
+    );
+    let hit = cache.lookup(&thumb_photo).is_some()
+        && matches!(
+            produce_thumbnail(&thumb_photo, &cache, &fresh),
+            ThumbOutcome::Ready(_)
+        );
+    results.push((
+        "thumbnails are produced once and then served from cache",
+        cold && produced && hit,
+    ));
+    let changed = Photo::from_parts(
+        &thumb_source,
+        std::fs::metadata(&thumb_source)
+            .map(|meta| meta.len())
+            .unwrap_or(0)
+            + 1,
+        Some(9),
+    );
+    results.push((
+        "thumbnail cache invalidates on metadata change",
+        cache.lookup(&changed).is_none(),
+    ));
+
+    // 10. Decode failures are contained (typed reason, no cache entry).
+    let missing = Photo::from_parts(&thumb_root.join("missing.jpg"), 1, Some(9));
+    results.push((
+        "thumbnail decode failures stay contained",
+        matches!(
+            produce_thumbnail(&missing, &cache, &fresh),
+            ThumbOutcome::Failed(_)
+        ) && cache.lookup(&missing).is_none(),
+    ));
+
+    // 11. Queue-only pool: coalescing and stale-generation rejection.
+    let pool = ThumbnailPool::start(cache.clone(), 0, proxy.clone(), fresh.clone());
+    pool.set_generation(1);
+    let first = pool.submit(&thumb_photo, 1);
+    let coalesced = !pool.submit(&thumb_photo, 1);
+    let stale_rejected = !pool.submit(&thumb_photo, 0);
+    pool.shutdown();
+    results.push((
+        "the thumbnail queue coalesces and rejects stale generations",
+        first && coalesced && stale_rejected,
+    ));
+    let _ = std::fs::remove_dir_all(&thumb_root);
 
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
