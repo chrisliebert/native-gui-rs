@@ -1,0 +1,15 @@
+[package]
+name = "ngrs-mcp"
+version = "0.1.0"
+edition = "2021"
+description = "MCP (Model Context Protocol) stdio server exposing read-only native-gui-rs development knowledge to agent tooling."
+license = "MIT"
+publish = false
+
+[dependencies]
+native-gui-rs = { path = "../.." }
+serde_json = "1.0.151"
+
+[[bin]]
+name = "ngrs-mcp"
+path = "src/main.rs"
