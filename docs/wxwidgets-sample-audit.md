@@ -5,6 +5,11 @@ surface and examples in `native-gui-rs`. It is a source of ideas, not a goal to
 copy wxWidgets class-for-class: an example is worth adding when it teaches a
 portable workflow, exposes a real API gap, or strengthens backend conformance.
 
+Companion audits for the other toolkit catalogs:
+[`qt-sample-audit.md`](qt-sample-audit.md) and
+[`gtk-sample-audit.md`](gtk-sample-audit.md). New gaps found there are filed in
+the same backlog.
+
 ## Snapshot and method
 
 - Audited on 2026-09-12 against wxWidgets `master` commit
@@ -226,3 +231,28 @@ disposition changes, or a new upstream sample family appears.
   collection of nearly identical binaries.
 - Do not count stored metadata as native behavior: screenshots or native event
   evidence are required for drawing, input, accessibility, and system services.
+
+## Coverage refresh - 2026-09-13
+
+Several families in the disposition matrix have progressed since the
+2026-09-12 snapshot; the matrix above is preserved as the audit record.
+
+- `keyboard` and `taborder` are now **Covered**: focus/tab-order (B-223),
+  native focus (B-224), keyboard/IME/shortcut precedence (B-225), and the
+  `gui_keyboard`/`gui_taborder` + Mock example pairs (B-226) all landed.
+- `internat` is implemented (B-184) with the `mock_i18n` walkthrough; a native
+  locale-switcher example remains unfiled.
+- `access` is partially delivered: the portable model (B-204) and the Win32
+  bridge (B-206/B-221) landed; GTK/Cocoa application and the example pair
+  remain in B-205/B-207/B-208.
+- `artprov`/theming: theme tokens, native application, and system light/dark
+  detection landed (B-229…B-231); the stock-art provider and its example are
+  B-232 (claimed).
+- `thread`/`exec`/`fswatcher`/`sockets`/`webrequest`: the UI-thread proxy
+  shipped (B-149); the follow-on examples it needed are now filed as
+  ASYNC-002…ASYNC-005 in `docs/backlog.md` (filed from the Qt/GTK audits).
+- `calendar` now has both levels: the B-148 planner application pair and the
+  month-grid widget CAL-001.
+- `text` remaining gaps (password/read-only modes) are filed as INPUT-002;
+  text completion is INPUT-001.
+- `dialogs` color/font parts remain tracked by B-091…B-097.

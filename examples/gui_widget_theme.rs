@@ -123,11 +123,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     let mut mode = ThemeMode::Dark;
-    loop {
-        let event = match ui.wait_event() {
-            Ok(event) => event,
-            Err(_) => break,
-        };
+    while let Ok(event) = ui.wait_event() {
         match event {
             UiEvent::Clicked { widget_id } if widget_id == toggle => {
                 mode = match mode {
