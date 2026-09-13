@@ -5,8 +5,8 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
 use crate::{
-    AlertLevel, Backend, Color, ContainerDirection, ImageFit, MenuId, MenuItemId, UiEvent,
-    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId,
+    UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
 };
 
 #[derive(Debug, Default)]
@@ -406,6 +406,22 @@ impl Backend for MockBackend {
         }
 
         spec.image_fit = fit;
+        Ok(())
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::FileChooserDialog {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+
+        spec.file_chooser_mode = mode;
         Ok(())
     }
 

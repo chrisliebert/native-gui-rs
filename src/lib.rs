@@ -72,5 +72,5 @@ pub use theme::{
 pub use ui::{Backend, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
-    Color, ContainerDirection, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };

@@ -305,9 +305,10 @@ Use this quick index to jump directly to a widget section.
 
 - Kind: `WidgetKind::Image`
 - Purpose: render image/media source by path/URI depending on backend support.
-- Key options: `image_source`.
-- Common APIs: `Ui::set_image_source(...)`.
+- Key options: `image_source`, `image_fit` (`ImageFit::{Contain, Cover, Fill, None}`; `Contain` is the default).
+- Common APIs: `Ui::set_image_source(...)`, `Ui::set_image_fit(...)`.
 - Events: `UiEvent::Clicked` on single click and `UiEvent::Activated { index: None }` on double click; `Enter`/`Space` activates a focused image (PG-101).
+- Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: `examples/gui_widget_image.rs`
 - Screenshot: `docs/screenshots/widgets/gui_widget_image.png`

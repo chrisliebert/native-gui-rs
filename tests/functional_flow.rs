@@ -1,7 +1,7 @@
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::{
-    AccessibleRole, GuiError, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    AccessibleRole, FileChooserMode, GuiError, ImageFit, Theme, ThemeCapabilities, ThemeMode,
+    ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[test]
@@ -595,7 +595,55 @@ fn functional_image_click_activate_and_focus_opt_in() {
         })
     );
 
+    // PG-102: the fit mode round-trips through the shared spec and backend.
+    assert_eq!(
+        ui.widget(tile).map(|spec| spec.image_fit),
+        Some(ImageFit::Contain)
+    );
+    ui.set_image_fit(tile, ImageFit::Cover).unwrap();
+    assert_eq!(
+        ui.widget(tile).map(|spec| spec.image_fit),
+        Some(ImageFit::Cover)
+    );
+    assert_eq!(
+        ui.backend().created.get(&tile).map(|spec| spec.image_fit),
+        Some(ImageFit::Cover),
+        "the Mock backend stores the fit mode"
+    );
+
     ui.remove(window).ok();
+}
+
+#[test]
+fn functional_file_chooser_mode_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let chooser = ui
+        .create(WidgetKind::FileChooserDialog, Some("Open Folder…"))
+        .unwrap();
+    assert_eq!(
+        ui.widget(chooser).map(|spec| spec.file_chooser_mode),
+        Some(FileChooserMode::OpenFile)
+    );
+
+    ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
+        .unwrap();
+    assert_eq!(
+        ui.widget(chooser).map(|spec| spec.file_chooser_mode),
+        Some(FileChooserMode::PickFolder)
+    );
+    assert_eq!(
+        ui.backend().created.get(&chooser).map(|spec| spec.file_chooser_mode),
+        Some(FileChooserMode::PickFolder),
+        "the Mock backend records the requested mode"
+    );
+
+    assert_eq!(
+        ui.set_file_chooser_mode(WidgetId(9999), FileChooserMode::PickFolder)
+            .unwrap_err(),
+        GuiError::WidgetNotFound(9999)
+    );
 }
 
 #[test]

@@ -93,7 +93,8 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
-    ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
+    WidgetKind, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -2513,6 +2514,17 @@ impl Backend for Win32Backend {
                     .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
             }
 
+            if spec.kind == WidgetKind::FileChooserDialog {
+                // The click path reads the mode from this property (PG-103).
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NGRS_FILE_CHOOSER_MODE"),
+                    Some(HANDLE(
+                        file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _
+                    )),
+                );
+            }
+
             if let Some(value) = spec.value {
                 self.widget_values.insert(spec.id, value);
             }
@@ -3391,6 +3403,29 @@ impl Backend for Win32Backend {
                 Some(HANDLE(image_fit_code(fit) as usize as *mut _)),
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        Ok(())
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::FileChooserDialog {
+            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
+        }
+
+        let hwnd = widget.hwnd;
+        unsafe {
+            let _ = SetPropW(
+                hwnd,
+                w!("NGRS_FILE_CHOOSER_MODE"),
+                Some(HANDLE(file_chooser_mode_code(mode) as usize as *mut _)),
+            );
         }
         Ok(())
     }
@@ -4591,7 +4626,8 @@ fn image_fit_geometry(
 
     let (dest_w, dest_h, src_x, src_y, src_w, src_h) = match fit {
         ImageFit::Contain => {
-            let scale = (width as f64 / image_width as f64).min(height as f64 / image_height as f64);
+            let scale =
+                (width as f64 / image_width as f64).min(height as f64 / image_height as f64);
             (
                 ((image_width as f64 * scale).round() as i32).max(1),
                 ((image_height as f64 * scale).round() as i32).max(1),
@@ -4602,7 +4638,8 @@ fn image_fit_geometry(
             )
         }
         ImageFit::Cover => {
-            let scale = (width as f64 / image_width as f64).max(height as f64 / image_height as f64);
+            let scale =
+                (width as f64 / image_width as f64).max(height as f64 / image_height as f64);
             let src_w = ((width as f64 / scale).round() as i32).clamp(1, image_width);
             let src_h = ((height as f64 / scale).round() as i32).clamp(1, image_height);
             (
@@ -5881,7 +5918,10 @@ impl Win32Backend {
                 Some(UiEvent::Clicked { widget_id })
             }
             WidgetKind::FileChooserDialog if notification_code == BN_CLICKED => {
-                let selected = choose_file_with_dialog(source_hwnd);
+                let mode = file_chooser_mode_from_code(
+                    GetPropW(source_hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize,
+                );
+                let selected = choose_file_with_dialog(source_hwnd, mode);
                 Some(UiEvent::SelectionChanged {
                     widget_id,
                     selected,
@@ -6430,7 +6470,45 @@ unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     }
 }
 
-unsafe fn choose_file_with_dialog(owner_hint: HWND) -> Option<String> {
+/// Encodes a `FileChooserMode` for the `NGRS_FILE_CHOOSER_MODE` property.
+fn file_chooser_mode_code(mode: FileChooserMode) -> u32 {
+    match mode {
+        FileChooserMode::OpenFile => 0,
+        FileChooserMode::PickFolder => 1,
+    }
+}
+
+/// Decodes an `NGRS_FILE_CHOOSER_MODE` value (unknown -> `OpenFile`).
+fn file_chooser_mode_from_code(code: usize) -> FileChooserMode {
+    match code {
+        1 => FileChooserMode::PickFolder,
+        _ => FileChooserMode::OpenFile,
+    }
+}
+
+/// Which native dialog the click path opens; a tiny seam so the mode-to-branch
+/// mapping is testable without opening a modal dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FilePicker {
+    OpenFile,
+    Folder,
+}
+
+fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
+    match mode {
+        FileChooserMode::OpenFile => FilePicker::OpenFile,
+        FileChooserMode::PickFolder => FilePicker::Folder,
+    }
+}
+
+unsafe fn choose_file_with_dialog(owner_hint: HWND, mode: FileChooserMode) -> Option<String> {
+    match picker_for_mode(mode) {
+        FilePicker::OpenFile => choose_open_file(owner_hint),
+        FilePicker::Folder => choose_folder(owner_hint),
+    }
+}
+
+unsafe fn choose_open_file(owner_hint: HWND) -> Option<String> {
     let owner = top_level_window(owner_hint);
     let mut file_buffer = vec![0u16; 4096];
     let filter: Vec<u16> = "All Files\0*.*\0\0".encode_utf16().collect();
@@ -6458,6 +6536,50 @@ unsafe fn choose_file_with_dialog(owner_hint: HWND) -> Option<String> {
     }
 
     Some(String::from_utf16_lossy(&file_buffer[..len]))
+}
+
+/// Folder picker (PG-103). `BIF_NEWDIALOGSTYLE` needs an initialized COM
+/// apartment, so initialization is attempted once per call and the classic
+/// style is used when it fails (for example in a console host that already
+/// owns a different apartment).
+unsafe fn choose_folder(owner_hint: HWND) -> Option<String> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::System::Ole::OleInitialize;
+    use windows::Win32::UI::Shell::{
+        SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
+        BROWSEINFOW,
+    };
+
+    let owner = top_level_window(owner_hint);
+    let com_initialized = OleInitialize(None).is_ok();
+    let title: Vec<u16> = "Select Folder\0".encode_utf16().collect();
+    let mut display_name = vec![0u16; 260];
+    let browse = BROWSEINFOW {
+        hwndOwner: owner,
+        pszDisplayName: PWSTR(display_name.as_mut_ptr()),
+        lpszTitle: PCWSTR(title.as_ptr()),
+        ulFlags: BIF_RETURNONLYFSDIRS
+            | if com_initialized {
+                BIF_NEWDIALOGSTYLE
+            } else {
+                0
+            },
+        ..Default::default()
+    };
+
+    let pidl = SHBrowseForFolderW(&browse);
+    if pidl.is_null() {
+        return None;
+    }
+    let mut path = [0u16; 260];
+    let ok = SHGetPathFromIDListW(pidl, &mut path).as_bool();
+    CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
+    if !ok {
+        return None;
+    }
+
+    let len = path.iter().position(|value| *value == 0).unwrap_or(0);
+    (len > 0).then(|| String::from_utf16_lossy(&path[..len]))
 }
 
 unsafe fn show_alert_dialog(owner_hint: HWND, message: &str, level: AlertLevel) {
@@ -8208,6 +8330,60 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// Runtime evidence for PG-103: the picker mode round-trips through `Ui`,
+    /// the window property the click path reads, and the branch selector, and
+    /// non-chooser kinds are rejected with the typed guard.
+    #[test]
+    fn file_chooser_mode_round_trips_and_selects_the_folder_picker() {
+        let backend = Win32Backend::new("NgrsFileChooserSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Chooser smoke"))
+            .expect("window should be created");
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open Folder…"))
+            .expect("chooser should be created");
+        ui.attach(window, chooser).expect("attach chooser");
+        let hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
+        let prop = unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        assert_eq!(file_chooser_mode_from_code(prop), FileChooserMode::OpenFile);
+
+        ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)
+            .expect("set mode");
+        let prop = unsafe { GetPropW(hwnd, w!("NGRS_FILE_CHOOSER_MODE")).0 as usize };
+        assert_eq!(
+            file_chooser_mode_from_code(prop),
+            FileChooserMode::PickFolder
+        );
+        assert_eq!(
+            ui.widget(chooser).map(|spec| spec.file_chooser_mode),
+            Some(FileChooserMode::PickFolder)
+        );
+
+        // The click path reads this property; assert the branch it feeds.
+        assert_eq!(
+            picker_for_mode(FileChooserMode::PickFolder),
+            FilePicker::Folder
+        );
+        assert_eq!(
+            picker_for_mode(FileChooserMode::OpenFile),
+            FilePicker::OpenFile
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        ui.attach(window, label).expect("attach label");
+        assert_eq!(
+            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_file_chooser_mode")
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Unit evidence for PG-102: the four `ImageFit` modes differ exactly in
     /// scale policy, and `Cover` center-crops the overflow.
     #[test]
@@ -8216,7 +8392,12 @@ mod tests {
         // crops to the center square, fill stretches, none stays natural.
         let contain = image_fit_geometry(4, 4, 2, 1, ImageFit::Contain).expect("contain");
         assert_eq!(
-            (contain.dest_w, contain.dest_h, contain.dest_x, contain.dest_y),
+            (
+                contain.dest_w,
+                contain.dest_h,
+                contain.dest_x,
+                contain.dest_y
+            ),
             (4, 2, 0, 1)
         );
         assert_eq!(
@@ -8362,8 +8543,7 @@ mod tests {
         // PG-102: `set_image_fit` records the fit for the paint path.
         let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Contain);
-        ui.set_image_fit(image, ImageFit::Cover)
-            .expect("set fit");
+        ui.set_image_fit(image, ImageFit::Cover).expect("set fit");
         let fit_prop = unsafe { GetPropW(image_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize };
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
