@@ -33,8 +33,8 @@ pub use ratings::{GallerySettings, RatingsStore, StoreLoad, MAX_RATING, RATINGS_
 pub use shell::{
     collection_for_row, collection_items, collection_row, filter_combo_label, filter_for_index,
     filter_index, places, sort_combo_label, sort_for_index, sort_index, Collection, Place,
-    ShellCommand, ShellEffects, ShellState, COLLECTION_ROOT, DEFAULT_TILES_PER_PAGE,
-    FILTER_LABELS, SORT_LABELS,
+    ShellCommand, ShellEffects, ShellState, COLLECTION_ROOT, DEFAULT_TILES_PER_PAGE, FILTER_LABELS,
+    SORT_LABELS,
 };
 pub use state::{
     Filter, FitMode, GalleryModel, NoRatings, RatingLookup, SlideTick, SlideshowState, SortKey,
