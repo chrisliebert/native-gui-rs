@@ -108,10 +108,7 @@ impl ArtprovDemo {
         )?;
         ui.set_size(window, 980, 880)?;
 
-        let art_dir = ui
-            .app_data_dir()?
-            .join("native-gui-rs")
-            .join("artprov");
+        let art_dir = ui.app_data_dir()?.join("native-gui-rs").join("artprov");
         std::fs::create_dir_all(&art_dir)
             .map_err(|error| GuiError::Backend(format!("cannot create art dir: {error}")))?;
 
@@ -146,7 +143,10 @@ impl ArtprovDemo {
         ui.attach(window, dark_button)?;
         ui.set_position(dark_button, 150, 68)?;
         ui.set_size(dark_button, 120, 30)?;
-        ui.set_tooltip(dark_button, "Re-resolve every preview with the dark palette")?;
+        ui.set_tooltip(
+            dark_button,
+            "Re-resolve every preview with the dark palette",
+        )?;
 
         let mode_label = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(window, mode_label)?;
@@ -204,7 +204,10 @@ impl ArtprovDemo {
         for (index, role) in NATIVE_ROLES.iter().enumerate() {
             let y = 626 + index as i32 * 38;
 
-            let label = ui.create(WidgetKind::Label, Some(&format!("{} (large)", role.as_str())))?;
+            let label = ui.create(
+                WidgetKind::Label,
+                Some(&format!("{} (large)", role.as_str())),
+            )?;
             ui.attach(window, label)?;
             ui.set_position(label, 20, y)?;
             ui.set_size(label, 190, 20)?;

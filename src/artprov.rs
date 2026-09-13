@@ -458,12 +458,7 @@ pub(crate) fn resample_rgba_centered(
 ///
 /// Deterministic: identical requests produce byte-identical rasters. `scale`
 /// is clamped to `1..=4`; the raster edge is `size.pixels() * scale`.
-pub fn render_stock_icon(
-    role: IconRole,
-    size: IconSize,
-    mode: ThemeMode,
-    scale: u32,
-) -> StockIcon {
+pub fn render_stock_icon(role: IconRole, size: IconSize, mode: ThemeMode, scale: u32) -> StockIcon {
     let scale = scale.clamp(1, 4);
     let extent = size.pixels() * scale;
     let theme = Theme::for_mode(mode);
@@ -681,9 +676,7 @@ fn covers(shape: &Shape, px: f32, py: f32) -> bool {
             for i in 0..points.len() {
                 let (xi, yi) = points[i];
                 let (xj, yj) = points[j];
-                if (yi > py) != (yj > py)
-                    && px < (xj - xi) * (py - yi) / (yj - yi) + xi
-                {
+                if (yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi {
                     inside = !inside;
                 }
                 j = i;
@@ -818,12 +811,21 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
             (seg(9.6, 9.6, 14.0, 14.0, 2.0), Text),
         ],
         IconRole::Preferences => {
-            let mut shapes = vec![(circle(8.0, 8.0, 4.6), Accent), (circle(8.0, 8.0, 1.9), Surface)];
+            let mut shapes = vec![
+                (circle(8.0, 8.0, 4.6), Accent),
+                (circle(8.0, 8.0, 1.9), Surface),
+            ];
             for step in 0..6 {
                 let angle = (30.0 + 60.0 * step as f32).to_radians();
                 let (sin, cos) = angle.sin_cos();
                 shapes.push((
-                    seg(8.0 + 4.6 * cos, 8.0 + 4.6 * sin, 8.0 + 6.6 * cos, 8.0 + 6.6 * sin, 2.0),
+                    seg(
+                        8.0 + 4.6 * cos,
+                        8.0 + 4.6 * sin,
+                        8.0 + 6.6 * cos,
+                        8.0 + 6.6 * sin,
+                        2.0,
+                    ),
                     Accent,
                 ));
             }
@@ -915,7 +917,13 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
                 let angle = (45.0 + 90.0 * step as f32).to_radians();
                 let (sin, cos) = angle.sin_cos();
                 shapes.push((
-                    seg(8.0 + 2.6 * cos, 8.0 + 2.6 * sin, 8.0 + 4.8 * cos, 8.0 + 4.8 * sin, 1.6),
+                    seg(
+                        8.0 + 2.6 * cos,
+                        8.0 + 2.6 * sin,
+                        8.0 + 4.8 * cos,
+                        8.0 + 4.8 * sin,
+                        1.6,
+                    ),
                     Accent,
                 ));
             }
@@ -993,8 +1001,7 @@ mod tests {
             "Small@2x and Large@1x are different DPI variants even at equal raster size"
         );
 
-        let clamped =
-            render_stock_icon(IconRole::Warning, IconSize::Small, ThemeMode::Light, 0);
+        let clamped = render_stock_icon(IconRole::Warning, IconSize::Small, ThemeMode::Light, 0);
         assert_eq!(clamped.scale, 1);
         assert_eq!(clamped.width, 16);
         let capped = render_stock_icon(IconRole::Warning, IconSize::Small, ThemeMode::Light, 9);
