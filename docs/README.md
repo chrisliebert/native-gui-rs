@@ -46,6 +46,7 @@ These documents explain why decisions were made. They are useful context, but th
 
 - [PRD Critical Analysis](prd-critical-analysis.md) - defense review and applied remediation record.
 - [Notepad and Calculator Defense Analysis](notepad-calculator-defense-analysis.md) - app-example review and remediation history.
+- [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) - comprehensive system dissertation evaluation, findings, and remediation plan.
 
 ## Launch And Communications
 
