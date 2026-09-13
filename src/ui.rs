@@ -8,6 +8,7 @@ use crate::async_ui::{
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
+use crate::theme::{Theme, ThemeMode, ThemeOverride};
 use crate::widgets::{
     AlertLevel, Color, ContainerDirection, TreeItem, WidgetId, WidgetKind, WidgetSpec,
 };
@@ -60,6 +61,11 @@ pub trait Backend {
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
     /// Enables/disables row drag-source and drop-target behavior on a row widget.
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()>;
+    /// Enables/disables accepting external file drops from the OS shell.
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let _ = (widget_id, enabled);
+        Ok(())
+    }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
     /// Sets items for a data list widget.
@@ -209,6 +215,32 @@ pub trait Backend {
     fn set_focusable(&mut self, _widget_id: WidgetId, _focusable: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("focusable".to_owned()))
     }
+    /// Applies a resolved theme so native controls can restyle (CAP-004).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
+    /// without a native theming mapping must not silently ignore the request.
+    /// GTK/Win32/Cocoa application lands in B-230.
+    fn set_theme(&mut self, _theme: &Theme) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("theme".to_owned()))
+    }
+    /// Applies a per-widget theme override (CAP-004).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] (see
+    /// [`Backend::set_theme`]).
+    fn set_theme_override(
+        &mut self,
+        _widget_id: WidgetId,
+        _theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("theme override".to_owned()))
+    }
+    /// Clears the per-widget theme overrides (CAP-004).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] (see
+    /// [`Backend::set_theme`]).
+    fn clear_theme_overrides(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("theme override".to_owned()))
+    }
     /// Blocks until the next UI event is available.
     ///
     /// Unlike `poll_event`, this parks the thread inside the platform's
@@ -251,6 +283,10 @@ pub struct Ui<B: Backend> {
     /// Widget that currently holds keyboard focus (CAP-002); updated by
     /// programmatic focus and by `UiEvent::FocusChanged`.
     focused: Option<WidgetId>,
+    /// Active theme tokens (CAP-004).
+    theme: Theme,
+    /// Per-widget theme overrides recorded by `set_theme_override`.
+    theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// Window whose declarative layout is recomputed on resize events.
     layout_root: Option<WidgetId>,
     pub taffy: taffy::TaffyTree,
@@ -280,6 +316,8 @@ impl<B: Backend> Ui<B> {
             on_menu_item_selected: HashMap::new(),
             clipboard: None,
             focused: None,
+            theme: Theme::light(),
+            theme_overrides: HashMap::new(),
             taffy: taffy::TaffyTree::new(),
             taffy_nodes: std::collections::HashMap::new(),
             pending_events: VecDeque::new(),
@@ -537,6 +575,24 @@ impl<B: Backend> Ui<B> {
         spec.row_drag_source = source;
         spec.row_drop_target = target;
         self.backend.set_row_drag(widget_id, source, target)
+    }
+
+    /// Enables/disables accepting external file drops from the OS shell.
+    ///
+    /// When enabled, files dragged and dropped from native shell file managers
+    /// (e.g. Windows Explorer, macOS Finder, GNOME Files/Nautilus) emit
+    /// `UiEvent::FilesDropped { widget_id, paths }`.
+    pub fn set_file_drop_target(
+        &mut self,
+        widget_id: WidgetId,
+        enabled: bool,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        spec.file_drop_target = enabled;
+        self.backend.set_file_drop_target(widget_id, enabled)
     }
 
     /// Sets preferred dimensions for a widget.
@@ -1181,6 +1237,67 @@ impl<B: Backend> Ui<B> {
         Ok(Some(next))
     }
 
+    /// Replaces the active theme (CAP-004).
+    ///
+    /// The resolved theme is stored on the `Ui` record even when the backend
+    /// cannot apply it yet; the backend error is returned so a missing native
+    /// mapping is never silent.
+    pub fn set_theme(&mut self, theme: Theme) -> GuiResult<()> {
+        let result = self.backend.set_theme(&theme);
+        self.theme = theme;
+        result
+    }
+
+    /// Switches to the built-in light or dark theme.
+    pub fn set_theme_mode(&mut self, mode: ThemeMode) -> GuiResult<()> {
+        self.set_theme(Theme::for_mode(mode))
+    }
+
+    /// Returns the active theme.
+    pub fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    /// Returns the active theme mode.
+    pub fn theme_mode(&self) -> ThemeMode {
+        self.theme.mode
+    }
+
+    /// Adds a theme override for one widget (CAP-004).
+    pub fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let result = self.backend.set_theme_override(widget_id, theme_override);
+        self.theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        result
+    }
+
+    /// Returns the theme overrides registered for a widget.
+    pub fn theme_overrides(&self, widget_id: WidgetId) -> &[ThemeOverride] {
+        self.theme_overrides
+            .get(&widget_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Clears all theme overrides for a widget.
+    pub fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        let result = self.backend.clear_theme_overrides(widget_id);
+        self.theme_overrides.remove(&widget_id);
+        result
+    }
+
     /// Returns a cloneable handle for posting commands from worker threads.
     ///
     /// The first call creates one bounded command channel for this `Ui`
@@ -1518,6 +1635,7 @@ mod tests {
     use crate::access::AccessibleRole;
     use crate::backend::mock::MockBackend;
     use crate::events::UiEvent;
+    use crate::theme::{Theme, ThemeMode, ThemeOverride};
 
     use super::*;
 
@@ -2616,6 +2734,59 @@ mod tests {
         ui.create(WidgetKind::Window, None).expect("window");
         assert_eq!(ui.focus_next().expect("focus"), None);
         assert_eq!(ui.focused(), None);
+    }
+
+    #[test]
+    fn set_theme_and_mode_update_record_and_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+        assert_eq!(ui.backend().theme, None);
+
+        ui.set_theme_mode(ThemeMode::Dark)
+            .expect("theme mode should apply");
+        assert_eq!(ui.theme_mode(), ThemeMode::Dark);
+        assert_eq!(
+            ui.backend().theme.as_ref().map(|theme| theme.mode),
+            Some(ThemeMode::Dark)
+        );
+
+        let custom = Theme::light();
+        ui.set_theme(custom.clone()).expect("theme should apply");
+        assert_eq!(ui.theme(), &custom);
+        assert_eq!(ui.backend().theme.as_ref(), Some(&custom));
+    }
+
+    #[test]
+    fn theme_overrides_round_trip_and_clear() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui.create(WidgetKind::Button, Some("Go")).expect("button");
+        assert!(ui.theme_overrides(button).is_empty());
+
+        ui.set_theme_override(button, ThemeOverride::Padding(12))
+            .expect("padding override should apply");
+        ui.set_theme_override(button, ThemeOverride::FontSize(15.0))
+            .expect("font override should apply");
+        assert_eq!(
+            ui.theme_overrides(button),
+            [ThemeOverride::Padding(12), ThemeOverride::FontSize(15.0)]
+        );
+        assert_eq!(
+            ui.backend().theme_overrides.get(&button).map(Vec::len),
+            Some(2)
+        );
+
+        ui.clear_theme_overrides(button).expect("clear should work");
+        assert!(ui.theme_overrides(button).is_empty());
+        assert!(!ui.backend().theme_overrides.contains_key(&button));
+
+        let err = ui
+            .set_theme_override(WidgetId(9999), ThemeOverride::Padding(1))
+            .expect_err("unknown widget rejected");
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
     }
 
     #[test]

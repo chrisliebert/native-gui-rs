@@ -307,6 +307,8 @@ pub struct WidgetSpec {
     pub row_drag_source: bool,
     /// Row drop target metadata: rows can be dropped onto this list/tree.
     pub row_drop_target: bool,
+    /// File drop target metadata: external files can be dropped onto this widget.
+    pub file_drop_target: bool,
     /// Optional image source metadata.
     pub image_source: Option<String>,
     /// Optional date metadata (`YYYY-MM-DD`).
@@ -365,6 +367,7 @@ impl WidgetSpec {
             selected_indices: Vec::new(),
             row_drag_source: false,
             row_drop_target: false,
+            file_drop_target: false,
             image_source: None,
             date_value: None,
             link_url: None,
@@ -488,6 +491,12 @@ impl WidgetSpec {
     /// Marks this widget's rows as a drop target.
     pub fn with_row_drop_target(mut self, enabled: bool) -> Self {
         self.row_drop_target = enabled;
+        self
+    }
+
+    /// Marks this widget as accepting external file drops from the OS shell.
+    pub fn with_file_drop_target(mut self, enabled: bool) -> Self {
+        self.file_drop_target = enabled;
         self
     }
 

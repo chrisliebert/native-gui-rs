@@ -15,6 +15,10 @@ pub struct MockBackend {
     pub shown: Vec<WidgetId>,
     /// Widget that currently holds keyboard focus (CAP-002).
     pub focused: Option<WidgetId>,
+    /// Active theme recorded by `set_theme` (CAP-004).
+    pub theme: Option<crate::Theme>,
+    /// Per-widget theme overrides recorded by `set_theme_override`.
+    pub theme_overrides: HashMap<WidgetId, Vec<crate::ThemeOverride>>,
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
@@ -212,6 +216,14 @@ impl Backend for MockBackend {
 
         spec.row_drag_source = source;
         spec.row_drop_target = target;
+        Ok(())
+    }
+
+    fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.file_drop_target = enabled;
         Ok(())
     }
 
@@ -580,6 +592,34 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.focusable = Some(focusable);
+        Ok(())
+    }
+
+    fn set_theme(&mut self, theme: &crate::Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: crate::ThemeOverride,
+    ) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.theme_overrides.remove(&widget_id);
         Ok(())
     }
 

@@ -1,5 +1,7 @@
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{AccessibleRole, GuiError, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    AccessibleRole, GuiError, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+};
 
 #[test]
 fn functional_builds_widget_tree() {
@@ -110,6 +112,31 @@ fn functional_focus_traversal_round_trips_on_mock() {
         "submit gained focus: {focused:?}"
     );
     assert_eq!(ui.focused(), Some(submit));
+}
+
+#[test]
+fn functional_theme_tokens_round_trip_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Themed")).unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Go")).unwrap();
+    ui.attach(window, button).unwrap();
+
+    assert_eq!(ui.theme_mode(), ThemeMode::Light);
+    ui.set_theme_mode(ThemeMode::Dark).unwrap();
+    assert_eq!(ui.theme_mode(), ThemeMode::Dark);
+    assert_eq!(
+        ui.theme().colors.background,
+        Theme::dark().colors.background
+    );
+
+    let error_color = ui.theme().colors.error;
+    ui.set_theme_override(button, ThemeOverride::Foreground(error_color))
+        .unwrap();
+    assert_eq!(ui.theme_overrides(button).len(), 1);
+    ui.clear_theme_overrides(button).unwrap();
+    assert!(ui.theme_overrides(button).is_empty());
 }
 
 #[test]
