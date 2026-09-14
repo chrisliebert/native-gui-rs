@@ -167,7 +167,11 @@ the shell otherwise falls back to the machine's personal `Pictures` folder.
 The Windows capture script does this automatically (GALLERY-013 / B-363): it
 seeds a deterministic 12-image sample set under `target/capture-samples/`,
 pins `APPDATA` to `target/capture-appdata/` (so persisted ratings/settings
-stay out of the real profile), and restores both afterwards.
+stay out of the real profile), and restores both afterwards. The same script
+seeds a `ngrs-capture-fixture` tree under the shared `Public` profile and
+points `gui_file_manager` at it with `NGRS_FILE_MANAGER_FOLDER` (GALLERY-016 /
+B-366) — no personal user name appears in the breadcrumb or path input — and
+deletes it after the capture.
 
 ## Per-feature screenshot gallery
 

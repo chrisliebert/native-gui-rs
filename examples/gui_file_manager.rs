@@ -467,6 +467,16 @@ fn main() {
 
     // --- Core model + initial state ------------------------------------
     let mut tabs = vec![FileManagerModel::new(Box::new(RealFs::new()))];
+    // Capture-tooling hook (GALLERY-016, B-366): `NGRS_FILE_MANAGER_FOLDER`
+    // makes the first tab start in a synthetic fixture tree instead of the
+    // machine's real home directory, so documented re-captures never commit
+    // personal filesystem state and stay reproducible across machines.
+    if let Some(dir) = std::env::var_os("NGRS_FILE_MANAGER_FOLDER")
+        .map(PathBuf::from)
+        .filter(|path| path.is_dir())
+    {
+        let _ = tabs[0].navigate_to(dir);
+    }
     let mut active_tab = 0usize;
     let home_dir = tabs[0].current_dir().to_path_buf();
 
