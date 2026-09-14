@@ -3076,11 +3076,18 @@ mod tests {
             .expect("width records");
         ui.set_data_grid_row_height(grid, 1, 40)
             .expect("height records");
-        assert_eq!(ui.backend().data_grid_col_widths.get(&(grid, 0)), Some(&220));
-        assert_eq!(ui.backend().data_grid_row_heights.get(&(grid, 1)), Some(&40));
+        assert_eq!(
+            ui.backend().data_grid_col_widths.get(&(grid, 0)),
+            Some(&220)
+        );
+        assert_eq!(
+            ui.backend().data_grid_row_heights.get(&(grid, 1)),
+            Some(&40)
+        );
 
         // Non-positive values clear the override.
-        ui.set_data_grid_col_width(grid, 0, 0).expect("width clears");
+        ui.set_data_grid_col_width(grid, 0, 0)
+            .expect("width clears");
         assert_eq!(ui.backend().data_grid_col_widths.get(&(grid, 0)), None);
 
         // The kind guard mirrors the other grid setters.
