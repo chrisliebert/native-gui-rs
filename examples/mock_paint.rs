@@ -515,6 +515,28 @@ fn main() {
         &mut failed,
     );
 
+    // Save shortcuts and prompt cancel keys (GH-056): Ctrl+S saves, Ctrl+
+    // Shift+S always asks, and Escape closes the prompt in every spelling.
+    let save_keys_ok = paint_shell_core::save_key_action("s", true, false)
+        == Some(paint_shell_core::SaveKey::Save)
+        && paint_shell_core::save_key_action("U+0053", true, false)
+            == Some(paint_shell_core::SaveKey::Save)
+        && paint_shell_core::save_key_action("s", true, true)
+            == Some(paint_shell_core::SaveKey::SaveAs)
+        && paint_shell_core::save_key_action("U+0053", true, true)
+            == Some(paint_shell_core::SaveKey::SaveAs)
+        && paint_shell_core::save_key_action("s", false, true).is_none();
+    let escape_ok = paint_shell_core::is_escape_key("Escape")
+        && paint_shell_core::is_escape_key("U+001B")
+        && paint_shell_core::is_escape_key("\u{1b}")
+        && !paint_shell_core::is_escape_key("e");
+    check(
+        "save shortcuts and prompt-cancel keys map in every backend spelling",
+        save_keys_ok && escape_ok,
+        &mut passed,
+        &mut failed,
+    );
+
     for path in [
         &fixture,
         &edited,

@@ -85,6 +85,14 @@ pub trait Backend {
     }
     /// Sets preferred dimensions for widgets.
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()>;
+    /// Natural (preferred) size of a leaf widget, when the backend can
+    /// measure it. `Ui::compute_layout` seeds taffy leaf styles with this so
+    /// auto-sized rows and labels get real heights instead of measuring
+    /// zero; `None` keeps the node's flex style untouched.
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let _ = widget_id;
+        None
+    }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
@@ -696,11 +704,7 @@ impl<B: Backend> Ui<B> {
     /// When enabled, files dragged and dropped from native shell file managers
     /// (e.g. Windows Explorer, macOS Finder, GNOME Files/Nautilus) emit
     /// `UiEvent::FilesDropped { widget_id, paths }`.
-    pub fn set_file_drop_target(
-        &mut self,
-        widget_id: WidgetId,
-        enabled: bool,
-    ) -> GuiResult<()> {
+    pub fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -1117,6 +1121,96 @@ impl<B: Backend> Ui<B> {
             style.size.height = taffy::style::Dimension::length(height);
             let _ = self.taffy.set_style(root_node, style);
         }
+
+        // A window's direct child is the app's root container: it fills the
+        // window unless the app gave it an explicit size. Taffy's default
+        // main-axis sizing shrink-wraps the child to its content, and those
+        // (tiny) computed sizes then become explicit native sizes on
+        // backends that honor them (Win32), collapsing the layout.
+        if self
+            .widgets
+            .get(&root_id)
+            .is_some_and(|spec| spec.kind == WidgetKind::Window)
+        {
+            if let Ok(children) = self.taffy.children(root_node) {
+                for child in children {
+                    if let Ok(mut style) = self.taffy.style(child).cloned() {
+                        let auto_size = style.size.width == taffy::style::Dimension::auto()
+                            && style.size.height == taffy::style::Dimension::auto();
+                        if auto_size && style.flex_grow == 0.0 {
+                            style.flex_grow = 1.0;
+                            // Let the root container shrink with the window
+                            // instead of forcing its content width.
+                            style.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
+                            style.min_size.height = taffy::style::LengthPercentageAuto::length(0.0);
+                            let _ = self.taffy.set_style(child, style);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Leaves have no measure function in taffy, so an auto-sized leaf
+        // computes as 0x0 and every auto row collapses around it. Seed each
+        // leaf's natural size (text bearing controls measure their label):
+        // heights always, widths only in row parents so a leaf in a column
+        // still stretches across the column. Every non-root node's minimum
+        // size resets to zero so those natural sizes stay a shrinkable
+        // basis: rows must compress to the window instead of overflowing it.
+        let mut parent_directions: std::collections::HashMap<
+            taffy::NodeId,
+            taffy::style::FlexDirection,
+        > = std::collections::HashMap::new();
+        for node in self.taffy_nodes.values() {
+            if let Ok(children) = self.taffy.children(*node) {
+                let direction = self
+                    .taffy
+                    .style(*node)
+                    .map(|style| style.flex_direction)
+                    .unwrap_or_default();
+                for child in children {
+                    parent_directions.insert(child, direction);
+                }
+            }
+        }
+        let mut updates: Vec<(taffy::NodeId, Option<(i32, i32)>)> = Vec::new();
+        for (widget_id, node) in &self.taffy_nodes {
+            let is_leaf = self
+                .taffy
+                .children(*node)
+                .map(|children| children.is_empty())
+                .unwrap_or(true);
+            let natural = if is_leaf {
+                self.backend.natural_size(*widget_id)
+            } else {
+                None
+            };
+            updates.push((*node, natural));
+        }
+        for (node, natural) in updates {
+            if node == root_node {
+                continue;
+            }
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                style.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
+                style.min_size.height = taffy::style::LengthPercentageAuto::length(0.0);
+                if let Some((natural_width, natural_height)) = natural {
+                    let row_parent = matches!(
+                        parent_directions.get(&node),
+                        Some(taffy::style::FlexDirection::Row)
+                            | Some(taffy::style::FlexDirection::RowReverse)
+                    );
+                    if row_parent && style.size.width == taffy::style::Dimension::auto() {
+                        style.size.width = taffy::style::Dimension::length(natural_width as f32);
+                    }
+                    if style.size.height == taffy::style::Dimension::auto() {
+                        style.size.height = taffy::style::Dimension::length(natural_height as f32);
+                    }
+                }
+                let _ = self.taffy.set_style(node, style);
+            }
+        }
+
         if self
             .taffy
             .compute_layout(

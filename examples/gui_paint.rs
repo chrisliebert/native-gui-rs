@@ -177,6 +177,64 @@ fn confirm_save_as<B: Backend>(
     let _ = ui.set_text(status, &outcome.status_message());
 }
 
+/// `Ctrl+S` and the Save menu share this path (GH-056): save over the
+/// opened file, or ask for a path when the document is untitled.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn perform_save<B: Backend>(
+    ui: &mut Ui<B>,
+    doc: &mut PaintDocument,
+    window: WidgetId,
+    status: WidgetId,
+    prompt: &SaveAsPrompt,
+) {
+    match paint_shell_core::save_shortcut(doc) {
+        Some(path) => {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            match paint_shell_core::save_document(doc, &path) {
+                Ok(()) => {
+                    let (title, _) = paint_shell_core::chrome_texts(doc);
+                    let _ = ui.set_text(window, &title);
+                    let _ = ui.set_text(
+                        status,
+                        &format!("Saved {}", paint_shell_core::suggested_save_name(doc)),
+                    );
+                }
+                Err(error) => {
+                    let _ = ui.set_text(status, &format!("Save failed: {error}"));
+                }
+            }
+        }
+        // An untitled document asks for a path instead of silently writing
+        // to the app-data fallback (PRD section 5.5).
+        None => {
+            if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+                let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
+            }
+        }
+    }
+}
+
+/// `Ctrl+Shift+S` and the Save As menu item share this path: always ask.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn perform_save_as<B: Backend>(
+    ui: &mut Ui<B>,
+    prompt: &SaveAsPrompt,
+    doc: &PaintDocument,
+    status: WidgetId,
+) {
+    if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+        let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
+    }
+}
+
 /// Publishes the document's pixels as the canvas surface.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -390,6 +448,16 @@ fn native_main() {
             Err(error) => println!("[gui_paint] self-demo save failed: {error}"),
         }
     }
+    // Self-demo for the Save As prompt path (GH-056): shows the prompt with
+    // its prefill, then submits the typed target so a smoke run covers the
+    // whole prompt flow without user interaction.
+    if let Ok(out) = std::env::var("NGRS_PAINT_SELF_SAVE_AS") {
+        if let Err(error) = show_save_as_prompt(&mut ui, &prompt, &doc) {
+            println!("[gui_paint] self-demo save-as prompt failed: {error}");
+        }
+        confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &out);
+        println!("[gui_paint] self-demo save-as submitted {out}");
+    }
     sync_chrome(&mut ui, &doc);
 
     // GH-056: intercept close requests so unsaved changes get a confirmation;
@@ -490,41 +558,68 @@ fn native_main() {
                     widget_id,
                     key,
                     ctrl,
-                    shift: _,
+                    shift,
                     alt: _,
-                } if widget_id == canvas => match paint_shell_core::key_action(&key, ctrl) {
-                    Some(action @ (KeyAction::Undo | KeyAction::Redo)) => {
-                        if action == KeyAction::Undo {
-                            doc.undo();
-                        } else {
-                            doc.redo();
-                        }
-                        if paint_shell_core::refresh_after_key_action(action) {
-                            let _ = apply_surface(&mut ui, canvas, &doc);
-                        }
-                        sync_chrome(&mut ui, &doc);
-                    }
-                    Some(KeyAction::SelectTool(tool)) => {
-                        doc.set_tool(tool);
-                        sync_chrome(&mut ui, &doc);
-                    }
-                    Some(KeyAction::BrushSizeDelta(delta)) => {
-                        let size = paint_shell_core::apply_brush_delta(&mut doc, delta);
-                        let _ = ui.set_value(size_spin, size as i32);
-                        sync_chrome(&mut ui, &doc);
-                    }
-                    Some(KeyAction::CancelStroke) => {
-                        // GH-059: Esc restores the pre-stroke pixels.
-                        if doc.stroke_active() {
-                            doc.cancel_stroke();
-                            if paint_shell_core::refresh_after_key_action(KeyAction::CancelStroke) {
-                                let _ = apply_surface(&mut ui, canvas, &doc);
+                } if widget_id == canvas => {
+                    if let Some(save) = paint_shell_core::save_key_action(&key, ctrl, shift) {
+                        // GH-056: the raw key path mirrors the menu accelerators
+                        // so a canvas-focused window behaves identically.
+                        match save {
+                            paint_shell_core::SaveKey::Save => {
+                                perform_save(&mut ui, &mut doc, window, status, &prompt);
+                            }
+                            paint_shell_core::SaveKey::SaveAs => {
+                                perform_save_as(&mut ui, &prompt, &doc, status);
                             }
                         }
-                        sync_chrome(&mut ui, &doc);
+                    } else {
+                        match paint_shell_core::key_action(&key, ctrl) {
+                            Some(action @ (KeyAction::Undo | KeyAction::Redo)) => {
+                                if action == KeyAction::Undo {
+                                    doc.undo();
+                                } else {
+                                    doc.redo();
+                                }
+                                if paint_shell_core::refresh_after_key_action(action) {
+                                    let _ = apply_surface(&mut ui, canvas, &doc);
+                                }
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Some(KeyAction::SelectTool(tool)) => {
+                                doc.set_tool(tool);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Some(KeyAction::BrushSizeDelta(delta)) => {
+                                let size = paint_shell_core::apply_brush_delta(&mut doc, delta);
+                                let _ = ui.set_value(size_spin, size as i32);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Some(KeyAction::CancelStroke) => {
+                                // GH-059: Esc restores the pre-stroke pixels.
+                                if doc.stroke_active() {
+                                    doc.cancel_stroke();
+                                    if paint_shell_core::refresh_after_key_action(
+                                        KeyAction::CancelStroke,
+                                    ) {
+                                        let _ = apply_surface(&mut ui, canvas, &doc);
+                                    }
+                                }
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            None => {}
+                        }
                     }
-                    None => {}
-                },
+                }
+                UiEvent::KeyDown { widget_id, key, .. }
+                    if widget_id == prompt.input || widget_id == prompt.window =>
+                {
+                    // GH-056: Escape, like the Cancel button, leaves the
+                    // document untouched and reports the cancel.
+                    if paint_shell_core::is_escape_key(&key) {
+                        let _ = ui.hide(prompt.window);
+                        let _ = ui.set_text(status, "Save As cancelled");
+                    }
+                }
                 UiEvent::SelectionChanged {
                     widget_id,
                     selected,
@@ -634,44 +729,13 @@ fn handle_menu(
         let _ = ui.activate(open_chooser);
         return;
     }
-    if item_id == item_save_as {
-        // GH-056: Save As always asks for a path.
-        if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
-            let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
-        }
+    if item_id == item_save {
+        perform_save(ui, doc, window, status, prompt);
         return;
     }
-    if item_id == item_save {
-        match paint_shell_core::save_shortcut(doc) {
-            Some(path) => {
-                if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                match paint_shell_core::save_document(doc, &path) {
-                    Ok(()) => {
-                        let (title, _) = paint_shell_core::chrome_texts(doc);
-                        let _ = ui.set_text(window, &title);
-                        let _ = ui.set_text(
-                            status,
-                            &format!("Saved {}", paint_shell_core::suggested_save_name(doc)),
-                        );
-                        return;
-                    }
-                    Err(error) => {
-                        let _ = ui.set_text(status, &format!("Save failed: {error}"));
-                        return;
-                    }
-                }
-            }
-            // An untitled document asks for a path instead of silently
-            // writing to the app-data fallback (PRD §5.5).
-            None => {
-                if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
-                    let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
-                }
-                return;
-            }
-        }
+    if item_id == item_save_as {
+        perform_save_as(ui, prompt, doc, status);
+        return;
     }
     if item_id == item_new {
         if let Ok(fresh) = PaintDocument::new(800, 600) {
