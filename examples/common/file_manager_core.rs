@@ -1012,17 +1012,18 @@ mod tests {
             .move_paths_to(&archive, &sources, &mut |_, _| {})
             .unwrap();
 
+        // `entries()` lists the current directory, so the destination check
+        // goes through the file system directly.
         assert!(model
-            .entries()
-            .iter()
-            .any(|entry| entry.path == home.join("Documents").join("Archive").join("notes.txt")));
+            .fs
+            .exists(&home.join("Documents").join("Archive").join("notes.txt")));
         assert!(!model.fs.exists(&home.join("Documents").join("notes.txt")));
 
         // Moving a folder into itself is refused.
         let err = model
             .move_paths_to(&archive, &[archive.clone()], &mut |_, _| {})
             .unwrap_err();
-        assert_eq!(err, FsError::InvalidName);
+        assert!(matches!(err, FsError::InvalidName));
     }
 
     fn test_fs() -> MockFs {
@@ -1193,7 +1194,7 @@ mod tests {
 
     #[test]
     fn trash_unavailable_falls_back_to_permanent_delete() {
-        let fs = test_fs();
+        let mut fs = test_fs();
         fs.trash_enabled = false;
         let mut model = FileManagerModel::new(Box::new(fs));
         model

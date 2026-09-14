@@ -255,8 +255,15 @@ mod tests {
 
     #[test]
     fn refuses_unknown_kinds_fields_and_versions() {
-        assert!(load(r#"{"schema":"ngrs-design","version":1,"window":{"title":"t","width":10,"height":10},"nodes":[]}"#)
-            .is_ok());
+        // A valid minimal document (one parentless Window node) loads clean;
+        // the checks below exercise the rejection paths.
+        assert!(load(
+            r#"{"schema":"ngrs-design","version":1,
+                "window":{"title":"t","width":10,"height":10},
+                "nodes":[{"id":1,"kind":"Window","parent":null,
+                          "props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}"#,
+        )
+        .is_ok());
 
         let unknown_kind = load(
             r#"{"schema":"ngrs-design","version":1,

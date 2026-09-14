@@ -50,15 +50,50 @@ pub enum KeyAction {
     Undo,
     /// Redo the last undone operation.
     Redo,
+    /// `Esc` (GH-059): cancel an in-progress shape drag; apply via
+    /// [`PaintDocument::cancel_stroke`].
+    CancelStroke,
+}
+
+/// Normalizes a backend key name to the portable lowercase token used by
+/// [`key_action`].
+///
+/// Backends report the same stroke differently: GTK uses GDK key names
+/// (`"p"`, `"bracketleft"`, `"Escape"`), Cocoa reports the typed character
+/// (`"p"`, `"["`, and the raw `\u{1b}` for Escape), and Win32 reports the
+/// virtual-key code as `U+00XX` (`"U+0050"` for `P`; the US-layout bracket
+/// keys are `VK_OEM_4`/`VK_OEM_6`, so `"U+00DB"`/`"U+00DD"`). Normalizing
+/// here keeps the shell map portable without changing the raw
+/// [`native_gui_rs::UiEvent::KeyDown`] contract.
+fn normalize_key(key: &str) -> String {
+    if let Some(hex) = key.strip_prefix("U+").or_else(|| key.strip_prefix("u+")) {
+        if let Ok(code) = u32::from_str_radix(hex, 16) {
+            return match code {
+                // Virtual-key codes for digits and letters follow ASCII.
+                0x30..=0x39 => char::from(code as u8).to_string(),
+                0x41..=0x5A => char::from(code as u8).to_ascii_lowercase().to_string(),
+                0xDB => "[".to_owned(),
+                0xDD => "]".to_owned(),
+                0x1B => "escape".to_owned(),
+                _ => format!("u+{code:04x}"),
+            };
+        }
+    }
+    // Cocoa delivers Escape as the raw control character.
+    if key == "\u{1b}" {
+        return "escape".to_owned();
+    }
+    key.to_lowercase()
 }
 
 /// Maps a key event to a shell action.
 ///
-/// Keys match case-insensitively; bracket aliases (`bracketleft` /
-/// `bracketright`) are accepted because backends normalize key names
-/// differently. `None` means the shell ignores the key.
+/// Keys match case-insensitively across all backends: literals (`"["`),
+/// GDK names (`"bracketleft"`), Win32 virtual-key codes (`"U+00DB"`), and
+/// the raw Escape control character all map to the same actions. `None`
+/// means the shell ignores the key.
 pub fn key_action(key: &str, ctrl: bool) -> Option<KeyAction> {
-    let normalized = key.to_lowercase();
+    let normalized = normalize_key(key);
     if ctrl {
         return match normalized.as_str() {
             "z" => Some(KeyAction::Undo),
@@ -76,6 +111,7 @@ pub fn key_action(key: &str, ctrl: bool) -> Option<KeyAction> {
         "i" => Some(KeyAction::SelectTool(PaintTool::Eyedropper)),
         "[" | "bracketleft" => Some(KeyAction::BrushSizeDelta(-1)),
         "]" | "bracketright" => Some(KeyAction::BrushSizeDelta(1)),
+        "escape" | "esc" => Some(KeyAction::CancelStroke),
         _ => None,
     }
 }
@@ -126,10 +162,14 @@ pub fn refresh_after_pointer_down(outcome: StrokeOutcome) -> bool {
     matches!(outcome, StrokeOutcome::Picked(_) | StrokeOutcome::Committed)
 }
 
-/// Whether a key action changes pixels (undo/redo) and therefore needs a
-/// surface refresh; tool and brush changes only touch the chrome.
+/// Whether a key action changes pixels (undo/redo and cancelled strokes)
+/// and therefore needs a surface refresh; tool and brush changes only touch
+/// the chrome.
 pub fn refresh_after_key_action(action: KeyAction) -> bool {
-    matches!(action, KeyAction::Undo | KeyAction::Redo)
+    matches!(
+        action,
+        KeyAction::Undo | KeyAction::Redo | KeyAction::CancelStroke
+    )
 }
 
 /// Where File Save writes: the document's own path when it has one, else
@@ -178,6 +218,79 @@ pub fn save_document(doc: &mut PaintDocument, path: &Path) -> Result<(), String>
             .map_err(|error| error.to_string()),
         SaveFormat::Png => doc.save_png(path).map_err(|error| error.to_string()),
     }
+}
+
+/// Suggested file name shown when the Save As prompt opens: the document's
+/// current file name when it has one, else `untitled.png` (GH-056).
+pub fn suggested_save_name(doc: &PaintDocument) -> String {
+    doc.path()
+        .and_then(|path| path.file_name())
+        .and_then(|name| name.to_str())
+        .unwrap_or("untitled.png")
+        .to_owned()
+}
+
+/// `Ctrl+S` target (PRD §5.5 / GH-056): save over the opened path, or ask
+/// for one — `None` means the shell opens the Save As prompt. `Ctrl+Shift+S`
+/// always asks and does not consult this.
+pub fn save_shortcut(doc: &PaintDocument) -> Option<PathBuf> {
+    doc.path().map(Path::to_path_buf)
+}
+
+/// Result of confirming the Save As prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveAsOutcome {
+    /// The document was written to the typed path.
+    Saved { path: PathBuf },
+    /// The prompt was confirmed without a file name; nothing was written.
+    EmptyPath,
+    /// Writing failed; the document keeps its dirty state and path.
+    Failed { error: String },
+}
+
+impl SaveAsOutcome {
+    /// Status-line feedback for the outcome.
+    pub fn status_message(&self) -> String {
+        match self {
+            SaveAsOutcome::Saved { path } => format!("Saved {}", file_label(path)),
+            SaveAsOutcome::EmptyPath => "Save As: enter a file name".to_owned(),
+            SaveAsOutcome::Failed { error } => format!("Save failed: {error}"),
+        }
+    }
+}
+
+/// Saves to the path typed into the Save As prompt. The format follows the
+/// extension (see [`save_format`]) and the parent directory is created like
+/// the `Ctrl+S` path does. An empty/whitespace name writes nothing and
+/// leaves the document untouched.
+pub fn save_as(doc: &mut PaintDocument, input: &str) -> SaveAsOutcome {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return SaveAsOutcome::EmptyPath;
+    }
+    let path = PathBuf::from(trimmed);
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(error) = std::fs::create_dir_all(parent) {
+                return SaveAsOutcome::Failed {
+                    error: error.to_string(),
+                };
+            }
+        }
+    }
+    match save_document(doc, &path) {
+        Ok(()) => SaveAsOutcome::Saved { path },
+        Err(error) => SaveAsOutcome::Failed { error },
+    }
+}
+
+/// File name for status messages; falls back to the full path.
+fn file_label(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .or_else(|| path.to_str())
+        .unwrap_or("(unnamed)")
+        .to_owned()
 }
 
 /// What a window-close request should do for the current document.
@@ -261,10 +374,47 @@ mod tests {
             key_action("bracketright", false),
             Some(KeyAction::BrushSizeDelta(1))
         );
+        assert_eq!(key_action("Escape", false), Some(KeyAction::CancelStroke));
         // Unmapped keys and Ctrl combinations that are not shell shortcuts.
         assert_eq!(key_action("q", false), None);
         assert_eq!(key_action("p", true), None);
         assert_eq!(key_action("[", true), None);
+    }
+
+    #[test]
+    fn key_action_accepts_every_backend_key_name() {
+        // Win32 reports virtual-key codes: letters and digits are ASCII,
+        // the bracket keys are VK_OEM_4/VK_OEM_6, Escape is 0x1B.
+        assert_eq!(
+            key_action("U+0050", false),
+            Some(KeyAction::SelectTool(PaintTool::Pencil))
+        );
+        assert_eq!(
+            key_action("U+0049", false),
+            Some(KeyAction::SelectTool(PaintTool::Eyedropper))
+        );
+        assert_eq!(key_action("U+005A", true), Some(KeyAction::Undo));
+        assert_eq!(key_action("U+0059", true), Some(KeyAction::Redo));
+        assert_eq!(
+            key_action("U+00DB", false),
+            Some(KeyAction::BrushSizeDelta(-1))
+        );
+        assert_eq!(
+            key_action("U+00DD", false),
+            Some(KeyAction::BrushSizeDelta(1))
+        );
+        assert_eq!(key_action("U+001B", false), Some(KeyAction::CancelStroke));
+        // Cocoa reports the typed character; Escape is the raw control char.
+        assert_eq!(key_action("[", false), Some(KeyAction::BrushSizeDelta(-1)));
+        assert_eq!(key_action("\u{1b}", false), Some(KeyAction::CancelStroke));
+        // Unknown virtual-key codes and unmapped GDK names stay unmapped.
+        assert_eq!(key_action("U+0070", false), None);
+        assert_eq!(key_action("F5", false), None);
+    }
+
+    #[test]
+    fn refresh_policy_includes_cancelled_strokes() {
+        assert!(refresh_after_key_action(KeyAction::CancelStroke));
     }
 
     #[test]
@@ -387,5 +537,47 @@ mod tests {
     fn close_intent_asks_only_for_unsaved_changes() {
         let doc = PaintDocument::new(8, 8).expect("doc");
         assert_eq!(close_intent(&doc), CloseIntent::Close);
+    }
+
+    #[test]
+    fn save_as_requires_a_name_and_records_the_chosen_path() {
+        let mut doc = PaintDocument::new(16, 16).expect("doc");
+        assert_eq!(suggested_save_name(&doc), "untitled.png");
+        assert_eq!(save_shortcut(&doc), None, "untitled documents must ask");
+
+        for blank in ["", "   ", "\t"] {
+            let outcome = save_as(&mut doc, blank);
+            assert_eq!(outcome, SaveAsOutcome::EmptyPath);
+            assert_eq!(outcome.status_message(), "Save As: enter a file name");
+        }
+        assert!(doc.path().is_none(), "a blank name must not save");
+
+        let path = temp_path("save_as.png");
+        let outcome = save_as(&mut doc, &format!("  {}  ", path.display()));
+        assert_eq!(
+            outcome,
+            SaveAsOutcome::Saved { path: path.clone() },
+            "the typed path is trimmed"
+        );
+        assert!(outcome.status_message().starts_with("Saved "));
+        assert_eq!(doc.path(), Some(path.as_path()));
+        assert_eq!(
+            suggested_save_name(&doc),
+            path.file_name().unwrap().to_str().unwrap()
+        );
+        assert_eq!(
+            save_shortcut(&doc),
+            Some(path.clone()),
+            "Ctrl+S now saves over the chosen path"
+        );
+        assert!(!doc.dirty());
+
+        // A directory target fails without losing the document state.
+        let dir = std::env::temp_dir();
+        let failed = save_as(&mut doc, dir.to_str().unwrap());
+        assert!(matches!(failed, SaveAsOutcome::Failed { .. }));
+        assert!(failed.status_message().starts_with("Save failed: "));
+        assert_eq!(doc.path(), Some(path.as_path()));
+        let _ = std::fs::remove_file(&path);
     }
 }

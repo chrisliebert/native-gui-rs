@@ -52,8 +52,8 @@ use std::time::{Duration, Instant};
     all(target_os = "windows", feature = "windows-backend"),
 ))]
 use native_gui_rs::{
-    Backend, CanvasSurface, Color, ContainerDirection, MenuItemId, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, MenuItemId, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -76,10 +76,105 @@ struct MenuItems {
     new: MenuItemId,
     open: MenuItemId,
     save: MenuItemId,
+    save_as: MenuItemId,
     undo: MenuItemId,
     redo: MenuItemId,
     clear: MenuItemId,
     about: MenuItemId,
+}
+
+/// Widgets of the Save As prompt (GH-056). The window is created once and
+/// shown/hidden on demand, the same portable lifecycle the file manager
+/// dialog uses.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+struct SaveAsPrompt {
+    window: WidgetId,
+    input: WidgetId,
+    save: WidgetId,
+    cancel: WidgetId,
+}
+
+/// Creates (but keeps hidden) the Save As prompt window.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn build_save_as_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<SaveAsPrompt> {
+    let window = ui.create(WidgetKind::Window, Some("Save As"))?;
+    let container = ui.create(WidgetKind::Container, None)?;
+    let message = ui.create(WidgetKind::Label, Some("Save to (path or file name):"))?;
+    let input = ui.create(WidgetKind::TextInput, None)?;
+    let buttons = ui.create(WidgetKind::Container, None)?;
+    let save = ui.create(WidgetKind::Button, Some("Save"))?;
+    let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
+    ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    ui.set_container_direction(buttons, ContainerDirection::Horizontal)?;
+    ui.attach(window, container)?;
+    ui.attach(container, message)?;
+    ui.attach(container, input)?;
+    ui.attach(container, buttons)?;
+    ui.attach(buttons, save)?;
+    ui.attach(buttons, cancel)?;
+    ui.set_size(window, 460, 220)?;
+    let _ = ui.set_tooltip(input, "Target file name; .png or .jpg selects the format");
+    let _ = ui.set_accessible_name(message, "Save As prompt");
+    let _ = ui.set_accessible_name(input, "Save As file name");
+    ui.hide(window)?;
+    Ok(SaveAsPrompt {
+        window,
+        input,
+        save,
+        cancel,
+    })
+}
+
+/// Shows the prompt prefilled with the document's own path, or the
+/// documented app-data fallback for untitled documents, so the suggested
+/// target is directly usable (`Ctrl+Shift+S`).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn show_save_as_prompt<B: Backend>(
+    ui: &mut Ui<B>,
+    prompt: &SaveAsPrompt,
+    doc: &PaintDocument,
+) -> GuiResult<()> {
+    let app_data_dir = ui.app_data_dir().ok();
+    let prefill = match doc.path() {
+        Some(path) => path.display().to_string(),
+        None => paint_shell_core::save_path(doc, app_data_dir.as_deref())
+            .display()
+            .to_string(),
+    };
+    ui.set_text(prompt.input, &prefill)?;
+    ui.show(prompt.window)
+}
+
+/// Applies the prompt: a valid path saves and hides the prompt, an empty or
+/// failing path keeps it open so the user can correct the name (GH-056).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn confirm_save_as<B: Backend>(
+    ui: &mut Ui<B>,
+    prompt: &SaveAsPrompt,
+    status: WidgetId,
+    window: WidgetId,
+    doc: &mut PaintDocument,
+    input: &str,
+) {
+    let outcome = paint_shell_core::save_as(doc, input);
+    if matches!(&outcome, paint_shell_core::SaveAsOutcome::Saved { .. }) {
+        let _ = ui.hide(prompt.window);
+        let (title, _) = paint_shell_core::chrome_texts(doc);
+        let _ = ui.set_text(window, &title);
+    }
+    let _ = ui.set_text(status, &outcome.status_message());
 }
 
 /// Publishes the document's pixels as the canvas surface.
@@ -144,6 +239,9 @@ fn native_main() {
     let item_save = ui
         .add_menu_item_with_shortcut(file_menu, "Save", Some("Ctrl+S"))
         .expect("save item");
+    let item_save_as = ui
+        .add_menu_item_with_shortcut(file_menu, "Save As…", Some("Ctrl+Shift+S"))
+        .expect("save as item");
     let item_exit = ui.add_menu_item(file_menu, "Exit").expect("exit item");
     let edit_menu = ui.add_submenu(menu_bar, "Edit").expect("edit menu");
     let item_undo = ui
@@ -163,6 +261,7 @@ fn native_main() {
         new: item_new,
         open: item_open,
         save: item_save,
+        save_as: item_save_as,
         undo: item_undo,
         redo: item_redo,
         clear: item_clear,
@@ -242,6 +341,11 @@ fn native_main() {
     ui.set_size(status, 1100, 24).expect("status size");
     ui.attach(root, status).expect("attach status");
 
+    // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
+    // File menu, or by Ctrl+S while the document is untitled.
+    let prompt = build_save_as_prompt(&mut ui).expect("save as prompt");
+    let mut save_as_input = String::new();
+
     ui.set_layout_root(window).expect("layout root");
 
     let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
@@ -311,6 +415,15 @@ fn native_main() {
         while let Ok(Some(event)) = ui.poll_event() {
             match event {
                 UiEvent::Clicked { widget_id } => {
+                    if widget_id == prompt.save {
+                        confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &save_as_input);
+                        continue;
+                    }
+                    if widget_id == prompt.cancel {
+                        let _ = ui.hide(prompt.window);
+                        let _ = ui.set_text(status, "Save As cancelled");
+                        continue;
+                    }
                     if let Some((_, tool)) = tool_buttons.iter().find(|(id, _)| *id == widget_id) {
                         doc.set_tool(*tool);
                     } else if let Some((_, color)) =
@@ -319,6 +432,13 @@ fn native_main() {
                         doc.set_primary([color.r, color.g, color.b, 255]);
                     }
                     sync_chrome(&mut ui, &doc);
+                }
+                UiEvent::TextChanged { widget_id, text } if widget_id == prompt.input => {
+                    save_as_input = text;
+                }
+                UiEvent::TextSubmitted { widget_id, text } if widget_id == prompt.input => {
+                    save_as_input = text.clone();
+                    confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &text);
                 }
                 UiEvent::ValueChanged { widget_id, value } if widget_id == size_spin => {
                     doc.set_brush_size(value.max(1) as u32);
@@ -393,14 +513,24 @@ fn native_main() {
                         let _ = ui.set_value(size_spin, size as i32);
                         sync_chrome(&mut ui, &doc);
                     }
+                    Some(KeyAction::CancelStroke) => {
+                        // GH-059: Esc restores the pre-stroke pixels.
+                        if doc.stroke_active() {
+                            doc.cancel_stroke();
+                            if paint_shell_core::refresh_after_key_action(KeyAction::CancelStroke) {
+                                let _ = apply_surface(&mut ui, canvas, &doc);
+                            }
+                        }
+                        sync_chrome(&mut ui, &doc);
+                    }
                     None => {}
                 },
                 UiEvent::SelectionChanged {
                     widget_id,
                     selected,
                     ..
-                } if widget_id == open_chooser => {
-                    if let Some(path) = selected {
+                } if widget_id == open_chooser => match selected {
+                    Some(path) => {
                         match PaintDocument::open(Path::new(&path)) {
                             Ok(loaded) => {
                                 doc = loaded;
@@ -414,7 +544,12 @@ fn native_main() {
                         }
                         sync_chrome(&mut ui, &doc);
                     }
-                }
+                    // Chooser cancel must be visible and leave the document
+                    // untouched (B-249 status feedback).
+                    None => {
+                        let _ = ui.set_text(status, "Open cancelled");
+                    }
+                },
                 UiEvent::CloseRequested { widget_id } if widget_id == window => {
                     request_close(&mut ui, window, status, &doc, &mut pending_close_token);
                 }
@@ -441,6 +576,7 @@ fn native_main() {
                         item_id,
                         &menu_items,
                         open_chooser,
+                        &prompt,
                     );
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
@@ -482,11 +618,13 @@ fn handle_menu(
     item_id: MenuItemId,
     menu_items: &MenuItems,
     open_chooser: WidgetId,
+    prompt: &SaveAsPrompt,
 ) {
     let MenuItems {
         new: item_new,
         open: item_open,
         save: item_save,
+        save_as: item_save_as,
         undo: item_undo,
         redo: item_redo,
         clear: item_clear,
@@ -496,24 +634,50 @@ fn handle_menu(
         let _ = ui.activate(open_chooser);
         return;
     }
+    if item_id == item_save_as {
+        // GH-056: Save As always asks for a path.
+        if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+            let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
+        }
+        return;
+    }
+    if item_id == item_save {
+        match paint_shell_core::save_shortcut(doc) {
+            Some(path) => {
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                match paint_shell_core::save_document(doc, &path) {
+                    Ok(()) => {
+                        let (title, _) = paint_shell_core::chrome_texts(doc);
+                        let _ = ui.set_text(window, &title);
+                        let _ = ui.set_text(
+                            status,
+                            &format!("Saved {}", paint_shell_core::suggested_save_name(doc)),
+                        );
+                        return;
+                    }
+                    Err(error) => {
+                        let _ = ui.set_text(status, &format!("Save failed: {error}"));
+                        return;
+                    }
+                }
+            }
+            // An untitled document asks for a path instead of silently
+            // writing to the app-data fallback (PRD §5.5).
+            None => {
+                if let Err(error) = show_save_as_prompt(ui, prompt, doc) {
+                    let _ = ui.set_text(status, &format!("Save As unavailable: {error}"));
+                }
+                return;
+            }
+        }
+    }
     if item_id == item_new {
         if let Ok(fresh) = PaintDocument::new(800, 600) {
             *doc = fresh;
             let _ = ui.set_size(canvas, 800, 600);
             let _ = apply_surface(ui, canvas, doc);
-        }
-    } else if item_id == item_save {
-        let app_data_dir = ui.app_data_dir().ok();
-        let path = paint_shell_core::save_path(doc, app_data_dir.as_deref());
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        match paint_shell_core::save_document(doc, &path) {
-            Ok(()) => println!("[gui_paint] saved {}", path.display()),
-            Err(error) => {
-                let _ = ui.set_text(status, &format!("Save failed: {error}"));
-                return;
-            }
         }
     } else if item_id == item_undo {
         doc.undo();
