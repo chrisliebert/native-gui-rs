@@ -388,7 +388,11 @@ loop {
 
 The `gui_background_tasks` / `mock_background_tasks` pair is the runnable
 reference, and `photo_gallery/thumbs.rs` shows a two-worker pool with
-generation-based stale-result rejection.
+generation-based stale-result rejection. For external processes, the
+`gui_process_monitor` / `mock_process_monitor` pair spawns a child behind a
+`ProcessSource` trait (a scripted double in the headless twin), streams its
+tagged stdout/stderr into a capped log, and cancels by killing and reaping the
+child on a `CANCEL_POLL` cadence while output is quiet.
 
 ## Theming
 

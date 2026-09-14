@@ -554,7 +554,10 @@ mod tests {
 
     #[test]
     fn final_lines_cover_every_outcome() {
-        assert_eq!(final_line(&RunEnd::Exited(Some(0)), 4), "exited 0 — 4 line(s)");
+        assert_eq!(
+            final_line(&RunEnd::Exited(Some(0)), 4),
+            "exited 0 — 4 line(s)"
+        );
         assert_eq!(
             final_line(&RunEnd::Exited(Some(3)), 4),
             "exited 3 (failed) — 4 line(s)"
@@ -605,8 +608,14 @@ mod tests {
         assert_eq!(end, RunEnd::Exited(Some(0)));
 
         fixture.ui.drain_task_commands();
-        assert_eq!(fixture.log_text().as_deref(), Some("out | alpha\nerr | beta"));
-        assert_eq!(fixture.status_text().as_deref(), Some("exited 0 — 2 line(s)"));
+        assert_eq!(
+            fixture.log_text().as_deref(),
+            Some("out | alpha\nerr | beta")
+        );
+        assert_eq!(
+            fixture.status_text().as_deref(),
+            Some("exited 0 — 2 line(s)")
+        );
         assert_eq!(
             fixture.drain_events(),
             vec![UiEvent::Task(TaskEvent::Finished { task: token.id() })]
@@ -633,7 +642,10 @@ mod tests {
         assert_eq!(lines.len(), LOG_LINES);
         assert_eq!(lines.first(), Some(&"out | line 08"));
         assert_eq!(lines.last(), Some(&"out | line 19"));
-        assert_eq!(fixture.status_text().as_deref(), Some("exited 0 — 20 line(s)"));
+        assert_eq!(
+            fixture.status_text().as_deref(),
+            Some("exited 0 — 20 line(s)")
+        );
     }
 
     #[test]
@@ -649,7 +661,10 @@ mod tests {
 
         fixture.ui.drain_task_commands();
         let status = fixture.status_text().expect("status text");
-        assert!(status.starts_with("spawn failed: "), "status was {status:?}");
+        assert!(
+            status.starts_with("spawn failed: "),
+            "status was {status:?}"
+        );
         match fixture.drain_events().as_slice() {
             [UiEvent::Task(TaskEvent::Failed { task, message })] => {
                 assert_eq!(*task, token.id());
@@ -692,7 +707,10 @@ mod tests {
         // observes the cancel is scheduler-dependent; both are legitimate.
         assert!(status.starts_with("cancelled — "), "status was {status:?}");
         let log = fixture.log_text().expect("log text");
-        assert!(log == "out | first" || log == "out | first\nout | second", "log was {log:?}");
+        assert!(
+            log == "out | first" || log == "out | first\nout | second",
+            "log was {log:?}"
+        );
         assert_eq!(
             fixture.drain_events(),
             vec![UiEvent::Task(TaskEvent::Finished { task: token.id() })]
@@ -728,7 +746,12 @@ mod tests {
         let token = fixture.proxy.start_task();
         let plan = ProcessPlan::Scripted(
             (0..100)
-                .flat_map(|i| [out(&format!("tick {i}")), ScriptedStep::Wait(Duration::from_millis(20))])
+                .flat_map(|i| {
+                    [
+                        out(&format!("tick {i}")),
+                        ScriptedStep::Wait(Duration::from_millis(20)),
+                    ]
+                })
                 .collect(),
         );
         let handle = spawn_run(fixture.proxy.clone(), token, fixture.targets, plan);

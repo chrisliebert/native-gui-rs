@@ -179,6 +179,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation.",
         "widget_doc": "example-gallery.md#application-and-api-demonstrations",
     },
+    "gui_process_monitor": {
+        "title": "Process Monitor",
+        "category": "demo",
+        "description": "Spawn a child process and stream its stdout/stderr through `UiProxy`: a capped log tail, running/exited/cancelled status lines, and cooperative cancellation that kills and reaps the child.",
+        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+    },
     "gui_taborder": {
         "title": "Tab Order",
         "category": "demo",
