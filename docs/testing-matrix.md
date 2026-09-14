@@ -164,6 +164,10 @@ cargo run --example mock_photo_gallery
 
 Screenshot runs must pin the scanned folder with `NGRS_GALLERY_FOLDER=<dir>`;
 the shell otherwise falls back to the machine's personal `Pictures` folder.
+The Windows capture script does this automatically (GALLERY-013 / B-363): it
+seeds a deterministic 12-image sample set under `target/capture-samples/`,
+pins `APPDATA` to `target/capture-appdata/` (so persisted ratings/settings
+stay out of the real profile), and restores both afterwards.
 
 ## Per-feature screenshot gallery
 

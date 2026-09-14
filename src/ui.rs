@@ -100,6 +100,22 @@ pub trait Backend {
         let _ = widget_id;
         None
     }
+    /// Hosts an advanced-control family inside `host` and reports the
+    /// runtime capability record for that family (ADV-002 §4, B-359).
+    ///
+    /// The default refuses with a typed error, so a lane never silently
+    /// pretends to host a family; Mock and Win32 override this behind the
+    /// family's Cargo feature.
+    fn host_advanced_control(
+        &mut self,
+        host: WidgetId,
+        family: crate::advanced::AdvancedFamily,
+    ) -> GuiResult<crate::advanced::AdvancedHostCapabilities> {
+        let _ = (host, family);
+        Err(GuiError::UnsupportedCapability(
+            "advanced_control".to_owned(),
+        ))
+    }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
@@ -419,6 +435,12 @@ pub struct Ui<B: Backend> {
     pending_events: VecDeque<UiEvent>,
     /// Lazily created background-command channel: shared proxy + receiver.
     task_channel: Option<(UiProxy, std::sync::mpsc::Receiver<TaskCommand>)>,
+    /// Next advanced operation id (ADV-002 §7, B-359); allocated by the
+    /// feature-gated advanced facades.
+    #[cfg(feature = "property-grid")]
+    pub(crate) next_operation_id: u64,
+    /// Pending advanced operations, allocated by the facade.
+    pub(crate) pending_operations: std::collections::HashSet<crate::advanced::OperationId>,
 }
 
 impl<B: Backend> Ui<B> {
@@ -444,6 +466,9 @@ impl<B: Backend> Ui<B> {
             taffy: taffy::TaffyTree::new(),
             taffy_nodes: std::collections::HashMap::new(),
             pending_events: VecDeque::new(),
+            #[cfg(feature = "property-grid")]
+            next_operation_id: 1,
+            pending_operations: std::collections::HashSet::new(),
             task_channel: None,
         }
     }

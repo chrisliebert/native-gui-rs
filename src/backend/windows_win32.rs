@@ -383,6 +383,10 @@ pub struct Win32Backend {
     demo_cube_widgets: HashSet<WidgetId>,
     container_directions: HashMap<WidgetId, ContainerDirection>,
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Widgets hidden with `Ui::hide` (GALLERY-014, B-364). Hidden children
+    /// are skipped by `layout_plan`, so their slot is freed for siblings
+    /// (GTK box parity), and `hide`/`show` reflow the tree.
+    hidden_widgets: HashSet<WidgetId>,
     widget_parents: HashMap<WidgetId, WidgetId>,
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
     explicit_positions: HashMap<WidgetId, (i32, i32)>,
@@ -417,6 +421,19 @@ pub struct Win32Backend {
     /// pages attached later pick their label up and by the removal path so
     /// the list stays index-aligned with the strip.
     tab_items: HashMap<WidgetId, Vec<String>>,
+    /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
+    #[cfg(feature = "property-grid")]
+    property_grid_hosts: HashSet<WidgetId>,
+    /// Bound PropertyGrid models per host (the spike keeps the Rust-owned
+    /// model server-side so value application stays validated).
+    #[cfg(feature = "property-grid")]
+    property_grid_models: HashMap<WidgetId, crate::PropertyModel>,
+    /// Node ids applied through `set_property_value`, in call order.
+    #[cfg(feature = "property-grid")]
+    property_grid_applied: Vec<(WidgetId, crate::PropertyId)>,
+    /// Coalesced refresh counts per host.
+    #[cfg(feature = "property-grid")]
+    property_grid_refreshes: HashMap<WidgetId, usize>,
     menus: HashMap<MenuId, HMENU>,
     /// Submenus are rendered inside drop-downs, where Windows right-aligns
     /// text after a tab; menu-bar menus must not carry shortcut text.
@@ -501,6 +518,7 @@ impl Win32Backend {
                 demo_cube_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
                 child_order: HashMap::new(),
+                hidden_widgets: HashSet::new(),
                 widget_parents: HashMap::new(),
                 explicit_sizes: HashMap::new(),
                 explicit_positions: HashMap::new(),
@@ -533,6 +551,14 @@ impl Win32Backend {
                 file_drop_targets: HashSet::new(),
                 active_drag: None,
                 pending_events: VecDeque::new(),
+                #[cfg(feature = "property-grid")]
+                property_grid_hosts: HashSet::new(),
+                #[cfg(feature = "property-grid")]
+                property_grid_models: HashMap::new(),
+                #[cfg(feature = "property-grid")]
+                property_grid_applied: Vec::new(),
+                #[cfg(feature = "property-grid")]
+                property_grid_refreshes: HashMap::new(),
                 canvas_scenes: HashMap::new(),
                 canvas_surfaces: HashMap::new(),
                 ime_preedits: HashMap::new(),
@@ -670,6 +696,12 @@ impl Win32Backend {
             let Some(widget) = self.widgets.get(&child_id) else {
                 continue;
             };
+            // Hidden children leave the flow entirely (GALLERY-014, B-364):
+            // GTK boxes skip invisible children, and skipping them here lets
+            // a reflow hand the freed slot to the following siblings.
+            if self.hidden_widgets.contains(&child_id) {
+                continue;
+            }
             let (mut width, mut height) = self.preferred_size(child_id)?;
             let explicit_size = self
                 .explicit_sizes
@@ -2217,6 +2249,32 @@ impl IDispatch_Impl for NgrsAccessible_Impl {
 }
 
 impl Backend for Win32Backend {
+    #[cfg(feature = "property-grid")]
+    fn host_advanced_control(
+        &mut self,
+        host: WidgetId,
+        family: crate::advanced::AdvancedFamily,
+    ) -> GuiResult<crate::advanced::AdvancedHostCapabilities> {
+        if !self.widgets.contains_key(&host) {
+            return Err(GuiError::WidgetNotFound(host.0));
+        }
+        match family {
+            crate::advanced::AdvancedFamily::PropertyGrid => {
+                self.property_grid_hosts.insert(host);
+                Ok(crate::advanced::AdvancedHostCapabilities {
+                    supported: true,
+                    portable: true,
+                    engine: None,
+                    decisions: crate::advanced::DecisionCounters::new(),
+                })
+            }
+            other => Err(GuiError::UnsupportedCapability(format!(
+                "advanced_control_{}",
+                other.as_str()
+            ))),
+        }
+    }
+
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let display_text = spec.text.clone().unwrap_or_default();
         let text_owned = if spec.kind == WidgetKind::TextArea {
@@ -4044,6 +4102,7 @@ impl Backend for Win32Backend {
         unsafe {
             let _ = ShowWindow(widget.hwnd, SW_SHOW);
         }
+        self.hidden_widgets.remove(&widget_id);
 
         self.reflow_from(widget_id)?;
 
@@ -4082,6 +4141,22 @@ impl Backend for Win32Backend {
 
         unsafe {
             let _ = ShowWindow(widget.hwnd, SW_HIDE);
+        }
+        self.hidden_widgets.insert(widget_id);
+        // Reflow so the freed slot is reclaimed (GALLERY-014, B-364).
+        self.reflow_from(widget_id)?;
+
+        // Keep overlay children aligned with the reflowed layout, mirroring
+        // the `show` path.
+        let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+        for tabs_id in tab_ids {
+            let _ = self.layout_tab_pages(tabs_id);
+        }
+        let buddies: Vec<HWND> = self.spin_buddies.values().copied().collect();
+        for buddy in buddies {
+            unsafe {
+                let _ = InvalidateRect(Some(buddy), None, true);
+            }
         }
         Ok(())
     }
@@ -4187,6 +4262,7 @@ impl Backend for Win32Backend {
         for children in self.child_order.values_mut() {
             children.retain(|&id| id != widget_id);
         }
+        self.hidden_widgets.remove(&widget_id);
         self.demo_cube_widgets.remove(&widget_id);
         self.canvas_scenes.remove(&widget_id);
         self.canvas_surfaces.remove(&widget_id);
@@ -7545,6 +7621,66 @@ unsafe extern "system" fn data_grid_window_proc(
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
+/// ADV-002b (B-359): the Win32 arm of the PropertyGrid substrate.
+///
+/// The spike keeps the Rust-owned model server-side (validation stays
+/// shared), applies per-node values, and turns a coalesced refresh into a
+/// real `InvalidateRect` on the host window. No native grid engine is
+/// involved, so the family reports `portable: true` with no engine record.
+#[cfg(feature = "property-grid")]
+impl crate::advanced::PropertyGridBackend for Win32Backend {
+    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
+        crate::advanced::PropertyGridCapabilities {
+            supported: true,
+            portable: true,
+            engine: None,
+            native_editors: false,
+            virtualization: false,
+        }
+    }
+
+    fn bind_property_model(
+        &mut self,
+        host: WidgetId,
+        model: &crate::properties::PropertyModel,
+    ) -> GuiResult<()> {
+        if !self.widgets.contains_key(&host) {
+            return Err(GuiError::WidgetNotFound(host.0));
+        }
+        self.property_grid_models.insert(host, model.clone());
+        Ok(())
+    }
+
+    fn set_property_value(
+        &mut self,
+        host: WidgetId,
+        id: crate::properties::PropertyId,
+        value: &crate::properties::PropertyValue,
+    ) -> GuiResult<()> {
+        let Some(model) = self.property_grid_models.get_mut(&host) else {
+            return Err(GuiError::UnsupportedCapability(
+                "property_grid_unbound".to_owned(),
+            ));
+        };
+        model
+            .set_value(id, value.clone())
+            .map_err(|error| GuiError::Backend(format!("property model: {error}")))?;
+        self.property_grid_applied.push((host, id));
+        Ok(())
+    }
+
+    fn refresh_property_grid(&mut self, host: WidgetId) -> GuiResult<()> {
+        let Some(hwnd) = self.widgets.get(&host).map(|widget| widget.hwnd) else {
+            return Err(GuiError::WidgetNotFound(host.0));
+        };
+        *self.property_grid_refreshes.entry(host).or_insert(0) += 1;
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -8251,6 +8387,142 @@ mod tests {
             .get_or_init(|| std::sync::Mutex::new(()))
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// ADV-002b runtime evidence: the hosting hook works on a real window,
+    /// capabilities are honest, model binding allocates a `Ui` operation id,
+    /// and a batch commit applies coalesced values plus one real
+    /// `InvalidateRect` refresh per host.
+    #[cfg(feature = "property-grid")]
+    #[test]
+    fn property_grid_substrate_hosts_binds_and_refreshes() {
+        use crate::properties::{PropertyEditor, PropertyModel, PropertyValue};
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsAdvSpike").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Advanced spike"))
+            .expect("window creates");
+        ui.show(window).expect("window shows");
+
+        let caps = ui
+            .host_advanced_control(window, crate::advanced::AdvancedFamily::PropertyGrid)
+            .expect("hosts property grid");
+        assert!(caps.supported);
+        assert!(caps.portable, "the Rust-owned model drives the control");
+        assert!(
+            caps.engine.is_none(),
+            "PropertyGrid composes native controls"
+        );
+        ui.host_advanced_control(window, crate::advanced::AdvancedFamily::PropertyGrid)
+            .expect("hosting is idempotent");
+
+        let mut model = PropertyModel::new();
+        let width = model
+            .add_property(
+                None,
+                "Width",
+                PropertyEditor::Numeric,
+                PropertyValue::Int(320),
+            )
+            .expect("property adds");
+        let bind = ui.bind_property_model(window, &model).expect("binds");
+        assert!(ui.operation_pending(bind));
+        assert!(ui.complete_operation(bind));
+        assert!(
+            !ui.cancel_operation(bind),
+            "stale cancellation answers false"
+        );
+
+        let mut scope = ui.begin_batch();
+        scope.set_property_value(window, width, PropertyValue::Int(320));
+        scope.set_property_value(window, width, PropertyValue::Int(640));
+        let report = scope.commit().expect("batch commits");
+        assert_eq!(report.applied_nodes, 1, "repeats coalesce to one node");
+        assert_eq!(report.refreshed_hosts, 1);
+        assert_eq!(
+            ui.backend().property_grid_refreshes.get(&window).copied(),
+            Some(1),
+            "one coalesced refresh per host"
+        );
+        let stored = ui
+            .backend()
+            .property_grid_models
+            .get(&window)
+            .expect("model bound");
+        assert_eq!(stored.value(width), Some(&PropertyValue::Int(640)));
+
+        let unknown = ui.host_advanced_control(
+            WidgetId(424242),
+            crate::advanced::AdvancedFamily::PropertyGrid,
+        );
+        assert!(matches!(unknown, Err(GuiError::WidgetNotFound(_))));
+        let styled = ui.host_advanced_control(window, crate::advanced::AdvancedFamily::StyledText);
+        assert!(matches!(styled, Err(GuiError::UnsupportedCapability(_))));
+    }
+
+    /// GALLERY-014 runtime evidence: hiding a layout child frees its slot for
+    /// its siblings (GTK box parity) and showing it restores the slot.
+    #[test]
+    fn hidden_children_free_their_layout_slot_and_restore_on_show() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsHideSpike").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Hide spike"))
+            .expect("window creates");
+        let row = ui.create(WidgetKind::Container, None).expect("row creates");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("direction sets");
+        let first = ui.create(WidgetKind::Button, Some("One")).expect("b1");
+        let second = ui.create(WidgetKind::Button, Some("Two")).expect("b2");
+        let third = ui.create(WidgetKind::Button, Some("Three")).expect("b3");
+        ui.attach(window, row).expect("row attaches");
+        ui.attach(row, first).expect("b1 attaches");
+        ui.attach(row, second).expect("b2 attaches");
+        ui.attach(row, third).expect("b3 attaches");
+        for id in [first, second, third] {
+            ui.set_size(id, 100, 40).expect("button size");
+        }
+        ui.set_size(row, 600, 60).expect("row size");
+        ui.show(window).expect("window shows");
+
+        let hwnd = |ui: &Ui<Win32Backend>, id: WidgetId| {
+            ui.backend().widgets.get(&id).expect("widget").hwnd
+        };
+        let left_of = |hwnd: HWND| {
+            let mut rect = RECT::default();
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            rect.left
+        };
+
+        let first_left = left_of(hwnd(&ui, first));
+        let second_left = left_of(hwnd(&ui, second));
+        let third_left = left_of(hwnd(&ui, third));
+        let gap = second_left - first_left;
+        assert!(gap > 0, "siblings lay out side by side");
+        assert_eq!(third_left - second_left, gap, "spacing is uniform");
+
+        ui.hide(second).expect("hides");
+        assert!(
+            !unsafe { IsWindowVisible(hwnd(&ui, second)) }.as_bool(),
+            "the widget hides natively"
+        );
+        assert_eq!(
+            left_of(hwnd(&ui, third)),
+            second_left,
+            "the freed slot is reclaimed by the following sibling"
+        );
+
+        ui.show(second).expect("shows");
+        assert_eq!(
+            left_of(hwnd(&ui, third)),
+            third_left,
+            "showing restores the original slot"
+        );
     }
 
     /// Drains the thread's queued messages, keeping only the focus

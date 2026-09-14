@@ -1,6 +1,6 @@
 # Advanced-control architecture RFC (ADV-002)
 
-Status: **draft for implementation** (B-358, 2026-09-14) — the executable proof is B-359.
+Status: **implemented skeleton** (RFC: B-358; spike: B-359, 2026-09-14) — Mock + Win32 are proven, GTK carries a typed default until the Linux lane verifies real hosting.
 Source of intent: `docs/advanced-controls-five-year-plan.md` section 2 ("Shared architecture
 target"), capability manifests P1–P10 / S1–S18 / W1–W12, and the conformance plan in
 `docs/advanced-controls-test-plan.md`.
@@ -274,3 +274,34 @@ impl Ui<B> { pub fn begin_batch(&mut self) -> BatchScope<'_, B>; }
 The spike deliberately lands the **skeleton** (types + one family, PropertyGrid) to prove the
 pattern; StyledText and WebView adopt the shapes in their own rows (B-079+, B-086+) without
 changing this RFC's contracts.
+
+## 14. Spike outcome (B-359, 2026-09-14)
+
+The skeleton landed behind `property-grid` (aggregate `advanced-controls`; `styled-text` and
+`webview` compile as placeholders).
+
+- **Base hook.** `Backend::host_advanced_control` with a typed
+  `UnsupportedCapability("advanced_control")` default, plus `AdvancedFamily`, `EngineInfo`, and
+  `AdvancedHostCapabilities` (which carries `DecisionCounters`). Mock and Win32 override it under
+  the feature; unknown hosts answer `WidgetNotFound` and hosting is idempotent.
+- **Family surface.** `PropertyGridBackend` (`property_grid_capabilities`,
+  `bind_property_model`, `set_property_value`, `refresh_property_grid`) with the typed `Ui`
+  facade (`property_grid_capabilities`, `bind_property_model` allocating the `OperationId`,
+  `set_property_value`, `begin_batch`). Refinement vs §5: backend methods return
+  `GuiResult<()>`; operation ids are allocated by `Ui`, as §7 requires.
+- **Correlation.** `OperationId` allocation is per `Ui`;
+  `Ui::{operation_pending, cancel_operation, complete_operation}` answer `false` for stale ids
+  instead of erroring.
+- **Decisions.** `DecisionToken::{decide, timeout, resolve}` is one-shot and defaults to deny;
+  `DecisionCounters` record requested/allowed/denied/timed-out.
+- **Batching.** `BatchScope::{set_property_value, mutations, distinct_nodes, commit}` coalesces
+  repeats per node, commits one backend call per node plus one refresh per host, and reports a
+  `BatchReport`.
+- **Lane status.** Mock (portable; engine-free by default, injectable engine record for the
+  reporting path) and Win32 (Rust-owned model kept server-side; coalesced refresh performs a real
+  `InvalidateRect`) are proven by
+  `batch_coalesces_mutations_and_commits_final_state` and
+  `property_grid_substrate_hosts_binds_and_refreshes`. GTK carries a typed default
+  (`supported: false`, `UnsupportedCapability("property_grid_gtk_pending")`) that compiles for the
+  Linux CI lane without touching GTK APIs; real GTK hosting is the outstanding native proof on
+  B-069, and Cocoa adopts these shapes in its own rows.

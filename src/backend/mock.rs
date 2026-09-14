@@ -39,6 +39,21 @@ pub struct MockBackend {
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
+    /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
+    #[cfg(feature = "property-grid")]
+    pub advanced_hosts: std::collections::HashSet<WidgetId>,
+    /// Diagnostic engine record injected by tests (`None` = engine-free Mock).
+    #[cfg(feature = "property-grid")]
+    pub advanced_engine: Option<crate::advanced::EngineInfo>,
+    /// Bound PropertyGrid models per host.
+    #[cfg(feature = "property-grid")]
+    pub property_grid_models: HashMap<WidgetId, crate::PropertyModel>,
+    /// Node ids applied through `set_property_value`, in call order.
+    #[cfg(feature = "property-grid")]
+    pub property_grid_applied: Vec<(WidgetId, crate::PropertyId)>,
+    /// Coalesced refresh counts per host.
+    #[cfg(feature = "property-grid")]
+    pub property_grid_refreshes: HashMap<WidgetId, usize>,
     /// Set by `UiProxy` posts; `wait_event`/`poll_event` report the internal
     /// `UiEvent::TasksPending` once per set so `Ui` can drain the queue.
     wake_flag: Arc<AtomicBool>,
@@ -89,6 +104,32 @@ impl MockBackend {
 }
 
 impl Backend for MockBackend {
+    #[cfg(feature = "property-grid")]
+    fn host_advanced_control(
+        &mut self,
+        host: WidgetId,
+        family: crate::advanced::AdvancedFamily,
+    ) -> GuiResult<crate::advanced::AdvancedHostCapabilities> {
+        if !self.created.contains_key(&host) {
+            return Err(GuiError::WidgetNotFound(host.0));
+        }
+        match family {
+            crate::advanced::AdvancedFamily::PropertyGrid => {
+                self.advanced_hosts.insert(host);
+                Ok(crate::advanced::AdvancedHostCapabilities {
+                    supported: true,
+                    portable: true,
+                    engine: self.advanced_engine.clone(),
+                    decisions: crate::advanced::DecisionCounters::new(),
+                })
+            }
+            other => Err(GuiError::UnsupportedCapability(format!(
+                "advanced_control_{}",
+                other.as_str()
+            ))),
+        }
+    }
+
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         self.created.insert(spec.id, spec.clone());
         Ok(())
@@ -777,5 +818,50 @@ impl Backend for MockBackend {
             let guard = lock.lock().unwrap_or_else(|poison| poison.into_inner());
             let _ = cvar.wait_timeout(guard, std::time::Duration::from_millis(5));
         }
+    }
+}
+
+#[cfg(feature = "property-grid")]
+impl crate::advanced::PropertyGridBackend for MockBackend {
+    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
+        crate::advanced::PropertyGridCapabilities {
+            supported: true,
+            portable: true,
+            engine: self.advanced_engine.clone(),
+            native_editors: false,
+            virtualization: false,
+        }
+    }
+
+    fn bind_property_model(
+        &mut self,
+        host: WidgetId,
+        model: &crate::properties::PropertyModel,
+    ) -> GuiResult<()> {
+        self.property_grid_models.insert(host, model.clone());
+        Ok(())
+    }
+
+    fn set_property_value(
+        &mut self,
+        host: WidgetId,
+        id: crate::properties::PropertyId,
+        value: &crate::properties::PropertyValue,
+    ) -> GuiResult<()> {
+        let Some(model) = self.property_grid_models.get_mut(&host) else {
+            return Err(GuiError::UnsupportedCapability(
+                "property_grid_unbound".to_owned(),
+            ));
+        };
+        model
+            .set_value(id, value.clone())
+            .map_err(|error| GuiError::Backend(format!("property model: {error}")))?;
+        self.property_grid_applied.push((host, id));
+        Ok(())
+    }
+
+    fn refresh_property_grid(&mut self, host: WidgetId) -> GuiResult<()> {
+        *self.property_grid_refreshes.entry(host).or_insert(0) += 1;
+        Ok(())
     }
 }
