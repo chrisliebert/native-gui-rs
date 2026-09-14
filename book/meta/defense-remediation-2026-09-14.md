@@ -126,12 +126,16 @@ BD-08, BD-09, BD-10 accepted as designed.
 - `python scripts/check_book.py --self-test` — **PASS** (fixtures: healthy book
   clean; broken link, missing skeleton, unreferenced chapter all caught).
 - `python scripts/check_book.py` — **0 issues** (SUMMARY parity, skeletons, links,
-  outline references).
+  outline references). The checker earned its keep immediately: it detected the
+  `meta/OUTLINE.md` row corruption (rows 24/29/34/A lost to an editing accident;
+  duplicated stale rows), which was repaired and re-verified (duplicate scan clean).
+- `python scripts/check_book.py --pages` — 50 content files, 66,611 words,
+  **222.0 pp** (now the authoritative progress figure in `meta/OUTLINE.md`).
 - Book-wide relative-link check — **0 broken**.
 - `cargo test` — **PASS**.
 - `cargo check --examples` — **PASS**.
-- `python scripts/check_backlog.py` — **0 issues / 0 warnings** (B-376 closed;
-  B-377/B-378 filed).
+- `python scripts/check_backlog.py` — **359 rows, 0 issues / 0 warnings** (B-376
+  closed; B-377/B-378 filed open).
 
 *Board note:* the next examination should re-audit BD-01 progress (page totals in
 `meta/OUTLINE.md`) and BD-02 outcomes (B-378 decision record). A suitable trigger is
