@@ -2,6 +2,7 @@ use crate::WidgetId;
 use crate::{MenuId, MenuItemId};
 
 use crate::async_ui::TaskEvent;
+use crate::displays::DisplayInfo;
 use crate::theme::ThemeMode;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -219,6 +220,16 @@ pub enum UiEvent {
     /// preference can always be re-read through `Ui::system_theme_mode`.
     ThemeChanged {
         mode: ThemeMode,
+    },
+    /// The window's display metrics changed (CAP-005): a DPI or monitor
+    /// transition was observed.
+    ///
+    /// Reported by backends whose `Backend::display_capabilities()` has
+    /// `dpi_change_events` true. The payload is a fresh [`DisplayInfo`] for
+    /// the display the window is now on. Informational: apps decide whether
+    /// to re-layout or re-query `Ui::displays()`.
+    DisplayChanged {
+        display: DisplayInfo,
     },
     /// Internal wake marker posted by a backend's event-loop wake hook when
     /// background commands are queued (see `Backend::wake_handle`). `Ui`

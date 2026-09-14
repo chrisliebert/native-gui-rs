@@ -6,6 +6,7 @@ use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
 use crate::async_ui::{
     TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
+use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
@@ -355,6 +356,28 @@ pub trait Backend {
             size,
             "no native mapping on this backend",
         ))
+    }
+    /// Reports the lane's display-metric support (CAP-005).
+    ///
+    /// Capability query: [`DisplayCapabilities::none`] is an honest default
+    /// (no detection) instead of the typed error used by setters.
+    fn display_capabilities(&self) -> DisplayCapabilities {
+        DisplayCapabilities::none()
+    }
+    /// Enumerates connected displays (CAP-005).
+    ///
+    /// Default: returns [`GuiError::UnsupportedCapability`] — a lane that
+    /// cannot enumerate must not fabricate monitor geometry. DPI/monitor
+    /// transitions arrive as [`UiEvent::DisplayChanged`] when
+    /// [`Backend::display_capabilities`] advertises `dpi_change_events`.
+    fn displays(&self) -> GuiResult<Vec<DisplayInfo>> {
+        Err(GuiError::UnsupportedCapability(
+            "display_metrics".to_owned(),
+        ))
+    }
+    /// Returns the primary display (CAP-005); derived from [`Backend::displays`].
+    fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
+        Ok(self.displays()?.into_iter().find(|display| display.primary))
     }
     /// Blocks until the next UI event is available.
     ///
@@ -1620,6 +1643,27 @@ impl<B: Backend> Ui<B> {
     /// Returns the backend's system theme detection capabilities (CAP-004c).
     pub fn theme_capabilities(&self) -> ThemeCapabilities {
         self.backend.theme_capabilities()
+    }
+
+    /// Returns the backend's display-metric capabilities (CAP-005).
+    pub fn display_capabilities(&self) -> DisplayCapabilities {
+        self.backend.display_capabilities()
+    }
+
+    /// Enumerates the connected displays (CAP-005).
+    ///
+    /// On lanes that cannot enumerate this returns the typed
+    /// [`GuiError::UnsupportedCapability`]; check [`Ui::display_capabilities`]
+    /// first when the app has a fallback path. DPI/monitor transitions arrive
+    /// as [`UiEvent::DisplayChanged`].
+    pub fn displays(&self) -> GuiResult<Vec<DisplayInfo>> {
+        self.backend.displays()
+    }
+
+    /// Returns the primary display (CAP-005), or `None` when enumeration
+    /// succeeds but reports no primary.
+    pub fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
+        self.backend.primary_display()
     }
 
     /// Returns the OS light/dark preference when the backend can detect it
@@ -3099,6 +3143,66 @@ mod tests {
             ui.set_data_grid_row_height(window, 0, 30),
             Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
         ));
+    }
+
+    #[test]
+    fn display_metrics_fixture_records_capabilities_and_change_events() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        // Honest default: no capabilities, no fabricated geometry.
+        assert_eq!(ui.display_capabilities(), DisplayCapabilities::none());
+        assert!(matches!(
+            ui.displays(),
+            Err(GuiError::UnsupportedCapability(ref capability)) if capability == "display_metrics"
+        ));
+
+        let primary = DisplayInfo::new(
+            1,
+            "mock-primary",
+            crate::DisplayRect::new(0, 0, 1920, 1080),
+            crate::DisplayRect::new(0, 0, 1920, 1040),
+            1.0,
+            true,
+        );
+        let secondary = DisplayInfo::new(
+            2,
+            "mock-secondary",
+            crate::DisplayRect::new(1920, 0, 1280, 1024),
+            crate::DisplayRect::new(1920, 0, 1280, 984),
+            1.25,
+            false,
+        );
+        ui.backend_mut()
+            .set_displays(vec![primary.clone(), secondary.clone()]);
+        assert!(ui.display_capabilities().enumeration);
+        assert_eq!(
+            ui.displays().expect("fixture enumerates"),
+            vec![primary.clone(), secondary.clone()]
+        );
+        assert_eq!(
+            ui.primary_display().expect("primary query"),
+            Some(primary.clone())
+        );
+
+        // Injection advertises the event support and queues the typed event.
+        ui.backend_mut().inject_display_change(secondary.clone());
+        assert!(ui.display_capabilities().dpi_change_events);
+        assert_eq!(
+            ui.poll_event().expect("poll"),
+            Some(UiEvent::DisplayChanged {
+                display: secondary.clone()
+            })
+        );
+
+        // Explicit capability control stays available for hostile fixtures.
+        ui.backend_mut()
+            .set_display_capabilities(DisplayCapabilities::none());
+        assert_eq!(ui.display_capabilities(), DisplayCapabilities::none());
+        assert_eq!(
+            ui.displays().expect("fixture still enumerates"),
+            vec![primary, secondary]
+        );
     }
 
     #[test]
