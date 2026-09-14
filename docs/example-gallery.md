@@ -14,6 +14,69 @@ screenshot cells are generated from the capture files in `docs/screenshots/` by
 `python3 scripts/update_screenshot_gallery.py`; edit the capture scripts or the
 generator metadata, not the generated rows.
 
+## Authoring styles: before and after
+
+The older examples below were written before the developer-experience
+bootstrap landed; a new app starts much smaller. Same counter app, two eras:
+
+**Before** — per-platform `main` with `#[cfg]` plumbing (abridged; the old
+template ran ~70 lines for this app):
+
+```rust
+#[cfg(not(any(feature = "windows-backend", all(feature = "gtk-backend", target_os = "linux"))))]
+use native_gui_rs::backend::mock::MockBackend as CurrentBackend;
+#[cfg(feature = "windows-backend")]
+use native_gui_rs::backend::windows_win32::Win32Backend as CurrentBackend;
+// ...30+ more lines of cfg-selected backend construction and GTK init...
+
+fn main() {
+    let backend = /* cfg-selected */;
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Counter")).expect("create window");
+    // ...manual attach/wiring, then a 16 ms sleep loop...
+    while !closed.get() {
+        ui.dispatch_events(|event| {
+            /* if widget_id == button { ... } */
+        })
+        .expect("dispatch");
+        std::thread::sleep(Duration::from_millis(16));
+    }
+}
+```
+
+**After** — one `main` on the prelude, typed messages, no platform names
+(full listing in the [tutorial](tutorial.md#your-first-app); checked in as
+`examples/first_app.rs`):
+
+```rust
+use native_gui_rs::prelude::*;
+
+impl<B: Backend> App<B> for Hello {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        /* create window, label, quit button; attach; routes.on(quit, Msg::Quit) */
+    }
+
+    fn update(&mut self, _ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if let Some(Msg::Quit) = self.routes.translate(&event) {
+            return Ok(AppFlow::Exit);
+        }
+        Ok(AppFlow::Continue)
+    }
+}
+
+fn main() -> GuiResult<()> {
+    app::run("Hello", Hello::default()) // no #[cfg], no backend types
+}
+```
+
+The DX program behind this — `app::run` (DX-002), handler context (DX-003),
+typed `Routes` (DX-004), memoized `Bindings` (DX-005), and the
+`native_gui_rs::prelude` (DX-008) — is documented in the
+[App-Authoring DX Research](spikes/app-authoring-dx-research.md) and applied
+by the [tutorial](tutorial.md) and [cookbook](cookbook.md). Existing
+examples remain valid: manual `Ui` loops are still the right tool for
+embedded flows and custom event sources.
+
 ## App-style applications
 
 These examples show complete desktop workflows rather than one isolated

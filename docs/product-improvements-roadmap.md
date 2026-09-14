@@ -16,22 +16,71 @@ The desktop roadmap also supplies prerequisites for mobile: M4 establishes the U
 
 | ID | Theme | Scope | Priority | Effort | Status |
 |---|---|---|---|---|---|
-| M1 | macOS backend parity | Implement Backend trait coverage and parity tests | P0 | XL | Planned |
-| M2 | Theming | Add Theme API, style tokens, and per-widget overrides | P1 | L | Planned |
-| M3 | System theme integration | Light/dark detection plus runtime updates | P1 | M | Planned |
-| M4 | Async bridge | Safe task scheduling and UI-thread message bridge | P1 | L | Planned |
-| M5 | State and data binding | Observable store with widget bindings | P1 | XL | Planned |
-| M6 | Localization | Locale-aware text and formatting APIs | P1 | M | Planned |
-| M7 | Accessibility | Focus order, labels, keyboard navigation | P1 | L | Planned |
-| M8 | Declarative macro | Ergonomic DSL for widget trees and bindings | P2 | L | Planned |
-| M9 | GUI builder round-trip | JSON import/export and live preview improvements | P2 | M | Planned |
-| M10 | Visual regression tests | Deterministic snapshots for Mock backend | P2 | M | Planned |
-| M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | Planned |
+| M1 | macOS backend parity | Implement Backend trait coverage and parity tests | P0 | XL | In development |
+| M2 | Theming | Add Theme API, style tokens, and per-widget overrides | P1 | L | In progress |
+| M3 | System theme integration | Light/dark detection plus runtime updates | P1 | M | In progress |
+| M4 | Async bridge | Safe task scheduling and UI-thread message bridge | P1 | L | Shipped |
+| M5 | State and data binding | Observable store with widget bindings | P1 | XL | In progress |
+| M6 | Localization | Locale-aware text and formatting APIs | P1 | M | Shipped |
+| M7 | Accessibility | Focus order, labels, keyboard navigation | P1 | L | In progress |
+| M8 | Declarative macro | Ergonomic DSL for widget trees and bindings | P2 | L | Shipped |
+| M9 | GUI builder round-trip | JSON import/export and live preview improvements | P2 | M | Shipped |
+| M10 | Visual regression tests | Deterministic snapshots for Mock backend | P2 | M | In progress |
+| M11 | DPI and UX polish APIs | Scale factor, icons, tooltips | P2 | M | In progress |
 | M12 | Motion system | Basic transitions and animation timing callbacks | P3 | M | Planned |
-| M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Planned |
+| M13 | Drag and drop | In-app and OS file drag/drop behavior | P3 | L | Shipped |
 | M14 | Window state persistence | Save and restore geometry/state | P3 | S | Planned |
-| M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | Planned |
-| M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Planned |
+| M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | In progress |
+| M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Shipped (v1) |
+
+### Status legend and evidence (2026-09-14)
+
+`docs/backlog.md` is the live source of task state; the statuses above summarize
+it. **Shipped** means the milestone core landed and was verified; **In
+progress** means implementation or evidence is partial; **Planned** means no
+implementation row has started; **In development** marks the explicitly
+unfinished platform program.
+
+- **M1 — In development:** AppKit core, events, menus, dialogs, and the
+  basic/collection widget catalog shipped (B-178/B-179/B-190/B-191); parity
+  evidence and the table bridge remain open (B-180/B-181/B-200).
+- **M2 — In progress:** theme tokens, overrides, and the Mock contract
+  shipped (B-229); native application and screenshot evidence per lane is
+  open (B-230).
+- **M3 — In progress:** system detection, capability reporting, and
+  `ThemeChanged` implemented (B-231); GTK/macOS runtime lanes pending.
+- **M4 — Shipped:** bounded `UiProxy` command channel, wake hooks, and drain
+  semantics (B-149).
+- **M5 — In progress:** observable `Signal` store plus one-way `Bindings`
+  writers shipped (B-151/B-259); two-way text binding is deliberately
+  deferred until the IME echo rules settle.
+- **M6 — Shipped:** locale chains, catalogs, plural rules, and number/date
+  formatting (B-184).
+- **M7 — In progress:** accessibility model, Win32 UIA/MSAA objects,
+  focus/tab-order model, and Win32 focus application shipped
+  (B-204/B-206/B-221/B-223/B-224); GTK AT-SPI and Cocoa NSAccessibility
+  evidence open (B-205/B-207).
+- **M8 — Shipped:** the declarative `ui!` macro and `Signal::update`
+  (B-151); attribute and `menu!` extensions remain open (B-260).
+- **M9 — Shipped:** versioned design JSON with validation and the live
+  preview pipeline (B-055/B-057/B-059).
+- **M10 — In progress:** screenshot manifest/gallery verification and
+  canvas paint-evidence harness shipped (B-006/B-203); golden-image
+  baselines open (B-329).
+- **M11 — In progress:** tooltips on every backend (B-018/B-051) and stock
+  art/DPI variants (B-232) shipped; cursor styles and indeterminate
+  progress open (B-275/B-276).
+- **M12 — Planned:** timers, transitions, and animated images tracked by
+  B-163.
+- **M13 — Shipped:** in-app row drag/drop and OS file drops
+  (B-047/B-153); extended MIME payloads and drag previews open (B-162).
+- **M14 — Planned:** window-state persistence tracked by B-269.
+- **M15 — In progress:** the bounded UI-thread command proxy and documented
+  Send/Sync rules shipped (B-149); the mobile-facing proxy contract is
+  still a design row (B-138).
+- **M16 — Shipped (v1):** palette, retained canvas, inspector, preview,
+  undo/redo, and versioned JSON (B-054-B-060); the five-year improvement
+  program is B-292.
 
 ### PRD and Backlog story mapping
 
@@ -110,6 +159,11 @@ Acceptance criteria:
 - Keyboard-only navigation across key widget classes.
 
 ### M8-M10, M16: DSL, builder, WYSIWYG editor, and visual tests
+
+Delivered so far: the `ui!` statement macro and `Signal` observability
+(B-151), the versioned design document with JSON load/save, validation, and
+the live preview pipeline (B-055/B-057/B-059), and screenshot manifest plus
+canvas paint-evidence verification (B-006/B-203). Remaining scope below.
 
 Deliverables:
 

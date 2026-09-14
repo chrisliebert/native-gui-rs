@@ -73,6 +73,19 @@ class CheckBacklogTests(unittest.TestCase):
         _, report = check_backlog.check(text)
         self.assertTrue(any("without a claimant" in issue for issue in report["issues"]))
 
+    def test_open_row_with_claim_text_warns(self) -> None:
+        released = HEADER + row("B-001", claimed="dev 2026-09-13 10:00 UTC (released)") + "\n"
+        _, report = check_backlog.check(released)
+        self.assertEqual(report["issues"], [])
+        self.assertTrue(
+            any("open row carries claim text" in warning for warning in report["warnings"]),
+            report,
+        )
+
+        clean = HEADER + row("B-002") + "\n"
+        _, report = check_backlog.check(clean)
+        self.assertEqual(report["warnings"], [])
+
     def test_done_row_without_note_warns(self) -> None:
         text = HEADER + row("B-001", status="done") + "\n"
         _, report = check_backlog.check(text)

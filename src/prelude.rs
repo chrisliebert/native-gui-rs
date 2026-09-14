@@ -1,0 +1,37 @@
+//! Convenience re-exports for application code (DX-008).
+//!
+//! `use native_gui_rs::prelude::*;` pulls in the names a typical app refers
+//! to in every file: the [`Ui`] manager and its [`Backend`] contract, the
+//! widget vocabulary, [`UiEvent`]s, [`GuiResult`], the [`app`] bootstrap
+//! (`App`, `AppFlow`, `run`), typed [`Routes`], retained [`Bindings`], and
+//! the headless [`MockBackend`] used by default-feature tests.
+//!
+//! The prelude is deliberately small. Specialized models stay explicit
+//! imports — for example [`Theme`](crate::Theme) and
+//! [`ThemeMode`](crate::ThemeMode) for theming, [`AccessibleRole`](crate::AccessibleRole)
+//! for accessibility metadata, [`ImageFit`](crate::ImageFit) for image
+//! scaling, and the `ui!` macro for static widget trees.
+//!
+//! ```rust
+//! use native_gui_rs::prelude::*;
+//!
+//! # fn main() -> GuiResult<()> {
+//! let mut ui = Ui::new(MockBackend::default());
+//! let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+//! let label = ui.create(WidgetKind::Label, Some("Hello"))?;
+//! ui.attach(window, label)?;
+//! ui.show(window)?;
+//! # Ok(())
+//! # }
+//! ```
+
+pub use crate::app::{self, backend_name, has_native_backend, App, AppFlow};
+pub use crate::backend::mock::MockBackend;
+pub use crate::bindings::Bindings;
+pub use crate::error::{GuiError, GuiResult};
+pub use crate::events::UiEvent;
+pub use crate::menus::{MenuId, MenuItemId};
+pub use crate::routes::Routes;
+pub use crate::state::Signal;
+pub use crate::ui::{Backend, LoopFlow, Ui};
+pub use crate::widgets::{AlertLevel, Color, ContainerDirection, WidgetId, WidgetKind};

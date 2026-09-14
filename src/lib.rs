@@ -13,6 +13,8 @@
 //! - system light/dark detection with change events (`Ui::theme_capabilities`, `Ui::system_theme_mode`, `UiEvent::ThemeChanged`; CAP-004c)
 //! - application bootstrap (`app::run`, `app::App`) that selects the compile-time backend,
 //!   falls back to Mock when no backend feature is enabled, and owns the event loop (DX-002)
+//! - a developer-experience prelude (`native_gui_rs::prelude`) with typed event routes
+//!   (`Routes`) and retained widget bindings (`Bindings`) for app code (DX-004/DX-005/DX-008)
 //!
 //! # Quick start (mock backend)
 //!
@@ -51,6 +53,7 @@ pub mod events;
 pub mod focus;
 pub mod i18n;
 pub mod menus;
+pub mod prelude;
 pub mod properties;
 pub mod routes;
 pub mod state;
