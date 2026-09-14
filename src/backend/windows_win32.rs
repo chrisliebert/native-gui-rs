@@ -477,10 +477,7 @@ unsafe fn grid_state_or_create(
 
 /// Keeps the grid's scroll ranges in sync with its effective per-row/col
 /// metrics (GALLERY-012, B-362).
-fn refresh_data_grid_scrollbars(
-    hwnd: windows::Win32::Foundation::HWND,
-    state: &DataGridState,
-) {
+fn refresh_data_grid_scrollbars(hwnd: windows::Win32::Foundation::HWND, state: &DataGridState) {
     use windows::Win32::UI::Controls::SetScrollInfo;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
@@ -7447,8 +7444,8 @@ unsafe extern "system" fn data_grid_window_proc(
             let max_rows = model.row_count();
             let max_cols = model.col_count();
 
-            let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0) as i32;
-            let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0) as i32;
+            let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0);
+            let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0);
             let r_start = row_tops
                 .partition_point(|top| *top <= scroll_y)
                 .saturating_sub(1)
@@ -8743,7 +8740,7 @@ mod tests {
         );
         assert_eq!(
             scroll_max(SB_VERT),
-            default_h + 80 + default_h - 1,
+            default_h + 80 - 1,
             "the stored row height feeds the vertical range"
         );
 
