@@ -64,7 +64,8 @@ fn main() -> GuiResult<()> {
 }
 ```
 
-That is 29 lines of code (with formatting); the three moving parts:
+That is 29 lines of code once blank separator lines are excluded; the three
+moving parts:
 
 - **`app::run`** selects the compile-time backend (Win32 with
   `--features windows-backend`, GTK4 with `--features gtk-backend`, Cocoa on
@@ -288,11 +289,10 @@ ui.on_menu_item_selected(quit_item, || {
 ```rust
 ui.show(window)?;
 
-ui.run_until_closed_with(|ui, event| {
+ui.run_until_closed_with(|_ui, event| {
     if let UiEvent::WindowClosed { .. } = event {
         println!("window closed");
     }
-    let _ = ui; // mutate widgets here with `&mut Ui`
     Ok(LoopFlow::Continue)
 })?;
 ```

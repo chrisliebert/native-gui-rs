@@ -17,7 +17,7 @@ generator metadata, not the generated rows.
 ## Authoring styles: before and after
 
 The older examples below were written before the developer-experience
-bootstrap landed; a new app starts much smaller. Same counter app, two eras:
+bootstrap landed; a new app starts much smaller. A minimal app, two eras:
 
 **Before** — per-platform `main` with `#[cfg]` plumbing (abridged; the old
 template ran ~70 lines for this app):
@@ -32,7 +32,7 @@ use native_gui_rs::backend::windows_win32::Win32Backend as CurrentBackend;
 fn main() {
     let backend = /* cfg-selected */;
     let mut ui = Ui::new(backend);
-    let window = ui.create(WidgetKind::Window, Some("Counter")).expect("create window");
+    let window = ui.create(WidgetKind::Window, Some("Hello")).expect("create window");
     // ...manual attach/wiring, then a 16 ms sleep loop...
     while !closed.get() {
         ui.dispatch_events(|event| {
