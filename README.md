@@ -377,6 +377,8 @@ descriptions, native reference screenshots, and headless counterparts.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
+- `gui_paint` — MS Paint-style raster editor: toolbar tools with keyboard shortcuts, brush size, a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As through the in-window prompt, and the unsaved-changes close guard. Headless twin: `mock_paint`.
+- `gui_photo_gallery` — keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted under `Ui::app_data_dir()`, a full-area viewer (fit/1:1), a slideshow, and a live inspector; `NGRS_GALLERY_SELF_DEMO=viewer|slideshow` opens the panes for capture tooling. Headless twin: `mock_photo_gallery`.
 - `gui_background_tasks` — worker threads report progress through a `UiProxy` without ever touching `Ui`; the UI thread drains commands on its event loop, cancels jobs cooperatively, and joins workers on window close. Headless twin: `mock_background_tasks`.
 - `gui_taborder` — CAP-002 focus traversal over a small form: creation-order tab order that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides, with a live status line and focus-event log. Headless twin: `mock_taborder`.
 - `gui_keyboard` — CAP-002c keyboard/IME stream: focus the message field and watch `KeyDown` → `Char` → `KeyUp` ordering, `CompositionChanged` preedits, commits, and contract guards in the log and counters. Headless twin: `mock_keyboard`.
@@ -428,7 +430,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -446,6 +448,8 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
 | `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
+| `gui_paint` | MS Paint-style editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin); palette swatch backgrounds are colored on GTK/Mock, white on Win32 until B-360 |
+| `gui_photo_gallery` | Photo lighttable: paged thumbnails, filters/search/sorts, ratings/favorites, viewer, slideshow, inspector | GTK, Win32 (+ Mock twin) |
 | `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin); GTK/Cocoa event-loop wake pending ASYNC-002 |
 | `gui_taborder` | Focus traversal: creation order, disabled/non-focusable skipping, overrides, wrap-around | GTK, Win32 (+ Mock twin) |
 | `gui_keyboard` | Keyboard/IME event stream: `KeyDown` → `Char` → `KeyUp`, preedits, commits, guards | GTK, Win32 (+ Mock twin); GTK/macOS native evidence pending B-183 |

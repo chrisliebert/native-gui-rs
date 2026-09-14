@@ -27,6 +27,11 @@ examples=(
   mock_widget_progress_bar
   mock_widget_data_list
   mock_widget_data_grid
+  mock_widget_background_colors
+  mock_widget_container_directions
+  mock_widget_container_scroll
+  mock_widget_file_chooser_dialog
+  mock_widget_theme
   mock_todo_board
   mock_file_manager
   mock_notepad

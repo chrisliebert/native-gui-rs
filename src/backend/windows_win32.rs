@@ -53,12 +53,13 @@ use windows::Win32::UI::Controls::Dialogs::{
 };
 use windows::Win32::UI::Controls::{
     DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
-    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE,
-    TBS_HORZ, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
-    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW,
-    TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW,
-    TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT,
-    UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON,
+    ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBS_HORZ, TCIF_TEXT, TCITEMW,
+    TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW,
+    TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
+    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
+    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
+    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -76,15 +77,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
     RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
     SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
-    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK,
-    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
-    GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU,
-    ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
-    OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD,
-    WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX,
+    BS_OWNERDRAW, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE,
+    ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT,
+    GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY,
+    LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
+    MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC,
+    WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
+    WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
@@ -1278,10 +1280,16 @@ unsafe extern "system" fn window_proc(
 
     if msg == WM_DRAWITEM {
         // Owner-drawn image statics paint here so the decoded bitmap fits
-        // the control instead of being clipped at its natural size.
+        // the control instead of being clipped at its natural size, and
+        // owner-drawn push buttons (a background color forced the style,
+        // B-360) paint their filled face here.
         let item = &*(lparam.0 as *const DRAWITEMSTRUCT);
         if item.CtlType == ODT_STATIC {
             paint_image_asset(item.hDC, item.hwndItem, &item.rcItem);
+            return LRESULT(1);
+        }
+        if item.CtlType == ODT_BUTTON {
+            paint_background_button(item);
             return LRESULT(1);
         }
     }
@@ -3581,6 +3589,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let hwnd = widget.hwnd;
+        let kind = widget.kind;
 
         self.widget_background_colors.insert(widget_id, color);
 
@@ -3588,6 +3597,12 @@ impl Backend for Win32Backend {
             // Store the brush on the window so the shared `window_proc` can
             // answer WM_CTLCOLOR* without any backend state.
             attach_background_brush(hwnd, color)?;
+            if kind == WidgetKind::Button {
+                // Themed push buttons ignore `WM_CTLCOLORBTN`; flip them to
+                // owner-draw so the face paints the attached brush (B-360).
+                enable_owner_draw_button(hwnd, kind);
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
         }
         Ok(())
     }
@@ -5331,6 +5346,104 @@ unsafe fn detach_background_brush(hwnd: HWND) {
     let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
 }
 
+/// Switches a plain push button to `BS_OWNERDRAW` when a background brush is
+/// attached (B-360): themed push buttons ignore `WM_CTLCOLORBTN`, so the
+/// button face is painted by [`paint_background_button`] instead. No-op for
+/// other kinds and for checkbox/radio/groupbox button types, which keep
+/// their own painting paths.
+unsafe fn enable_owner_draw_button(hwnd: HWND, kind: WidgetKind) {
+    if kind != WidgetKind::Button {
+        return;
+    }
+    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+    let button_type = style & (BS_TYPEMASK as u32);
+    // `BS_PUSHBUTTON` is style value 0; only plain/def push buttons flip.
+    if button_type != 0 && button_type != BS_DEFPUSHBUTTON as u32 {
+        return;
+    }
+    if style & (BS_OWNERDRAW as u32) != 0 {
+        return;
+    }
+    let _ = SetWindowLongW(hwnd, GWL_STYLE, (style | BS_OWNERDRAW as u32) as i32);
+    let _ = SetWindowPos(
+        hwnd,
+        Some(HWND(null_mut())),
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+    );
+}
+
+/// Paints an owner-drawn push button (B-360): fills the face with the
+/// attached background brush, draws the standard raised (or sunken while
+/// pressed) edge, and centers the window text in the control font using the
+/// theme foreground color when one is attached.
+unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
+    const WM_GETFONT: u32 = 0x0031;
+
+    let hdc = item.hDC;
+    let hwnd = item.hwndItem;
+    let mut rect = item.rcItem;
+
+    let stored = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+    let brush = if stored.0.is_null() {
+        HBRUSH(GetStockObject(WHITE_BRUSH).0)
+    } else {
+        HBRUSH(stored.0)
+    };
+    let _ = FillRect(hdc, &rect, brush);
+
+    let edge = if (item.itemState.0 & ODS_SELECTED.0) != 0 {
+        windows::Win32::Graphics::Gdi::EDGE_SUNKEN
+    } else {
+        windows::Win32::Graphics::Gdi::EDGE_RAISED
+    };
+    let _ = windows::Win32::Graphics::Gdi::DrawEdge(
+        hdc,
+        &mut rect as *mut _,
+        edge,
+        windows::Win32::Graphics::Gdi::BF_RECT,
+    );
+
+    let mut text_w = to_wide(&window_text(hwnd));
+    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+    let previous_font = if font.0 != 0 {
+        SelectObject(hdc, HGDIOBJ(font.0 as *mut std::ffi::c_void))
+    } else {
+        HGDIOBJ(std::ptr::null_mut())
+    };
+
+    let _ = SetBkMode(hdc, TRANSPARENT);
+    let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
+        COLORREF(0x0080_8080)
+    } else {
+        read_color_prop(hwnd, w!("NGRS_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
+    };
+    let _ = SetTextColor(hdc, color);
+
+    let mut text_rect = rect;
+    let flags = windows::Win32::Graphics::Gdi::DT_CENTER.0
+        | windows::Win32::Graphics::Gdi::DT_VCENTER.0
+        | windows::Win32::Graphics::Gdi::DT_SINGLELINE.0
+        | windows::Win32::Graphics::Gdi::DT_NOPREFIX.0;
+    windows::Win32::Graphics::Gdi::DrawTextW(
+        hdc,
+        &mut text_w,
+        &mut text_rect as *mut _,
+        windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(flags),
+    );
+
+    if (item.itemState.0 & ODS_FOCUS.0) != 0 {
+        let _ = windows::Win32::Graphics::Gdi::DrawFocusRect(hdc, &rect);
+    }
+
+    if !previous_font.0.is_null() {
+        let _ = SelectObject(hdc, previous_font);
+    }
+}
+
 /// Records the widget text color answered by the `WM_CTLCOLOR*` paths.
 unsafe fn attach_foreground_color(hwnd: HWND, color: Color) {
     set_color_prop(hwnd, w!("NGRS_FG_COLOR"), color);
@@ -5652,6 +5765,11 @@ impl Win32Backend {
                 match theme_override {
                     ThemeOverride::Background(color) => unsafe {
                         attach_background_brush(hwnd, color)?;
+                        // A themed override on a push button needs the same
+                        // owner-draw flip `set_background_color` performs
+                        // (B-360).
+                        enable_owner_draw_button(hwnd, kind);
+                        let _ = InvalidateRect(Some(hwnd), None, true);
                     },
                     ThemeOverride::Foreground(color) => unsafe {
                         attach_foreground_color(hwnd, color);
@@ -9990,6 +10108,66 @@ mod tests {
                 strip,
                 colorref(dark.colors.background),
                 "the status strip paints the themed background"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-360: `set_background_color` on a push button
+    /// flips it to `BS_OWNERDRAW` and the owner-draw face paints the attached
+    /// brush, while buttons without a color keep the themed rendering.
+    #[test]
+    fn background_color_paints_owner_draw_buttons() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+
+        let backend = Win32Backend::new("NgrsButtonPaintSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Button paint"))
+            .expect("window");
+        let colored = ui.create(WidgetKind::Button, Some("OK")).expect("colored");
+        let plain = ui.create(WidgetKind::Button, Some("Plain")).expect("plain");
+        ui.attach(window, colored).expect("attach colored");
+        ui.attach(window, plain).expect("attach plain");
+        ui.set_position(colored, 20, 20).expect("position colored");
+        ui.set_size(colored, 90, 30).expect("size colored");
+        ui.set_position(plain, 20, 60).expect("position plain");
+        ui.set_size(plain, 90, 30).expect("size plain");
+        let red = Color::rgb(0xE0, 0x30, 0x30);
+        ui.set_background_color(colored, red)
+            .expect("background color");
+        ui.show(window).expect("show");
+
+        let colored_hwnd = ui.backend().widgets.get(&colored).expect("colored").hwnd;
+        let plain_hwnd = ui.backend().widgets.get(&plain).expect("plain").hwnd;
+
+        unsafe {
+            let colored_style = GetWindowLongW(colored_hwnd, GWL_STYLE) as u32;
+            assert_ne!(
+                colored_style & (BS_OWNERDRAW as u32),
+                0,
+                "a colored button flips to owner-draw"
+            );
+            let plain_style = GetWindowLongW(plain_hwnd, GWL_STYLE) as u32;
+            assert_eq!(
+                plain_style & (BS_OWNERDRAW as u32),
+                0,
+                "an uncolored button keeps the themed rendering"
+            );
+
+            // Force the owner-draw paint cycle and sample the face.
+            let _ = InvalidateRect(Some(colored_hwnd), None, true);
+            let _ = UpdateWindow(colored_hwnd);
+            let hdc = GetDC(Some(colored_hwnd));
+            let face = GetPixel(hdc, 6, 6);
+            let _ = ReleaseDC(Some(colored_hwnd), hdc);
+            assert_eq!(
+                face,
+                colorref(red),
+                "the owner-draw face paints the attached brush"
             );
         }
 
