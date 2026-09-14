@@ -38,7 +38,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.2 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.1 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 5.2 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 5.0 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.6 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.9 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.6 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 5.7 | polished* |
@@ -58,41 +58,41 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 ## Part IV — Quality and Operations
 
-| # | Chapter | File | Target pp | Current pp | Status |5.9 | polished* |
+| # | Chapter | File | Target pp | Current pp | Status |
+|---|---|---|---|---|---|
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.9 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 4.4 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.4 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 4.2 | polished*
-| 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 0 | planned |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 0 | planned |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 4.2 | polished* |
 
 ## Part V — Case Studies
 
-| # | Chapter | File | Target pp | Current pp | Status |6.4 | polished* |
+| # | Chapter | File | Target pp | Current pp | Status |
+|---|---|---|---|---|---|
+| 29 | Case Study: A File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 6.4 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 4.2 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 4.9 | polished* |
-| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 5.0 | polished*
-| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 0 | planned |
-| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 0 | planned |
+| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 5.0 | polished* |
 
 ## Part VI — Contributing and the Future
 
-| # | Chapter | File | Target pp | Current pp | Status |4.9 | polished* |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 4.8 | polished*
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 0 | planned |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 0 | planned |
+| # | Chapter | File | Target pp | Current pp | Status |
+|---|---|---|---|---|---|
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 4.9 | polished* |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 4.8 | polished* |
 
 ## Appendices
 
-| # | Appendix | File | Target pp | Current pp | Status |2.5 | polished* |
+| # | Appendix | File | Target pp | Current pp | Status |
+|---|---|---|---|---|---|
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 2.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 1.9 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.0 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
-| F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished*
-| E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 0 | planned |
-| F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 0 | planned |
+| F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
 Measured 2026-09-14 (post-cadence draft): 35 chapters + 6 appendices + front matter +
 part intros = 50 content files, ≈ 66,000 words ≈ **220 pages**. The remaining
@@ -111,11 +111,15 @@ per-chapter gap is the Target-vs-Current column above.
 | Appendices | 35 | 12.2 |
 | Part intros | (in parts) | 5.4 |
 | **Total** | **523** | **≈ 230** |
-| Appendices | 35 |
-| **Total** | **523** |
 
 > The total carries an intentional overhang above 500 pages so that polish (which
 > tightens prose) and maintenance (which adds new capabilities) both have room.
+
+**Review record (2026-09-14).** A PhD-style board examination of this manuscript and
+its applied remediations live in `meta/defense-examination-2026-09-14.md` and
+`meta/defense-remediation-2026-09-14.md`. Finding BD-01's expansion program is
+tracked as `B-377`; the sample-verification harness spike as `B-378`; the book
+checker (`scripts/check_book.py`) is wired into CI hygiene and contributor flows.
 
 ## Adding a chapter
 

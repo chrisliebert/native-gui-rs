@@ -28,6 +28,9 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
 4. Add or update examples under examples/.
 5. Add tests under tests/ and run cargo test.
 6. Update README.md and docs/ when user-facing behavior changes.
+7. For user-visible changes, update the book (`book/`) via the `book-update` skill:
+   the chapters that own the touched files (`book/meta/SOURCES.md`), the page counts
+   in `book/meta/OUTLINE.md`, and a `book/meta/polish-log.md` entry.
 
 ## Backend work
 
@@ -59,6 +62,8 @@ cross-compile checks you can run without a Mac.
   python scripts/check_backlog.py            # backlog table: structure, ids, claims, references
   python scripts/check_backlog_test.py       # checker self-tests
   python scripts/check_example_coverage.py   # example twins and runner wiring
+  python scripts/check_book.py               # book structure, skeletons, links, outline
+  python scripts/check_book.py --self-test   # book checker fixtures
 
 ## Code style
 
@@ -73,6 +78,7 @@ cross-compile checks you can run without a Mac.
 - [ ] Tests added or updated.
 - [ ] Native and Mock examples updated when relevant.
 - [ ] Documentation updated.
+- [ ] Book updated for user-visible changes (book-update skill; `python scripts/check_book.py` passes).
 - [ ] cargo nextest run --profile ci passes locally.
 - [ ] python scripts/check_backlog.py, python scripts/check_backlog_test.py, and python scripts/check_example_coverage.py pass.
 

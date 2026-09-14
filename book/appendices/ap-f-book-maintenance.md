@@ -16,6 +16,8 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `book/meta/SOURCES.md` | Chapter → `src/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
 | `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
+| `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
+| `meta/defense-*.md` | Board examinations and remediation records (2026-09-14) |
 | `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
 
 ## The maintenance workflow
@@ -34,8 +36,8 @@ status change, example rework, roadmap shift):
 5. **Append a maintenance entry** to `meta/polish-log.md` (newest first): date, files,
    trigger (backlog ID or source change), verification.
 6. **Verify**: run the code gates if the change is code-adjacent; re-run cheap
-   commands quoted in the chapters; walk relative links; confirm
-   SUMMARY ↔ OUTLINE ↔ files agree.
+   commands quoted in the chapters; run `python scripts/check_book.py` (0 issues;
+   `--pages` when lengths changed); confirm SUMMARY ↔ OUTLINE ↔ files agree.
 
 ## Adding a chapter or appendix
 

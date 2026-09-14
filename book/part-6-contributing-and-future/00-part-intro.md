@@ -17,6 +17,11 @@ If you are evaluating the library for adoption, Chapter 35 is the one to read be
 you commit; it states plainly what is shipped, what is promised, and what is merely
 imagined — and how the project keeps those three categories distinguishable.
 
+**What you will take away:** the repository's working conventions as a checklist you
+can transplant into your own project (claims, evidence tiers, doc-first changes,
+additive history), and a calibrated read on the roadmap — shipped, in progress, and
+planned tiers kept separate, with the capacity math shown rather than implied.
+
 **Chapters in this part:**
 
 - [Chapter 34: Working in the Repository](ch-34-working-in-the-repo.md)
