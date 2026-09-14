@@ -39,6 +39,11 @@ pub struct MockBackend {
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
+    /// Per-row height overrides recorded by `set_data_grid_row_height`
+    /// (GALLERY-012, B-362); absent rows keep the backend default.
+    pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
+    /// Per-column width overrides recorded by `set_data_grid_col_width`.
+    pub data_grid_col_widths: HashMap<(WidgetId, usize), i32>,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
@@ -387,11 +392,20 @@ impl Backend for MockBackend {
     fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
-        _row: usize,
-        _height: i32,
+        row: usize,
+        height: i32,
     ) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        match self.created.get(&widget_id) {
+            Some(spec) if spec.kind == WidgetKind::DataGrid => {}
+            Some(_) => {
+                return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
+            }
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
+        if height > 0 {
+            self.data_grid_row_heights.insert((widget_id, row), height);
+        } else {
+            self.data_grid_row_heights.remove(&(widget_id, row));
         }
         Ok(())
     }
@@ -399,11 +413,20 @@ impl Backend for MockBackend {
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
+        col: usize,
+        width: i32,
     ) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        match self.created.get(&widget_id) {
+            Some(spec) if spec.kind == WidgetKind::DataGrid => {}
+            Some(_) => {
+                return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
+            }
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
+        if width > 0 {
+            self.data_grid_col_widths.insert((widget_id, col), width);
+        } else {
+            self.data_grid_col_widths.remove(&(widget_id, col));
         }
         Ok(())
     }

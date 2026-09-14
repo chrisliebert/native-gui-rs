@@ -3066,6 +3066,35 @@ mod tests {
     }
 
     #[test]
+    fn data_grid_metric_overrides_record_and_reject_non_grids() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, None).expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+
+        ui.set_data_grid_col_width(grid, 0, 220)
+            .expect("width records");
+        ui.set_data_grid_row_height(grid, 1, 40)
+            .expect("height records");
+        assert_eq!(ui.backend().data_grid_col_widths.get(&(grid, 0)), Some(&220));
+        assert_eq!(ui.backend().data_grid_row_heights.get(&(grid, 1)), Some(&40));
+
+        // Non-positive values clear the override.
+        ui.set_data_grid_col_width(grid, 0, 0).expect("width clears");
+        assert_eq!(ui.backend().data_grid_col_widths.get(&(grid, 0)), None);
+
+        // The kind guard mirrors the other grid setters.
+        assert!(matches!(
+            ui.set_data_grid_col_width(window, 0, 100),
+            Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        ));
+        assert!(matches!(
+            ui.set_data_grid_row_height(window, 0, 30),
+            Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+        ));
+    }
+
+    #[test]
     fn numeric_and_metadata_setters_update_widget_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);

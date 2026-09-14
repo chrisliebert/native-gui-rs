@@ -2606,7 +2606,12 @@ impl Backend for GtkBackend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        Ok(())
+        // GALLERY-012 / B-362: the GTK grid cannot apply per-cell metrics
+        // yet; refuse with a typed error instead of the former silent no-op
+        // (no example calls these setters on this lane).
+        Err(GuiError::UnsupportedCapability(
+            "data_grid_metrics".to_owned(),
+        ))
     }
 
     fn set_data_grid_col_width(
@@ -2618,7 +2623,9 @@ impl Backend for GtkBackend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        Ok(())
+        Err(GuiError::UnsupportedCapability(
+            "data_grid_metrics".to_owned(),
+        ))
     }
 
     fn set_data_grid_frozen_panes(
