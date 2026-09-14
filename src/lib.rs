@@ -39,6 +39,7 @@
 //! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
 
 pub mod access;
+pub mod advanced;
 pub mod app;
 pub mod artprov;
 pub mod async_ui;
@@ -58,6 +59,12 @@ pub mod ui;
 pub mod widgets;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
+pub use advanced::{
+    AdvancedFamily, AdvancedHostCapabilities, DecisionCounters, DecisionOutcome, DecisionToken,
+    EngineInfo, OperationId,
+};
+#[cfg(feature = "property-grid")]
+pub use advanced::{BatchReport, BatchScope, PropertyGridBackend, PropertyGridCapabilities};
 pub use app::{App, AppFlow};
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 pub use async_ui::{

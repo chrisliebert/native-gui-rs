@@ -40,6 +40,19 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
+# Restores per-example capture-hook environment (GALLERY-013 / B-363).
+function Restore-CaptureEnv {
+    param([hashtable]$Map)
+    foreach ($name in $Map.Keys) {
+        if ($null -eq $Map[$name]) {
+            Remove-Item "Env:\$name" -ErrorAction SilentlyContinue
+        }
+        else {
+            Set-Item "Env:\$name" $Map[$name]
+        }
+    }
+}
+
 # Add Win32 window discovery, geometry, and capture helpers
 Add-Type -TypeDefinition @'
 using System;
@@ -364,6 +377,41 @@ foreach ($ex in $TargetExamples) {
         continue
     }
 
+    # GALLERY-013 / B-363: the photo-gallery example documents
+    # `NGRS_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
+    # seed a deterministic synthetic sample set and pin APPDATA before
+    # launch. A documented re-capture must never scan (or commit) the
+    # machine's personal Pictures folder, and the frames must stay
+    # reproducible across machines.
+    $envRestore = @{}
+    $extraSettle = 0
+    if ($ex -eq 'gui_photo_gallery') {
+        $samples = Join-Path $RootDir "target\capture-samples\b243-samples"
+        if (Test-Path $samples) { Remove-Item -Path $samples -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $samples | Out-Null
+        for ($i = 1; $i -le 12; $i++) {
+            $sample = New-Object System.Drawing.Bitmap 320, 240
+            $g = [System.Drawing.Graphics]::FromImage($sample)
+            $g.Clear([System.Drawing.Color]::FromArgb(30 + $i * 14, 70 + $i * 6, 150 - $i * 9))
+            $font = New-Object System.Drawing.Font 'Segoe UI', 24
+            $g.DrawString(("Sample {0:d2}" -f $i), $font, [System.Drawing.Brushes]::White, 18.0, 100.0)
+            $g.Dispose()
+            $font.Dispose()
+            $sample.Save((Join-Path $samples ("sample-{0:d2}.png" -f $i)), [System.Drawing.Imaging.ImageFormat]::Png)
+            $sample.Dispose()
+        }
+        $scratchAppData = Join-Path $RootDir "target\capture-appdata"
+        New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
+        $envRestore['NGRS_GALLERY_FOLDER'] = $env:NGRS_GALLERY_FOLDER
+        $envRestore['APPDATA'] = $env:APPDATA
+        $env:NGRS_GALLERY_FOLDER = $samples
+        $env:APPDATA = $scratchAppData
+        # The gallery fills its grid asynchronously (tiles stay hidden until
+        # their 320x240 thumbnails decode), so give the sample set time to
+        # land; the canonical asset shows all 12 tiles.
+        $extraSettle = 4
+    }
+
     Write-Host "  Launching $ex..."
     # Example binaries embed an execution-level `asInvoker` manifest (root
     # build.rs), so UAC installer detection cannot treat keyword-bearing names
@@ -381,6 +429,7 @@ foreach ($ex in $TargetExamples) {
     }
 
     if ($null -eq $proc) {
+        Restore-CaptureEnv $envRestore
         Write-Host "  [FAIL] Could not launch $ex : $launchError" -ForegroundColor Red
         $FailCount++
         continue
@@ -407,6 +456,9 @@ foreach ($ex in $TargetExamples) {
 
         # Let the UI settle before capturing.
         Start-Sleep -Seconds $Delay
+        if ($extraSettle -gt 0) {
+            Start-Sleep -Seconds $extraSettle
+        }
 
         $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
         $destPath = Join-Path $subfolder "$ex.png"
@@ -520,6 +572,8 @@ foreach ($ex in $TargetExamples) {
         if ($proc -and -not $proc.HasExited) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
         }
+        # Restore any per-example capture-hook environment (B-363).
+        Restore-CaptureEnv $envRestore
     }
 }
 

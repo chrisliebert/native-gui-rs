@@ -153,7 +153,9 @@ fn main() {
     let mut saw_theme_changed = false;
     loop {
         match ui.poll_event() {
-            Ok(Some(UiEvent::ThemeChanged { mode })) if mode == ThemeMode::Light => {
+            Ok(Some(UiEvent::ThemeChanged {
+                mode: ThemeMode::Light,
+            })) => {
                 saw_theme_changed = true;
             }
             Ok(Some(_)) => {}

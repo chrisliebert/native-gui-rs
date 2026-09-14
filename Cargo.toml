@@ -22,6 +22,13 @@ gtk-backend = ["dep:gtk4", "dep:gdk4-wayland", "dep:gdk4-x11"]
 windows-backend = ["dep:windows", "dep:windows-core"]
 vulkan-demo = ["dep:ash"]
 cocoa-backend = ["dep:cocoa", "dep:objc"]
+# Advanced-control families (ADV-002 RFC, docs/spikes/advanced-control-architecture-rfc.md).
+# Independent families plus the aggregate; `styled-text` and `webview` are
+# placeholders until their substrate rows land (B-359 lands `property-grid`).
+property-grid = []
+styled-text = []
+webview = []
+advanced-controls = ["property-grid", "styled-text", "webview"]
 
 [dependencies]
 ash = { version = "0.38", optional = true }

@@ -3361,3 +3361,52 @@ impl Backend for GtkBackend {
         }
     }
 }
+
+/// ADV-002b (B-359): typed default for the GTK lane.
+///
+/// The substrate spike proves the pattern in Mock and on Win32; GTK carries
+/// an honest capability default until its lane verifies real hosting, so a
+/// request against GTK never silently pretends to work. The arm uses no GTK
+/// APIs, so it compiles for the Linux CI lane from any host.
+#[cfg(feature = "property-grid")]
+impl crate::advanced::PropertyGridBackend for GtkBackend {
+    fn property_grid_capabilities(&self) -> crate::advanced::PropertyGridCapabilities {
+        crate::advanced::PropertyGridCapabilities {
+            supported: false,
+            portable: false,
+            engine: None,
+            native_editors: false,
+            virtualization: false,
+        }
+    }
+
+    fn bind_property_model(
+        &mut self,
+        host: crate::WidgetId,
+        _model: &crate::properties::PropertyModel,
+    ) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+
+    fn set_property_value(
+        &mut self,
+        host: crate::WidgetId,
+        _id: crate::properties::PropertyId,
+        _value: &crate::properties::PropertyValue,
+    ) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+
+    fn refresh_property_grid(&mut self, host: crate::WidgetId) -> crate::error::GuiResult<()> {
+        let _ = host;
+        Err(crate::error::GuiError::UnsupportedCapability(
+            "property_grid_gtk_pending".to_owned(),
+        ))
+    }
+}
