@@ -207,6 +207,15 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-14 — Backlog application for the book defense (B-379)
+
+- Files: `docs/backlog.md` (filed `B-379`), `meta/defense-remediation-2026-09-14.md`
+  (finding → backlog-ID mapping added), `meta/OUTLINE.md` (review record), this log.
+- Trigger: user request "APPLY TO BACKLOG" — complete the defense's finding → work
+  tracking; the board's follow-up audit became `B-379` (P3, open).
+- Verification: `python scripts/check_backlog.py` 352 rows / 0 issues;
+  `python scripts/check_book.py` 0 issues.
+
 ### 2026-09-14 — Defense examination + remediations (B-376)
 
 - Files: `meta/defense-examination-2026-09-14.md` + `meta/defense-remediation-2026-09-14.md`

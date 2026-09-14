@@ -376,6 +376,136 @@ pub struct DataGridState {
     pub frozen_cols: usize,
     pub selection: std::collections::HashSet<(usize, usize)>,
     pub active_editor: Option<(usize, usize, windows::Win32::Foundation::HWND)>,
+    /// Per-row height overrides in device pixels (`set_data_grid_row_height`,
+    /// GALLERY-012/B-362); absent rows use the DPI-scaled default.
+    pub row_heights: std::collections::HashMap<usize, i32>,
+    /// Per-column width overrides in device pixels (`set_data_grid_col_width`).
+    pub col_widths: std::collections::HashMap<usize, i32>,
+}
+
+/// Rounds a 96-DPI logical metric to device pixels for `dpi`.
+fn scale_grid_metric(value: i32, dpi: u32) -> i32 {
+    let scaled = ((value as i64 * dpi as i64) + 48) / 96;
+    (scaled as i32).max(1)
+}
+
+/// Default grid row height for `dpi` (24 logical px at 96 DPI).
+fn data_grid_default_row_height(dpi: u32) -> i32 {
+    scale_grid_metric(24, dpi)
+}
+
+/// Default grid column width for `dpi` (120 logical px at 96 DPI).
+fn data_grid_default_col_width(dpi: u32) -> i32 {
+    scale_grid_metric(120, dpi)
+}
+
+/// The window's DPI, clamped to at least 96 so metrics never shrink.
+fn data_grid_window_dpi(hwnd: windows::Win32::Foundation::HWND) -> u32 {
+    let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+    dpi.max(96)
+}
+
+/// Effective per-row heights: stored overrides where present, the
+/// DPI-scaled default otherwise.
+fn data_grid_row_heights(state: &DataGridState, dpi: u32) -> Vec<i32> {
+    let default = data_grid_default_row_height(dpi);
+    (0..state.model.row_count())
+        .map(|row| {
+            state
+                .row_heights
+                .get(&row)
+                .copied()
+                .filter(|height| *height > 0)
+                .unwrap_or(default)
+        })
+        .collect()
+}
+
+/// Effective per-column widths: stored overrides where present, the
+/// DPI-scaled default otherwise.
+fn data_grid_col_widths(state: &DataGridState, dpi: u32) -> Vec<i32> {
+    let default = data_grid_default_col_width(dpi);
+    (0..state.model.col_count())
+        .map(|col| {
+            state
+                .col_widths
+                .get(&col)
+                .copied()
+                .filter(|width| *width > 0)
+                .unwrap_or(default)
+        })
+        .collect()
+}
+
+/// Prefix sums of `sizes` (`[0, s0, s0+s1, ...]`), used for cell offsets.
+fn data_grid_prefix_tops(sizes: &[i32]) -> Vec<i32> {
+    let mut tops = Vec::with_capacity(sizes.len() + 1);
+    tops.push(0);
+    for size in sizes {
+        let next = tops[tops.len() - 1] + (*size).max(1);
+        tops.push(next);
+    }
+    tops
+}
+
+/// Installs a metrics-only grid state when none exists yet, so metric
+/// setters called before rows/models are never silently dropped
+/// (GALLERY-012, B-362).
+unsafe fn grid_state_or_create(
+    hwnd: windows::Win32::Foundation::HWND,
+) -> GuiResult<*mut DataGridState> {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWLP_USERDATA,
+    };
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+    if !ptr.is_null() {
+        return Ok(ptr);
+    }
+    let state = Box::new(DataGridState {
+        model: Box::new(crate::widgets::SimpleDataGridModel { rows: Vec::new() }),
+        frozen_rows: 0,
+        frozen_cols: 0,
+        selection: std::collections::HashSet::new(),
+        active_editor: None,
+        row_heights: std::collections::HashMap::new(),
+        col_widths: std::collections::HashMap::new(),
+    });
+    let raw = Box::into_raw(state);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, raw as isize);
+    Ok(raw)
+}
+
+/// Keeps the grid's scroll ranges in sync with its effective per-row/col
+/// metrics (GALLERY-012, B-362).
+fn refresh_data_grid_scrollbars(
+    hwnd: windows::Win32::Foundation::HWND,
+    state: &DataGridState,
+) {
+    use windows::Win32::UI::Controls::SetScrollInfo;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, SB_HORZ, SB_VERT, SCROLLINFO, SIF_PAGE, SIF_RANGE,
+    };
+    let dpi = data_grid_window_dpi(hwnd);
+    let total_height: i32 = data_grid_row_heights(state, dpi).iter().sum();
+    let total_width: i32 = data_grid_col_widths(state, dpi).iter().sum();
+    let mut rect = windows::Win32::Foundation::RECT::default();
+    let _ = unsafe { GetClientRect(hwnd, &mut rect) };
+    let mut si = SCROLLINFO {
+        cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+        fMask: SIF_RANGE | SIF_PAGE,
+        nMin: 0,
+        nMax: (total_height - 1).max(0),
+        nPage: (rect.bottom - rect.top).max(0) as u32,
+        ..Default::default()
+    };
+    unsafe {
+        SetScrollInfo(hwnd, SB_VERT, &si, true);
+    }
+    si.nMax = (total_width - 1).max(0);
+    si.nPage = (rect.right - rect.left).max(0) as u32;
+    unsafe {
+        SetScrollInfo(hwnd, SB_HORZ, &si, true);
+    }
 }
 
 pub struct Win32Backend {
@@ -3462,15 +3592,16 @@ impl Backend for Win32Backend {
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             let (mut frozen_rows, mut frozen_cols) = (0, 0);
             let mut selection = std::collections::HashSet::new();
+            let mut row_heights = std::collections::HashMap::new();
+            let mut col_widths = std::collections::HashMap::new();
             if !ptr.is_null() {
                 let old_state = Box::from_raw(ptr);
                 frozen_rows = old_state.frozen_rows;
                 frozen_cols = old_state.frozen_cols;
                 selection = old_state.selection;
+                row_heights = old_state.row_heights;
+                col_widths = old_state.col_widths;
             }
-
-            let row_count = model.row_count();
-            let col_count = model.col_count();
 
             let state = Box::new(DataGridState {
                 model,
@@ -3478,40 +3609,13 @@ impl Backend for Win32Backend {
                 frozen_cols,
                 selection,
                 active_editor: None,
+                row_heights,
+                col_widths,
             });
             let thin_ptr = Box::into_raw(state);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, thin_ptr as isize);
 
-            let mut rect = windows::Win32::Foundation::RECT::default();
-            windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect)
-                .map_err(|error| GuiError::Backend(error.to_string()))?;
-
-            use windows::Win32::UI::Controls::SetScrollInfo;
-            let mut si = windows::Win32::UI::WindowsAndMessaging::SCROLLINFO {
-                cbSize: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::SCROLLINFO>()
-                    as u32,
-                fMask: windows::Win32::UI::WindowsAndMessaging::SIF_RANGE
-                    | windows::Win32::UI::WindowsAndMessaging::SIF_PAGE,
-                nMin: 0,
-                nMax: (row_count as i32 * 24) - 1,
-                nPage: (rect.bottom - rect.top) as u32,
-                ..Default::default()
-            };
-            SetScrollInfo(
-                hwnd,
-                windows::Win32::UI::WindowsAndMessaging::SB_VERT,
-                &si,
-                true,
-            );
-
-            si.nMax = (col_count as i32 * 120) - 1;
-            si.nPage = (rect.right - rect.left) as u32;
-            SetScrollInfo(
-                hwnd,
-                windows::Win32::UI::WindowsAndMessaging::SB_HORZ,
-                &si,
-                true,
-            );
+            refresh_data_grid_scrollbars(hwnd, &*thin_ptr);
 
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
@@ -3522,11 +3626,25 @@ impl Backend for Win32Backend {
     fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
-        _row: usize,
-        _height: i32,
+        row: usize,
+        height: i32,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
+        }
+        let hwnd = widget.hwnd;
+        unsafe {
+            let state = grid_state_or_create(hwnd)?;
+            if height > 0 {
+                (*state).row_heights.insert(row, height);
+            } else {
+                (*state).row_heights.remove(&row);
+            }
+            refresh_data_grid_scrollbars(hwnd, &*state);
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
     }
@@ -3534,11 +3652,25 @@ impl Backend for Win32Backend {
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
+        col: usize,
+        width: i32,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
+        let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::DataGrid {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
+        }
+        let hwnd = widget.hwnd;
+        unsafe {
+            let state = grid_state_or_create(hwnd)?;
+            if width > 0 {
+                (*state).col_widths.insert(col, width);
+            } else {
+                (*state).col_widths.remove(&col);
+            }
+            refresh_data_grid_scrollbars(hwnd, &*state);
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
     }
@@ -7248,9 +7380,17 @@ unsafe extern "system" fn data_grid_window_proc(
         }
 
         let mut pos = si.nPos;
+        let line_step = {
+            let dpi = data_grid_window_dpi(hwnd);
+            if msg == WM_VSCROLL {
+                data_grid_default_row_height(dpi)
+            } else {
+                data_grid_default_col_width(dpi)
+            }
+        };
         match windows::Win32::UI::WindowsAndMessaging::SCROLLBAR_COMMAND(request) {
-            SB_LINEUP => pos -= 24, // Assuming uniform step for both for now
-            SB_LINEDOWN => pos += 24,
+            SB_LINEUP => pos -= line_step,
+            SB_LINEDOWN => pos += line_step,
             SB_PAGEUP => pos -= si.nPage as i32,
             SB_PAGEDOWN => pos += si.nPage as i32,
             SB_THUMBTRACK => pos = si.nTrackPos,
@@ -7292,8 +7432,13 @@ unsafe extern "system" fn data_grid_window_proc(
         if !ptr.is_null() {
             let state = &*ptr;
             let model = &state.model;
-            let row_height = 24;
-            let col_width = 120;
+            let dpi = data_grid_window_dpi(hwnd);
+            let row_heights = data_grid_row_heights(state, dpi);
+            let col_widths = data_grid_col_widths(state, dpi);
+            let row_tops = data_grid_prefix_tops(&row_heights);
+            let col_tops = data_grid_prefix_tops(&col_widths);
+            let frozen_height = row_tops[state.frozen_rows.min(row_heights.len())];
+            let frozen_width = col_tops[state.frozen_cols.min(col_widths.len())];
 
             use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
             let scroll_x = GetScrollPos(hwnd, SB_HORZ);
@@ -7302,34 +7447,43 @@ unsafe extern "system" fn data_grid_window_proc(
             let max_rows = model.row_count();
             let max_cols = model.col_count();
 
-            let r_start = (scroll_y / row_height).max(0) as usize;
-            let r_end = (((scroll_y + (ps.rcPaint.bottom - ps.rcPaint.top)) / row_height) + 1)
-                .max(0) as usize;
-            let c_start = (scroll_x / col_width).max(0) as usize;
-            let c_end = (((scroll_x + (ps.rcPaint.right - ps.rcPaint.left)) / col_width) + 1).max(0)
-                as usize;
-
-            let r_start = r_start.min(max_rows);
-            let r_end = r_end.min(max_rows);
-            let c_start = c_start.min(max_cols);
-            let c_end = c_end.min(max_cols);
+            let view_height = (ps.rcPaint.bottom - ps.rcPaint.top).max(0) as i32;
+            let view_width = (ps.rcPaint.right - ps.rcPaint.left).max(0) as i32;
+            let r_start = row_tops
+                .partition_point(|top| *top <= scroll_y)
+                .saturating_sub(1)
+                .min(max_rows);
+            let r_end = row_tops
+                .partition_point(|top| *top < scroll_y + view_height)
+                .min(max_rows)
+                .max(r_start);
+            let c_start = col_tops
+                .partition_point(|left| *left <= scroll_x)
+                .saturating_sub(1)
+                .min(max_cols);
+            let c_end = col_tops
+                .partition_point(|left| *left < scroll_x + view_width)
+                .min(max_cols)
+                .max(c_start);
 
             let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
+                let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
+                let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
                 let y = if is_frozen_r {
-                    r as i32 * row_height
+                    row_tops[r]
                 } else {
-                    (r as i32 * row_height) - scroll_y
+                    row_tops[r] - scroll_y
                 };
                 let x = if is_frozen_c {
-                    c as i32 * col_width
+                    col_tops[c]
                 } else {
-                    (c as i32 * col_width) - scroll_x
+                    col_tops[c] - scroll_x
                 };
 
-                if !is_frozen_r && y < (state.frozen_rows as i32 * row_height) {
+                if !is_frozen_r && y < frozen_height {
                     return;
                 }
-                if !is_frozen_c && x < (state.frozen_cols as i32 * col_width) {
+                if !is_frozen_c && x < frozen_width {
                     return;
                 }
                 let attr = model.get_attr(r, c).unwrap_or_default();
@@ -7338,8 +7492,8 @@ unsafe extern "system" fn data_grid_window_proc(
                 let mut rect = RECT {
                     left: x,
                     top: y,
-                    right: x + col_width,
-                    bottom: y + row_height,
+                    right: x + cell_w,
+                    bottom: y + cell_h,
                 };
                 let text = model.value_at(r, c);
                 let mut text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
@@ -7441,9 +7595,9 @@ unsafe extern "system" fn data_grid_window_proc(
                 }
 
                 let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + col_width, y);
+                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x + cell_w, y);
                 let _ = windows::Win32::Graphics::Gdi::MoveToEx(hdc, x, y, None);
-                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + row_height);
+                let _ = windows::Win32::Graphics::Gdi::LineTo(hdc, x, y + cell_h);
             };
 
             for r in r_start..r_end {
@@ -8523,6 +8677,96 @@ mod tests {
             third_left,
             "showing restores the original slot"
         );
+    }
+
+    /// GALLERY-012 runtime evidence: stored row/col metrics feed the grid's
+    /// scroll geometry through the real control's scrolled ranges.
+    #[test]
+    fn data_grid_metric_overrides_drive_scroll_geometry() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_HORZ, SB_VERT, SCROLLINFO, SIF_RANGE,
+        };
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsGridMetrics").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Metrics spike"))
+            .expect("window creates");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid creates");
+        ui.attach(window, grid).expect("grid attaches");
+        ui.set_data_grid_rows(
+            grid,
+            &[
+                vec!["one".to_owned(), "two".to_owned(), "three".to_owned()],
+                vec!["four".to_owned(), "five".to_owned(), "six".to_owned()],
+            ],
+        )
+        .expect("rows set");
+        ui.show(window).expect("window shows");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
+        let dpi = data_grid_window_dpi(hwnd);
+        let default_h = data_grid_default_row_height(dpi);
+        let default_w = data_grid_default_col_width(dpi);
+        let scroll_max = |sb| {
+            let mut si = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_RANGE,
+                ..Default::default()
+            };
+            unsafe {
+                let _ = GetScrollInfo(hwnd, sb, &mut si);
+            }
+            si.nMax
+        };
+
+        assert_eq!(
+            scroll_max(SB_VERT),
+            2 * default_h - 1,
+            "default rows drive the vertical range"
+        );
+        assert_eq!(
+            scroll_max(SB_HORZ),
+            3 * default_w - 1,
+            "default columns drive the horizontal range"
+        );
+
+        ui.set_data_grid_col_width(grid, 0, 500)
+            .expect("col width stores");
+        ui.set_data_grid_row_height(grid, 1, 80)
+            .expect("row height stores");
+        assert_eq!(
+            scroll_max(SB_HORZ),
+            500 + 2 * default_w - 1,
+            "the stored column width feeds the horizontal range"
+        );
+        assert_eq!(
+            scroll_max(SB_VERT),
+            default_h + 80 + default_h - 1,
+            "the stored row height feeds the vertical range"
+        );
+
+        // Non-positive values clear the override and restore the default total.
+        ui.set_data_grid_col_width(grid, 0, 0)
+            .expect("col width clears");
+        assert_eq!(scroll_max(SB_HORZ), 3 * default_w - 1);
+
+        // The metric setters reject non-grid widgets with a typed error.
+        assert!(matches!(
+            ui.set_data_grid_col_width(window, 0, 100),
+            Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        ));
+    }
+
+    /// DPI scaling of the default grid metrics is pure math (GALLERY-012).
+    #[test]
+    fn data_grid_default_metrics_scale_with_dpi() {
+        assert_eq!(data_grid_default_row_height(96), 24);
+        assert_eq!(data_grid_default_col_width(96), 120);
+        assert_eq!(data_grid_default_row_height(120), 30);
+        assert_eq!(data_grid_default_col_width(120), 150);
+        assert_eq!(data_grid_default_row_height(144), 36);
     }
 
     /// Drains the thread's queued messages, keeping only the focus
