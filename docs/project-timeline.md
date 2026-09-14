@@ -1,23 +1,27 @@
 # Project Timeline
 
-A chronological visualization of everything delivered in `native-gui-rs`, from the first commit on **2026-02-28** through the backlog state on **2026-09-14**.
+A chronological visualization of everything delivered in `native-gui-rs`, from the first commit on **2026-02-28** through the backlog snapshot on **2026-09-14** — eight eras spanning genesis, a v0.1.1 bootstrap, a first platform expansion, a six-month dormancy, and the September delivery waves that followed.
 
-Sources: git history (144 commits across 11 active days), [`CHANGELOG.md`](../CHANGELOG.md), and the `DONE <date>` markers in [`backlog.md`](backlog.md). See [How this timeline was built](#how-this-timeline-was-built).
+Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../CHANGELOG.md), and the `DONE <date>` markers in [`backlog.md`](backlog.md). See [How this timeline was built](#how-this-timeline-was-built) for the method and caveats.
+
+> **Rendering note** — the figures are Mermaid diagrams and render in the VS Code Markdown preview, on GitHub, and in any Mermaid-capable viewer. This page is a point-in-time snapshot; regenerate it with the commands in the last section.
 
 ## At a glance
 
 | Metric | Value |
 |---|---|
-| Commits | 144 across 11 active days (2026-02-28 → 2026-09-13; 2026-09-14 work not yet committed) |
-| Backlog items completed | ~160 rows marked done (~47% of the ~340 rows filed); 158 carry dated completion logs |
-| Backlog still open or claimed | ~180 rows |
+| Commits | 145 across 12 active days (2026-02-28 → 2026-09-14) |
+| Largest single day | 77 commits on 2026-09-12 |
+| Longest gap | 182 days of dormancy (2026-03-07 → 2026-09-04) |
+| Backlog items completed | 164 rows marked done (~48% of the 342 rows filed); 162 carry dated completion logs |
+| Backlog still open or claimed | 178 rows |
 | Widget kinds | 27 (every kind has a native example, Mock coverage, and reference docs) |
-| Examples | 50 native `gui_*` + 42 headless `mock_*` + 3 prototype binaries, backed by 31 shared `examples/common/` cores |
+| Examples | 50 native `gui_*` + 47 headless `mock_*` + 3 prototype binaries, backed by 31 shared `examples/common/` cores |
 | Tests | ~220 library/framework test functions + ~240 in examples and shared cores |
 | Documentation | 44 maintained docs plus generated screenshot galleries |
 | Automation | 20 CI / capture / verification scripts, an MCP tooling server, and 5 agent skills |
 
-## Timeline
+## Era timeline
 
 ```mermaid
 timeline
@@ -42,8 +46,10 @@ timeline
         2026-09-11 : Win32 Canvas painting implemented
         2026-09-12 : 77 commits, 36 backlog items done : Cocoa controls, dialogs, collections : Accessibility and Win32 IAccessible bridge : Focus, tab order, keyboard, IME : Theming and system light/dark : Photo gallery and paint programs : Async UiProxy and DX suite : MCP server and benchmarks : Win32 control visual parity
         2026-09-13 : 33 backlog items done : Win32 auto-layout and nested layout fixes : Canvas paint-evidence harness : Paint Save As and close guard : Example tests wired into CI
-        2026-09-14 : 24 backlog items done to date : PropertyGrid model and advanced-controls RFC : Gallery and release evidence for photo gallery and paint : Win32 DataGrid rows and layout fixes
+        2026-09-14 : 28 backlog items done to date : PropertyGrid model and advanced-controls RFC : Gallery and release evidence for photo gallery and paint : Widget-twin walkthroughs and launch-blog card rebuilds : Project timeline visualization
 ```
+
+*Figure 1 — Project timeline. One line per era; events are the headline deliveries, with commit and backlog counts in the tables below.*
 
 ## Phase gantt
 
@@ -67,8 +73,29 @@ gantt
         Win32 Canvas :done, g7, 2026-09-11, 1d
         Backends, accessibility, theming, apps, tooling :done, g8, 2026-09-12, 1d
         Win32 layout and polish :done, g9, 2026-09-13, 1d
-        Backlog, PropertyGrid, docs :active, g10, 2026-09-14, 1d
+        Backlog, PropertyGrid, timeline, docs :active, g10, 2026-09-14, 1d
 ```
+
+*Figure 2 — Delivery phases. The red bar is the 26-week dormancy window; `active` marks the current snapshot day.*
+
+## Delivery tempo
+
+Commits per active day (one block ≈ 2.5 commits):
+
+| Day | Commits | Tempo |
+|---|---:|---|
+| 2026-02-28 | 1 | ▏ |
+| 2026-03-01 | 8 | ███ |
+| 2026-03-05 | 2 | █ |
+| 2026-03-06 | 2 | █ |
+| 2026-09-05 | 2 | █ |
+| 2026-09-06 | 5 | ██ |
+| 2026-09-07 | 30 | ████████████ |
+| 2026-09-08 | 8 | ███ |
+| 2026-09-11 | 1 | ▏ |
+| 2026-09-12 | 77 | ██████████████████████████████ |
+| 2026-09-13 | 8 | ███ |
+| 2026-09-14 | 1 | ▏ |
 
 ## Eras
 
@@ -81,15 +108,18 @@ gantt
 | 5 | Re-engagement | 2026-09-05 – 09-06 | 7 | — | Notepad demo, macOS design docs, repo refresh |
 | 6 | Test-matrix and backlog sprint | 2026-09-07 – 09-08 | 38 | 64 | CI/test infrastructure, PRD, file manager, WYSIWYG, app cores |
 | 7 | Consolidation | 2026-09-09 – 09-11 | 1 | 1 | Canvas render verification, Win32 Canvas painting |
-| 8 | Delivery wave | 2026-09-12 – 09-14 | 85 | 93 | Cocoa, accessibility, input, theming, app programs, tooling, Win32 parity |
+| 8 | Delivery wave | 2026-09-12 – 09-14 | 86 | 97 | Cocoa, accessibility, input, theming, app programs, tooling, Win32 parity |
+| — | **Total** | **2026-02-28 – 2026-09-14** | **145** | **162 dated** | Four backends, 27 widget kinds, 342 backlog rows filed |
 
 ```mermaid
 pie showData
     title Backlog items completed by era
     "Sprint 09-07 to 09-08" : 64
     "Consolidation 09-09 to 09-11" : 1
-    "Delivery wave 09-12 to 09-14" : 93
+    "Delivery wave 09-12 to 09-14" : 97
 ```
+
+*Figure 3 — Where the backlog work concentrated, by era.*
 
 ### 1. Genesis — 2026-02-28
 
@@ -134,7 +164,7 @@ The backlog became the coordination surface, and the project moved to a Mock-fir
 - Canvas render path verified across lanes (`B-057`).
 - Win32 `Canvas` painting implemented via GDI `WM_PAINT` (`B-201`, committed 09-11).
 
-### 8. Delivery wave — 2026-09-12 → 2026-09-14 (85 commits, 93 items)
+### 8. Delivery wave — 2026-09-12 → 2026-09-14 (86 commits, 97 items)
 
 The largest burst in the project — three days that took the library from "two solid backends" to a four-backend platform with full app programs and tooling.
 
@@ -147,7 +177,7 @@ The largest burst in the project — three days that took the library from "two 
 - **Developer experience**: app bootstrap runner (`B-256`), handler-context runners (`B-257`), typed event routes (`B-258`), retained bindings (`B-259`), DX research (`B-246`).
 - **Tooling**: `ngrs-mcp` server with serialized backlog coordination (`B-280`–`B-282`), Criterion benchmark suite (`B-326`) and framework comparison (`B-194`), backlog hygiene checker rounds (`B-308`, `B-312`, `B-346`), repository artifact cleanup (`B-313`), agent skills.
 - **Advanced-controls program**: five-year plans and sample-audit docs, architecture RFC (`B-358`), typed PropertyGrid model (`B-072`), native productivity-controls design (`B-092`).
-- **Docs and communications**: Qt/GTK/wxWidgets sample audits, EULA draft, monetization research, PhD-defense remediation, screenshot galleries with release evidence (`B-243`/`B-250`).
+- **Docs and communications**: Qt/GTK/wxWidgets sample audits, EULA draft, monetization research, PhD-defense remediation, screenshot galleries with release evidence (`B-243`/`B-250`), and this project-timeline visualization (`B-361`).
 
 ## Where the effort landed
 
@@ -161,16 +191,25 @@ The largest burst in the project — three days that took the library from "two 
 | Tooling | `ngrs-mcp` server (backlog + repo knowledge), agent skills (`add-widget`, `test-matrix`, `cocoa-backend`, `macos-verify`, `gallery-review`) |
 | Docs and communications | PRD plus three app PRDs, five-year plans, upstream sample audits, launch blog + brand kit, EULA draft, business plan |
 
+## Related reading
+
+- [Example Application Gallery](example-gallery.md) — every runnable example, with per-platform captures.
+- [Testing Matrix](testing-matrix.md) — the current platform/backend status behind the delivery claims.
+- [Widget Reference](widget-reference.md) — the shared widget API surface built across these eras.
+- [Widget Expansion Roadmap](widget-expansion-roadmap.md) — doc-first designs feeding the later eras.
+- [Backlog](backlog.md) — the live coordination log behind the completion counts.
+- [`CHANGELOG.md`](../CHANGELOG.md) — the release-level record.
+
 ## How this timeline was built
 
 Data was collected on 2026-09-14 from the repository itself — nothing is estimated:
 
-- **Commits and active days** — `git log --format='%ad %h %s' --date=short` (144 commits; daily counts 1 / 8 / 2 / 2 / 2 / 5 / 30 / 8 / 1 / 77 / 8).
-- **Backlog completions per day** — `Select-String -Path docs/backlog.md -Pattern 'DONE (\d{4}-\d{2}-\d{2})'` (09-07: 48, 09-08: 16, 09-09: 1, 09-12: 36, 09-13: 33, 09-14: 24).
+- **Commits and active days** — `git log --format='%ad %h %s' --date=short` (145 commits; daily counts 1 / 8 / 2 / 2 / 2 / 5 / 30 / 8 / 1 / 77 / 8 / 1).
+- **Backlog completions per day** — `Select-String -Path docs/backlog.md -Pattern 'DONE (\d{4}-\d{2}-\d{2})'` (09-07: 48, 09-08: 16, 09-09: 1, 09-12: 36, 09-13: 33, 09-14: 28).
 - **Versions** — `CHANGELOG.md` (`[0.1.0]` initial release, `[0.1.1]` dated 2026-03-01, `[Unreleased]` carrying the 2026-09 delivery log).
 
 Caveats:
 
 - The shared backlog only starts on 2026-09-07, so earlier work is visible only through git and the changelog; pre-backlog eras therefore show commits but no item counts.
-- 2026-09-14 counts are a snapshot taken mid-day (07:20 UTC) while concurrent agents were still active; work committed after that point will not appear until the file is regenerated.
+- 2026-09-14 counts were refreshed mid-day (07:45 UTC) while concurrent agents were still active; work committed after that point will not appear until the file is regenerated.
 - "Items done" counts rows in `docs/backlog.md`, not story points; several rows span multi-file library changes.
