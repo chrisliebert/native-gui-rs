@@ -410,6 +410,10 @@ fn native_main() {
         let (title, status_text) = paint_shell_core::chrome_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
+        // B-306: state-dependent menu items grey out instead of looking
+        // actionable (typed unsupported on lanes without a mapping).
+        let _ = ui.set_menu_item_enabled(menu_items.undo, doc.can_undo());
+        let _ = ui.set_menu_item_enabled(menu_items.redo, doc.can_redo());
     };
 
     let report_surface_error = |ui: &mut Ui<platform_backend::NativeBackend>, error: String| {

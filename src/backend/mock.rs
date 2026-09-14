@@ -34,6 +34,8 @@ pub struct MockBackend {
     /// Per-window close-request interception flags (PA-101f); a guarded
     /// window reports `CloseRequested` instead of `WindowClosed`.
     pub close_guards: HashMap<WidgetId, bool>,
+    /// Menu-item enable state recorded by `set_menu_item_enabled` (B-306).
+    pub menu_item_enabled: HashMap<MenuItemId, bool>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
@@ -156,6 +158,18 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         self.close_guards.insert(widget_id, guarded);
+        Ok(())
+    }
+
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        let known = self.menus.values().any(|items| items.contains(&item_id));
+        if !known {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        self.menu_item_enabled.insert(item_id, enabled);
         Ok(())
     }
 
@@ -288,6 +302,18 @@ impl Backend for MockBackend {
         }
 
         spec.data_list_items = items.to_vec();
+        Ok(())
+    }
+
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Tabs {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        }
+
+        spec.tab_items = items.to_vec();
         Ok(())
     }
 

@@ -24,6 +24,20 @@ Canonical current platform/backend test matrix and per-feature screenshot galler
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo check --examples --features cocoa-backend` | junit | Live (compile-only) |
 
+### Canvas paint evidence
+
+A stored canvas scene is not render evidence. The Win32 cell captures real
+pixels through the runtime harness
+`canvas_paint_evidence_captures_show_replace_invalidate_resize`
+(`src/backend/windows_win32.rs`, DRAW-001c/B-203): the test drives Canvas
+through show, scene replacement, forced invalidation, and resize, writes
+`BitBlt` PNG artifacts to `target/canvas-evidence/win32/`
+(`01-show.png`, `02-replace.png`, `03-invalidate.png`, `04-resize.png`), and
+asserts the painted colors per stage — the scene present after show, the
+replaced shape gone, invalidation byte-identical, and the background filling
+the enlarged client area. The GTK/Xvfb half that produces the comparable
+MATRIX-002 artifacts is tracked as DRAW-001d (B-356).
+
 ### Planned mobile matrix
 
 | Planned Cell | Host | Backend | Required profile | Status |

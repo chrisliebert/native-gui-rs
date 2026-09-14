@@ -184,7 +184,7 @@ fn main() {
     let placed_id = shell_doc.add_node(placed.clone());
     shell_history.push(
         wysiwyg_editor::commands::EditorCommand::AddNode {
-            node: shell_doc.find_node(placed_id).unwrap().clone(),
+            nodes: vec![shell_doc.find_node(placed_id).unwrap().clone()],
             index: shell_doc.nodes.len() - 1,
         },
         false,

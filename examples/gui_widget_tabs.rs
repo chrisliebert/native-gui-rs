@@ -35,6 +35,9 @@ fn main() {
     ui.attach(window, tabs).expect("attach tabs");
     ui.attach(tabs, tab_one).expect("attach tab one");
     ui.attach(tabs, tab_two).expect("attach tab two");
+    // Labels follow attached pages in attach order (B-349).
+    ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
+        .expect("set tab labels");
     ui.set_selected_index(tabs, 0).expect("select first tab");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");

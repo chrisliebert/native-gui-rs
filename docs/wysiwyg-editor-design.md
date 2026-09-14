@@ -195,17 +195,17 @@ Absolute mode is authoritative for canvas rectangles. For flow mode, the editor 
 
 ```rust
 pub enum EditorCommand {
-    AddNode { node: DesignNode },
-    RemoveNode { node: DesignNode, index: usize },
+    AddNode { nodes: Vec<DesignNode>, index: usize },
+    RemoveNode { nodes: Vec<DesignNode>, index: usize },
     MoveNode { id: NodeId, from: (i32, i32), to: (i32, i32) },
     ResizeNode { id: NodeId, from: Rect, to: Rect },
     SetProp { id: NodeId, field: PropField, old: Option<PropValue>, new: Option<PropValue> },
-    ReparentNode { id: NodeId, old_parent: Option<NodeId>, new_parent: Option<NodeId>, old_index: usize, new_index: usize },
+    ReparentNode { id: NodeId, old_parent: Option<NodeId>, new_parent: Option<NodeId>, old_z: u32, new_z: u32 },
     ReorderZ { id: NodeId, old_z: u32, new_z: u32 },
 }
 ```
 
-- `apply` and `invert` mirror each other exactly; `invert` is `apply` over the swapped fields.
+- `apply` and `invert` mirror each other exactly; `invert` is `apply` over the swapped fields. `AddNode`/`RemoveNode` carry the contiguous node snapshot as `nodes` (root first, document order) plus its `index` in `DesignDocument::nodes`, so undo restores exactly the subtree `remove_subtree` returned; sibling stacking order is the node's `z`.
 - Coalescing: consecutive `MoveNode` or `ResizeNode` for the same node inside one gesture collapse into one command (`from` of the first, `to` of the last), so one undo restores the pre-gesture state.
 - History: 200 entries, dropping the oldest; a new command after undo truncates the redo tail.
 - Cap derivation: 200 entries bounds worst-case undo memory — a `RemoveNode` payload is a full subtree, so at 10,000 nodes and roughly 1 KB per node the ceiling is about 200 MB; typical documents (~100 nodes) stay far below it and get effectively unlimited history.

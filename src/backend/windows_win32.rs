@@ -55,10 +55,10 @@ use windows::Win32::UI::Controls::{
     DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
     DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE,
     TBS_HORZ, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
-    TCM_INSERTITEMW, TCM_SETCURSEL, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
-    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
-    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
-    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW,
+    TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW,
+    TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT,
+    UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -343,6 +343,11 @@ const WM_BRIDGED_IME_COMMIT: u32 = 0x8016;
 /// (PA-101f): the pump maps it to `UiEvent::CloseRequested` instead of
 /// letting the window close.
 const WM_BRIDGED_CLOSE_REQUEST: u32 = 0x8017;
+/// Bridged from `window_proc` on top-level `WM_SIZE` (B-354). `WM_SIZE` is a
+/// sent message, so the message pump never dequeues it; re-posting it lets
+/// the pump reflow the automatic layout and emit `UiEvent::WindowResized`
+/// for real window resizes. wParam/lParam carry the new client size.
+const WM_BRIDGED_RESIZE: u32 = 0x8018;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -405,6 +410,11 @@ pub struct Win32Backend {
     tooltip_controls: HashMap<WidgetId, HWND>,
     spin_buddies: HashMap<WidgetId, HWND>,
     tab_pages: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
+    /// and updated by `set_tab_items`; consumed by `register_tab_page` so
+    /// pages attached later pick their label up and by the removal path so
+    /// the list stays index-aligned with the strip.
+    tab_items: HashMap<WidgetId, Vec<String>>,
     menus: HashMap<MenuId, HMENU>,
     /// Submenus are rendered inside drop-downs, where Windows right-aligns
     /// text after a tab; menu-bar menus must not carry shortcut text.
@@ -510,6 +520,7 @@ impl Win32Backend {
                 tooltip_controls: HashMap::new(),
                 spin_buddies: HashMap::new(),
                 tab_pages: HashMap::new(),
+                tab_items: HashMap::new(),
                 menus: HashMap::new(),
                 popup_menus: HashSet::new(),
                 menu_commands: HashMap::new(),
@@ -609,63 +620,202 @@ impl Win32Backend {
     }
 
     /// Computes (but does not apply) the automatic layout of `parent_id`'s
-    /// children. Explicit `set_size` wins; an explicit `set_position` other
-    /// than the container origin anchors a child in place; everything else
-    /// stacks along the container direction. Returns the placements and the
-    /// resulting content size.
+    /// children inside the box the parent was assigned (`available`; `None`
+    /// measures natural content sizes without clamping).
+    ///
+    /// Flow children (no explicit `set_position`) stack along the container
+    /// direction, fill the assigned cross axis when they are containers, and
+    /// clamp to it when they are leaves. When their combined main-axis size
+    /// exceeds the assigned box they shrink proportionally (never below
+    /// 1 px), so nested rows/panes pack inside their box instead of
+    /// overflowing it. An explicit (non-origin) `set_position` pins a child
+    /// in place and is never resized or reflowed.
     #[allow(clippy::type_complexity)]
     fn layout_plan(
         &self,
         parent_id: WidgetId,
+        available: Option<(i32, i32)>,
     ) -> GuiResult<(Vec<(WidgetId, (i32, i32, i32, i32))>, (i32, i32))> {
         let children = self
             .child_order
             .get(&parent_id)
             .cloned()
             .unwrap_or_default();
+        let parent_kind = self.widgets.get(&parent_id).map(|widget| widget.kind);
         let direction = self
             .container_directions
             .get(&parent_id)
             .copied()
-            .unwrap_or(ContainerDirection::Vertical);
+            .unwrap_or_else(|| {
+                // Defensive default mirroring `create_widget` (GTK parity).
+                if parent_kind == Some(WidgetKind::SplitPane) {
+                    ContainerDirection::Horizontal
+                } else {
+                    ContainerDirection::Vertical
+                }
+            });
+        let horizontal = direction == ContainerDirection::Horizontal;
+
+        struct Planned {
+            id: WidgetId,
+            anchored: Option<(i32, i32)>,
+            width: i32,
+            height: i32,
+        }
+
+        let mut planned: Vec<Planned> = Vec::with_capacity(children.len());
+        for child_id in children {
+            let Some(widget) = self.widgets.get(&child_id) else {
+                continue;
+            };
+            let (mut width, mut height) = self.preferred_size(child_id)?;
+            let explicit_size = self
+                .explicit_sizes
+                .get(&child_id)
+                .is_some_and(|&(w, h)| w > 0 && h > 0);
+            let anchored = self
+                .explicit_positions
+                .get(&child_id)
+                .copied()
+                .filter(|&(x, y)| x != 0 || y != 0);
+            let is_container = Self::is_layout_container(widget.kind);
+
+            if anchored.is_none() {
+                if let Some((available_width, available_height)) = available {
+                    // Keep flow children inside the assigned box: containers
+                    // without an explicit size fill the cross axis, everything
+                    // else clamps to it.
+                    if horizontal {
+                        let cross = available_height.max(1);
+                        height = if is_container && !explicit_size {
+                            cross
+                        } else {
+                            height.min(cross).max(1)
+                        };
+                    } else {
+                        let cross = available_width.max(1);
+                        width = if is_container && !explicit_size {
+                            cross
+                        } else {
+                            width.min(cross).max(1)
+                        };
+                    }
+                }
+            }
+
+            planned.push(Planned {
+                id: child_id,
+                anchored,
+                width: width.max(1),
+                height: height.max(1),
+            });
+        }
+
+        // Main-axis fit: shrink flow children proportionally when their
+        // combined size (plus gaps) exceeds the space the parent assigned,
+        // staying at >= 1 px each. Anchored children are never resized.
+        if let Some((available_width, available_height)) = available {
+            let mut main_available = if horizontal {
+                available_width
+            } else {
+                available_height
+            };
+            if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
+                main_available -= GROUPBOX_TITLE_INSET;
+            }
+            let flow_count = planned
+                .iter()
+                .filter(|child| child.anchored.is_none())
+                .count();
+            if flow_count > 0 {
+                let gaps = AUTO_LAYOUT_GAP * (flow_count as i32 - 1);
+                let main_of = |child: &Planned| {
+                    if horizontal {
+                        child.width
+                    } else {
+                        child.height
+                    }
+                };
+                let total: i32 = planned
+                    .iter()
+                    .filter(|child| child.anchored.is_none())
+                    .map(main_of)
+                    .sum::<i32>()
+                    + gaps;
+                let mut overflow = total - main_available;
+                if overflow > 0 && total > 0 {
+                    let base: i64 = planned
+                        .iter()
+                        .filter(|child| child.anchored.is_none())
+                        .map(|child| main_of(child).max(1) as i64)
+                        .sum();
+                    for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
+                        let size = main_of(child).max(1);
+                        let share = (overflow as i64 * size as i64 / base.max(1)) as i32;
+                        let take = share.min(size - 1).max(0);
+                        if horizontal {
+                            child.width -= take;
+                        } else {
+                            child.height -= take;
+                        }
+                        overflow -= take;
+                    }
+                    // Integer remainder: trim one pixel at a time while any
+                    // flow child can still give.
+                    while overflow > 0 {
+                        let mut reduced = false;
+                        for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
+                            if overflow <= 0 {
+                                break;
+                            }
+                            let can_give = if horizontal {
+                                child.width > 1
+                            } else {
+                                child.height > 1
+                            };
+                            if can_give {
+                                if horizontal {
+                                    child.width -= 1;
+                                } else {
+                                    child.height -= 1;
+                                }
+                                overflow -= 1;
+                                reduced = true;
+                            }
+                        }
+                        if !reduced {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
 
         let mut cursor_x = 0;
         // Group boxes draw their caption on the frame's top edge; start the
         // children below that band so nothing overlaps the title.
-        let mut cursor_y = if self
-            .widgets
-            .get(&parent_id)
-            .is_some_and(|widget| widget.kind == WidgetKind::GroupBox)
-        {
+        let mut cursor_y = if parent_kind == Some(WidgetKind::GroupBox) {
             GROUPBOX_TITLE_INSET
         } else {
             0
         };
         let mut content_width = 0;
         let mut content_height = 0;
-        let mut placements = Vec::with_capacity(children.len());
+        let mut placements = Vec::with_capacity(planned.len());
 
-        for child_id in children {
-            let Some(_) = self.widgets.get(&child_id) else {
-                continue;
-            };
-            let (width, height) = self.preferred_size(child_id)?;
-            let anchored = self
-                .explicit_positions
-                .get(&child_id)
-                .copied()
-                .filter(|&(x, y)| x != 0 || y != 0);
-            let (x, y) = match anchored {
+        for child in &planned {
+            let (x, y) = match child.anchored {
                 Some(position) => position,
                 None => (cursor_x, cursor_y),
             };
-            placements.push((child_id, (x, y, width, height)));
-            content_width = content_width.max(x + width);
-            content_height = content_height.max(y + height);
-            if anchored.is_none() {
-                match direction {
-                    ContainerDirection::Vertical => cursor_y = y + height + AUTO_LAYOUT_GAP,
-                    ContainerDirection::Horizontal => cursor_x = x + width + AUTO_LAYOUT_GAP,
+            placements.push((child.id, (x, y, child.width, child.height)));
+            content_width = content_width.max(x + child.width);
+            content_height = content_height.max(y + child.height);
+            if child.anchored.is_none() {
+                if horizontal {
+                    cursor_x = x + child.width + AUTO_LAYOUT_GAP;
+                } else {
+                    cursor_y = y + child.height + AUTO_LAYOUT_GAP;
                 }
             }
         }
@@ -693,7 +843,7 @@ impl Win32Backend {
             return Ok(self.leaf_size(widget));
         }
 
-        let (placements, (content_width, content_height)) = self.layout_plan(widget_id)?;
+        let (placements, (content_width, content_height)) = self.layout_plan(widget_id, None)?;
         if placements.is_empty() {
             return Ok((0, 0));
         }
@@ -702,15 +852,16 @@ impl Win32Backend {
     }
 
     /// Applies automatic layout to `parent_id` and all nested containers:
-    /// stacks auto-positioned children along the container direction, applies
-    /// content sizing to auto-sized containers, and leaves explicitly sized or
-    /// anchored children untouched.
+    /// plans the children inside the parent's current box, assigns their
+    /// rects, then lays out nested containers inside the sizes they were just
+    /// given. Anchored children keep their explicit positions and sizes.
     fn reflow_children(&mut self, parent_id: WidgetId) -> GuiResult<()> {
-        let Some(parent_kind) = self.widgets.get(&parent_id).map(|widget| widget.kind) else {
+        let Some(parent) = self.widgets.get(&parent_id) else {
             return Err(GuiError::WidgetNotFound(parent_id.0));
         };
+        let available = self.client_size(parent.hwnd)?;
 
-        let (placements, (content_width, content_height)) = self.layout_plan(parent_id)?;
+        let (placements, _content) = self.layout_plan(parent_id, Some(available))?;
 
         for (child_id, (x, y, width, height)) in &placements {
             let Some(child) = self.widgets.get(child_id) else {
@@ -726,31 +877,6 @@ impl Win32Backend {
                     (*height).max(1),
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
-            }
-        }
-
-        // Content-size the container itself when the app never gave it a
-        // positive size; top-level windows keep their own size.
-        if Self::is_layout_container(parent_kind)
-            && content_width > 0
-            && content_height > 0
-            && !self
-                .explicit_sizes
-                .get(&parent_id)
-                .is_some_and(|&(width, height)| width > 0 && height > 0)
-        {
-            if let Some(parent) = self.widgets.get(&parent_id) {
-                unsafe {
-                    let _ = SetWindowPos(
-                        parent.hwnd,
-                        Some(HWND(null_mut())),
-                        0,
-                        0,
-                        content_width,
-                        content_height,
-                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
-                }
             }
         }
 
@@ -839,6 +965,7 @@ unsafe extern "system" fn window_proc(
     const WM_CTLCOLORSTATIC: u32 = 0x0138;
     const WM_NOTIFY: u32 = 0x004E;
     const WM_DROPFILES: u32 = 0x0233;
+    const WM_SIZE: u32 = 0x0005;
 
     if msg == WM_DROPFILES {
         return LRESULT(0);
@@ -895,6 +1022,28 @@ unsafe extern "system" fn window_proc(
                 LPARAM(0),
             );
             return LRESULT(0);
+        }
+    }
+
+    if msg == WM_SIZE {
+        // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
+        // it as a bridged message from top-level windows so the pump can
+        // reflow the auto layout and emit `UiEvent::WindowResized` for real
+        // resizes (B-354). Child resizes happen constantly during reflow and
+        // must not echo back into the pump. Falls through to the default
+        // handling so normal window behavior is unchanged.
+        let top_level = GetParent(hwnd)
+            .map(|parent| parent.0.is_null())
+            .unwrap_or(true);
+        if top_level {
+            let width = (lparam.0 as u32 & 0xFFFF) as i32;
+            let height = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_RESIZE,
+                WPARAM(width as usize),
+                LPARAM(height as isize),
+            );
         }
     }
 
@@ -2410,10 +2559,17 @@ impl Backend for Win32Backend {
             }
 
             if matches!(spec.kind, WidgetKind::GroupBox | WidgetKind::SplitPane) {
+                // Split panes default to side-by-side panes (GTK parity: the
+                // GTK backend maps a missing direction to Horizontal); group
+                // boxes stack their children vertically.
+                let default_direction = if spec.kind == WidgetKind::SplitPane {
+                    ContainerDirection::Horizontal
+                } else {
+                    ContainerDirection::Vertical
+                };
                 self.container_directions.insert(
                     spec.id,
-                    spec.container_direction
-                        .unwrap_or(ContainerDirection::Vertical),
+                    spec.container_direction.unwrap_or(default_direction),
                 );
             }
 
@@ -2565,6 +2721,11 @@ impl Backend for Win32Backend {
             if spec.kind == WidgetKind::LinkLabel {
                 self.link_texts
                     .insert(spec.id, spec.text.clone().unwrap_or_default());
+            }
+            if spec.kind == WidgetKind::Tabs {
+                // Labels supplied in the creation spec drive the strip as
+                // pages attach; `set_tab_items` updates the same list.
+                self.tab_items.insert(spec.id, spec.tab_items.clone());
             }
             if spec.file_drop_target {
                 let _ = self.set_file_drop_target(spec.id, true);
@@ -2726,6 +2887,51 @@ impl Backend for Win32Backend {
         } else {
             unsafe {
                 let _ = RemovePropW(hwnd, w!("NGRS_CLOSE_GUARD"));
+            }
+        }
+        Ok(())
+    }
+
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            EnableMenuItem, MF_BYCOMMAND, MF_DISABLED, MF_ENABLED, MF_GRAYED,
+        };
+
+        let resolved = self
+            .menu_commands
+            .iter()
+            .find(|(_, (_, stored))| *stored == item_id)
+            .map(|(command, (menu_id, _))| (*command, *menu_id));
+        let Some((command_id, menu_id)) = resolved else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        unsafe {
+            let flags = MF_BYCOMMAND
+                | if enabled {
+                    MF_ENABLED
+                } else {
+                    MF_GRAYED | MF_DISABLED
+                };
+            let previous = EnableMenuItem(menu, u32::from(command_id), flags);
+            if previous.0 == -1 {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found in the attached menu: {}",
+                    item_id.0
+                )));
+            }
+            // The bar must be redrawn for the state to show immediately.
+            for widget in self.widgets.values() {
+                let hmenu = GetMenu(widget.hwnd);
+                if !hmenu.0.is_null() && hmenu.0 == menu.0 {
+                    let _ = DrawMenuBar(widget.hwnd);
+                }
             }
         }
         Ok(())
@@ -2938,6 +3144,45 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::Tabs {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        }
+        let tabs_hwnd = widget.hwnd;
+        self.tab_items.insert(widget_id, items.to_vec());
+
+        // Existing strip items are relabelled in place; labels for pages
+        // attached later are picked up by `register_tab_page`.
+        unsafe {
+            let count = SendMessageW(
+                tabs_hwnd,
+                TCM_GETITEMCOUNT,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            )
+            .0;
+            for index in 0..count.min(items.len() as isize) {
+                let label = to_wide(&items[index as usize]);
+                let mut item = TCITEMW {
+                    mask: TCIF_TEXT,
+                    pszText: PWSTR(label.as_ptr() as *mut u16),
+                    cchTextMax: label.len() as i32,
+                    ..Default::default()
+                };
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_SETITEMW,
+                    Some(WPARAM(index as usize)),
+                    Some(LPARAM(&mut item as *mut _ as isize)),
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3106,11 +3351,21 @@ impl Backend for Win32Backend {
         if widget.kind != WidgetKind::DataGrid {
             return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
         }
+        let hwnd = widget.hwnd;
 
         unsafe {
-            set_data_grid_rows(widget.hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
+            set_data_grid_rows(hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
         }
-        Ok(())
+
+        // The painter draws from the window's `DataGridState`, so the legacy
+        // rows setter must install the same model the create path uses — a
+        // window-text update alone leaves the grid visually empty.
+        self.set_data_grid_model(
+            widget_id,
+            Box::new(crate::widgets::SimpleDataGridModel {
+                rows: rows.to_vec(),
+            }),
+        )
     }
 
     fn set_data_grid_model(
@@ -3862,6 +4117,13 @@ impl Backend for Win32Backend {
             }
         }
         if let Some((tabs_id, position)) = removed_page {
+            // Keep the page-label list index-aligned with the strip: item
+            // texts shift down when `TCM_DELETEITEM` removes an item (B-349).
+            if let Some(labels) = self.tab_items.get_mut(&tabs_id) {
+                if position < labels.len() {
+                    labels.remove(position);
+                }
+            }
             if let Some(tab_hwnd) = self.widgets.get(&tabs_id).map(|widget| widget.hwnd) {
                 unsafe {
                     let _ = SendMessageW(
@@ -3893,6 +4155,7 @@ impl Backend for Win32Backend {
             self.apply_tab_selection(tabs_id, selected);
         } else {
             self.tab_pages.remove(&widget_id);
+            self.tab_items.remove(&widget_id);
         }
 
         self.widgets.remove(&widget_id);
@@ -5434,9 +5697,10 @@ impl Win32Backend {
     }
 
     /// Registers `page` with its `SysTabControl32` parent: inserts a tab-strip
-    /// item (the shared model has no per-page header text, so pages use the
-    /// same generic "Tab" label as the GTK notebook), then re-applies the
-    /// active page so visibility and geometry follow the new item.
+    /// item labelled from the tabs widget's page-label list (B-349; pages
+    /// without a label keep the generic placeholder, matching the GTK
+    /// notebook), then re-applies the active page so visibility and geometry
+    /// follow the new item.
     fn register_tab_page(&mut self, tabs_id: WidgetId, page: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&page) {
             return Err(GuiError::WidgetNotFound(page.0));
@@ -5446,7 +5710,12 @@ impl Win32Backend {
         };
 
         let position = self.tab_pages.get(&tabs_id).map_or(0, Vec::len);
-        let label = to_wide("Tab");
+        let label = self
+            .tab_items
+            .get(&tabs_id)
+            .and_then(|items| items.get(position))
+            .map(|text| to_wide(text))
+            .unwrap_or_else(|| to_wide("Tab"));
         unsafe {
             let mut item = TCITEMW {
                 mask: TCIF_TEXT,
@@ -5925,6 +6194,26 @@ impl Win32Backend {
                 }
             }
             return None;
+        }
+
+        if msg.message == WM_BRIDGED_RESIZE {
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                let width = msg.wParam.0 as i32;
+                let height = msg.lParam.0 as i32;
+                // Automatic layout follows native resizes so auto-stacked
+                // children and content-sized containers stay correct.
+                let _ = self.reflow_from(widget_id);
+                // Resizing moved any tab controls; realign their pages.
+                let tab_ids: Vec<WidgetId> = self.tab_pages.keys().copied().collect();
+                for tabs_id in tab_ids {
+                    let _ = self.layout_tab_pages(tabs_id);
+                }
+                return Some(UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                });
+            }
         }
 
         if msg.message == WM_SIZE {
@@ -7204,6 +7493,7 @@ mod tests {
     /// and returns the typed capability error for roles without system art.
     #[test]
     fn native_stock_icons_resolve_system_art_and_reject_unmapped_roles() {
+        let _guard = native_test_guard();
         let backend = Win32Backend::new("NgrsArtprovSmoke").expect("backend");
         let ui = Ui::new(backend);
 
@@ -7253,11 +7543,199 @@ mod tests {
         }
     }
 
+    /// B-354 runtime evidence: a split pane defaults to side-by-side panes,
+    /// nested rows pack inside their assigned box, and overflowing children
+    /// shrink to fit instead of spilling past the client edge.
+    #[test]
+    fn auto_layout_packs_nested_containers_inside_their_boxes() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsLayoutSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Layout"))
+            .expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let toolbar = ui.create(WidgetKind::Container, None).expect("toolbar");
+        ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
+            .expect("toolbar direction");
+        let first = ui.create(WidgetKind::Button, Some("One")).expect("first");
+        let second = ui.create(WidgetKind::Button, Some("Two")).expect("second");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let left = ui.create(WidgetKind::DataList, None).expect("left");
+        let right = ui.create(WidgetKind::ListView, None).expect("right");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, toolbar).expect("attach toolbar");
+        ui.attach(toolbar, first).expect("attach first");
+        ui.attach(toolbar, second).expect("attach second");
+        ui.attach(column, split).expect("attach split");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.show(window).expect("show");
+
+        let hwnd_of = |id: WidgetId| {
+            ui.backend()
+                .widgets
+                .get(&id)
+                .unwrap_or_else(|| panic!("widget {id:?}"))
+                .hwnd
+        };
+        let rect_of = |id: WidgetId| {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
+            rect
+        };
+
+        let window_hwnd = hwnd_of(window);
+        let (client_width, _client_height) =
+            ui.backend().client_size(window_hwnd).expect("client size");
+
+        // Toolbar row: the two buttons share a line and pack left to right.
+        let first_rect = rect_of(first);
+        let second_rect = rect_of(second);
+        assert_eq!(first_rect.top, second_rect.top, "row children share a line");
+        assert!(
+            second_rect.left >= first_rect.right,
+            "row children pack along the row"
+        );
+
+        // SplitPane defaults to side-by-side panes (GTK parity).
+        let left_rect = rect_of(left);
+        let right_rect = rect_of(right);
+        assert_eq!(
+            left_rect.top, right_rect.top,
+            "split panes share the same top edge"
+        );
+        assert!(
+            right_rect.left >= left_rect.right,
+            "split panes are side by side: left={left_rect:?} right={right_rect:?}"
+        );
+
+        // The panes shrink to fit the assigned box instead of overflowing it.
+        let left_width = left_rect.right - left_rect.left;
+        let right_width = right_rect.right - right_rect.left;
+        assert!(
+            left_width + right_width <= client_width,
+            "panes fit the client width: {left_width} + {right_width} <= {client_width}"
+        );
+
+        // Container children fill the cross axis of their parent.
+        let column_rect = rect_of(column);
+        assert_eq!(
+            column_rect.right - column_rect.left,
+            client_width,
+            "column fills the window client width"
+        );
+    }
+
+    /// B-354 runtime evidence: a real top-level resize re-posts `WM_SIZE` as a
+    /// bridged message, which the pump maps to `WindowResized` after reflowing
+    /// the automatic layout.
+    #[test]
+    fn bridged_resize_maps_to_window_resized_and_reflows() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsResizeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Resize"))
+            .expect("window");
+        ui.set_size(window, 400, 300).expect("size");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let label = ui.create(WidgetKind::Label, Some("Hello")).expect("label");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, label).expect("attach label");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let column_hwnd = ui.backend().widgets.get(&column).expect("column").hwnd;
+
+        // Drain any resize bridges queued by creation/show-time sizing.
+        loop {
+            let mut probe = MSG::default();
+            let got = unsafe {
+                PeekMessageW(
+                    &mut probe,
+                    Some(window_hwnd),
+                    WM_BRIDGED_RESIZE,
+                    WM_BRIDGED_RESIZE,
+                    PM_REMOVE,
+                )
+            }
+            .as_bool();
+            if !got {
+                break;
+            }
+        }
+
+        let before = {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(column_hwnd, &mut rect).expect("GetWindowRect") };
+            rect.right - rect.left
+        };
+
+        // Resize the top-level window; `WM_SIZE` is sent, so `window_proc`
+        // must re-post it as a bridged message for the pump.
+        unsafe {
+            SetWindowPos(
+                window_hwnd,
+                Some(HWND(null_mut())),
+                0,
+                0,
+                560,
+                420,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .expect("resize window");
+        }
+        let (new_width, new_height) = ui.backend().client_size(window_hwnd).expect("client size");
+        assert_ne!(before, new_width, "resize must change the client width");
+
+        let mut msg = MSG::default();
+        let bridged = unsafe {
+            PeekMessageW(
+                &mut msg,
+                Some(window_hwnd),
+                WM_BRIDGED_RESIZE,
+                WM_BRIDGED_RESIZE,
+                PM_REMOVE,
+            )
+        }
+        .as_bool();
+        assert!(bridged, "top-level WM_SIZE re-posts a bridged resize");
+        assert_eq!(msg.wParam.0 as i32, new_width);
+        assert_eq!(msg.lParam.0 as i32, new_height);
+
+        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        assert_eq!(
+            event,
+            Some(UiEvent::WindowResized {
+                widget_id: window,
+                width: new_width,
+                height: new_height,
+            })
+        );
+
+        // The bridge reflowed the auto layout before reporting the event.
+        let after = {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(column_hwnd, &mut rect).expect("GetWindowRect") };
+            rect.right - rect.left
+        };
+        assert_eq!(after, new_width, "column follows the resized client width");
+    }
+
     /// PA-101f runtime evidence: a guarded window survives `WM_CLOSE` and
     /// reports `CloseRequested`; once the guard is lifted the same message
     /// destroys the window and reports `WindowClosed`.
     #[test]
     fn close_guard_intercepts_wm_close_until_it_is_lifted() {
+        let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 
         const WM_CLOSE: u32 = 0x0010;
@@ -7311,6 +7789,7 @@ mod tests {
     /// the typed capability error instead of a silent no-op.
     #[test]
     fn accessible_object_exposes_shared_metadata() {
+        let _guard = native_test_guard();
         let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
 
         let backend = Win32Backend::new("NgrsA11ySmoke").expect("backend");
@@ -7407,6 +7886,7 @@ mod tests {
     /// working after the system object is replaced.
     #[test]
     fn standard_control_accessible_navigation_and_location() {
+        let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
         let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
@@ -7502,6 +7982,19 @@ mod tests {
         }
     }
 
+    /// Serializes the Win32 runtime tests (B-330/B-314): each test drives its
+    /// thread's message queue plus the shared window station, so parallel
+    /// tests steal each other's focus and paint and produce flaky assertions.
+    /// Every runtime test acquires this guard; the mock/headless suites stay
+    /// parallel because they never touch Win32.
+    fn native_test_guard() -> std::sync::MutexGuard<'static, ()> {
+        static GUARD: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+        GUARD
+            .get_or_init(|| std::sync::Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     /// Drains the thread's queued messages, keeping only the focus
     /// transitions. `poll_event` returns `None` for messages that map to no
     /// UI event, so the queue itself is the loop condition.
@@ -7544,6 +8037,80 @@ mod tests {
         events
     }
 
+    /// Captures a window's client area as top-down RGBA pixels via `BitBlt`
+    /// into a 32-bit DIB (B-203 paint-evidence harness).
+    unsafe fn capture_client_rgba(hwnd: HWND) -> (u32, u32, Vec<u8>) {
+        use windows::Win32::Graphics::Gdi::{BitBlt, CreateCompatibleBitmap};
+
+        let mut rect = RECT::default();
+        let _ = GetClientRect(hwnd, &mut rect);
+        let width = (rect.right - rect.left).max(1) as u32;
+        let height = (rect.bottom - rect.top).max(1) as u32;
+
+        let src_dc = GetDC(Some(hwnd));
+        assert!(!src_dc.0.is_null(), "source DC");
+        let mem_dc = CreateCompatibleDC(Some(src_dc));
+        assert!(!mem_dc.0.is_null(), "memory DC");
+        let bitmap = CreateCompatibleBitmap(src_dc, width as i32, height as i32);
+        assert!(!bitmap.0.is_null(), "compatible bitmap");
+        let previous = SelectObject(mem_dc, bitmap.into());
+
+        let blitted = BitBlt(
+            mem_dc,
+            0,
+            0,
+            width as i32,
+            height as i32,
+            Some(src_dc),
+            0,
+            0,
+            SRCCOPY,
+        );
+        assert!(blitted.is_ok(), "BitBlt the client area");
+
+        let mut info = BITMAPINFO::default();
+        info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        info.bmiHeader.biWidth = width as i32;
+        info.bmiHeader.biHeight = -(height as i32);
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB.0;
+
+        let mut buffer = vec![0u8; (width * height * 4) as usize];
+        let lines = GetDIBits(
+            mem_dc,
+            bitmap,
+            0,
+            height,
+            Some(buffer.as_mut_ptr() as *mut _),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
+        assert_eq!(lines, height as i32, "GetDIBits rows");
+
+        let _ = SelectObject(mem_dc, previous);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(mem_dc);
+        let _ = ReleaseDC(Some(hwnd), src_dc);
+
+        // The DIB carries BGRA quads without an alpha channel; publish RGBA.
+        for pixel in buffer.chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+            pixel[3] = 255;
+        }
+        (width, height, buffer)
+    }
+
+    fn rgba_at(pixels: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
+        let offset = ((y * width + x) * 4) as usize;
+        pixels[offset..offset + 4].try_into().expect("rgba quad")
+    }
+
+    fn write_png_artifact(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) {
+        let image = image::RgbaImage::from_raw(width, height, pixels.to_vec()).expect("rgba image");
+        image.save(path).expect("png artifact");
+    }
+
     /// Keeps only the CAP-002c keyboard events so ordering assertions are
     /// not disturbed by focus or window messages.
     fn keyboard_events(events: &[UiEvent]) -> Vec<&UiEvent> {
@@ -7574,12 +8141,62 @@ mod tests {
     }
 
     /// Runtime evidence for B-224: `set_focusable` drives the native
+    /// The legacy rows setter must install the paint model: the Win32 grid
+    /// painter draws from `DataGridState`, so rows assigned through
+    /// `Ui::set_data_grid_rows` (without an explicit model) must render and
+    /// re-render, not just set the window text.
+    #[test]
+    fn data_grid_rows_install_the_paint_model() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+
+        let backend = Win32Backend::new("NgrsDataGridRowsSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid rows smoke"))
+            .expect("window should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid should be created");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_size(grid, 480, 240).expect("grid size");
+
+        let rows = vec![
+            vec!["ID".to_owned(), "Task".to_owned()],
+            vec!["1".to_owned(), "Write the fix".to_owned()],
+        ];
+        ui.set_data_grid_rows(grid, &rows).expect("set rows");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
+        assert!(
+            !ptr.is_null(),
+            "set_data_grid_rows must install a paint model"
+        );
+        let state = unsafe { &*ptr };
+        assert_eq!(state.model.row_count(), 2);
+        assert_eq!(state.model.col_count(), 2);
+        assert_eq!(state.model.value_at(1, 1), "Write the fix");
+
+        // Replacing the rows updates the same window state in place.
+        let replacement = vec![vec!["Only".to_owned()]];
+        ui.set_data_grid_rows(grid, &replacement)
+            .expect("replace rows");
+        let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut DataGridState;
+        assert!(!ptr.is_null());
+        let state = unsafe { &*ptr };
+        assert_eq!(state.model.row_count(), 1);
+        assert_eq!(state.model.value_at(0, 0), "Only");
+    }
+
     /// `WS_TABSTOP` style, `set_focus` moves native keyboard focus, and the
     /// resulting `WM_SETFOCUS`/`WM_KILLFOCUS` transitions surface as
     /// `UiEvent::FocusChanged` through the pump. Hidden and disabled widgets
     /// report a typed error instead of silently ignoring the request.
     #[test]
     fn focus_moves_between_standard_controls_and_reports_events() {
+        let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         let backend = Win32Backend::new("NgrsFocusSmoke").expect("backend");
@@ -7656,6 +8273,7 @@ mod tests {
     /// non-BMP `Char`.
     #[test]
     fn keyboard_text_input_follows_the_ordering_contract() {
+        let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
         const WM_KEYUP: u32 = 0x0101;
         const WM_CHAR: u32 = 0x0102;
@@ -7756,6 +8374,7 @@ mod tests {
     /// reads real modifier state, which a synthetic message cannot fake.
     #[test]
     fn menu_accelerators_take_precedence_over_widget_keys() {
+        let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
         const VK_A: usize = 0x41;
         const VK_K: usize = 0x4B;
@@ -7828,6 +8447,7 @@ mod tests {
     /// lifecycle is asserted here; a real IME run stays a manual/CI step.
     #[test]
     fn ime_composition_lifecycle_reports_preedit_and_end() {
+        let _guard = native_test_guard();
         const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
         const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
         const WM_IME_COMPOSITION: u32 = 0x010F;
@@ -7913,6 +8533,7 @@ mod tests {
     /// `GCS_RESULTSTR`, then `WM_IME_ENDCOMPOSITION`) drives the bridge.
     #[test]
     fn ime_commit_result_reports_char_before_composition_end() {
+        let _guard = native_test_guard();
         const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
         const WM_IME_COMPOSITION: u32 = 0x010F;
         /// `GCS_RESULTSTR`: the message carries the committed string.
@@ -7989,6 +8610,7 @@ mod tests {
     /// adds its own single `Char` carrying the result string.
     #[test]
     fn ime_commit_bridge_keeps_direct_typing_to_one_char() {
+        let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
         const WM_KEYUP: u32 = 0x0101;
         const WM_IME_COMPOSITION: u32 = 0x010F;
@@ -8081,6 +8703,8 @@ mod tests {
     /// `UiEvent::SelectionChanged` while flipping page visibility.
     #[test]
     fn tab_strip_tracks_pages_and_selection() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::Controls::TCM_GETITEMW;
         use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 
         const WM_NOTIFY: u32 = 0x004E;
@@ -8120,6 +8744,52 @@ mod tests {
             )
             .0;
             assert_eq!(count, 2, "each attached page owns a tab-strip item");
+        }
+
+        // B-349: page labels come from `set_tab_items` — existing strip items
+        // are relabelled in place and a page attached after the labels were
+        // set picks its label up at insert time.
+        ui.set_tab_items(
+            tabs,
+            &["One".to_owned(), "Two".to_owned(), "Three".to_owned()],
+        )
+        .expect("set tab items");
+        let third = ui
+            .create(WidgetKind::Label, Some("Third page"))
+            .expect("third page should be created");
+        ui.attach(tabs, third).expect("attach third page");
+        unsafe {
+            let read_label = |index: usize| -> String {
+                let mut buffer = [0u16; 64];
+                let mut item = TCITEMW {
+                    mask: TCIF_TEXT,
+                    pszText: PWSTR(buffer.as_mut_ptr()),
+                    cchTextMax: buffer.len() as i32,
+                    ..Default::default()
+                };
+                let _ = SendMessageW(
+                    tabs_hwnd,
+                    TCM_GETITEMW,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut item as *mut _ as isize)),
+                );
+                let len = buffer
+                    .iter()
+                    .position(|&value| value == 0)
+                    .unwrap_or(buffer.len());
+                String::from_utf16_lossy(&buffer[..len])
+            };
+            assert_eq!(
+                read_label(0),
+                "One",
+                "set_tab_items relabels existing strip items"
+            );
+            assert_eq!(read_label(1), "Two");
+            assert_eq!(
+                read_label(2),
+                "Three",
+                "pages attached later pick up their label from the list"
+            );
         }
         unsafe {
             assert!(
@@ -8200,6 +8870,7 @@ mod tests {
     /// `DTN_DATETIMECHANGE` notification reaches the pump as `DateChanged`.
     #[test]
     fn date_picker_round_trips_iso_dates() {
+        let _guard = native_test_guard();
         const WM_NOTIFY: u32 = 0x004E;
 
         let backend = Win32Backend::new("NgrsDatePickerSmoke").expect("backend");
@@ -8284,6 +8955,7 @@ mod tests {
     /// normalizes LF too, and `EN_CHANGE` reports text back with `\n`.
     #[test]
     fn text_area_preserves_line_breaks() {
+        let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
         const EN_CHANGE: u16 = 0x0300;
 
@@ -8359,6 +9031,7 @@ mod tests {
     /// behaves like a real click despite statics ignoring `BM_CLICK`.
     #[test]
     fn link_label_activates_with_url() {
+        let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
         const BN_CLICKED: u16 = 0;
 
@@ -8472,6 +9145,7 @@ mod tests {
     /// non-chooser kinds are rejected with the typed guard.
     #[test]
     fn file_chooser_mode_round_trips_and_selects_the_folder_picker() {
+        let _guard = native_test_guard();
         let backend = Win32Backend::new("NgrsFileChooserSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
@@ -8525,6 +9199,7 @@ mod tests {
     /// scale policy, and `Cover` center-crops the overflow.
     #[test]
     fn image_fit_geometry_covers_all_modes() {
+        let _guard = native_test_guard();
         // A 2x1 image in a 4x4 box: contain letterboxes vertically, cover
         // crops to the center square, fill stretches, none stays natural.
         let contain = image_fit_geometry(4, 4, 2, 1, ImageFit::Contain).expect("contain");
@@ -8574,6 +9249,7 @@ mod tests {
     /// reports `Activated` through the standard-control keyboard bridge.
     #[test]
     fn image_click_activate_and_keyboard_events() {
+        let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
 
         const WM_COMMAND: u32 = 0x0111;
@@ -8693,6 +9369,7 @@ mod tests {
     /// registered in both cases.
     #[test]
     fn menu_shortcuts_render_by_menu_level() {
+        let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetMenuStringW, GetSubMenu, MF_BYPOSITION};
 
         let backend = Win32Backend::new("NgrsMenuSmoke").expect("backend");
@@ -8746,6 +9423,7 @@ mod tests {
     /// asset in place when a later set fails.
     #[test]
     fn image_widget_decodes_raster_asset() {
+        let _guard = native_test_guard();
         let asset_path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/assets/image.png");
 
         let backend = Win32Backend::new("NgrsImageSmoke").expect("backend");
@@ -8789,11 +9467,221 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// Runtime evidence for B-306: a disabled item reports the greyed state
+    /// to `GetMenuState` and re-enabling clears it.
+    #[test]
+    fn menu_item_enable_state_round_trips() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetMenuState, MF_BYCOMMAND, MF_DISABLED, MF_GRAYED,
+        };
+
+        let backend = Win32Backend::new("NgrsMenuEnableSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Menu enable"))
+            .expect("window");
+        ui.show(window).expect("show");
+
+        let menu_bar = ui.create_menu().expect("menu bar");
+        let file_menu = ui.add_submenu(menu_bar, "File").expect("File menu");
+        let undo = ui.add_menu_item(file_menu, "Undo").expect("Undo item");
+        ui.attach_menu_to_window(window, menu_bar)
+            .expect("attach menu");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let command_id = ui
+            .backend()
+            .menu_commands
+            .iter()
+            .find(|(_, (_, item))| *item == undo)
+            .map(|(command, _)| *command)
+            .expect("command id");
+
+        unsafe {
+            let hmenu = GetMenu(window_hwnd);
+            assert!(!hmenu.0.is_null(), "the window owns the menu bar");
+            assert_eq!(
+                GetMenuState(hmenu, u32::from(command_id), MF_BYCOMMAND)
+                    & (MF_GRAYED.0 | MF_DISABLED.0),
+                0,
+                "items start enabled"
+            );
+
+            ui.set_menu_item_enabled(undo, false).expect("disable");
+            let disabled = GetMenuState(hmenu, u32::from(command_id), MF_BYCOMMAND);
+            assert_ne!(
+                disabled & (MF_GRAYED.0 | MF_DISABLED.0),
+                0,
+                "the disabled item reports greyed flags: {disabled:#x}"
+            );
+
+            ui.set_menu_item_enabled(undo, true).expect("enable");
+            let enabled = GetMenuState(hmenu, u32::from(command_id), MF_BYCOMMAND);
+            assert_eq!(
+                enabled & (MF_GRAYED.0 | MF_DISABLED.0),
+                0,
+                "re-enabled item clears the flags: {enabled:#x}"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime paint-evidence harness (B-203 / DRAW-001c): drives the canvas
+    /// through show, scene replacement, forced invalidation, and resize,
+    /// captures the real client pixels via `BitBlt`, writes PNG artifacts
+    /// under `target/canvas-evidence/win32/`, and asserts the scene colors
+    /// per stage so a stored scene can never pass as render evidence.
+    #[test]
+    fn canvas_paint_evidence_captures_show_replace_invalidate_resize() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::UpdateWindow;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+        };
+
+        let backend = Win32Backend::new("NgrsCanvasEvidence").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Canvas evidence"))
+            .expect("window");
+        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.set_size(canvas, 64, 48).expect("canvas size");
+
+        let mut scene = crate::CanvasScene::new(64.0, 48.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: crate::CanvasRect {
+                x: 4,
+                y: 4,
+                width: 20,
+                height: 16,
+            },
+            fill: Some(Color::rgb(220, 30, 30)),
+            stroke: None,
+            stroke_width: 1,
+        });
+        ui.set_canvas_scene(canvas, &scene).expect("scene set");
+        ui.show(window).expect("show");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        let artifacts = std::path::Path::new("target")
+            .join("canvas-evidence")
+            .join("win32");
+        std::fs::create_dir_all(&artifacts).expect("artifact dir");
+
+        // 1. Shown: the scene is really painted, not merely stored.
+        unsafe {
+            let _ = UpdateWindow(canvas_hwnd);
+        }
+        let (width, height, show_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        assert_eq!((width, height), (64, 48));
+        write_png_artifact(&artifacts.join("01-show.png"), width, height, &show_pixels);
+        assert_eq!(
+            rgba_at(&show_pixels, width, 6, 6),
+            [220, 30, 30, 255],
+            "the red fill must be on screen after show"
+        );
+        assert_eq!(
+            rgba_at(&show_pixels, width, 50, 40),
+            [255, 255, 255, 255],
+            "the canvas background must be painted"
+        );
+
+        // 2. Replacement: the new scene renders and the old shape is gone.
+        let mut replaced = crate::CanvasScene::new(64.0, 48.0);
+        replaced.primitives.push(CanvasPrimitive::Rect {
+            rect: crate::CanvasRect {
+                x: 30,
+                y: 10,
+                width: 20,
+                height: 20,
+            },
+            fill: Some(Color::rgb(40, 80, 200)),
+            stroke: None,
+            stroke_width: 1,
+        });
+        ui.set_canvas_scene(canvas, &replaced)
+            .expect("replace scene");
+        unsafe {
+            let _ = UpdateWindow(canvas_hwnd);
+        }
+        let (width, height, replace_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        write_png_artifact(
+            &artifacts.join("02-replace.png"),
+            width,
+            height,
+            &replace_pixels,
+        );
+        assert_eq!(rgba_at(&replace_pixels, width, 35, 15), [40, 80, 200, 255]);
+        assert_eq!(
+            rgba_at(&replace_pixels, width, 6, 6),
+            [255, 255, 255, 255],
+            "the replaced shape must be gone"
+        );
+
+        // 3. Forced invalidation: the repaint reproduces the same pixels.
+        unsafe {
+            let _ = InvalidateRect(Some(canvas_hwnd), None, true);
+            let _ = UpdateWindow(canvas_hwnd);
+        }
+        let (width, height, invalidate_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        write_png_artifact(
+            &artifacts.join("03-invalidate.png"),
+            width,
+            height,
+            &invalidate_pixels,
+        );
+        assert_eq!(
+            invalidate_pixels, replace_pixels,
+            "forced invalidation must repaint the scene identically"
+        );
+
+        // 4. Resize: the background fills the larger client area and the
+        //    scene survives.
+        unsafe {
+            SetWindowPos(
+                canvas_hwnd,
+                None,
+                0,
+                0,
+                96,
+                72,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .expect("resize canvas");
+            let _ = UpdateWindow(canvas_hwnd);
+        }
+        let (width, height, resize_pixels) = unsafe { capture_client_rgba(canvas_hwnd) };
+        write_png_artifact(
+            &artifacts.join("04-resize.png"),
+            width,
+            height,
+            &resize_pixels,
+        );
+        assert_eq!((width, height), (96, 72), "the canvas client area grew");
+        assert_eq!(
+            rgba_at(&resize_pixels, width, 90, 66),
+            [255, 255, 255, 255],
+            "the background covers the new area"
+        );
+        assert_eq!(
+            rgba_at(&resize_pixels, width, 35, 15),
+            [40, 80, 200, 255],
+            "the scene survives the resize"
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence for PA-101a (B-272): `set_canvas_surface` blits the
     /// composited RGBA buffer into the canvas window and the retained scene
     /// draws on top of it.
     #[test]
     fn canvas_surface_paints_pixels_and_scene_overlays() {
+        let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NgrsSurfaceSmoke").expect("backend");
@@ -8861,6 +9749,7 @@ mod tests {
     /// back to the theme, and padding reports the typed capability error.
     #[test]
     fn theme_applies_colors_fonts_and_survives_mode_switch() {
+        let _guard = native_test_guard();
         const WM_GETFONT: u32 = 0x0031;
 
         let backend = Win32Backend::new("NgrsThemeSmoke").expect("backend");
@@ -8965,6 +9854,7 @@ mod tests {
     /// broadcast only reports an actual light/dark transition.
     #[test]
     fn system_theme_detection_reports_only_real_transitions() {
+        let _guard = native_test_guard();
         const WM_SETTINGCHANGE: u32 = 0x001A;
 
         let mut backend = Win32Backend::new("NgrsSystemThemeSmoke").expect("backend");

@@ -777,6 +777,9 @@ pub struct GtkBackend {
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
     row_drop_targets: HashSet<WidgetId>,
+    /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
+    /// and updated by `set_tab_items`; consumed when a page is attached.
+    tab_items: HashMap<WidgetId, Vec<String>>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
@@ -827,6 +830,7 @@ impl GtkBackend {
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
+            tab_items: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
             events,
@@ -2069,6 +2073,11 @@ impl Backend for GtkBackend {
         }
 
         self.widgets.insert(spec.id, native);
+        if spec.kind == WidgetKind::Tabs {
+            // Labels supplied in the creation spec apply as pages attach;
+            // `set_tab_items` updates the same list (B-349).
+            self.tab_items.insert(spec.id, spec.tab_items.clone());
+        }
         if spec.kind == WidgetKind::AlertDialog {
             self.alert_levels
                 .borrow_mut()
@@ -2143,6 +2152,24 @@ impl Backend for GtkBackend {
         }
 
         Ok(())
+    }
+
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        // GTK4 menus are action-based, so item sensitivity lives on the
+        // item's `SimpleAction` (named `menu_<menu>_<item>`); there is no
+        // widget flag to toggle. The action map is queried per menu.
+        let menu_ids: Vec<MenuId> = self.menus.keys().copied().collect();
+        for menu_id in menu_ids {
+            let name = format!("menu_{}_{}", menu_id.0, item_id.0);
+            if let Some(action) = self.app.lookup_action(&name) {
+                action.set_enabled(enabled);
+                return Ok(());
+            }
+        }
+        Err(GuiError::Backend(format!(
+            "Menu item not found: {}",
+            item_id.0
+        )))
     }
 
     fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
@@ -2368,6 +2395,29 @@ impl Backend for GtkBackend {
         }
     }
 
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let Some(notebook) = (match widget {
+            NativeWidget::Tabs(notebook) => Some(notebook.clone()),
+            _ => None,
+        }) else {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        };
+
+        self.tab_items.insert(widget_id, items.to_vec());
+        for index in 0..notebook.n_pages() {
+            if let Some(label) = items.get(index as usize) {
+                if let Some(page) = notebook.nth_page(Some(index)) {
+                    notebook.set_tab_label_text(&page, label);
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -2466,10 +2516,9 @@ impl Backend for GtkBackend {
                         })
                         .collect();
                     if !paths.is_empty() {
-                        events.borrow_mut().push_back(UiEvent::FilesDropped {
-                            widget_id,
-                            paths,
-                        });
+                        events
+                            .borrow_mut()
+                            .push_back(UiEvent::FilesDropped { widget_id, paths });
                         return true;
                     }
                 }
@@ -3067,7 +3116,11 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn set_canvas_surface(&mut self, widget_id: WidgetId, surface: &CanvasSurface) -> GuiResult<()> {
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &CanvasSurface,
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -3105,7 +3158,14 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::Tabs(notebook) => {
-                let tab_label = gtk::Label::new(Some("Tab"));
+                let position = notebook.n_pages() as usize;
+                let label = self
+                    .tab_items
+                    .get(&parent)
+                    .and_then(|items| items.get(position))
+                    .map(String::as_str)
+                    .unwrap_or("Tab");
+                let tab_label = gtk::Label::new(Some(label));
                 notebook.append_page(child_widget.widget(), Some(&tab_label));
                 Ok(())
             }

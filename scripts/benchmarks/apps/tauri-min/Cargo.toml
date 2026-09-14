@@ -1,0 +1,22 @@
+# Minimal comparator app for the BIZ-003 benchmark suite (B-194).
+# Standalone crate: the empty [workspace] table keeps it out of the
+# native-gui-rs workspace so `cargo test`/`cargo check --examples` never build
+# it. Built with plain `cargo build --release` (no tauri CLI); the
+# `custom-protocol` feature makes the runtime embed the static `dist/` assets
+# exactly like a packaged Tauri app would.
+[package]
+name = "tauri-min"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+
+[profile.release]
+strip = true
