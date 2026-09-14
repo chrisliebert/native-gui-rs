@@ -411,6 +411,38 @@ foreach ($ex in $TargetExamples) {
         # land; the canonical asset shows all 12 tiles.
         $extraSettle = 4
     }
+    elseif ($ex -eq 'gui_file_manager') {
+        # GALLERY-016 / B-366: the file manager defaults to the machine's real
+        # home directory; seed a deterministic fixture tree and pin APPDATA
+        # (bookmarks live under it) so captures contain no personal state and
+        # stay reproducible across machines. The fixture lives under the
+        # shared Public profile, so even the breadcrumb/path input shows no
+        # personal user name; it is removed again after the capture.
+        $fixture = Join-Path $env:PUBLIC "ngrs-capture-fixture"
+        if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
+        foreach ($dir in 'Documents', 'Pictures', 'Projects', 'Downloads', 'src', 'docs') {
+            New-Item -ItemType Directory -Force -Path (Join-Path $fixture $dir) | Out-Null
+        }
+        $fixtureFiles = @{
+            'readme.md'               = "# Fixture project`nDeterministic capture content.`n"
+            'notes.txt'               = "Synthetic notes for capture runs.`n"
+            'budget.csv'              = "item,amount`nwidgets,42`ngadgets,7`n"
+            'main.rs'                 = "fn main() { println!(`"fixture`"); }`n"
+            'Cargo.toml'              = "[package]`nname = `"fixture`"`nversion = `"0.1.0`"`n"
+            'Documents/quarterly.txt' = "Q1..Q4 fixture report.`n"
+            'src/app.rs'              = "pub fn run() { }`n"
+            'docs/design.md'          = "# Fixture design doc`n"
+        }
+        foreach ($name in $fixtureFiles.Keys) {
+            [System.IO.File]::WriteAllText((Join-Path $fixture $name), $fixtureFiles[$name])
+        }
+        $scratchAppData = Join-Path $RootDir "target\capture-appdata"
+        New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
+        $envRestore['NGRS_FILE_MANAGER_FOLDER'] = $env:NGRS_FILE_MANAGER_FOLDER
+        $envRestore['APPDATA'] = $env:APPDATA
+        $env:NGRS_FILE_MANAGER_FOLDER = $fixture
+        $env:APPDATA = $scratchAppData
+    }
 
     Write-Host "  Launching $ex..."
     # Example binaries embed an execution-level `asInvoker` manifest (root
@@ -574,6 +606,11 @@ foreach ($ex in $TargetExamples) {
         }
         # Restore any per-example capture-hook environment (B-363).
         Restore-CaptureEnv $envRestore
+        # The file-manager fixture is scratch state; leave no trace
+        # (GALLERY-016 / B-366).
+        if ($ex -eq 'gui_file_manager') {
+            Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
