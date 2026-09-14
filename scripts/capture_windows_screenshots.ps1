@@ -299,6 +299,7 @@ $DemoExamples = @(
     'gui_menu_example',
     'gui_vulkan_paint',
     'gui_background_tasks',
+    'gui_process_monitor',
     'gui_taborder',
     'gui_keyboard',
     'gui_access',
