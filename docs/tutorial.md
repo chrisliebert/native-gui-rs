@@ -176,6 +176,10 @@ cargo run --example mock_widget_data_grid
 # The editor built on native-gui-rs itself.
 cargo run --features gtk-backend --example gui_wysiwyg_editor
 cargo run --example mock_wysiwyg_editor
+
+# The MS Paint-style editor: palette, brush size, canvas drawing, save flow.
+cargo run --features gtk-backend --example gui_paint
+cargo run --example mock_paint
 ```
 
 The [example gallery](example-gallery.md) maps each workflow to its native and
@@ -195,6 +199,7 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Alert dialog widget demo: `examples/gui_widget_alert_dialog.rs`
 - Event dispatch flow: `examples/gui_event_dispatch.rs`
 - Native menu flow: `examples/gui_menu_example.rs`
+- Paint app shell pair: `examples/gui_paint.rs` + `examples/mock_paint.rs`
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `tests/functional_flow.rs` (Mock backend)
 

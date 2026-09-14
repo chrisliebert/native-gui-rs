@@ -1,0 +1,79 @@
+//! Native accessibility inspector: accessible names, roles, and state on real
+//! controls (CAP-001).
+//!
+//! The shared model lives in `examples/common/access_core.rs`; the headless
+//! counterpart is `examples/mock_access.rs`. Every control carries an
+//! accessible name/description through the shared API, and the inspector
+//! readout shows the portable role, the announced name, the projected state,
+//! and the role's action vocabulary — the same facts the native bridge serves
+//! (Win32 UIA/MSAA via `WM_GETOBJECT`/`IAccessible` today; GTK AT-SPI and Cocoa
+//! NSAccessibility land in their CI lanes). Toggle `Disable Delete button` and
+//! watch the Delete row flip between `enabled:false` and `enabled:true`.
+//!
+//! Run:
+//!   cargo run --features gtk-backend --example gui_access      # Linux
+//!   cargo run --features windows-backend --example gui_access  # Windows
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/access_core.rs"]
+mod access_core;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+use native_gui_rs::{Ui, UiEvent};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+))]
+fn main() {
+    let backend = platform_backend::make_backend("NativeGuiRsAccess").expect("create backend");
+    let mut ui = Ui::new(backend);
+    let mut demo = access_core::AccessDemo::build(&mut ui).expect("build access demo");
+
+    demo.render(&mut ui).expect("initial render");
+    ui.show(demo.widgets.window).expect("show window");
+
+    loop {
+        let event = match ui.wait_event() {
+            Ok(event) => event,
+            Err(err) => {
+                eprintln!("event loop error: {err}");
+                break;
+            }
+        };
+
+        match event {
+            UiEvent::WindowClosed { .. } => break,
+            event => {
+                if let Err(err) = demo.on_event(&mut ui, &event) {
+                    eprintln!("event handling failed: {err}");
+                }
+            }
+        }
+
+        if let Err(err) = demo.render(&mut ui) {
+            eprintln!("render failed: {err}");
+        }
+    }
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+}

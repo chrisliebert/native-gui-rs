@@ -39,6 +39,7 @@ examples=(
   mock_i18n
   mock_taborder
   mock_keyboard
+  mock_access
   mock_paint
   mock_artprov
   mock_photo_gallery

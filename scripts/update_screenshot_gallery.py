@@ -99,6 +99,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
         "widget_doc": "example-gallery.md#app-style-applications",
     },
+    "gui_paint": {
+        "title": "Paint",
+        "category": "application",
+        "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+        "widget_doc": "prd-paint-app.md",
+    },
     "gui_calculator": {
         "title": "Calculator",
         "category": "application",
@@ -178,6 +184,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "category": "demo",
         "description": "Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards.",
         "widget_doc": "widget-reference.md#keyboard-char-ime-and-accelerator-precedence",
+    },
+    "gui_access": {
+        "title": "Accessibility Inspector",
+        "category": "demo",
+        "description": "Accessible names, portable roles, and live state on real controls, with an inspector readout of the shared model the native accessibility bridges serve.",
+        "widget_doc": "widget-reference.md#accessibility-metadata",
     },
     "gui_artprov": {
         "title": "Stock Art Provider",
@@ -376,6 +388,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_todo_board": "A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root.",
     "gui_file_manager": "A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties.",
     "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback.",
+    "gui_paint": "A native raster editor: toolbar tools with keyboard shortcuts, brush size and a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As with the prompt flow, and the unsaved-changes close guard.",
     "gui_calculator": "A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback.",
     "gui_wysiwyg_editor": "A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents.",
     # Demonstrations & composite patterns
@@ -388,6 +401,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_background_tasks": "Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively.",
     "gui_taborder": "A small form whose tab order is creation-order focusable widgets only: the disabled checkbox, the non-focusable label, and the `set_focusable(false)` delete button are skipped, and the status line reports the current position.",
     "gui_keyboard": "Focus the message field and type: every stroke lands in the log as `KeyDown` -> `Char` -> `KeyUp`, IME preedits arrive as `CompositionChanged`, and the counters flag contract violations.",
+    "gui_access": "Every control carries an accessible name/description; the inspector shows role, announced name, projected state, and action vocabulary, and the Delete row flips live when the disable toggle drives `set_enabled`.",
     "gui_artprov": "One row per role with the provider's small (32 px) and large (64 px) 2x rasters, Light/Dark buttons that re-resolve the palette, and a native-tier probe that shows real Win32 system icons or the typed `UnsupportedCapability` message.",
     # Core widgets
     "gui_widget_window": "Creates and shows a native window.",

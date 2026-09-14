@@ -36,7 +36,7 @@ python3 scripts/update_screenshot_gallery.py
 | [TreeView](widget-reference.md#treeview) | ![TreeView](screenshots/widgets/gui_widget_tree_view.png) |
 | [SplitPane](widget-reference.md#splitpane) | ![SplitPane](screenshots/widgets/gui_widget_split_pane.png) |
 | [FileChooserDialog](widget-reference.md#filechooserdialog) | ![FileChooserDialog](screenshots/widgets/gui_widget_file_chooser_dialog.png) |
-| [AlertDialog](widget-reference.md#alertdialog) | ![AlertDialog](screenshots/widgets/gui_widget_alert_dialog.png) |
+| [AlertDialog](widget-reference.md#alertdialog) | Pending native capture |
 | [TextInput](widget-reference.md#textinput) | ![TextInput](screenshots/widgets/gui_widget_text_input.png) |
 | [TextArea](widget-reference.md#textarea) | ![TextArea](screenshots/widgets/gui_widget_text_area.png) |
 | [VulkanCanvas](widget-reference.md#vulkancanvas) | Pending native capture |

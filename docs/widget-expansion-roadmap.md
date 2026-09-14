@@ -704,3 +704,124 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 **Evidence rules (PG-100).** A stored spec is not evidence, and a compile-only pass is not parity. PG-101/102/103 each ship Mock tests, Win32 runtime tests (the lane this host can run), and the GTK/macOS smoke steps the `test-matrix` skill records for the Linux and macOS lanes. If a lane cannot deliver a promised mode, it returns the typed capability error and the gap is listed in the row's result — never silently approximated.
 
 **Non-goals.** Native multi-select for the chooser; save dialogs; per-dialog filter lists; typed image resources (`ImageFit` consumes whatever `image_source`/B-125 provides, and DPI-variant assets stay B-125's scope); Canvas-based tile rendering (the gallery uses real `Image` widgets, per the PRD's no-custom-drawing rule). Deeper `TreeView`/`Image` work (B-266, B-125) is untouched.
+
+### 11) PropertyGrid typed property model (PG-001, B-072)
+
+**Scope.** The Rust-owned model behind the future `property-grid` feature (architecture target: `PropertyGridBackend` + typed facade, decided by the ADV-002 RFC, B-069). This row delivers capability groups P1 (typed property model) and P2 (hierarchy and categories) only: no widget, no backend method, no editor rendering. P3 editors (B-074) and the P4/P5 mutation/validation contract (B-073) build on this model. `src/properties.rs` is always compiled, like `focus.rs`/`theme.rs`, because it has no engine dependency; the planned `property-grid` Cargo feature gates the facade, not the model.
+
+**Identifiers.** `PropertyId(u64)` is minted by the model and never reused: nodes keep their id across expansion changes, projection modes, removal of siblings, and serde round trips, so selection, validation errors, and later editor state can reference ids safely. Insertion re-scans for the next unused id, so even a crafted deserialized model cannot alias ids; `PropertyModel::validate` enforces uniqueness.
+
+**Values and editors (P1).** `PropertyValue` covers the portable set: `Text`, `Bool`, `Int(i64)`, `Uint(u64)`, `Float(f64)`, `Enum { selected, options }`, `Flags { selected, options }`, `Color` (the shared RGB type), `Date` (ISO text), `Path`, and `Aggregate(Vec<PropertyValue>)` for editor-defined composites (range, point, rect). `PropertyEditor` names the matching editor family: `Text`, `Checkbox`, `Choice`, `Numeric`, `Slider`, `Color`, `Date`, `Path`, `Composite`. Every value/editor pair is compatibility-checked (`PropertyValue::is_compatible`); an incompatible pair is rejected at insertion and mutation time with the typed `PropertyError::IncompatibleEditor` — never accepted and repaired later. Value invariants (enum index in range, flag indices sorted/unique/in range, non-empty date/path/aggregate, finite floats, non-empty text for date/path) are enforced on the same paths and re-checked by `validate`.
+
+**Hierarchy and categories (P2).** The model is an arena: roots in insertion order, each node with an optional parent and ordered children. Categories are ordinary group rows (`PropertyNodeKind::Category`) that carry no value; properties may nest under anything (child properties under a property are legal), which P3 editors and P9 extensibility rely on. A parent must already exist — `PropertyError::MissingParent` otherwise. Expansion state is a per-model collapsed set with default-expanded semantics; `PropertyModel::rows(ProjectionMode)` walks the tree in order and skips collapsed subtrees. `ProjectionMode::CategoryFree` is the flat inspector view: category rows are omitted and their children surface at the category's depth, while `Categorized` (the default) emits the group rows. Both modes return the same node ids for the same expansion state.
+
+**Serde.** The public types derive `Serialize`/`Deserialize` for state serialization (P10) and fixtures; `PropertyModel::validate` is the deserialization contract — it rejects duplicate ids, dangling parents, inconsistent child lists, unreachable nodes, cycles, category values, and invalid value/editor pairs, so a hostile or stale document fails typed instead of rendering nonsense.
+
+**Test plan.** In-module tests: add/get/parentage (missing parent rejected), id uniqueness and stability across removal, incompatible value/editor rejection on add and set, category value rejection, value invariants (enum/flags/float/date/aggregate), expansion (default, nested collapse, unknown id), projection semantics (both modes, collapsed categories), serde round trip, a hand-written fixture document validated from JSON, and crafted duplicate-id / dangling-parent documents rejected by `validate`.
+
+**Non-goals.** Editors and rendering (P3), the mutation/lookup convenience surface (P4), validation events and veto (P5), ordering/filtering (P8), virtualization and state serialization UX (P10), and every `Ui`/`Backend` method — the facade waits for the B-069 RFC.
+
+### 12) `ColorDialog` (NPC-002/003, B-093–B-095)
+
+**Scope.** A portable color-picker dialog with an app-owned data model, delivered data-first: B-093 lands the shared types (`Rgba`, feature-gated nothing — always compiled), B-094 the API/event contract plus Mock, B-095 the native mappings and the example pair. These are **portable composed widgets, not advanced-controls families**: they follow the normal `WidgetKind` pattern (create, configure with `set_*`, invoke through activation, results as events) like `FileChooserDialog`, so the ADV-002 RFC's one-hook rule does not apply and the base `Backend` gains only ordinary widget setters.
+
+**Shared model (B-093/B-094).** `Rgba { r: u8, g: u8, b: u8, a: u8 }` is additive; the existing RGB `Color` stays untouched and conversions both ways exist (`Rgba::from(Color)` with `a = 255`, `Color::from(Rgba)` dropping alpha). `ColorDialogData { initial: Rgba, custom: Vec<Rgba> (capped at 16, wx parity), full_mode: bool (full chooser vs basic palette), show_alpha: bool }` — the shared tier owns the custom palette and echoes it back on accept, so an app can persist it without backend help. `WidgetKind::ColorDialog` + `WidgetSpec.color_dialog_data`, `Ui::set_color_dialog_data(widget_id, data)` (kind guard `UnsupportedWidget("set_color_dialog_data")`), and activation through the existing activate path.
+
+**Capability groups and events.**
+
+| ID | Capability group | Minimum portable outcome |
+|---|---|---|
+| C1 | Data and palette | Initial/current RGBA, up to 16 custom entries round-tripped, deterministic Mock injection |
+| C2 | Alpha and full mode | Alpha editing and full-chooser mode, both capability-reported |
+| C3 | Preview, accept, cancel | Live preview event where supported; accept emits the chosen color; cancel emits `None`; no silent no-op |
+
+Events (B-094): `UiEvent::ColorChanged { widget_id, color: Rgba }` (live preview, capability-gated) and `UiEvent::ColorSelected { widget_id, color: Option<Rgba> }` (`None` = cancelled). Accept also refreshes `WidgetSpec.color_dialog_data.initial` to the chosen value so reopening starts where the user left off.
+
+**Per-backend mapping and capability identifiers.**
+
+- **GTK4.** `gtk::ColorDialog` (the 4.10 replacement for the deprecated `ColorChooserDialog`) built with `with_rgba`; alpha is native (`color_dialog_alpha` = true). Custom app palette entries are not injectable into the dialog (it tracks its own recent colors), so `color_dialog_custom_palette` returns `UnsupportedCapability("color_dialog_custom_palette")` until the Linux lane proves an approach; live preview is `color_dialog_live_preview` (typed error in the first cut). Full mode is the only mode (`color_dialog_full_mode` = true).
+- **Win32.** `ChooseColorW` with `CC_FULLOPEN | CC_ANYCOLOR`; the 16 `lpCustColors` entries map to the shared custom palette (round-tripped). Alpha is unsupported → `color_dialog_alpha`; live preview does not exist (accept-only dialog) → `color_dialog_live_preview`. The native dialog is the full chooser; `full_mode = false` opens it without `CC_FULLOPEN`.
+- **Cocoa.** `NSColorPanel` is shared and modeless, so modality is composed: an `NSWindow` sheet hosting the panel content with OK/Cancel and the custom-palette strip; alpha comes from the panel (`showsAlpha`, `color_dialog_alpha` = true once the sheet is verified on the macOS lane, typed error before); live preview fires while the sheet is open (`notify::color` equivalent through the action target); app-injected custom palettes are not supported by the panel → `color_dialog_custom_palette`.
+- **Mock.** Data round-trip, injected outcomes (`mock_inject_color_result(widget_id, Option<Rgba>)`), event ordering (preview then selection), cancel semantics, and re-open initial-value rules; deterministic, no OS reads.
+
+**Accessibility.** Dialog title and OK/Cancel labels; the swatch carries an accessible name with the hex value; role `Dialog`; palette entries are focusable with arrow-key traversal where the lane's native control allows it; preview updates do not steal focus.
+
+**Example and test plan.** `gui_widget_color_dialog` + `mock_widget_color_dialog` (runner scripts, Windows capture list, gallery — both wired in B-095). Mock oracle: data round-trip, injected accept/cancel, capability-error assertions per lane identifiers. Win32 runtime test: dialog construction seam, palette round-trip, capability record; GTK CI lane compiles the arm; Cocoa cross-target check plus the macOS smoke as a listed CI step.
+
+**Non-goals.** Eyedropper/screen sampling (B-277), per-format color entry beyond the native controls, palette persistence (app-owned), and any blocking `Ui::show_color_dialog` helper (activation + events is the contract, consistent with `FileChooserDialog`).
+
+### 13) `FontDialog` (NPC-005/006, B-096/B-097)
+
+**Scope.** A portable font chooser with effects, delivered like `ColorDialog`: B-096 shared types + API/events + Mock, B-097 native mappings + example pair.
+
+**Shared model (B-096).** `FontDescriptor { family: String, size_pt: f32, weight: FontWeight, italic: bool }` with `FontWeight { Thin, Light, Regular (default), Medium, Semibold, Bold, Black }` (stable `as_str` ids) — this descriptor is the base the Canvas text work (B-126, DRAW-008) consumes; fallback chains, stretch, and variable-font axes stay out. `FontEffects { underline: bool, strikeout: bool, color: Option<Color> }`. `FontDialogData { initial: FontDescriptor, effects: FontEffects, show_effects: bool, min_size_pt: Option<f32>, max_size_pt: Option<f32>, fixed_pitch_only: bool }` — the shared tier clamps the chosen size to the range before emitting, so range behavior is portable even where the native dialog cannot restrict. `WidgetKind::FontDialog` + `WidgetSpec.font_dialog_data`, `Ui::set_font_dialog_data`, activation through the existing path.
+
+**Capability groups and events.**
+
+| ID | Capability group | Minimum portable outcome |
+|---|---|---|
+| F1 | Font descriptor | Family, size, weight, italic round-trip; deterministic Mock injection |
+| F2 | Effects, range, restrictions | Underline/strikeout/color, min/max size clamping, fixed-pitch filtering, each capability-reported |
+| F3 | Accept, cancel, help | Accept emits descriptor + effects; cancel emits `None`; help request is a typed event or a typed capability error |
+
+Events (B-096): `UiEvent::FontChanged { widget_id, descriptor: FontDescriptor }` (live preview where supported), `UiEvent::FontSelected { widget_id, selection: Option<(FontDescriptor, FontEffects)> }`, and `UiEvent::HelpRequested { widget_id }` for the help button where the lane has one (capability `font_dialog_help` otherwise).
+
+**Per-backend mapping and capability identifiers.**
+
+- **GTK4.** `gtk::FontDialog` (4.10) provides family/size/style selection; underline/strikeout/color are not part of it, so the first cut composes effect toggles into the dialog's extra area or returns `font_dialog_effects` (decided on the Linux lane — the identifier is asserted either way). Size range restriction is a shared-tier clamp with `font_dialog_size_range` typed until the lane restricts natively; fixed-pitch filtering is `font_dialog_fixed_pitch` pending the Linux verification.
+- **Win32.** `ChooseFontW` with `CF_EFFECTS` (underline, strikeout, color), `CF_LIMITSIZE` (min/max points), `CF_FIXEDPITCHONLY`, and `CF_SHOWHELP` — the strongest lane: `font_dialog_effects`, `font_dialog_size_range`, `font_dialog_fixed_pitch`, and `font_dialog_help` all native; the help button bridges `HELPMSGSTRING` to `UiEvent::HelpRequested`. Weight/style map through `LOGFONT.lfWeight`/`lfItalic`, sizes through tenths-of-point.
+- **Cocoa.** `NSFontPanel` + `NSFontManager` are shared/modeless, so the sheet composition applies: panel content plus underline/strikeout/color toggles hosted in a sheet with OK/Cancel; `font_dialog_effects` composes true once smoke-verified; fixed-pitch is `font_dialog_fixed_pitch` (validation hooks exist in `NSFontManager` but need the live lane); help is a non-goal on Cocoa (`font_dialog_help`).
+- **Mock.** Deterministic injection (`mock_inject_font_result(widget_id, Option<(FontDescriptor, FontEffects)>)`), clamping behavior, cancel semantics, effects round-trip, and an invariant test that a rejected selection leaves the stored `initial` unchanged.
+
+**Accessibility.** Dialog title, labelled effect toggles, size field with an accessible name including the allowed range, family list keyboard-navigable, and the accept button reads the selected family/size.
+
+**Example and test plan.** `gui_widget_font_dialog` + `mock_widget_font_dialog` (B-097). Mock oracle: round-trip, injection, clamping, capability identifiers. Win32 runtime test: `ChooseFontW` seam, LOGFONT mapping, help bridge; GTK CI compile lane; Cocoa cross-check with the smoke listed.
+
+**Non-goals.** Font enumeration APIs, font download/install, variable-font axes, per-character styling (that is rich text, B-165's decision), and effects beyond underline/strikeout/color.
+
+### 14) `Toolbar` (NPC-007/008, B-098/B-099)
+
+**Scope.** A real toolbar widget with stable tool ids, replacing ad-hoc horizontal `Container` toolbars. T1 model/layout, T2 lifecycle/state, T3 controls/dropdowns/events, T4 DPI/accessibility. Split: B-098 shared model/API/events + Mock, B-099 backend compositions + adoption of `gui_wysiwyg_editor`, `gui_file_manager`, and the data-grid demo.
+
+**Shared model (B-098).**
+
+```rust
+pub struct ToolId(pub u64);                     // app-stable, never reused by the model
+pub enum ToolDisplay { IconOnly, TextOnly, IconAndText }
+pub enum ToolbarOrientation { Horizontal, Vertical }
+pub struct ToolSpec {
+    pub id: ToolId, pub label: String, pub tooltip: Option<String>,
+    pub icon: Option<IconRole>,                 // artprov (B-232) roles
+    pub display: ToolDisplay, pub enabled: bool, pub visible: bool,
+    pub checkable: bool, pub checked: bool,
+    pub radio_group: Option<ToolId>,            // first tool of a group owns the group id
+    pub dropdown: bool,
+}
+pub enum ToolbarItem { Tool(ToolSpec), Separator }
+```
+
+`WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`, `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}`. Lifecycle rules (T2): ids stay valid across rebuilds and reorders; `update_tool` replaces label/icon/enable/visible in place; programmatic `set_tool_state(id, checked)` never emits activation events; radio groups are exclusive — checking one unchecks the rest of its group with one `ToolToggled` per changed tool; removing a tool cancels its pending dropdown and drops it from the radio group; disabled tools surface as disabled, never silently hidden.
+
+**Capability groups and events.**
+
+| ID | Capability group | Minimum portable outcome |
+|---|---|---|
+| T1 | Model and layout | Stable `ToolId`s, icon/text display modes, separators, orientation where the lane supports it |
+| T2 | Lifecycle and state | add/remove/update, enable/visible, checkable + exclusive radio groups without activation echoes |
+| T3 | Controls, dropdowns, events | Activation, dropdown request, hover, and right-click events with capability reporting |
+| T4 | DPI and accessibility | DPI-variant icons (artprov sizes), accessible per-tool names/roles, keyboard traversal |
+
+Events (B-098): `UiEvent::ToolActivated { widget_id, tool_id }`, `ToolToggled { widget_id, tool_id, checked }` (user toggles only), `ToolDropdown { widget_id, tool_id }`, `ToolHovered { widget_id, tool_id: Option<ToolId> }`, and `ToolContext { widget_id, tool_id }`. Menu-based dropdown content is composed by the app with the existing menu API after `ToolDropdown`.
+
+**Per-backend mapping and capability identifiers.**
+
+- **GTK4.** No `GtkToolbar` in GTK4: compose a `gtk::Box` of `Button`/`ToggleButton`/`MenuButton` (dropdown) with `Separator` gaps — the same composition the audit (B-099) already prescribes. Hover via `EventControllerMotion`, right-click via a button-3 `GestureClick`, orientation by switching the box orientation (`toolbar_vertical` = true, cheap). Overflow beyond the box width scrolls/wraps as documented (`toolbar_overflow` typed until the lane decides).
+- **Win32.** Native `TOOLBARCLASSNAME` (common controls v6): `TBBUTTON` entries, `BTNS_DROPDOWN`/`TBN_DROPDOWN` for dropdowns, `BTNS_CHECK`/`BTNS_CHECKGROUP` for checkable + radio, `TBSTYLE_SEP` separators, `TBN_HOTITEMCHANGE` for hover, and `WM_CONTEXTMENU`/`NM_RCLICK` for the context event. Vertical orientation is `TBSTYLE_VERTICAL` (`toolbar_vertical` = true). DPI variants select 16/32 px image lists from the artprov rasters.
+- **Cocoa.** `NSToolbar` is window-owned and horizontal-only: attach through the window's `toolbar` with identifiers minted per `ToolId`, `NSMenuToolbarItem` for dropdowns, and the retained action target for events. `toolbar_vertical` returns `UnsupportedCapability("toolbar_vertical")` (AppKit has no vertical toolbar); hover/hot-item tracking is `toolbar_hover_events`; overflow is AppKit-owned and reported in the capability record rather than emulated.
+- **Mock.** Oracle tests: model round-trip, stable ids across `set_toolbar_items` rebuilds, radio exclusivity with single-toggle events, programmatic state without activation, dropdown/context/hover event injection, disabled-tool behavior, and capability-identifier assertions where a lane gates a feature.
+
+**Accessibility (T4).** Each tool needs an accessible name from `label`/`tooltip`; the container reports role `Toolbar`; keyboard traversal follows the lane's native norms (arrow keys between tools where the native control provides them, otherwise Tab order via the focus model, B-223); dropdowns open from the keyboard where the native control allows (`toolbar_dropdown` gate); icons are never the only accessible name.
+
+**Example and test plan.** `gui_widget_toolbar` + `mock_widget_toolbar` (B-099) demonstrating orientation, display modes, separators, radio groups, a dropdown, and disabled tools; adoption in `gui_wysiwyg_editor`, `gui_file_manager`, and the data-grid demo replaces their ad-hoc `Container` toolbars. Mock oracle as above; Win32 runtime test for `TBBUTTON` mapping, radio exclusivity, dropdown/hover/context notifications; GTK CI lane; Cocoa cross-check with the smoke listed.
+
+**Non-goals.** Docking/ribbon (B-168/B-176), per-tool custom popup rendering beyond menus, drag-to-rearrange in v1 (app-managed through `set_toolbar_items`), and toolbar persistence (app-owned via the model).

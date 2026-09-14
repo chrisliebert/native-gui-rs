@@ -49,7 +49,6 @@ INTENTIONAL_EXCLUSIONS: dict[str, str] = {
     "gui_demo": "legacy scratch demo kept for manual checks only",
     "mock_demo": "legacy scratch demo kept for manual checks only",
     "gui_vulkan_paint": "requires the vulkan-demo feature; covered by the screenshot lanes",
-    "gui_paint": "native runner wiring is owned by B-250 (PA-102)",
 }
 
 # Example stem -> known gap with a tracking reference (warns, never fails).

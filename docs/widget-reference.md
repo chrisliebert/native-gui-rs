@@ -106,6 +106,8 @@ Every widget carries portable accessibility metadata (CAP-001):
 
 Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no honest role — B-207, live macOS smoke pending); GTK AT-SPI application is tracked in B-205.
 
+Example pair: `gui_access` / `mock_access` label a form's controls with accessible names/descriptions and render the live inspector readout — role, announced name, projected state, and the role's action vocabulary — with the Delete row flipping between available and unavailable as the disable toggle drives `set_enabled`; the Mock walkthrough is the CI oracle for the metadata and state-projection rules.
+
 ## Focus and tab order
 
 Portable focus model (CAP-002):
@@ -457,9 +459,7 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_alert_level(...)`, `Ui::set_text(...)`.
 - Events: no dedicated alert event; click triggers native dialog.
 - Example: `examples/gui_widget_alert_dialog.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_alert_dialog.png`
-
-![AlertDialog](screenshots/widgets/gui_widget_alert_dialog.png)
+- Screenshot: pending Linux-lane re-capture (the B-219 deletion removed the contaminated capture; tracked by B-337)
 
 ### TextInput
 

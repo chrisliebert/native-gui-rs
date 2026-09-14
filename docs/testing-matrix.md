@@ -76,9 +76,11 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
+| Paint | `gui_paint` | `mock_paint` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
 | Tab order | `gui_taborder` | `mock_taborder` |
 | Keyboard / IME | `gui_keyboard` | `mock_keyboard` |
+| Accessibility | `gui_access` | `mock_access` |
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
@@ -136,13 +138,24 @@ cargo run --example mock_taborder
 cargo run --example mock_keyboard
 ```
 
+The accessibility pair covers the CAP-001 metadata contract: portable role
+mapping for every control, accessible name/description round trips, the
+derived `enabled`/`checked`/`selected` state, the role action vocabulary, the
+live inspector readout, and the state flip when the Disable-Delete checkbox
+drives `set_enabled`. The focused checks are:
+
+```bash
+cargo check --example gui_access --features gtk-backend
+cargo run --example mock_access
+```
+
 ## Per-feature screenshot gallery
 
 One row per `gui_widget_*` example. Screenshots are captured automatically by the GTK cell (`MATRIX-002`, L4) and committed here; rows show `pending` until the first capture run.
 
 | Feature | Screenshot | Status |
 |---|---|---|
-| gui_widget_alert_dialog | ![gui_widget_alert_dialog](screenshots/widgets/gui_widget_alert_dialog.png) | captured |
+| gui_widget_alert_dialog | Pending native capture | pending |
 | gui_widget_background_colors | ![gui_widget_background_colors](screenshots/widgets/gui_widget_background_colors.png) | captured |
 | gui_widget_button | ![gui_widget_button](screenshots/widgets/gui_widget_button.png) | captured |
 | gui_widget_checkbox | ![gui_widget_checkbox](screenshots/widgets/gui_widget_checkbox.png) | captured |
