@@ -85,6 +85,17 @@ fn main() {
         .expect("set task rows");
     ui.set_data_grid_frozen_panes(grid, 1, 0)
         .expect("freeze headers");
+    // Fit each column to its content (GALLERY-012/B-362): the metric setters
+    // feed both the painter and the scroll geometry, so long task titles no
+    // longer clip at the default column width.
+    ui.set_data_grid_col_width(grid, 0, 70)
+        .expect("id column width");
+    ui.set_data_grid_col_width(grid, 1, 260)
+        .expect("task column width");
+    ui.set_data_grid_col_width(grid, 2, 110)
+        .expect("owner column width");
+    ui.set_data_grid_col_width(grid, 3, 110)
+        .expect("status column width");
     ui.set_text(status, table.message()).expect("set status");
 
     ui.show(window).expect("show window");
