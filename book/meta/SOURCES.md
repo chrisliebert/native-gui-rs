@@ -24,7 +24,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 12 Themes, Styling & Localization | SRC `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, DOC `docs/brand-guidelines.md`, EX `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`, `examples/mock_i18n.rs` |
 | 13 Data Widgets | SRC `src/widgets.rs` (`TreeItem`, `DataGridModel`), SRC `src/ui.rs` (data APIs), EX `examples/gui_widget_data_grid.rs`, `examples/common/data_grid_demo.rs`, `examples/common/file_manager_core.rs` |
 | 14 Canvas & Painting | SRC `src/widgets.rs` (`CanvasScene`, `CanvasSurface`, primitives), SRC `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`), EX `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`, DOC `docs/canvas-api-rfc.md`, `docs/prd-paint-app.md` |
-| 15 Background Work | SRC `src/async_ui.rs`, SRC `src/ui.rs` (`task_proxy`, `drain_task_commands`, `wake_handle`), EX `examples/gui_background_tasks.rs`, `examples/mock_background_tasks.rs` |
+| 15 Background Work | SRC `src/async_ui.rs`, SRC `src/ui.rs` (`task_proxy`, `drain_task_commands`, `wake_handle`), EX `examples/gui_background_tasks.rs`, `examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`, `examples/mock_process_monitor.rs` |
 | 16 Persistence | SRC `src/ui.rs` (`app_data_dir`), SRC `src/preferences`-related examples: EX `examples/gui_preferences.rs`, `examples/mock_preferences.rs`, `examples/common/todo_board.rs` (versioned JSON) |
 | 17 Backend Contract | SRC `src/ui.rs` (`pub trait Backend`), SRC `src/error.rs`, DOC `docs/backend-development.md`, DOC `docs/widget-expansion-roadmap.md` |
 | 18 Mock Backend | SRC `src/backend/mock.rs`, DOC `docs/test-plan.md`, EX `examples/mock_demo.rs`, `examples/mock_widget_*.rs` |

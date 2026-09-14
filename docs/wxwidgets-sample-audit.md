@@ -140,7 +140,7 @@ disposition changes, or a new upstream sample family appears.
 | `erase` | Background erase and repaint behavior | **Defer** | This is backend conformance for B-119, not a user-facing example. |
 | `event` | Event binding, dispatch, and handler changes | **Covered** | `gui_event_dispatch`, callbacks, Mock event injection, and `Ui::activate` cover the portable event model. |
 | `except` | C++ exception boundaries | **Defer** | Rust `Result`, panic containment, and backend FFI tests are the relevant mechanisms. |
-| `exec` | Sync/async process execution and captured output | **API first** | Add after the UI-thread command proxy; then build a cancellable process monitor using `std::process`. |
+| `exec` | Sync/async process execution and captured output | **Covered** | Delivered as ASYNC-003 (B-270): `gui_process_monitor`/`mock_process_monitor` run a cancellable process monitor behind a `ProcessSource` trait — a real `std::process` child on the native lane, a scripted double under test. |
 | `font` | Font enumeration, mapping, and character display | **API first** | FontDialog and portable font descriptors are tracked by B-096/B-097; enumeration needs capability semantics. |
 | `fswatcher` | Filesystem change notifications | **API first** | Add after the UI-thread command proxy, then use a proven watcher crate in a live folder-monitor example. |
 | `grid` | Editable and formatted grid control | **Covered** | `gui_widget_data_grid` is already interactive; deepen it as DataGrid phases and native parity mature. |
@@ -249,8 +249,10 @@ Several families in the disposition matrix have progressed since the
   detection landed (B-229…B-231); the stock-art provider and its example are
   B-232 (claimed).
 - `thread`/`exec`/`fswatcher`/`sockets`/`webrequest`: the UI-thread proxy
-  shipped (B-149); the follow-on examples it needed are now filed as
-  ASYNC-003…ASYNC-006 in `docs/backlog.md` (filed from the Qt/GTK audits).
+  shipped (B-149); ASYNC-003 delivered the `exec` follow-on as
+  `gui_process_monitor`/`mock_process_monitor` (B-270), and the remaining
+  follow-on examples stay filed as ASYNC-004…ASYNC-006 in `docs/backlog.md`
+  (filed from the Qt/GTK audits).
 - `calendar` now has both levels: the B-148 planner application pair and the
   month-grid widget CAL-001.
 - `text` remaining gaps (password/read-only modes) are filed as INPUT-002;

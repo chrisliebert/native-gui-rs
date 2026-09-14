@@ -33,7 +33,9 @@ use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use process_monitor::{demo_command_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess};
+use process_monitor::{
+    demo_command_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -55,7 +57,7 @@ fn main() {
     let intro = ui
         .create(
             WidgetKind::Label,
-            Some("A worker thread pumps the child's stdout/stderr through UiProxy; the UI thread drains the lines while it waits for events."),
+            Some("A worker streams the child's output through UiProxy; the UI thread drains the lines."),
         )
         .expect("intro label should be created");
     ui.attach(window, intro).expect("attach intro");
@@ -116,7 +118,8 @@ fn main() {
     let output_label = ui
         .create(WidgetKind::Label, Some("Output:"))
         .expect("output label should be created");
-    ui.attach(window, output_label).expect("attach output label");
+    ui.attach(window, output_label)
+        .expect("attach output label");
     ui.set_position(output_label, 16, 132)
         .expect("position output label");
     ui.set_size(output_label, 80, 24)

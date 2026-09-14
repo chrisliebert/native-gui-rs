@@ -207,6 +207,20 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-14 — Process-monitor example pair (B-270/ASYNC-003)
+
+- Files: Chapter 15 (new “Streaming from external processes” pattern + summary
+  bullet + sources), `meta/SOURCES.md` (chapter 15 owner list), this log.
+- Trigger: CAP-003/ASYNC-003 delivery — `gui_process_monitor` /
+  `mock_process_monitor` landed with the process-monitor core.
+- Changes: the chapter now covers the external-process variant of the seam:
+  child spawned behind a `ProcessSource` trait (scripted double under test), pipes
+  pumped on reader threads into the queue, and cancellation that polls a token and
+  kills/reaps the child.
+- Verification: `python scripts/check_book.py` 0 issues (skeleton, links, SUMMARY
+  parity); no capability status changed (the example pair documents an existing
+  `UiProxy` contract).
+
 ### 2026-09-14 — Backlog application for the book defense (B-379)
 
 - Files: `docs/backlog.md` (filed `B-379`), `meta/defense-remediation-2026-09-14.md`
