@@ -1,0 +1,47 @@
+# native-gui-rs starter template
+
+A minimal cross-platform application built with [native-gui-rs](../README.md):
+one `main`, no `#[cfg]`, and no backend types in application code. `app::run`
+selects the compile-time backend and owns the event loop, and the counter
+example wires its button through typed [`Routes`](../docs/cookbook.md#route-events-to-typed-messages)
+messages instead of matching raw events.
+
+## Create a project
+
+With [cargo-generate](https://github.com/cargo-generate/cargo-generate)
+(which substitutes `{{project-name}}`):
+
+```bash
+cargo generate --path path/to/native-gui-rs/starter-template
+```
+
+Or manually: copy this directory, replace `{{project-name}}` with your
+package name in `Cargo.toml` and `src/main.rs`, and — while developing inside
+a native-gui-rs checkout — point the dependency at the checkout:
+
+```toml
+native-gui-rs = { path = "path/to/native-gui-rs", default-features = false }
+```
+
+## Run it
+
+```bash
+cargo run                            # headless Mock backend (no display needed)
+cargo run --features windows-backend # Win32 window
+cargo run --features gtk-backend     # GTK4 window (Linux)
+cargo run --features cocoa-backend   # AppKit window (macOS)
+```
+
+No backend is enabled by default, so `cargo build`, `cargo test`, and CI run
+the same app against the headless Mock backend; one feature flag switches in
+the native window without changing the app code.
+
+## Next steps
+
+- [Tutorial](../docs/tutorial.md) — the guided build-up of this code.
+- [Cookbook](../docs/cookbook.md) — dialogs, persistence, background work,
+  menus, theming, accessibility.
+- [Widget reference](../docs/widget-reference.md) — every widget, setter, and
+  event.
+- [Example gallery](../docs/example-gallery.md) — full applications (file
+  manager, photo gallery, paint, WYSIWYG designer, …).

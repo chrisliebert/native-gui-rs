@@ -1,13 +1,14 @@
 # Tutorial
 
-This tutorial walks through building a small cross-platform UI with:
+This tutorial starts with a complete app in under 30 lines of code and then
+expands each layer of the shared API:
 
+- the `app::run` bootstrap and typed message routing
 - a window and container hierarchy
 - horizontal and vertical container layouts
 - text and checkbox updates
 - native file chooser and alert dialogs
 - window and menu callbacks
-- shared event dispatch
 
 The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Android and iOS are future v2+ targets: their hosts will drive lifecycle callbacks rather than using the desktop blocking event loop shown here. See the [mobile platform plan](mobile-platform-five-year-plan.md) before designing shared code for those targets.
 
@@ -22,9 +23,137 @@ For the full documentation map and source-of-truth rules, see
 
 This tutorial uses desktop filesystem paths and desktop menu/event-loop semantics. A future mobile application should use the planned opaque resource-handle and host-driven lifecycle APIs instead of assuming that a selected document is a filesystem path or that Rust owns the process event loop.
 
-## Step 1: Start from a minimal native example
+## Your first app
 
-Use the existing shared native example as a baseline:
+This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
+
+```rust
+use native_gui_rs::prelude::*;
+
+#[derive(Clone)]
+enum Msg {
+    Quit,
+}
+
+#[derive(Default)]
+struct Hello {
+    routes: Routes<Msg>,
+}
+
+impl<B: Backend> App<B> for Hello {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let window = ui.create(WidgetKind::Window, Some("Hello"))?;
+        let label = ui.create(WidgetKind::Label, Some("Hello, native world!"))?;
+        let quit = ui.create(WidgetKind::Button, Some("Quit"))?;
+        ui.attach(window, label)?;
+        ui.attach(window, quit)?;
+        self.routes.on(quit, Msg::Quit);
+        Ok(window)
+    }
+
+    fn update(&mut self, _ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if let Some(Msg::Quit) = self.routes.translate(&event) {
+            return Ok(AppFlow::Exit);
+        }
+        Ok(AppFlow::Continue)
+    }
+}
+
+fn main() -> GuiResult<()> {
+    app::run("Hello", Hello::default())
+}
+```
+
+That is 29 lines of code (with formatting); the three moving parts:
+
+- **`app::run`** selects the compile-time backend (Win32 with
+  `--features windows-backend`, GTK4 with `--features gtk-backend`, Cocoa on
+  macOS, and the headless Mock backend when no backend feature is enabled),
+  shows the window returned by `build`, owns the event loop, and calls
+  `finish` on the way out. Nothing in the app mentions a platform.
+- **`impl<B: Backend> App<B>`** keeps the app generic over the backend.
+  `build` creates the widget tree and returns the root `Window`; `update`
+  receives each event *with* `&mut Ui`, so it can mutate widgets inline —
+  here it answers the `Quit` message with `AppFlow::Exit`.
+- **`Routes<Msg>`** maps widget ids to typed messages. The app answers
+  `Msg::Quit` instead of matching every `UiEvent` variant and comparing
+  widget ids.
+
+Run the checked-in copy of this listing (`examples/first_app.rs`, identical
+apart from a headless guard in `main`):
+
+```bash
+cargo run --features windows-backend --example first_app
+cargo run --features gtk-backend --example first_app
+cargo run --example first_app   # Mock lane: builds the graph and exits
+```
+
+### Wire the same app into your own crate
+
+The template in [`starter-template/`](../starter-template/) is this app plus
+project scaffolding. Its manifest is the pattern to copy:
+
+```toml
+[dependencies]
+native-gui-rs = { version = "0.1", default-features = false }
+
+[features]
+default = []
+windows-backend = ["native-gui-rs/windows-backend"]
+gtk-backend = ["native-gui-rs/gtk-backend"]
+cocoa-backend = ["native-gui-rs/cocoa-backend"]
+```
+
+No backend is enabled by default: `cargo run` builds the headless Mock
+fallback, and one feature flag switches in the native window without touching
+the app code. Guard a headless run with `app::has_native_backend()` (or
+`app::backend_name()`) when you want a clear message instead of a loop that
+waits for a window that cannot appear — exactly what `first_app` does.
+
+## Keeping widgets in sync
+
+Rendering on every event is wasteful: setting a widget to the value it
+already has still costs a native call (and can disturb focus, selection, or
+scroll state). `Bindings` remembers the last value written per widget and
+skips unchanged writes:
+
+```rust
+use native_gui_rs::prelude::*;
+
+let mut bindings = Bindings::new();
+
+// In your render/sync step, called as often as you like:
+bindings.text(ui, status, &model.status_line())?;   // writes only on change
+bindings.value(ui, progress, model.percent())?;
+bindings.enabled(ui, save_button, model.is_dirty())?;
+assert_eq!(bindings.writes(), 3);
+assert_eq!(bindings.skipped(), 0);
+```
+
+On an idle pass the same calls return `false` and perform zero widget
+writes. `bindings.writes()`/`bindings.skipped()` let tests assert that (the
+TODO board walkthrough does), and `bindings.clear()` forces a full refresh
+after changing widgets outside the binding set.
+
+## Step 1: The `Ui` manager underneath
+
+`app::run` owns the window lifecycle; the reactive surface underneath is the
+`Ui` manager. Headless tests, custom loops, and embedded flows drive it
+directly:
+
+```rust
+use native_gui_rs::prelude::*;
+
+let mut ui = Ui::new(MockBackend::default());
+
+let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+let root = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(root, ContainerDirection::Vertical)?;
+ui.attach(window, root)?;
+ui.show(window)?;
+```
+
+The shared native example shows the same tree in a real window:
 
 ```bash
 cargo run --features gtk-backend --example gui_multi_widget
@@ -36,7 +165,7 @@ cargo run --features windows-backend --example gui_multi_widget
 Create a window and root container, then split content into a vertical and a horizontal section.
 
 ```rust
-use native_gui_rs::{ContainerDirection, Ui, WidgetKind};
+use native_gui_rs::prelude::*;
 
 let mut ui = Ui::new(backend);
 
@@ -109,18 +238,23 @@ ui.attach(content, warning_alert)?;
 ui.attach(content, error_alert)?;
 ```
 
-In your event dispatch closure, handle file chooser results:
+In your event routing, handle file chooser results by widget id:
 
 ```rust
-ui.dispatch_events(|event| {
-    if let UiEvent::SelectionChanged { widget_id, selected, .. } = event {
-        if widget_id == file_picker {
-            match selected {
-                Some(path) => println!("selected file: {path}"),
-                None => println!("file chooser canceled"),
-            }
-        }
-    }
+// `status` is another label created earlier in this tree.
+let mut routes = Routes::new();
+routes.on_event(file_picker, |event| match event {
+    UiEvent::SelectionChanged { selected, .. } => Some(match selected {
+        Some(path) => format!("selected file: {path}"),
+        None => "file chooser canceled".to_owned(),
+    }),
+    _ => None,
+});
+
+ui.run_routed(&routes, |ui, message| {
+    ui.set_text(status, &message)?;
+    println!("{message}");
+    Ok(LoopFlow::Continue)
 })?;
 ```
 
@@ -149,21 +283,28 @@ ui.on_menu_item_selected(quit_item, || {
 })?;
 ```
 
-## Step 7: Show window and dispatch events
+## Step 7: Show the window and run the loop
 
 ```rust
 ui.show(window)?;
 
-let handled = ui.dispatch_events(|event| {
-    println!("event: {event:?}");
+ui.run_until_closed_with(|ui, event| {
+    if let UiEvent::WindowClosed { .. } = event {
+        println!("window closed");
+    }
+    let _ = ui; // mutate widgets here with `&mut Ui`
+    Ok(LoopFlow::Continue)
 })?;
-
-println!("dispatched {handled} queued events");
 ```
 
-On GTK and Win32, use the platform backend event loop helper from `examples/common/platform_backend.rs` in native examples.
+`run_until_closed_with` parks the backend until an event arrives (no 16 ms
+sleep loop), applies the layout/focus/callback bookkeeping first, and hands
+the handler `&mut Ui`. `run_until_closed` is the event-only variant,
+`dispatch_events`/`dispatch_events_with` drain what is queued without
+blocking, and `run_routed`/`dispatch_routed` add `Routes` translation.
+Application code normally never writes this loop itself: `app::run` owns it.
 
-## Step 8: Pick a complete workflow
+## Workflow examples
 
 Once the small tutorial app works, use the executable examples as your next
 layer of documentation:
@@ -189,6 +330,8 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 ## Complete runnable references
 
+- First app from this tutorial: `examples/first_app.rs`
+- Project scaffold built on the same APIs: [`starter-template/`](../starter-template/)
 - Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
 - Multi-widget baseline demo: `examples/gui_multi_widget.rs`
 - Vulkan canvas host demo: `examples/gui_widget_vulkan_canvas.rs`
@@ -281,6 +424,13 @@ cargo run --features windows-backend --example gui_widget_alert_dialog
 ### Vulkan renderer integration note
 
 If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)` to get backend-native surface data.
+
+## Next steps
+
+- [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
+- [Widget reference](widget-reference.md) — every widget, setter, and event with backend notes.
+- [Example gallery](example-gallery.md) — runnable app, API, and widget examples with per-platform screenshots.
+- [Testing matrix](testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 - `VulkanCanvasHandle::Win32 { hwnd, hinstance }`: use `vk::Win32SurfaceCreateInfoKHR`.
 - `VulkanCanvasHandle::Wayland { surface, display }`: use `vk::WaylandSurfaceCreateInfoKHR`.

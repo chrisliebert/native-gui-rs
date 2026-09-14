@@ -18,8 +18,9 @@ Checks (exit 1 when any fail):
    two and drops the header row from the second half).
 
 Warnings (reported, exit 0): done rows without a result note, ``claimed`` rows
-older than 24 hours (claiming rule 4 allows takeover), and ``B-nnn`` mentions
-with no matching row that are not in ``RETIRED_IDS``.
+older than 24 hours (claiming rule 4 allows takeover), ``open`` rows whose
+``Claimed by`` cell still holds claim text (released-claim leftovers), and
+``B-nnn`` mentions with no matching row that are not in ``RETIRED_IDS``.
 
 Usage::
 
@@ -175,6 +176,11 @@ def check(
             issues.append(f"line {number} ({row_id}): invalid status '{status}'")
         if status == "claimed" and not claimed:
             issues.append(f"line {number} ({row_id}): claimed row without a claimant")
+        if status == "open" and claimed:
+            warnings.append(
+                f"line {number} ({row_id}): open row carries claim text in Claimed by "
+                "(clear it; only claimed rows name a claimant)"
+            )
         if status == "claimed" and claimed:
             stamp_match = CLAIMED_AT_RE.search(claimed)
             if stamp_match:
