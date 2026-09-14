@@ -79,6 +79,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Paint | `gui_paint` | `mock_paint` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
+| Process monitor | `gui_process_monitor` | `mock_process_monitor` |
 | Tab order | `gui_taborder` | `mock_taborder` |
 | Keyboard / IME | `gui_keyboard` | `mock_keyboard` |
 | Accessibility | `gui_access` | `mock_access` |

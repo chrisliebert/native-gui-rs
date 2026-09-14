@@ -167,6 +167,18 @@ Formatting is cheap; move it to the UI thread. Workers should send *values* (cou
 rows, percentages), not pre-rendered strings — strings made off-thread cannot adapt
 to a locale or theme change, and they bloat the queue.
 
+### Streaming from external processes
+
+The process-monitor pair (`gui_process_monitor` / `mock_process_monitor`) extends the
+seam to a child process: a worker spawns `std::process::Command`, pumps stdout and
+stderr on dedicated reader threads into one channel, and posts tagged lines — the
+worker owns all process and pipe access, and the UI thread only applies queue
+commands. Two details generalize. First, the spawn itself sits behind a
+`ProcessSource` trait, so the headless twin (and CI) replays a scripted double
+instead of depending on a shell: fake the boundary, not the pipe. Second,
+cancellation polls the token every 50 ms while output is quiet, then kills and reaps
+the child — remote work needs a boundary the flag can interrupt, not just a flag.
+
 ## Why there is no async runtime
 
 The library could have shipped a `tokio`-flavored executor and a `Future`-based
@@ -199,7 +211,8 @@ the design:
 - The wake hook (per-lane, optional) makes a blocked `wait_event` respond promptly;
   `TasksPending` is consumed internally.
 - Patterns: coarse progress, cancellation via lifetime + flags, debounced
-  background saves, values (not formatted strings) across the seam.
+  background saves, external processes behind a spawn trait, values (not formatted
+  strings) across the seam.
 - No async runtime, on purpose: blocking platform loops, a small dependency set, and
   a mechanism apps can compose runtimes above.
 
@@ -216,6 +229,7 @@ the design:
 
 *Sources:* `src/async_ui.rs`, `src/ui.rs` (`task_proxy`, `drain_task_commands`),
 `src/backend/*` (wake hooks), `examples/gui_background_tasks.rs`,
-`examples/mock_background_tasks.rs`.
+`examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`,
+`examples/mock_process_monitor.rs`.
 
 **Next:** [Chapter 16 — Persistence and Settings](ch-16-persistence-settings.md) →

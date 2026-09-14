@@ -142,9 +142,7 @@ fn main() {
     // 3. Log capping keeps the tail.
     let mut fixture = Fixture::new();
     let token = fixture.proxy.start_task();
-    let mut steps: Vec<ScriptedStep> = (0..20)
-        .map(|i| out(&format!("line {i:02}")))
-        .collect();
+    let mut steps: Vec<ScriptedStep> = (0..20).map(|i| out(&format!("line {i:02}"))).collect();
     steps.push(ScriptedStep::Exit(0));
     run_process(
         &fixture.proxy,
@@ -261,7 +259,10 @@ fn main() {
         "the worker streams the first line before cancellation",
     );
     running.request_cancel();
-    harness.check(running.is_cancelled(), "RunningProcess cancels cooperatively");
+    harness.check(
+        running.is_cancelled(),
+        "RunningProcess cancels cooperatively",
+    );
     harness.check(
         running.join() == RunEnd::Cancelled,
         "the worker reports Cancelled after the stop",
@@ -306,7 +307,8 @@ fn main() {
     fixture.ui.drain_task_commands();
     let status = fixture.status_text().expect("status text");
     harness.check(
-        status.starts_with("cancelled — ") && (status == "cancelled — 0 line(s)" || status == "cancelled — 1 line(s)"),
+        status.starts_with("cancelled — ")
+            && (status == "cancelled — 0 line(s)" || status == "cancelled — 1 line(s)"),
         "a quiet-output cancel still reports a cancelled outcome",
     );
     harness.check(
@@ -350,7 +352,8 @@ fn main() {
     };
     // Give the child a moment to spawn, then cancel it mid-run.
     let deadline = Instant::now() + Duration::from_secs(5);
-    while fixture.status_text().as_deref() != Some("running — 1 line(s)") && Instant::now() < deadline
+    while fixture.status_text().as_deref() != Some("running — 1 line(s)")
+        && Instant::now() < deadline
     {
         let _ = fixture.ui.drain_task_commands();
         std::thread::sleep(Duration::from_millis(5));
@@ -378,7 +381,10 @@ fn main() {
 
     println!();
     if harness.failures == 0 {
-        println!("mock_process_monitor PASS — {} scenarios", harness.scenarios);
+        println!(
+            "mock_process_monitor PASS — {} scenarios",
+            harness.scenarios
+        );
     } else {
         println!(
             "mock_process_monitor FAIL — {} of {} scenarios failed",
