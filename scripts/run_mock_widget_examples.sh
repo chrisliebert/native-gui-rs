@@ -40,6 +40,7 @@ examples=(
   mock_controls_lab
   mock_preferences
   mock_background_tasks
+  mock_process_monitor
   mock_ui_macro
   mock_i18n
   mock_taborder

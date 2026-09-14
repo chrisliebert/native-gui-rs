@@ -26,6 +26,21 @@ fn main() {
     let mut table = data_grid_demo::TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
         .expect("task rows should be set");
+    // Column metrics are part of the shared contract (GALLERY-012/B-362):
+    // the widths the native example applies must record on Mock too.
+    ui.set_data_grid_col_width(grid, 0, 70)
+        .expect("id column width");
+    ui.set_data_grid_col_width(grid, 1, 260)
+        .expect("task column width");
+    ui.set_data_grid_col_width(grid, 2, 110)
+        .expect("owner column width");
+    ui.set_data_grid_col_width(grid, 3, 110)
+        .expect("status column width");
+    assert_eq!(
+        ui.backend().data_grid_col_widths.get(&(grid, 1)),
+        Some(&260),
+        "the task column width is recorded"
+    );
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: grid,
         selected: Some("Ship native menus".to_owned()),

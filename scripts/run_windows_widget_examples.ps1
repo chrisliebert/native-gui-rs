@@ -36,6 +36,7 @@ $examples = @(
   'gui_controls_lab'
   'gui_preferences'
   'gui_background_tasks'
+  'gui_process_monitor'
   'gui_taborder'
   'gui_keyboard'
   'gui_access'
