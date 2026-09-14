@@ -73,7 +73,8 @@ impl Interaction {
         self.grid_px
     }
 
-    /// Snaps a design coordinate to the grid (nearest multiple).
+    /// Snaps a design coordinate to the grid (nearest multiple; ties round
+    /// away from zero).
     pub fn snap(&self, value: i32) -> i32 {
         let grid = self.grid_px;
         let half = grid / 2;
@@ -151,20 +152,18 @@ impl Interaction {
     /// once the drag threshold is crossed; movements below the threshold
     /// emit nothing.
     pub fn pointer_move(&mut self, pos: (i32, i32)) -> Option<EditorCommand> {
-        let start = self.last?;
+        let previous = self.last?;
         self.last = Some(pos);
 
         if !self.dragging {
-            if Self::distance(start, pos) < self.threshold_px {
+            if Self::distance(previous, pos) < self.threshold_px {
                 return None;
             }
             self.dragging = true;
         }
 
         match self.state {
-            InteractionState::Moving {
-                id, start: anchor, ..
-            } => {
+            InteractionState::Moving { id, anchor, start } => {
                 let delta = (pos.0 - start.0, pos.1 - start.1);
                 Some(EditorCommand::MoveNode {
                     id,
@@ -419,8 +418,9 @@ mod tests {
             .id;
 
         interaction.pointer_down(&doc, (10, 10), None, Some((id, None)));
+        // Delta (13, 7) from the press point snaps to (16, 8).
         let command = interaction
-            .pointer_move((21, 16))
+            .pointer_move((23, 17))
             .expect("drag emits a move");
         match command {
             EditorCommand::MoveNode { id: moved, to, .. } => {
@@ -468,7 +468,37 @@ mod tests {
     fn snap_rounds_to_nearest_grid_line() {
         let interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         assert_eq!(interaction.snap(13), 16);
-        assert_eq!(interaction.snap(12), 8);
+        assert_eq!(interaction.snap(11), 8);
+        assert_eq!(interaction.snap(12), 16, "ties round away from zero");
+        assert_eq!(interaction.snap(-12), -16, "ties round away from zero");
         assert_eq!(interaction.snap(0), 0);
+    }
+
+    #[test]
+    fn drag_keeps_the_grab_offset_and_accumulates_moves() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+
+        // Grabbing the (0, 0) button at (10, 10): the node follows the pointer
+        // delta, not the pointer position, so the grab offset is preserved.
+        interaction.pointer_down(&doc, (10, 10), None, Some((id, None)));
+        match interaction.pointer_move((23, 17)).expect("first move") {
+            EditorCommand::MoveNode { to, .. } => assert_eq!(to, (16, 8)),
+            other => panic!("expected MoveNode, got {other:?}"),
+        }
+        // Later moves keep measuring from the press point (total delta), so a
+        // multi-step drag keeps advancing instead of stalling on one step.
+        match interaction.pointer_move((31, 25)).expect("second move") {
+            EditorCommand::MoveNode { to, .. } => assert_eq!(to, (24, 16)),
+            other => panic!("expected MoveNode, got {other:?}"),
+        }
+        interaction.pointer_up((31, 25));
+        assert_eq!(interaction.state, InteractionState::Idle);
     }
 }

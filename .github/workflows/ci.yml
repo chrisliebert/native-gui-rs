@@ -79,6 +79,14 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo nextest run --profile ci
 
+      # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
+      # their own unit tests (wysiwyg editor, file manager, paint engine, photo
+      # gallery, calculator, ...) that `cargo check --examples` only compiles.
+      # Run them explicitly on the pure-Rust Mock cells (no display needed).
+      - name: Run example tests (Mock)
+        if: matrix.backend == 'mock'
+        run: cargo test --examples
+
       - name: Run tests (native feature)
         if: matrix.backend != 'mock'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}

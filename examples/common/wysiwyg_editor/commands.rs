@@ -506,7 +506,7 @@ mod tests {
             index,
         };
         command.apply(&mut doc);
-        assert_eq!(doc.nodes.len(), 4);
+        assert_eq!(doc.nodes.len(), 3);
 
         let id = doc
             .nodes
@@ -514,9 +514,15 @@ mod tests {
             .find(|node| node.kind == WidgetKind::Button)
             .unwrap()
             .id;
+        // Give the added node a child so the inverse must remove the whole
+        // subtree, not just its root.
+        let child = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(id)));
+        assert_eq!(doc.nodes.len(), 4);
+
         command.invert().apply(&mut doc);
         assert!(doc.find_node(id).is_none());
-        assert_eq!(doc.nodes.len(), 3);
+        assert!(doc.find_node(child).is_none());
+        assert_eq!(doc.nodes.len(), 2);
     }
 
     #[test]

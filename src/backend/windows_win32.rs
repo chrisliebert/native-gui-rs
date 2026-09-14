@@ -2718,7 +2718,10 @@ impl Backend for Win32Backend {
         let hwnd = widget.hwnd;
         if guarded {
             unsafe {
-                let _ = SetPropW(hwnd, w!("NGRS_CLOSE_GUARD"), Some(HANDLE(1usize as *mut _)));
+                // Presence of the property is the guard (the WM_CLOSE paths
+                // test `is_null`), so store the real window handle instead
+                // of a fabricated sentinel pointer.
+                let _ = SetPropW(hwnd, w!("NGRS_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
             }
         } else {
             unsafe {
@@ -3686,7 +3689,11 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn set_canvas_surface(&mut self, widget_id: WidgetId, surface: &CanvasSurface) -> GuiResult<()> {
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &CanvasSurface,
+    ) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -3703,7 +3710,11 @@ impl Backend for Win32Backend {
                 drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
             }
             let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
-            let _ = SetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NGRS_CANVAS_SURFACE"),
+                Some(HANDLE(boxed as *mut _)),
+            );
             let _ = InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
@@ -5134,7 +5145,8 @@ impl CanvasSurfaceProp {
         let mut dib = Vec::with_capacity(surface.pixels().len());
         for pixel in surface.pixels().chunks_exact(4) {
             let alpha = u32::from(pixel[3]);
-            let blend = |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha)) / 255) as u8;
+            let blend =
+                |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha)) / 255) as u8;
             dib.push(blend(pixel[2]));
             dib.push(blend(pixel[1]));
             dib.push(blend(pixel[0]));
@@ -8775,7 +8787,8 @@ mod tests {
             pixels.extend_from_slice(&[255, 0, 0, 255]);
         }
         let surface = crate::CanvasSurface::from_rgba(8, 8, pixels).expect("surface");
-        ui.set_canvas_surface(canvas, &surface).expect("surface set");
+        ui.set_canvas_surface(canvas, &surface)
+            .expect("surface set");
 
         let mut scene = crate::CanvasScene::new(8.0, 8.0);
         scene.primitives.push(CanvasPrimitive::Rect {
@@ -8800,8 +8813,16 @@ mod tests {
             let surface_pixel = GetPixel(hdc, 1, 1);
             let scene_pixel = GetPixel(hdc, 5, 5);
             let _ = ReleaseDC(Some(canvas_hwnd), hdc);
-            assert_eq!(surface_pixel, colorref(Color::rgb(255, 0, 0)), "surface pixel");
-            assert_eq!(scene_pixel, colorref(Color::rgb(0, 0, 255)), "scene overlays the surface");
+            assert_eq!(
+                surface_pixel,
+                colorref(Color::rgb(255, 0, 0)),
+                "surface pixel"
+            );
+            assert_eq!(
+                scene_pixel,
+                colorref(Color::rgb(0, 0, 255)),
+                "scene overlays the surface"
+            );
         }
 
         ui.remove(window).ok();

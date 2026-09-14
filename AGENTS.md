@@ -47,7 +47,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
 ## Gotchas
 
-- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) is configured with `--features gtk-backend` (Linux-specific).
+- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) resolves the `rust-analyzer-mcp` binary from `PATH` (install with `cargo install rust-analyzer-mcp`) and passes the host's backend feature — `windows-backend` on Windows, `gtk-backend` on Linux; pass the matching one so backend code is analyzed instead of silently skipped.
 - `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
 

@@ -441,7 +441,88 @@ fn main() {
         &mut failed,
     );
 
-    for path in [&fixture, &edited, &jpeg_path, &shell_save, &flow_path] {
+    // 21. Save As prompt decisions (GH-056): a blank name writes nothing, a
+    // typed path saves trimmed and becomes the Ctrl+S target, an invalid
+    // target fails without losing the document state.
+    let mut save_as_doc = PaintDocument::new(32, 24).expect("save-as doc");
+    save_as_doc.set_primary(red());
+    save_as_doc.begin_stroke(4, 4);
+    save_as_doc.stroke_to(12, 12);
+    save_as_doc.end_stroke().expect("save-as stroke");
+    let blank = paint_shell_core::save_as(&mut save_as_doc, "   ");
+    let blank_ok = blank == paint_shell_core::SaveAsOutcome::EmptyPath
+        && blank.status_message() == "Save As: enter a file name"
+        && save_as_doc.path().is_none()
+        && save_as_doc.dirty();
+    let save_as_path = temp_path("save_as_typed.png");
+    let typed =
+        paint_shell_core::save_as(&mut save_as_doc, &format!("  {}  ", save_as_path.display()));
+    let typed_ok = typed
+        == paint_shell_core::SaveAsOutcome::Saved {
+            path: save_as_path.clone(),
+        }
+        && typed.status_message().starts_with("Saved ")
+        && !save_as_doc.dirty()
+        && paint_shell_core::save_shortcut(&save_as_doc) == Some(save_as_path.clone())
+        && paint_shell_core::suggested_save_name(&save_as_doc)
+            == save_as_path.file_name().unwrap().to_str().unwrap();
+    let failed_target =
+        paint_shell_core::save_as(&mut save_as_doc, std::env::temp_dir().to_str().unwrap());
+    let failed_ok = matches!(
+        failed_target,
+        paint_shell_core::SaveAsOutcome::Failed { .. }
+    ) && failed_target.status_message().starts_with("Save failed: ")
+        && save_as_doc.path() == Some(save_as_path.as_path());
+    check(
+        "Save As asks for a name, trims it, records the target, and keeps state on failure",
+        blank_ok && typed_ok && failed_ok,
+        &mut passed,
+        &mut failed,
+    );
+
+    // 22. Keyboard map accepts every backend's key names (GH-059): Win32
+    // virtual-key codes, GTK GDK names, and Cocoa characters plus the raw
+    // Escape control character, and Escape cancels an in-progress stroke.
+    let mut cancel_doc = PaintDocument::new(24, 24).expect("cancel doc");
+    cancel_doc.set_primary(blue());
+    cancel_doc.begin_stroke(6, 6);
+    cancel_doc.stroke_to(18, 18);
+    let cancel_mapped = paint_shell_core::key_action("U+001B", false)
+        == Some(paint_shell_core::KeyAction::CancelStroke)
+        && paint_shell_core::key_action("\u{1b}", false)
+            == Some(paint_shell_core::KeyAction::CancelStroke)
+        && paint_shell_core::key_action("Escape", false)
+            == Some(paint_shell_core::KeyAction::CancelStroke);
+    let cancel_ok = cancel_mapped
+        && cancel_doc.cancel_stroke().is_some()
+        && !cancel_doc.stroke_active()
+        && painted_count(&cancel_doc, blue()) == 0;
+    let win32_keys = paint_shell_core::key_action("U+0050", false)
+        == Some(paint_shell_core::KeyAction::SelectTool(PaintTool::Pencil))
+        && paint_shell_core::key_action("U+00DB", false)
+            == Some(paint_shell_core::KeyAction::BrushSizeDelta(-1))
+        && paint_shell_core::key_action("U+00DD", false)
+            == Some(paint_shell_core::KeyAction::BrushSizeDelta(1))
+        && paint_shell_core::key_action("U+005A", true) == Some(paint_shell_core::KeyAction::Undo);
+    let portable_keys = paint_shell_core::key_action("bracketleft", false)
+        == Some(paint_shell_core::KeyAction::BrushSizeDelta(-1))
+        && paint_shell_core::key_action("bracketright", false)
+            == Some(paint_shell_core::KeyAction::BrushSizeDelta(1));
+    check(
+        "keyboard map accepts Win32, GTK, and Cocoa key names and Esc cancels strokes",
+        cancel_ok && win32_keys && portable_keys,
+        &mut passed,
+        &mut failed,
+    );
+
+    for path in [
+        &fixture,
+        &edited,
+        &jpeg_path,
+        &shell_save,
+        &flow_path,
+        &save_as_path,
+    ] {
         let _ = std::fs::remove_file(path);
     }
 

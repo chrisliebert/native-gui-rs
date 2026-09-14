@@ -838,6 +838,15 @@ fn functional_app_runner_drives_to_window_closed() {
     assert!(*finished.borrow(), "finish ran after the loop");
 }
 
+// `app::run` resolves to the compiled-in backend, so this Mock-app test only
+// compiles when no native backend feature is active (same gating as the
+// runner test above); the Win32 close-guard runtime test lives in the
+// backend module.
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+)))]
 #[test]
 fn functional_close_guard_confirms_before_closing_on_mock() {
     use native_gui_rs::app::{self, App, AppFlow};
