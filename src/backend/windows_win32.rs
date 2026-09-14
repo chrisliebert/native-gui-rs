@@ -69,17 +69,17 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo, GetMessageW,
-    GetParent, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowLongW, GetWindowRect,
-    GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW,
-    PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW,
-    SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW,
-    SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage, BM_CLICK,
-    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK, CS_HREDRAW,
-    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
-    GWLP_WNDPROC, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO,
-    IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
+    AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
+    DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo,
+    GetMenu, GetMessageW, GetParent, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowLongW,
+    GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, LoadCursorW, LoadImageW,
+    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
+    RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
+    SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
+    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_GROUPBOX, BS_TYPEMASK,
+    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
+    GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU,
+    ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
     MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
     OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE,
@@ -3011,11 +3011,16 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        self.widgets
+            .get(&widget_id)
+            .map(|widget| Self::leaf_size(self, widget))
+    }
+
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-
         // Non-positive dimensions mean "no preference" (GTK parity: a zero
         // `set_size_request` is not a size). `Ui::compute_layout` emits `0x0`
         // for nodes taffy cannot measure, which must not collapse the native
@@ -3025,7 +3030,28 @@ impl Backend for Win32Backend {
         }
         let explicit_size = width > 0 && height > 0;
         let (applied_width, applied_height) = if explicit_size {
-            (width, height)
+            if widget.kind == WidgetKind::Window {
+                // Window sizes are content sizes (GTK parity): expand to the
+                // frame the current window style requires so the client area
+                // matches the requested size and taffy layouts computed for
+                // it fit exactly (no clipped bottom/right edges).
+                let mut rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: width,
+                    bottom: height,
+                };
+                unsafe {
+                    let style = WINDOW_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_STYLE) as u32);
+                    let ex_style =
+                        WINDOW_EX_STYLE(GetWindowLongPtrW(widget.hwnd, GWL_EXSTYLE) as u32);
+                    let has_menu = !GetMenu(widget.hwnd).0.is_null();
+                    let _ = AdjustWindowRectEx(&mut rect, style, has_menu, ex_style);
+                }
+                (rect.right - rect.left, rect.bottom - rect.top)
+            } else {
+                (width, height)
+            }
         } else {
             let mut rect = RECT::default();
             let _ = unsafe { GetWindowRect(widget.hwnd, &mut rect) };

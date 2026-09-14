@@ -116,6 +116,38 @@ pub fn key_action(key: &str, ctrl: bool) -> Option<KeyAction> {
     }
 }
 
+/// Save-family key action (GH-056).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveKey {
+    /// `Ctrl+S`: save over the opened path, or ask when the document is
+    /// untitled.
+    Save,
+    /// `Ctrl+Shift+S`: always ask through the Save As prompt.
+    SaveAs,
+}
+
+/// Maps `Ctrl+S` / `Ctrl+Shift+S` in any backend key spelling (literals,
+/// GDK names, Win32 virtual-key codes) to [`SaveKey`].
+///
+/// The menu accelerators register the same combinations; this covers the raw
+/// key path so a canvas-focused window behaves identically.
+pub fn save_key_action(key: &str, ctrl: bool, shift: bool) -> Option<SaveKey> {
+    if !ctrl {
+        return None;
+    }
+    match normalize_key(key).as_str() {
+        "s" if shift => Some(SaveKey::SaveAs),
+        "s" => Some(SaveKey::Save),
+        _ => None,
+    }
+}
+
+/// True for Escape in any backend spelling (`"Escape"`, `"esc"`,
+/// `"U+001B"`, or the raw control character); cancels the Save As prompt.
+pub fn is_escape_key(key: &str) -> bool {
+    matches!(normalize_key(key).as_str(), "escape" | "esc")
+}
+
 /// Applies a brush-size delta, clamped by the engine (never below 1) and by
 /// [`PaintDocument::set_brush_size`] (the maximum). Returns the new size.
 pub fn apply_brush_delta(doc: &mut PaintDocument, delta: i32) -> u32 {
@@ -503,6 +535,32 @@ mod tests {
         fresh.save_png(&path).expect("save");
         assert_eq!(save_path(&fresh, Some(app_dir)), path);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn save_keys_map_ctrl_and_ctrl_shift_in_all_spellings() {
+        assert_eq!(save_key_action("s", true, false), Some(SaveKey::Save));
+        assert_eq!(save_key_action("S", true, false), Some(SaveKey::Save));
+        assert_eq!(save_key_action("U+0053", true, false), Some(SaveKey::Save));
+        assert_eq!(save_key_action("s", true, true), Some(SaveKey::SaveAs));
+        assert_eq!(save_key_action("U+0053", true, true), Some(SaveKey::SaveAs));
+        assert_eq!(save_key_action("s", false, false), None);
+        assert_eq!(
+            save_key_action("s", false, true),
+            None,
+            "Shift alone is not Save As"
+        );
+        assert_eq!(save_key_action("z", true, true), None);
+    }
+
+    #[test]
+    fn escape_spellings_are_recognized_for_prompt_cancel() {
+        assert!(is_escape_key("Escape"));
+        assert!(is_escape_key("esc"));
+        assert!(is_escape_key("U+001B"));
+        assert!(is_escape_key("\u{1b}"));
+        assert!(!is_escape_key("e"));
+        assert!(!is_escape_key("F5"));
     }
 
     #[test]
