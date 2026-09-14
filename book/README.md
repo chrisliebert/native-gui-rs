@@ -1,0 +1,101 @@
+# The Native Contract
+
+**Building cross-platform desktop applications in Rust with native-gui-rs**
+
+| | |
+|---|---|
+| **Edition** | First edition, living manuscript |
+| **Tracks** | native-gui-rs `0.1.1` |
+| **Last synced** | 2026-09-14 |
+| **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
+| **License** | MIT, same as the project |
+
+---
+
+## What this book is
+
+This is the technical book for **native-gui-rs**, a cross-platform GUI library for Rust
+that compiles one shared widget API down to genuine OS controls — real Win32 controls on
+Windows, real GTK4 controls on Linux, AppKit on macOS (in development) — plus a headless
+`Mock` backend that makes the whole widget graph testable without a display server.
+
+The book's name comes from its subject. Every widget in this library is a **contract**:
+a promise that the same application code, written once against the shared model, is
+carried by each backend onto native controls that behave the way users of that platform
+expect. The book explains the shared model, walks each backend through its mapping, and
+shows how the contract is kept honest by the test matrix, the Mock lane, and the
+capability system.
+
+## Who it is for
+
+- **Application developers** who want to ship a native desktop app in Rust and need a
+  complete, honest API guide.
+- **Contributors and backend engineers** working on Win32, GTK4, Cocoa, or Mock.
+- **Reviewers, testers, and release engineers** responsible for cross-platform evidence.
+- **Decision makers** evaluating native controls versus webview shells.
+
+Start with [How to Read This Book](front/02-reading-paths.md) if you already know which
+of those you are.
+
+## Status — a living book
+
+This book is continuously updated alongside the project. It is intentionally maintained
+as plain Markdown so that it can be reviewed in the same pull requests as the code.
+
+- **Target length:** ≈ 500 pages (≈ 150,000 words at 300 words/page).
+- **Current progress (2026-09-14):** first draft complete and polished through the
+  20-pass cadence — 35 chapters, 6 appendices, front matter; ≈ 66,000 words ≈ 220
+  pages across 50 content files. The remaining distance to the ≈ 500-page target is
+  worked in `book-update` maintenance cycles (per-chapter gap in
+  [`meta/OUTLINE.md`](meta/OUTLINE.md)).
+- **Polish history:** every revision pass is recorded in
+  [`meta/polish-log.md`](meta/polish-log.md).
+- **Source map:** each chapter lists the `src/`, `examples/`, and `docs/` files it is
+  responsible for in [`meta/SOURCES.md`](meta/SOURCES.md).
+- **Style rules:** [`meta/STYLE.md`](meta/STYLE.md).
+
+> **Honesty rule.** The book never claims support the library does not have. Where a
+> capability is partial — such as the Cocoa backend, or a Mock-only API — the text says
+> so explicitly and links to the tracking item in `docs/backlog.md`.
+
+## Reading the manuscript
+
+There is no build step required. Open any chapter file directly.
+
+If you prefer a rendered book, the layout is [mdBook](https://rust-lang.github.io/mdBook/)-compatible:
+
+```bash
+# optional local preview (not required to read or edit the book)
+cargo install mdbook
+mdbook serve book
+```
+
+`book/SUMMARY.md` is the mdBook table of contents; keep it in sync whenever chapters
+are added, renamed, or moved.
+
+## Maintained by the project, for the project
+
+The book is part of the repository's delivery workflow. When a capability changes, the
+book changes with it, in the same session:
+
+- Agent instructions: the **Book** convention in [`../AGENTS.md`](../AGENTS.md).
+- Workflow: the [`book-update` skill](../.github/skills/book-update/SKILL.md).
+- Change detection: chapter → source mapping in [`meta/SOURCES.md`](meta/SOURCES.md).
+- Revision evidence: [`meta/polish-log.md`](meta/polish-log.md).
+
+Corrections should be made directly in the affected chapter, with the source of truth
+being the code, then `docs/widget-reference.md`, exactly as `docs/README.md` defines for
+the rest of the documentation set.
+
+## Contents
+
+- **Front matter** — `front/`
+- **Part I: Foundations** — `part-1-foundations/`
+- **Part II: Building Applications** — `part-2-building-applications/`
+- **Part III: The Backends** — `part-3-backends/`
+- **Part IV: Quality and Operations** — `part-4-quality/`
+- **Part V: Case Studies** — `part-5-case-studies/`
+- **Part VI: Contributing and the Future** — `part-6-contributing-and-future/`
+- **Appendices** — `appendices/`
+
+The full chapter list with page targets lives in [`meta/OUTLINE.md`](meta/OUTLINE.md).

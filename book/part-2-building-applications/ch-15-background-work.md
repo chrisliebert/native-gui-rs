@@ -1,0 +1,221 @@
+# Chapter 15 — Background Work and Async UI
+
+A desktop application that freezes is a desktop application users distrust. The rule
+is absolute: **never block the UI thread.** The library makes that rule livable with
+one carefully bounded mechanism — `UiProxy` — plus task lifecycle events that let
+your UI stay honest about what workers are doing. This chapter covers the command
+queue's exact guarantees, the patterns for progress and results, and the design
+philosophy that keeps the shared model free of an async runtime.
+
+**In this chapter:**
+
+- The one-rule model: workers post commands, the UI thread applies them.
+- `UiProxy`: `Send`, bounded, FIFO, and what happens when things go wrong.
+- `TaskCommand` and `TaskEvent`: the widget mutations and lifecycle notifications.
+- The wake hook: how a blocked `wait_event` learns there is work.
+- Patterns: progress reporting, cancellation by proxy lifetime, debounced saves.
+- Why there is deliberately no async runtime in the library.
+
+## The model in one paragraph
+
+Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
+They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
+into a **bounded channel**. The UI thread drains that channel inside its event
+functions (`wait_event`, `poll_event`, `dispatch_events`, `run_until_closed`) and
+applies every mutation through the same setter paths a direct call would use. Task
+lifecycle notifications (`Progress`, `Finished`, `Failed`) come back to the UI thread
+as `UiEvent::Task` values. That is the entire concurrency story — no runtime, no
+executor, no `Send` widget handles.
+
+```rust
+use native_gui_rs::prelude::*;
+
+let label = ui.create(WidgetKind::Label, Some("idle"))?;
+let proxy = ui.task_proxy();                       // Send handle for workers
+
+let token = proxy.start_task();                    // TaskId(1), app-visible
+let worker_proxy = proxy.clone();
+std::thread::spawn(move || {
+    // ... the slow work ...
+    let _ = worker_proxy.set_text(label, "done");
+    let _ = worker_proxy.finish(&token);
+});
+
+while let Ok(event) = ui.wait_event() {            // queue applies while waiting
+    if matches!(event, UiEvent::Task(_)) { break; }
+}
+assert_eq!(ui.widget(label).and_then(|s| s.text.as_deref()), Some("done"));
+```
+
+The listing is the module's own doc example, and it demonstrates the whole
+contract: post from the worker, drain on the UI thread, observe the lifecycle event.
+
+## `UiProxy` guarantees
+
+Five guarantees are documented and tested; each one is a decision you can rely on:
+
+1. **FIFO.** Commands are applied in post order. Progress updates cannot arrive
+   out of order.
+2. **Bounded.** The queue capacity is `DEFAULT_TASK_QUEUE_CAPACITY` (256). A runaway
+   worker gets `TaskSendError::Full` — it can back off or drop intermediate progress —
+   instead of growing memory without limit or blocking the UI thread.
+3. **Closed means stop.** Once the owning `Ui` is dropped, posts fail with
+   `TaskSendError::Closed`, so stale workers terminate deterministically instead of
+   posting into the void.
+4. **Removed widgets are rejected, not panicked.** A command targeting a removed
+   widget is counted in the drain report's `rejected` field; it never panics.
+5. **Widget commands are exactly `set_*`.** `SetText`, `SetValue`, `SetChecked`,
+   `SetEnabled`, `SetVisible` mutate a widget through the same code path as the
+   direct call — same guards, same backend forwarding.
+
+The first design lesson follows directly from guarantees 2 and 3: **treat posting
+as fallible.** Every posting method returns `Result<(), TaskSendError>`, and the
+`let _ =` in examples is a deliberate choice for demo brevity, not a recommendation.
+Production workers should decide: drop intermediate progress under pressure, retry,
+or fail the task.
+
+## Lifecycle: `TaskId`, `TaskEvent`
+
+Progress and completion travel separately from mutation commands, because the UI
+thread should be able to *react* to worker state, not just receive its effects:
+
+```rust
+let token = proxy.start_task();          // returns TaskId
+proxy.progress(&token, 42.0)?;           // → UiEvent::Task(TaskEvent::Progress { .. })
+proxy.finish(&token)?;                   // → UiEvent::Task(TaskEvent::Finished { .. })
+proxy.fail(&token, "disk full")?;        // → UiEvent::Task(TaskEvent::Failed { .. })
+```
+
+On the UI thread:
+
+```rust
+UiEvent::Task(TaskEvent::Progress { task, value }) => { /* progress bar */ }
+UiEvent::Task(TaskEvent::Finished { task })           => { /* clear busy state */ }
+UiEvent::Task(TaskEvent::Failed { task, message })    => { /* show status */ }
+```
+
+Design notes from the source that shape how you use it:
+
+- **`TaskId`s are allocated by the proxy** (unique per proxy, starting at 1) and are
+  stable for the operation's lifetime — matching the operation-id contract shared
+  with the mobile UI-thread proxy design (`B-138`). Storing the id with task state
+  is the supported pattern.
+- **`Finished` means "the worker says it is done"** — completed or cancelled is an
+  application distinction ("the app decides which," says the docs). Your core
+  tracks the difference; the library does not guess.
+- **Duplicate `Finished` posts are delivered as-is** so the UI layer decides how
+  strict to be. Idempotent UI state (clearing a busy flag twice) is trivially safe;
+  counters are not — design accordingly.
+
+## The wake hook
+
+A blocking `wait_event` parks the thread inside the platform's event system
+(`GetMessageW` on Win32, main-context iteration on GTK). If a worker posts a command
+while the UI thread sleeps, something must interrupt it. That something is the
+**wake hook**:
+
+- `Backend::wake_handle()` returns an optional `Arc<dyn Fn() + Send + Sync>` — a
+  thread-safe nudge into the backend's loop (Win32 posts `WM_TASK_WAKE` via
+  `PostThreadMessageW`; GTK wakes the main context; Mock uses a condvar, `B-149`).
+- `Ui::task_proxy` embeds the hook into every `UiProxy`, so a post promptly
+  interrupts a blocked `wait_event`.
+- The wake travels as an internal `UiEvent::TasksPending` marker that `Ui` **consumes
+  while draining and never returns to application code** (Chapter 9's catalog marks
+  it internal for exactly this reason).
+- Lanes without a hook return `None`; queued commands then apply at the next organic
+  event. That is a degradation, not a failure — but it is why "the UI feels lazy
+  under a burst of posts" can be a lane capability question rather than a bug in
+  your worker.
+
+## Patterns
+
+### Progress: report sparingly, drain promptly
+
+Progress events are UI-visible; each one costs an event and a repaint. The bounded
+queue is your ally: post progress only when the percentage changed by a step you
+care about (1%, 5%), and let `Full` be your signal to drop intermediate updates.
+The file manager's copy/paste flow does exactly this — a progress callback updates a
+`ProgressBar` on a coarse cadence while the copy continues (Chapter 29).
+
+### Cancellation by proxy lifetime, plus a flag
+
+The library gives you two cooperative cancellation tools and no preemption:
+
+- **Lifetime.** Dropping `Ui` closes the channel; the next post returns `Closed`, and
+  a well-written worker checks and stops. This covers shutdown.
+- **Flags.** For user-initiated cancel, share an `Arc<AtomicBool>` (or a `Signal`
+  read on the UI thread into a plain bool) and have the worker poll it between work
+  units. The search flow in the file manager uses exactly this shape: the walk
+  checks a cancel flag and reports partial results.
+
+There is deliberately no task-abort API. Killing a thread mid-write is how data
+corruption happens; asking a worker to stop between units is how robust applications
+are written.
+
+### Debounced saves off the UI thread
+
+The todo board's persistence (Chapter 16) threads this needle precisely: on data
+change, start a 500 ms idle timer; when it fires, hand the serialized document to a
+background thread that writes atomically; failures surface in the status line. The
+worker never touches widgets — it receives *bytes and a path* — and the UI thread
+never blocks on the filesystem. Copy this pattern for any autosave.
+
+### Long computations, short UI updates
+
+The most common mis-split is "do everything on the worker, including formatting."
+Formatting is cheap; move it to the UI thread. Workers should send *values* (counts,
+rows, percentages), not pre-rendered strings — strings made off-thread cannot adapt
+to a locale or theme change, and they bloat the queue.
+
+## Why there is no async runtime
+
+The library could have shipped a `tokio`-flavored executor and a `Future`-based
+widget API. It deliberately does not, and knowing why will save you from fighting
+the design:
+
+- **The platform loops are blocking.** Win32's `GetMessageW` and GTK's main context
+  are the event sources; they are not `Future`s and cannot be made one without a
+  wrapper runtime.
+- **The shared model stays dependency-light.** `serde`, `serde_json`, `taffy` — that
+  is the whole default dependency set. A runtime would ride into every build.
+- **Threads plus a bounded queue are enough.** The guarantees above (FIFO, bounded,
+  closed-means-stop) cover the entire UI-worker interaction surface. Applications
+  that want async can compose their own runtime *above* the proxy — spawn tasks in
+  `tokio`, and post results via `UiProxy` — without the library imposing one.
+
+> **Honesty.** The wake hook, proxy, and task events are implemented across Mock,
+> GTK, and Win32; a lane without the hook applies commands at the next event, as
+> described. The design notes for a future mobile proxy (`B-138`) reuse the same
+> operation-id contract, which is a good sign for the mechanism's durability — and a
+> reminder that it is a mechanism, not a framework.
+
+## Summary
+
+- Workers post; the UI thread applies. `UiProxy` is the only cross-thread handle,
+  and it is `Send`, bounded (256), FIFO, and closes with the `Ui`.
+- Posting is fallible by design (`Full`, `Closed`); handle the errors.
+- `TaskId` + `TaskEvent` (`Progress`/`Finished`/`Failed`) let the UI react to worker
+  state; `Finished` means "worker done," and duplicates are delivered as-is.
+- The wake hook (per-lane, optional) makes a blocked `wait_event` respond promptly;
+  `TasksPending` is consumed internally.
+- Patterns: coarse progress, cancellation via lifetime + flags, debounced
+  background saves, values (not formatted strings) across the seam.
+- No async runtime, on purpose: blocking platform loops, a small dependency set, and
+  a mechanism apps can compose runtimes above.
+
+## Try it
+
+1. Write a Mock test with a worker that posts ten text updates and a `Finished`;
+   drain with `dispatch_events` and assert exact order and final widget state. Then
+   drop the `Ui` first and assert the worker's next post observes `Closed`.
+2. Deliberately overflow the queue (post 300 commands without draining) and observe
+   `TaskSendError::Full`. Design your retry-or-drop policy in three lines.
+3. Convert a blocking operation in one of your examples into the debounce pattern:
+   idle timer → serialize → background write → status on failure. Keep widget
+   access entirely on the UI thread.
+
+*Sources:* `src/async_ui.rs`, `src/ui.rs` (`task_proxy`, `drain_task_commands`),
+`src/backend/*` (wake hooks), `examples/gui_background_tasks.rs`,
+`examples/mock_background_tasks.rs`.
+
+**Next:** [Chapter 16 — Persistence and Settings](ch-16-persistence-settings.md) →

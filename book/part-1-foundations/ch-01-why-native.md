@@ -1,0 +1,243 @@
+# Chapter 1 — Why Native
+
+You are about to make a choice that shapes everything else about your desktop
+application: who draws the pixels. This chapter argues that letting the operating
+system draw them — with controls the OS itself owns — is a defensible engineering
+decision, and it shows the measured evidence the rest of the book builds on. It also
+says where the other approaches genuinely win, because you deserve the whole picture
+before you commit.
+
+**In this chapter:**
+
+- What the "webview tax" is, and what it actually costs.
+- The uncanny valley problem of custom-drawn interfaces.
+- What "native controls" means in engineering terms.
+- The measured comparison: binary size, memory, time-to-window.
+- Where webviews and custom renderers are the right choice.
+- What native-gui-rs promises — and what it does not.
+
+## The two extremes
+
+For most of the last decade, a Rust developer asking "how do I put a window on
+screen?" was pushed toward one of two extremes.
+
+**The webview wrapper.** You write HTML and CSS, package it with a native shell, and
+ship an embedded browser engine — WebView2 on Windows, WebKitGTK on Linux, WKWebView
+on macOS. Electron made the approach famous; Tauri made it dramatically leaner by
+using the system's own webview instead of bundling Chromium. Your interface is
+rendered by a browser, and your application logic talks to it across an IPC bridge.
+
+**The custom renderer.** You write Rust, and a GPU-backed framework draws its own
+interface — egui and iced are the best-known examples. Nothing about your UI is
+HTML; everything about it is drawn pixel by pixel by the framework's own renderer.
+
+Both are remarkable engineering achievements. Both carry costs that are structural
+rather than incidental, and neither cost disappears with a faster machine or a newer
+release.
+
+## The webview tax
+
+When you ship a webview application, you ship a browser. Even in Tauri's efficient
+model — where the webview engine itself belongs to the OS — your process still runs a
+scripting runtime, a renderer, and a sandboxed engine process, then bridges every
+interaction between that world and your Rust world.
+
+The bill arrives in three places.
+
+### 1. Startup and footprint
+
+A browser engine has to initialize before your first pixel appears: compositor,
+JavaScript runtime, security sandboxes. On modern hardware this is measured in
+hundreds of milliseconds, and the resident cost persists for the lifetime of the
+process. The project's own comparison harness measures bare windows only — no
+widgets beyond a default window — precisely so the numbers isolate framework cost
+from application work. Release-build results on the reference host (Windows 11
+ARM64, 12 logical processors, 2026-09-14):
+
+| Framework | Release exe | Time-to-window (median) | Working set |
+|---|---|---|---|
+| **native-gui-rs (Win32)** | **0.67 MiB** | **415.4 ms** | **16.84 MiB** |
+| Tauri 2 (WebView2) | 6.68 MiB | 391.3 ms | 29.64 MiB |
+| egui 0.32 (glow) | 3.67 MiB | 738.8 ms | 65.58 MiB |
+| iced 0.13 (wgpu) | 8.88 MiB | 1222 ms | 129.71 MiB |
+
+Read that table the way its own notes tell you to. The executable size difference —
+roughly tenfold against Tauri — is unambiguous. The memory difference — about 1.8×
+against Tauri, 3.9× against egui, 7.7× against iced — is large and repeatable, but
+remember that a webview's number will grow with page complexity in a way a native
+window's will not: you are comparing a framework floor, not an application budget.
+
+Time-to-window is the column to be most careful with. On this host, under concurrent
+development load, medians moved by hundreds of milliseconds between runs; the raw
+figures put native-gui-rs and Tauri within noise of each other, which is exactly what
+the harness documentation says to assume until a quiesced runner reproduces a
+difference. The honest summary: **native shows up early and stays small; webviews
+show up late and stay large; neither startup rank is proven at sub-200 ms
+resolution.** Every number here regenerates with
+`scripts/benchmarks/run_comparison.ps1`, and the raw protocol lives in
+`docs/benchmarks/comparison.md`.
+
+### 2. The IPC bottleneck
+
+In a webview architecture your UI and your logic live in different runtimes. Moving
+data between them means serializing it — usually to JSON — sending it across a bridge,
+and parsing it on the other side. For a settings form, you will never notice. For a
+data grid receiving high-frequency updates, you are now running a marshalling
+pipeline inside your UI thread's critical path, and JavaScript garbage collection
+enters your latency budget whether you invited it or not.
+
+In `native-gui-rs` there is no second runtime. Your application and the widget model
+are in the same process, in the same allocation domain, and `ui.set_text(...)` is a
+direct call into the platform's own API — a Win32 message, a GTK property, an AppKit
+selector. Chapter 26 puts numbers on the framework's own costs; the point here is
+structural, not micro-optimized: **no serialization boundary exists to pay for.**
+
+### 3. The platform is a guest in your app
+
+A webview application renders text, handles IME, draws menus, and positions dialogs
+according to browser rules — which approximate, but never equal, the host platform's
+rules. Sometimes the difference is invisible. Sometimes it is the reason a user
+notices your app "feels off": text selection highlights in the wrong shade, a
+right-click menu misses the system's shadow, a font renders with slightly different
+hinting than the control next to it in the same window.
+
+There is a real cost, too: an embedded engine is a large security surface. You
+inherit the browser's CVE feed and its patch cadence, whether or not your application
+resembles a browser.
+
+## The uncanny valley of custom renderers
+
+If you reject the webview, the next tempting option is to draw everything yourself
+with a GPU. egui and iced are fast, pure Rust, and free of engine processes. What they
+cannot be is the operating system.
+
+A custom-rendered button can look exactly like a native button on one platform, one
+theme, one DPI setting, one OS version. Multiply those axes and the lookalike
+strategy becomes a maintenance treadmill: you are reimplementing, in your framework,
+all the visual behavior of three platforms — then tracking their every redesign.
+Meanwhile the behaviors that users never consciously see are the ones that hurt when
+missing:
+
+- **Accessibility.** A native control exposes itself to the OS accessibility tree —
+  Narrator, NVDA, VoiceOver — through APIs the platform provides. A custom-drawn
+  control must rebuild that bridge by hand, control family by control family, state
+  by state. Some frameworks don't try.
+- **Text input.** Selection, caret behavior, IME composition for CJK languages,
+  dead keys, emoji pickers, accessibility of the text itself — native text controls
+  have decades of edge-case fixes. Reimplementations start over from zero.
+- **Platform conventions.** Menus, focus rings, tab order, dialog placement, window
+  chrome: users navigate these by muscle memory. Violations produce the "uncanny
+  valley" feeling without an obvious culprit.
+
+To be fair: if you are building a game UI, a node graph, a DAW timeline, or a
+visualization, custom rendering is not a compromise — it is the correct tool. The
+uncanny valley is a problem for *ordinary application surfaces*: windows, forms,
+lists, menus, dialogs. That is the surface `native-gui-rs` targets.
+
+## What "native controls" means here
+
+The library's claim is simple enough to fit in one sentence: **when you create a
+`Button`, you get the platform's own button — not a drawing of one.**
+
+| You create | Win32 lane builds | GTK4 lane builds | Cocoa lane builds (in development) |
+|---|---|---|---|
+| `WidgetKind::Button` | `HWND` with the `BUTTON` class | `gtk::Button` | `NSButton` |
+| `WidgetKind::TextInput` | `EDIT` control | `gtk::Entry` | `NSTextField` (editable) |
+| `WidgetKind::DataList` | `LISTBOX` | `gtk::ListBox` | `NSTableView` |
+| `WidgetKind::Window` | `HWND` (custom class) | `gtk::ApplicationWindow` | `NSWindow` |
+
+Everything downstream follows from that choice: the platform's theme applies
+automatically; the platform's accessibility tree contains your controls; the
+platform's IME, clipboard, and file dialogs are one call away; and when the platform
+redesigns its look, your application inherits it for free.
+
+The cost is equally structural, and this book does not hide it: **three toolkits
+behave differently.** Not every control exists everywhere, per-control behavior
+diverges in details, and the library's job is to manage that divergence on your
+behalf. That is what the Backend contract and the parity system (Part III) are for.
+
+## Where the alternatives win
+
+An honest comparison needs the other column.
+
+| Situation | Better choice than native-gui-rs |
+|---|---|
+| You already have a web application and want a shell | Tauri or Electron — your HTML is the product |
+| Rich text layout with complex styling is the core of the UI | The web platform's text engine is superb; a webview may earn its cost |
+| Your UI is a canvas: charts, games, node editors, timelines | Custom rendering (egui/iced) is designed for this |
+| You need pixel-identical rendering across all platforms, by contract | A custom renderer guarantees it; native controls intentionally differ |
+| You need mobile, web, and desktop from one codebase tomorrow | `native-gui-rs` does not support mobile today (a v2+ program is documented, but it is a plan, not a product) |
+| You need a shipped, battle-tested ecosystem with a decade of examples | Established frameworks, native or not, remain the conservative choice |
+
+None of those rows is a flaw in this project. They are the boundary of its claim, and
+a claim without a boundary is marketing.
+
+## What native-gui-rs promises
+
+The promise the rest of this book examines, in exact terms:
+
+1. **One shared model.** Your application code — widget graph, events, menus, layout,
+   state — is written once against backend-agnostic types (`WidgetKind`, `UiEvent`,
+   `Ui<B>`), with no `#[cfg]` per platform in application code.
+2. **Real controls per lane.** Each backend honors the model with genuine platform
+   controls: Win32, GTK4, Cocoa (in development).
+3. **A headless lane that is a first-class citizen.** The `Mock` backend implements
+   the same contract in memory, so the entire widget graph and every application flow
+   is testable in CI without a display server. This is the project's most unusual
+   decision and, arguably, its most important: it turns "does this work on macOS?"
+   from a hope into a matrix row.
+4. **Honest capability reporting.** When a lane cannot honor a request, the library
+   returns `GuiError::UnsupportedCapability` or `GuiError::UnsupportedWidget` with a
+   named capability — never a silent no-op. A capability system (Chapters 22 and 28)
+   extends this to features beyond the base contract.
+5. **Evidence, not adjectives.** Test levels `L0–L4`, the platform matrix
+   (`MATRIX-001`…`MATRIX-007`), screenshot manifests, and benchmarks are part of the
+   repository's definition of done.
+
+## The name of this book
+
+The book is called *The Native Contract* because the library is, mechanically, a
+contract. `src/ui.rs` declares a trait — `Backend` — whose methods are the promises a
+platform implementation makes to your application: create this widget, set this
+value, deliver these events, return these native handles. Each backend signs the same
+contract; the test matrix checks who has actually kept which clause on which platform.
+
+Reading the contract is the fastest way to understand everything else — and writing
+it correctly, without silent lies, is the hardest engineering problem in the project.
+Chapters 4 and 17 take it apart in detail.
+
+## Summary
+
+- Webview shells buy reach and pay in engine footprint, an IPC serialization
+  boundary, and platform fidelity that is approximate by construction.
+- Custom renderers buy control and pay in accessibility, text-input depth, and a
+  permanent race to imitate three platforms' looks.
+- Native controls make the OS responsible for looks, behavior, and assistive
+  technology; the cost is that three toolkits diverge, which the Backend contract and
+  parity system exist to manage.
+- Measured on the reference host: 0.67 MiB binary and 16.84 MiB working set for a
+  bare Win32 window, versus 6.68 MiB / 29.64 MiB for Tauri and larger numbers for
+  egui and iced; regeneration instructions ship with the numbers.
+- The promise has boundaries — no mobile today, deliberately different (native)
+  looks across platforms, and a younger ecosystem — and the book states them.
+- The Mock lane plus the capability system are what make the native promise
+  verifiable rather than aspirational.
+
+## Try it
+
+1. Read `docs/benchmarks/comparison.md` in the repository, then find the row for your
+   development machine's OS. Identify which numbers are `not-run` and why.
+2. If you have an Electron or Tauri app handy, launch it and observe the process
+   in Task Manager or `htop` for thirty seconds. Note the working set. Then compare
+   against the numbers above, keeping the harness caveats in mind.
+3. Reproduce the native number for your platform:
+
+```bash
+cargo run --release --features windows-backend --example gui_widget_window   # Windows
+cargo run --release --features gtk-backend --example gui_widget_window       # Linux
+```
+
+*Sources:* `docs/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
+`docs/benchmark-results.md`, `README.md`.
+
+**Next:** [Chapter 2 — The Rust GUI Landscape](ch-02-rust-gui-landscape.md) →

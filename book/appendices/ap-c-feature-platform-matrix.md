@@ -1,0 +1,62 @@
+# Appendix C — Feature, Platform, and Capability Matrix
+
+Three matrices in one appendix: what Cargo features select (build-time), what each
+lane is (platform), and which capability families exist with their current status.
+The repository's live versions are `Cargo.toml`, `docs/testing-matrix.md`, and the
+roadmap documents; this appendix is the book's snapshot of the tracked version.
+
+## Cargo features
+
+| Feature | Enables | Gate | Notes |
+|---|---|---|---|
+| *(default)* | Shared model + Mock backend | Always | `default = []` — no toolkit compiled |
+| `gtk-backend` | GTK4 lane | Linux target gate | Pulls `gtk4`, `gdk4-wayland`, `gdk4-x11` |
+| `windows-backend` | Win32 lane | Windows target gate | Pulls `windows` + `windows-core` with the Win32 feature set |
+| `cocoa-backend` | Cocoa lane (in development) | macOS target gate | Pulls `cocoa` + `objc`; `objc2` migration planned |
+| `vulkan-demo` | Embedded Vulkan cube demo (ash) | Any | Example-level rendering code |
+| `property-grid` | PropertyGrid substrate + typed facades | Any | Advanced-controls family (Chapter 28) |
+| `styled-text` | StyledText family | Any | Placeholder until the provider spike lands |
+| `webview` | WebView family | Any | Placeholder; system-engine hosting plan |
+| `advanced-controls` | Aggregate of the three above | Any | Convenience feature |
+
+**Rules.** Exactly one native backend feature per build (`gtk` + `windows` together
+is invalid). Default-features builds must always compile and pass tests — that is
+the Mock lane. Application crates mirror the starter template's feature block
+(Chapter 3).
+
+## Platform lanes
+
+| Lane | OS | Evidence cell | Status |
+|---|---|---|---|
+| Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle |
+| GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots |
+| Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots |
+| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified + smoke evidence |
+| Android / iOS | mobile | planned captures | v2+ program (`docs/mobile-platform-five-year-plan.md`); not supported today |
+
+**Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
+`L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured
+screenshots. Always name the tier a claim actually reached (Chapter 22).
+
+## Capability families
+
+| Family | Scope | Shared model | Native application |
+|---|---|---|---|
+| `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles/states) | Implemented | Win32 `IAccessible` + `WM_GETOBJECT` shipped; GTK/Cocoa bridges tracked (`B-205`…`B-207`); UIA on the roadmap (`B-374` family) |
+| `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
+| `CAP-004` (+`-c`, `-d`) | Theming; system mode detection; stock art | Implemented (tokens, capability queries, art provider) | Native theme application per lane (`B-230`); native art tier per lane |
+| `PA-101` (`a`, `f`, …) | Paint program surfaces; close guards | Implemented (surfaces, `set_close_guard` + `CloseRequested`) | Per lane as designed |
+| `ADV-*` / `PG-*` | Advanced families (gated) | Property model landed (`src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
+
+## "Not supported" answers
+
+Four typed answers exist — `UnsupportedWidget`, `UnsupportedCapability`,
+`WidgetNotFound`, `Backend` — and silent success is not among them. The meanings,
+app-side handling, and review questions live in Chapter 22 ("The taxonomy of 'not
+supported'"); the capability *names* travel in the error payloads, which is how you
+match on them programmatically.
+
+*Sources:* `Cargo.toml`, `docs/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
+`src/access.rs`, `src/focus.rs`, `src/theme.rs`, `src/artprov.rs`, `docs/backlog.md`.
+
+**See also:** Chapter 22 (parity and capabilities), Chapter 24 (the test matrix).

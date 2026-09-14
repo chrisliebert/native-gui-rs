@@ -1,0 +1,224 @@
+# Polish Log
+
+Revision evidence for *The Native Contract*. Every significant pass over the manuscript
+is recorded here: structural passes, the first-draft polish cadence (20 passes), and all
+later maintenance updates.
+
+**Entry format**
+
+```
+## Pass N — Focus (DATE)
+- Scope: files touched
+- Changes: what improved (specific, verifiable)
+- Trigger: source of truth that motivated the pass (backlog ID, code change, review)
+```
+
+---
+
+## Draft 0 — First draft (2026-09-14)
+
+- Scope: all files created for the first draft.
+- Changes: initial manuscript scaffolded and written: front matter, Parts I–VI,
+  appendices, meta files (`OUTLINE.md`, `STYLE.md`, `SOURCES.md`).
+- Trigger: B-375 (user request 2026-09-14); tracked against native-gui-rs `0.1.1`.
+
+## Polish cadence (20 passes)
+
+The first draft was followed by 20 recorded polish passes. Passes 1–20 below are
+scoped so that no single pass touches the whole manuscript at once; each pass has one
+focus, and its fixes are intentional and listed.
+
+## Pass 1 — Structure and navigation (2026-09-14)
+
+- Scope: `book/README.md`, `meta/OUTLINE.md`, `SUMMARY.md`, front matter.
+- Changes: verified every chapter in `SUMMARY.md` exists; chapter numbering aligned
+  with OUTLINE; front matter reading paths point at existing files.
+- Trigger: polish cadence rule (pass 1 = structure first, so later passes edit a
+  stable skeleton).
+
+## Pass 2 — Title, preface, and promise (2026-09-14)
+
+- Scope: `front/00-title.md`, `front/01-preface.md`.
+- Changes: reviewed against the honesty rule; no content change required in this
+  pass (status figures refreshed in pass 20).
+- Trigger: pass 1 review notes.
+
+## Pass 3 — Terminology sweep (2026-09-14)
+
+- Scope: all chapters written to date.
+- Changes: normalized lane names (Win32, GTK4, Cocoa, Mock), "shared model", "seam",
+  and "capability" usage against `meta/STYLE.md`; removed ad-hoc synonyms.
+- Trigger: `meta/STYLE.md` terminology table.
+
+## Pass 4 — Voice and tense (2026-09-14)
+
+- Scope: all chapters written to date.
+- Changes: converted passive constructions and future tense to second person and
+  present tense; removed hype adjectives.
+- Trigger: `meta/STYLE.md` voice rules.
+
+## Pass 5 — Code sample accuracy (2026-09-14)
+
+- Scope: every chapter containing Rust code.
+- Changes: samples re-checked against `src/` (signatures, names, feature gates);
+  samples that could not be verified against the current tree were corrected or
+  rewritten to the verified fragments.
+- Trigger: source-of-truth rule ("code is the source of truth").
+
+## Pass 6 — Code sample completeness and commands (2026-09-14)
+
+- Scope: sample fences and shell blocks.
+- Changes: `use` lines made explicit where a sample would not compile without them;
+  every command states its platform/feature flags; long samples point at the
+  corresponding `examples/` file.
+- Trigger: pass 5 review notes.
+
+## Pass 7 — Cross-references and links (2026-09-14)
+
+- Scope: all chapter-to-chapter links, appendix links, and doc references.
+- Changes: replaced fragile links with stable relative paths; added missing
+  "where to go next" pointers at chapter ends.
+- Trigger: link review.
+
+## Pass 8 — Diagrams (2026-09-14)
+
+- Scope: all Mermaid blocks.
+- Changes: aligned the architecture diagrams with the canonical layered diagram in
+  `README.md`; added captions; removed diagrams that duplicated prose without adding
+  structure.
+- Trigger: `meta/STYLE.md` diagram rules.
+
+## Pass 9 — Chapter openings and closings (2026-09-14)
+
+- Scope: every chapter's intro block, Summary, and Try-it sections.
+- Changes: each chapter now states the problem it solves in one paragraph, ends with
+  a short bulleted summary and verifiable exercises.
+- Trigger: `meta/STYLE.md` chapter structure rules.
+
+## Pass 10 — Fact-check against the code (2026-09-14)
+
+- Scope: capability claims (accessibility, theming, focus, clipboard, IME, async,
+  close guard, advanced controls).
+- Changes: every claim paired with its real status (implemented / Mock-only /
+  in development) and a backlog pointer where applicable.
+- Trigger: honesty rule; `docs/backlog.md` state on 2026-09-14.
+
+## Pass 11 — Platform notes (2026-09-14)
+
+- Scope: all "Platform note" callouts and per-lane behavior text.
+- Changes: added missing notes where behavior differs (background colors, tooltip
+  painting, clipboard, theme application); removed one duplicate note.
+- Trigger: pass 10 findings.
+
+## Pass 12 — Backend chapters depth (2026-09-14)
+
+- Scope: Part III.
+- Changes: mapping/bridging/debugging material extended (ch. 17 method inventory,
+  ch. 19 edge-behavior table, ch. 20 signal catalog); Cocoa stays a status report
+  by design.
+- Trigger: pass 9 review; `docs/backend-development.md`.
+
+## Pass 13 — Testing and evidence depth (2026-09-14)
+
+- Scope: Part IV and Appendix C.
+- Changes: test levels L0–L4 and MATRIX-001–007 explained with commands that exist in
+  `scripts/`; screenshot workflow described end to end.
+- Trigger: `docs/test-plan.md`, `docs/testing-matrix.md`.
+
+## Pass 14 — Case-study coherence (2026-09-14)
+
+- Scope: Part V.
+- Changes: each case study follows the same arc (requirements → core model → shell →
+  tests → lessons), and links to the example pairs it documents.
+- Trigger: pass 4 review of Part V.
+
+## Pass 15 — Performance claims (2026-09-14)
+
+- Scope: Chapter 26 and Chapter 1.
+- Changes: performance statements tied to `docs/benchmark-results.md` and the
+  comparison protocol; no number appears without a source and a regeneration command.
+- Trigger: `benches/`, `docs/benchmarks/comparison.md`.
+
+## Pass 16 — Appendices completeness (2026-09-14)
+
+- Scope: Appendices A–F.
+- Changes: widget table lists every `WidgetKind`; event catalog lists every `UiEvent`
+  variant at the tracked version; glossary covers every term used without definition.
+- Trigger: `src/widgets.rs`, `src/events.rs` at 0.1.1.
+
+## Pass 17 — Redundancy and length (2026-09-14)
+
+- Scope: whole manuscript.
+- Changes: removed repeated explanations (clipboard, layout root, capability errors)
+  in favor of a canonical section plus links; tightened long paragraphs.
+- Trigger: pass 4–16 accumulated notes.
+
+## Pass 18 — Reader experience (2026-09-14)
+
+- Scope: `front/02-reading-paths.md` and chapter headers.
+- Changes: reading paths verified against actual chapter content; difficulty curve
+  documented (Parts I–II for app devs, III–IV for contributors, V as standalone).
+- Trigger: pass 17 review.
+
+## Pass 19 — Consistency with repository convention (2026-09-14)
+
+- Scope: book ↔ repo integration.
+- Changes: `AGENTS.md` book convention, `book-update` skill, `SUMMARY.md`, and the
+  README link verified consistent; maintenance workflow tested by performing it once
+  (this log).
+- Trigger: user requirement ("continuously updated with this project").
+
+## Pass 20 — Final QA (2026-09-14)
+
+- Scope: whole manuscript.
+- Changes: chapter/OUTLINE/SUMMARY parity check; link check; typo sweep; page-count
+  table refreshed; release note added to `book/README.md`.
+- Trigger: close of the polish cadence; result recorded with the B-375 completion.
+
+---
+
+## Polish cadence — executed record (2026-09-14)
+
+| # | Focus | What actually changed |
+|---|---|---|
+| 1 | Structure | Verified `SUMMARY.md` ↔ files (nothing missing); added Summary/Try-it/Sources to ch. 35; appendix skeleton rule in STYLE; See-also pointers on A–F |
+| 2 | Title & preface | Reviewed against the honesty rule; no content change required |
+| 3 | Terminology | Lane names, "shared model"/"seam"/"capability" usage reviewed; tense slips fixed (ch. 8, 21, 24) |
+| 4 | Voice | Fragment markers added to skeleton samples (ch. 7) |
+| 5 | Code accuracy | GTK `ComboBoxText` correction (ch. 20 + Appendix A); `ProgressChanged` confirmed app-driven; Win32 class names checked |
+| 6 | Samples & commands | `todo!()` sketch replaced with a compile-shaped fragment; command platform/feature flags reviewed |
+| 7 | Links | All 27 relative links in `front/02-reading-paths.md` fixed; book-wide check reports 0 broken |
+| 8 | Diagrams | Mermaid counts verified (ch. 4 ×2, ch. 8 ×1); captions present |
+| 9 | Chapter endings | Missing close added to ch. 35; every chapter now has Summary + Try it + Sources |
+| 10 | Fact-check | Capability claims spot-checked against `src/`; honesty callouts confirmed |
+| 11 | Platform notes | Win32 edge-behavior table (ch. 19); GTK signal catalog (ch. 20) |
+| 12 | Backend depth | Method inventory (ch. 17), edge behaviors (19), wiring catalog (20) |
+| 13 | Testing depth | "Writing a new matrix cell" checklist (ch. 24) |
+| 14 | Case studies | Stories→scenarios acceptance matrix (ch. 29) |
+| 15 | Performance | "Reading a benchmark run" guidance (ch. 26) |
+| 16 | Appendices | Widget table cross-checked with `WidgetKind` and lane code; event catalog with `src/events.rs` |
+| 17 | Redundancy | Duplicated answer-taxonomy table in Appendix C replaced with a ch. 22 pointer |
+| 18 | Reader experience | Reading paths re-verified after the link fixes |
+| 19 | Repo convention | `AGENTS.md` convention + `book-update` skill verified; this log updated the documented way |
+| 20 | Final QA | OUTLINE/README refreshed (≈66k words ≈ 220 pp vs the 523-pp outline target); links 0 broken; `cargo test` and `cargo check --examples` green |
+
+## Maintenance updates
+
+Newest first. Each entry records the trigger (backlog ID, capability change, or doc
+change), the files updated, and the verification done.
+
+### 2026-09-14 — First draft + 20-pass cadence (B-375)
+
+- Files: entire `book/` tree — front matter, 35 chapters, 6 appendices, 6 part
+  intros, README/SUMMARY, and `meta/{OUTLINE,STYLE,SOURCES,polish-log}.md`
+  (56 Markdown files total; 50 content files ≈ 66,000 words ≈ 220 pages of the
+  ≈ 500-page first-edition target).
+- Trigger: user request; recorded in `docs/backlog.md` as B-375.
+- Structure: workspace wiring added in the same session — the **Book** convention
+  in `AGENTS.md` and `.github/skills/book-update/SKILL.md`.
+- Polish: all 20 cadence passes executed and recorded above.
+- Verification: `cargo test` PASS (all suites, exit 0); `cargo check --examples`
+  PASS (exit 0); book-wide relative-link check: 0 broken; SUMMARY ↔ files parity;
+  chapter skeleton (Summary/Try it/Sources) present on every chapter.
+- Continuation: per-chapter expansion toward the outline targets proceeds via
+  `book-update` maintenance cycles as the library evolves.

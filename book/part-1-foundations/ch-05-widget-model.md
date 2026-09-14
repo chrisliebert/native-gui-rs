@@ -1,0 +1,343 @@
+# Chapter 5 — The Widget Model
+
+Every framework has a center of gravity. In `native-gui-rs` it is the pair
+`WidgetKind` + `WidgetSpec`: the vocabulary of widgets and the data describing each
+instance. If Chapter 4 explained how the layers connect, this chapter explains what
+actually flows through them — and teaches you the two habits that make everything
+else in the book land: **think in specs, and expect typed answers.**
+
+**In this chapter:**
+
+- The complete `WidgetKind` vocabulary, grouped by role.
+- `WidgetSpec`: every field the shared model tracks.
+- The lifecycle: create, attach, show, hide, remove, enable, activate.
+- The setter pattern and its error contract.
+- Identity: `WidgetId`, ordering, and why position beats title.
+- Defaults that adapt per kind: focusability, accessibility, direction.
+- Inspecting the graph: `widget()`, `widget_count()`, `backend()`.
+
+## The vocabulary: `WidgetKind`
+
+Twenty-seven variants, no more. The list is closed on purpose: a shared vocabulary is
+only shared if it is enumerated somewhere, and new kinds enter through a documented
+design process (Chapter 23) rather than by accretion.
+
+| Group | Variants |
+|---|---|
+| Structure | `Window`, `Container`, `GroupBox`, `SplitPane`, `Tabs`, `Separator` |
+| Text | `Label`, `LinkLabel`, `TextInput`, `TextArea` |
+| Buttons & toggles | `Button`, `Checkbox`, `RadioButton` |
+| Numeric | `Slider`, `SpinBox`, `ProgressBar` |
+| Choices | `ComboBox`, `DatePicker` |
+| Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
+| Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
+| Dialogs | `FileChooserDialog`, `AlertDialog` |
+
+The variant is more than a tag: it selects the native control (Part III documents
+each mapping), the setter surface that applies to the widget, the focusability
+default, and the accessibility defaults. `WidgetKind` derives `Serialize` and
+`Deserialize`, so the vocabulary itself is data — the WYSIWYG builder's document
+format (Chapter 32) stores kinds by these exact names.
+
+```rust
+use native_gui_rs::WidgetKind;
+
+let kinds = [WidgetKind::Button, WidgetKind::DataList, WidgetKind::Canvas];
+for kind in kinds {
+    // `kind` is Copy + Eq + Hash; it is fine to store, compare, and serialize.
+}
+```
+
+## The description: `WidgetSpec`
+
+When you create a widget, the shared model does not allocate a wrapper object per
+kind. It fills in a `WidgetSpec`: one struct describing the widget's identity,
+parentage, and every property any kind can carry. `WidgetSpec::new(id, kind)` seeds
+sensible per-kind defaults (a `Container` defaults to vertical stacking; an
+`AlertDialog` defaults to `AlertLevel::Info`; every kind gets an
+`AccessibilitySpec::for_kind(kind)`), and the `Ui::set_*` accessors update individual
+fields over time.
+
+The fields, by category:
+
+| Category | Fields |
+|---|---|
+| Identity | `id`, `kind` |
+| Content | `text`, `data_list_items`, `data_grid_rows`, `tree_items`, `tab_items`, `image_source`, `date_value`, `link_url` |
+| Placement | `parent`, `position`, `size`, `container_direction`, `container_scroll_vertical`, `container_scroll_horizontal`, `split_ratio` |
+| State | `enabled`, `checked`, `selected_index`, `selected_indices`, `value`, `range`, `step`, `group_name`, `alert_level`, `file_chooser_mode` |
+| Presentation | `background_color`, `image_fit`, `tooltip`, `canvas_scene`, `canvas_surface` |
+| Behavior | `row_drag_source`, `row_drop_target`, `file_drop_target` |
+| Platform integration | `accessibility`, `focusable` |
+
+Two construction idioms exist. The fluent builders shine in tests and descriptions:
+
+```rust
+use native_gui_rs::{Color, WidgetId, WidgetKind, WidgetSpec};
+
+let spec = WidgetSpec::new(WidgetId(7), WidgetKind::DataList)
+    .with_text("Recent files")
+    .with_data_list_items(["a.txt".to_string(), "b.txt".to_string()])
+    .with_size(240, 320)
+    .with_background_color(Color::rgb(0xF4, 0xF4, 0xF4));
+assert_eq!(spec.data_list_items.len(), 2);
+```
+
+In application code you normally do not build specs by hand at all: `Ui::create` and
+the `set_*` accessors construct and mutate them for you, and `Ui::widget(id)` hands
+you a `&WidgetSpec` when you want to inspect the current state.
+
+## Lifecycle
+
+Five operations cover the life of a widget, and each one has an exact contract.
+
+### Create
+
+```rust
+let window = ui.create(WidgetKind::Window, Some("Notes"))?;
+let input  = ui.create(WidgetKind::TextInput, None)?;         // no initial text
+let label  = ui.create(WidgetKind::Label, Some("Ready"))?;
+```
+
+`create` allocates a fresh `WidgetId` (monotonically increasing, never reused),
+builds the spec, stores it, and asks the backend to construct the native control.
+The control is created *unparented and unshown*; nothing appears on screen yet. On
+Win32 that means a real `HWND` already exists — this is why even "invisible" widgets
+consume native resources and why removing what you no longer need matters.
+
+### Attach
+
+```rust
+ui.attach(window, input)?;
+ui.attach(window, label)?;
+```
+
+`attach(parent, child)` sets the child's `parent`, forwards to the backend, and — on
+backends where attachment order determines visual order — records it. Attaching is
+how a window becomes a tree; there is no separate "add to window" concept.
+`InvalidParentChild` protects the tree's invariants; `reparent(child, new_parent)`
+relocates an existing child (its default implementation delegates to `add_child`;
+GTK and Win32 override with real moves).
+
+### Show, hide, enable
+
+```rust
+ui.show(window)?;        // present the window (children appear with it)
+ui.hide(field)?;         // keep it alive, take it off screen
+ui.set_enabled(save_button, false)?;   // grey out; native disabled state
+```
+
+The trio is uniform across backends: Win32 `ShowWindow`/`EnableWindow`, GTK
+`set_visible`/`set_sensitive`, Mock flags on the spec. A disabled widget still
+exists, still holds its state, and still appears in the graph — it simply does not
+respond.
+
+### Remove
+
+```rust
+ui.remove(field)?;       // destroy the widget and its descendants
+```
+
+`remove` is a cascade: descendants are removed and their native resources released
+(backgrounds, tooltips, canvas scenes — each backend frees what it owns). The
+`WidgetId` becomes invalid; using it afterwards yields `WidgetNotFound`. Mock records
+the removal state so tests can assert on it. This is the operation dynamic UIs need
+most — rebuilding a list, switching tabs, discarding a dialog — and it is worth
+knowing that backends take their cleanup seriously: Chapter 19 describes the
+per-window property release Win32 performs on `WM_DESTROY`.
+
+### Activate
+
+```rust
+ui.activate(save_button)?;   // as if the user clicked it
+```
+
+Programmatic activation emits the same event a real click would (`Clicked`), which
+makes menu-wired actions and buttons share one code path — a pattern the notepad
+example uses to route its Open menu item to the toolbar's file chooser.
+
+## The setter pattern
+
+Every property mutation in the library is spelled `Ui::set_<property>`, and every one
+of them follows the same four-step shape. This is not a style preference; it is the
+mechanism that keeps four backends honest.
+
+```rust
+// The shape, from src/ui.rs:
+// 1. Find the widget                    → WidgetNotFound if absent
+// 2. Check the kind supports the setter → UnsupportedWidget("<op>") if not
+// 3. Update the shared spec field
+// 4. Forward to Backend::set_<property> → backend repeats the guard
+```
+
+In code, using a real pair of setters:
+
+```rust
+ui.set_text(label, "Count: 1")?;                  // text-capable kinds
+ui.set_value(progress, 42)?;                      // value-capable kinds
+ui.set_background_color(header, Color::rgb(0xEE, 0xEE, 0xEE))?;
+```
+
+What the pattern buys you:
+
+- **Fail fast, fail typed.** Calling `set_range` on a `Label` returns
+  `UnsupportedWidget("set_range")` — you learn immediately, in tests, not visually
+  on one platform months later.
+- **One validation, four implementations.** The kind guard is written in `Ui` and
+  repeated in each backend; a backend that forgets is caught by the Mock-parity test
+  discipline (Chapter 22).
+- **Queryability.** Because step 3 updates the spec before the backend call, the
+  shared model always reflects the logical state of the UI, even on backends whose
+  native mirror lags. `ui.widget(id)` is the single inspectable truth.
+
+> **Platform note.** Native mirrors can diverge from the spec transiently — a GTK
+> label's rendering, a Win32 control's paint pass — but the spec is the contract and
+> the source of truth for tests. When debugging "the UI shows X but my code set Y",
+> inspect `ui.widget(id)` first: if the spec says `Y`, the bug is in the backend's
+> application step, and Part III tells you where to look.
+
+## Identity and ordering
+
+`WidgetId` is a `u64` newtype with no public constructor other than the tuple
+itself — and you should treat it as opaque. Ids are never recycled (removal does not
+free the number for reuse), which makes them safe to cache and to store inside your
+messages, exactly as `Routes<Msg>` does.
+
+**Prefer ids over text.** Events like `SelectionChanged` carry both
+`selected: Option<String>` and `index: Option<usize>` — and library docs ask you to
+prefer `index`, with good reason: titles are not unique. Two files named `report.txt`
+in different folders are two rows; matching on text silently picks the wrong one.
+This lesson was learned in this very codebase: the file manager originally identified
+rows by name (a defense review flagged the ambiguity; see `B-017`), and the fix —
+positional identity everywhere — is now part of the event model you inherit.
+
+## Per-kind defaults
+
+Three defaults adapt automatically to the kind, and you should know they exist before
+you override them.
+
+- **Focusability.** `src/focus.rs` defines which kinds participate in keyboard focus
+  by default (buttons, inputs, lists yes; labels and separators no). The
+  `WidgetSpec.focusable` field overrides per widget; `Ui::set_focusable` forwards the
+  override so native traversal honors it. Chapter 9 covers the focus system.
+- **Accessibility.** Every spec starts with `AccessibilitySpec::for_kind(kind)` — a
+  sensible role for the kind, ready for a name and description (`Ui::set_accessible_name`,
+  `set_accessible_description`). The shared model is portable; native bridges land
+  per lane (Chapter 22 tracks who serves it).
+- **Container direction.** `Container` defaults to `ContainerDirection::Vertical`;
+  override with `Ui::set_container_direction`. Other kinds do not carry direction at
+  all — the field exists but is meaningless, which is why the setter guards its kind.
+
+## Inspecting the graph
+
+Three read-only views make the widget graph testable and debuggable:
+
+```rust
+let spec = ui.widget(label);              // Option<&WidgetSpec>
+assert_eq!(spec.and_then(|s| s.text.as_deref()), Some("Count: 1"));
+
+assert_eq!(ui.widget_count(), 3);         // window + label + button
+
+let backend = ui.backend();               // &B — the concrete backend
+// Mock example: assert!(backend.shown.contains(&window));
+```
+
+This trio is the backbone of the repository's headless tests: `MockBackend::default()`,
+`Ui::new`, build a graph, exercise setters, assert on specs and on backend state.
+When you write application tests (Chapter 24 shows the full recipe), you are using
+the same tools the library uses on itself.
+
+## Worked example: a preferences form
+
+The widget model becomes concrete when you build something ordinary. A settings
+form shows the whole vocabulary cooperating — labels for static text, inputs for
+values, toggles for booleans, a picker for enumerations, a container for structure:
+
+```rust
+use native_gui_rs::prelude::*;
+
+fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    let window = ui.create(WidgetKind::Window, Some("Preferences"))?;
+    let form = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(form, ContainerDirection::Vertical)?;
+
+    let theme_label = ui.create(WidgetKind::Label, Some("Theme"))?;
+    let theme_pick = ui.create(WidgetKind::ComboBox, None)?;
+    ui.set_data_list_items(theme_pick, &["System".into(), "Light".into(), "Dark".into()])?;
+
+    let autosave_label = ui.create(WidgetKind::Label, Some("Autosave"))?;
+    let autosave = ui.create(WidgetKind::Checkbox, None)?;
+    ui.set_text(autosave, "Save every 5 minutes")?;
+    ui.set_checked(autosave, true)?;
+
+    let interval_label = ui.create(WidgetKind::Label, Some("Save interval (minutes)"))?;
+    let interval = ui.create(WidgetKind::SpinBox, None)?;
+    ui.set_range(interval, 1, 120)?;
+    ui.set_step(interval, 5)?;
+    ui.set_value(interval, 5)?;
+
+    for id in [form] {
+        let _ = id; // keep the structure visible
+    }
+    for child in [theme_label, theme_pick, autosave_label, autosave, interval_label, interval] {
+        ui.attach(form, child)?;
+    }
+    ui.attach(window, form)?;
+    Ok(window)
+}
+```
+
+Reading the listing against this chapter's rules:
+
+- Every interaction uses the **create → setter → attach** rhythm; nothing is
+  configured before it exists, nothing is attached before it is configured.
+- The setters *select* their widget by kind: `set_range` and `set_step` will refuse
+  on the labels (a `Label` is not a numeric widget) and `set_checked` will refuse on
+  the combo. In real code you would not call them on the wrong widgets; in tests,
+  the refusal behavior is itself the assertion (Chapter 18).
+- The **initial values** are set into specs before `show`, which is both correct and
+  the cheapest time to do it — native controls receive their startup state in one
+  pass instead of visibly transitioning after presentation.
+- The **event contract** for each control is already determined by its kind:
+  `Toggled` for the checkbox, `ValueChanged` for the spin box, `SelectionChanged`
+  for the combo. Chapter 9 lists them; the point here is that the vocabulary — not
+  the backend — decides the event shape.
+
+A form like this is the right first exercise in the model because it touches every
+category in the `WidgetSpec` table above: content fields, state fields, and the
+container placement fields — and nothing platform-specific has been typed yet.
+
+## Summary
+
+- `WidgetKind` is a closed vocabulary of 27 variants grouped by role; the kind
+  selects the native control, the setter surface, and per-kind defaults.
+- `WidgetSpec` is the complete data description of a widget; fluent builders for
+  construction, `Ui::set_*` for mutation, `Ui::widget(id)` for inspection.
+- Lifecycle: `create` (allocates and constructs, unshown), `attach` (builds the
+  tree), `show`/`hide`/`set_enabled` (presentation and responsiveness), `remove`
+  (cascading destruction), `activate` (programmatic click).
+- Every setter validates first and forwards second, returning typed errors —
+  `WidgetNotFound`, `UnsupportedWidget` — never silent no-ops.
+- Identity is positional: ids are opaque and never reused; prefer indices over texts
+  when matching rows.
+- Focusability, accessibility roles, and container direction have per-kind defaults
+  you can override explicitly.
+
+## Try it
+
+1. In a scratch test using `MockBackend::default()` and `Ui::new`, create a
+   `Window`, a `DataList`, and a `Label`. Call `ui.set_data_list_items(list, &items)`
+   on each of the three and observe the three distinct outcomes: success, success,
+   `UnsupportedWidget`. Print `ui.widget_count()` before and after a `remove`.
+2. Build a `WidgetSpec::new(WidgetId(1), WidgetKind::AlertDialog)` and inspect its
+   `alert_level` and `accessibility` fields. Then construct the same spec for
+   `WidgetKind::Container` and compare `container_direction`.
+3. Find every place in `examples/gui_notepad.rs` where the app matches a
+   `SelectionChanged` by text rather than by `index`, and decide (with Chapter 9 as
+   reference) whether each is safe. (There may be none — the rule is exactly that
+   strict.)
+
+*Sources:* `src/widgets.rs`, `src/ui.rs` (create/attach/lifecycle/setters),
+`src/focus.rs`, `src/access.rs`, `docs/widget-reference.md`.
+
+**Next:** [Part II — Building Applications](../part-2-building-applications/00-part-intro.md) →

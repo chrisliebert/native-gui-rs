@@ -1,0 +1,196 @@
+# Chapter 26 — Performance and Benchmarks
+
+Performance claims are the easiest thing in software to fake and the most expensive
+to inherit. This project's countermeasure is a small, honest measurement system:
+Criterion benchmarks for the framework's own costs, memory and binary-size scripts
+with stated protocols, a cross-framework comparison harness that regenerates the
+numbers it quotes, and writing rules that attach a host and a command to every
+number. This chapter reads the system and — more usefully — teaches you to run it on
+your own application.
+
+**In this chapter:**
+
+- The four benchmark suites: what each measures and why it exists.
+- What the numbers look like, and the caveats attached to them.
+- Memory and binary-size measurement: protocols and floors.
+- The cross-framework comparison rules (and what it refuses to claim).
+- Budgets and verdicts: how the docs grade results.
+- Running it: commands, hosts, and how to keep honesty.
+
+## The four suites
+
+`benches/` holds Criterion benchmarks over MockBackend — headless, deterministic,
+CI-able:
+
+| Benchmark | Measures | Why it exists |
+|---|---|---|
+| `widget_creation` | Create/build cost per widget kind, graph construction scaling | Catches regressions in `Ui` bookkeeping and spec handling |
+| `event_dispatch` | Drain/dispatch throughput, callback and routing overhead | Watches the hot path: every input event flows here |
+| `layout_computation` | Taffy resolve time at various tree sizes and viewports | Guards the resize feel of real apps |
+| `memory_footprint` | Rough per-graph allocations across widget counts | Complements the OS-level memory script below |
+
+They deliberately measure **the framework's costs**, not a platform's — Mock removes
+toolkit variance, so a regression is yours. The repo's `Cargo.toml` registers all
+four with `harness = false`; run them with:
+
+```bash
+cargo bench                       # all suites (Criterion)
+cargo bench --bench event_dispatch
+```
+
+`docs/benchmark-results.md` records measured runs with their budgets and verdicts —
+the numbers live next to the methodology, and the methodology includes the host.
+That file is the canonical performance evidence (the project files it under
+`B-326`'s benchmark workstream).
+
+## System measurements: memory and binary size
+
+Two scripts take the framework-independent measurements users actually feel:
+
+- `scripts/measure_memory.sh` — samples the process working set after the window is
+  up (with a **fixed 3-second delay after show** so runs compare like with like).
+- `scripts/measure_binary_size.sh` — releases-build size, stripping nothing that
+  distorts the comparison.
+
+The headline numbers reported for a bare Win32 window (release, Windows 11 ARM64
+reference host, 2026-09-14): **0.66–0.67 MiB executable, ≈16.3–16.8 MiB working set
+(≈2.4 MiB private commit)**. Chapter 1 puts those beside the comparator frameworks;
+this chapter is about how to trust them.
+
+Protocol rules that make such numbers fair game:
+
+1. **Release builds only** for size and memory claims.
+2. **A fixed sample delay** after the window appears (memory curves keep falling for
+   a while; an unscheduled sample measures luck).
+3. **State what is excluded**: Tauri's row excludes the WebView2 runtime (an OS
+   prerequisite, not part of the binary); the GTK lane's libgtk is likewise a system
+   dependency. A size number without its exclusions is marketing.
+4. **Same-host comparators.** Cross-host numbers are anecdotes.
+
+## The cross-framework comparison
+
+`scripts/benchmarks/run_comparison.ps1` builds standalone comparator apps
+(egui/`eframe`, iced, Tauri — kept *outside* the workspace so `cargo test` never
+builds them) and rewrites `docs/benchmarks/comparison.md` with:
+
+- release executable size per framework;
+- **time-to-window**: median of 5 cold launches from process start to first visible
+  window;
+- working set and peak, sampled with the same 3-second protocol;
+- explicit `not-run` cells with reasons where a measurement is impossible on the
+  host.
+
+What the document *refuses* to claim is as instructive as what it reports:
+
+- **No cross-framework latency comparison.** Event-dispatch and layout numbers are
+  framework-internal; comparing them across event models is apples-to-oranges, and
+  the doc says so in a dedicated section.
+- **No sub-200 ms ranking.** On a host under concurrent load, time-to-window medians
+  moved by hundreds of milliseconds between runs; differences under ~200 ms are
+  declared unproven until a quiesced runner reproduces them. (The measured table
+  shows native-gui-rs and Tauri within noise on this metric — and the documentation
+  reports exactly that, rather than rounding the story to fit.)
+- **One host, one run.** "Engineering numbers to keep honest, not a published
+  benchmark scoreboard. Re-run before quoting them publicly."
+
+That last sentence is the culture of this chapter in one line.
+
+```powershell
+# Rebuild everything and rewrite the comparison document:
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
+# Or re-measure without rebuilding:
+powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Runs 5
+```
+
+## Budgets and verdicts
+
+The performance documents grade results against **budgets**, not vibes: a bench
+suite has an expected envelope, and a run outside it is a verdict ("within/over
+budget") recorded with the evidence — not silently absorbed. Two budget shapes are
+worth adopting:
+
+- **Absolute envelopes** for framework-floor costs (a bare window's memory, a
+  dispatch pass's time) — these regress slowly and loudly.
+- **Scaling expectations** for graph operations (creation and layout as a function
+  of node count) — these catch algorithmic surprises (accidentally quadratic
+  rebuilds) that absolute numbers hide.
+
+The application-level budgets are the ones users feel, and the book has already
+encountered them twice: idle frames doing zero widget writes (`B-016`'s assertion)
+and saves not happening per keystroke (Chapter 16's debounce). Framework benchmarks
+do not watch those; your own tests should.
+
+## Benchmarking your own application
+
+The transferable checklist:
+
+1. **Benchmark the framework's costs first** on the reference lane (headless): graph
+   construction, event dispatch, layout — so application regressions have a floor to
+   compare against.
+2. **Measure the floor honestly**: bare window, release build, fixed sample delay,
+   stated exclusions.
+3. **Set two budgets**: an envelope and a scaling slope. Record host and date.
+4. **Gate the cheap ones in CI** (the headless benches run anywhere);
+   leave cross-toolkit comparisons to scheduled, quiesced runs.
+5. **Write the caveats into the file with the numbers** — future readers include
+   future you, and "why is this number different" is the first question they will
+   ask.
+
+## Reading a benchmark run
+
+Criterion's output is easy to skim and easy to misread. The reading habits that
+serve this project:
+
+- **Look at the change interval first, not the point estimate.** A run reporting
+  `[x ms y ms z ms]` (lower estimate, estimate, upper estimate) tells you what the
+  noise is; if the interval spans your regression, you need more samples or a
+  quieter host before you can claim anything.
+- **Compare distributions, not runs.** A single before/after pair on a busy
+  developer machine can show double-digit swings from load alone; quiesce the
+  host or accept that the comparison is anecdotal.
+- **Regressions follow a pattern you can describe.** "Creation got 20% slower for
+  every kind" is a shared-model change; "one kind got slower" points at a lane or a
+  spec field; "everything got slower uniformly" is usually environment.
+- **Benchmarks are part of the review, not a nightly curiosity.** The suites run
+  headless, so a PR that touches hot paths can include before/after numbers the way
+  a UI change includes screenshots — evidence in the request.
+- **Budgets turn numbers into verdicts.** The docs' envelope + slope model
+  (above) means a run is not "a number" but pass/fail against a stated
+  expectation; record the verdict, not just the raw output.
+
+One more rule, inherited from Chapter 22's evidence grammar: a benchmark result is
+quoted **with its host and date**, exactly like a screenshot is quoted with its
+lane. A number without provenance is an anecdote, however precise it looks.
+
+## Summary
+
+- Four Criterion suites measure framework costs on Mock: widget creation, event
+  dispatch, layout computation, memory footprint.
+- Memory and binary size use released builds, fixed post-show delays, and stated
+  exclusions; the bare-window floor is ≈0.67 MiB / ≈16.8 MiB working set on the
+  reference Win32 host.
+- The cross-framework harness regenerates its own document, marks impossible cells
+  `not-run`, refuses latency comparisons and sub-200 ms rankings, and calls its
+  numbers engineering figures — not a scoreboard.
+- Budgets come in two shapes (envelopes, scaling slopes) and verdicts are recorded
+  with evidence.
+- The same discipline transfers to your app: floor, budgets, cheap CI gates, caveats
+  attached.
+
+## Try it
+
+1. Run `cargo bench --bench event_dispatch` and `--bench layout_computation`, then
+   read `docs/benchmark-results.md` and compare your machine's numbers (with a note
+   that the host differs — that is the discipline).
+2. Run the memory and binary-size scripts on your platform for a bare example and
+   record the protocol you used in a file next to the result.
+3. Find one scaling risk in an application you know (a rebuild path, a filter that
+   re-runs per frame) and write the budget you would add for it — envelope or slope
+   — and the test that would enforce it.
+
+*Sources:* `benches/*.rs`, `docs/benchmark-results.md`,
+`docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
+`scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
+`Cargo.toml` (bench registrations).
+
+**Next:** [Chapter 27 — Cross-Platform Pitfalls: A Field Guide](ch-27-pitfalls-field-guide.md) →

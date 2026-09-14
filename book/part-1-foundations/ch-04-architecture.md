@@ -1,0 +1,274 @@
+# Chapter 4 — The Architecture: One Model, Four Lanes
+
+You can use this library for a long time without understanding its internals. But the
+moment something behaves differently on one platform, or you contribute a widget, or
+you debug an event that "didn't fire," the architecture is the map you need. This
+chapter draws that map at full resolution: what the shared model owns, what each
+backend owns, and the exact path an event travels from the operating system to your
+handler.
+
+**In this chapter:**
+
+- The layered architecture, and which layer your code belongs to.
+- The shared model module by module.
+- The seam: what crosses the `Backend` trait and what never does.
+- One click, traced end to end.
+- Compile-time configuration: features, targets, and one-backend-per-build.
+- The contract's honesty rules — guards, defaults, and capability errors.
+
+## Layers
+
+The library is split into a backend-agnostic model and thin native adapters, with one
+explicit trait between them. The canonical diagram (kept in the repository's
+`README.md`) looks like this:
+
+```mermaid
+flowchart TB
+    subgraph APP["Applications and examples"]
+        CORE["Shared app core - examples/common/*.rs"]
+        GUI["Native entry points - gui_* examples"]
+        MOCKX["Headless entry points - mock_* walkthroughs"]
+    end
+
+    subgraph API["Shared, backend-agnostic model - src/"]
+        UI["Ui(B: Backend) - widget graph, callbacks, clipboard"]
+        MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
+        EVENTS["UiEvent + dispatch_events / run_until_closed"]
+        MENUS["Menus - MenuId / MenuItemId"]
+        LAYOUT["declarative.rs + Taffy layout"]
+        STATE["state.rs - reactive signals (Signal(T))"]
+    end
+
+    SEAM{{"Backend trait - the only platform seam"}}
+
+    subgraph BACKENDS["Backends - src/backend/"]
+        MOCKB["MockBackend - always compiled, headless widget graph"]
+        GTKB["GtkBackend - Linux + gtk-backend feature"]
+        WINB["Win32Backend - Windows + windows-backend feature"]
+        COCOAB["macos_cocoa - macOS + cocoa-backend, in development"]
+    end
+
+    subgraph NATIVE["Native toolkits"]
+        GTK["GTK4 widgets"]
+        WIN["Win32 controls"]
+        NS["AppKit controls"]
+    end
+
+    GUI --> CORE
+    MOCKX --> CORE
+    CORE -->|"Ui::new(backend)"| UI
+    UI --> MODEL
+    UI --> EVENTS
+    UI --> MENUS
+    UI --> LAYOUT
+    UI --> STATE
+    UI -->|delegates every widget operation| SEAM
+    SEAM --> MOCKB
+    SEAM --> GTKB
+    SEAM --> WINB
+    SEAM --> COCOAB
+    MOCKB -.-> NATIVE
+    GTKB --> GTK
+    WINB --> WIN
+    COCOAB --> NS
+```
+
+*Figure 4.1 — The layered architecture. Your application depends only on the middle
+layers; the seam is the only place platform code exists.*
+
+Three properties of this picture do most of the work:
+
+1. **Your application code sits above the shared model and never below it.** An app
+   written against `Ui<B>`, `WidgetKind`, and `UiEvent` compiles for every backend
+   with zero conditional code.
+2. **The seam is singular.** There is exactly one trait through which platform work
+   flows. "Which layer does this behavior belong in?" almost always has a mechanical
+   answer: if it is expressible in the shared model, it goes there and every lane
+   inherits it.
+3. **Mock is a peer, not a stub.** It implements the same trait and is always
+   compiled. When lanes disagree about semantics, the Mock behavior is the reference
+   the others are measured against.
+
+## The shared model, module by module
+
+Everything above the seam lives in `src/`. The modules you will actually import:
+
+| Module | What it owns |
+|---|---|
+| `src/widgets.rs` | `WidgetKind`, `WidgetSpec`, `WidgetId`, `Color`, `ContainerDirection`, `ImageFit`, `FileChooserMode`, `TreeItem`, `CanvasScene`/`CanvasPrimitive`/`CanvasSurface`, `DataGridModel` |
+| `src/ui.rs` | `Ui<B>`, the `Backend` trait, widget lifecycle, setters, layout computation, clipboard, dialogs, loop runners, `LoopFlow` |
+| `src/events.rs` | `UiEvent` — every normalized input and lifecycle event |
+| `src/menus.rs` | `MenuId`, `MenuItemId` — menu identity across lanes |
+| `src/error.rs` | `GuiError`, `GuiResult` |
+| `src/declarative.rs` | Layout tree declaration mapped onto Taffy |
+| `src/state.rs` | `Signal<T>` — UI-thread reactive state with subscription |
+| `src/routes.rs` | `Routes<M>` — typed event→message mapping |
+| `src/bindings.rs` | `Bindings` — change-only widget writers (no idle churn) |
+| `src/focus.rs` | Focus model: per-kind focusability defaults, tab order |
+| `src/access.rs` | `AccessibilitySpec`, `AccessibleRole`, `AccessibleState` |
+| `src/theme.rs` | `Theme`, `ThemeMode`, `ThemeOverride`, capability reporting |
+| `src/artprov.rs` | Stock icon roles and the portable/native art providers |
+| `src/async_ui.rs` | `UiProxy`, `TaskEvent`, bounded cross-thread commands |
+| `src/app.rs` | `App`, `AppFlow`, `run` — the application bootstrap |
+| `src/properties.rs` | Typed property model for the advanced-controls program |
+| `src/advanced*.rs` | Feature-gated advanced families (PropertyGrid, et al.) |
+| `src/i18n.rs` | Portable message catalog support |
+| `src/prelude.rs` | The curated `use native_gui_rs::prelude::*;` surface |
+
+You do not need every module to build an app. You need `prelude` and the mental
+model that the rest of this book provides.
+
+## The seam
+
+The `Backend` trait is long — it covers widget creation, every setter family, menus,
+dialogs, clipboard, focus, theming, accessibility, canvases, event delivery, and
+background-task wakeups. Its length is not incidental: it is the *complete* list of
+things a platform must be able to do for an application built on this library to
+run on it. Chapter 17 reads it method-group by method-group. For the architecture
+chapter, four structural rules are what matter.
+
+### Rule 1: every widget operation is a `WidgetSpec` crossing the seam
+
+`Ui::create(kind, text)` builds a `WidgetSpec` — a plain data description of the
+widget — stores it in the shared `widgets` map, and hands a reference to
+`Backend::create_widget`. Every later mutation follows the same motion: validate the
+spec, update the shared field, forward the call to the backend. Backends receive
+*data*, never closures or shared model objects. This is why the seam stays
+implementable on C-based toolkits with different object models: Win32 gets an
+`HWND`, GTK gets a `GObject`, AppKit gets an `id` — all constructed from the same
+`WidgetSpec`.
+
+### Rule 2: events are normalized before your code sees them
+
+Backends translate native input into `UiEvent` values and queue them. `Ui` drains the
+queue in `wait_event`/`poll_event`/`dispatch_events` and layers policy on top before
+your handler runs: background task commands are applied first (Chapter 15), and the
+layout root is recomputed on window resizes when you registered one (Chapter 8). Your
+handlers only ever see the normalized vocabulary — the same variant names on every
+platform. Chapter 9 catalogs it.
+
+### Rule 3: the contract is additive, via defaults
+
+When a capability cannot be universal, the trait method gets a **default
+implementation** rather than forcing every lane to fake it. Three flavors exist and
+they are deliberate:
+
+- **Delegate or ignore defaults.** `reparent` defaults to `add_child`; `wake_handle`
+  defaults to `None` (queued background commands then apply at the next organic
+  event); `set_clipboard_text` defaults to a no-op because `Ui` keeps an in-memory
+  mirror so paste still works.
+- **Capability-query defaults.** `theme_capabilities()` returns
+  `ThemeCapabilities::none()`, `art_capabilities()` returns `ArtCapabilities::none()`
+  — honest "I can't" answers for questions, not errors.
+- **Refusing defaults.** Anything that would change user-visible behavior if silently
+  dropped — `set_focus`, `set_theme`, `set_close_guard`, `set_accessible_name`,
+  `set_image_fit`, `set_file_chooser_mode`, advanced-control hosting — defaults to
+  `GuiError::UnsupportedCapability(...)`. The lane must *prove* it can honor the
+  operation or the caller is told it cannot.
+
+### Rule 4: guards are explicit, failures are typed
+
+`Ui::set_*` accessors check the widget kind before touching anything and return
+`GuiError::UnsupportedWidget("...")` when the operation does not apply; backends
+repeat the guard (defense in depth) and return the same error. `WidgetNotFound`
+covers stale or invented ids; `InvalidParentChild` covers tree violations. A search
+through the backends for silent no-ops is a search you will not find results for;
+the project treats "returning `Ok` without doing the work" as a bug class.
+
+## One click, end to end
+
+The architecture becomes concrete when you trace a single interaction. The user
+clicks a `Button`; an `App::update` handler increments a counter — the first app from
+Chapter 3, at the level of the seam:
+
+```mermaid
+sequenceDiagram
+    participant OS as Native toolkit (HWND / GtkWidget)
+    participant B as Backend
+    participant U as Ui(B)
+    participant A as Your App
+
+    OS->>B: click notification (WM_COMMAND / clicked signal)
+    B->>B: translate to UiEvent::Clicked { widget_id }
+    B->>U: queued event
+    U->>U: drain task commands (background work first)
+    U->>U: layout-root recompute if resize was pending
+    U->>U: focus bookkeeping + Ui::on_* callbacks
+    U->>A: App::update(ui, event)
+    A->>U: ui.set_text(label, "Count: 1")
+    U->>U: validate spec, update field
+    U->>B: Backend::set_text(widget_id, text)
+    B->>OS: SetWindowTextW / gtk_label_set_text
+```
+
+*Figure 4.2 — The life of one click. Note what the diagram does not contain: no
+serialization, no second runtime, and no platform names in the application layer.*
+
+Two ordering contracts from that diagram are worth remembering; both are documented
+behavior rather than implementation accidents:
+
+- **Callbacks before your app handler.** Handlers registered with `Ui::on_*` run
+  before `App::update`, so a callback can adjust state that `update` then observes.
+- **Task commands before events.** Commands posted from background threads apply
+  before the backend event that woke the loop, guaranteeing that worker results land
+  before the user action that raced them.
+
+## Compile-time configuration
+
+The architecture has a second dimension: which code exists in a given build. Three
+rules govern it.
+
+**One native backend per build.** `gtk-backend` depends on Linux-only crates,
+`windows-backend` on Windows-only crates, `cocoa-backend` on macOS-only crates —
+enforced through `[target.'cfg(...)'.dependencies]` gates in `Cargo.toml`. Enabling
+two native features in one build is never valid. The Mock backend and the shared
+model are always compiled, which is why the default build (`default = []`) still
+produces a working library — one that runs headlessly.
+
+**Backends are optional dependencies, not vendored code.** `gtk4`, `windows`,
+`cocoa`/`objc`, and `ash` (for the Vulkan demo) are all optional; a default build
+carries only `serde`, `serde_json`, and `taffy`. Your application pays for exactly
+the platform it targets.
+
+**Application code is compiled once, conceptually.** The `App<B>` pattern means the
+same source is compiled per target rather than rewritten per target. Where truly
+platform-specific behavior is needed — say, a Vulkan surface handle — the shared
+model exposes the difference as *data* (`VulkanCanvasHandle::Win32 { .. }` /
+`::X11 { .. }` / `::Wayland { .. }` / `::Mock { .. }`) rather than forcing `#[cfg]`
+into application code. This is a recurring design instinct you will see throughout
+the library, and it is worth adopting in your own applications.
+
+## Summary
+
+- The library is a shared, backend-agnostic model above one `Backend` trait — the
+  seam — with four implementations: Mock (always compiled), Win32, GTK4, and Cocoa
+  (in development).
+- Your application code depends only on the shared model; platform work exists only
+  below the seam.
+- Every widget operation crosses the seam as `WidgetSpec` data; every input returns
+  as a normalized `UiEvent`.
+- The contract stays additive through default implementations: delegate, answer
+  capability queries honestly, or refuse with `UnsupportedCapability` — never
+  silently no-op.
+- One click travels: toolkit → backend translation → `Ui` drain (tasks, layout,
+  focus, callbacks) → `App::update` → setters → backend → toolkit.
+- Builds contain exactly one native backend; Mock and the shared model are always
+  present, which is what makes headless CI meaningful.
+
+## Try it
+
+1. Open `src/lib.rs` and find the re-export block. Try to name, without looking, the
+   module each of these comes from: `Routes`, `Theme`, `AccessibleRole`, `UiProxy`,
+   `TreeItem`. (Chapter sources list them if you get stuck.)
+2. In `src/ui.rs`, find the `Backend` trait and count the methods with default
+   implementations. Categorize three of them into the three default flavors from
+   Rule 3.
+3. Search the repository for `#![cfg` or `#[cfg(target_os` in `examples/` — there
+   should be none in application logic. Understanding *why* that search is expected
+   to come up empty is the point of this chapter.
+
+*Sources:* `src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`,
+`src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
+`docs/backend-development.md`.
+
+**Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →

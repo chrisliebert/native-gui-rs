@@ -1,0 +1,221 @@
+# Chapter 29 — Case Study: A File Manager
+
+The file manager is the repository's largest application and its best-documented
+epic: nine user stories (`GH-020`…`GH-034`), three delivery phases, a dedicated PRD,
+and a trail of backlog rows where application needs turned into library capabilities.
+If Part II taught you the parts, this chapter shows the assembly — including the
+places where the assembly required *new machinery*, which is the most instructive part
+of any real project.
+
+**In this chapter:**
+
+- Phase 1: the browsing core behind an `Fs` trait.
+- Phase 2: folder trees, tabs, search, properties — and the library gaps they forced.
+- Phase 3: context menus, drag-and-drop, bookmarks, dual panes.
+- The headless twin and what its scenarios cover.
+- Five decisions worth stealing.
+
+## The shape
+
+```text
+examples/common/file_manager_core.rs      the model: Fs trait, RealFs, MockFs, FileManagerModel
+examples/common/file_manager_ops.rs       shared UI helpers: places, row formatting, prompt dialogs, progress
+examples/common/file_manager_bookmarks.rs versioned bookmark persistence
+examples/gui_file_manager.rs              the native shell (menus, panes, grid, tree, tabs)
+examples/mock_file_manager.rs             the headless walkthrough (13 scenarios)
+```
+
+The core line count is modest and the test count is not: eighteen `#[cfg(test)]`
+scenarios in the core alone. That ratio — model small, tests heavy — is the case
+study's first and most important number.
+
+## Phase 1 — Browsing core (`FS-001`)
+
+The requirement, from the PRD: navigation, places, breadcrumbs, open, new folder,
+rename, trash delete, copy/move, filter, status bar — with a **backend-agnostic
+core** behind a filesystem abstraction, because tests must not touch the real
+filesystem.
+
+The answer:
+
+```rust
+pub trait Fs {
+    fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError>;
+    fn create_dir(&self, path: &Path) -> Result<(), FsError>;
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError>;
+    fn copy(&self, from: &Path, to: &Path) -> Result<(), FsError>;
+    fn delete(&self, path: &Path) -> Result<DeleteOutcome, FsError>;
+    // ...
+}
+
+pub struct RealFs;   // std::fs + `open`/`trash` crates
+pub struct MockFs;   // in-memory tree for tests and the twin
+```
+
+`FileManagerModel` owns the state — current directory, selection, history (back and
+forward stacks), clipboard (cut/copy), filter, hidden-file visibility, operation
+progress, and the last error — and every operation is a model method returning
+domain outcomes (`DeleteOutcome::Trashed` / `PermanentlyDeleted`,
+`AlreadyExists`, `TrashFailed`, …).
+
+Three things this bought immediately:
+
+1. **`MockFs` makes the twin real.** `mock_file_manager` exercises browse, navigate,
+   filter, hidden, open, new folder, rename, copy/cut/paste, trash delete, back/
+   forward history, permanent delete, multi-select, and error paths — thirteen
+   scenarios, zero disk I/O, deterministic everywhere.
+2. **Policy questions got one home.** Cross-device moves, overwrite collisions,
+   refusing to move a folder into its own subtree — all live in the core with unit
+   tests, not in event handlers.
+3. **The shell could stay a shell.** The GUI file (`gui_file_manager.rs`) is menus,
+   panes, and event translation written against model methods whose semantics were
+   already proven.
+
+## Phase 2 — Trees, tabs, search, properties
+
+Phase 2 is where the application *pulled* library capabilities into existence, and
+the backlog rows read like a works-cited list of Part II:
+
+- **Folder tree sidebar** needed tree content → the library gained `TreeItem` +
+  `Ui::set_tree_items` with the indented-rows first cut (`B-039`, FS-201). The app
+  then built expansion as *rebuild-with-expanded-set* against that contract — a
+  pattern honest about the first cut's limits (Chapter 13's note comes from here).
+- **Multi-tab browsing** needed independent per-tab state → the model simply became
+  `Vec<FileManagerModel>` with an active index; the tab *bar* was rebuilt from
+  buttons (the `Tabs` widget has no label setter at the time — a library gap the
+  app documented instead of hacking around, `B-042`).
+- **Recursive search** needed cancellation and progress → `FileManagerModel::search`
+  with a bounded walk (100k entries), a progress callback, and a cancel flag — the
+  Chapter 15 patterns exercised end to end.
+- **Properties dialog** reused the phase-1 dialog helpers; **multi-select** gained
+  `selected_indices` + `MultiSelectionChanged` (`B-040`, FS-202).
+
+The lesson the phase teaches: when the app needs behavior the API lacks, the project
+*extends the library first* (doc-first in the roadmap), then consumes it — never a
+`#[cfg]` workaround inside the example. The backlog rows exist; the pattern is the
+AGENTS.md convention made flesh.
+
+## Phase 3 — Ops, drag-and-drop, polish
+
+The third phase is the most "real application" of all, because it is about direct
+manipulation:
+
+- **Context menus** (`B-046`): `Ui::attach_context_menu(widget, menu)` landed with
+  Mock/GTK/Win32 parity; the app attached one ops menu (Open/Rename/Copy/Cut/Paste/
+  Delete/Properties) to the grid, the places list, *and* the tree.
+- **Drag-and-drop** (`B-047`/`B-048`): `set_row_drag` declared the grid as source and
+  tree/places as targets; `Dropped` events map screen rows through
+  `visible_entries()` and move via `FileManagerModel::move_paths_to` — cross-device
+  fallback, progress callback, and subtree-refusal all in the core.
+- **Bookmarks** (`B-049`/`B-050`): versioned JSON under `app_data_dir`, validation on
+  load, dedupe on add (Chapter 16's pattern); the Go menu adds/removes, the places
+  list shows them with type glyphs.
+- **Dual pane**: a second grid pre-created hidden (no re-parenting), with its own
+  model; the View menu toggles it. Creating both panes up front and toggling
+  visibility is the pattern; window surgery is not.
+
+One decision in this phase deserves its own paragraph, because it is exactly the
+kind of judgment call this book exists to make legible: **the file grid switched
+from `DataGrid` to `ListView`.** The grid's `DataGrid` had no row-selection/drag
+events on GTK at the time; rather than bend the library in a hurry or fake drag with
+gestures, the app used `ListView` with fixed-width composed rows (`Name | Size |
+Modified`). The trade-off — losing cell-level features, gaining per-row identity and
+drag — was recorded, and `B-031` (DataGrid selection/activation events) tracks the
+library work that would allow the reverse. **Applications may choose around a gap;
+they must document the choice.** That is the rule.
+
+## The twin
+
+`mock_file_manager` runs with default features and reports:
+
+```text
+mock_file_manager PASS — 13 scenarios, ... 
+```
+
+Its scenario list doubles as the acceptance test the PRD asked for: listing, hidden
+exclusion, navigation/sorting, open outcome, new folder + rename + trash deletion
+with outcome assertions, copy-paste, filter, hidden toggle, cut-paste move
+semantics, history, permanent delete, multi-select totals, empty-selection errors —
+and a drag-move plus Mock assertions for context-menu and drag wiring. It is also the
+repository's designated proof that the FS-001 "testable core" promise held to the
+end: everything that could go wrong in file management had a headless test before it
+had a GUI bug.
+
+## Five decisions worth stealing
+
+1. **Abstract the platform you touch most.** The `Fs` trait (with `MockFs`) is what
+   makes a filesystem app testable; the same move applies to clocks, networks,
+   and registries.
+2. **Ship the reduced first cut, name it in the docs, keep the contract.**
+   `TreeItem`'s indented rows shipped real value while the full tree model was
+   designed; the caveat traveled with it.
+3. **Put every policy in the core.** Overwrite, subtree, cross-device: model
+   methods with tests — the event loop never decides policy.
+4. **One shared helper module per app family.** `file_manager_ops.rs` (dialogs,
+   row formatting, progress math) prevented the same dialog choreography from being
+   written four times. When two handlers want the same widget dance, extract the
+   dance.
+5. **Document around gaps, don't contort around them.** The `DataGrid`→`ListView`
+   pivot, the button-based tab bar, the create-once dialog windows: each is a
+   recorded decision with a backlog pointer, not a hidden hack.
+
+## Stories to scenarios: the acceptance matrix
+
+The PRD's user stories and the twin's scenarios should be a bijection; this
+table is how the file manager reads at the tracked version. Use it as the template
+for your own app: every story names the scenario that proves it, and every scenario
+names the story it serves.
+
+| Story (PRD) | Twin scenario | Also proven by |
+|---|---|---|
+| GH-020 browse a folder | listing + hidden exclusion | 18 core unit tests |
+| GH-021 navigate (back/forward/up/home) | navigation/sorting, back/forward history | core tests |
+| GH-022 create/rename | new folder + rename round trip | ops helper unit tests |
+| GH-023 delete (trash + permanent) | trash delete with `DeleteOutcome`, permanent delete, empty-selection errors | confirm-flow scenarios |
+| GH-024 search | bounded recursive search | progress/cancel paths |
+| GH-025 filter/selection status | filter + multi-select totals | core tests |
+| GH-026 tabs | per-tab model independence | shell smoke |
+| GH-027 folder tree | tree rebuild with expanded set | Mock tree assertions |
+| GH-028 multi-select | multi-select size in status | `B-040` functional test |
+| GH-029 properties | per-file + aggregate properties | ops helper tests |
+| GH-030 context menu | ops menu routes | Mock attach assertions |
+| GH-031 drag/move | drag-move + subtree refusal | `move_paths_to` tests |
+| GH-032 dual pane | right-pane navigate/select | shell smoke |
+| GH-033 headless walkthrough | the walkthrough itself | CI |
+| GH-034 bookmarks | add/remove + persistence round trip | bookmarks unit tests |
+
+Reading the matrix in reverse is just as useful: when a story changes in the PRD,
+the row tells you exactly which scenario must change with it — and when a scenario
+is flaky or must be deferred, the row names the user-visible promise at stake.
+
+## Summary
+
+- The file manager is a three-phase epic (browse core → tree/tabs/search →
+  ops/drag/bookmarks/dual pane) with the repository's canonical architecture: `Fs`
+  trait + `MockFs`, a policy-heavy core (18 tests), thin shared UI helpers, a native
+  shell, and a 13-scenario headless twin.
+- Phase 2 shows the improvement loop: app needs → doc-first design → library
+  capability (`TreeItem`, multi-select, search support) → app consumption.
+- Phase 3 shows direct manipulation: context menus and drag-and-drop as index-payload
+  events whose *moves* live in the core.
+- The `DataGrid`→`ListView` pivot is the model for choosing around a gap and
+  documenting the choice with its tracking row.
+- The twin's scenarios are the PRD's acceptance criteria made executable.
+
+## Try it
+
+1. Run the walkthrough and read the scenario names; match each to the PRD story
+   (`GH-020`…`GH-034`) it satisfies. Note which stories needed *library* rows as well
+   as app rows.
+2. Read `file_manager_ops.rs`'s dialog builder and trace one confirm flow
+   (delete-with-fallback) through tokens, model outcomes, and the twin.
+3. Take your own app and apply the five decisions as a checklist; identify the
+   abstraction you are missing (your `Fs`) and the policy currently hiding in a
+   handler.
+
+*Sources:* `docs/prd-file-manager.md`, `examples/common/file_manager_core.rs`,
+`examples/common/file_manager_ops.rs`, `examples/common/file_manager_bookmarks.rs`,
+`examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`,
+`docs/backlog.md` (`B-022`, `B-039`…`B-050`).
+
+**Next:** [Chapter 30 — Case Study: A Paint App](ch-30-paint-app.md) →
