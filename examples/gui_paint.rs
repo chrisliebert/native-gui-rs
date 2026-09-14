@@ -326,7 +326,7 @@ fn native_main() {
         about: item_about,
     };
 
-    // Toolbar: tools, brush size, palette, open chooser.
+    // Toolbar: tools, brush size, open chooser.
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("toolbar should be created");
@@ -334,6 +334,18 @@ fn native_main() {
         .expect("toolbar direction");
     ui.set_size(toolbar, 1100, 40).expect("toolbar size");
     ui.attach(root, toolbar).expect("attach toolbar");
+
+    // The palette gets its own row: 16 swatches plus the tool buttons, size
+    // control, and chooser do not fit one 1100 px row, and overflowing flow
+    // children shrink proportionally (which clipped the longest tool label).
+    let palette_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("palette row should be created");
+    ui.set_container_direction(palette_row, ContainerDirection::Horizontal)
+        .expect("palette row direction");
+    ui.set_size(palette_row, 1100, 32)
+        .expect("palette row size");
+    ui.attach(root, palette_row).expect("attach palette row");
 
     let mut tool_buttons: Vec<(WidgetId, PaintTool)> = Vec::new();
     for tool in PaintTool::all() {
@@ -368,7 +380,7 @@ fn native_main() {
         ui.set_background_color(swatch, color)
             .expect("swatch color");
         let _ = ui.set_accessible_name(swatch, name);
-        ui.attach(toolbar, swatch).expect("attach swatch");
+        ui.attach(palette_row, swatch).expect("attach swatch");
         palette_buttons.push((swatch, color));
     }
 

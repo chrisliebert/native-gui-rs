@@ -106,6 +106,8 @@ The public shape is decided by RFC, but it must preserve these properties:
 - Each family has a Rust-owned model that Mock can execute without loading a native engine.
 - Engine-specific escape hatches are unsafe or explicitly non-portable and live outside the shared prelude.
 
+The concrete contract — features, the single defaulted base-`Backend` hosting hook, extension-trait and facade shapes, capability honesty rules, `OperationId`/`DecisionToken`/batching semantics, and the native extension tier — is specified in `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002a, B-358); the substrate proof is B-359.
+
 ---
 
 ## 3. Strategic Bets: Invest in Foundations and Two Native Adjacencies Before WebView
@@ -244,6 +246,18 @@ The public shape is decided by RFC, but it must preserve these properties:
 | W10 | Developer and browser controls | DevTools capability, browser accelerators, editable mode, undo/redo, and diagnostics | Y5 |
 | W11 | Print and PDF | Print UI plus async PDF export where supported, both capability-reported | Y5 |
 | W12 | Production quality | Accessibility, process/runtime failure reporting, browsing-data clear result, offline fixtures, and long-duration stability | Y5 |
+
+#### Native productivity controls (NPC, filed 2026-09-12; designed 2026-09-14)
+
+Three portable controls added beyond the original portfolio — `ColorDialog`, `FontDialog`, and `Toolbar` — tracked by B-091 and detailed in `docs/widget-expansion-roadmap.md` sections 12–14.
+
+| Control | Groups | Bettable scope | Sequence |
+|---|---|---|---|
+| ColorDialog | C1–C3 | App-owned RGBA data, 16-entry custom palette, alpha/full-mode capability report, preview/accept/cancel | With the PropertyGrid P3 editor wave (it is the P3 color-editor consumer) |
+| FontDialog | F1–F3 | `FontDescriptor` shared with Canvas text (B-126), effects/size-range/fixed-pitch capability report, help event | Same wave as ColorDialog; both are the “dialog-backed editors” PropertyGrid P3 already requires |
+| Toolbar | T1–T4 | Stable `ToolId` model, radio groups, dropdown/hover/context events, DPI icons | Before the StyledText adoption wave so the editor demos absorb it; replaces ad-hoc `Container` toolbars |
+
+**Capacity rebaseline.** NPC adds composed portable widgets (native controls behind the existing `WidgetKind` pattern; no engine hosting and no new substrate), so it does not raise the substrate's 14.0-planned-engineer-year requirement tracked by the B-068 capacity gate — it draws on the same P3-editor pool already allocated to PropertyGrid. Under the reduced plan (3.5 of 14.0 EY available), NPC is sequenced after the PropertyGrid P1–P5 foundations and before WebView; if capacity does not activate, Toolbar is the only NPC element that pays for itself early through adoption savings, and ColorDialog/FontDialog stay with the PropertyGrid program rather than starting independently.
 
 ---
 

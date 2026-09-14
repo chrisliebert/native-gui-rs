@@ -273,7 +273,8 @@ $AppExamples = @(
     'gui_calculator',
     'gui_wysiwyg_editor',
     'gui_controls_lab',
-    'gui_preferences'
+    'gui_preferences',
+    'gui_paint'
 )
 
 $DemoExamples = @(
@@ -286,6 +287,7 @@ $DemoExamples = @(
     'gui_background_tasks',
     'gui_taborder',
     'gui_keyboard',
+    'gui_access',
     'gui_artprov'
 )
 

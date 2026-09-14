@@ -51,8 +51,10 @@ examples=(
   gui_background_tasks
   gui_taborder
   gui_keyboard
+  gui_access
   gui_artprov
   gui_photo_gallery
+  gui_paint
 )
 
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"

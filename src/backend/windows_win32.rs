@@ -1242,6 +1242,14 @@ unsafe extern "system" fn window_proc(
                 while !ancestor.0.is_null() {
                     let ancestor_brush = GetPropW(ancestor, w!("NGRS_BG_BRUSH"));
                     if !ancestor_brush.0.is_null() {
+                        // Static text paints its box with the DC background
+                        // color, so match it to the borrowed brush (B-253);
+                        // the default white would box the glyphs and make
+                        // themed labels illegible.
+                        if let Some(color) = read_color_prop(ancestor, w!("NGRS_BG_COLOR")) {
+                            let hdc = HDC(wparam.0 as *mut _);
+                            let _ = SetBkColor(hdc, color);
+                        }
                         return LRESULT(ancestor_brush.0 as isize);
                     }
                     ancestor = GetParent(ancestor).unwrap_or_default();
@@ -7632,6 +7640,138 @@ mod tests {
         );
     }
 
+    /// B-352 runtime evidence: plain vertical and horizontal containers place
+    /// their children after `add_child`/`show` — stacking order plus
+    /// `AUTO_LAYOUT_GAP` spacing in the flow direction, cross-axis fill for
+    /// containers, content-sized container height — while an explicit
+    /// `set_size` and a non-origin `set_position` override still win.
+    #[test]
+    fn runtime_layout_stacks_containers_and_honors_explicit_overrides() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsLayoutOverridesSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Layout overrides"))
+            .expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let first = ui.create(WidgetKind::Label, Some("First")).expect("first");
+        let sized = ui.create(WidgetKind::Label, Some("Sized")).expect("sized");
+        let pinned = ui
+            .create(WidgetKind::Label, Some("Pinned"))
+            .expect("pinned");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, first).expect("attach first");
+        ui.attach(column, sized).expect("attach sized");
+        ui.attach(column, pinned).expect("attach pinned");
+
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        let left = ui.create(WidgetKind::Button, Some("Left")).expect("left");
+        let right = ui.create(WidgetKind::Button, Some("Right")).expect("right");
+        ui.attach(window, row).expect("attach row");
+        ui.attach(row, left).expect("attach left");
+        ui.attach(row, right).expect("attach right");
+
+        // Explicit overrides: a positive `set_size` replaces the natural size,
+        // and a non-origin `set_position` pins the child out of the flow.
+        ui.set_size(sized, 150, 40).expect("explicit size");
+        ui.set_position(pinned, 240, 12).expect("explicit position");
+
+        ui.show(window).expect("show");
+
+        let hwnd_of = |id: WidgetId| {
+            ui.backend()
+                .widgets
+                .get(&id)
+                .unwrap_or_else(|| panic!("widget {id:?}"))
+                .hwnd
+        };
+        let rect_of = |id: WidgetId| {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
+            rect
+        };
+
+        let window_hwnd = hwnd_of(window);
+        let (client_width, _client_height) =
+            ui.backend().client_size(window_hwnd).expect("client size");
+
+        // Vertical flow: the explicit-sized child stacks below the first with
+        // one `AUTO_LAYOUT_GAP` between the rects, and the column sizes to its
+        // laid-out content (first height + gap + explicit height).
+        let first_rect = rect_of(first);
+        let sized_rect = rect_of(sized);
+        assert_eq!(
+            sized_rect.left, first_rect.left,
+            "column children share the flow origin"
+        );
+        assert_eq!(
+            sized_rect.top - first_rect.bottom,
+            AUTO_LAYOUT_GAP,
+            "vertical flow leaves one gap between stacked children: first={first_rect:?} sized={sized_rect:?}"
+        );
+        assert_eq!(
+            (
+                sized_rect.right - sized_rect.left,
+                sized_rect.bottom - sized_rect.top
+            ),
+            (150, 40),
+            "explicit set_size wins over the natural label size"
+        );
+        let column_rect = rect_of(column);
+        assert_eq!(
+            column_rect.bottom - column_rect.top,
+            (first_rect.bottom - first_rect.top) + AUTO_LAYOUT_GAP + 40,
+            "the container is as tall as its laid-out content"
+        );
+
+        // The pinned child keeps its explicit position instead of flowing.
+        let pinned_rect = rect_of(pinned);
+        assert_eq!(
+            (
+                pinned_rect.left - first_rect.left,
+                pinned_rect.top - first_rect.top
+            ),
+            (240, 12),
+            "a non-origin set_position pins the child: pinned={pinned_rect:?}"
+        );
+
+        // Horizontal flow: a sibling row packs side by side with one gap.
+        let left_rect = rect_of(left);
+        let right_rect = rect_of(right);
+        assert_eq!(left_rect.top, right_rect.top, "row children share a line");
+        assert_eq!(
+            right_rect.left - left_rect.right,
+            AUTO_LAYOUT_GAP,
+            "horizontal flow leaves one gap between packed children: left={left_rect:?} right={right_rect:?}"
+        );
+
+        // Both containers fill the window's cross axis, and the row follows
+        // the column in the window's own vertical flow.
+        let row_rect = rect_of(row);
+        assert_eq!(
+            column_rect.right - column_rect.left,
+            client_width,
+            "column fills the window client width"
+        );
+        assert_eq!(
+            row_rect.right - row_rect.left,
+            client_width,
+            "row fills the window client width"
+        );
+        assert_eq!(
+            row_rect.top - column_rect.bottom,
+            AUTO_LAYOUT_GAP,
+            "the window stacks the row below the column: column={column_rect:?} row={row_rect:?}"
+        );
+    }
+
     /// B-354 runtime evidence: a real top-level resize re-posts `WM_SIZE` as a
     /// bridged message, which the pump maps to `WindowResized` after reflowing
     /// the automatic layout.
@@ -9736,6 +9876,120 @@ mod tests {
                 scene_pixel,
                 colorref(Color::rgb(0, 0, 255)),
                 "scene overlays the surface"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-253: a static attached directly to a themed
+    /// window borrows the window's theme brush for `WM_CTLCOLORSTATIC` (and a
+    /// `Background` override still wins for its own control), so label strips
+    /// paint the themed surface instead of a light system fill.
+    #[test]
+    fn themed_window_direct_static_borrows_the_window_brush() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
+        const WM_CTLCOLORSTATIC: u32 = 0x0138;
+
+        let backend = Win32Backend::new("NgrsThemeStaticSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Theme static smoke"))
+            .expect("window");
+        ui.set_size(window, 560, 240).expect("window size");
+        let status = ui
+            .create(WidgetKind::Label, Some("Theme mode: dark"))
+            .expect("status");
+        let panel = ui
+            .create(WidgetKind::Label, Some("Surface panel"))
+            .expect("panel");
+        ui.attach(window, status).expect("attach status");
+        ui.attach(window, panel).expect("attach panel");
+        ui.set_position(status, 20, 16).expect("position status");
+        ui.set_size(status, 300, 24).expect("size status");
+        ui.set_position(panel, 20, 60).expect("position panel");
+        ui.set_size(panel, 300, 24).expect("size panel");
+
+        let dark = crate::Theme::dark();
+        let surface = dark.colors.surface;
+        ui.set_theme_override(panel, ThemeOverride::Background(surface))
+            .expect("panel override");
+        ui.set_theme_mode(ThemeMode::Dark)
+            .expect("apply dark theme");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let status_hwnd = ui.backend().widgets.get(&status).expect("status").hwnd;
+        let panel_hwnd = ui.backend().widgets.get(&panel).expect("panel").hwnd;
+
+        unsafe {
+            let window_brush = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
+            assert!(
+                !window_brush.0.is_null(),
+                "themed window carries a fill brush"
+            );
+
+            // The direct-child static answers with the window's theme brush
+            // and the DC's text background matches it: the static paints its
+            // text box with the DC background color, so a stale default hex
+            // would box the glyphs in white (B-253).
+            let hdc = GetDC(Some(window_hwnd));
+            let answer = SendMessageW(
+                window_hwnd,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(status_hwnd.0 as isize)),
+            );
+            let text_background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(window_hwnd), hdc);
+            assert_eq!(
+                answer.0, window_brush.0 as isize,
+                "a static attached to the themed window borrows its brush"
+            );
+            assert_eq!(
+                text_background,
+                colorref(dark.colors.background),
+                "the static's text background matches the window brush"
+            );
+
+            // A `Background` override answers with its own brush.
+            let panel_brush = GetPropW(panel_hwnd, w!("NGRS_BG_BRUSH"));
+            assert!(
+                !panel_brush.0.is_null(),
+                "the overridden panel carries a brush"
+            );
+            let hdc = GetDC(Some(window_hwnd));
+            let answer = SendMessageW(
+                window_hwnd,
+                WM_CTLCOLORSTATIC,
+                Some(WPARAM(hdc.0 as usize)),
+                Some(LPARAM(panel_hwnd.0 as isize)),
+            );
+            let text_background = GetBkColor(hdc);
+            let _ = ReleaseDC(Some(window_hwnd), hdc);
+            assert_eq!(
+                answer.0, panel_brush.0 as isize,
+                "an overridden static answers with its own brush"
+            );
+            assert_eq!(
+                text_background,
+                colorref(surface),
+                "the overridden static's text background matches its brush"
+            );
+
+            // Ground truth: the label strip paints the theme background, not
+            // a light system fill. Sample right of the text.
+            let _ = InvalidateRect(Some(window_hwnd), None, true);
+            let _ = UpdateWindow(window_hwnd);
+            let hdc = GetDC(Some(window_hwnd));
+            let strip = GetPixel(hdc, 280, 24);
+            let _ = ReleaseDC(Some(window_hwnd), hdc);
+            assert_eq!(
+                strip,
+                colorref(dark.colors.background),
+                "the status strip paints the themed background"
             );
         }
 

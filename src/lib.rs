@@ -50,6 +50,7 @@ pub mod events;
 pub mod focus;
 pub mod i18n;
 pub mod menus;
+pub mod properties;
 pub mod routes;
 pub mod state;
 pub mod theme;
@@ -68,6 +69,10 @@ pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};
 pub use menus::{MenuId, MenuItemId};
+pub use properties::{
+    ProjectionMode, PropertyEditor, PropertyError, PropertyId, PropertyModel, PropertyNode,
+    PropertyNodeKind, PropertyResult, PropertyRow, PropertyValue,
+};
 pub use routes::Routes;
 pub use taffy;
 pub use theme::{
@@ -76,5 +81,6 @@ pub use theme::{
 pub use ui::{Backend, LoopFlow, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
-    Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind,
+    WidgetSpec,
 };
