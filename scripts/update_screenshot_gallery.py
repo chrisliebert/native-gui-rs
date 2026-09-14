@@ -105,6 +105,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
         "widget_doc": "prd-paint-app.md",
     },
+    "gui_photo_gallery": {
+        "title": "Photo Gallery",
+        "category": "application",
+        "description": "Keyboard-first photo lighttable: scan a folder into a paged thumbnail grid, filter/search/sort, rate and favorite photos, open a full-area viewer or slideshow, with a live inspector and a versioned local ratings store.",
+        "widget_doc": "prd-photo-gallery.md",
+    },
     "gui_calculator": {
         "title": "Calculator",
         "category": "application",
@@ -389,6 +395,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_file_manager": "A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties.",
     "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback.",
     "gui_paint": "A native raster editor: toolbar tools with keyboard shortcuts, brush size and a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As with the prompt flow, and the unsaved-changes close guard.",
+    "gui_photo_gallery": "A keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted locally, a full-area viewer with fit/1:1, a slideshow, and a live inspector pane.",
     "gui_calculator": "A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback.",
     "gui_wysiwyg_editor": "A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents.",
     # Demonstrations & composite patterns

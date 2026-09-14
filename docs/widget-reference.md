@@ -14,7 +14,7 @@ It covers:
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
 - `Ui::set_position(widget_id, x, y)`
-- `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011)
+- `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011) and flips push buttons to owner-draw so the face actually paints (B-360), Mock records the color.
 - `Ui::set_text(widget_id, text)`
 
 Widget lifecycle APIs (all widgets, all backends):

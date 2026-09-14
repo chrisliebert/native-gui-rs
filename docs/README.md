@@ -47,6 +47,7 @@ This directory is organized by how a contributor uses the project. The files bel
 
 These documents explain why decisions were made. They are useful context, but they do not override the current API, roadmap, or test-plan sources above.
 
+- [Project Timeline](project-timeline.md) - chronological visualization of all delivered work (2026-02-28 to 2026-09-14) with commit and backlog-completion statistics.
 - [PRD Critical Analysis](prd-critical-analysis.md) - defense review and applied remediation record.
 - [Notepad and Calculator Defense Analysis](notepad-calculator-defense-analysis.md) - app-example review and remediation history.
 - [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) - comprehensive system dissertation evaluation, findings, and remediation plan.

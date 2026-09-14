@@ -203,6 +203,21 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Container directions side-by-side: `examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `tests/functional_flow.rs` (Mock backend)
 
+### Thumbnail grids and background work
+
+`gui_photo_gallery` is the reference pattern for work that is too slow for the
+UI thread: worker threads (`ThumbnailPool`, capped at two decoders) read and
+downscale images, post progress through a `UiProxy`, and travel results back;
+the UI thread drains the events on its event loop (bounded polling ticks where
+the platform wake hook is still pending), applies only results from the live
+generation, and shows tiles as each thumbnail arrives. Ratings and favorites
+round-trip through a versioned, atomically written store under
+`Ui::app_data_dir()`. Run the native pair with
+`cargo run --features windows-backend --example gui_photo_gallery` (or
+`gtk-backend` on Linux), the headless twin with
+`cargo run --example mock_photo_gallery`, and pin a folder for screenshot runs
+with `NGRS_GALLERY_FOLDER=<dir>`.
+
 ### Loading WYSIWYG design documents
 
 Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.

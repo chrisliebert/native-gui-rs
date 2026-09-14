@@ -77,6 +77,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
 | Paint | `gui_paint` | `mock_paint` |
+| Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
 | Tab order | `gui_taborder` | `mock_taborder` |
 | Keyboard / IME | `gui_keyboard` | `mock_keyboard` |
@@ -148,6 +149,21 @@ drives `set_enabled`. The focused checks are:
 cargo check --example gui_access --features gtk-backend
 cargo run --example mock_access
 ```
+
+The photo gallery pair covers the PG-113/PG-114 flow on the shipped shell:
+folder scan with asynchronous thumbnails, paged grid navigation and tile
+selection, filters/search/sorts, ratings and favorites persisted through the
+versioned store, the full-area viewer (fit/1:1, wrap navigation), and the
+slideshow machine — the Mock walkthrough is the CI oracle. The focused checks
+are:
+
+```bash
+cargo check --example gui_photo_gallery --features gtk-backend
+cargo run --example mock_photo_gallery
+```
+
+Screenshot runs must pin the scanned folder with `NGRS_GALLERY_FOLDER=<dir>`;
+the shell otherwise falls back to the machine's personal `Pictures` folder.
 
 ## Per-feature screenshot gallery
 

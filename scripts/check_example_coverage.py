@@ -52,13 +52,10 @@ INTENTIONAL_EXCLUSIONS: dict[str, str] = {
 }
 
 # Example stem -> known gap with a tracking reference (warns, never fails).
-TRACKED_GAPS: dict[str, str] = {
-    "gui_widget_background_colors": "no headless twin yet; tracked in B-311",
-    "gui_widget_container_directions": "no headless twin yet; tracked in B-311",
-    "gui_widget_container_scroll": "no headless twin yet; tracked in B-311",
-    "gui_widget_file_chooser_dialog": "no headless twin yet; tracked in B-311",
-    "gui_widget_theme": "no headless twin yet; tracked in B-311",
-}
+# Widget twins are complete after the B-311 walkthroughs landed, so a paired
+# `gui_widget_*` example without a `mock_widget_*` counterpart is an error
+# again; add a row here only with a new tracking reference.
+TRACKED_GAPS: dict[str, str] = {}
 
 
 def repo_root() -> Path:

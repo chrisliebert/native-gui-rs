@@ -9,7 +9,9 @@
 //! pane (preview, metadata, rating/favorite controls, filter counts) with
 //! B-316, and the full-area viewer plus slideshow (PG-113, keyboard map,
 //! chrome hiding, bounded polling ticks) with B-241. `NGRS_GALLERY_SELF_DEMO`
-//! (`viewer` or `slideshow`) opens that pane at startup for capture tooling.
+//! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
+//! and `NGRS_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
+//! never scan (or leak) the machine's personal `Pictures` folder.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -810,13 +812,21 @@ fn main() {
     );
     let _ = ui.set_checked(loop_check, state.slideshow_loop);
 
-    let initial_root: Option<PathBuf> = store
-        .last_folder
-        .as_ref()
+    // Capture-tooling hook: `NGRS_GALLERY_FOLDER=<dir>` overrides the
+    // persisted folder *and* the `Pictures` fallback, so screenshot runs
+    // never scan (or leak) the machine's personal photo folders.
+    let capture_root = std::env::var_os("NGRS_GALLERY_FOLDER")
         .map(PathBuf::from)
-        .filter(|path| path.is_dir())
-        .or_else(|| dirs::picture_dir().filter(|path| path.is_dir()))
-        .or_else(|| dirs::home_dir().filter(|path| path.is_dir()));
+        .filter(|path| path.is_dir());
+    let initial_root: Option<PathBuf> = capture_root.or_else(|| {
+        store
+            .last_folder
+            .as_ref()
+            .map(PathBuf::from)
+            .filter(|path| path.is_dir())
+            .or_else(|| dirs::picture_dir().filter(|path| path.is_dir()))
+            .or_else(|| dirs::home_dir().filter(|path| path.is_dir()))
+    });
     if let Some(root_path) = initial_root {
         let scan_notice = scan_folder(&mut ui, &mut state, &root_path);
         state.root = Some(root_path);
