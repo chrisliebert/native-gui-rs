@@ -3,3 +3,4 @@ docs/screenshots/logs
 *.log
 scripts/__pycache__
 __pycache__/
+dist/
