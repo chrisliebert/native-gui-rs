@@ -94,23 +94,27 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
-Measured 2026-09-14 (post-cadence draft): 35 chapters + 6 appendices + front matter +
-part intros = 50 content files, ≈ 66,000 words ≈ **220 pages**. The remaining
-distance to the 523-page outline is worked in `book-update` maintenance cycles; the
-per-chapter gap is the Target-vs-Current column above.
+Measured 2026-09-14 (post-cadence draft + defense revision): 35 chapters + 6
+appendices + front matter + part intros = 50 content files, 66,611 words ≈ **222
+pages** (`python scripts/check_book.py --pages` is authoritative). Per-chapter
+figures above are per-file estimates; the section totals below are measured. The
+remaining distance to the 523-page outline is worked in `book-update` maintenance
+cycles (B-377); the per-chapter gap is the Target-vs-Current column above.
 
-| Section | Target pp | Current pp |
+| Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 7.3 |
-| Part I | 68 | 32.5 |
-| Part II | 138 | 70.1 |
-| Part III | 104 | 42.5 |
+| Front matter | 10 | 7.2 |
+| Part I | 68 | 32.4 |
+| Part II | 138 | 68.5 |
+| Part III | 104 | 41.2 |
 | Part IV | 68 | 25.3 |
-| Part V | 74 | 25.0 |
-| Part VI | 26 | 9.7 |
+| Part V | 74 | 25.4 |
+| Part VI | 26 | 9.9 |
 | Appendices | 35 | 12.2 |
-| Part intros | (in parts) | 5.4 |
-| **Total** | **523** | **≈ 230** |
+| **Total** | **523** | **222.0** |
+
+Part rows include their part-intro pages. Section figures are directory sums
+(measured with `--pages`); per-chapter figures above are per-file estimates.
 
 > The total carries an intentional overhang above 500 pages so that polish (which
 > tightens prose) and maintenance (which adds new capabilities) both have room.
