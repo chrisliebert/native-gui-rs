@@ -14,13 +14,15 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateCompatibleDC, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush,
-    DeleteDC, DeleteObject, EndPaint, FillRect, GetDC, GetDIBits, GetObjectW, GetStockObject,
-    GetTextExtentPoint32W, InvalidateRect, LineTo, MoveToEx, Polygon, Rectangle, ReleaseDC,
-    ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor,
-    StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH,
-    DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, LOGFONTW,
-    NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    DeleteDC, DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetDC, GetDIBits,
+    GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo,
+    MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
+    SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE,
+    BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
+    DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP,
+    HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW,
+    MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY,
+    TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -350,6 +352,13 @@ const WM_BRIDGED_CLOSE_REQUEST: u32 = 0x8017;
 /// the pump reflow the automatic layout and emit `UiEvent::WindowResized`
 /// for real window resizes. wParam/lParam carry the new client size.
 const WM_BRIDGED_RESIZE: u32 = 0x8018;
+/// Bridged from `window_proc` on top-level `WM_DPICHANGED` (CAP-005): sent
+/// like `WM_SIZE`, so it is re-posted for the pump, which re-reads the
+/// window's monitor and emits `UiEvent::DisplayChanged`.
+const WM_BRIDGED_DPI_CHANGE: u32 = 0x8019;
+/// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
+/// tests share one definition.
+const WM_DPICHANGED: u32 = 0x02E0;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
 const WM_TASK_WAKE: u32 = 0x800D;
@@ -1205,6 +1214,19 @@ unsafe extern "system" fn window_proc(
                 WPARAM(width as usize),
                 LPARAM(height as isize),
             );
+        }
+    }
+
+    if msg == WM_DPICHANGED {
+        // Also a sent message: re-post it so the pump can surface the typed
+        // `UiEvent::DisplayChanged` for the window's (possibly new) monitor
+        // (CAP-005). Falls through to the default handling so the window
+        // still resizes to the suggested rectangle.
+        let top_level = GetParent(hwnd)
+            .map(|parent| parent.0.is_null())
+            .unwrap_or(true);
+        if top_level {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DPI_CHANGE, wparam, lparam);
         }
     }
 
@@ -4514,6 +4536,37 @@ impl Backend for Win32Backend {
         ArtCapabilities::native(true, false)
     }
 
+    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+        crate::DisplayCapabilities::all()
+    }
+
+    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        let mut displays: Vec<crate::DisplayInfo> = Vec::new();
+        let ok = unsafe {
+            EnumDisplayMonitors(
+                None,
+                None,
+                Some(collect_display_info),
+                LPARAM(&mut displays as *mut Vec<crate::DisplayInfo> as isize),
+            )
+        };
+        if !ok.as_bool() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // Deterministic order: primary first, then left-to-right, top-to-bottom.
+        displays.sort_by_key(|display| {
+            (
+                !display.primary,
+                display.bounds.x,
+                display.bounds.y,
+                display.id,
+            )
+        });
+        Ok(displays)
+    }
+
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
         let Some(system_id) = win32_stock_icon_id(role) else {
             return Err(crate::artprov::unsupported_native_icon(
@@ -6547,6 +6600,15 @@ impl Win32Backend {
             }
         }
 
+        if msg.message == WM_BRIDGED_DPI_CHANGE {
+            if self.find_widget_by_hwnd(msg.hwnd).is_some() {
+                if let Some(display) = display_info_for_window(msg.hwnd) {
+                    return Some(UiEvent::DisplayChanged { display });
+                }
+            }
+            return None;
+        }
+
         if msg.message == WM_SIZE {
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
                 let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
@@ -7832,6 +7894,91 @@ impl crate::advanced::PropertyGridBackend for Win32Backend {
     }
 }
 
+/// Win32 `MONITORINFOF_PRIMARY` flag (the pinned windows-crate surface does
+/// not export the constant).
+const MONITORINFOF_PRIMARY: u32 = 0x0000_0001;
+
+/// FNV-1a hash used to derive a stable display id from the device name.
+fn display_id_from_name(name: &str) -> u32 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in name.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// Reads one monitor's portable metrics (CAP-005).
+fn display_info_for_monitor(hmonitor: HMONITOR) -> Option<crate::DisplayInfo> {
+    unsafe {
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        let ok = GetMonitorInfoW(hmonitor, &mut info.monitorInfo as *mut MONITORINFO);
+        if !ok.as_bool() {
+            return None;
+        }
+        let name_len = info
+            .szDevice
+            .iter()
+            .position(|unit| *unit == 0)
+            .unwrap_or(info.szDevice.len());
+        let name = String::from_utf16_lossy(&info.szDevice[..name_len]);
+        let mut dpi_x = 0u32;
+        let mut dpi_y = 0u32;
+        let dpi_ok = windows::Win32::UI::HiDpi::GetDpiForMonitor(
+            hmonitor,
+            windows::Win32::UI::HiDpi::MDT_EFFECTIVE_DPI,
+            &mut dpi_x,
+            &mut dpi_y,
+        )
+        .is_ok();
+        let dpi = if dpi_ok && dpi_x > 0 { dpi_x } else { 96 };
+        let rect = info.monitorInfo.rcMonitor;
+        let work = info.monitorInfo.rcWork;
+        Some(crate::DisplayInfo::new(
+            display_id_from_name(&name),
+            &name,
+            crate::DisplayRect::new(
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            ),
+            crate::DisplayRect::new(
+                work.left,
+                work.top,
+                work.right - work.left,
+                work.bottom - work.top,
+            ),
+            f64::from(dpi) / 96.0,
+            info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+        ))
+    }
+}
+
+/// Reads the metrics of the monitor a window is on (nearest on failure).
+fn display_info_for_window(hwnd: HWND) -> Option<crate::DisplayInfo> {
+    let hmonitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    if hmonitor.0.is_null() {
+        return None;
+    }
+    display_info_for_monitor(hmonitor)
+}
+
+/// `EnumDisplayMonitors` callback collecting portable display metrics.
+unsafe extern "system" fn collect_display_info(
+    hmonitor: HMONITOR,
+    _hdc: HDC,
+    _rect: *mut windows::Win32::Foundation::RECT,
+    data: windows::Win32::Foundation::LPARAM,
+) -> windows::core::BOOL {
+    let displays = unsafe { &mut *(data.0 as *mut Vec<crate::DisplayInfo>) };
+    if let Some(display) = display_info_for_monitor(hmonitor) {
+        displays.push(display);
+    }
+    windows::core::BOOL(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -8175,6 +8322,160 @@ mod tests {
             AUTO_LAYOUT_GAP,
             "the window stacks the row below the column: column={column_rect:?} row={row_rect:?}"
         );
+    }
+
+    /// CAP-005 runtime evidence: the Win32 lane enumerates real displays,
+    /// names them, agrees with the window's own DPI, and flags exactly one
+    /// primary whose bounds contain the window's center.
+    #[test]
+    fn display_metrics_enumerate_primary_and_window_monitor() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsDisplayMetricsSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Displays"))
+            .expect("window");
+        ui.set_size(window, 400, 300).expect("size");
+        ui.show(window).expect("show");
+
+        let capabilities = ui.display_capabilities();
+        assert!(capabilities.enumeration, "Win32 enumerates displays");
+        assert!(capabilities.dpi_change_events, "Win32 reports DPI changes");
+
+        let displays = ui.displays().expect("enumeration succeeds");
+        assert!(!displays.is_empty(), "at least one display exists");
+        assert_eq!(
+            displays.iter().filter(|display| display.primary).count(),
+            1,
+            "exactly one primary display: {displays:?}"
+        );
+        for display in &displays {
+            assert!(!display.name.is_empty(), "device names are reported");
+            assert!(display.bounds.width > 0 && display.bounds.height > 0);
+            assert!(
+                display.bounds.contains_rect(&display.work_area),
+                "work area stays inside bounds: {display:?}"
+            );
+            assert!(display.scale_factor >= 1.0, "scale is sane: {display:?}");
+        }
+        let primary = ui
+            .primary_display()
+            .expect("primary query")
+            .expect("a primary exists");
+        assert_eq!(
+            (primary.bounds.x, primary.bounds.y),
+            (0, 0),
+            "the primary display starts at the virtual-screen origin"
+        );
+
+        // The window's own monitor is part of the enumeration and its scale
+        // matches the DPI the lane reports for the window.
+        let hwnd = ui
+            .backend()
+            .widgets
+            .get(&window)
+            .expect("window widget")
+            .hwnd;
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+        let center_x = (rect.left + rect.right) / 2;
+        let center_y = (rect.top + rect.bottom) / 2;
+        let window_display = displays
+            .iter()
+            .find(|display| display.bounds.contains(center_x, center_y))
+            .expect("the window's center lies on an enumerated display");
+        let window_dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+        assert!(
+            (window_display.scale_factor - f64::from(window_dpi) / 96.0).abs() < 0.05,
+            "display scale {} matches window dpi {window_dpi}",
+            window_display.scale_factor
+        );
+    }
+
+    /// CAP-005 runtime evidence: a top-level `WM_DPICHANGED` is re-posted as a
+    /// bridged message and maps to `UiEvent::DisplayChanged` carrying fresh
+    /// metrics for the window's display.
+    #[test]
+    fn dpi_change_bridge_maps_to_display_changed() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsDpiChangeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Dpi")).expect("window");
+        ui.set_size(window, 400, 300).expect("size");
+        ui.show(window).expect("show");
+        let hwnd = ui
+            .backend()
+            .widgets
+            .get(&window)
+            .expect("window widget")
+            .hwnd;
+
+        // Drain any bridges queued by creation/show-time sizing.
+        loop {
+            let mut probe = MSG::default();
+            let got = unsafe {
+                PeekMessageW(
+                    &mut probe,
+                    Some(hwnd),
+                    WM_BRIDGED_DPI_CHANGE,
+                    WM_BRIDGED_DPI_CHANGE,
+                    PM_REMOVE,
+                )
+            }
+            .as_bool();
+            if !got {
+                break;
+            }
+        }
+
+        // `WM_DPICHANGED` is sent by the system; drive it directly with the
+        // current DPI and a valid suggested rectangle.
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) };
+        let mut suggested = RECT {
+            left: 0,
+            top: 0,
+            right: 420,
+            bottom: 320,
+        };
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_DPICHANGED,
+                Some(WPARAM(((dpi as usize) << 16) | dpi as usize)),
+                Some(LPARAM(&mut suggested as *mut RECT as isize)),
+            );
+        }
+
+        let mut msg = MSG::default();
+        let bridged = unsafe {
+            PeekMessageW(
+                &mut msg,
+                Some(hwnd),
+                WM_BRIDGED_DPI_CHANGE,
+                WM_BRIDGED_DPI_CHANGE,
+                PM_REMOVE,
+            )
+        }
+        .as_bool();
+        assert!(
+            bridged,
+            "top-level WM_DPICHANGED re-posts a bridged message"
+        );
+
+        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        match event {
+            Some(UiEvent::DisplayChanged { display }) => {
+                assert!(!display.name.is_empty());
+                assert!(display.bounds.width > 0);
+                assert!(
+                    (display.scale_factor - f64::from(dpi) / 96.0).abs() < 0.05,
+                    "fresh metrics carry the window's scale: {display:?}"
+                );
+            }
+            other => panic!("expected DisplayChanged, got {other:?}"),
+        }
     }
 
     /// B-354 runtime evidence: a real top-level resize re-posts `WM_SIZE` as a

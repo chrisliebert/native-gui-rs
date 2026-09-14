@@ -207,6 +207,37 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-14 — Audiobook generator (B-382)
+
+- Files: `book/README.md` (new “Listening to the book” section), this log. The
+  generator itself lives at `scripts/generate_audiobook.py` with
+  `scripts/generate_audiobook_test.py`; no chapter text changed.
+- Trigger: user request — an audiobook of the manuscript with open-source
+  state-of-the-art TTS (Kokoro-82M via `kokoro-onnx`, Piper fallback).
+- Changes: the book README now documents the listening path: SUMMARY.md reading
+  order, resumable per-chapter WAV output, `--dry-run`/`--list`,
+  `--single-file m4b`, and the honest note that code blocks, mermaid diagrams,
+  and tables are intentionally not narrated — the Markdown stays the source of
+  truth.
+- Verification: `python scripts/check_book.py` 0 issues; full-book dry run over
+  all 50 content files (53,399 narration words, ≈5 h 44 m); live chapter-1
+  synthesis produced 1 m 22 s of speech (22050 Hz, non-silent, peak/RMS probe);
+  generator tests 21/21. Cross-references in the B-158 entry below corrected
+  (`B-382` → `B-383`, the display-lane row) so the log matches `docs/backlog.md`.
+
+### 2026-09-14 — CAP-005 display metrics (B-158)
+
+- Files: Chapter 22 (capability-family table row + honest-queries paragraph),
+  `meta/SOURCES.md` (chapter 22 owner list), this log.
+- Trigger: capability landing — `src/displays.rs` with `Ui::displays`,
+  `DisplayCapabilities`, and `UiEvent::DisplayChanged` (Win32 runtime evidence;
+  GTK/Cocoa lanes filed as B-383).
+- Changes: the parity chapter now lists CAP-005 in the family table with its
+  honest status split (shared model + Win32 complete, GTK/Cocoa pending) and
+  names `display_capabilities()` among the truthful capability queries.
+- Verification: `python scripts/check_book.py` 0 issues (skeleton, links, SUMMARY
+  parity); capability status mirrors `docs/backlog.md` (B-158 done, B-383 open).
+
 ### 2026-09-14 — Process-monitor example pair (B-270/ASYNC-003)
 
 - Files: Chapter 15 (new “Streaming from external processes” pattern + summary

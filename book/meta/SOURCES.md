@@ -31,7 +31,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 19 Win32 | SRC `src/backend/windows_win32.rs`, DOC `docs/backend-development.md`, SCRIPT `scripts/capture_windows_screenshots.ps1` |
 | 20 GTK4 | SRC `src/backend/linux_gtk.rs`, DOC `docs/backend-development.md`, SCRIPT `scripts/capture_gui_widget_screenshots.sh` |
 | 21 Cocoa | SRC `src/backend/macos_cocoa.rs`, DOC `docs/macos-requirements.md`, `docs/macos-detailed-design.md`, `docs/macos-test-plan.md`, DOC `docs/backlog.md` (MATRIX-007, B-150/B-152) |
-| 22 Parity & Capabilities | SRC `src/access.rs`, `src/theme.rs`, `src/focus.rs`, `src/artprov.rs`, DOC `docs/testing-matrix.md`, `docs/widget-expansion-roadmap.md`, `plan/infrastructure-testing-matrix-1.md` |
+| 22 Parity & Capabilities | SRC `src/access.rs`, `src/theme.rs`, `src/focus.rs`, `src/artprov.rs`, `src/displays.rs`, DOC `docs/testing-matrix.md`, `docs/widget-expansion-roadmap.md`, `plan/infrastructure-testing-matrix-1.md` |
 | 23 Porting a Widget | `.github/skills/add-widget/SKILL.md`, SRC `src/backend/mock.rs` + `windows_win32.rs` + `linux_gtk.rs`, EX `examples/gui_widget_*.rs` + `examples/mock_widget_*.rs`, SCRIPT `scripts/check_example_coverage.py` |
 | 24 Test Matrix | DOC `plan/infrastructure-testing-matrix-1.md`, DOC `docs/testing-matrix.md`, DOC `docs/test-plan.md`, SCRIPT `scripts/run_widget_examples*.sh`, `.github/workflows/ci.yml` |
 | 25 Screenshots | SCRIPT `scripts/capture_gui_widget_screenshots.sh`, `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`, DOC `docs/screenshot-matrix-gallery.md`, `docs/widget-screenshot-gallery.md` |

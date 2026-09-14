@@ -174,6 +174,7 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }
         | UiEvent::ThemeChanged { .. }
+        | UiEvent::DisplayChanged { .. }
         | UiEvent::TasksPending
         | UiEvent::Task(_) => None,
     }

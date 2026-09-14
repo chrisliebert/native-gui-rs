@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Self-tests for ``scripts/generate_audiobook.py``.
+
+Fixtures are inline strings plus temporary directories, and the book-conversion
+tests read the real ``book/`` tree when it is present, so the suite runs on a
+bare Python install from any directory and in the CI hygiene job::
+
+    python scripts/generate_audiobook_test.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+# Keep the import from rewriting scripts/__pycache__.
+sys.dont_write_bytecode = True
+
+SCRIPT = Path(__file__).resolve().parent / "generate_audiobook.py"
+SPEC = importlib.util.spec_from_file_location("generate_audiobook", SCRIPT)
+generate_audiobook = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+sys.modules[SPEC.name] = generate_audiobook  # dataclasses resolve via sys.modules
+SPEC.loader.exec_module(generate_audiobook)
+
+BOOK_DIR = SCRIPT.parent.parent / "book"
+
+SUMMARY_FIXTURE = """\
+# Summary
+
+[The Native Contract](front/00-title.md)
+[Preface](front/01-preface.md)
+
+# Part I — Foundations
+
+- [Part I — Foundations](part-1-foundations/00-part-intro.md)
+- [Chapter 1: Why Native](part-1-foundations/ch-01-why-native.md)
+- [Chapter 2: The Rust GUI Landscape](part-1-foundations/ch-02-rust-gui-landscape.md)
+
+# Appendices
+
+- [Appendix A: Widget Quick Reference](appendices/ap-a-widget-quick-reference.md)
+- [Maintenance log](meta/polish-log.md)
+"""
+
+
+class SummaryTests(unittest.TestCase):
+    def _build_book(self, files: list[str]) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        for rel in files:
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# stub\n", encoding="utf-8")
+        return root
+
+    def test_parse_summary_reads_reading_order_and_parts(self) -> None:
+        root = self._build_book([
+            "front/00-title.md",
+            "front/01-preface.md",
+            "part-1-foundations/00-part-intro.md",
+            "part-1-foundations/ch-01-why-native.md",
+            "part-1-foundations/ch-02-rust-gui-landscape.md",
+            "appendices/ap-a-widget-quick-reference.md",
+            "meta/polish-log.md",
+        ])
+        chapters = generate_audiobook.parse_summary(SUMMARY_FIXTURE, root)
+        self.assertEqual([c.index for c in chapters], [1, 2, 3, 4, 5, 6])
+        self.assertEqual(chapters[0].title, "The Native Contract")
+        self.assertEqual(chapters[0].part, "")
+        self.assertEqual(chapters[3].title, "Chapter 1: Why Native")
+        self.assertEqual(chapters[3].part, "Part I — Foundations")
+        self.assertEqual(chapters[5].rel, "appendices/ap-a-widget-quick-reference.md")
+        # meta/ is maintenance material, not narration.
+        self.assertNotIn("meta/polish-log.md", [c.rel for c in chapters])
+
+    def test_missing_files_are_skipped(self) -> None:
+        root = self._build_book(["front/00-title.md"])
+        chapters = generate_audiobook.parse_summary(SUMMARY_FIXTURE, root)
+        self.assertEqual([c.rel for c in chapters], ["front/00-title.md"])
+
+    def test_selection_ranges_and_open_ended(self) -> None:
+        parse = generate_audiobook.parse_chapter_selection
+        self.assertEqual(parse("1-3,7", 10), [1, 2, 3, 7])
+        self.assertEqual(parse("8-", 10), [8, 9, 10])
+        self.assertEqual(parse(" 2 , 2 ", 5), [2])
+        self.assertEqual(parse("", 5), [])
+        with self.assertRaises(generate_audiobook.AudiobookError):
+            parse("nope", 5)
+
+
+class MarkdownTests(unittest.TestCase):
+    def convert(self, text: str, **kwargs):
+        return generate_audiobook.markdown_to_blocks(text, **kwargs)
+
+    def joined(self, text: str, **kwargs) -> str:
+        return "\n".join(b.text for b in self.convert(text, **kwargs))
+
+    def test_code_and_tables_are_dropped(self) -> None:
+        md = (
+            "Prose before.\n\n"
+            "```rust\nlet code_line = 1;\n```\n\n"
+            "```mermaid\nflowchart LR\n  A --> B\n```\n\n"
+            "| Group | Variants |\n|---|---|\n| Text | `Label` |\n\n"
+            "Prose after.\n"
+        )
+        text = self.joined(md)
+        self.assertIn("Prose before.", text)
+        self.assertIn("Prose after.", text)
+        self.assertNotIn("code_line", text)
+        self.assertNotIn("flowchart", text)
+        self.assertNotIn("Group", text)
+
+    def test_read_code_keeps_code_but_not_mermaid(self) -> None:
+        md = "```rust\nlet keep = 1;\n```\n\n```mermaid\nflowchart LR\n```\n"
+        text = self.joined(md, read_code=True)
+        self.assertIn("let keep = 1;", text)
+        self.assertNotIn("flowchart", text)
+
+    def test_links_images_and_footnotes(self) -> None:
+        md = (
+            "See [the roadmap](docs/x.md) and ![a diagram](img.png) for detail.[^1]\n\n"
+            "[^1]: footnote body text.\n"
+        )
+        text = self.joined(md)
+        self.assertIn("the roadmap", text)
+        self.assertNotIn("docs/x.md", text)
+        self.assertNotIn("a diagram", text)
+        self.assertNotIn("footnote body", text)
+        self.assertNotIn("[^1]", text)
+
+    def test_emphasis_and_identifiers(self) -> None:
+        md = "Use **bold** and *italic* and `set_background_color` and _emph_ words.\n"
+        text = self.joined(md)
+        self.assertIn("bold", text)
+        self.assertIn("italic", text)
+        self.assertIn("emph", text)
+        self.assertNotIn("*", text)
+        self.assertNotIn("`", text)
+        self.assertIn("set_background_color", text)
+
+    def test_headings_become_blocks_and_roman_numerals(self) -> None:
+        blocks = generate_audiobook.markdown_to_blocks(
+            "# Part I — Foundations\n\nThe text.\n"
+        )
+        self.assertEqual(blocks[0].kind, "heading")
+        self.assertEqual(blocks[0].text, "Part one, Foundations.")
+
+    def test_symbols_and_dashes(self) -> None:
+        text = self.joined(
+            "Ranges B-154–B-157 and P0–P2, the seam — the trait, Ui::new, "
+            "~5 MB, 50% and e.g. lists.\n"
+        )
+        self.assertIn("B-154 to B-157", text)
+        self.assertIn("P0 to P2", text)
+        self.assertIn("the seam, the trait", text)
+        self.assertIn("Ui new", text)
+        self.assertIn("approximately 5 MB", text)
+        self.assertIn("50 percent", text)
+        self.assertIn("for example", text)
+
+    def test_sources_line_skipped_by_default(self) -> None:
+        md = "Body text.\n\n*Sources:* src/widgets.rs, src/ui.rs.\n"
+        self.assertNotIn("Sources", self.joined(md))
+        self.assertIn("Sources", self.joined(md, skip_sources=False))
+
+    def test_list_items_and_blockquotes(self) -> None:
+        md = "- First item\n- Second item\n\n> **Platform note.** GTK paints via CSS.\n"
+        blocks = self.convert(md)
+        self.assertEqual([b.kind for b in blocks], ["item", "item", "paragraph"])
+        self.assertIn("Platform note.", blocks[2].text)
+
+    def test_frontmatter_and_html_comments(self) -> None:
+        md = "---\ntitle: x\n---\n\n<!-- comment -->\n\nReal text.\n"
+        self.assertEqual(self.joined(md).strip(), "Real text.")
+
+    def test_title_matching_suppresses_duplicate_announcement(self) -> None:
+        matches = generate_audiobook._titles_match
+        speak = generate_audiobook._speakable
+        self.assertTrue(matches(speak("Chapter 1: Why Native"), speak("Chapter 1 — Why Native")))
+        self.assertTrue(matches(speak("Part I — Foundations"), speak("Part I: Foundations")))
+        self.assertFalse(matches(speak("Preface"), speak("Chapter 1, Why Native")))
+
+
+class ChunkingTests(unittest.TestCase):
+    def test_chunks_stay_under_budget_and_keep_words(self) -> None:
+        sentence = "This is a deliberately ordinary sentence for chunking. "
+        text = (sentence * 40).strip()
+        chunks = generate_audiobook.chunk_text(text, max_chars=200)
+        self.assertTrue(chunks)
+        for chunk in chunks:
+            self.assertLessEqual(len(chunk), 200)
+        self.assertEqual(" ".join(chunks).split(), text.split())
+
+    def test_long_sentence_is_repacked(self) -> None:
+        text = ("alpha, " * 200).strip()
+        chunks = generate_audiobook.chunk_text(text, max_chars=120)
+        self.assertGreater(len(chunks), 1)
+        for chunk in chunks:
+            self.assertLessEqual(len(chunk), 120)
+        self.assertEqual(" ".join(chunks).split(), text.split())
+
+    def test_slugify_is_windows_safe(self) -> None:
+        slugify = generate_audiobook.slugify
+        self.assertEqual(
+            slugify("Chapter 5 — The Widget Model: Ui::new"),
+            "chapter-5-the-widget-model-ui-new",
+        )
+        self.assertEqual(slugify("   "), "chapter")
+        self.assertLessEqual(len(slugify("x" * 200)), 60)
+
+
+class StubEngine(generate_audiobook.TtsEngine):
+    """Deterministic engine double: 0.1 s of constant PCM per chunk."""
+
+    name = "stub"
+    sample_rate = 8000
+
+    def __init__(self, fail_all: bool = False) -> None:
+        self.fail_all = fail_all
+        self.calls: list[str] = []
+
+    def synthesize(self, text: str) -> bytes:
+        self.calls.append(text)
+        if self.fail_all:
+            raise RuntimeError("stub failure")
+        return b"\x01\x00" * 800
+
+
+class AssemblyTests(unittest.TestCase):
+    def test_write_chapter_audio_produces_wav_with_gaps(self) -> None:
+        blocks = [
+            generate_audiobook.NarrationBlock("First paragraph here.", "paragraph"),
+            generate_audiobook.NarrationBlock("A heading", "heading"),
+            generate_audiobook.NarrationBlock("Second paragraph here.", "paragraph"),
+        ]
+        engine = StubEngine()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "01-test.wav"
+            result = generate_audiobook.write_chapter_audio(
+                engine,
+                blocks,
+                target,
+                paragraph_gap_ms=100,
+                heading_gap_ms=200,
+                max_chars=400,
+            )
+            self.assertFalse(result.skipped)
+            self.assertTrue(target.is_file())
+            self.assertEqual(result.words, 8)
+            with wave.open(str(target)) as handle:
+                frames = handle.getnframes()
+                rate = handle.getframerate()
+                self.assertEqual(handle.getnchannels(), 1)
+            # 3 chunks * 0.1 s of speech + a 0.1 s and a 0.2 s gap.
+            self.assertAlmostEqual(frames / rate, 0.6, delta=0.02)
+
+    def test_all_failed_synthesis_is_reported_not_silence(self) -> None:
+        blocks = [generate_audiobook.NarrationBlock("Will fail.", "paragraph")]
+        engine = StubEngine(fail_all=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "01-test.wav"
+            result = generate_audiobook.write_chapter_audio(
+                engine,
+                blocks,
+                target,
+                paragraph_gap_ms=100,
+                heading_gap_ms=200,
+                max_chars=400,
+            )
+            self.assertTrue(result.skipped)
+            self.assertFalse(target.exists())
+            self.assertTrue(result.problems)
+
+
+class BookIntegrationTests(unittest.TestCase):
+    def test_real_book_converts_to_clean_narration(self) -> None:
+        if not (BOOK_DIR / "SUMMARY.md").is_file():
+            self.skipTest("book/ not available")
+        chapters = generate_audiobook.load_chapters(BOOK_DIR)
+        self.assertGreaterEqual(len(chapters), 40)
+        total_words = 0
+        for chapter in chapters:
+            md = chapter.path.read_text(encoding="utf-8")
+            blocks = generate_audiobook.markdown_to_blocks(md, skip_sources=True)
+            self.assertTrue(blocks, f"{chapter.rel} produced no narration blocks")
+            for block in blocks:
+                self.assertNotIn("```", block.text)
+                self.assertNotIn("](", block.text)
+                self.assertNotIn("**", block.text)
+                self.assertNotIn("![](", block.text)
+            total_words += sum(len(b.text.split()) for b in blocks)
+        self.assertGreater(total_words, 30_000)
+
+    def test_dry_run_writes_text_and_manifest(self) -> None:
+        if not (BOOK_DIR / "SUMMARY.md").is_file():
+            self.skipTest("book/ not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            code = generate_audiobook.main([
+                "--book-dir", str(BOOK_DIR),
+                "--out-dir", str(out),
+                "--chapters", "1-2",
+                "--dry-run",
+            ])
+            self.assertEqual(code, 0)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertTrue(manifest["dry_run"])
+            self.assertEqual(len(manifest["chapters"]), 2)
+            text_files = sorted((out / "text").glob("*.txt"))
+            self.assertEqual(len(text_files), 2)
+            first = text_files[0].read_text(encoding="utf-8")
+            self.assertTrue(first.strip())
+            self.assertNotIn("```", first)
+
+    def test_list_mode_runs_headless(self) -> None:
+        if not (BOOK_DIR / "SUMMARY.md").is_file():
+            self.skipTest("book/ not available")
+        code = generate_audiobook.main([
+            "--book-dir", str(BOOK_DIR),
+            "--chapters", "1-3",
+            "--list",
+        ])
+        self.assertEqual(code, 0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

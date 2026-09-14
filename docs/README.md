@@ -19,6 +19,7 @@ This directory is organized by how a contributor uses the project. The files bel
 ## Design And API Sources
 
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) - doc-first designs for new shared widgets and backend parity.
+- [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) - decision record on the flat spec vs. per-kind typed specs (DEFENSE-006), with the guard single-sourcing follow-ups B-380/B-381.
 - [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) - host-driven Android/iOS lifecycle, semantic profiles, package boundaries, and mobile release gates.
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) - Canvas lifecycle audit, API options, migration contract, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) - developer-experience audit, friction inventory, option families, the staged DX-002 through DX-009 plan, and prototype evidence for high-level app authoring.

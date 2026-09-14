@@ -24,6 +24,11 @@ pub struct MockBackend {
     pub system_theme: Option<crate::ThemeMode>,
     /// Detection capability flags reported by `theme_capabilities`.
     pub theme_capabilities: crate::ThemeCapabilities,
+    /// Display fixture reported by `displays` (CAP-005); empty until a
+    /// fixture calls `set_displays`.
+    pub displays: Vec<crate::DisplayInfo>,
+    /// Display capability flags reported by `display_capabilities`.
+    pub display_capabilities: crate::DisplayCapabilities,
     pub events: VecDeque<UiEvent>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
@@ -97,6 +102,34 @@ impl MockBackend {
         self.system_theme = Some(mode);
         self.theme_capabilities = crate::ThemeCapabilities::all();
         self.push_event(UiEvent::ThemeChanged { mode });
+    }
+
+    /// Installs the display fixture reported by `displays` (CAP-005).
+    ///
+    /// The Mock never reads the operating system. Fixtures call this with a
+    /// deterministic multi-display set; the enumeration capability flag
+    /// switches on so `display_capabilities` stays consistent with the data.
+    pub fn set_displays(&mut self, displays: Vec<crate::DisplayInfo>) {
+        self.displays = displays;
+        self.display_capabilities.enumeration = true;
+    }
+
+    /// Sets the display capability flags directly (CAP-005).
+    ///
+    /// Lets fixtures model hostile lanes (data present but enumeration
+    /// advertised as unsupported, or the reverse).
+    pub fn set_display_capabilities(&mut self, capabilities: crate::DisplayCapabilities) {
+        self.display_capabilities = capabilities;
+    }
+
+    /// Injects a DPI/monitor transition (CAP-005).
+    ///
+    /// Models the platform event behind a display change: the event support
+    /// flag switches on and the matching [`UiEvent::DisplayChanged`] is
+    /// queued for the event loop with `display` as the fresh payload.
+    pub fn inject_display_change(&mut self, display: crate::DisplayInfo) {
+        self.display_capabilities.dpi_change_events = true;
+        self.push_event(UiEvent::DisplayChanged { display });
     }
 
     /// Injects an OS close request for a window (PA-101f).
@@ -807,6 +840,23 @@ impl Backend for MockBackend {
 
     fn system_theme_mode(&self) -> Option<crate::ThemeMode> {
         self.system_theme
+    }
+
+    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+        self.display_capabilities
+    }
+
+    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        // Honest default: with no fixture and no advertised enumeration the
+        // Mock answers like a lane without display metrics; as soon as a
+        // fixture installs data (or advertises the capability) the recorded
+        // set is returned verbatim, even for hostile combinations.
+        if self.displays.is_empty() && !self.display_capabilities.enumeration {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        Ok(self.displays.clone())
     }
 
     fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {

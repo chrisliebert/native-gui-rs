@@ -131,7 +131,7 @@ disposition changes, or a new upstream sample family appears.
 | `debugrpt` | Crash reports and upload | **API first** | Needs a diagnostics/crash-reporting service and explicit privacy/security policy, not backend-specific example code. |
 | `dialogs` | Common native dialogs and progress dialogs | **API first** | File chooser, alerts, and confirm dialogs exist; ColorDialog/FontDialog are tracked by B-091, and progress/cancel needs a modal task contract. |
 | `dialup` | Legacy dial-up connection management | **Defer** | Obsolete and not a useful cross-platform GUI abstraction target. |
-| `display` | Monitor enumeration and geometry | **API first** | Add display IDs, work areas, scale factors, and change events before a display inspector example. |
+| `display` | Monitor enumeration and geometry | **Covered** | Delivered by CAP-005 (B-158): `Ui::displays`/`primary_display` + `DisplayCapabilities` with the typed `UnsupportedCapability` fallback, Win32 enumeration with runtime evidence, a deterministic Mock fixture, and `UiEvent::DisplayChanged` on DPI changes; the GTK/Cocoa lanes are tracked by B-382. |
 | `dll` | Hosting wx UI from a foreign Windows process | **Defer** | Windows-specific embedding and ABI ownership are separate integration guidance, not a portable example. |
 | `dnd` | Clipboard plus text/file/custom drag and drop | **API first** | File manager covers in-app row drag and text clipboard; OS file/text/custom MIME transfer remains an M13 capability gap. |
 | `docview` | Document/view application architecture | **Covered** | Notepad and WYSIWYG shared cores already separate documents, commands, persistence, and native shells idiomatically in Rust. |
