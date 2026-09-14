@@ -2977,6 +2977,27 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        let Some(item) = self
+            .menu_items
+            .iter()
+            .find(|((_, stored), _)| *stored == item_id)
+            .map(|(_, item)| *item)
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        unsafe {
+            // `cocoa` 0.26 has no `NSMenuItem::setEnabled_` helper, so send
+            // the AppKit message directly (same pattern as the other menu
+            // calls in this file).
+            let _: () = msg_send![item, setEnabled: enabled];
+        }
+        Ok(())
+    }
+
     fn attach_menu_to_window(&mut self, _window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
@@ -3140,6 +3161,32 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![table, scrollRowToVisible: index as i64];
                 }
                 _ => return Err(GuiError::UnsupportedWidget("set_selected_index")),
+            }
+        }
+        Ok(())
+    }
+
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        if kind != WidgetKind::Tabs {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        }
+        unsafe {
+            // Existing tab-view items are relabelled in place; pages are
+            // created by `attach_view` (label-only items come from the
+            // creation spec), matching the Win32/GTK label contract (B-349).
+            let count: i64 = msg_send![view, numberOfTabViewItems];
+            for index in 0..count.min(items.len() as i64) {
+                let item: id = msg_send![view, tabViewItemAtIndex: index];
+                if item == nil {
+                    continue;
+                }
+                let title = make_nsstring(&items[index as usize]);
+                let _: () = msg_send![item, setLabel: title];
+                release_object(title);
             }
         }
         Ok(())
@@ -3658,8 +3705,7 @@ impl Backend for MacosBackend {
         if kind != WidgetKind::Canvas {
             return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
         }
-        CANVAS_SURFACES
-            .with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+        CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
         unsafe {
             // Replaying happens in the view's `drawRect:` override.
             let _: () = msg_send![view, setNeedsDisplay: YES];

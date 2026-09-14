@@ -237,6 +237,10 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Tab labels list + selected index.
 - Emits `SelectionChanged` with selected label/index mapping.
 
+**Page labels (B-349)**
+- `Ui::set_tab_items(widget_id, items)` writes `WidgetSpec.tab_items` and forwards to the backend; labels follow attached pages in attach order, and pages without a label keep the generic "Tab" placeholder.
+- Mapping: Win32 `TCM_SETITEMW` on the existing strip items plus the label list for pages attached later; GTK `Notebook::set_tab_label_text` with the list consumed at attach time; Cocoa `NSTabViewItem.setLabel:` (creation still builds label-only pages from the spec); Mock stores metadata only.
+
 **Example plan**
 - `examples/gui_widget_tabs.rs`
 - `examples/mock_widget_tabs.rs`

@@ -455,7 +455,7 @@ fn main() {
                     }
                     history.push(
                         EditorCommand::AddNode {
-                            node: doc.find_node(node_id).expect("just added").clone(),
+                            nodes: vec![doc.find_node(node_id).expect("just added").clone()],
                             index: doc.nodes.len() - 1,
                         },
                         false,

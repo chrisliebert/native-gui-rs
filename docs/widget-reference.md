@@ -196,6 +196,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::on_window_resize(window_id, callback)`
   - `Ui::attach_menu_to_window(window_id, menu_id)`
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
+  - `Ui::set_menu_item_enabled(item_id, enabled)` — enables/disables a menu item so state-dependent commands (Undo/Redo/Clear) grey out; Mock/GTK/Win32/Cocoa mappings, typed `UnsupportedCapability` elsewhere
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
   - `Ui::set_file_drop_target(widget_id, enabled)` — enables external file drops from the native OS shell (Explorer, Finder, Nautilus); drops emit `UiEvent::FilesDropped { widget_id, paths }`
   - `Ui::show_confirm_dialog(title, message) -> token` — modal Yes/No dialog; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`
@@ -331,9 +332,10 @@ Use this quick index to jump directly to a widget section.
 - Purpose: multi-page content host.
 - Key options:
   - `selected_index`
-  - optional metadata `tab_items`.
+  - `tab_items` (page labels; set at runtime with `Ui::set_tab_items`).
 - Common APIs:
   - `Ui::set_selected_index(...)`
+  - `Ui::set_tab_items(tabs, &labels)` — labels follow attached pages in attach order
   - `Ui::attach(tabs, child_page_widget)`
 - Events: `UiEvent::SelectionChanged`.
 - Example: `examples/gui_widget_tabs.rs`
@@ -420,6 +422,9 @@ Use this quick index to jump directly to a widget section.
 - Key options:
   - `container_direction`
   - optional metadata `split_ratio` (`0..=100`)
+- Behavior: when `container_direction` is unset, GTK4 and Win32 lay the panes
+  side by side (`Horizontal`); pass `ContainerDirection::Vertical` to stack
+  them. Children with an explicit `set_position` keep their pinned location.
 - Common APIs:
   - `Ui::set_container_direction(...)`
   - `Ui::attach(split_pane, child)` (first attached child becomes one pane, second child becomes other pane).

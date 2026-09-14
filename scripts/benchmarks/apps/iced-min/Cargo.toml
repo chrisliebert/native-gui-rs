@@ -1,0 +1,22 @@
+# Minimal comparator app for the BIZ-003 benchmark suite (B-194).
+# Standalone crate: the empty [workspace] table keeps it out of the
+# native-gui-rs workspace so `cargo test`/`cargo check --examples` never build
+# it. Build with `cargo build --release` from this directory.
+[package]
+name = "iced-min"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+iced = { version = "0.13", default-features = false, features = [
+    "wgpu",
+    "tiny-skia",
+    "tokio",
+    "debug",
+] }
+
+[profile.release]
+strip = true

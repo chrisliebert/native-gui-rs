@@ -112,7 +112,7 @@ impl Interaction {
             let node = DesignNode::new(NodeId(0), kind, None);
             self.state = InteractionState::Idle;
             return Some(EditorCommand::AddNode {
-                node,
+                nodes: vec![node],
                 index: usize::MAX,
             });
         }
@@ -500,5 +500,99 @@ mod tests {
         }
         interaction.pointer_up((31, 25));
         assert_eq!(interaction.state, InteractionState::Idle);
+    }
+
+    #[test]
+    fn armed_pointer_down_emits_placement_and_returns_to_idle() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let command = interaction
+            .pointer_down(&doc, (24, 24), Some(WidgetKind::Button), None)
+            .expect("armed click emits a placement");
+        match command {
+            EditorCommand::AddNode { nodes, index } => {
+                assert_eq!(nodes.len(), 1);
+                assert_eq!(nodes[0].kind, WidgetKind::Button);
+                assert_eq!(index, usize::MAX, "the shell clamps the append index");
+            }
+            other => panic!("expected AddNode, got {other:?}"),
+        }
+        assert_eq!(interaction.state, InteractionState::Idle);
+    }
+
+    #[test]
+    fn pointer_down_on_empty_canvas_selects() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        assert!(interaction
+            .pointer_down(&doc, (400, 400), None, None)
+            .is_none());
+        assert_eq!(interaction.state, InteractionState::Selecting);
+        interaction.pointer_up((400, 400));
+        assert_eq!(interaction.state, InteractionState::Idle);
+    }
+
+    #[test]
+    fn resize_drag_matches_adjusted_rect_and_resets_on_pointer_up() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+        let anchor = node_layout(&doc, id).unwrap();
+        assert!(interaction
+            .pointer_down(&doc, (80, 32), None, Some((id, Some(Handle::SE))))
+            .is_none());
+        let command = interaction
+            .pointer_move((93, 45))
+            .expect("resize drag emits a command");
+        match command {
+            EditorCommand::ResizeNode {
+                id: resized,
+                from,
+                to,
+            } => {
+                assert_eq!(resized, id);
+                assert_eq!(from, anchor);
+                assert_eq!(
+                    to,
+                    adjusted_rect(anchor, Handle::SE, (13, 13), DEFAULT_GRID_PX)
+                );
+            }
+            other => panic!("expected ResizeNode, got {other:?}"),
+        }
+        interaction.pointer_up((93, 45));
+        assert_eq!(interaction.state, InteractionState::Idle);
+        assert!(!interaction.is_dragging());
+    }
+
+    #[test]
+    fn west_resize_drag_snaps_the_edge_to_the_grid() {
+        let mut interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        let doc = sample();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .unwrap()
+            .id;
+        let anchor = node_layout(&doc, id).unwrap();
+        assert!(interaction
+            .pointer_down(&doc, (0, 16), None, Some((id, Some(Handle::W))))
+            .is_none());
+        match interaction.pointer_move((13, 16)).expect("west drag") {
+            EditorCommand::ResizeNode { to, .. } => {
+                assert_eq!(
+                    to,
+                    adjusted_rect(anchor, Handle::W, (13, 0), DEFAULT_GRID_PX)
+                );
+                assert_eq!(to.x, 16, "west edge snaps to the 8 px grid");
+                assert_eq!(to.width, 64);
+            }
+            other => panic!("expected ResizeNode, got {other:?}"),
+        }
     }
 }

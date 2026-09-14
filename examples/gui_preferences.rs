@@ -189,6 +189,17 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("advanced page should be created");
     ui.attach(tabs, advanced).expect("attach advanced page");
 
+    // Page labels follow the attached pages in attach order (B-349).
+    ui.set_tab_items(
+        tabs,
+        &[
+            "General".to_owned(),
+            "Editor".to_owned(),
+            "Advanced".to_owned(),
+        ],
+    )
+    .expect("set tab labels");
+
     let expand = ui
         .create(WidgetKind::Checkbox, Some("Show advanced settings"))
         .expect("expand checkbox should be created");

@@ -1,0 +1,86 @@
+[
+    {
+        "name":  "native-gui-rs",
+        "status":  "measured",
+        "size":  703488,
+        "ttw":  {
+                    "median_ms":  415.4,
+                    "samples_ms":  [
+                                       662.4,
+                                       390.9,
+                                       415.4,
+                                       411.1,
+                                       446.9
+                                   ]
+                },
+        "ws":  {
+                   "working_set_bytes":  17653760,
+                   "peak_working_set_bytes":  17661952
+               },
+        "note":  "gui_widget_window example, windows-backend feature (Win32 controls)",
+        "runtime":  "none"
+    },
+    {
+        "name":  "egui",
+        "status":  "measured",
+        "size":  3850240,
+        "ttw":  {
+                    "median_ms":  738.8,
+                    "samples_ms":  [
+                                       738.8,
+                                       791.3,
+                                       633.8,
+                                       611.8,
+                                       777.9
+                                   ]
+                },
+        "ws":  {
+                   "working_set_bytes":  68763648,
+                   "peak_working_set_bytes":  73158656
+               },
+        "note":  "eframe/egui 0.32 minimal app (glow renderer)",
+        "runtime":  "none"
+    },
+    {
+        "name":  "iced",
+        "status":  "measured",
+        "size":  9314816,
+        "ttw":  {
+                    "median_ms":  1222,
+                    "samples_ms":  [
+                                       1222,
+                                       1154.9,
+                                       1027.9,
+                                       1290.3,
+                                       1327
+                                   ]
+                },
+        "ws":  {
+                   "working_set_bytes":  136015872,
+                   "peak_working_set_bytes":  141275136
+               },
+        "note":  "iced 0.13 minimal app (wgpu + tiny-skia features)",
+        "runtime":  "none"
+    },
+    {
+        "name":  "Tauri",
+        "status":  "measured",
+        "size":  6999552,
+        "ttw":  {
+                    "median_ms":  391.3,
+                    "samples_ms":  [
+                                       566.5,
+                                       532.9,
+                                       391.3,
+                                       339.1,
+                                       338.1
+                                   ]
+                },
+        "ws":  {
+                   "working_set_bytes":  31084544,
+                   "peak_working_set_bytes":  31162368
+               },
+        "note":  "tauri 2 minimal app, static assets embedded (custom-protocol)",
+        "runtime":  "WebView2 (system prerequisite)"
+    }
+]

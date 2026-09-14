@@ -15,6 +15,8 @@ fn main() {
     ui.attach(window, tabs).unwrap();
     ui.attach(tabs, tab_one).unwrap();
     ui.attach(tabs, tab_two).unwrap();
+    ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
+        .unwrap();
     ui.set_selected_index(tabs, 1).unwrap();
     ui.show(window).unwrap();
 

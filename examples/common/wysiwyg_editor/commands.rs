@@ -63,15 +63,18 @@ pub enum PropValue {
 /// One reversible editing operation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EditorCommand {
+    /// Inserts the contiguous node snapshot at `index` (document order).
     AddNode {
-        node: DesignNode,
+        nodes: Vec<DesignNode>,
         index: usize,
     },
-    /// Removes the subtree rooted at `node`; `index` is the position of the
-    /// subtree's first element in `DesignDocument::nodes` (the subtree is
-    /// always contiguous, in document order, when applied).
+    /// Removes the subtree carried as `nodes` (root first, document order);
+    /// `index` is the position of the subtree's first element in
+    /// `DesignDocument::nodes`. Carrying the full subtree keeps `invert`
+    /// exact, so undo restores every removed descendant (design doc §4.5
+    /// derives the history cap from this payload shape).
     RemoveNode {
-        node: DesignNode,
+        nodes: Vec<DesignNode>,
         index: usize,
     },
     MoveNode {
@@ -108,12 +111,18 @@ impl EditorCommand {
     /// Applies the command to the document.
     pub fn apply(&self, doc: &mut DesignDocument) {
         match self {
-            EditorCommand::AddNode { node, index } => {
-                doc.nodes
-                    .insert((*index).min(doc.nodes.len()), node.clone());
+            EditorCommand::AddNode { nodes, index } => {
+                let at = (*index).min(doc.nodes.len());
+                for (offset, node) in nodes.iter().enumerate() {
+                    doc.nodes
+                        .insert((at + offset).min(doc.nodes.len()), node.clone());
+                }
             }
-            EditorCommand::RemoveNode { node, .. } => {
-                let ids = doc.subtree_ids(node.id);
+            EditorCommand::RemoveNode { nodes, .. } => {
+                let Some(root) = nodes.first() else {
+                    return;
+                };
+                let ids = doc.subtree_ids(root.id);
                 doc.nodes.retain(|candidate| !ids.contains(&candidate.id));
             }
             EditorCommand::MoveNode { id, to, .. } => {
@@ -161,12 +170,12 @@ impl EditorCommand {
     /// Returns the exact inverse command.
     pub fn invert(&self) -> EditorCommand {
         match self {
-            EditorCommand::AddNode { node, index } => EditorCommand::RemoveNode {
-                node: node.clone(),
+            EditorCommand::AddNode { nodes, index } => EditorCommand::RemoveNode {
+                nodes: nodes.clone(),
                 index: *index,
             },
-            EditorCommand::RemoveNode { node, index } => EditorCommand::AddNode {
-                node: node.clone(),
+            EditorCommand::RemoveNode { nodes, index } => EditorCommand::AddNode {
+                nodes: nodes.clone(),
                 index: *index,
             },
             EditorCommand::MoveNode { id, from, to } => EditorCommand::MoveNode {
@@ -451,6 +460,23 @@ mod tests {
         }
     }
 
+    fn rect_of(doc: &DesignDocument, id: NodeId) -> Rect {
+        match &doc.find_node(id).unwrap().layout {
+            LayoutProps::Absolute {
+                x,
+                y,
+                width,
+                height,
+            } => Rect {
+                x: *x,
+                y: *y,
+                width: *width,
+                height: *height,
+            },
+            LayoutProps::Flow { .. } => panic!("expected absolute layout"),
+        }
+    }
+
     #[test]
     fn move_apply_and_invert_round_trip() {
         let mut doc = sample_doc();
@@ -502,7 +528,7 @@ mod tests {
         let node = DesignNode::new(NodeId(0), WidgetKind::Button, Some(root));
         let index = doc.nodes.len();
         let command = EditorCommand::AddNode {
-            node: node.clone(),
+            nodes: vec![node],
             index,
         };
         command.apply(&mut doc);
@@ -523,6 +549,178 @@ mod tests {
         assert!(doc.find_node(id).is_none());
         assert!(doc.find_node(child).is_none());
         assert_eq!(doc.nodes.len(), 2);
+    }
+
+    #[test]
+    fn remove_snapshot_restores_the_whole_subtree_on_undo() {
+        let mut doc = sample_doc();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let container = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
+        doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Label,
+            Some(container),
+        ));
+        doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::TextInput,
+            Some(container),
+        ));
+
+        // A removal command carries the full subtree snapshot (design §4.5),
+        // so its inverse restores every descendant, not just the root.
+        let before = doc.nodes.clone();
+        let index = doc
+            .nodes
+            .iter()
+            .position(|node| node.id == container)
+            .expect("container present");
+        let removed = doc.remove_subtree(container);
+        assert_eq!(removed.len(), 3);
+        let command = EditorCommand::RemoveNode {
+            nodes: removed,
+            index,
+        };
+
+        command.invert().apply(&mut doc);
+        assert_eq!(doc.nodes, before, "undo restores the exact node list");
+
+        command.apply(&mut doc);
+        assert_eq!(doc.nodes.len(), 2, "redo removes the same subtree again");
+        assert!(doc.find_node(container).is_none());
+    }
+
+    #[test]
+    fn resize_apply_and_invert_round_trip() {
+        let mut doc = sample_doc();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .unwrap()
+            .id;
+        // `ResizeNode` edits width/height; the origin is owned by `MoveNode`.
+        let from = Rect {
+            x: 10,
+            y: 20,
+            width: 100,
+            height: 24,
+        };
+        let to = Rect {
+            x: 10,
+            y: 20,
+            width: 120,
+            height: 32,
+        };
+        let command = EditorCommand::ResizeNode { id, from, to };
+        command.apply(&mut doc);
+        assert_eq!(rect_of(&doc, id), to);
+        command.invert().apply(&mut doc);
+        assert_eq!(rect_of(&doc, id), from);
+    }
+
+    #[test]
+    fn reparent_apply_and_invert_round_trip() {
+        let mut doc = sample_doc();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let label = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .unwrap()
+            .id;
+        let container = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
+
+        let command = EditorCommand::ReparentNode {
+            id: label,
+            old_parent: Some(root),
+            new_parent: Some(container),
+            old_z: 0,
+            new_z: 7,
+        };
+        command.apply(&mut doc);
+        let node = doc.find_node(label).unwrap();
+        assert_eq!(node.parent, Some(container));
+        assert_eq!(node.z, 7);
+        command.invert().apply(&mut doc);
+        let node = doc.find_node(label).unwrap();
+        assert_eq!(node.parent, Some(root));
+        assert_eq!(node.z, 0);
+    }
+
+    #[test]
+    fn reorder_z_apply_and_invert_round_trip() {
+        let mut doc = sample_doc();
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .unwrap()
+            .id;
+        let command = EditorCommand::ReorderZ {
+            id,
+            old_z: 1,
+            new_z: 9,
+        };
+        command.apply(&mut doc);
+        assert_eq!(doc.find_node(id).unwrap().z, 9);
+        command.invert().apply(&mut doc);
+        assert_eq!(doc.find_node(id).unwrap().z, 1);
+    }
+
+    #[test]
+    fn history_undo_redo_replays_move_and_remove() {
+        let mut doc = sample_doc();
+        let mut history = History::new(DEFAULT_HISTORY_CAP);
+        let id = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .unwrap()
+            .id;
+        let before = position(&doc, id);
+
+        // App-style discipline: the edit reaches the document first, then the
+        // command is recorded; undo applies the inverse, redo re-applies.
+        let move_command = EditorCommand::MoveNode {
+            id,
+            from: before,
+            to: (48, 96),
+        };
+        move_command.apply(&mut doc);
+        history.push(move_command, false);
+        assert_eq!(position(&doc, id), (48, 96));
+        history.undo(&mut doc).expect("undo move");
+        assert_eq!(position(&doc, id), before);
+        history.redo(&mut doc).expect("redo move");
+        assert_eq!(position(&doc, id), (48, 96));
+
+        let index = doc
+            .nodes
+            .iter()
+            .position(|node| node.id == id)
+            .expect("label present");
+        let removed = doc.remove_subtree(id);
+        history.push(
+            EditorCommand::RemoveNode {
+                nodes: removed,
+                index,
+            },
+            false,
+        );
+        assert!(doc.find_node(id).is_none());
+        history.undo(&mut doc).expect("undo remove");
+        assert_eq!(position(&doc, id), (48, 96));
+        history.redo(&mut doc).expect("redo remove");
+        assert!(doc.find_node(id).is_none());
     }
 
     #[test]
@@ -583,6 +781,43 @@ mod tests {
                 assert_eq!(to, (40, 0));
             }
             other => panic!("expected MoveNode, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn gesture_coalesces_resizes_into_one_command() {
+        let mut history = History::new(DEFAULT_HISTORY_CAP);
+        let id = NodeId(3);
+        for step in 0..4i32 {
+            history.push(
+                EditorCommand::ResizeNode {
+                    id,
+                    from: Rect {
+                        x: 0,
+                        y: 0,
+                        width: 40 + step,
+                        height: 20 + step,
+                    },
+                    to: Rect {
+                        x: 0,
+                        y: 0,
+                        width: 41 + step,
+                        height: 21 + step,
+                    },
+                },
+                true,
+            );
+        }
+        assert_eq!(history.undo.len(), 1);
+        let merged = history.undo.pop().expect("one merged command");
+        match merged {
+            EditorCommand::ResizeNode { from, to, .. } => {
+                assert_eq!(from.width, 40);
+                assert_eq!(from.height, 20);
+                assert_eq!(to.width, 44);
+                assert_eq!(to.height, 24);
+            }
+            other => panic!("expected ResizeNode, got {other:?}"),
         }
     }
 }

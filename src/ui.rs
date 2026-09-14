@@ -74,6 +74,13 @@ pub trait Backend {
     fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()>;
     /// Sets selected index for widgets exposing item/page selection.
     fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()>;
+    /// Sets page labels for a tabs widget (B-349).
+    ///
+    /// Labels follow the attached pages in attach order. Backends relabel
+    /// pages they have already applied (Win32 strip items, GTK notebook
+    /// pages, Cocoa tab-view items) and use the labels for pages attached
+    /// later; pages without a label keep the backend placeholder header.
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
     /// Sets multiple selected indices for multi-select list/tree widgets.
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
     /// Enables/disables row drag-source and drop-target behavior on a row widget.
@@ -367,6 +374,17 @@ pub trait Backend {
             "set_close_guard".to_owned(),
         ))
     }
+
+    /// Enables or disables a menu item (B-306).
+    ///
+    /// State-dependent commands (Undo, Redo, Clear) grey out instead of
+    /// looking actionable. Default: [`GuiError::UnsupportedCapability`] —
+    /// a lane without a mapping must not claim the item changed.
+    fn set_menu_item_enabled(&mut self, _item_id: MenuItemId, _enabled: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_menu_item_enabled".to_owned(),
+        ))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -521,6 +539,21 @@ impl<B: Backend> Ui<B> {
         self.backend.attach_menu_to_window(window_id, menu_id)
     }
 
+    /// Enables or disables a menu item so state-dependent commands (Undo,
+    /// Redo, Clear) grey out instead of looking actionable (B-306).
+    ///
+    /// Backends without a native mapping return
+    /// [`GuiError::UnsupportedCapability`] instead of a silent no-op.
+    pub fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
+        if !self.menu_item_to_menu.contains_key(&item_id) {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        self.backend.set_menu_item_enabled(item_id, enabled)
+    }
+
     /// Attaches a menu as a right-click context menu on any widget.
     ///
     /// Selecting an entry emits the usual `UiEvent::MenuItemSelected` with the
@@ -647,6 +680,23 @@ impl<B: Backend> Ui<B> {
 
         spec.selected_index = Some(index);
         self.backend.set_selected_index(widget_id, index)
+    }
+
+    /// Sets page labels for a tabs widget.
+    ///
+    /// Labels follow the attached pages in attach order; pages without a
+    /// label keep the backend placeholder header. The WYSIWYG inspector and
+    /// app code can now drive `WidgetSpec.tab_items` at runtime.
+    pub fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::Tabs {
+            return Err(GuiError::UnsupportedWidget("set_tab_items"));
+        }
+
+        spec.tab_items = items.to_vec();
+        self.backend.set_tab_items(widget_id, items)
     }
 
     /// Sets multiple selected indices for multi-select list/tree widgets.
@@ -1075,6 +1125,18 @@ impl<B: Backend> Ui<B> {
         }
 
         spec.container_direction = Some(direction);
+        // Keep the taffy tree in sync so `compute_layout` agrees with the
+        // native auto-layout direction (imperative and declarative authoring
+        // must produce the same result).
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                style.flex_direction = match direction {
+                    ContainerDirection::Horizontal => taffy::style::FlexDirection::Row,
+                    ContainerDirection::Vertical => taffy::style::FlexDirection::Column,
+                };
+                let _ = self.taffy.set_style(node, style);
+            }
+        }
         self.backend.set_container_direction(widget_id, direction)
     }
 
@@ -2829,6 +2891,50 @@ mod tests {
     }
 
     #[test]
+    fn set_tab_items_updates_widget_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let tabs = ui
+            .create(WidgetKind::Tabs, None)
+            .expect("tabs should be created");
+        let labels = vec!["General".to_owned(), "Editor".to_owned()];
+
+        ui.set_tab_items(tabs, &labels)
+            .expect("set tab items should succeed");
+
+        assert_eq!(
+            ui.widget(tabs)
+                .map(|spec| spec.tab_items.clone())
+                .unwrap_or_default(),
+            labels
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&tabs)
+                .map(|spec| spec.tab_items.clone())
+                .unwrap_or_default(),
+            labels
+        );
+    }
+
+    #[test]
+    fn set_tab_items_rejects_unsupported_kind() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("Not tabs"))
+            .expect("label should be created");
+
+        assert!(matches!(
+            ui.set_tab_items(label, &["Nope".to_owned()]),
+            Err(GuiError::UnsupportedWidget("set_tab_items"))
+        ));
+    }
+
+    #[test]
     fn data_grid_clipboard_round_trip() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -3265,6 +3371,16 @@ mod tests {
                 .and_then(|spec| spec.container_direction),
             Some(ContainerDirection::Horizontal)
         );
+        // B-354: the taffy tree follows the imperative API so a later
+        // `compute_layout` cannot silently stack the container.
+        let node = *ui.taffy_nodes.get(&container).expect("taffy node");
+        let style = ui.taffy.style(node).expect("style");
+        assert_eq!(style.flex_direction, taffy::style::FlexDirection::Row);
+
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("set_container_direction should succeed");
+        let style = ui.taffy.style(node).expect("style");
+        assert_eq!(style.flex_direction, taffy::style::FlexDirection::Column);
     }
 
     #[test]
@@ -3705,6 +3821,27 @@ mod tests {
             .set_close_guard(label, true)
             .expect_err("labels cannot be guarded");
         assert_eq!(err, GuiError::UnsupportedWidget("set_close_guard"));
+    }
+
+    #[test]
+    fn menu_item_enable_state_records_on_mock_and_validates_the_item() {
+        let mut ui = Ui::new(MockBackend::default());
+
+        let menu = ui.create_menu().expect("menu should be created");
+        let item = ui.add_menu_item(menu, "Undo").expect("menu item");
+
+        ui.set_menu_item_enabled(item, false).expect("disable");
+        assert_eq!(ui.backend().menu_item_enabled.get(&item), Some(&false));
+        ui.set_menu_item_enabled(item, true).expect("enable");
+        assert_eq!(ui.backend().menu_item_enabled.get(&item), Some(&true));
+
+        let err = ui
+            .set_menu_item_enabled(MenuItemId(9_999), true)
+            .expect_err("unknown items are rejected");
+        assert!(
+            matches!(&err, GuiError::Backend(message) if message.contains("Menu item not found")),
+            "{err:?}"
+        );
     }
 
     #[test]
