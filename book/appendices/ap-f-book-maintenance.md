@@ -1,0 +1,84 @@
+# Appendix F — How This Book Is Maintained
+
+*The Native Contract* is a living manuscript maintained in the same repository as
+the library, versioned against it, and revised in the same sessions that change the
+code. This appendix is the operator's manual for that process — read it if you are
+updating the book, or if you want to copy the pattern for your own project's docs.
+
+## The moving parts
+
+| File | Job |
+|---|---|
+| `book/README.md` | What the book is; status; reading instructions; tracked version |
+| `book/SUMMARY.md` | Table of contents (mdBook-compatible) |
+| `book/meta/OUTLINE.md` | Full chapter list with page targets (≈500-page first edition) and current progress |
+| `book/meta/STYLE.md` | Voice, terminology, sample rules, chapter skeleton, page accounting |
+| `book/meta/SOURCES.md` | Chapter → `src/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
+| `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
+| `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
+| `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
+
+## The maintenance workflow
+
+Run it after any **user-visible** change (new widget, API/behavior change, capability
+status change, example rework, roadmap shift):
+
+1. **Map the change to chapters** through `meta/SOURCES.md` (use the high-traffic
+   table for wide-reaching files like `src/ui.rs`).
+2. **Re-read `meta/STYLE.md`** — voice, terminology, callouts, sample rules.
+3. **Update the affected chapters**: prose, tables, samples (verified against
+   `src/`), capability status (mirror `docs/testing-matrix.md` and the backlog —
+   never overstate), and platform/honesty callouts.
+4. **Refresh `meta/OUTLINE.md`** page counts and status for the chapters touched;
+   update `SUMMARY.md` and `SOURCES.md` if the structure changed.
+5. **Append a maintenance entry** to `meta/polish-log.md` (newest first): date, files,
+   trigger (backlog ID or source change), verification.
+6. **Verify**: run the code gates if the change is code-adjacent; re-run cheap
+   commands quoted in the chapters; walk relative links; confirm
+   SUMMARY ↔ OUTLINE ↔ files agree.
+
+## Adding a chapter or appendix
+
+1. Create `book/<part>/ch-NN-slug.md` (or `appendices/ap-X-slug.md`) using the
+   chapter skeleton in `meta/STYLE.md` (opening, body, Summary, Try it, Sources).
+2. Add it to `SUMMARY.md` and `meta/OUTLINE.md` (with target pages), and add its
+   source mapping to `meta/SOURCES.md`.
+3. Log the addition in `meta/polish-log.md`.
+
+## History: the first draft and the 20-pass cadence
+
+The first draft was written against `native-gui-rs 0.1.1` (2026-09-14) and then
+polished through twenty recorded passes (`meta/polish-log.md`, passes 1–20), each
+with a single focus — structure, terminology, voice, sample accuracy, cross-refs,
+diagrams, chapter endings, fact-checking, platform notes, backend depth, testing
+depth, case-study coherence, performance claims, appendices, redundancy,
+reader experience, repo-convention consistency, final QA — before the manuscript
+entered maintenance mode. The pass structure is a template for any large document
+maintained over time: one dimension per pass, recorded, so improvements are
+auditable and regressions of quality have a place to be caught.
+
+## Rules that matter most
+
+- **The code is the source of truth.** When prose and code disagree, fix the prose
+  and log it.
+- **Never overstate.** Partial capabilities carry their status and a backlog pointer;
+  "in development" means in development.
+- **Never invent API.** If a sample cannot be verified against `src/`, rewrite it to
+  the verified fragment.
+- **Keep the overhang.** The outline targets slightly above 500 pages so expansion
+  and tightening both have room.
+- **One edit, all references.** Renames update `SUMMARY.md`, `OUTLINE.md`, and every
+  cross-reference together.
+
+## Contributing a correction
+
+Find the chapter owning the affected sources (`meta/SOURCES.md`), verify the current
+behavior against code, apply the smallest correct edit, and add a maintenance entry
+with the evidence. If the correction reveals a *library* gap rather than a book
+error, file a backlog row too — the book's honesty is downstream of the project's,
+and the backlog is where the project's promises live.
+
+*Sources:* `book/meta/*`, `.github/skills/book-update/SKILL.md`, `AGENTS.md`.
+
+**See also:** Chapter 34 (working in the repository), `book/README.md` (status and
+tracked version).

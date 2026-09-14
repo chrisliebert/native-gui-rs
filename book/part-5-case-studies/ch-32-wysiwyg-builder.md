@@ -1,0 +1,191 @@
+# Chapter 32 — Case Study: The WYSIWYG Builder
+
+The WYSIWYG builder is the project's most ambitious application: a visual designer
+for the widget vocabulary itself, built with the library it designs for. It is also
+the case study that most repays study, because every hard problem in application
+architecture — typed commands, undo/redo, gesture state machines, document formats,
+incremental adoption — appears in it at least once, solved and tested.
+
+**In this chapter:**
+
+- The editor's architecture per its design document.
+- The document model: nodes, invariants, and the versioned JSON format.
+- Commands: apply/invert, history caps, and gesture coalescing.
+- Interaction: a five-state machine with thresholds and snapping.
+- The shell: palette, canvas, inspector, preview — wired to one document.
+- Coverage as a generated artifact, and the twin's scenarios.
+- The testing lesson this project learned here the hard way.
+
+## The architecture
+
+`docs/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated
+coverage ledger) defines the editor in four layers, and the implementation follows
+them exactly:
+
+```text
+examples/common/wysiwyg_editor/
+    document.rs     DesignDocument, DesignNode, props, invariants
+    json.rs         versioned .ngrs-design.json load/save with validation
+    commands.rs     Command enum, apply/invert, history
+    interaction.rs  the pointer/keyboard state machine
+examples/gui_wysiwyg_editor.rs     the native shell (palette, canvas, tree, inspector, preview)
+examples/mock_wysiwyg_editor.rs    the headless walkthrough (+ --coverage mode)
+```
+
+The layering is the lesson: **document → commands → interaction → shell**, each
+layer a pure function of the one above until the very end. The shell translates
+`UiEvent`s into interaction calls; interaction emits commands; commands mutate the
+document; the shell renders the document. No layer reaches past its neighbor.
+
+## The document: nodes, invariants, versioning
+
+`DesignDocument` holds a flat arena of nodes with parent references — a tree you can
+iterate without recursive structure fights:
+
+```rust
+pub struct DesignDocument {
+    pub schema: String,          // format identifier
+    pub version: u32,            // schema version gate
+    pub window: WindowProps,     // title, dimensions
+    pub nodes: Vec<DesignNode>,  // arena: id, kind, parent, props, geometry
+    next_node_id: u64,           // id minting (checked against crafted duplicates)
+}
+```
+
+Invariants are checked before anything is trusted (on load and on structural edits):
+the schema/version gate; window title and dimension bounds; a node-count cap (10k);
+unique non-zero ids; exactly one parentless `Window`; parent existence plus a cycle
+walk; unique z per sibling group. Field-level validation produces **path-addressed
+errors** ("`nodes[3].props.label`: expected string") — the format an editor UI can
+point at.
+
+The JSON layer (`json.rs`) mirrors the model with camelCase serde and
+`deny_unknown_fields`, maps `WidgetKind` by exact variant name, and on load:
+parses, gates the version, rebuilds `next_node_id` (so ids minted after a load can
+never collide with loaded ones), then runs structural + per-node validation. Save
+validates *first*, then pretty-prints — **a file that cannot load is never written.**
+
+## Commands: the undo engine
+
+Every edit is a `Command` value with `apply`/`invert`, and the history is a stack of
+them with rules that took real review to get right:
+
+- **Invertibility is a property of the pair**, including subtree operations: removing
+  a node inverts to *restoring that subtree in place* (order and parents intact), not
+  to re-creating an empty node. (A red test about exactly this — `add_remove_round_trip_and_subtree_removal` —
+  is part of this project's public history; the fix entrenched the semantic.)
+- **History is capped (200)**; when the cap trips, the oldest command is discarded —
+  the standard, predictable contract.
+- **Redo truncates on a new edit** (no branching history), and the shell disables
+  the Redo affordance accordingly.
+- **Gestures coalesce.** A drag-move of one node is *one* command on release, not one
+  per pointer event; the same for resizes. Without coalescing, a two-second drag
+  buries the user's last real edit under a thousand history entries — the identical
+  rule the paint case study needed (Chapter 30), which is why the project records it
+  as a pattern rather than an implementation detail.
+
+## Interaction: the state machine
+
+`interaction.rs` is a five-state machine: `idle → armed → selected → drag-move →
+drag-resize` (returning to selected/idle). Two numerical rules define its feel, both
+tested:
+
+- **A 3 px threshold** before an armed press becomes a drag — clicks stay clicks even
+  with a shaky hand.
+- **8 px snapping** rounds dragged/resized geometry to a grid while dragging (with
+  the snap visibly applied in the preview), so layouts come out tidy without a
+  second alignment step.
+
+The canvas events (Chapter 14) drive it: `PointerDown` hit-tests the scene via the
+document's `hit_test` (topmost node by z), decides arm-or-select, and starts a drag
+if a handle was hit. Because the machine is pure (state + event → state + optional
+command), every transition and threshold has a unit test — including two red-test
+histories around snap rounding that the repository documents (`B-056`'s claim lists
+them by name; fixing them was part of the row).
+
+## The shell
+
+`gui_wysiwyg_editor` (and its Mock twin) assembles the standard four-pane editor:
+
+- **Palette** — a grouped `DataList`; choosing an entry *arms* a widget kind
+  (visual affordance included). The palette's groupings come from the same widget
+  vocabulary the library exports — the editor is honest about what it can design.
+- **Canvas** — the retained scene from the design document: a grid of dots, node
+  frames and labels, the selection highlight, and eight resize handles, re-rendered
+  on every document change (dirty-guarded). The canvas code is thick with policy
+  (z-order, handle math) and thin with mechanism — exactly the split the canvas API
+  intended.
+- **Inspector** — per-field controls generated from the design's property table
+  (§3.3), one `Ui` setter call per committed field edit, each wrapped in a coalesced
+  command. The pattern to steal: *field editors produce commands, never direct
+  document mutation* — otherwise undo, validation, and live preview each get a
+  private back door.
+- **Tree** — the node hierarchy as an indented `TreeView` (Chapter 13's first cut,
+  used exactly as designed), selection synced bidirectionally with canvas selection.
+- **Preview** — a live window rendered from the document via
+  `preview::apply_preview`, so what you design is what the runtime builds — the
+  editor's own acceptance test, sitting in the UI.
+
+## Coverage as a generated artifact
+
+`docs/wysiwyg-coverage.md` is a **generated ledger**: per-`WidgetKind` ingestion
+status (palette, scene, inspector, preview, design JSON), regenerated with
+
+```bash
+cargo run --example mock_wysiwyg_editor -- --coverage
+```
+
+Drift tests keep it honest: if a widget kind gains an ingestion path (or loses one)
+without the ledger changing, the test fails. This is the repository's answer to
+"documentation that quietly rots," applied to a matrix where rot is guaranteed by
+design (every new `WidgetKind` changes the coverage surface). The ledger's method —
+generate the status, test the generation — belongs in your toolbox too.
+
+## The testing lesson (learned the hard way)
+
+The builder's history contains the case study's most transferable scar (backlog
+`B-056`, kept in the row's notes): four tests in the example's modules were red for a
+while, but plain `cargo test` never noticed — **example-target tests are not built by
+`cargo test`**, so a red suite hid in plain sight until someone ran
+`cargo test --example mock_wysiwyg_editor`. The consequences are now policy:
+
+- Lane and CI scripts run example-target tests explicitly.
+- The book's pitfall catalog carries the entry (Chapter 27, #18).
+- Every backtest in this repository states *which gate* sees it.
+
+Read the row history as a case study in its own right: the fix was not "remember
+harder," it was converting the class into a convention.
+
+## Summary
+
+- The builder layers document → commands → interaction → shell; each layer is pure
+  until the shell translates events.
+- The document is a validated, versioned arena with a strict schema, path-addressed
+  errors, and save-validates-first discipline.
+- Commands are invertible (including subtree restores), history-capped, truncating
+  on redo, and coalesce gestures into one edit.
+- The interaction machine is five states with tested thresholds (3 px drag, 8 px
+  snap); canvas events drive it, the document's hit-test decides targets.
+- The shell wires palette/canvas/tree/inspector/preview to **one document through
+  commands** — field editors never mutate state directly.
+- The coverage ledger is generated and drift-tested; the example-target testing gap
+  became policy after it hid a red suite.
+
+## Try it
+
+1. Run the twin twice: once normally (`cargo run --example mock_wysiwyg_editor`) and
+   once with `-- --coverage`; diff the ledger after adding a trivial palette entry
+   for an existing kind.
+2. Run `cargo test --example mock_wysiwyg_editor` and read the tests' names. Pick
+   the subtree-restore test and verify, by reading `commands.rs`, why its inverse is
+   not "recreate the node."
+3. In the inspector path, find one field editor and trace: edit → command →
+   document → canvas re-render → preview update. Count the layers; then find one
+   place where a direct mutation would have been tempting and note what would have
+   broken (undo? validation? preview?).
+
+*Sources:* `docs/wysiwyg-editor-design.md`, `docs/wysiwyg-coverage.md`,
+`examples/common/wysiwyg_editor/*`, `examples/gui_wysiwyg_editor.rs`,
+`examples/mock_wysiwyg_editor.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`).
+
+**Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →

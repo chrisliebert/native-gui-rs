@@ -19,54 +19,47 @@ use native_gui_rs::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
-    Increment,
+    Quit,
 }
 
-struct Counter {
-    count: i32,
-    label: WidgetId,
+#[derive(Default)]
+struct Hello {
     routes: Routes<Msg>,
 }
 
-impl<B: Backend> App<B> for Counter {
+impl<B: Backend> App<B> for Hello {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create(WidgetKind::Window, Some("Counter"))?;
-        let button = ui.create(WidgetKind::Button, Some("+1"))?;
-        self.label = ui.create(WidgetKind::Label, Some("Count: 0"))?;
-        ui.attach(window, self.label)?;
-        ui.attach(window, button)?;
-        self.routes.on(button, Msg::Increment);
+        let window = ui.create(WidgetKind::Window, Some("Hello"))?;
+        let label = ui.create(WidgetKind::Label, Some("Hello, native world!"))?;
+        let quit = ui.create(WidgetKind::Button, Some("Quit"))?;
+        ui.attach(window, label)?;
+        ui.attach(window, quit)?;
+        self.routes.on(quit, Msg::Quit);
         Ok(window)
     }
 
-    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
-        if let Some(Msg::Increment) = self.routes.translate(&event) {
-            self.count += 1;
-            ui.set_text(self.label, &self.count.to_string())?;
+    fn update(&mut self, _ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if let Some(Msg::Quit) = self.routes.translate(&event) {
+            return Ok(AppFlow::Exit);
         }
         Ok(AppFlow::Continue)
     }
 }
 
 fn main() -> GuiResult<()> {
-    // `WidgetId(0)` is only a placeholder: `build` assigns the label id.
-    let mut counter = Counter {
-        count: 0,
-        label: WidgetId(0),
-        routes: Routes::new(),
-    };
+    let mut hello = Hello::default();
 
     if app::has_native_backend() {
-        return app::run("Counter", counter);
+        return app::run("Hello", hello);
     }
 
     // Default features: build the same app headlessly on the Mock backend so
     // this example still proves the graph constructs, then exit.
     let mut ui = Ui::new(MockBackend::default());
-    let window = counter.build(&mut ui)?;
+    let window = hello.build(&mut ui)?;
     ui.show(window)?;
     println!(
-        "first_app: no backend feature enabled; built the counter on the Mock backend ({} widgets).",
+        "first_app: no backend feature enabled; built the hello app on the Mock backend ({} widgets).",
         ui.widget_count()
     );
     Ok(())

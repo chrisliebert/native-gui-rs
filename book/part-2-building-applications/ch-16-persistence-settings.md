@@ -1,0 +1,218 @@
+# Chapter 16 — Persistence and Settings
+
+An application that forgets everything between launches is a prototype. Real
+applications persist documents, preferences, window state, and history — and they do
+it without corrupting files on crash, without writing into whatever directory the
+user happened to launch from, and without lying to users about what was saved. This
+chapter covers the library's persistence surface (`app_data_dir`), the durable-save
+patterns this repository settled on across four applications, and how preferences
+apps are structured.
+
+**In this chapter:**
+
+- Where application data belongs: `Ui::app_data_dir()` and why CWD-relative paths
+  are a bug.
+- The durable-save pattern: schema versions, atomic writes, debounced background
+  writes, surfaced errors.
+- Case studies: the todo board's board file and the file manager's bookmarks.
+- Settings UIs: the preferences example pattern.
+- What to persist, what not to, and how to migrate when schemas change.
+
+## Where data belongs: `app_data_dir()`
+
+The single most common persistence bug in desktop development is writing relative
+paths. Your app runs from a terminal in `~/src`, from a launcher in `/`, or from a
+test runner in a temp dir — and suddenly `kanban_tasks.json` is in three places and
+the "where did my data go?" reports begin.
+
+The backend answers therefore with `Backend::data_dir()` and the `Ui`-level
+convenience:
+
+```rust
+let dir = ui.app_data_dir()?;            // PathBuf
+let mine = dir.join("native-gui-rs").join("my-app");
+std::fs::create_dir_all(&mine).ok();
+let board_file = mine.join("board.json");
+```
+
+- **GTK** resolves the XDG data home via `glib::user_data_dir()`.
+- **Win32** uses `%APPDATA%`.
+- **Mock** uses the system temp directory — which is precisely what lets headless
+  tests exercise persistence without touching a user's profile, and why the
+  functional test for this API asserts the temp-dir behavior
+  (`functional_app_data_dir_is_temp_dir_on_mock`).
+
+Two habits from the repository's conventions: namespace under a vendor directory
+(`native-gui-rs/<app>/`) rather than dumping into the root, and let the platform
+choose the root — never invent one.
+
+> **Platform note.** The returned directory is not guaranteed to exist on every
+> lane; create it (`create_dir_all`) before writing. Failures to create are worth a
+> status-line message, not a panic — the app still runs.
+
+## The durable-save pattern
+
+The todo board went through a real hardening pass (defense review items `B-020`,
+`B-016`) and emerged with a four-part pattern that every other application in the
+repository now approximates. Adopt all four parts; each one exists because its
+absence caused a real defect.
+
+### 1. Version the schema, and gate on it
+
+```rust
+#[derive(Serialize, Deserialize)]
+struct AppState {
+    version: u32,          // bumped whenever the format changes
+    columns: Vec<Column>,
+    // ...
+}
+
+fn load(path: &Path) -> Result<AppState, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let state: AppState = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    if state.version != CURRENT_VERSION {
+        return Err(format!("unsupported board file version {}", state.version));
+    }
+    Ok(state)
+}
+```
+
+A **foreign version is rejected explicitly**, with a message the UI can show. The
+headless twin asserts this rejection — the mock walkthrough includes a
+"foreign version rejected" scenario, because "what happens when the file is from a
+newer build" is a question that deserves a test, not a shrug. Migration hooks are
+the next step when a second version exists (the book keeps its own lesson: never
+invent a migration for a schema that has never changed).
+
+### 2. Write atomically
+
+```rust
+fn save_to(path: &Path, state: &AppState) -> Result<(), String> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(state).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;   // atomic on the same volume
+    Ok(())
+}
+```
+
+Write-temp-then-rename means a crash mid-save leaves the *old* file intact, never a
+half-written one. The file manager's bookmarks module (`file_manager_bookmarks.rs`)
+implements the same shape — versioned JSON, temp+rename, parent directories created —
+because two independent implementations reaching for the same pattern is how it
+became the repository's convention.
+
+### 3. Save off the UI thread, debounced
+
+The todo board's shell loop:
+
+- On any data change, mark `dirty` and record a timestamp.
+- When the board has been idle for **500 ms** (`ui.wait_event()` blocks with a
+  timeout-triggered check — no busy sleep), hand a *snapshot* to a background
+  thread.
+- The worker serializes and writes; **it never touches widgets.**
+- Failures come back as values and surface in the **status line** — not
+  `eprintln!`, not silence.
+
+This is Chapter 15's debounce pattern in production: idle cost is zero, saves are
+atomic, and the UI thread never blocks on the filesystem. The earlier version saved
+per frame; the review flagged it (below), and the difference is visible in any file
+monitor.
+
+### 4. Surface every outcome
+
+Save success, save failure, and load failure each produce a user-visible status
+message. Users trust applications that tell the truth about their data. `println!`
+does not count — it goes to a console most users will never see (a lesson literally
+recorded in the notepad review, `N-06`).
+
+## Case studies in this repository
+
+### The todo board
+
+`examples/common/todo_board.rs` + `gui_todo_board.rs` persist a kanban board to
+`<data_dir>/native-gui-rs/todo-board/kanban_tasks.json`. The headless twin
+(`mock_todo_board`) covers the full round trip *and* the failure paths, including
+save-error surfacing (`B-020`'s first draft of this pattern) and idle-render zero
+writes (`B-016`). Read it as one file when you implement autosave; it is the
+smallest complete example of all four parts above.
+
+### The file manager's bookmarks
+
+`examples/common/file_manager_bookmarks.rs` persists a bookmark list — a much
+smaller document, but with a domain-specific validation step worth copying: on load,
+entries whose directories no longer exist are filtered, and `add` skips duplicates.
+**Persistence and validation belong together**: a file on disk is an input like any
+other, and inputs deserve validation before entering your core. The module has unit
+tests for the round trip, the foreign-version rejection, and the validation rules —
+no GUI required.
+
+### Preferences
+
+The preferences example pair (`gui_preferences` + `mock_preferences`) shows the
+settings-app shape: a form of controls (checkbox for a mode, inputs for values,
+combo for a choice), a `Signal` or struct holding the settings, apply-on-change or
+explicit Save, and persistence through the same versioned-JSON pattern. The
+architectural point: **settings are core state**, not widget state — the widgets
+render the settings, the settings load/save independently, and the headless twin
+proves the round trip. If your settings live only in widget values, you cannot test
+them and you cannot migrate them.
+
+## What to persist — and what not to
+
+A short, opinionated checklist distilled from the applications' choices:
+
+**Yes:**
+
+- Documents and user-created content (with versioned schema).
+- Preferences and last-used options (window size, sort order, theme choice).
+- User intent that is expensive to recreate (bookmarks, history, drafts).
+- Timestamps/versions enough to reason about migration later.
+
+**No:**
+
+- Derived state your core can recompute (parsed summaries, caches — persist the
+  source, rebuild the cache).
+- Anything containing secrets in plain files without the platform's credential
+  facilities; this library does not ship a keychain yet, and pretending a JSON file
+  is one would be dishonest.
+- Widget internals (scroll offsets are nice-to-have; focus rings are noise).
+- Absolute paths to platform-managed resources that may move; store handles or
+  re-resolve at launch.
+
+**Migration policy**, for when the day comes: bump `version`, keep a `match` on the
+old value with one migration function per step, and add a headless scenario for the
+old-format fixture. The cost of migrations is proportional to the number of versions
+you *skipped*; migrate one step at a time and the chain stays trivial.
+
+## Summary
+
+- Persist under `Ui::app_data_dir()` (XDG data dir, `%APPDATA%`, temp dir on Mock);
+  never relative paths; namespace and create directories.
+- Version schemas; reject foreign versions explicitly; migrate one step at a time
+  when versions multiply.
+- Write atomically (temp + rename); crash-safety is a property you get from the
+  write pattern, not from the filesystem.
+- Debounce saves, run them on worker threads with snapshots, and surface every
+  outcome in the UI — success, failure, and load errors alike.
+- Bookmarks show persistence+validation as a pair; preferences show settings as
+  core state; the todo board is the smallest complete autosave.
+- Decide deliberately what *not* to persist; derived state and secrets top the
+  refusal list.
+
+## Try it
+
+1. Give the counter app a memory: persist the count under `app_data_dir()` with a
+   versioned JSON file, load at `build`, save in `finish`. Add a headless twin
+   scenario for a corrupt file (write garbage, assert the graceful path).
+2. Add a foreign-version fixture to the todo board's twin and watch the rejection
+   message flow to the status line.
+3. Implement the debounce for your app's autosave: 500 ms idle, snapshot, background
+   write, status on failure. Verify with a file-watcher that typing does not produce
+   a write per keystroke.
+
+*Sources:* `src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
+`examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
+`examples/mock_todo_board.rs`, `docs/backend-development.md` (Mock data dir).
+
+**Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

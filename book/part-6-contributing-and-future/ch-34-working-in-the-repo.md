@@ -1,0 +1,173 @@
+# Chapter 34 — Working in the Repository
+
+This chapter is for people about to change the codebase: the conventions that keep a
+multi-contributor, multi-*agent* project navigable, the checklist a change must pass,
+and the shared backlog protocol that lets concurrent work sessions coordinate without
+stepping on each other. Most of it is portable to any serious Rust project; all of it
+is binding here.
+
+**In this chapter:**
+
+- The ten conventions, each with its rationale.
+- The backlog protocol: statuses, claiming, and the checker.
+- The PR checklist and what reviewers look for.
+- Doc-first, examples discipline, and the improvement loop.
+- Skills as encoded process (including the one that maintains this book).
+- Concurrency: how multiple sessions work one repository.
+
+## The conventions
+
+`AGENTS.md` and `CONTRIBUTING.md` are the authorities; here they are, each with the
+reason it exists.
+
+1. **Mock first, then parity.** New behavior must work on Mock and at least one
+   native lane; a widget is "done" at Mock + GTK4 + Win32 parity. *Why:* the Mock
+   layer is the semantic oracle; parity without a reference lane is guesswork.
+2. **The `Ui::set_*` pattern.** Look up the spec, validate the kind, update the
+   field, forward to the backend; the backend repeats the guard. *Why:* one
+   validation shape makes a hundred methods reviewable, and typed refusals replace
+   silent no-ops (Chapter 5).
+3. **Additive changes.** Prefer new `WidgetKind` variants and `WidgetSpec` metadata
+   over per-backend APIs; keep the public surface small and shared. *Why:* every
+   added public primitive multiplies across four lanes and the book.
+4. **Native examples plus headless tests.** One `gui_widget_<name>` example per
+   capability; headless coverage lives in tests and walkthroughs. *Why:* examples
+   are the runnable documentation; tests are the proof; conflating them produces
+   either flaky tests or undocumented examples.
+5. **Platform work lives in the library, never in examples.** No `#[cfg(target_os)]`
+   workarounds inside application code. *Why:* every example hacks around a gap
+   multiplies the gap; the library absorbs the fix once (Chapter 29 is the case
+   study).
+6. **App examples share a backend-agnostic core** in `examples/common/`, with thin
+   `gui_*` and `mock_*` entry points. *Why:* it is the only structure that keeps
+   app logic testable and examples honest (Part V).
+7. **Examples must compile with default features.** CI runs `cargo check
+   --examples` with no features; native code is feature-gated behind fallback
+   `main`s. *Why:* the default-features build is the cheapest universal gate.
+8. **The improvement loop.** Treat every example/doc edit as an API audit: fix gaps
+   in the library when you can, file backlog rows when you cannot. *Why:* this is
+   where most of the library's real features came from (`set_layout_root`,
+   `app_data_dir`, context menus…).
+9. **The book stays current.** User-visible changes update the chapters that own the
+   touched files, the outline, and the polish log, via the `book-update` skill.
+   *Why:* documentation that is not maintained in the same session as the code is
+   documentation that is wrong by Friday (this very chapter is maintained this way).
+10. **Release messaging stays honest.** `CHANGELOG.md` reflects real work; `README`
+    claims match the matrix. *Why:* the project's credibility is its product.
+
+## The backlog protocol
+
+`docs/backlog.md` is the single shared work queue — used by humans and by concurrent
+agent sessions (Chapter 35's workstreams assume it). The protocol, compressed:
+
+- **Rows have 8 columns** (`ID | Priority | Item | Source | Status | Claimed by |
+  Plan | Notes / Result`) and one of three statuses: `open`, `claimed`, `done`.
+- **Claim before working.** Pick the highest-priority `open` row; set it `claimed`
+  with your name + UTC timestamp and a short plan; verify the edit saved. Never
+  edit another session's `claimed` row; a claim untouched for 24 h may be taken over
+  with a note.
+- **One item at a time.** Mark `done` (with verification evidence in
+  `Notes / Result`) before claiming the next.
+- **History is additive.** Never delete rows; renumbering happens only through
+  documented hygiene (this repository's own `B-030` row records a full renumbering
+  with a mapping — the retired-ID list at the top of the file is that history).
+- **New items carry their source** (the failing run, review, or doc that justifies
+  them). IDs are assigned in filing order; the file's table is not sorted — priority
+  decides, not position.
+- **Hygiene is automated.** `python scripts/check_backlog.py` validates the table
+  (cell counts, unique IDs, valid status/priority, single contiguous table, claim
+  freshness, resolved references); `--fix` repairs malformed rows. The checker has
+  its own fixture tests (`check_backlog_test.py`).
+
+The backlog is not bureaucracy; it is the project's memory and its concurrency
+control in one file. When something is deferred, the deferral gets a row *with the
+reason* — which is why this book can cite evidence for nearly every claim it makes.
+
+## The PR checklist
+
+The shape of a mergeable change:
+
+- [ ] Behavior implemented Mock-first with the lane parity the capability requires.
+- [ ] Guards and typed errors in every layer (no silent no-ops).
+- [ ] Example updated or added; `cargo check --examples` (default features) passes.
+- [ ] Tests: unit (positive + negative), functional where applicable, and the
+      every-kind canary updated for new kinds.
+- [ ] The example-coverage checker passes
+      (`python scripts/check_example_coverage.py`).
+- [ ] Docs synced: widget reference, README table, roadmap status; backlog row
+      updated to `done` with the evidence.
+- [ ] Book updated for user-visible changes (`book-update` skill).
+- [ ] PR text states the evidence rung you actually ran (Chapter 22's grammar).
+- [ ] CI green; the PR names anything CI covers that you could not run locally.
+
+Reviewers in this project look for five things, in order: *guards* (can this call
+silently do nothing?), *tests* (does the negative path exist?), *parity* (which lanes
+are claimed, with what evidence?), *examples* (does the claimed capability have a
+runnable demonstration?), and *documentation truth* (does any sentence overstate the
+matrix?). Style debates come last; architecture debates cite the roadmap.
+
+## Skills: encoded process
+
+The repository encodes recurring workflows as skills under `.github/skills/`, each a
+short document an agent or human follows:
+
+| Skill | For |
+|---|---|
+| `add-widget` | The nine-step widget porting flow (Chapter 23) |
+| `test-matrix` | Choosing what to run on the current host (Chapter 24) |
+| `cocoa-backend` | macOS lane work (Chapter 21) |
+| `macos-verify` | Cross-target verification from any host (Chapter 21) |
+| `gallery-review` | The screenshot review loop (Chapter 25) |
+| `book-update` | Maintaining this book (Appendix F) |
+
+The pattern is worth copying wholesale: when a workflow has more than three steps and
+gets repeated, write it down where the tooling will find it. A skill is cheaper than
+a wiki page and is read at the moment of need.
+
+## Concurrency: many sessions, one repository
+
+This project is developed by multiple concurrent sessions (human and automated),
+which is why several conventions look over-engineered until you understand this
+context:
+
+- The **backlog claiming protocol** prevents double-work and conflicting claims.
+- **Additive edits** (append rows, update your own status) avoid the merge conflicts
+  that rewriting shared files creates.
+- **Same-session book updates** keep prose near the change that invalidated it.
+- **Explicit evidence tiers** let a session that cannot run a lane hand off cleanly
+  ("compile-verified here; needs the Windows CI cell") instead of leaving a mystery.
+
+If you contribute alongside an agent session: follow the same protocol, claim rows
+the same way, and expect your PR review to ask for the same evidence. The protocol
+does not care who (or what) holds the claim — only that one holder owns one row.
+
+## Summary
+
+- Ten conventions, each with a rationale; the load-bearing pair is Mock-first parity
+  and platform-work-in-the-library.
+- The backlog is the coordination core: claim before work, one item at a time,
+  additive history, sourced rows, automated hygiene.
+- The PR checklist turns the conventions into a merge gate; reviewers check guards,
+  negative tests, evidence tiers, examples, and documentation truth — in that order.
+- Workflows are encoded as skills at the point of need; the same device maintains
+  this book.
+- Concurrency is designed for: claims, additive edits, same-session docs, explicit
+  evidence handoffs.
+
+## Try it
+
+1. Run the hygiene checker (`python scripts/check_backlog.py`) and then read three
+   `done` rows end to end. Note the evidence format — this is the standard your own
+   project's issue tracker aspires to.
+2. Take a small real desire ("my app needs X"), file it as a properly sourced
+   backlog row with a plan, claim it, and complete it through the checklist. The
+   enforced ritual is the training.
+3. Read `.github/skills/test-matrix/SKILL.md` and run the decision procedure for your
+   host. Compare the prescribed actions to what you would have run by instinct; note
+   the gap.
+
+*Sources:* `AGENTS.md`, `CONTRIBUTING.md`, `docs/backlog.md`,
+`scripts/check_backlog.py`, `scripts/check_example_coverage.py`,
+`.github/skills/*`, `.github/workflows/ci.yml`.
+
+**Next:** [Chapter 35 — The Road Ahead](ch-35-road-ahead.md) →

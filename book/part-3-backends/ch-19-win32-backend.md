@@ -1,0 +1,255 @@
+# Chapter 19 — Win32: Real Controls on Windows
+
+The Win32 lane is this project's proof that "native controls" is not a slogan: every
+widget becomes a real `HWND`, text is paint-set by the system's own controls, menus
+are `HMENU`s, and accessibility rides the OS's `IAccessible` machinery. It is also
+the lane with the most machinery *between* those facts and the shared contract —
+message bridging, per-window state, subclassing — and this chapter explains all of
+it. Read it before debugging anything Windows-shaped.
+
+**In this chapter:**
+
+- The architecture: one struct, many windows, zero global state.
+- Window classes: which widgets run the backend's `window_proc` and why.
+- The `WM_COMMAND` bridging pattern (`WM_BRIDGED_*`).
+- Window properties: state across the static-procedure boundary.
+- Subclassing rules (`GWLP_WNDPROC`, always chain).
+- Painting: GDI canvases, `WM_CTLCOLOR*` brushes, the DataGrid's custom proc.
+- Accessibility via `WM_GETOBJECT` and the `NGRS_A11Y` snapshot.
+- Focus, IME, clipboard, tooltips — the platform integrations.
+- The debugging checklist.
+
+## Architecture: one backend, many windows, no globals
+
+`Win32Backend` owns everything in one struct:
+
+- a `HashMap<WidgetId, NativeWidget>` mapping ids to `HWND` + `WidgetKind`;
+- parent/child ordering (for layout and destruction cascades);
+- per-kind state maps (values, ranges, selections, backgrounds, tooltips, scenes);
+- menu state and canvas scenes.
+
+The crucial constraint: **Win32 callbacks are static functions without a `self`.**
+A window procedure cannot borrow the backend. The lane's solution is a pattern you
+should understand before touching the file:
+
+1. Window classes created by the backend carry the backend pointer in
+   `GWLP_USERDATA` (or equivalent per-class plumbing) so *owned* windows can reach
+   it.
+2. **Standard controls keep their system procedures.** A `BUTTON` is a `BUTTON`;
+   overriding its procedure would replace exactly the OS behavior the library exists
+   to preserve.
+3. Because controls don't run the backend's proc, their notifications travel to the
+   parent as `WM_COMMAND`, where the backend *can* see them — the bridging pattern
+   below.
+4. For the few cases where a standard control must be observed (Enter-to-submit
+   `EDIT`s, accessibility on every control, focus transitions), the backend
+   **subclasses** narrowly and chains to the original procedure.
+
+## Window classes
+
+The backend registers one custom class per instance. Members of it:
+
+- **`Window`, `Container`, `SplitPane`, `Canvas`** — custom windows with custom
+  procedures. Containers need real window behavior for layout and background
+  painting; canvases need `WM_PAINT`, `WM_MOUSEMOVE`, capture, and key handling.
+- **Standard controls** — `BUTTON`, `EDIT`, `STATIC`, `LISTBOX`, `COMBOBOX`,
+  `msctls_progress32`, and friends, kept exactly as the system made them.
+- **`NgrsDataGrid`** — a dedicated class for the data grid, whose custom painting,
+  in-place editors, and hit-testing justify the bespoke procedure.
+
+The window class name for app windows created through `app::run` is
+`NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
+screenshot capture) discovers app windows by class name.
+
+## The bridging pattern
+
+Here is the single most important mechanism in the lane. Child controls send their
+notifications to the parent as `WM_COMMAND` (or `WM_NOTIFY` for common controls).
+The backend, in its parent procedures, **re-posts** the interesting ones as private
+messages in the `0x8001`–`0x8011` range (`WM_BRIDGED_CLICK`, `WM_BRIDGED_TEXT_SUBMIT`,
+`WM_BRIDGED_DROP`, `WM_BRIDGED_GRID_SELECT`, …). A single mapping function —
+`map_message_to_event` — then translates *both* the bridged messages and the direct
+ones into `UiEvent`s uniformly.
+
+Why the detour? Because a bridged message arrives with a consistent shape
+(`wparam`/`lparam` carrying ids and payload indices) at a single choke point, so
+event translation lives in one function instead of being scattered across dozens of
+subclassed procedures. Event constructs that predate the bridge — like
+Enter-to-submit on `EDIT`, which has no notification — are subclassed only to
+*produce* a bridged message:
+
+- `SetWindowLongPtrW(GWLP_WNDPROC)` installs the subclass,
+- the subclass procedure posts `WM_BRIDGED_TEXT_SUBMIT` via `SetPropW`-carried
+  state,
+- everything else keeps flowing through the same mapping function.
+
+There is also `WM_TASK_WAKE` (`0x800D`), the `UiProxy` wake hook: worker threads post
+it with `PostThreadMessageW` (creating the thread's message queue if needed, so a
+fresh worker never drops its first wake), and the blocked `GetMessageW` returns,
+letting the queue drain (Chapter 15).
+
+## Window properties: crossing the static-procedure boundary
+
+Static procedures cannot read the backend struct, so state that a procedure needs
+travels as **window properties** (`SetPropW`/`GetPropW`), per widget, with cleanup
+on destroy:
+
+| Property | Carries | Read by |
+|---|---|---|
+| `NGRS_BG_BRUSH` | `HBRUSH` for the widget's background | `WM_CTLCOLOR*` handlers in parent procs |
+| `NGRS_CONTEXT_MENU` | the attached context-menu `HMENU` | `WM_CONTEXTMENU` handling |
+| `NGRS_CANVAS_SCENE` | an owned scene box | `WM_PAINT` canvas replay |
+| `NGRS_A11Y` | an accessibility snapshot | `WM_GETOBJECT` answers |
+
+Memory rules are part of the design: a replaced property's previous value is freed
+(e.g., the old brush deleted before storing a new one), and `WM_DESTROY` plus
+`remove()` release everything a widget owned — including brushes for child controls
+that never receive `WM_DESTROY` themselves. When you add state that a static
+procedure needs, this table is the pattern: a named property, an owner, and a
+release path — never a global.
+
+## Subclassing rules
+
+Three rules, all learned in this codebase:
+
+1. **Always chain.** Keep the original `WNDPROC` (stored as
+   `NGRS_A11Y_ORIG_PROC` or an equivalent property) and call it via
+   `CallWindowProcW` for messages you do not consume. Composed subclasses (the
+   accessibility subclass is composed with the Enter-and-cursor subclasses) must
+   chain through each other in order.
+2. **Subclass for observation, not replacement.** The system's button behavior,
+   edit semantics, listbox selection model — all preserved. Subclasses *notice*
+   `WM_GETOBJECT`, `WM_SETFOCUS`, `WM_LBUTTONUP`; they do not reinvent them.
+3. **Clean up on destroy.** Restore the original procedure in `WM_DESTROY`/`remove`
+   paths so teardown is total.
+
+## Painting
+
+Three painting stories coexist:
+
+- **Canvas scenes replay with GDI** in `paint_canvas_scene` from `WM_PAINT`
+  (Chapter 14). GDI's limits are declared: scenes containing images are rejected
+  with `UnsupportedWidget("canvas_image")` — a refusal, not a silent omission.
+- **The DataGrid custom-paints** in `data_grid_window_proc`, including its in-place
+  editors and grid selection visuals.
+- **Backgrounds flow through `WM_CTLCOLOR*`.** The parent procedure answers
+  `WM_CTLCOLORBTN`/`EDIT`/`LISTBOX`/`SCROLLBAR`/`STATIC`/`DLG` with the child's
+  `NGRS_BG_BRUSH`. This is the mechanism behind the platform note in Chapter 12:
+  Win32 paints backgrounds via brushes, GTK via CSS, and the visual result differs
+  in exactly the details each platform owns (borders, focus rings, disabled tinting).
+
+`draw_demo_cube` exists for the Vulkan demo path and paints on demand; real GPU work
+goes through the `VulkanCanvasHandle::Win32 { hwnd, hinstance }` surface handle
+(Chapter 14).
+
+## Accessibility
+
+Windows accessibility here is not an afterthought — it is `IAccessible` served
+through `WM_GETOBJECT`, built from a shared snapshot:
+
+1. Every widget stores an `A11ySnapshot` (name, description, role, state) as the
+   `NGRS_A11Y` property; `set_enabled` and `set_accessible_*` update it live.
+2. `WM_GETOBJECT` answers with a COM `IAccessible` object built from that snapshot
+   (`#[windows::core::implement]`, the `NgrsAccessible_Impl` wrapper).
+3. Backend-owned classes answer from their procedures; standard controls get the
+   composed subclass, which serves the same snapshot.
+4. The object delegates the rest to the system's standard accessible object
+   (`CreateStdAccessibleObject`), so item children, values, and default actions stay
+   available — and parent/sibling navigation queries the neighbouring window's own
+   `WM_GETOBJECT` answer (the system proxy reports a degraded parent for child
+   controls).
+
+The pattern to notice: **the snapshot is the shared model's; the COM object is the
+platform's.** Your app sets an accessible name once (`Ui::set_accessible_name`) —
+portable — and each lane delivers it in the platform's own vocabulary. UIA
+(UI Automation) adoption on top of this is tracked (`B-374` family); the book keeps
+MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
+
+## Focus, IME, clipboard, tooltips
+
+- **Focus (`B-224`).** `set_focusable` toggles `WS_TABSTOP`; `set_focus` calls
+  `SetFocus` (hidden or disabled targets return typed errors). `WM_SETFOCUS`/
+  `WM_KILLFOCUS` transitions — from owned procs and the standard-control subclass —
+  are bridged into `UiEvent::FocusChanged`, keeping the shared focus record truthful.
+- **IME (`CAP-002c`).** Composition text is read via `WM_IME_*` with
+  `GCS_RESULTSTR` for commits; the normalized `CompositionChanged`/`Char` contract
+  from Chapter 9 is implemented here (and, per platform, Win32 commits *before* the
+  end marker — the ordering difference the event catalog warns about).
+- **Clipboard (`B-053`).** `set_clipboard_text`/`clipboard_text` use
+  `OpenClipboard`/`EmptyClipboard`/`SetClipboardData`/`GetClipboardData` with
+  `CF_UNICODETEXT` and `GlobalAlloc(GMEM_MOVEABLE)`; ownership transfers on success,
+  `CloseClipboard` runs on all paths. The `Win32_System_DataExchange` and
+  `Win32_System_Memory` crate features carry the API surface.
+- **Tooltips (`B-051`).** A per-window tooltip control (`TOOLTIPS_CLASSW`) is
+  created lazily, registered with `TTM_ADDTOOLW` (`TTF_IDISHWND | TTF_SUBCLASS`),
+  and updated with `TTM_SETTOOLINFOW`; `remove()` destroys it with its owner.
+
+## The debugging checklist
+
+When something misbehaves only on Windows, work this list in order:
+
+1. **Is the event missing, or the bridge?** Run with the bridged message range in a
+   debugger or captured log. Missing `WM_BRIDGED_*` means the subclass or parent
+   `WM_COMMAND` path; a bridged message that maps to no `UiEvent` means
+   `map_message_to_event`.
+2. **Check the property, not the struct.** Background, context menu, scene, and
+   accessibility state live in window properties; a stale or freed property is the
+   usual culprit for "painted once, blank later."
+3. **Verify the guard.** `UnsupportedWidget`/`UnsupportedCapability` errors are
+   answers, not failures — print them before assuming a bug.
+4. **Suspect the subclass chain.** Composed subclasses are the most fragile
+   machinery in the lane; if the original proc isn't chained, everything *else*
+   breaks in ways that look unrelated.
+5. **Measure with real DPI and real focus.** Scale factors and focus transitions
+   under a real shell surface bugs that Mock and headless tests structurally cannot.
+
+## Edge behaviors worth knowing
+
+Small behaviors that surprise people integrating the lane, each verified in the
+implementation:
+
+| Situation | What the lane does | Why (and what to design) |
+|---|---|---|
+| Focus a hidden or disabled widget | Typed error from `set_focus` | Visibility/enablement are prerequisites; check state before focusing |
+| Disabled control clicked | No event reaches the app | The OS eats input on disabled controls — disable is not just visual |
+| Canvas scene containing an image | `UnsupportedWidget("canvas_image")` | GDI limitation, declared not hidden (Chapter 14) |
+| Tooltip after `remove` | Tooltip control destroyed with the owner | Per-widget tooltip controls are owned children |
+| Background on a standard control | Parent answers `WM_CTLCOLOR*` with the child's brush | Child controls with their own painting (e.g. lists) tint only partially |
+| Context menu on any widget | `NGRS_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |
+| Combo box with an attached list | List stays expanded (documented quirk) | Deliberate note in the source; avoid pop-out styles when in doubt |
+| Multiline `EDIT` text | CRLF line breaks in the control | Conversion happens at the seam; the shared model sees `\n` |
+
+The last two rows are the kind of documentation this lane keeps in its source
+comments — if you port or extend Win32 widgets, keep the same habit: **every
+platform quirk that could cost a future maintainer an afternoon gets a comment at
+the site and, if user-visible, a note in `docs/widget-reference.md`.
+
+## Summary
+
+- One backend struct owns all state; static procedures reach it through window
+  properties, and standard controls keep their system procedures.
+- Notifications are re-posted as `WM_BRIDGED_*` messages and translated in one
+  mapping function; `WM_TASK_WAKE` wakes the loop for worker posts.
+- Subclassing is observation-only, always chains, and always cleans up.
+- Painting splits three ways: GDI canvas replay (images refused), custom DataGrid
+  painting, and `WM_CTLCOLOR*` brush backgrounds for everything else.
+- Accessibility serves a shared snapshot through `IAccessible`/`WM_GETOBJECT` and
+  delegates the rest to the system standard object.
+- Focus, IME, clipboard, and tooltips each map to their Win32 facilities, with the
+  contracts from Parts I–II implemented rather than redefined.
+
+## Try it
+
+1. In `src/backend/windows_win32.rs`, find `map_message_to_event` and list the
+   `WM_BRIDGED_*` constants with the `UiEvent` each becomes.
+2. Trace `set_background_color` to its `WM_CTLCOLOR*` consumer and identify the
+   release path for the old brush.
+3. Run `cargo check --features windows-backend --lib` and find which warnings are
+   platform-conditioned — then read the CI job for the Windows lane
+   (`.github/workflows/ci.yml`) to see what gets compiled and tested beyond your
+   host.
+
+*Sources:* `src/backend/windows_win32.rs`, `docs/backend-development.md`,
+`scripts/capture_windows_screenshots.ps1`, `.github/workflows/ci.yml`.
+
+**Next:** [Chapter 20 — GTK4: Real Controls on Linux](ch-20-gtk-backend.md) →
