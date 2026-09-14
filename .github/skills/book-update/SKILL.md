@@ -46,6 +46,8 @@ plumbing, backlog bookkeeping).
    under "Maintenance updates": date (UTC), files touched, trigger (backlog ID or
    source change), and verification done.
 6. **Verify.**
+   - `python scripts/check_book.py` must report 0 issues (`--pages` after length
+     changes; `--self-test` proves the checker itself);
    - `cargo test` and `cargo check --examples` when the change is code-adjacent (the
      book itself has no build step);
    - re-run any command printed in the changed chapters if it is cheap;

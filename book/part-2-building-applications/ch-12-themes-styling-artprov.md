@@ -16,6 +16,8 @@ three, and states exactly where native application stands today.
 - Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
 - Per-widget styling that exists today: background colors and platform notes.
 - Stock art: 24 roles, DPI and scale variants, portable vs native tiers.
+- The localization model (`src/i18n.rs`): locales, catalogs, plurals, portable
+  formatting.
 
 ## The token model
 
@@ -197,6 +199,67 @@ For custom-drawn surfaces, Chapter 14's canvas is the other path. The repository
 `gui_artprov` and `mock_artprov` examples show the full round trip, including the
 per-theme rendering checks.
 
+## Localization: the i18n model
+
+Text reaches users; locales change it. The shared model includes a deliberately
+small localization layer (`src/i18n.rs`, CAP-003) so every application does not
+invent one:
+
+- **Locale** — `Locale::parse("de_AT")` normalizes to `de-at` (lowercased, `_`→`-`)
+  and exposes `tag()`, `language()`, and `region()`; empty input becomes `und`.
+- **Catalogs** — `MessageCatalog` stores simple strings and plural forms keyed by
+  message key (`insert`, `insert_plural`).
+- **The localizer** — `Localizer::new(default)` plus `add_catalog(locale, catalog)`;
+  lookups go through `tr(key)` and `trn(key, count)`. Resolution walks a fixed
+  fallback chain — exact tag → language → app default (exact → language) → the key
+  itself — and **missing keys are recorded (`missing_keys()`), never panics**: a
+  localization bug degrades to visible keys, not a crash.
+- **Plurals** — `PluralCategory` with deterministic CLDR-lite selection:
+  English-family `one`/`other`, Polish/Russian-family `one`/`few`/`many` with the
+  standard modulo rules, `other` otherwise. Catalogs declare the forms they use;
+  `{n}` substitutes the count.
+- **Formatting** — `format_number` groups and separates per locale (`de`/`es`/
+  `it`/`pt`/`ru`/`pl` use `.` and `,`; `fr` groups with a space; English-style
+  locales use `,` and `.`). The module documents its data as fixture-quality:
+  portable and deterministic for tests and examples, not a full resource-format
+  implementation.
+- **Runtime switching** — `set_locale` returns whether the locale changed; your
+  application re-renders the strings it owns from the new lookups.
+
+```rust
+use native_gui_rs::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+
+let mut catalog = MessageCatalog::new();
+catalog.insert("app.title", "Notizen");
+catalog.insert_plural(
+    "files.count",
+    &[(PluralCategory::One, "{n} Datei"), (PluralCategory::Other, "{n} Dateien")],
+);
+
+let mut l10n = Localizer::new(Locale::parse("en"));
+l10n.add_catalog(Locale::parse("de"), catalog);
+l10n.set_locale(Locale::parse("de-at"));
+
+assert_eq!(l10n.tr("app.title"), "Notizen");        // exact tag → language fallback
+assert_eq!(l10n.trn("files.count", 3), "3 Dateien"); // plural selection + {n}
+assert_eq!(l10n.tr("missing.key"), "missing.key");    // recorded, not a panic
+assert!(l10n.missing_keys().iter().any(|k| k == "missing.key"));
+```
+
+The design decisions are frozen in the module and worth repeating as guidance:
+platform resource formats are never hard-wired into the shared API (unknown input
+passes through unchanged), and plural rules are a small deterministic model rather
+than a full CLDR database — honest scope that travels identically across lanes. The
+headless walkthrough `mock_i18n` exercises the catalog, fallback, plural, and
+missing-key behaviors with default features, and the shared-core pattern applies
+unchanged: keep message keys and re-render logic in your app core, keep widgets out
+of the localization layer.
+
+> **Honesty.** The portable model — parsing, fallback, plurals, formatting,
+> missing-key recording — is shared-model functionality today. Platform *resource*
+> integration (reading `.mo`/resource bundles per lane) is not claimed by this
+> layer; applications that need it wire it themselves and feed the shared catalogs.
+
 ## Summary
 
 - `Theme` is a resolved token set: eight colors, a spacing scale, a typography
@@ -229,8 +292,8 @@ per-theme rendering checks.
    `change_events`, verify your startup-time `system_theme_mode()` fallback is what
    keeps the app honest.
 
-*Sources:* `src/theme.rs`, `src/artprov.rs`, `src/ui.rs` (theme/art APIs),
-`examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`, `examples/mock_artprov.rs`,
-`docs/brand-guidelines.md`.
+*Sources:* `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, `src/ui.rs` (theme/art
+APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
+`examples/mock_artprov.rs`, `examples/mock_i18n.rs`, `docs/brand-guidelines.md`.
 
 **Next:** [Chapter 13 — Data Widgets: Lists, Trees, and Grids](ch-13-data-widgets.md) →

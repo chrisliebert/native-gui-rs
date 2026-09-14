@@ -37,6 +37,10 @@ sessions. These rules are binding for every chapter and every maintenance update
 - Samples follow the library's current API exactly. If a sample cannot run as shown
   (for example it is partial), end it with a `// ...` marker on its own line and say
   what was elided.
+- **Provenance.** Every non-trivial sample names the source it mirrors (`src/...` or
+  `examples/...`) in the surrounding text, or is explicitly marked as a verified
+  fragment. Unverifiable samples are rewritten to the verified fragment — never
+  guessed. (Board finding BD-02.)
 - Do not use `#`-hidden-line doctest syntax in the book; the book is not compiled by
   `cargo test`. Instead, mark incomplete snippets explicitly.
 - Keep samples under ~40 lines. Longer programs point at the example file under
@@ -70,7 +74,9 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 3. **In this chapter:** a short bulleted list of what is covered.
 4. Body sections (`##`, `###`), each with a concrete anchor example.
 5. **Summary** section: 3–6 bullets of take-aways.
-6. **Try it** section: 1–3 exercises and the exact command to verify.
+6. **Try it** section: 1–3 exercises and the exact command to verify. Exercises
+   reference stable anchors — files, commands, walkthrough scenarios — never line
+   numbers or transient UI details. (Board finding BD-11.)
 7. *Sources:* line listing the repo files the chapter documents (kept in sync with
    `meta/SOURCES.md`).
 

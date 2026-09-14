@@ -207,6 +207,24 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-14 — Defense examination + remediations (B-376)
+
+- Files: `meta/defense-examination-2026-09-14.md` + `meta/defense-remediation-2026-09-14.md`
+  (new), `book.toml` (new), `scripts/check_book.py` (new), Chapter 12
+  (localization section + sources), Chapter 26 (number cross-note), Part I/VI
+  intros, `meta/STYLE.md` (sample-provenance + exercise rules), `meta/SOURCES.md`,
+  `meta/OUTLINE.md`, `book/README.md`, `SUMMARY.md` (part-intro links), Appendix F,
+  `CONTRIBUTING.md`, `AGENTS.md`, `.github/skills/book-update/SKILL.md`,
+  `.github/workflows/ci.yml`, `CHANGELOG.md`.
+- Trigger: user request; board findings BD-01…BD-12 (examination document).
+- Changes: applied R-1…R-8 (mdBook config; i18n coverage; book checker + CI /
+  CONTRIBUTING / AGENTS / skill wiring; canonical number cross-note; part-intro
+  expansions; style rules; contributor integration; records). Filed R-9 follow-ups
+  as `B-377` (phased expansion to target) and `B-378` (sample verification spike).
+- Verification: `check_book.py --self-test` PASS; `check_book.py` 0 issues;
+  book-wide link check 0 broken; `cargo test` PASS; `cargo check --examples` PASS;
+  `check_backlog.py` 0 issues (B-376 closed; B-377/B-378 open).
+
 ### 2026-09-14 — First draft + 20-pass cadence (B-375)
 
 - Files: entire `book/` tree — front matter, 35 chapters, 6 appendices, 6 part

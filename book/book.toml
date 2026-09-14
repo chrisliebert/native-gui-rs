@@ -1,0 +1,10 @@
+[book]
+title = "The Native Contract"
+authors = ["native-gui-rs maintainers"]
+description = "Building cross-platform desktop applications in Rust with native-gui-rs"
+src = "."
+language = "en"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"

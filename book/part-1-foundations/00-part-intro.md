@@ -20,6 +20,12 @@ are evaluating the project, Chapters 1 and 2 stand alone. If you are a contribut
 you will reread Chapter 4 and 5 constantly — they are the shared vocabulary of every
 design discussion in this project.
 
+**What you will be able to do after this part:** explain why native controls are
+worth their constraint (with the measured trade-offs); read the layered architecture
+without looking at a diagram; create, configure, attach, and inspect widgets on the
+Mock lane; and decide knowingly whether the native path fits your product. Budget
+roughly ninety minutes for reading, plus hands-on time for Chapter 3's exercises.
+
 **Chapters in this part:**
 
 - [Chapter 1: Why Native](ch-01-why-native.md)

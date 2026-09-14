@@ -62,7 +62,8 @@ as plain Markdown so that it can be reviewed in the same pull requests as the co
 
 There is no build step required. Open any chapter file directly.
 
-If you prefer a rendered book, the layout is [mdBook](https://rust-lang.github.io/mdBook/)-compatible:
+If you prefer a rendered book, the bundled [`book.toml`](book.toml) makes this tree
+directly buildable with [mdBook](https://rust-lang.github.io/mdBook/):
 
 ```bash
 # optional local preview (not required to read or edit the book)
@@ -82,6 +83,11 @@ book changes with it, in the same session:
 - Workflow: the [`book-update` skill](../.github/skills/book-update/SKILL.md).
 - Change detection: chapter → source mapping in [`meta/SOURCES.md`](meta/SOURCES.md).
 - Revision evidence: [`meta/polish-log.md`](meta/polish-log.md).
+- Automated checks: `python scripts/check_book.py` (structure, skeletons, links,
+  outline parity; `--pages` accounting).
+- Review evidence: the board examination and its remediation record in
+  [`meta/defense-examination-2026-09-14.md`](meta/defense-examination-2026-09-14.md)
+  and [`meta/defense-remediation-2026-09-14.md`](meta/defense-remediation-2026-09-14.md).
 
 Corrections should be made directly in the affected chapter, with the source of truth
 being the code, then `docs/widget-reference.md`, exactly as `docs/README.md` defines for

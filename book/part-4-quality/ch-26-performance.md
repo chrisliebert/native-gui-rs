@@ -54,7 +54,12 @@ Two scripts take the framework-independent measurements users actually feel:
 
 The headline numbers reported for a bare Win32 window (release, Windows 11 ARM64
 reference host, 2026-09-14): **0.66–0.67 MiB executable, ≈16.3–16.8 MiB working set
-(≈2.4 MiB private commit)**. Chapter 1 puts those beside the comparator frameworks;
+(≈2.4 MiB private commit)**. The range reflects two documented runs of the same
+protocol on the same host family: the comparison run in
+`docs/benchmarks/comparison.md` (0.67 MiB / 16.84 MiB) and the adjacent measurement
+recorded in `docs/benchmark-results.md` (0.66 MiB / 16.31 MiB) — both carry their
+hosts and dates, and both regenerate with the scripts below. Chapter 1 puts those
+beside the comparator frameworks;
 this chapter is about how to trust them.
 
 Protocol rules that make such numbers fair game:

@@ -6,6 +6,7 @@
 
 # Part I — Foundations
 
+- [Part I — Foundations](part-1-foundations/00-part-intro.md)
 - [Chapter 1: Why Native](part-1-foundations/ch-01-why-native.md)
 - [Chapter 2: The Rust GUI Landscape](part-1-foundations/ch-02-rust-gui-landscape.md)
 - [Chapter 3: Hello, Window](part-1-foundations/ch-03-hello-window.md)
@@ -14,6 +15,7 @@
 
 # Part II — Building Applications
 
+- [Part II — Building Applications](part-2-building-applications/00-part-intro.md)
 - [Chapter 6: Anatomy of a Real App: Notepad](part-2-building-applications/ch-06-notepad-walkthrough.md)
 - [Chapter 7: App Bootstrap and Typed Routing](part-2-building-applications/ch-07-app-bootstrap-and-routing.md)
 - [Chapter 8: State, Lifecycle, and Layout](part-2-building-applications/ch-08-state-lifecycle-layout.md)
@@ -28,6 +30,7 @@
 
 # Part III — The Backends
 
+- [Part III — The Backends](part-3-backends/00-part-intro.md)
 - [Chapter 17: The Backend Contract](part-3-backends/ch-17-backend-contract.md)
 - [Chapter 18: The Mock Backend](part-3-backends/ch-18-mock-backend.md)
 - [Chapter 19: Win32: Real Controls on Windows](part-3-backends/ch-19-win32-backend.md)
@@ -38,6 +41,7 @@
 
 # Part IV — Quality and Operations
 
+- [Part IV — Quality and Operations](part-4-quality/00-part-intro.md)
 - [Chapter 24: The Test Matrix](part-4-quality/ch-24-test-matrix.md)
 - [Chapter 25: Screenshots and Visual QA](part-4-quality/ch-25-screenshots-visual-qa.md)
 - [Chapter 26: Performance and Benchmarks](part-4-quality/ch-26-performance.md)
@@ -46,6 +50,7 @@
 
 # Part V — Case Studies
 
+- [Part V — Case Studies](part-5-case-studies/00-part-intro.md)
 - [Chapter 29: Case Study: A File Manager](part-5-case-studies/ch-29-file-manager.md)
 - [Chapter 30: Case Study: A Paint App](part-5-case-studies/ch-30-paint-app.md)
 - [Chapter 31: Case Study: A Photo Gallery](part-5-case-studies/ch-31-photo-gallery.md)
@@ -54,6 +59,7 @@
 
 # Part VI — Contributing and the Future
 
+- [Part VI — Contributing and the Future](part-6-contributing-and-future/00-part-intro.md)
 - [Chapter 34: Working in the Repository](part-6-contributing-and-future/ch-34-working-in-the-repo.md)
 - [Chapter 35: The Road Ahead](part-6-contributing-and-future/ch-35-road-ahead.md)
 

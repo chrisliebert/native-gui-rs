@@ -21,7 +21,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 9 Events & Input | SRC `src/events.rs`, `src/ui.rs` (`dispatch_events`, `wait_event`, `run_until_closed`), `src/focus.rs`, EX `examples/gui_keyboard.rs`, `examples/gui_event_dispatch.rs` |
 | 10 Menus & Shortcuts | SRC `src/menus.rs`, SRC `src/ui.rs` (menu APIs), EX `examples/gui_menu_example.rs` |
 | 11 Dialogs & Modals | SRC `src/ui.rs` (`show_confirm_dialog`, close guard), EX `examples/gui_widget_file_chooser_dialog.rs`, `examples/gui_widget_alert_dialog.rs`, `examples/gui_widget_window.rs` |
-| 12 Themes & Styling | SRC `src/theme.rs`, `src/artprov.rs`, DOC `docs/brand-guidelines.md`, EX `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs` |
+| 12 Themes, Styling & Localization | SRC `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, DOC `docs/brand-guidelines.md`, EX `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`, `examples/mock_i18n.rs` |
 | 13 Data Widgets | SRC `src/widgets.rs` (`TreeItem`, `DataGridModel`), SRC `src/ui.rs` (data APIs), EX `examples/gui_widget_data_grid.rs`, `examples/common/data_grid_demo.rs`, `examples/common/file_manager_core.rs` |
 | 14 Canvas & Painting | SRC `src/widgets.rs` (`CanvasScene`, `CanvasSurface`, primitives), SRC `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`), EX `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`, DOC `docs/canvas-api-rfc.md`, `docs/prd-paint-app.md` |
 | 15 Background Work | SRC `src/async_ui.rs`, SRC `src/ui.rs` (`task_proxy`, `drain_task_commands`, `wake_handle`), EX `examples/gui_background_tasks.rs`, `examples/mock_background_tasks.rs` |
