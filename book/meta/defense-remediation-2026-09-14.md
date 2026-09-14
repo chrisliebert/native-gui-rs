@@ -58,6 +58,12 @@ BD-08, BD-09, BD-10 accepted as designed.
 | BD-11 | Minor | Exercises could cite unstable details | R-6: stable-anchor rule | **Applied** |
 | BD-12 | Minor | `CONTRIBUTING.md` never mentions the book | R-7: workflow/validation/checklist | **Applied** |
 
+**Backlog mapping (applied 2026-09-14).** BD-01 → `B-377`; BD-02 → `B-378`;
+BD-03…BD-07 and BD-11/BD-12 → `B-376` (applied and closed with evidence);
+BD-08/BD-09/BD-10 accepted as designed (no row); the board's follow-up audit →
+`B-379` (P3, open). Every finding is traceable in the shared backlog, per the
+repository's source-of-truth rules.
+
 ---
 
 ## 3. Applied Remediations — Execution Record
@@ -118,6 +124,9 @@ BD-08, BD-09, BD-10 accepted as designed.
 - **B-378** — Sample verification harness spike: extract fenced Rust blocks,
   classify fragments vs compilable samples, compile the compilable subset against
   the crate, and decide CI wiring.
+- **B-379** — Board follow-up audit at the first-edition declaration (or the next
+  capability wave): re-audit BD-01 progress and the B-378 outcome, refresh these
+  records. (Filed from the board's closing note.)
 
 ---
 
@@ -139,4 +148,5 @@ BD-08, BD-09, BD-10 accepted as designed.
 
 *Board note:* the next examination should re-audit BD-01 progress (page totals in
 `meta/OUTLINE.md`) and BD-02 outcomes (B-378 decision record). A suitable trigger is
-the first-edition declaration or the next user-visible capability wave.
+the first-edition declaration or the next user-visible capability wave — tracked as
+`B-379`.
