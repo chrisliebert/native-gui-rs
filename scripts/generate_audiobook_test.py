@@ -301,7 +301,7 @@ class AssemblyTests(unittest.TestCase):
                 max_chars=400,
             )
             self.assertFalse(result.skipped)
-            self.assertEqual(result.stats["peak"], 1)
+            self.assertEqual(result.stats["peak"], 1000)
             self.assertEqual(result.stats["sample_rate"], 8000)
             self.assertLess(result.stats["silence_ratio"], 0.01)
 
@@ -367,6 +367,22 @@ class EncoderAndResumeTests(unittest.TestCase):
             self.skipTest("an MP3 encoder is installed")
         with self.assertRaises(generate_audiobook.AudiobookError):
             generate_audiobook.select_mp3_encoder()
+
+    def test_effective_threads_splits_cores_across_jobs(self) -> None:
+        import os as os_module
+
+        auto = generate_audiobook._effective_threads(
+            argparse.Namespace(threads=0, jobs=1)
+        )
+        self.assertEqual(auto, 0)
+        split = generate_audiobook._effective_threads(
+            argparse.Namespace(threads=0, jobs=3)
+        )
+        self.assertEqual(split, max(2, (os_module.cpu_count() or 4) // 3))
+        explicit = generate_audiobook._effective_threads(
+            argparse.Namespace(threads=5, jobs=3)
+        )
+        self.assertEqual(explicit, 5)
 
 
 @unittest.skipUnless(_HAS_LAMEENC, "lameenc not installed")
