@@ -26,9 +26,15 @@ Engines
         python scripts/generate_audiobook.py --engine piper \
             --piper-model path/to/en_US-lessac-medium.onnx
 
-Everything except the engine itself is Python standard library, so
+MP3 output (the default) needs an encoder: ``ffmpeg`` on PATH when available,
+otherwise the in-process ``lameenc`` package::
+
+    pip install lameenc          # no system install required
+    # or: apt/brew/winget install ffmpeg   (also enables --single-file m4b)
+
+Everything except the engine and the MP3 encoder is Python standard library, so
 ``--dry-run``, ``--list``, and the unit-tests in
-``scripts/test_generate_audiobook.py`` run on a bare Python install.
+``scripts/generate_audiobook_test.py`` run on a bare Python install.
 
 Quick start
 -----------
@@ -37,20 +43,21 @@ Quick start
     python scripts/generate_audiobook.py --list                 # inventory
     python scripts/generate_audiobook.py --dry-run              # text only
     python scripts/generate_audiobook.py --chapters 1-3         # short run
-    python scripts/generate_audiobook.py                        # full book
+    python scripts/generate_audiobook.py --jobs 3               # full book, parallel
     python scripts/generate_audiobook.py --single-file m4b      # one audiobook
 
 Output layout (default ``dist/audiobook/``):
 
-* ``NN-slug.wav`` (or ``.mp3`` with ``--format mp3``) -- one file per chapter.
+* ``NN-slug.mp3`` (or ``.wav`` with ``--format wav``) -- one file per chapter.
 * ``text/NN-slug.txt`` -- with ``--dry-run`` or ``--dump-text``: the exact
   narration text sent to the engine (useful for pronunciation review).
 * ``manifest.json`` -- schema-versioned inventory with durations and voice.
 * ``the-native-contract.<ext>`` -- with ``--single-file``: the whole book as a
   single file; M4B output carries per-chapter markers.
 
-Runs are resumable: existing chapter outputs are skipped unless ``--force`` is
-passed, and the manifest accumulates results across partial runs.
+Runs are resumable: existing chapter outputs (and leftover chapter WAVs from an
+interrupted MP3 run) are skipped unless ``--force`` is passed, and the manifest
+accumulates results across partial runs.
 """
 
 from __future__ import annotations
@@ -66,6 +73,7 @@ import sys
 import time
 import urllib.request
 import wave
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -80,6 +88,7 @@ DEFAULT_BOOK_DIR = REPO_ROOT / "book"
 DEFAULT_OUT_DIR = REPO_ROOT / "dist" / "audiobook"
 DEFAULT_VOICE = "af_heart"
 DEFAULT_SPEED = 1.0
+DEFAULT_FORMAT = "mp3"
 WORDS_PER_MINUTE = 155  # narration pace used for "estimated duration" displays
 
 KOKORO_MODEL_URL = (
@@ -798,6 +807,90 @@ def _synth_text(engine: TtsEngine, text: str, problems: list[str], depth: int = 
     return b""
 
 
+SILENCE_ABS_THRESHOLD = 200  # |sample| below this counts as silence (~ -44 dBFS)
+
+
+def _pcm_stats_init() -> dict:
+    return {
+        "sum_sq": 0.0,
+        "count": 0,
+        "quiet": 0,
+        "clip": 0,
+        "run": 0,
+        "longest_quiet": 0,
+        "peak": 0,
+    }
+
+
+def _run_lengths(mask) -> list[tuple[int, bool]]:
+    """Return ``[(length, value), ...]`` runs of a 1-D boolean numpy array."""
+
+    import numpy as np
+
+    if mask.size == 0:
+        return []
+    changes = np.flatnonzero(mask[1:] != mask[:-1]) + 1
+    starts = np.concatenate(([0], changes))
+    ends = np.concatenate((changes, [mask.size]))
+    return [(int(end - start), bool(mask[start])) for start, end in zip(starts, ends)]
+
+
+def _pcm_stats_add(stats: dict, pcm: bytes) -> None:
+    """Accumulate peak/RMS/silence/clipping over one chunk of s16 PCM."""
+
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    if np is not None:
+        samples = np.frombuffer(pcm, dtype="<i2").astype(np.int32)
+        if samples.size == 0:
+            return
+        stats["peak"] = max(stats["peak"], int(np.abs(samples).max()))
+        stats["sum_sq"] += float(np.dot(samples, samples))
+        stats["count"] += int(samples.size)
+        quiet = np.abs(samples) < SILENCE_ABS_THRESHOLD
+        stats["quiet"] += int(quiet.sum())
+        stats["clip"] += int((np.abs(samples) >= 32767).sum())
+        for length, is_quiet in _run_lengths(quiet):
+            if is_quiet:
+                stats["run"] += length
+                stats["longest_quiet"] = max(stats["longest_quiet"], stats["run"])
+            else:
+                stats["run"] = 0
+        return
+    # No numpy (piper-only installs): decimated stdlib pass, approximate.
+    import array
+
+    values = array.array("h")
+    values.frombytes(pcm)
+    step = 16
+    for index in range(0, max(0, len(values) - step + 1), step):
+        value = values[index]
+        magnitude = abs(value)
+        stats["peak"] = max(stats["peak"], magnitude)
+        stats["sum_sq"] += float(value) * float(value)
+        stats["count"] += 1
+        if magnitude < SILENCE_ABS_THRESHOLD:
+            stats["quiet"] += 1
+            stats["run"] += 1
+            stats["longest_quiet"] = max(stats["longest_quiet"], stats["run"])
+        else:
+            stats["run"] = 0
+
+
+def _finalize_stats(stats: dict, sample_rate: int) -> dict:
+    count = stats["count"] or 1
+    return {
+        "peak": stats["peak"],
+        "rms": round((stats["sum_sq"] / count) ** 0.5, 1),
+        "silence_ratio": round(stats["quiet"] / count, 4),
+        "longest_silence_seconds": round(stats["longest_quiet"] / float(sample_rate), 3),
+        "clipped_samples": stats["clip"],
+        "sample_rate": sample_rate,
+    }
+
+
 @dataclass
 class ChapterResult:
     duration_seconds: float = 0.0
@@ -805,6 +898,7 @@ class ChapterResult:
     chars: int = 0
     problems: list[str] = field(default_factory=list)
     skipped: bool = False
+    stats: dict = field(default_factory=dict)
 
 
 def write_chapter_audio(
@@ -833,6 +927,7 @@ def write_chapter_audio(
     frames = 0
     speech_frames = 0
     pending_gap_ms = 0
+    stats = _pcm_stats_init()
     try:
         for position, (text, kind) in enumerate(chunks, start=1):
             if progress:
@@ -851,6 +946,7 @@ def write_chapter_audio(
                 writer.writeframes(pcm)
                 frames += len(pcm) // 2
                 speech_frames += len(pcm) // 2
+                _pcm_stats_add(stats, pcm)
             pending_gap_ms = heading_gap_ms if kind == "heading" else paragraph_gap_ms
         if writer is None:  # zero chunks (empty chapter)
             result.skipped = True
@@ -859,14 +955,128 @@ def write_chapter_audio(
     finally:
         if writer is not None:
             writer.close()
-    if speech_frames == 0:
-        # Nothing but gaps means every synthesis attempt failed; never ship silence.
+    if speech_frames == 0 or stats["peak"] == 0:
+        # No frames at all, or nothing but digital silence: every synthesis
+        # attempt failed (or returned silence); never ship a dead chapter.
         result.skipped = True
         tmp.unlink(missing_ok=True)
         return result
     tmp.replace(output)
     result.duration_seconds = frames / float(engine.sample_rate)
+    result.stats = _finalize_stats(stats, engine.sample_rate)
     return result
+
+
+_WORKER_ENGINE: Optional[TtsEngine] = None
+
+
+def _worker_engine_config(args: argparse.Namespace) -> dict:
+    """Picklable engine settings handed to every worker process."""
+
+    return {
+        "engine": args.engine,
+        "voice": args.voice,
+        "lang": args.lang,
+        "speed": args.speed,
+        "model_path": args.model_path,
+        "voices_path": args.voices_path,
+        "piper_model": args.piper_model,
+        "piper_voice": args.piper_voice,
+        "no_download": args.no_download,
+        "download_models": False,
+        "cache_dir": str(args.cache_dir),
+    }
+
+
+def _init_worker(config: dict) -> None:
+    global _WORKER_ENGINE
+    config = dict(config)
+    cache = Path(config.pop("cache_dir"))
+    _WORKER_ENGINE = build_engine(argparse.Namespace(**config), cache)
+
+
+def _worker_render(payload: dict) -> dict:
+    """Render one chapter to WAV inside a worker process; returns plain data."""
+
+    if _WORKER_ENGINE is None:  # pragma: no cover - defensive
+        raise RuntimeError("worker engine was not initialized")
+    blocks = [NarrationBlock(text=text, kind=kind) for text, kind in payload["blocks"]]
+    result = write_chapter_audio(
+        _WORKER_ENGINE,
+        blocks,
+        Path(payload["output"]),
+        paragraph_gap_ms=payload["gap_ms"],
+        heading_gap_ms=payload["heading_gap_ms"],
+        max_chars=payload["max_chars"],
+    )
+    return {
+        "duration": result.duration_seconds,
+        "skipped": result.skipped,
+        "problems": list(result.problems),
+        "stats": dict(result.stats),
+    }
+
+
+def _chapter_needs_render(chapter: Chapter, args: argparse.Namespace, out_dir: Path) -> bool:
+    """True when a chapter has no final audio and no reusable WAV on disk."""
+
+    if args.force:
+        return True
+    wav = out_dir / _chapter_output_name(chapter, "wav")
+    final = out_dir / _chapter_output_name(chapter, args.format)
+    if final.is_file():
+        return False
+    if args.format == "mp3" and wav.is_file():
+        return False  # leftover WAVs from an interrupted run are reused
+    return True
+
+
+def _render_chapters_parallel(
+    selected: Sequence[Chapter],
+    prepared: dict[str, list[NarrationBlock]],
+    args: argparse.Namespace,
+    out_dir: Path,
+) -> dict[str, ChapterResult]:
+    """Render every chapter that needs synthesis across ``--jobs`` workers."""
+
+    pending = [c for c in selected if _chapter_needs_render(c, args, out_dir)]
+    if not pending:
+        return {}
+    print(f"Rendering {len(pending)} chapter(s) with {args.jobs} parallel workers ...")
+    payloads = [
+        {
+            "chapter": c.rel,
+            "title": c.title,
+            "output": str(out_dir / _chapter_output_name(c, "wav")),
+            "blocks": [(b.text, b.kind) for b in prepared[c.rel]],
+            "gap_ms": args.gap_ms,
+            "heading_gap_ms": args.heading_gap_ms,
+            "max_chars": args.max_chars,
+        }
+        for c in pending
+    ]
+    results: dict[str, ChapterResult] = {}
+    with ProcessPoolExecutor(
+        max_workers=args.jobs, initializer=_init_worker, initargs=(_worker_engine_config(args),)
+    ) as pool:
+        futures = {pool.submit(_worker_render, payload): payload for payload in payloads}
+        for future in as_completed(futures):
+            payload = futures[future]
+            try:
+                data = future.result()
+            except Exception as exc:  # noqa: BLE001 - worker failures vary
+                print(f"    worker failed: {payload['title']} ({exc})")
+                data = {"duration": 0.0, "skipped": True, "problems": [str(exc)]}
+            result = ChapterResult(
+                duration_seconds=float(data["duration"]),
+                problems=list(data["problems"]),
+                stats=dict(data.get("stats") or {}),
+            )
+            result.skipped = bool(data["skipped"])
+            results[payload["chapter"]] = result
+            if not result.skipped:
+                print(f"    rendered: {payload['title']} ({_fmt_seconds(result.duration_seconds)})")
+    return results
 
 
 def _ffmpeg() -> str:
@@ -887,11 +1097,80 @@ def _run_ffmpeg(command: list[str]) -> None:
         )
 
 
-def encode_mp3(wav_path: Path, mp3_path: Path) -> None:
-    _run_ffmpeg([
-        _ffmpeg(), "-y", "-loglevel", "error", "-i", str(wav_path),
-        "-codec:a", "libmp3lame", "-q:a", "4", str(mp3_path),
-    ])
+MP3_BIT_RATE_KBPS = 64
+
+
+class Mp3Encoder:
+    """WAV -> MP3 converter contract (ffmpeg or the in-process lameenc)."""
+
+    name = "?"
+
+    def encode(self, wav_path: Path, mp3_path: Path) -> None:  # pragma: no cover
+        raise NotImplementedError
+
+
+class FfmpegMp3Encoder(Mp3Encoder):
+    name = "ffmpeg (libmp3lame)"
+
+    def encode(self, wav_path: Path, mp3_path: Path) -> None:
+        _run_ffmpeg([
+            _ffmpeg(), "-y", "-loglevel", "error", "-i", str(wav_path),
+            "-codec:a", "libmp3lame", "-q:a", "4", str(mp3_path),
+        ])
+
+
+class LameencMp3Encoder(Mp3Encoder):
+    """Pure-pip MP3 encoding for hosts without ffmpeg (LAME under the hood)."""
+
+    name = "lameenc"
+
+    def encode(self, wav_path: Path, mp3_path: Path) -> None:
+        import lameenc
+
+        tmp = mp3_path.with_name(mp3_path.name + ".part")
+        with wave.open(str(wav_path), "rb") as reader:
+            if reader.getsampwidth() != 2:
+                raise AudiobookError("MP3 encoding expects 16-bit PCM WAV input")
+            encoder = lameenc.Encoder()
+            encoder.set_bit_rate(MP3_BIT_RATE_KBPS)
+            encoder.set_in_sample_rate(reader.getframerate())
+            encoder.set_channels(reader.getnchannels())
+            if hasattr(encoder, "set_quality"):
+                encoder.set_quality(2)
+            with open(tmp, "wb") as handle:
+                while True:
+                    frames = reader.readframes(64 * 1024)
+                    if not frames:
+                        break
+                    handle.write(encoder.encode(frames))
+                handle.write(encoder.flush())
+        tmp.replace(mp3_path)
+
+
+def select_mp3_encoder() -> Mp3Encoder:
+    """Prefer ffmpeg when it is on PATH; fall back to the lameenc package."""
+
+    if shutil.which("ffmpeg"):
+        return FfmpegMp3Encoder()
+    try:
+        import lameenc  # noqa: F401
+    except ImportError as exc:
+        raise AudiobookError(
+            "MP3 output needs an encoder: install ffmpeg on PATH, or 'pip install "
+            f"lameenc' for the in-process encoder ({exc})"
+        ) from exc
+    return LameencMp3Encoder()
+
+
+def _wav_duration(path: Path) -> float:
+    """Duration in seconds of a PCM WAV file (0.0 when it cannot be read)."""
+
+    try:
+        with wave.open(str(path), "rb") as reader:
+            rate = reader.getframerate()
+            return reader.getnframes() / float(rate) if rate else 0.0
+    except (OSError, wave.Error):
+        return 0.0
 
 
 def _ffmeta_escape(value: str) -> str:
@@ -909,11 +1188,12 @@ def build_single_file(
     entries: Sequence[dict],
     title: str,
     single_format: str,
+    mp3_encoder: Optional[Mp3Encoder] = None,
 ) -> Path:
     """Concatenate chapter WAVs into one book file (wav / mp3 / m4b).
 
-    ``m4b`` (and ``mp3``) use ffmpeg; M4B carries per-chapter markers so
-    audiobook players can navigate chapters.
+    ``mp3`` uses the selected MP3 encoder; ``m4b`` additionally needs ffmpeg
+    (it carries per-chapter markers so audiobook players can navigate).
     """
 
     wavs = []
@@ -988,11 +1268,7 @@ def build_single_file(
         ]
     metadata.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if single_format == "mp3":
-        _run_ffmpeg([
-            _ffmpeg(), "-y", "-loglevel", "error", "-i", str(combined),
-            "-i", str(metadata), "-map_metadata", "1",
-            "-codec:a", "libmp3lame", "-q:a", "4", str(target),
-        ])
+        (mp3_encoder or select_mp3_encoder()).encode(combined, target)
     elif single_format == "m4b":
         _run_ffmpeg([
             _ffmpeg(), "-y", "-loglevel", "error", "-i", str(combined),
@@ -1096,11 +1372,13 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
         raise AudiobookError("no chapters selected (check --chapters / --title-contains)")
 
     extension = args.format
+    mp3_encoder: Optional[Mp3Encoder] = None
     if not args.dry_run:
-        if extension == "mp3" and not shutil.which("ffmpeg"):
-            raise AudiobookError("--format mp3 needs ffmpeg on PATH (or use --format wav)")
-        if args.single_file in ("mp3", "m4b") and not shutil.which("ffmpeg"):
-            raise AudiobookError(f"--single-file {args.single_file} needs ffmpeg on PATH")
+        if extension == "mp3" or args.single_file == "mp3":
+            mp3_encoder = select_mp3_encoder()
+            print(f"MP3 encoder: {mp3_encoder.name}")
+        if args.single_file == "m4b" and not shutil.which("ffmpeg"):
+            raise AudiobookError("--single-file m4b needs ffmpeg on PATH")
         if args.format == "mp3" and args.single_file != "none" and not args.keep_wav:
             raise AudiobookError(
                 "--single-file needs the chapter WAVs; add --keep-wav (or use --format wav)"
@@ -1120,13 +1398,20 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
         manifest["engine_detail"] = engine.describe()
         manifest["speed"] = args.speed
 
+    prepared: dict[str, list[NarrationBlock]] = {
+        chapter.rel: _narration_for(chapter, args) for chapter in selected
+    }
+    render_results: dict[str, ChapterResult] = {}
+    if engine is not None and args.jobs > 1:
+        render_results = _render_chapters_parallel(selected, prepared, args, out_dir)
+
     text_dir = out_dir / "text"
     failures = 0
     total_words = 0
     total_seconds = 0.0
     for position, chapter in enumerate(selected, start=1):
         print(f"[{position}/{len(selected)}] {chapter.title}")
-        blocks = _narration_for(chapter, args)
+        blocks = prepared[chapter.rel]
         words = sum(len(b.text.split()) for b in blocks)
         total_words += words
 
@@ -1156,25 +1441,36 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             print(f"    {words:,} words -> {entry['text_file']}")
         else:
             recorded = previous.get("output")
+            wav_output = out_dir / _chapter_output_name(chapter, "wav")
             if recorded and (out_dir / recorded).is_file() and not args.force:
                 print(f"    skip (already generated: {recorded})")
                 total_seconds += float(previous.get("duration_seconds") or 0.0)
             else:
                 assert engine is not None
+                result = render_results.get(chapter.rel)
+                if (
+                    result is None
+                    and args.format == "mp3"
+                    and wav_output.is_file()
+                    and not args.force
+                ):
+                    result = ChapterResult(duration_seconds=_wav_duration(wav_output))
+                    print("    reusing chapter WAV from an earlier run")
 
-                def progress(done: int, total: int) -> None:
-                    print(f"    chunk {done}/{total}", end="\r", flush=True)
+                if result is None:
+                    def progress(done: int, total: int) -> None:
+                        print(f"    chunk {done}/{total}", end="\r", flush=True)
 
-                result = write_chapter_audio(
-                    engine,
-                    blocks,
-                    output,
-                    paragraph_gap_ms=args.gap_ms,
-                    heading_gap_ms=args.heading_gap_ms,
-                    max_chars=args.max_chars,
-                    progress=progress,
-                )
-                print(" " * 40, end="\r")
+                    result = write_chapter_audio(
+                        engine,
+                        blocks,
+                        wav_output,
+                        paragraph_gap_ms=args.gap_ms,
+                        heading_gap_ms=args.heading_gap_ms,
+                        max_chars=args.max_chars,
+                        progress=progress,
+                    )
+                    print(" " * 40, end="\r")
                 if result.skipped:
                     failures += 1
                     print(f"    FAILED: no audio produced for {chapter.rel}")
@@ -1185,6 +1481,8 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                 entry["output"] = stem
                 if result.problems:
                     entry["problems"] = result.problems
+                if result.stats:
+                    entry["stats"] = result.stats
                 total_seconds += result.duration_seconds
                 if args.dump_text:
                     text_path = text_dir / f"{Path(stem).stem}.txt"
@@ -1200,14 +1498,16 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                         "(recorded in the manifest)"
                     )
                 if args.format == "mp3":
-                    mp3_path = output.with_suffix(".mp3")
-                    encode_mp3(output, mp3_path)
+                    assert mp3_encoder is not None
+                    mp3_path = out_dir / _chapter_output_name(chapter, "mp3")
+                    mp3_encoder.encode(wav_output, mp3_path)
                     entry["output"] = mp3_path.name
                     if not args.keep_wav:
-                        output.unlink(missing_ok=True)
+                        wav_output.unlink(missing_ok=True)
                     print(f"    encoded -> {mp3_path.name}")
 
         manifest.setdefault("chapters", {})[chapter.rel] = entry
+        save_manifest(manifest_path, manifest)
 
     manifest["selected"] = [
         {"index": c.index, "title": c.title, "source": c.rel} for c in selected
@@ -1231,7 +1531,9 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             for c in selected
             if manifest.get("chapters", {}).get(c.rel, {}).get("output")
         ]
-        build_single_file(out_dir, entries, "The Native Contract", args.single_file)
+        build_single_file(
+            out_dir, entries, "The Native Contract", args.single_file, mp3_encoder
+        )
 
     if failures:
         print(f"{failures} chapter(s) produced no audio; see the log above")
@@ -1271,7 +1573,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="generate_audiobook.py",
         description="Generate a spoken-word audiobook of book/ (The Native Contract).",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        epilog="Engines: kokoro-onnx (recommended), piper. Everything else is stdlib.",
+        epilog="Engines: kokoro-onnx (recommended), piper. MP3: ffmpeg or lameenc.",
     )
     parser.add_argument("--book-dir", type=Path, default=DEFAULT_BOOK_DIR,
                         help="manuscript root containing SUMMARY.md")
@@ -1306,12 +1608,14 @@ def build_parser() -> argparse.ArgumentParser:
                         help="convert Markdown to narration text only; no engine needed")
     parser.add_argument("--dump-text", action="store_true",
                         help="also write narration text files next to the audio")
-    parser.add_argument("--format", choices=["wav", "mp3"], default="wav",
-                        help="per-chapter audio format (mp3 needs ffmpeg)")
+    parser.add_argument("--format", choices=["mp3", "wav"], default=DEFAULT_FORMAT,
+                        help="per-chapter audio format (mp3 needs ffmpeg or lameenc)")
     parser.add_argument("--keep-wav", action="store_true",
                         help="keep intermediate WAVs when --format mp3")
     parser.add_argument("--single-file", choices=["none", "wav", "mp3", "m4b"], default="none",
                         help="combine all chapters into one book file (m4b = chapters)")
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="parallel chapter-synthesis worker processes")
     parser.add_argument("--force", action="store_true",
                         help="regenerate chapters whose output already exists")
     parser.add_argument("--read-code", action="store_true",
@@ -1342,6 +1646,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if not 0.5 <= args.speed <= 2.0:
         print("error: --speed must be between 0.5 and 2.0", file=sys.stderr)
+        return 2
+    if args.jobs < 1:
+        print("error: --jobs must be at least 1", file=sys.stderr)
         return 2
 
     if args.list_voices:
