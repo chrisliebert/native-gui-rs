@@ -79,22 +79,26 @@ are added, renamed, or moved.
 
 An audiobook generator ships with the manuscript: `scripts/generate_audiobook.py`
 reads `book/SUMMARY.md` order, converts every chapter from Markdown to narration
-prose, and synthesizes one audio file per chapter with an open-source TTS engine —
+prose, and synthesizes one 24 kHz mono MP3 per chapter with an open-source TTS engine —
 Kokoro-82M through `kokoro-onnx` by default (the model auto-downloads on first use),
 with a lighter `piper-tts` fallback.
 
 ```bash
-pip install kokoro-onnx soundfile                 # once (or: pip install piper-tts)
-python scripts/generate_audiobook.py --list       # inventory + duration estimate
-python scripts/generate_audiobook.py --dry-run    # narration text only, no engine
-python scripts/generate_audiobook.py              # synthesize into dist/audiobook/
+pip install kokoro-onnx soundfile lameenc          # engine + MP3 encoder
+python scripts/generate_audiobook.py --list        # inventory + duration estimate
+python scripts/generate_audiobook.py --dry-run     # narration text only, no engine
+python scripts/generate_audiobook.py --jobs 3      # synthesize into dist/audiobook/
+python scripts/analyze_audiobook.py                # QA report over the result
 ```
 
-Runs are resumable (chapters whose audio already exists are skipped) and
-`--single-file m4b` combines everything into one chapter-marked audiobook when
-ffmpeg is available. Code blocks, mermaid diagrams, and tables are intentionally
-not narrated; `--read-code` opts code in. Listeners should treat the Markdown as the
-source of truth, exactly as reviewers do.
+MP3 encoding uses ffmpeg when it is on PATH, otherwise the in-process `lameenc`
+package; `--format wav` keeps lossless intermediates, and `--single-file m4b`
+combines everything into one chapter-marked audiobook when ffmpeg is available.
+Runs are resumable — finished chapters and leftover WAVs from an interrupted run
+are reused — and `scripts/analyze_audiobook.py` reports duration, pace, silence,
+clipping, and manifest consistency per chapter. Code blocks, mermaid diagrams, and
+tables are intentionally not narrated; `--read-code` opts code in. Listeners should
+treat the Markdown as the source of truth, exactly as reviewers do.
 
 ## Maintained by the project, for the project
 

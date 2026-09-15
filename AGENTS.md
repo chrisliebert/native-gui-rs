@@ -22,7 +22,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `python scripts/check_backlog.py` — validate backlog table hygiene (8 cells per row, unique ids, valid status/priority, one contiguous data table, claims younger than 24 h, resolved id references) after editing `docs/backlog.md`; `--fix` repairs malformed rows and table-splitting blank lines in place. `python scripts/check_backlog_test.py` runs the checker's fixture tests.
 - `python scripts/check_example_coverage.py` — verify `gui_widget_*`/`mock_widget_*` twins and mock/native runner-script wiring for every example.
 - `python scripts/check_book.py` — validate *The Native Contract* (`book/`): SUMMARY↔files parity, chapter skeletons, relative links, and `meta/OUTLINE.md` references; `--pages` prints word/page totals, `--self-test` runs the checker's fixtures.
-- `python scripts/generate_audiobook.py --dry-run` — convert `book/` to narration text (add `kokoro-onnx` or `piper-tts` and drop `--dry-run` to synthesize audio into `dist/audiobook/`); `python scripts/generate_audiobook_test.py` runs its fixture tests.
+- `python scripts/generate_audiobook.py --dry-run` — convert `book/` to narration text (add `kokoro-onnx` plus `lameenc` or `ffmpeg` and drop `--dry-run` to synthesize MP3s into `dist/audiobook/`; `--jobs N` renders chapters in parallel); `python scripts/analyze_audiobook.py` audits the output; both scripts have fixture-test suites (`*_test.py`).
 - `cargo check --features gtk-backend --lib` — check the Linux backend.
 - `cargo check --examples --features gtk-backend` — type-check native examples against GTK.
 - `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).

@@ -541,19 +541,49 @@ class KokoroOnnxEngine(TtsEngine):
 
     name = "kokoro-onnx"
 
-    def __init__(self, model_path: Path, voices_path: Path, voice: str, speed: float, lang: str):
+    def __init__(
+        self,
+        model_path: Path,
+        voices_path: Path,
+        voice: str,
+        speed: float,
+        lang: str,
+        session_threads: int = 0,
+    ):
         import numpy  # noqa: F401  (provided by kokoro-onnx's dependencies)
         from kokoro_onnx import Kokoro
 
         self._numpy = numpy
-        self._kokoro = Kokoro(str(model_path), str(voices_path))
+        self._session_threads = session_threads
+        if session_threads > 0:
+            # Bound each worker's ONNX session so parallel jobs cannot
+            # oversubscribe the CPU -- ONNX Runtime threads spin-wait, so
+            # more threads than cores makes every worker drastically slower.
+            import onnxruntime as rt
+
+            options = rt.SessionOptions()
+            options.intra_op_num_threads = session_threads
+            options.inter_op_num_threads = 1
+            try:  # don't spin-wait -- several worker sessions share the CPU
+                options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                options.add_session_config_entry("session.inter_op.allow_spinning", "0")
+            except Exception:  # noqa: BLE001 - older onnxruntime builds lack these knobs
+                pass
+            session = rt.InferenceSession(
+                str(model_path), sess_options=options, providers=["CPUExecutionProvider"]
+            )
+            session._model_path = str(model_path)  # from_session() reads this field
+            self._kokoro = Kokoro.from_session(session, str(voices_path))
+        else:
+            self._kokoro = Kokoro(str(model_path), str(voices_path))
         self.voice = voice
         self.speed = speed
         self.lang = lang
         self.sample_rate = 24000
 
     def describe(self) -> str:
-        return f"kokoro-onnx voice={self.voice} speed={self.speed}"
+        threads = f" threads={self._session_threads}" if self._session_threads else ""
+        return f"kokoro-onnx voice={self.voice} speed={self.speed}{threads}"
 
     def synthesize(self, text: str) -> bytes:
         samples, sample_rate = self._kokoro.create(
@@ -735,6 +765,18 @@ def _ensure_piper_model(args: argparse.Namespace, cache: Path) -> Path:
     return preferred[0]
 
 
+def _effective_threads(args: argparse.Namespace) -> int:
+    """Session thread budget: explicit ``--threads``, else cores split by jobs."""
+
+    explicit = int(getattr(args, "threads", 0) or 0)
+    if explicit > 0:
+        return explicit
+    jobs = int(getattr(args, "jobs", 1) or 1)
+    if jobs > 1:
+        return max(2, (os.cpu_count() or 4) // jobs)
+    return 0
+
+
 def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
     """Instantiate the TTS engine (``auto`` tries Kokoro first, then Piper)."""
 
@@ -751,7 +793,10 @@ def build_engine(args: argparse.Namespace, cache: Path) -> TtsEngine:
                         "'pip install kokoro-onnx soundfile'"
                     ) from exc
                 model, voices = _ensure_kokoro_files(args, cache)
-                engine = KokoroOnnxEngine(model, voices, args.voice, args.speed, args.lang)
+                engine = KokoroOnnxEngine(
+                    model, voices, args.voice, args.speed, args.lang,
+                    session_threads=_effective_threads(args),
+                )
                 print(f"Engine: {engine.describe()}")
                 return engine
             if name == "piper":
@@ -843,7 +888,8 @@ def _pcm_stats_add(stats: dict, pcm: bytes) -> None:
     except ImportError:
         np = None
     if np is not None:
-        samples = np.frombuffer(pcm, dtype="<i2").astype(np.int32)
+        # float64 accumulation: int32 dot products overflow on long chunks
+        samples = np.frombuffer(pcm, dtype="<i2").astype(np.float64)
         if samples.size == 0:
             return
         stats["peak"] = max(stats["peak"], int(np.abs(samples).max()))
@@ -984,6 +1030,8 @@ def _worker_engine_config(args: argparse.Namespace) -> dict:
         "piper_voice": args.piper_voice,
         "no_download": args.no_download,
         "download_models": False,
+        "threads": int(getattr(args, "threads", 0) or 0),
+        "jobs": int(getattr(args, "jobs", 1) or 1),
         "cache_dir": str(args.cache_dir),
     }
 
@@ -1616,6 +1664,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="combine all chapters into one book file (m4b = chapters)")
     parser.add_argument("--jobs", type=int, default=1,
                         help="parallel chapter-synthesis worker processes")
+    parser.add_argument("--threads", type=int, default=0,
+                        help="ONNX intra-op threads per engine (0 = auto: all cores, "
+                             "or cores divided by --jobs)")
     parser.add_argument("--force", action="store_true",
                         help="regenerate chapters whose output already exists")
     parser.add_argument("--read-code", action="store_true",
