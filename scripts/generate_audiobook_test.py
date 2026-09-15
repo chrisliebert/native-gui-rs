@@ -10,8 +10,10 @@ bare Python install from any directory and in the CI hygiene job::
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -29,6 +31,13 @@ sys.modules[SPEC.name] = generate_audiobook  # dataclasses resolve via sys.modul
 SPEC.loader.exec_module(generate_audiobook)
 
 BOOK_DIR = SCRIPT.parent.parent / "book"
+
+try:
+    import lameenc as _lameenc_probe  # type: ignore[import-not-found]  # noqa: F401
+
+    _HAS_LAMEENC = True
+except ImportError:
+    _HAS_LAMEENC = False
 
 SUMMARY_FIXTURE = """\
 # Summary
@@ -217,7 +226,7 @@ class ChunkingTests(unittest.TestCase):
 
 
 class StubEngine(generate_audiobook.TtsEngine):
-    """Deterministic engine double: 0.1 s of constant PCM per chunk."""
+    """Deterministic engine double: 0.1 s of constant audible PCM per chunk."""
 
     name = "stub"
     sample_rate = 8000
@@ -230,7 +239,7 @@ class StubEngine(generate_audiobook.TtsEngine):
         self.calls.append(text)
         if self.fail_all:
             raise RuntimeError("stub failure")
-        return b"\x01\x00" * 800
+        return int(1000).to_bytes(2, "little", signed=True) * 800
 
 
 class AssemblyTests(unittest.TestCase):
@@ -277,6 +286,107 @@ class AssemblyTests(unittest.TestCase):
             self.assertTrue(result.skipped)
             self.assertFalse(target.exists())
             self.assertTrue(result.problems)
+
+    def test_write_chapter_audio_records_speech_stats(self) -> None:
+        blocks = [generate_audiobook.NarrationBlock("Stats check here.", "paragraph")]
+        engine = StubEngine()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "01-stats.wav"
+            result = generate_audiobook.write_chapter_audio(
+                engine,
+                blocks,
+                target,
+                paragraph_gap_ms=100,
+                heading_gap_ms=200,
+                max_chars=400,
+            )
+            self.assertFalse(result.skipped)
+            self.assertEqual(result.stats["peak"], 1)
+            self.assertEqual(result.stats["sample_rate"], 8000)
+            self.assertLess(result.stats["silence_ratio"], 0.01)
+
+    def test_all_silent_synthesis_is_not_shipped(self) -> None:
+        class SilentEngine(generate_audiobook.TtsEngine):
+            name = "silent"
+            sample_rate = 8000
+
+            def synthesize(self, text: str) -> bytes:
+                return b"\x00\x00" * 800
+
+        blocks = [generate_audiobook.NarrationBlock("Silent output.", "paragraph")]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "01-silent.wav"
+            result = generate_audiobook.write_chapter_audio(
+                SilentEngine(),
+                blocks,
+                target,
+                paragraph_gap_ms=100,
+                heading_gap_ms=200,
+                max_chars=400,
+            )
+            self.assertTrue(result.skipped)
+            self.assertFalse(target.exists())
+
+
+class EncoderAndResumeTests(unittest.TestCase):
+    def test_default_output_format_is_mp3(self) -> None:
+        args = generate_audiobook.build_parser().parse_args([])
+        self.assertEqual(args.format, "mp3")
+        self.assertEqual(args.jobs, 1)
+
+    def test_wav_duration_reads_frame_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tone.wav"
+            with wave.open(str(path), "wb") as writer:
+                writer.setnchannels(1)
+                writer.setsampwidth(2)
+                writer.setframerate(8000)
+                writer.writeframes(b"\x00\x01" * 4000)
+            self.assertAlmostEqual(
+                generate_audiobook._wav_duration(path), 0.5, delta=0.001
+            )
+
+    def test_chapter_needs_render_respects_existing_outputs(self) -> None:
+        chapter = generate_audiobook.Chapter(
+            index=3, title="Test Chapter", rel="part-1/t.md", path=Path("t.md"), part="Part I"
+        )
+        args = argparse.Namespace(force=False, format="mp3")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertTrue(generate_audiobook._chapter_needs_render(chapter, args, out))
+            wav_name = generate_audiobook._chapter_output_name(chapter, "wav")
+            (out / wav_name).write_bytes(b"RIFF")
+            self.assertFalse(generate_audiobook._chapter_needs_render(chapter, args, out))
+            (out / generate_audiobook._chapter_output_name(chapter, "mp3")).write_bytes(b"ID3")
+            self.assertFalse(generate_audiobook._chapter_needs_render(chapter, args, out))
+            args.force = True
+            self.assertTrue(generate_audiobook._chapter_needs_render(chapter, args, out))
+
+    def test_select_mp3_encoder_requires_an_encoder(self) -> None:
+        if shutil.which("ffmpeg") is not None or _HAS_LAMEENC:
+            self.skipTest("an MP3 encoder is installed")
+        with self.assertRaises(generate_audiobook.AudiobookError):
+            generate_audiobook.select_mp3_encoder()
+
+
+@unittest.skipUnless(_HAS_LAMEENC, "lameenc not installed")
+class LameencEncoderTests(unittest.TestCase):
+    def test_encode_writes_mp3_frames(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "in.wav"
+            with wave.open(str(wav_path), "wb") as writer:
+                writer.setnchannels(1)
+                writer.setsampwidth(2)
+                writer.setframerate(24000)
+                writer.writeframes(b"\x11\x22" * 48000)  # 2 s of non-silence
+            mp3_path = Path(tmp) / "out.mp3"
+            generate_audiobook.LameencMp3Encoder().encode(wav_path, mp3_path)
+            data = mp3_path.read_bytes()
+            self.assertGreater(len(data), 2000)
+            self.assertTrue(
+                data[:3] == b"ID3" or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0),
+                "output should start with an MP3 frame or ID3 tag",
+            )
 
 
 class BookIntegrationTests(unittest.TestCase):
