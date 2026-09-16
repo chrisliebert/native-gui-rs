@@ -19,7 +19,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    WidgetId, WidgetKind, WidgetSpec,
 };
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying

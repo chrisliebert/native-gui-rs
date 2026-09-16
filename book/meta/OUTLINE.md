@@ -97,8 +97,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 Measured 2026-09-16 (post-cadence draft + defense revision, refreshed after the
 PG-002, NPC-002…NPC-005, WXEX-003, WXEX-004, B-260, B-262, B-397, B-380
 guard-table, and APP-001 notepad-polish maintenance syncs): 35 chapters + 6
-appendices + front matter + part intros = 50 content files, 71,964 words ≈
-**243.3 pages** (`python scripts/check_book.py --pages` is authoritative).
+appendices + front matter + part intros = 50 content files, 73,297 words ≈
+**244.3 pages** (`python scripts/check_book.py --pages` is authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
