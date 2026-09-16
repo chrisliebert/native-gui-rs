@@ -33,6 +33,9 @@ design process (Chapter 23) rather than by accretion.
 | Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
 | Dialogs | `FileChooserDialog`, `AlertDialog` |
 
+![Inventory of native-gui-rs widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
+*Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
+
 The variant is more than a tag: it selects the native control (Part III documents
 each mapping), the setter surface that applies to the widget, the focusability
 default, and the accessibility defaults. `WidgetKind` derives `Serialize` and
@@ -341,6 +344,9 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     Ok(window)
 }
 ```
+
+![Multi-widget baseline composite layout on Windows](../../docs/screenshots/windows/widgets/gui_multi_widget.png)
+*Figure 5.2: Composite native window exercising buttons, labels, text inputs, and choice widgets in one layout (gui_multi_widget).*
 
 Reading the listing against this chapter's rules:
 

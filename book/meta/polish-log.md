@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 36 — Part I Foundations visual grounding (2026-09-15)
+
+- Scope: `book/part-1-foundations/ch-01-why-native.md`,
+  `book/part-1-foundations/ch-02-rust-gui-landscape.md`,
+  `book/part-1-foundations/ch-03-hello-window.md`,
+  `book/part-1-foundations/ch-04-architecture.md`,
+  `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: embedded relevant native screenshots and architectural figures across
+  all five Part I chapters in conformance with `meta/STYLE.md` figure captioning:
+  Figure 1.1 (`native-window.png`), Figure 1.2 (`desktop-composition.png`),
+  Figure 2.1 (`architecture-diagram.png`), Figure 3.1 (`gui_widget_window.png`),
+  Figure 3.2 (`gui_widget_button.png`), Figure 4.3 (`architecture-diagram.png`),
+  Figure 5.1 (`widget-vocabulary.png`), and Figure 5.2 (`gui_multi_widget.png`);
+  updated measured page and word totals in `meta/OUTLINE.md` (241.8 pp, 72,551 words).
+- Trigger: B-419 (BOOK-IMG-003, GH-064).
+
 ## Pass 35 — Book screenshot integration epic & visual grounding standards (2026-09-15)
 
 - Scope: `docs/prd-book-screenshot-integration.md`, `book/meta/STYLE.md`,

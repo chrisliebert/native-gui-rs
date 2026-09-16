@@ -84,6 +84,9 @@ feature enabled. The guard exists so that this example, which is also the tutori
 runs meaningfully under `cargo run --example first_app` with default (empty) features
 in CI.
 
+![Minimal native window control on Windows](../../docs/screenshots/windows/widgets/gui_widget_window.png)
+*Figure 3.1: A minimal native window frame initialized with system chrome on Windows Win32 (gui_widget_window).*
+
 Three moving parts carry the whole design:
 
 1. **`app::run`** selects the backend for the current build, initializes the platform
@@ -97,6 +100,9 @@ Three moving parts carry the whole design:
 3. **`Routes<Msg>`** maps widget ids to your own message type. Instead of matching
    every `UiEvent` variant and comparing `WidgetId`s, your code answers
    `Msg::Increment` — or ignores it, because routing is ignore-by-default.
+
+![Native Button control in active state](../../docs/screenshots/windows/widgets/gui_widget_button.png)
+*Figure 3.2: Native push button control in default and focused states (gui_widget_button).*
 
 Chapter 7 dissects the app pattern and the routing system in depth. For now, the
 important claim: **nothing in this listing is platform-specific.** There is no

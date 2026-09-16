@@ -22,11 +22,11 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.2 | polished* |
-| 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
-| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.6 | polished* |
-| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.2 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 8.6 | polished* |
+| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.3 | polished* |
+| 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
+| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
+| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.3 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 8.7 | polished* |
 
 ## Part II — Building Applications
 
@@ -107,14 +107,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.2 |
-| Part I | 68 | 33.7 |
+| Part I | 68 | 34.3 |
 | Part II | 138 | 78.6 |
 | Part III | 104 | 42.0 |
 | Part IV | 68 | 30.0 |
 | Part V | 74 | 25.3 |
 | Part VI | 26 | 10.1 |
 | Appendices | 35 | 13.2 |
-| **Total** | **523** | **239.9** |
+| **Total** | **523** | **241.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
