@@ -28,6 +28,7 @@ This directory is organized by how a contributor uses the project. The files bel
 - [macOS Requirements](macos-requirements.md) - Cocoa backend requirements and acceptance scope.
 - [macOS Detailed Design](macos-detailed-design.md) - Cocoa backend architecture and implementation plan.
 - [macOS Test Plan](macos-test-plan.md) - platform-specific Cocoa validation.
+- [macOS Contributor Runbook](macos-contributor-runbook.md) - macOS host setup, cross-target checks, native smoke order, screenshot evidence, and backlog closure rules.
 - [File Manager PRD](prd-file-manager.md) - file-manager product scope and acceptance criteria.
 - [Photo Gallery PRD](prd-photo-gallery.md) - photo-gallery user stories, UX design, architecture, and delivery plan.
 - [Paint App PRD](prd-paint-app.md) - paint application user stories, tool/UX specification, engine architecture, and delivery plan.

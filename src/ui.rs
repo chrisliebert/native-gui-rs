@@ -1100,6 +1100,16 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         scene: &crate::CanvasScene,
     ) -> GuiResult<()> {
+        if !scene.logical_width.is_finite()
+            || !scene.logical_height.is_finite()
+            || scene.logical_width <= 0.0
+            || scene.logical_height <= 0.0
+        {
+            return Err(GuiError::Backend(
+                "Canvas scene logical size must be finite and positive".to_owned(),
+            ));
+        }
+
         let spec = self.require_property(widget_id, WidgetProperty::CanvasScene)?;
         spec.canvas_scene = Some(scene.clone());
         self.backend.set_canvas_scene(widget_id, scene)
@@ -2543,6 +2553,31 @@ mod tests {
 
         assert!(crate::CanvasSurface::from_rgba(4, 4, vec![0; 63]).is_err());
         assert!(crate::CanvasSurface::from_rgba(0, 4, Vec::new()).is_err());
+    }
+
+    #[test]
+    fn canvas_scene_rejects_invalid_logical_size() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+
+        let invalid = crate::CanvasScene {
+            logical_width: 0.0,
+            logical_height: 10.0,
+            primitives: vec![],
+        };
+
+        let err = ui
+            .set_canvas_scene(canvas, &invalid)
+            .expect_err("canvas scenes must have positive finite logical dimensions");
+
+        assert_eq!(
+            err,
+            GuiError::Backend("Canvas scene logical size must be finite and positive".to_owned())
+        );
     }
 
     #[test]
