@@ -324,10 +324,14 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 
 **The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
-## Example index
+## Visual galleries and examples
 
-See the [example application gallery](docs/example-gallery.md) for
-descriptions, native reference screenshots, and headless counterparts.
+Explore native screenshots and running application examples across supported platforms:
+
+- **[Example Application Gallery](docs/example-gallery.md)** — Runnable applications (Notepad, Calculator, File Manager, Paint, Photo Gallery, WYSIWYG Designer) and composite API demonstrations with side-by-side screenshots.
+- **[Cross-Platform Screenshot Matrix Gallery](docs/screenshot-matrix-gallery.md)** — Comprehensive 5-platform visual comparison matrix across Windows (Win32), Linux (GTK4), macOS (Cocoa), Android, and iOS.
+- **[Widget Screenshot Gallery](docs/widget-screenshot-gallery.md)** — Fast visual index of all primitive `WidgetKind` controls.
+- **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
 ### Widget basics
 
