@@ -73,8 +73,7 @@ flowchart TB
     COCOAB --> NS
 ```
 
-*Figure 4.1 — The layered architecture. Your application depends only on the middle
-layers; the seam is the only place platform code exists.*
+*Figure 4.1: The layered architecture. Your application depends only on the middle layers; the seam is the only place platform code exists.*
 
 Three properties of this picture do most of the work:
 
@@ -201,8 +200,7 @@ sequenceDiagram
     B->>OS: SetWindowTextW / gtk_label_set_text
 ```
 
-*Figure 4.2 — The life of one click. Note what the diagram does not contain: no
-serialization, no second runtime, and no platform names in the application layer.*
+*Figure 4.2: The life of one click. Note what the diagram does not contain: no serialization, no second runtime, and no platform names in the application layer.*
 
 Two ordering contracts from that diagram are worth remembering; both are documented
 behavior rather than implementation accidents:
@@ -217,6 +215,9 @@ behavior rather than implementation accidents:
 
 The architecture has a second dimension: which code exists in a given build. Three
 rules govern it.
+
+![Architecture: One Model, Four Lanes](../../docs/screenshots/blog/architecture-diagram.png)
+*Figure 4.3: Compilation topology connecting the shared Ui model to native platform adapters (blog/architecture-diagram).*
 
 **One native backend per build.** `gtk-backend` depends on Linux-only crates,
 `windows-backend` on Windows-only crates, `cocoa-backend` on macOS-only crates —
