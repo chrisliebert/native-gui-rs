@@ -16,6 +16,7 @@ The format is based on Keep a Changelog.
 - Win32 test-lane flake eliminated (DEFENSE-005, B-330 / TEST-001, B-314): every Win32 runtime unit test now acquires a module-wide `native_test_guard()` (`OnceLock<Mutex<()>>`), serializing the tests that drive the shared window station and thread focus state — the parallel-execution flake in `focus_moves_between_standard_controls_and_reports_events` is fixed for plain `cargo test` and nextest alike (the headless suites stay parallel). Evidence: six consecutive `cargo test --features windows-backend --lib` runs at 167/167 and the nextest `windows-backend` lane at 188/188, `rustfmt` clean.
 
 ### Added
+- macOS contributor runbook: added `docs/macos-contributor-runbook.md` with host setup, cross-target Cocoa checks, native smoke ordering, table-bridge selector/event checks, screenshot evidence, backlog closure rules, and failure triage for the first real macOS verification session.
 - Spec-based widget creation (B-400): `Ui::create_with(WidgetSpec)` assigns the
   UI-owned `WidgetId` and forwards complete creation-time metadata through the
   existing backend creation seam. The shorthand `create(kind, text)` delegates to

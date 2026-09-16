@@ -517,6 +517,21 @@ impl CanvasScene {
             logical_height,
         }
     }
+
+    /// Validates the scene's logical content size before it reaches a backend.
+    pub fn validate(&self) -> GuiResult<()> {
+        let invalid = !self.logical_width.is_finite()
+            || !self.logical_height.is_finite()
+            || self.logical_width <= 0.0
+            || self.logical_height <= 0.0;
+
+        if invalid {
+            return Err(GuiError::Backend(
+                "Canvas scene logical size must be finite and positive".to_owned(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// A primitive in a canvas scene.
