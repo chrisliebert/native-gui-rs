@@ -44,6 +44,9 @@ pub fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::DataList => "DataList",
         WidgetKind::DataGrid => "DataGrid",
         WidgetKind::Canvas => "Canvas",
+        WidgetKind::ColorDialog => "ColorDialog",
+        WidgetKind::FontDialog => "FontDialog",
+        WidgetKind::Toolbar => "Toolbar",
     }
 }
 
@@ -76,6 +79,9 @@ pub fn kind_from_str(value: &str) -> Option<WidgetKind> {
         "DataList" => WidgetKind::DataList,
         "DataGrid" => WidgetKind::DataGrid,
         "Canvas" => WidgetKind::Canvas,
+        "ColorDialog" => WidgetKind::ColorDialog,
+        "FontDialog" => WidgetKind::FontDialog,
+        "Toolbar" => WidgetKind::Toolbar,
         _ => return None,
     })
 }

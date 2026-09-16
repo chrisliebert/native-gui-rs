@@ -3,7 +3,9 @@ use crate::{MenuId, MenuItemId};
 
 use crate::async_ui::TaskEvent;
 use crate::displays::DisplayInfo;
+use crate::pickers::{FontDescriptor, FontEffects, Rgba};
 use crate::theme::ThemeMode;
+use crate::toolbar::ToolId;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
@@ -93,6 +95,95 @@ pub enum UiEvent {
     DialogResponse {
         token: u64,
         confirmed: bool,
+    },
+    /// Live colour preview from an open `ColorDialog` (NPC-003).
+    ///
+    /// Capability-gated: lanes advertise whether the native chooser emits
+    /// previews, and a lane without one never sends this event. Receiving it
+    /// means the user is hovering a candidate colour — the dialog is still
+    /// open, so applications that render the candidate must restore their
+    /// previous state when the final [`UiEvent::ColorSelected`] is a cancel.
+    ColorChanged {
+        widget_id: WidgetId,
+        color: Rgba,
+    },
+    /// Final answer from a `ColorDialog` (NPC-003): the accepted colour, or
+    /// `None` when the user cancelled.
+    ///
+    /// Exactly one of these is delivered per activation, and an accept also
+    /// refreshes the widget's `color_dialog_data.initial` so reopening starts
+    /// where the user finished.
+    ColorSelected {
+        widget_id: WidgetId,
+        color: Option<Rgba>,
+    },
+    /// Live font preview from an open `FontDialog` (NPC-005).
+    ///
+    /// Capability-gated like [`UiEvent::ColorChanged`]: it arrives while the
+    /// dialog is open, so applications that render the candidate must restore
+    /// their previous state when the final selection is a cancel. The size is
+    /// already clamped to the dialog's configured range.
+    FontChanged {
+        widget_id: WidgetId,
+        descriptor: FontDescriptor,
+    },
+    /// Final answer from a `FontDialog` (NPC-005): the accepted descriptor and
+    /// effects, or `None` when the user cancelled.
+    ///
+    /// Exactly one of these is delivered per activation. An accept refreshes
+    /// the widget's `font_dialog_data` (initial descriptor and effects) so
+    /// reopening starts where the user finished, with the shared size clamp
+    /// applied to the stored value.
+    FontSelected {
+        widget_id: WidgetId,
+        selection: Option<(FontDescriptor, FontEffects)>,
+    },
+    /// The user asked for help from a picker dialog whose lane offers a help
+    /// affordance (NPC-005, capability `font_dialog_help`).
+    HelpRequested {
+        widget_id: WidgetId,
+    },
+    /// A toolbar tool was activated by the user (NPC-007).
+    ///
+    /// A checkable tool reports [`UiEvent::ToolToggled`] instead, a dropdown
+    /// tool reports [`UiEvent::ToolDropdown`], and a disabled or hidden tool
+    /// reports nothing — so a click produces exactly one of the three.
+    ToolActivated {
+        widget_id: WidgetId,
+        tool_id: ToolId,
+    },
+    /// A user toggled a checkable toolbar tool; `checked` is the new state
+    /// (NPC-007).
+    ///
+    /// One event is delivered per changed tool: checking a radio member
+    /// unchecks the previous member, which arrives as its own event in
+    /// toolbar order. Programmatic [`crate::Ui::set_tool_state`] never emits
+    /// these — it returns the changed tools to the caller instead.
+    ToolToggled {
+        widget_id: WidgetId,
+        tool_id: ToolId,
+        checked: bool,
+    },
+    /// The user asked a dropdown tool to open its menu (NPC-007).
+    ///
+    /// The application composes the menu with the existing menu API after
+    /// receiving this event; the shared model never builds popup content.
+    ToolDropdown {
+        widget_id: WidgetId,
+        tool_id: ToolId,
+    },
+    /// The pointer entered (`Some`) or left (`None`) a toolbar tool
+    /// (NPC-007, capability-gated: lanes that cannot report hot-item changes
+    /// never send it).
+    ToolHovered {
+        widget_id: WidgetId,
+        tool_id: Option<ToolId>,
+    },
+    /// A toolbar tool was right-clicked, asking for a context menu
+    /// (NPC-007).
+    ToolContext {
+        widget_id: WidgetId,
+        tool_id: ToolId,
     },
     /// A row drag began on a drag-enabled widget carrying the dragged row
     /// indices (usually the current selection).

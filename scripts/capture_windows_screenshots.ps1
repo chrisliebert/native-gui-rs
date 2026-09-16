@@ -287,6 +287,7 @@ $AppExamples = @(
     'gui_wysiwyg_editor',
     'gui_controls_lab',
     'gui_preferences',
+    'gui_wizard',
     'gui_paint',
     'gui_photo_gallery'
 )

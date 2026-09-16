@@ -48,7 +48,8 @@ use windows::Win32::UI::Accessibility::{
     ROLE_SYSTEM_GROUPING, ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE,
     ROLE_SYSTEM_PAGETABLIST, ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON,
     ROLE_SYSTEM_RADIOBUTTON, ROLE_SYSTEM_SEPARATOR, ROLE_SYSTEM_SLIDER, ROLE_SYSTEM_SPINBUTTON,
-    ROLE_SYSTEM_STATICTEXT, ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_WINDOW,
+    ROLE_SYSTEM_STATICTEXT, ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_TOOLBAR,
+    ROLE_SYSTEM_WINDOW,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -98,7 +99,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
     FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
-    WidgetKind, WidgetSpec,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -369,6 +370,18 @@ const VK_SPACE: usize = 0x20;
 struct NativeWidget {
     hwnd: HWND,
     kind: WidgetKind,
+}
+
+impl NativeWidget {
+    /// Rejects `property` when this widget's kind is outside its applicability
+    /// row (B-380), using the shared `WidgetProperty` table.
+    fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
+        if property.supports(self.kind) {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget(property.operation()))
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -738,6 +751,9 @@ impl Win32Backend {
             WidgetKind::DataGrid => (420, 240),
             WidgetKind::Container => (0, 0),
             WidgetKind::Canvas => (640, 480),
+            WidgetKind::ColorDialog => (220, 36),
+            WidgetKind::FontDialog => (220, 36),
+            WidgetKind::Toolbar => (320, 32),
         }
     }
 
@@ -1801,6 +1817,7 @@ fn msaa_role(role: AccessibleRole) -> i32 {
         Role::List => ROLE_SYSTEM_LIST,
         Role::Tree => ROLE_SYSTEM_OUTLINE,
         Role::Table => ROLE_SYSTEM_TABLE,
+        Role::Toolbar => ROLE_SYSTEM_TOOLBAR,
     };
     value as i32
 }
@@ -2726,6 +2743,21 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::ColorDialog => {
+                    // NPC-004 owns the `ChooseColorW` mapping; until it lands
+                    // this lane refuses instead of faking a chooser.
+                    return Err(GuiError::UnsupportedWidget("color_dialog"));
+                }
+                WidgetKind::FontDialog => {
+                    // NPC-006 owns the `ChooseFontW` mapping; until it lands
+                    // this lane refuses instead of faking a chooser.
+                    return Err(GuiError::UnsupportedWidget("font_dialog"));
+                }
+                WidgetKind::Toolbar => {
+                    // NPC-008 (B-099) owns the `TOOLBARCLASSNAME` composition;
+                    // refuse with the same typed error until it lands.
+                    return Err(GuiError::UnsupportedWidget("toolbar"));
+                }
             };
 
             let hwnd = CreateWindowExW(
@@ -3186,9 +3218,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
-            return Err(GuiError::UnsupportedWidget("set_checked"));
-        }
+        widget.ensure_property(WidgetProperty::Checked)?;
 
         unsafe {
             let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
@@ -3206,12 +3236,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_value"));
-        }
+        widget.ensure_property(WidgetProperty::Value)?;
 
         self.widget_values.insert(widget_id, value);
         match widget.kind {
@@ -3261,9 +3286,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_range"));
-        }
+        widget.ensure_property(WidgetProperty::Range)?;
 
         self.widget_ranges.insert(widget_id, (min, max));
         match widget.kind {
@@ -3296,9 +3319,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_step"));
-        }
+        widget.ensure_property(WidgetProperty::Step)?;
 
         self.widget_steps.insert(widget_id, step);
         if widget.kind == WidgetKind::Slider {
@@ -3321,12 +3342,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_index"));
-        }
+        widget.ensure_property(WidgetProperty::SelectedIndex)?;
 
         self.widget_selected_indices.insert(widget_id, index);
         if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
@@ -3371,9 +3387,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Tabs {
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        }
+        widget.ensure_property(WidgetProperty::TabItems)?;
         let tabs_hwnd = widget.hwnd;
         self.tab_items.insert(widget_id, items.to_vec());
 
@@ -3410,12 +3424,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
-        }
+        widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
         unsafe {
             const LBS_MULTIPLESEL: u32 = 0x0008;
@@ -3444,12 +3453,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_row_drag"));
-        }
+        widget.ensure_property(WidgetProperty::RowDrag)?;
 
         if source {
             self.row_drag_sources.insert(widget_id);
@@ -3557,9 +3561,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
-            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
-        }
+        widget.ensure_property(WidgetProperty::DataListItems)?;
 
         unsafe {
             set_data_list_items(widget.hwnd, items);
@@ -3571,9 +3573,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
-        }
+        widget.ensure_property(WidgetProperty::DataGridRows)?;
         let hwnd = widget.hwnd;
 
         unsafe {
@@ -3596,12 +3596,10 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         model: Box<dyn crate::widgets::DataGridModel>,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
-        }
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .ensure_property(WidgetProperty::DataGridModel)?;
 
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
@@ -3651,9 +3649,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
-        }
+        widget.ensure_property(WidgetProperty::DataGridRowHeight)?;
         let hwnd = widget.hwnd;
         unsafe {
             let state = grid_state_or_create(hwnd)?;
@@ -3677,9 +3673,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
-        }
+        widget.ensure_property(WidgetProperty::DataGridColWidth)?;
         let hwnd = widget.hwnd;
         unsafe {
             let state = grid_state_or_create(hwnd)?;
@@ -3700,12 +3694,10 @@ impl Backend for Win32Backend {
         rows: usize,
         cols: usize,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
-        }
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .ensure_property(WidgetProperty::DataGridFrozenPanes)?;
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
@@ -3725,12 +3717,10 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         selection: &[(usize, usize)],
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
-        }
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .ensure_property(WidgetProperty::DataGridSelection)?;
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
@@ -3751,9 +3741,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::TreeView {
-            return Err(GuiError::UnsupportedWidget("set_tree_items"));
-        }
+        widget.ensure_property(WidgetProperty::TreeItems)?;
 
         let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
         unsafe {
@@ -3911,9 +3899,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::AlertDialog {
-            return Err(GuiError::UnsupportedWidget("set_alert_level"));
-        }
+        widget.ensure_property(WidgetProperty::AlertLevel)?;
 
         self.alert_levels.insert(widget_id, level);
         Ok(())
@@ -3923,9 +3909,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_source"));
-        }
+        widget.ensure_property(WidgetProperty::ImageSource)?;
 
         let hwnd = widget.hwnd;
         // Decode first: a failed decode must leave the previous asset intact.
@@ -3940,9 +3924,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_fit"));
-        }
+        widget.ensure_property(WidgetProperty::ImageFit)?;
 
         let hwnd = widget.hwnd;
         unsafe {
@@ -3964,9 +3946,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::FileChooserDialog {
-            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
-        }
+        widget.ensure_property(WidgetProperty::FileChooserMode)?;
 
         let hwnd = widget.hwnd;
         unsafe {
@@ -3983,9 +3963,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::DatePicker {
-            return Err(GuiError::UnsupportedWidget("set_date_value"));
-        }
+        widget.ensure_property(WidgetProperty::DateValue)?;
 
         let picker_hwnd = widget.hwnd;
         apply_iso_date(picker_hwnd, iso_date)?;
@@ -3997,9 +3975,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::LinkLabel {
-            return Err(GuiError::UnsupportedWidget("set_link_url"));
-        }
+        widget.ensure_property(WidgetProperty::LinkUrl)?;
 
         self.link_urls.insert(widget_id, url.to_owned());
         Ok(())
@@ -4013,12 +3989,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_direction"));
-        }
+        widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         self.container_directions.insert(widget_id, direction);
         self.reflow_from(widget_id)?;
@@ -4035,12 +4006,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            widget.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
-        }
+        widget.ensure_property(WidgetProperty::ContainerScroll)?;
 
         Ok(())
     }
@@ -4049,9 +4015,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
+        widget.ensure_property(WidgetProperty::DrawDemoCube)?;
 
         self.demo_cube_widgets.insert(widget_id);
         unsafe {
@@ -4064,9 +4028,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"));
-        }
+        widget.ensure_property(WidgetProperty::VulkanCanvasHandle)?;
 
         Ok(VulkanCanvasHandle::Win32 {
             hwnd: widget.hwnd.0 as usize,
@@ -4173,9 +4135,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        }
+        widget.ensure_property(WidgetProperty::CanvasScene)?;
         if scene
             .primitives
             .iter()
@@ -4210,9 +4170,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if widget.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
-        }
+        widget.ensure_property(WidgetProperty::CanvasSurface)?;
         let hwnd = widget.hwnd;
         self.canvas_surfaces.insert(widget_id, surface.clone());
         unsafe {

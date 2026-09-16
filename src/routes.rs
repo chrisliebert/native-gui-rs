@@ -170,6 +170,16 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::KeyUp { widget_id, .. }
         | UiEvent::Char { widget_id, .. }
         | UiEvent::CompositionChanged { widget_id, .. }
+        | UiEvent::ColorChanged { widget_id, .. }
+        | UiEvent::ColorSelected { widget_id, .. }
+        | UiEvent::FontChanged { widget_id, .. }
+        | UiEvent::FontSelected { widget_id, .. }
+        | UiEvent::HelpRequested { widget_id }
+        | UiEvent::ToolActivated { widget_id, .. }
+        | UiEvent::ToolToggled { widget_id, .. }
+        | UiEvent::ToolDropdown { widget_id, .. }
+        | UiEvent::ToolHovered { widget_id, .. }
+        | UiEvent::ToolContext { widget_id, .. }
         | UiEvent::FocusChanged { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }

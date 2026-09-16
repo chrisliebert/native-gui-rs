@@ -38,6 +38,9 @@ cargo add native-gui-rs
 - Container direction control (`Vertical` / `Horizontal`)
 - Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
 - Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)
+- Portable colour picker (`ColorDialog`): shared RGBA data, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection — native mappings tracked as B-095
+- Portable font picker (`FontDialog`): shared `FontDescriptor`/`FontEffects` data, clamped size ranges, live `FontChanged` preview, `FontSelected` accept/cancel and `HelpRequested` events, deterministic Mock injection — native mappings tracked as B-097
+- Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, icon/text display modes, checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — native compositions tracked as B-099
 - Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
 - Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
 
@@ -53,6 +56,9 @@ cargo add native-gui-rs
 |---|---|---|---|---|
 | `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path), index: None }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
 | `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
+| `ColorDialog` | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))` | `ui.set_color_dialog_data(..., ColorDialogData { .. })` (initial colour, custom palette, full-mode/alpha flags) | `UiEvent::ColorChanged { color }` (live preview, capability-gated), `UiEvent::ColorSelected { color: Some(..) }` on accept, `None` on cancel | Portable RGBA picker: shared data + events + Mock today; native mappings tracked as B-095 |
+| `FontDialog` | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))` | `ui.set_font_dialog_data(..., FontDialogData { .. })` (initial descriptor, effects, size range, fixed-pitch flag) | `UiEvent::FontChanged { descriptor }` (live preview, clamped, capability-gated), `UiEvent::FontSelected { selection: Some((..)) }` on accept / `None` on cancel, `UiEvent::HelpRequested` where supported | Portable font picker: shared data + events + Mock today; native mappings tracked as B-097 |
+| `Toolbar` | `ui.create(WidgetKind::Toolbar, Some("Main"))` | `ui.set_toolbar_items(..., vec![ToolbarItem::Tool(ToolSpec { .. }), ToolbarItem::Separator])`, `ui.set_toolbar_orientation(..)`, `ui.update_tool(..)`, `ui.set_tool_state(..)` (radio-exclusive, silent) | `UiEvent::ToolActivated { tool_id }`, `UiEvent::ToolToggled { tool_id, checked }` (one per changed tool), `UiEvent::ToolDropdown { tool_id }`, `UiEvent::ToolHovered { tool_id }`, `UiEvent::ToolContext { tool_id }` | Portable tool strip: shared model + rules + events + Mock today; native compositions tracked as B-099 |
 
 ### Text input choices
 
@@ -377,6 +383,7 @@ descriptions, native reference screenshots, and headless counterparts.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
+- `gui_wizard` — composition-only setup wizard (no `WidgetKind::Wizard`): per-page validation, blocked forward navigation, conditional routing that skips billing for a free plan, Back mirroring the same route, and a review page whose commit finishes the flow with a masked summary. Headless twin: `mock_wizard`.
 - `gui_paint` — MS Paint-style raster editor: toolbar tools with keyboard shortcuts, brush size, a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As through the in-window prompt, and the unsaved-changes close guard. Headless twin: `mock_paint`.
 - `gui_photo_gallery` — keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted under `Ui::app_data_dir()`, a full-area viewer (fit/1:1), a slideshow, and a live inspector; `NGRS_GALLERY_SELF_DEMO=viewer|slideshow` opens the panes for capture tooling. Headless twin: `mock_photo_gallery`.
 - `gui_background_tasks` — worker threads report progress through a `UiProxy` without ever touching `Ui`; the UI thread drains commands on its event loop, cancels jobs cooperatively, and joins workers on window close. Headless twin: `mock_background_tasks`.
@@ -430,7 +437,7 @@ MIT © `native-gui-rs` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `src/` and Mock functional tests in `tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_wizard`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -448,6 +455,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
 | `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
+| `gui_wizard` | Setup wizard: per-page validation, blocked navigation, conditional routing, review/commit with masked summary (composition only) | GTK, Win32 (+ Mock twin) |
 | `gui_paint` | MS Paint-style editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin); palette swatch backgrounds are colored on GTK/Mock, white on Win32 until B-360 |
 | `gui_photo_gallery` | Photo lighttable: paged thumbnails, filters/search/sorts, ratings/favorites, viewer, slideshow, inspector | GTK, Win32 (+ Mock twin) |
 | `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin); GTK/Cocoa event-loop wake pending ASYNC-002 |

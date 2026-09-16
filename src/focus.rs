@@ -29,7 +29,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::Image
         | WidgetKind::ProgressBar
         | WidgetKind::SplitPane
-        | WidgetKind::VulkanCanvas => false,
+        | WidgetKind::VulkanCanvas
+        | WidgetKind::Toolbar => false,
         WidgetKind::Button
         | WidgetKind::Checkbox
         | WidgetKind::RadioButton
@@ -47,6 +48,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::LinkLabel
         | WidgetKind::FileChooserDialog
         | WidgetKind::AlertDialog
+        | WidgetKind::ColorDialog
+        | WidgetKind::FontDialog
         | WidgetKind::Canvas => true,
     }
 }
@@ -93,6 +96,9 @@ mod tests {
             (WidgetKind::DataList, true),
             (WidgetKind::DataGrid, true),
             (WidgetKind::Canvas, true),
+            (WidgetKind::ColorDialog, true),
+            (WidgetKind::FontDialog, true),
+            (WidgetKind::Toolbar, false),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.

@@ -45,6 +45,7 @@ pub enum AccessibleRole {
     Table,
     SplitPane,
     Canvas,
+    Toolbar,
 }
 
 impl AccessibleRole {
@@ -81,6 +82,9 @@ impl AccessibleRole {
             WidgetKind::DataList => Self::List,
             WidgetKind::DataGrid => Self::Table,
             WidgetKind::Canvas => Self::Canvas,
+            WidgetKind::ColorDialog => Self::Dialog,
+            WidgetKind::FontDialog => Self::Dialog,
+            WidgetKind::Toolbar => Self::Toolbar,
         }
     }
 
@@ -113,6 +117,7 @@ impl AccessibleRole {
             Self::Table => "table",
             Self::SplitPane => "splitpane",
             Self::Canvas => "canvas",
+            Self::Toolbar => "toolbar",
         }
     }
 
@@ -256,6 +261,9 @@ mod tests {
             (WidgetKind::DataList, AccessibleRole::List),
             (WidgetKind::DataGrid, AccessibleRole::Table),
             (WidgetKind::Canvas, AccessibleRole::Canvas),
+            (WidgetKind::ColorDialog, AccessibleRole::Dialog),
+            (WidgetKind::FontDialog, AccessibleRole::Dialog),
+            (WidgetKind::Toolbar, AccessibleRole::Toolbar),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.
@@ -293,6 +301,7 @@ mod tests {
             AccessibleRole::Table,
             AccessibleRole::SplitPane,
             AccessibleRole::Canvas,
+            AccessibleRole::Toolbar,
         ];
 
         let mut seen = std::collections::HashSet::new();
