@@ -351,16 +351,64 @@ class EncoderAndResumeTests(unittest.TestCase):
             index=3, title="Test Chapter", rel="part-1/t.md", path=Path("t.md"), part="Part I"
         )
         args = argparse.Namespace(force=False, format="mp3")
+        narration_hash = generate_audiobook.narration_sha256(
+            [generate_audiobook.NarrationBlock("Test narration.")]
+        )
+        manifest = {"chapters": {chapter.rel: {"narration_sha256": narration_hash}}}
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             self.assertTrue(generate_audiobook._chapter_needs_render(chapter, args, out))
             wav_name = generate_audiobook._chapter_output_name(chapter, "wav")
             (out / wav_name).write_bytes(b"RIFF")
-            self.assertFalse(generate_audiobook._chapter_needs_render(chapter, args, out))
+            self.assertFalse(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, manifest, narration_hash
+                )
+            )
             (out / generate_audiobook._chapter_output_name(chapter, "mp3")).write_bytes(b"ID3")
-            self.assertFalse(generate_audiobook._chapter_needs_render(chapter, args, out))
+            self.assertFalse(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, manifest, narration_hash
+                )
+            )
             args.force = True
             self.assertTrue(generate_audiobook._chapter_needs_render(chapter, args, out))
+
+    def test_chapter_needs_render_requires_matching_narration_hash(self) -> None:
+        chapter = generate_audiobook.Chapter(
+            index=3, title="Test Chapter", rel="part-1/t.md", path=Path("t.md"), part="Part I"
+        )
+        args = argparse.Namespace(force=False, format="mp3")
+        blocks = [generate_audiobook.NarrationBlock("Current narration.")]
+        narration_hash = generate_audiobook.narration_sha256(blocks)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "03-test-chapter.mp3").write_bytes(b"ID3")
+            stale_manifest = {"chapters": {chapter.rel: {"narration_sha256": "old"}}}
+            self.assertTrue(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, stale_manifest, narration_hash
+                )
+            )
+            current_manifest = {"chapters": {chapter.rel: {"narration_sha256": narration_hash}}}
+            self.assertFalse(
+                generate_audiobook._chapter_needs_render(
+                    chapter, args, out, current_manifest, narration_hash
+                )
+            )
+
+    def test_chapter_needs_render_adopts_newer_legacy_output(self) -> None:
+        args = argparse.Namespace(force=False, format="mp3")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            source = out / "chapter.md"
+            source.write_text("# Test\n", encoding="utf-8")
+            chapter = generate_audiobook.Chapter(
+                index=3, title="Test Chapter", rel="part-1/t.md", path=source, part="Part I"
+            )
+            output = out / "03-test-chapter.mp3"
+            output.write_bytes(b"ID3")
+            self.assertFalse(generate_audiobook._chapter_needs_render(chapter, args, out))
 
     def test_select_mp3_encoder_requires_an_encoder(self) -> None:
         if shutil.which("ffmpeg") is not None or _HAS_LAMEENC:

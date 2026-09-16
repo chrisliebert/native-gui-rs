@@ -1,5 +1,17 @@
 # Polish Log
 
+## Pass 35 — Book screenshot integration epic & visual grounding standards (2026-09-15)
+
+- Scope: `docs/prd-book-screenshot-integration.md`, `book/meta/STYLE.md`,
+  `scripts/check_book.py`, `docs/backlog.md`.
+- Changes: initialized the comprehensive Book Visual Grounding Epic (`GH-062`–`GH-072`,
+  backlog rows `B-416`–`B-426`); defined visual grounding mappings across all 35
+  chapters, parts, and appendices; added the Images and Screenshots editorial standards
+  and captioning grammar to `book/meta/STYLE.md`; extended `scripts/check_book.py` with
+  automated image path verification (`IMAGE_RE`) and self-test fixture tests.
+- Trigger: Epic creation for complete visual grounding and relevant screenshot inclusion
+  across *The Native Contract* (B-416, B-417, B-418).
+
 ## Pass 34 — Example gallery review (2026-09-15)
 
 - Scope: `docs/example-gallery.md`, Chapter 25, and `meta/SOURCES.md`.
