@@ -19,6 +19,9 @@ interception — and the patterns that keep flows coherent across lanes.
 
 ## `FileChooserDialog`
 
+![Native file chooser trigger on Windows](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)
+*Figure 11.1: The FileChooserDialog control before it opens the platform picker on Windows Win32 (gui_widget_file_chooser_dialog).* 
+
 The file chooser is a **widget**: you create it, place it in your layout like any
 other control (usually a toolbar button), and the platform presents the native
 picker when it is activated.

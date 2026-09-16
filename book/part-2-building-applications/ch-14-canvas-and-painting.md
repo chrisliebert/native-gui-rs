@@ -18,6 +18,9 @@ beside ordinary controls.
 
 ## The retained scene: `CanvasScene`
 
+![Paint application with native chrome and canvas](../../docs/screenshots/windows/apps/gui_paint.png)
+*Figure 14.1: The Paint example combines native Windows controls with a Canvas drawing surface (gui_paint).* 
+
 A canvas scene is a **logical drawing surface** described as data:
 
 ```rust

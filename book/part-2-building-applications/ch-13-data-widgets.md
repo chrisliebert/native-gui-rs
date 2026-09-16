@@ -19,6 +19,9 @@ large data sets honest.
 
 ## The family
 
+![Data grid with native Windows rendering](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)
+*Figure 13.1: The DataGrid widget with rows and cell selection on Windows Win32 (gui_widget_data_grid).* 
+
 | Widget | Native mapping | Use for |
 |---|---|---|
 | `DataList` | Win32 `LISTBOX` / GTK `ListBox` | Simple homogeneous lists (places, bookmarks, choices) |

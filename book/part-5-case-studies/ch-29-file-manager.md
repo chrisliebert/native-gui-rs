@@ -17,6 +17,9 @@ of any real project.
 
 ## The shape
 
+![Dual-pane file manager on Windows](../../docs/screenshots/windows/apps/gui_file_manager.png)
+*Figure 29.1: The File Manager case study running on Windows Win32 (gui_file_manager).* 
+
 ```text
 examples/common/file_manager_core.rs      the model: Fs trait, RealFs, MockFs, FileManagerModel
 examples/common/file_manager_ops.rs       shared UI helpers: places, row formatting, prompt dialogs, progress

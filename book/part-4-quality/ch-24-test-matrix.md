@@ -17,6 +17,16 @@ each of them on your host, and how the whole thing is wired into CI.
 
 ## The levels
 
+```mermaid
+flowchart LR
+   L0[L0: compile] --> L1[L1: unit semantics]
+   L1 --> L2[L2: Mock flows]
+   L2 --> L3[L3: native smoke]
+   L3 --> L4[L4: visual evidence]
+```
+
+*Figure 24.1: The evidence ladder progresses from compile validity to captured native pixels; each level proves a different claim.*
+
 | Level | Proves | Rhymes with |
 |---|---|---|
 | `L0` | It compiles (against real platform bindings where applicable) | `cargo check --features <lane>` |

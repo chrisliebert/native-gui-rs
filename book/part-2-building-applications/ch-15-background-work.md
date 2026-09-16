@@ -18,6 +18,24 @@ philosophy that keeps the shared model free of an async runtime.
 
 ## The model in one paragraph
 
+```mermaid
+sequenceDiagram
+  participant Worker
+  participant Proxy as UiProxy
+  participant Queue as Bounded queue
+  participant UI as UI thread
+  Worker->>Proxy: post TaskCommand
+  Proxy->>Queue: enqueue or return TaskSendError
+  Queue-->>UI: wake event loop
+  UI->>Queue: drain in FIFO order
+  UI->>UI: apply setter and emit TaskEvent
+```
+
+*Figure 15.1: Background workers communicate only through the bounded `UiProxy` queue; widget mutation remains on the UI thread.*
+
+![Background task progress on Windows](../../docs/screenshots/windows/widgets/gui_background_tasks.png)
+*Figure 15.2: The background-task demonstration reporting progress through the UI on Windows Win32 (gui_background_tasks).* 
+
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
 into a **bounded channel**. The UI thread drains that channel inside its event

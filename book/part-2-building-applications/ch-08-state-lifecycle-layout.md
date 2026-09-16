@@ -251,6 +251,15 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 > computed are identical — the engine is shared — but *when* native layout runs
 > differs, which is why the layout-root mechanism exists at all.
 
+![Container directions layout demonstration](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)
+*Figure 8.1: Container layout with horizontal and vertical stacking on Windows Win32 (gui_widget_container_directions).*
+
+![Scrollable container viewport](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)
+*Figure 8.2: Scrollable container viewport with native scroll bars (gui_widget_container_scroll).*
+
+![Split pane container with adjustable divider](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)
+*Figure 8.3: Split pane layout container with draggable pane divider (gui_widget_split_pane).*
+
 ## The sync discipline
 
 The last piece of the state story is how model changes reach widgets without waste.
