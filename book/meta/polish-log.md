@@ -1,5 +1,24 @@
 # Polish Log
 
+## Pass 38 — Part II Core Applications visual grounding (2026-09-15)
+
+- Scope: `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
+  `book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md`,
+  `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`,
+  `book/part-2-building-applications/ch-09-events-and-input.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/part-2-building-applications/ch-11-dialogs-and-modals.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: embedded relevant native screenshots and conforming figure captions across
+  all six Part II core application chapters: Figure 6.1 (`gui_notepad.png`),
+  Figure 7.2 (`gui_declarative_demo.png`), Figure 8.1 (`gui_widget_container_directions.png`),
+  Figure 8.2 (`gui_widget_container_scroll.png`), Figure 8.3 (`gui_widget_split_pane.png`),
+  Figure 9.1 (`gui_keyboard.png`), Figure 9.2 (`gui_taborder.png`),
+  Figure 10.1 (`gui_menu_example.png`), Figure 10.2 (`gui_widget_toolbar.png`),
+  Figure 11.1 (`gui_widget_file_chooser_dialog.png`), and Figure 11.2 (`gui_widget_alert_dialog.png`);
+  updated measured page and word totals in `meta/OUTLINE.md` (243.8 pp, 73,134 words).
+- Trigger: B-420 (BOOK-IMG-004, GH-065).
+
 ## Pass 37 - Visual grounding across workflows and case studies (2026-09-15)
 
 - Scope: Chapters 6, 7, 9-15, 17, 24, and 29-32; `book/meta/OUTLINE.md`.
