@@ -207,6 +207,17 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-15 — Audiobook delivery in MP3 + QA analysis (B-385)
+
+- Files: `book/README.md` (“Listening to the book” now documents the MP3-default
+  output, the ffmpeg/lameenc encoder choice, `--jobs`, and the analyzer), this log.
+- Trigger: user request — the whole book in MP3 format, analyzed (round 2 of B-382).
+- Changes: the listening section matches the shipped pipeline exactly; no chapter
+  text changed.
+- Verification: full 50-chapter MP3 run (53,107 words, 6 h 39 m audio, 0 chapters
+  with synthesis problems); `scripts/analyze_audiobook.py` PASS (0 fails, 1 warning:
+  Appendix E's link list at 83 wpm); `python scripts/check_book.py` 0 issues.
+
 ### 2026-09-14 — Audiobook generator (B-382)
 
 - Files: `book/README.md` (new “Listening to the book” section), this log. The
