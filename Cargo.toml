@@ -41,7 +41,7 @@ cocoa = { version = "0.26.1", optional = true }
 objc = { version = "0.2", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk4 = { version = "0.11.4", features = ["v4_10"], optional = true }
+gtk4 = { version = "0.11.4", optional = true }
 gdk4-wayland = { version = "0.11.4", optional = true }
 gdk4-x11 = { version = "0.11.4", optional = true }
 
