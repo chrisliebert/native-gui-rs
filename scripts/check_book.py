@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 LINK_RE = re.compile(r"\]\(([^)#]+?\.md)(?:#[^)]*)?\)")
+IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
 BACKTICK_RE = re.compile(r"`((?:part-[^`/]+|appendices|front)/[^`]+\.md)`")
 WORDS_PER_PAGE = 300
 
@@ -43,13 +44,20 @@ def check_root(root: Path) -> list[str]:
     if not files:
         return [f"{root}: no Markdown files found"]
 
-    # 3. relative links everywhere
+    # 3. relative links and image references everywhere
     for f in files:
         text = f.read_text(encoding="utf-8")
         for m in LINK_RE.finditer(text):
             target = (f.parent / m.group(1)).resolve()
             if not target.exists():
                 issues.append(f"{_rel(root, f)}: broken link -> {m.group(1)}")
+        for m in IMAGE_RE.finditer(text):
+            img_src = m.group(1).strip()
+            if img_src.startswith("http://") or img_src.startswith("https://") or img_src.startswith("data:"):
+                continue
+            target = (f.parent / img_src).resolve()
+            if not target.exists():
+                issues.append(f"{_rel(root, f)}: broken image -> {img_src}")
 
     # 1 + 2. summary parity and chapter skeletons
     summary = root / "SUMMARY.md"
@@ -148,7 +156,7 @@ def self_test() -> int:
             print(f"SELF-TEST FAIL: healthy fixture reported {healthy}")
             return 1
 
-        (root / "front" / "x.md").write_text("[bad](../part-1-foundations/nope.md)\n", encoding="utf-8")
+        (root / "front" / "x.md").write_text("[bad](../part-1-foundations/nope.md)\n![broken](nonexistent.png)\n", encoding="utf-8")
         (root / "part-1-foundations" / "ch-02-two.md").write_text("# Two\n", encoding="utf-8")
         (root / "SUMMARY.md").write_text(
             "# Summary\n\n- [One](part-1-foundations/ch-01-one.md)\n"
@@ -157,12 +165,12 @@ def self_test() -> int:
         )
         issues = check_root(root)
         joined = "\n".join(issues)
-        expected = ["broken link", "missing ## Summary", "not referenced from meta/OUTLINE.md"]
+        expected = ["broken link", "broken image", "missing ## Summary", "not referenced from meta/OUTLINE.md"]
         missing = [e for e in expected if e not in joined]
         if missing:
             print(f"SELF-TEST FAIL: expected {missing} in {issues}")
             return 1
-        print("SELF-TEST PASS (3 fixture expectations met)")
+        print("SELF-TEST PASS (4 fixture expectations met)")
         return 0
 
 

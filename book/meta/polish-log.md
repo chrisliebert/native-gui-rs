@@ -1,5 +1,13 @@
 # Polish Log
 
+## Pass 34 — Example gallery review (2026-09-15)
+
+- Scope: `docs/example-gallery.md`, Chapter 25, and `meta/SOURCES.md`.
+- Changes: clarified generated-content ownership and status semantics, added
+  platform-specific run and verification commands, and linked the runnable
+  gallery to the testing matrix and five-platform matrix.
+- Trigger: critical review of the example gallery and screenshot workflow.
+
 ## Pass 33 — macOS contributor runbook (2026-09-15)
 
 - Scope: `docs/macos-contributor-runbook.md`, Chapter 3, and `meta/SOURCES.md`.

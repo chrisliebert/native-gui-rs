@@ -67,6 +67,16 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - Diagrams must match `src/` reality; the layered architecture diagram in
   `README.md` is the canonical view — do not invent a competing one.
 
+## Images and screenshots
+
+- **Relative paths.** Link screenshot assets using relative Markdown syntax resolving
+  to `docs/screenshots/` (e.g. `![Button on Windows](../../docs/screenshots/windows/widgets/gui_widget_button.png)`).
+- **Descriptive alt text.** Always provide concise, screen-reader-friendly alt text.
+- **Caption line.** Every screenshot must be immediately followed by an italicized caption
+  line starting with `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
+- **Honesty.** State the platform (e.g., Windows Win32, Linux GTK4) explicitly in the caption.
+  Never present mockups as shipped implementations or overstate backend maturity.
+
 ## Structure inside a chapter
 
 1. `# Chapter N — Title` (matching OUTLINE.md and SUMMARY.md).
