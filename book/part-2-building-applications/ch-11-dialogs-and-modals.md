@@ -75,6 +75,9 @@ wears the platform's warning dress — the alert looks like the OS's alert becau
 is one. Alert dialogs are fire-and-forget by design (there is no response event);
 the moment you need an *answer*, you want the confirm flow below.
 
+![Native message dialog on Windows](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)
+*Figure 11.2: Native alert dialog presenting an information prompt on Windows Win32 (gui_widget_alert_dialog).*
+
 > **Honesty.** Because `AlertDialog` has no response channel, anything requiring a
 > Yes/No or OK/Cancel decision uses `show_confirm_dialog` (with its
 > `DialogResponse` event) or a prompt window (below). The library documents this
