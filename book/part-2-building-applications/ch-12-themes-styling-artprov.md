@@ -142,6 +142,9 @@ The library's brand guidance (`docs/brand-guidelines.md`) is the same advice app
 to product work: pick token-level colors, expect the platform to own the details it
 owns, and verify visually per lane (Chapter 25 is that process).
 
+![Background colors applied per widget](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
+*Figure 12.2: Dynamic background color customization across container and control hierarchy on Windows Win32 (gui_widget_background_colors).*
+
 ## Stock art: the icon story
 
 Icons are the second styling question every app hits. `src/artprov.rs` answers it
@@ -192,6 +195,9 @@ let icon = if art.native_stock_icons {
     ui.stock_icon(IconRole::Warning, IconSize::Small)
 };
 ```
+
+![Stock art provider demonstration showing DPI-aware icons](../../docs/screenshots/windows/widgets/gui_artprov.png)
+*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes on Windows Win32 (gui_artprov).*
 
 ### Putting icons into a UI
 

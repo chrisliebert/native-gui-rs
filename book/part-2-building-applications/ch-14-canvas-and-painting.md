@@ -147,6 +147,9 @@ match ui.vulkan_canvas_handle(canvas)? {
 }
 ```
 
+![Vulkan paint surface embedded inside native window](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
+*Figure 14.2: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (gui_vulkan_paint).*
+
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one `#[cfg]`-free branch per
 variant; on Mock you get a token and can test everything except pixels. The
