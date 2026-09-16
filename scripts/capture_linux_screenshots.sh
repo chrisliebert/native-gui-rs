@@ -23,7 +23,7 @@ STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
 CATEGORY="all"
 SINGLE_EXAMPLE=""
-XVFB_ARGS="-a -s -screen 0 1440x900x24"
+XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
 usage() {
   cat <<'EOF'
@@ -64,7 +64,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --xvfb-args)
-      XVFB_ARGS="$2"
+      read -r -a XVFB_ARGS <<< "$2"
       shift 2
       ;;
     -h|--help)
@@ -85,9 +85,9 @@ if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
     export NGRS_SCREENSHOT_UNDER_XVFB=1
     if [[ "${#ORIGINAL_ARGS[@]}" -gt 0 ]]; then
-      exec xvfb-run ${XVFB_ARGS} "$0" "${ORIGINAL_ARGS[@]}"
+      exec xvfb-run "${XVFB_ARGS[@]}" "$0" "${ORIGINAL_ARGS[@]}"
     fi
-    exec xvfb-run ${XVFB_ARGS} "$0"
+    exec xvfb-run "${XVFB_ARGS[@]}" "$0"
   fi
   echo "Refusing to capture: xvfb-run was not found and this script is not running under Xvfb." >&2
   echo "Install xvfb (e.g. 'sudo apt-get install -y xvfb') so captures cannot pick up the live desktop." >&2
