@@ -17,8 +17,8 @@ what actually happens when the window appears.
 
 ## The whole app
 
-This is the repository's `examples/first_app.rs` listing, which is also the opening
-of `docs/tutorial.md` — the canonical "first app" of the project:
+This is the starter-template listing from `starter-template/src/main.rs`, adapted
+for the book as the canonical "first app" of the project:
 
 ```rust
 use native_gui_rs::prelude::*;
@@ -288,7 +288,7 @@ cargo run --features windows-backend --example first_app   # Windows native
    run, and read the error `app::run` produces. Then check `src/app.rs` to find where
    that check lives.
 
-*Sources:* `examples/first_app.rs`, `docs/tutorial.md`, `src/app.rs`,
-`src/prelude.rs`, `starter-template/`, `src/error.rs`.
+*Sources:* `starter-template/src/main.rs`, `src/app.rs`, `src/prelude.rs`,
+`src/error.rs`.
 
 **Next:** [Chapter 4 — The Architecture: One Model, Four Lanes](ch-04-architecture.md) →
