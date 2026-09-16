@@ -108,13 +108,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.2 |
 | Part I | 68 | 34.3 |
-| Part II | 138 | 81.1 |
+| Part II | 138 | 81.7 |
 | Part III | 104 | 42.0 |
 | Part IV | 68 | 30.0 |
 | Part V | 74 | 25.3 |
 | Part VI | 26 | 10.1 |
 | Appendices | 35 | 13.2 |
-| **Total** | **523** | **243.8** |
+| **Total** | **523** | **244.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
