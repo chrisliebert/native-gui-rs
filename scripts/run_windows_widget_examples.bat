@@ -37,6 +37,7 @@ for %%E in (
   gui_controls_lab
   gui_preferences
   gui_wizard
+  gui_calendar_planner
   gui_background_tasks
   gui_taborder
   gui_keyboard

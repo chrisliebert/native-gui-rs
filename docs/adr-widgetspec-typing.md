@@ -112,8 +112,11 @@ survey found — Mock rejected `set_selected_index` on `ListView`, Win32 rejecte
 drag on `DataGrid` — is fixed by construction). The table-driven
 `functional_setter_guard_matrix_follows_applicability_table` test asserts the
 exhaustive contract over every property × kind pair, and the existing all-kinds test
-now walks the shared `ALL_KINDS` list. The Cocoa and GTK guard migrations are tracked
-as `B-387` and `B-388`.
+now walks the shared `ALL_KINDS` list. The lane migrations completed the same day:
+GTK via `B-388` (the native-variant matches keep only the handle fetch, the kind
+check comes from the table) and Cocoa via `B-387` (a local `ensure_property` helper
+asks `WidgetProperty::supports`; the lane-scoped `is_control`/`theme_text_kind`
+mapping predicates stay documented as capabilities, not model rows).
 3. **Typed read views (non-breaking)** — optional per-kind views
    (`Ui::slider(id) -> GuiResult<SliderRef<'_>>`) can be added later without breaking
    `Ui::widget`; they give typed access where apps want it while the flat struct stays

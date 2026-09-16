@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Self-tests for ``scripts/check_dx_metrics.py`` (DX-008 metric checker).
+
+Fixtures are inline strings, so the suite runs from any directory and in the CI
+test/hygiene lanes::
+
+    python scripts/check_dx_metrics_test.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+# Keep the import from rewriting scripts/__pycache__ (tracked until B-313).
+sys.dont_write_bytecode = True
+
+SCRIPT = Path(__file__).resolve().parent / "check_dx_metrics.py"
+SPEC = importlib.util.spec_from_file_location("check_dx_metrics", SCRIPT)
+check_dx_metrics = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(check_dx_metrics)
+
+CLEAN_MAIN = """\
+use native_gui_rs::prelude::*;
+
+fn main() -> GuiResult<()> {
+    app::run("Demo", Demo::default())
+}
+"""
+
+
+def tutorial_with_sample(sample: str) -> str:
+    return f"# Tutorial\n\nSome prose.\n\n```rust\n{sample}\n```\n\nMore prose.\n"
+
+
+class EntryPointTests(unittest.TestCase):
+    def test_clean_entry_point_passes(self) -> None:
+        self.assertEqual(check_dx_metrics.scan_entry_point(CLEAN_MAIN), [])
+
+    def test_cfg_attribute_is_flagged(self) -> None:
+        text = CLEAN_MAIN + '#[cfg(feature = "windows-backend")]\nfn win_only() {}\n'
+        issues = check_dx_metrics.scan_entry_point(text)
+        self.assertTrue(any("#[cfg" in issue for issue in issues), issues)
+
+    def test_core_metric_patterns_are_flagged(self) -> None:
+        text = (
+            CLEAN_MAIN
+            + 'let widget = ui.create(WidgetKind::Label, None).expect("label");\n'
+            + "match UiEvent::Clicked { _ => {} }\n"
+            + "if widget_id == other {}\n"
+        )
+        issues = check_dx_metrics.scan_entry_point(text)
+        self.assertEqual(len(issues), 3, issues)
+
+    def test_missing_prelude_is_flagged(self) -> None:
+        issues = check_dx_metrics.scan_entry_point("fn main() {}\n")
+        self.assertTrue(any("prelude" in issue for issue in issues), issues)
+
+    def test_doc_comment_mention_of_cfg_is_not_flagged(self) -> None:
+        text = "//! One `main`, no `#[cfg]`, no direct backend setup.\n" + CLEAN_MAIN
+        self.assertEqual(check_dx_metrics.scan_entry_point(text), [])
+
+
+class TutorialTests(unittest.TestCase):
+    def test_code_line_count_ignores_blank_separators(self) -> None:
+        sample = "use native_gui_rs::prelude::*;\n\n\nfn main() {}\n"
+        self.assertEqual(check_dx_metrics.count_code_lines(sample), 2)
+
+    def test_sample_within_budget_passes(self) -> None:
+        sample = "\n".join(f"let line_{i} = {i};" for i in range(29))
+        self.assertEqual(check_dx_metrics.scan_tutorial(tutorial_with_sample(sample)), [])
+
+    def test_sample_over_budget_is_flagged(self) -> None:
+        sample = "\n".join(f"let line_{i} = {i};" for i in range(31))
+        issues = check_dx_metrics.scan_tutorial(tutorial_with_sample(sample))
+        self.assertTrue(any("code lines" in issue for issue in issues), issues)
+
+    def test_cfg_in_sample_is_flagged(self) -> None:
+        sample = '#[cfg(feature = "gtk-backend")]\nfn gtk_only() {}\n'
+        issues = check_dx_metrics.scan_tutorial(tutorial_with_sample(sample))
+        self.assertTrue(any("#[cfg" in issue for issue in issues), issues)
+
+    def test_missing_fence_is_flagged(self) -> None:
+        issues = check_dx_metrics.scan_tutorial("# Tutorial\n\nNo samples here.\n")
+        self.assertTrue(any("no ```rust sample" in issue for issue in issues), issues)
+
+
+class SurfaceTests(unittest.TestCase):
+    def test_complete_surfaces_pass(self) -> None:
+        cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS)
+        gallery = check_dx_metrics.GALLERY_SECTION
+        self.assertEqual(check_dx_metrics.scan_surfaces(cookbook, gallery), [])
+
+    def test_missing_cookbook_section_is_flagged(self) -> None:
+        cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS[:-1])
+        issues = check_dx_metrics.scan_surfaces(
+            cookbook, check_dx_metrics.GALLERY_SECTION
+        )
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("Theming", issues[0])
+
+    def test_missing_gallery_section_is_flagged(self) -> None:
+        cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS)
+        issues = check_dx_metrics.scan_surfaces(cookbook, "# Gallery\n")
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("before and after", issues[0])
+
+
+class RenderTests(unittest.TestCase):
+    def test_manifest_renders_placeholder_and_path_dependency(self) -> None:
+        manifest = (
+            '[package]\nname = "{{project-name}}"\n\n'
+            '[dependencies]\n'
+            'native-gui-rs = { version = "0.1", default-features = false }\n'
+        )
+        repo = Path("/tmp/fake-repo")
+        rendered = check_dx_metrics.render_manifest(manifest, repo)
+        expected_path = Path(repo).resolve().as_posix()
+        self.assertIn('name = "starter-check"', rendered)
+        self.assertIn(f'path = "{expected_path}"', rendered)
+        self.assertNotIn("{{project-name}}", rendered)
+        self.assertNotIn('version = "0.1"', rendered)
+
+
+if __name__ == "__main__":
+    unittest.main()

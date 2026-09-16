@@ -1,0 +1,183 @@
+//! Calendar planner built from the existing DatePicker and collection controls.
+#[path = "common/calendar_planner_core.rs"]
+mod calendar_planner_core;
+
+use calendar_planner_core::CalendarPlanner;
+use native_gui_rs::app::{self, App, AppFlow};
+use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use std::path::PathBuf;
+
+#[derive(Clone, Copy)]
+struct Ids {
+    window: WidgetId,
+    date: WidgetId,
+    title: WidgetId,
+    notes: WidgetId,
+    rows: WidgetId,
+    add: WidgetId,
+    delete: WidgetId,
+    save: WidgetId,
+    status: WidgetId,
+}
+
+struct PlannerApp {
+    planner: CalendarPlanner,
+    path: PathBuf,
+    ids: Option<Ids>,
+}
+
+impl PlannerApp {
+    fn new() -> Self {
+        Self {
+            planner: CalendarPlanner::default(),
+            path: PathBuf::new(),
+            ids: None,
+        }
+    }
+}
+
+fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids> {
+    let window = ui.create(WidgetKind::Window, Some("Calendar Planner"))?;
+    ui.set_size(window, 640, 460)?;
+    let date = ui.create(WidgetKind::DatePicker, None)?;
+    ui.attach(window, date)?;
+    ui.set_position(date, 20, 20)?;
+    ui.set_size(date, 160, 28)?;
+    ui.set_date_value(date, planner.selected_date())?;
+    let title = ui.create(WidgetKind::TextInput, Some("Appointment title"))?;
+    ui.attach(window, title)?;
+    ui.set_position(title, 200, 20)?;
+    ui.set_size(title, 400, 28)?;
+    let notes = ui.create(WidgetKind::TextInput, Some("Notes"))?;
+    ui.attach(window, notes)?;
+    ui.set_position(notes, 20, 60)?;
+    ui.set_size(notes, 580, 28)?;
+    let rows = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(window, rows)?;
+    ui.set_position(rows, 20, 105)?;
+    ui.set_size(rows, 580, 220)?;
+    let add = ui.create(WidgetKind::Button, Some("Add or update"))?;
+    ui.attach(window, add)?;
+    ui.set_position(add, 20, 345)?;
+    ui.set_size(add, 140, 32)?;
+    let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
+    ui.attach(window, delete)?;
+    ui.set_position(delete, 170, 345)?;
+    ui.set_size(delete, 140, 32)?;
+    let save = ui.create(WidgetKind::Button, Some("Save"))?;
+    ui.attach(window, save)?;
+    ui.set_position(save, 320, 345)?;
+    ui.set_size(save, 100, 32)?;
+    let status = ui.create(WidgetKind::Label, Some(""))?;
+    ui.attach(window, status)?;
+    ui.set_position(status, 20, 395)?;
+    ui.set_size(status, 580, 32)?;
+    Ok(Ids {
+        window,
+        date,
+        title,
+        notes,
+        rows,
+        add,
+        delete,
+        save,
+        status,
+    })
+}
+
+fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, planner: &CalendarPlanner) {
+    let _ = ui.set_data_list_items(ids.rows, &planner.visible_rows());
+    let title = if planner.is_dirty() {
+        "Calendar Planner *"
+    } else {
+        "Calendar Planner"
+    };
+    let _ = ui.set_text(ids.window, title);
+    let _ = ui.set_text(ids.status, &planner.message);
+}
+
+impl<B: Backend> App<B> for PlannerApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        self.path = CalendarPlanner::default_path(
+            &ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir()),
+        );
+        if let Err(error) = self.planner.load_from(&self.path) {
+            self.planner.message = format!("Could not load planner: {error}");
+        }
+        let ids = build(ui, &self.planner)?;
+        refresh(ui, ids, &self.planner);
+        self.ids = Some(ids);
+        Ok(ids.window)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        if matches!(event, UiEvent::WindowClosed { .. }) {
+            return Ok(AppFlow::Exit);
+        }
+        let ids = self.ids.expect("build first");
+        let mut handled = true;
+        match event {
+            UiEvent::DateChanged {
+                widget_id,
+                iso_date,
+            } if widget_id == ids.date => {
+                if let Err(error) = self.planner.set_selected_date(&iso_date) {
+                    self.planner.message = error.to_string();
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                index: Some(index),
+                ..
+            } if widget_id == ids.rows => {
+                if let Err(error) = self.planner.select_visible(index) {
+                    self.planner.message = error.to_string();
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.add => {
+                let title = ui
+                    .widget(ids.title)
+                    .and_then(|spec| spec.text.clone())
+                    .unwrap_or_default();
+                let notes = ui
+                    .widget(ids.notes)
+                    .and_then(|spec| spec.text.clone())
+                    .unwrap_or_default();
+                let outcome = self
+                    .planner
+                    .selected_id()
+                    .map(|id| self.planner.edit(id, &title, &notes))
+                    .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                if let Err(error) = outcome {
+                    self.planner.message = error.to_string();
+                } else {
+                    let _ = ui.set_text(ids.title, "");
+                    let _ = ui.set_text(ids.notes, "");
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.delete => {
+                if let Err(error) = self.planner.remove_selected() {
+                    self.planner.message = error.to_string();
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.save => {
+                if let Err(error) = self.planner.save_to(&self.path) {
+                    self.planner.message = format!("Save failed: {error}");
+                }
+            }
+            _ => handled = false,
+        }
+        if handled {
+            refresh(ui, ids, &self.planner);
+        }
+        Ok(AppFlow::Continue)
+    }
+}
+
+fn main() -> GuiResult<()> {
+    if !app::has_native_backend() {
+        eprintln!("Requires --features gtk-backend or windows-backend");
+        return Ok(());
+    }
+    app::run("Calendar Planner", PlannerApp::new())
+}

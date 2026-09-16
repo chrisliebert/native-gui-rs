@@ -1235,7 +1235,9 @@ fn functional_toolbar_clicks_follow_the_shared_rules() {
     ui.backend_mut().click_tool(toolbar, ToolId(20)).unwrap();
     ui.backend_mut().click_tool(toolbar, ToolId(30)).unwrap();
     ui.backend_mut().click_tool(toolbar, ToolId(40)).unwrap();
-    ui.backend_mut().hover_tool(toolbar, Some(ToolId(2))).unwrap();
+    ui.backend_mut()
+        .hover_tool(toolbar, Some(ToolId(2)))
+        .unwrap();
     ui.backend_mut().hover_tool(toolbar, None).unwrap();
     ui.backend_mut().context_tool(toolbar, ToolId(2)).unwrap();
 
@@ -1307,7 +1309,9 @@ fn functional_toolbar_clicks_follow_the_shared_rules() {
     ui.update_tool(
         toolbar,
         ToolId(2),
-        ToolUpdate::new().with_label("Open file").with_enabled(false),
+        ToolUpdate::new()
+            .with_label("Open file")
+            .with_enabled(false),
     )
     .unwrap();
 

@@ -327,6 +327,28 @@ fn main() {
         scene
     }
 
+    fn canvas_evidence_scene(color: Color) -> CanvasScene {
+        let mut scene = CanvasScene::new(720.0, 480.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 24,
+                y: 24,
+                width: 180,
+                height: 120,
+            },
+            fill: Some(color),
+            stroke: Some(Color::rgb(20, 20, 20)),
+            stroke_width: 2,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (24, 24),
+            to: (204, 144),
+            color: Color::rgb(20, 20, 20),
+            width: 3,
+        });
+        scene
+    }
+
     enum Action {
         Undo,
         Redo,
@@ -343,6 +365,14 @@ fn main() {
     ui.set_canvas_scene(canvas, &scene_for(&doc, None))
         .expect("seed canvas scene");
 
+    let evidence_mode = std::env::var_os("NGRS_CANVAS_EVIDENCE").is_some();
+    let evidence_started = std::time::Instant::now();
+    let mut evidence_stage = 0u8;
+    if evidence_mode {
+        ui.set_canvas_scene(canvas, &canvas_evidence_scene(Color::rgb(220, 30, 30)))
+            .expect("seed GTK canvas evidence scene");
+    }
+
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
     ui.on_window_close(window, move || should_exit_close.set(true))
@@ -353,6 +383,32 @@ fn main() {
     let mut armed: Option<WidgetKind> = None;
 
     while !should_exit.get() {
+        if evidence_mode {
+            let elapsed = evidence_started.elapsed().as_millis();
+            let stage = if elapsed >= 3_600 {
+                3
+            } else if elapsed >= 2_400 {
+                2
+            } else if elapsed >= 1_200 {
+                1
+            } else {
+                0
+            };
+            if stage != evidence_stage {
+                evidence_stage = stage;
+                let scene = if stage == 0 {
+                    canvas_evidence_scene(Color::rgb(220, 30, 30))
+                } else {
+                    canvas_evidence_scene(Color::rgb(30, 90, 220))
+                };
+                ui.set_canvas_scene(canvas, &scene)
+                    .expect("update GTK canvas evidence scene");
+            }
+            if elapsed >= 5_200 {
+                should_exit.set(true);
+            }
+        }
+
         let pending_loop = Rc::clone(&pending);
         ui.dispatch_events(|event| {
             let mut actions = pending_loop.borrow_mut();

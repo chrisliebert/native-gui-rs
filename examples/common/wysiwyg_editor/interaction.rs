@@ -360,6 +360,209 @@ pub fn adjusted_rect(rect: Rect, handle: Handle, delta: (i32, i32), grid: i32) -
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuideAxis {
+    Vertical,
+    Horizontal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SnapGuide {
+    pub axis: GuideAxis,
+    pub pos: i32,
+    pub strength: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alignment {
+    Left,
+    Right,
+    Top,
+    Bottom,
+    HorizontalCenter,
+    VerticalCenter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+/// Generates the snap guides that align a selection to its own edges and the
+/// document canvas. The guides are intentionally pure and backend-agnostic.
+pub fn snap_guides_for_selection(
+    doc: &DesignDocument,
+    selection: &[NodeId],
+    grid: i32,
+) -> Vec<SnapGuide> {
+    let mut guides = Vec::new();
+    let mut seen = Vec::new();
+
+    let push = |guides: &mut Vec<SnapGuide>, seen: &mut Vec<(GuideAxis, i32)>, axis, pos| {
+        if !seen
+            .iter()
+            .any(|(candidate_axis, candidate_pos)| *candidate_axis == axis && *candidate_pos == pos)
+        {
+            seen.push((axis, pos));
+            guides.push(SnapGuide {
+                axis,
+                pos,
+                strength: 1,
+            });
+        }
+    };
+
+    if let Some(window) = doc.window_node() {
+        if let LayoutProps::Absolute { width, height, .. } = window.layout {
+            push(&mut guides, &mut seen, GuideAxis::Vertical, 0);
+            push(&mut guides, &mut seen, GuideAxis::Vertical, width);
+            push(&mut guides, &mut seen, GuideAxis::Horizontal, 0);
+            push(&mut guides, &mut seen, GuideAxis::Horizontal, height);
+        }
+    }
+
+    for id in selection {
+        let Some(rect) = node_layout(doc, *id) else {
+            continue;
+        };
+        push(&mut guides, &mut seen, GuideAxis::Vertical, rect.x);
+        push(
+            &mut guides,
+            &mut seen,
+            GuideAxis::Vertical,
+            rect.x + rect.width,
+        );
+        push(&mut guides, &mut seen, GuideAxis::Horizontal, rect.y);
+        push(
+            &mut guides,
+            &mut seen,
+            GuideAxis::Horizontal,
+            rect.y + rect.height,
+        );
+    }
+
+    guides.sort_by_key(|guide| (guide.axis as u8, guide.pos));
+    guides
+        .into_iter()
+        .map(|mut guide| {
+            let snap = |value: i32| -> i32 {
+                let half = grid / 2;
+                if value >= 0 {
+                    ((value + half) / grid) * grid
+                } else {
+                    -((-value + half) / grid) * grid
+                }
+            };
+            guide.pos = snap(guide.pos);
+            guide
+        })
+        .collect()
+}
+
+/// Aligns a selection to the shared anchor edge or center.
+pub fn align_selection(rects: &[Rect], alignment: Alignment) -> Vec<Rect> {
+    let mut result = rects.to_vec();
+    if result.is_empty() {
+        return result;
+    }
+
+    match alignment {
+        Alignment::Left => {
+            let anchor = rects.iter().map(|rect| rect.x).min().unwrap();
+            for rect in &mut result {
+                rect.x = anchor;
+            }
+        }
+        Alignment::Right => {
+            let anchor = rects.iter().map(|rect| rect.x + rect.width).max().unwrap();
+            for rect in &mut result {
+                rect.x = anchor - rect.width;
+            }
+        }
+        Alignment::Top => {
+            let anchor = rects.iter().map(|rect| rect.y).min().unwrap();
+            for rect in &mut result {
+                rect.y = anchor;
+            }
+        }
+        Alignment::Bottom => {
+            let anchor = rects.iter().map(|rect| rect.y + rect.height).max().unwrap();
+            for rect in &mut result {
+                rect.y = anchor - rect.height;
+            }
+        }
+        Alignment::HorizontalCenter => {
+            let anchor = rects
+                .iter()
+                .map(|rect| rect.x + rect.width / 2)
+                .sum::<i32>()
+                / rects.len() as i32;
+            for rect in &mut result {
+                rect.x = anchor - rect.width / 2;
+            }
+        }
+        Alignment::VerticalCenter => {
+            let anchor = rects
+                .iter()
+                .map(|rect| rect.y + rect.height / 2)
+                .sum::<i32>()
+                / rects.len() as i32;
+            for rect in &mut result {
+                rect.y = anchor - rect.height / 2;
+            }
+        }
+    }
+
+    result
+}
+
+/// Distributes selected items evenly across the selection span using the widest
+/// shape as the step size. This stays pure and deterministic for the editor's
+/// interaction model and timing-critical mock tests.
+pub fn distribute_selection(rects: &[Rect], axis: Axis) -> Vec<Rect> {
+    let mut result = rects.to_vec();
+    if result.len() < 2 {
+        return result;
+    }
+
+    match axis {
+        Axis::Horizontal => {
+            let step = rects.iter().map(|rect| rect.width).max().unwrap_or(0);
+            let mut current = rects[0].x;
+            for rect in &mut result {
+                rect.x = current;
+                current += step;
+            }
+        }
+        Axis::Vertical => {
+            let step = rects.iter().map(|rect| rect.height).max().unwrap_or(0);
+            let mut current = rects[0].y;
+            for rect in &mut result {
+                rect.y = current;
+                current += step;
+            }
+        }
+    }
+
+    result
+}
+
+/// Formats the selected rectangle as a compact measurement string for the status
+/// bar and hover labels.
+pub fn measurement_text(rect: Rect) -> String {
+    format!("{}×{} px", rect.width, rect.height)
+}
+
+/// Hit test for marquee selection: a point is inside when it falls within the
+/// inclusive rectangle bounds.
+pub fn marquee_contains(rect: Rect, point: (i32, i32)) -> bool {
+    point.0 >= rect.x
+        && point.0 <= rect.x + rect.width
+        && point.1 >= rect.y
+        && point.1 <= rect.y + rect.height
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,5 +797,77 @@ mod tests {
             }
             other => panic!("expected ResizeNode, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn snap_guides_generate_node_and_canvas_edges() {
+        let doc = sample();
+        let ids: Vec<_> = doc
+            .nodes
+            .iter()
+            .filter(|n| n.kind == WidgetKind::Button || n.kind == WidgetKind::Label)
+            .map(|n| n.id)
+            .collect();
+        let guides = snap_guides_for_selection(&doc, &ids, DEFAULT_GRID_PX);
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Vertical && g.pos == 0));
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Vertical && g.pos == 40));
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Horizontal && g.pos == 32));
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Horizontal && g.pos == 72));
+    }
+
+    #[test]
+    fn alignment_and_distribution_operate_on_rects() {
+        let rects = [
+            Rect {
+                x: 0,
+                y: 0,
+                width: 80,
+                height: 32,
+            },
+            Rect {
+                x: 40,
+                y: 40,
+                width: 80,
+                height: 32,
+            },
+        ];
+        let aligned = align_selection(&rects, Alignment::Left);
+        assert_eq!(aligned[0].x, 0);
+        assert_eq!(aligned[1].x, 0);
+
+        let distributed = distribute_selection(&rects, Axis::Horizontal);
+        assert_eq!(distributed[0].x, 0);
+        assert_eq!(distributed[1].x, 80);
+    }
+
+    #[test]
+    fn measurement_feedback_reports_grid_size() {
+        let rect = Rect {
+            x: 16,
+            y: 24,
+            width: 80,
+            height: 32,
+        };
+        assert_eq!(measurement_text(rect), "80×32 px");
+    }
+
+    #[test]
+    fn marquee_selection_contains_points_and_rejects_outside_points() {
+        let marquee = Rect {
+            x: 10,
+            y: 10,
+            width: 60,
+            height: 40,
+        };
+        assert!(marquee_contains(marquee, (20, 20)));
+        assert!(!marquee_contains(marquee, (100, 50)));
     }
 }

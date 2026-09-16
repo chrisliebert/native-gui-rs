@@ -55,14 +55,19 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE,
-    DTS_SHORTDATEFORMAT, GDT_VALID, NMHDR, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON,
-    ODT_STATIC, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBS_HORZ, TCIF_TEXT, TCITEMW,
-    TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW,
-    TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND,
-    TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP,
-    TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS,
-    UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT,
+    CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME,
+    DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW,
+    NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC,
+    TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW,
+    TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
+    TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW,
+    TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
+    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
+    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLBARCLASSNAMEW,
+    TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW,
+    TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32,
+    UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -96,6 +101,7 @@ use crate::access::{AccessibilityState, AccessibleRole};
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::toolbar::{self, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
     FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
@@ -173,6 +179,86 @@ fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
 
 fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// `TBBUTTON.fsStyle` for one toolbar row (NPC-008a): auto-sized text buttons;
+/// checkable tools add `BTNS_CHECK`, radio members add `BTNS_GROUP` so the
+/// native control keeps the group exclusive itself, and dropdown tools add
+/// `BTNS_DROPDOWN`.
+fn toolbar_button_style(tool: &toolbar::ToolSpec) -> u8 {
+    let mut style = BTNS_AUTOSIZE | BTNS_SHOWTEXT;
+    style |= if tool.dropdown {
+        BTNS_DROPDOWN
+    } else {
+        BTNS_BUTTON
+    };
+    if tool.checkable {
+        style |= BTNS_CHECK;
+        if tool.radio_group.is_some() {
+            style |= BTNS_GROUP;
+        }
+    }
+    style as u8
+}
+
+/// `TBBUTTON.fsState` for one toolbar row: disabled tools drop
+/// `TBSTATE_ENABLED`, hidden tools carry `TBSTATE_HIDDEN`, and checkable
+/// tools report their checked state.
+fn toolbar_button_state(tool: &toolbar::ToolSpec) -> u8 {
+    let mut state = 0u32;
+    if tool.enabled {
+        state |= TBSTATE_ENABLED;
+    }
+    if !tool.visible {
+        state |= TBSTATE_HIDDEN;
+    }
+    if tool.checkable && tool.checked {
+        state |= TBSTATE_CHECKED;
+    } else if !tool.checkable && tool.checked {
+        // Defensive: a checked state on a plain tool has no native
+        // representation, so it is reported as indeterminate rather than
+        // silently dropped.
+        state |= TBSTATE_INDETERMINATE;
+    }
+    state as u8
+}
+
+/// Answers `TBN_GETINFOTIPW` from the toolbar's tooltip table: the table is a
+/// double-null-terminated wide-string pool attached to the toolbar window by
+/// `apply_toolbar_items`, with one entry per button (empty entries keep the
+/// control's default label tooltip). Returns `true` when a tip was written.
+unsafe fn fill_toolbar_tooltip(info: &mut NMTBGETINFOTIPW) -> bool {
+    let prop = GetPropW(info.hdr.hwndFrom, w!("NGRS_TOOLBAR_TIPS"));
+    if prop.0.is_null() || info.pszText.is_null() || info.cchTextMax <= 0 {
+        return false;
+    }
+    let pool = &*(prop.0 as *const Vec<u16>);
+    let mut offset = 0usize;
+    for _ in 0..info.iItem.max(0) {
+        while offset < pool.len() && pool[offset] != 0 {
+            offset += 1;
+        }
+        // Step over the terminator; the pool is double-null terminated, so a
+        // separator's empty entry simply advances by one.
+        offset += 1;
+        if offset >= pool.len() {
+            return false;
+        }
+    }
+    let start = offset;
+    let mut end = start;
+    while end < pool.len() && pool[end] != 0 {
+        end += 1;
+    }
+    let text = &pool[start..end];
+    if text.is_empty() {
+        return false;
+    }
+    let capacity = info.cchTextMax.max(1) as usize;
+    let copy = text.len().min(capacity - 1);
+    std::ptr::copy_nonoverlapping(text.as_ptr(), info.pszText.0, copy);
+    *info.pszText.0.add(copy) = 0;
+    true
 }
 
 /// Multiline `EDIT` controls model and display line breaks as CRLF: a bare
@@ -357,6 +443,17 @@ const WM_BRIDGED_RESIZE: u32 = 0x8018;
 /// like `WM_SIZE`, so it is re-posted for the pump, which re-reads the
 /// window's monitor and emits `UiEvent::DisplayChanged`.
 const WM_BRIDGED_DPI_CHANGE: u32 = 0x8019;
+/// Toolbar notifications (`TBN_DROPDOWN`) bridged from the parent's
+/// `WM_NOTIFY` handling (NPC-008a); wParam carries the toolbar handle and
+/// lParam the button index.
+const WM_BRIDGED_TOOLBAR_DROPDOWN: u32 = 0x801A;
+/// Toolbar hot-item transitions (`TBN_HOTITEMCHANGE`), bridged the same way;
+/// lParam carries the new command id (`0` when the pointer left the bar).
+const WM_BRIDGED_TOOLBAR_HOVER: u32 = 0x801B;
+/// Toolbar context request (`WM_CONTEXTMENU` over a tool), bridged with the
+/// screen coordinates so the pump can hit-test the tool; lParam packs x/y the
+/// same way `WM_CONTEXTMENU` does.
+const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
 /// tests share one definition.
 const WM_DPICHANGED: u32 = 0x02E0;
@@ -589,6 +686,12 @@ pub struct Win32Backend {
     popup_menus: HashSet<MenuId>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
+    /// Shortcut text per item, kept so a relabel can rebuild the popup
+    /// display string with its tab-aligned accelerator (MENU-002, B-395).
+    menu_item_shortcuts: HashMap<MenuItemId, String>,
+    /// Parent of every submenu, so `remove_submenu` can detach it from the
+    /// owning bar (MENU-002, B-395).
+    menu_submenu_parents: HashMap<MenuId, MenuId>,
     context_menus: HashMap<WidgetId, MenuId>,
     row_drag_sources: HashSet<WidgetId>,
     row_drop_targets: HashSet<WidgetId>,
@@ -607,9 +710,34 @@ pub struct Win32Backend {
     /// accelerator claimed the stroke that produced it (CAP-002c).
     accelerator_consumed_char: Option<WidgetId>,
     next_menu_command: u16,
+    /// Native toolbars (NPC-008a) with their command-id blocks and applied
+    /// rows; `set_toolbar_items` rebuilds both.
+    toolbars: HashMap<WidgetId, ToolbarState>,
+    /// Command id to (toolbar, tool) for the `WM_COMMAND`/`TBN_DROPDOWN`
+    /// notifications that only carry the toolbar's internal command id.
+    toolbar_commands: HashMap<u16, (WidgetId, ToolId)>,
+    /// Next free internal command id for a toolbar button; ids are never
+    /// reused inside a session, so a stale notification cannot name a tool
+    /// that has since been replaced.
+    next_toolbar_command: u16,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
+}
+
+/// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
+#[derive(Debug, Clone)]
+struct ToolbarState {
+    /// First command id of this toolbar's button block; the nth button uses
+    /// `base.wrapping_add(n as u16)`.
+    base: u16,
+    /// Applied rows in display order (separators included, so the position in
+    /// this vector is the native button index), kept in step with user
+    /// toggles so a radio switch can report one event per changed tool.
+    items: Vec<ToolbarItem>,
+    /// Orientation applied at creation; Win32 cannot restyle a toolbar
+    /// between horizontal and vertical afterwards.
+    orientation: ToolbarOrientation,
 }
 
 impl Win32Backend {
@@ -692,6 +820,8 @@ impl Win32Backend {
                 tab_items: HashMap::new(),
                 menus: HashMap::new(),
                 popup_menus: HashSet::new(),
+                menu_item_shortcuts: HashMap::new(),
+                menu_submenu_parents: HashMap::new(),
                 menu_commands: HashMap::new(),
                 menu_shortcuts: HashMap::new(),
                 context_menus: HashMap::new(),
@@ -714,11 +844,269 @@ impl Win32Backend {
                 pending_high_surrogates: HashMap::new(),
                 accelerator_consumed_char: None,
                 next_menu_command: 1000,
+                toolbars: HashMap::new(),
+                toolbar_commands: HashMap::new(),
+                next_toolbar_command: 20_000,
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
                 last_window_hwnd: None,
             })
         }
+    }
+
+    /// Resolves the internal command id and owning menu of a shared
+    /// `MenuItemId` (MENU-002, B-395).
+    fn resolve_menu_item(&self, item_id: MenuItemId) -> Option<(u16, MenuId)> {
+        self.menu_commands
+            .iter()
+            .find(|(_, (_, stored))| *stored == item_id)
+            .map(|(command, (menu_id, _))| (*command, *menu_id))
+    }
+
+    /// Builds the native caption for a menu row: drop-down items carry their
+    /// accelerator after a tab (Windows right-aligns it there), menu-bar
+    /// captions never do.
+    fn menu_display_text(&self, menu_id: MenuId, text: &str, shortcut: Option<&str>) -> String {
+        match shortcut {
+            Some(value) if self.popup_menus.contains(&menu_id) => format!("{text}\t{value}"),
+            _ => text.to_owned(),
+        }
+    }
+
+    /// Redraws the menu bar that owns `menu` after a structural change; the
+    /// walk follows the submenu parent chain so a popup edit still refreshes
+    /// the attached bar (MENU-002, B-395).
+    fn redraw_menus_for(&self, menu: HMENU) {
+        let mut owner = menu;
+        let mut owner_id = self
+            .menus
+            .iter()
+            .find(|(_, handle)| handle.0 == menu.0)
+            .map(|(id, _)| *id);
+        while let Some(id) = owner_id {
+            let Some(parent) = self.menu_submenu_parents.get(&id) else {
+                break;
+            };
+            let Some(parent_handle) = self.menus.get(parent) else {
+                break;
+            };
+            owner = *parent_handle;
+            owner_id = Some(*parent);
+        }
+        unsafe {
+            for widget in self.widgets.values() {
+                let hmenu = GetMenu(widget.hwnd);
+                if !hmenu.0.is_null() && hmenu.0 == owner.0 {
+                    let _ = DrawMenuBar(widget.hwnd);
+                }
+            }
+        }
+    }
+
+    /// Replaces a toolbar's native buttons and rebuilds its command-id block
+    /// (NPC-008a). Shared by `create_widget` (declarative rows) and
+    /// `set_toolbar_items`; the string pool and the tooltip table are
+    /// re-created, and command ids are never reused inside a session so a
+    /// stale notification cannot name a tool that has since been replaced.
+    fn apply_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[ToolbarItem],
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let Some(native) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let hwnd = native.hwnd;
+        self.toolbar_commands
+            .retain(|_, (owner, _)| *owner != widget_id);
+
+        let base = self.next_toolbar_command;
+        let mut next = base;
+        let mut labels: Vec<u16> = Vec::new();
+        let mut slots: Vec<(usize, usize)> = Vec::new();
+        let mut tips: Vec<u16> = Vec::new();
+        let mut buttons: Vec<TBBUTTON> = Vec::with_capacity(items.len());
+        let mut slot = 0usize;
+        for (index, item) in items.iter().enumerate() {
+            // Every row (separators included) consumes a command-id slot so
+            // the button index maps to `base + index`; separators leave the
+            // id unregistered because nothing can report it.
+            let command = next;
+            next = next.wrapping_add(1);
+            match item {
+                ToolbarItem::Separator => {
+                    buttons.push(TBBUTTON {
+                        iBitmap: I_IMAGENONE,
+                        fsStyle: BTNS_SEP as u8,
+                        ..Default::default()
+                    });
+                    // Separators keep an (empty) entry so the tooltip table
+                    // stays index-aligned with the button positions.
+                    tips.push(0);
+                }
+                ToolbarItem::Tool(tool) => {
+                    self.toolbar_commands.insert(command, (widget_id, tool.id));
+                    labels.extend(tool.label.encode_utf16());
+                    labels.push(0);
+                    slots.push((index, slot));
+                    slot += 1;
+                    let tip = tool.tooltip.clone().unwrap_or_default();
+                    tips.extend(tip.encode_utf16());
+                    tips.push(0);
+                    buttons.push(TBBUTTON {
+                        iBitmap: I_IMAGENONE,
+                        idCommand: command as i32,
+                        fsState: toolbar_button_state(tool),
+                        fsStyle: toolbar_button_style(tool),
+                        ..Default::default()
+                    });
+                }
+            }
+        }
+        labels.push(0);
+        tips.push(0);
+
+        unsafe {
+            let existing =
+                SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
+            for _ in 0..existing {
+                SendMessageW(hwnd, TB_DELETEBUTTON, Some(WPARAM(0)), Some(LPARAM(0)));
+            }
+            SendMessageW(
+                hwnd,
+                TB_BUTTONSTRUCTSIZE,
+                Some(WPARAM(std::mem::size_of::<TBBUTTON>())),
+                Some(LPARAM(0)),
+            );
+            let first = SendMessageW(
+                hwnd,
+                TB_ADDSTRINGW,
+                Some(WPARAM(0)),
+                Some(LPARAM(labels.as_ptr() as isize)),
+            )
+            .0 as i32;
+            if first >= 0 {
+                for (index, slot) in &slots {
+                    buttons[*index].iString = (first + *slot as i32) as isize;
+                }
+            }
+            if !buttons.is_empty() {
+                let added = SendMessageW(
+                    hwnd,
+                    TB_ADDBUTTONS,
+                    Some(WPARAM(buttons.len())),
+                    Some(LPARAM(buttons.as_ptr() as isize)),
+                )
+                .0;
+                if added == 0 {
+                    return Err(GuiError::Backend("TB_ADDBUTTONS failed".to_owned()));
+                }
+            }
+            SendMessageW(hwnd, TB_AUTOSIZE, Some(WPARAM(0)), Some(LPARAM(0)));
+
+            // Replace the tooltip table answered by `window_proc`'s
+            // `TBN_GETINFOTIPW` handling.
+            let previous = GetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+            if !previous.0.is_null() {
+                drop(Box::from_raw(previous.0 as *mut Vec<u16>));
+                let _ = RemovePropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+            }
+            let boxed = Box::into_raw(Box::new(tips));
+            let _ = SetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
+        }
+
+        self.toolbars.insert(
+            widget_id,
+            ToolbarState {
+                base,
+                items: items.to_vec(),
+                orientation,
+            },
+        );
+        self.next_toolbar_command = next.max(base.wrapping_add(1));
+        Ok(())
+    }
+
+    /// Resolves a toolbar button index to its `ToolId` using the recorded
+    /// command-id block (NPC-008a).
+    fn toolbar_tool_at_index(&self, widget_id: WidgetId, index: usize) -> Option<ToolId> {
+        let state = self.toolbars.get(&widget_id)?;
+        let command = state.base.wrapping_add(index as u16);
+        self.toolbar_commands
+            .get(&command)
+            .map(|(_, tool_id)| *tool_id)
+    }
+
+    /// Resolves a toolbar command id back to its `ToolId`.
+    fn toolbar_tool_for_command(&self, command: u16) -> Option<(WidgetId, ToolId)> {
+        self.toolbar_commands.get(&command).copied()
+    }
+
+    /// The internal command id recorded for one tool of a toolbar.
+    fn toolbar_command_of(&self, widget_id: WidgetId, tool_id: ToolId) -> Option<u16> {
+        self.toolbar_commands
+            .iter()
+            .find_map(|(command, (owner, tool))| {
+                (*owner == widget_id && *tool == tool_id).then_some(*command)
+            })
+    }
+
+    /// Turns a native toolbar click into the shared interaction contract
+    /// (NPC-008a): a disabled or hidden tool is ignored, a dropdown tool
+    /// reports its menu request, a checkable tool toggles (with one
+    /// `ToolToggled` per changed tool, so a radio switch also reports the
+    /// peer it unchecked) and every other tool activates. When a toggle
+    /// changes more than one tool, the extra events queue behind the first.
+    fn handle_toolbar_command(&mut self, widget_id: WidgetId, tool_id: ToolId) -> Option<UiEvent> {
+        let tool = {
+            let state = self.toolbars.get(&widget_id)?;
+            toolbar::find_tool(&state.items, tool_id)?.clone()
+        };
+        if !tool.enabled || !tool.visible {
+            return None;
+        }
+        if tool.dropdown {
+            return Some(UiEvent::ToolDropdown { widget_id, tool_id });
+        }
+        if !tool.checkable {
+            return Some(UiEvent::ToolActivated { widget_id, tool_id });
+        }
+
+        let next = !tool.checked;
+        let changes = {
+            let state = self.toolbars.get_mut(&widget_id)?;
+            toolbar::set_tool_state(&mut state.items, tool_id, next).ok()?
+        };
+        // The control toggles itself on a real click; this also makes a
+        // synthetic command (scripts, tests) leave the native state matching
+        // the shared model.
+        let hwnd = self.widgets.get(&widget_id)?.hwnd;
+        for (changed_id, checked) in &changes {
+            if let Some(command) = self.toolbar_command_of(widget_id, *changed_id) {
+                unsafe {
+                    SendMessageW(
+                        hwnd,
+                        TB_CHECKBUTTON,
+                        Some(WPARAM(command as usize)),
+                        Some(LPARAM(i32::from(*checked) as isize)),
+                    );
+                }
+            }
+        }
+
+        let mut events = changes
+            .iter()
+            .map(|(changed_id, checked)| UiEvent::ToolToggled {
+                widget_id,
+                tool_id: *changed_id,
+                checked: *checked,
+            });
+        let first = events.next()?;
+        for event in events {
+            self.pending_events.push_back(event);
+        }
+        Some(first)
     }
 
     #[allow(dead_code)]
@@ -804,8 +1192,8 @@ impl Win32Backend {
     /// measures natural content sizes without clamping).
     ///
     /// Flow children (no explicit `set_position`) stack along the container
-    /// direction, fill the assigned cross axis when they are containers, and
-    /// clamp to it when they are leaves. When their combined main-axis size
+    /// direction, fill the assigned cross axis when they have no explicit
+    /// size. When their combined main-axis size
     /// exceeds the assigned box they shrink proportionally (never below
     /// 1 px), so nested rows/panes pack inside their box instead of
     /// overflowing it. An explicit (non-origin) `set_position` pins a child
@@ -864,23 +1252,28 @@ impl Win32Backend {
                 .get(&child_id)
                 .copied()
                 .filter(|&(x, y)| x != 0 || y != 0);
-            let is_container = Self::is_layout_container(widget.kind);
-
+            let fills_cross_axis = Self::is_layout_container(widget.kind)
+                || matches!(
+                    widget.kind,
+                    WidgetKind::ListView
+                        | WidgetKind::DataList
+                        | WidgetKind::DataGrid
+                        | WidgetKind::TreeView
+                );
             if anchored.is_none() {
                 if let Some((available_width, available_height)) = available {
-                    // Keep flow children inside the assigned box: containers
-                    // without an explicit size fill the cross axis, everything
-                    // else clamps to it.
+                    // Match GTK Box behavior: flow children without an
+                    // explicit size fill the assigned cross axis.
                     if horizontal {
                         let cross = available_height.max(1);
-                        height = if is_container && !explicit_size {
+                        height = if fills_cross_axis && !explicit_size {
                             cross
                         } else {
                             height.min(cross).max(1)
                         };
                     } else {
                         let cross = available_width.max(1);
-                        width = if is_container && !explicit_size {
+                        width = if fills_cross_axis && !explicit_size {
                             cross
                         } else {
                             width.min(cross).max(1)
@@ -972,6 +1365,47 @@ impl Win32Backend {
                         if !reduced {
                             break;
                         }
+                    }
+                }
+            }
+
+            // Flexible panes consume unused main-axis space. A split pane is
+            // the primary flexible child in vertical shells; a one-child
+            // container also stretches its only child, matching GTK boxes.
+            let flow_count = planned.iter().filter(|child| child.anchored.is_none()).count();
+            let total: i32 = planned
+                .iter()
+                .filter(|child| child.anchored.is_none())
+                .map(|child| if horizontal { child.width } else { child.height })
+                .sum::<i32>()
+                + AUTO_LAYOUT_GAP * (flow_count.saturating_sub(1) as i32);
+            if total < main_available {
+                let split_index = planned.iter().position(|child| {
+                    child.anchored.is_none()
+                        && self
+                            .widgets
+                            .get(&child.id)
+                            .is_some_and(|widget| widget.kind == WidgetKind::SplitPane)
+                });
+                let target = split_index.or_else(|| {
+                    if flow_count == 1
+                        && planned.first().is_some_and(|child| {
+                            self.widgets.get(&child.id).is_some_and(|widget| {
+                                Self::is_layout_container(widget.kind)
+                            })
+                        })
+                    {
+                        planned.iter().position(|child| child.anchored.is_none())
+                    } else {
+                        None
+                    }
+                });
+                if let Some(index) = target {
+                    let extra = main_available - total;
+                    if horizontal {
+                        planned[index].width += extra;
+                    } else {
+                        planned[index].height += extra;
                     }
                 }
             }
@@ -1209,6 +1643,38 @@ unsafe extern "system" fn window_proc(
             );
             return LRESULT(0);
         }
+        if header.code == TBN_DROPDOWN {
+            // NPC-008a: a dropdown tool asked for its menu; the app composes
+            // it after the pump reports `UiEvent::ToolDropdown`.
+            let toolbar = &*(lparam.0 as *const NMTOOLBARW);
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_TOOLBAR_DROPDOWN,
+                WPARAM(header.hwndFrom.0 as usize),
+                LPARAM(toolbar.iItem as isize),
+            );
+            return LRESULT(0);
+        }
+        if header.code == TBN_HOTITEMCHANGE {
+            // `idNew` is the newly hot button's command id (0 when the
+            // pointer left the bar).
+            let hot = &*(lparam.0 as *const NMTBHOTITEM);
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_TOOLBAR_HOVER,
+                WPARAM(header.hwndFrom.0 as usize),
+                LPARAM(hot.idNew as isize),
+            );
+            return LRESULT(0);
+        }
+        if header.code == TBN_GETINFOTIPW {
+            // Answered synchronously from the toolbar's tooltip table; an
+            // empty entry leaves the control's default label tooltip.
+            let info = &mut *(lparam.0 as *mut NMTBGETINFOTIPW);
+            if fill_toolbar_tooltip(info) {
+                return LRESULT(1);
+            }
+        }
     }
 
     if msg == WM_SIZE {
@@ -1336,6 +1802,21 @@ unsafe extern "system" fn window_proc(
     }
 
     if msg == WM_CONTEXTMENU {
+        // NPC-008a: a right-click on a toolbar tool is a context request the
+        // app answers by composing a menu, so the coordinates are bridged and
+        // the pump hit-tests the tool (`UiEvent::ToolContext`). Widgets with
+        // a menu attached through `attach_context_menu` keep the native popup
+        // path below.
+        let child = HWND(wparam.0 as *mut _);
+        if !child.0.is_null() && !GetPropW(child, w!("NGRS_TOOLBAR_TIPS")).0.is_null() {
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_TOOLBAR_CONTEXT,
+                WPARAM(child.0 as usize),
+                lparam,
+            );
+            return LRESULT(0);
+        }
         // Pop up the menu attached via `attach_context_menu`. The chosen
         // command is bridged through WM_BRIDGED_COMMAND so the backend maps
         // it to `UiEvent::MenuItemSelected` like any other menu selection.
@@ -1547,6 +2028,11 @@ unsafe extern "system" fn window_proc(
         let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
         if !surface_prop.0.is_null() {
             drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
+        }
+        // Release the toolbar tooltip table attached by `apply_toolbar_items`.
+        let tips_prop = GetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+        if !tips_prop.0.is_null() {
+            drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
         }
         // Release the accessibility snapshot attached by `create_widget`.
         drop_a11y_snapshot(hwnd);
@@ -2754,9 +3240,27 @@ impl Backend for Win32Backend {
                     return Err(GuiError::UnsupportedWidget("font_dialog"));
                 }
                 WidgetKind::Toolbar => {
-                    // NPC-008 (B-099) owns the `TOOLBARCLASSNAME` composition;
-                    // refuse with the same typed error until it lands.
-                    return Err(GuiError::UnsupportedWidget("toolbar"));
+                    // NPC-008a: a native `TOOLBARCLASSNAMEW` in list mode
+                    // (text beside a missing image) with tooltips. `CCS_VERT`
+                    // is a creation-time style, so the declarative
+                    // orientation is applied here and a later switch is
+                    // reported as the typed `toolbar_vertical` capability.
+                    let mut style = WS_CHILD
+                        | WS_VISIBLE
+                        | WS_TABSTOP
+                        | WINDOW_STYLE(TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | TBSTYLE_LIST);
+                    if spec.toolbar_orientation == ToolbarOrientation::Vertical {
+                        style |= WINDOW_STYLE(CCS_VERT as u32);
+                    }
+                    (
+                        TOOLBARCLASSNAMEW,
+                        style,
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        320,
+                        32,
+                    )
                 }
             };
 
@@ -2830,6 +3334,12 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
+            }
+
+            if spec.kind == WidgetKind::Toolbar {
+                // Populate the native buttons and record the command-id block
+                // from the declarative rows (NPC-008a).
+                self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
             }
 
             if spec.kind == WidgetKind::ProgressBar {
@@ -3001,7 +3511,13 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        _slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()> {
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, MF_POPUP};
             let parent_handle = self.menus.get(&parent_id).copied().ok_or_else(|| {
@@ -3023,6 +3539,7 @@ impl Backend for Win32Backend {
             .map_err(|e| GuiError::Backend(e.to_string()))?;
 
             self.menus.insert(submenu_id, submenu_handle);
+            self.menu_submenu_parents.insert(submenu_id, parent_id);
             // Submenu items are rendered inside a drop-down, where Windows
             // right-aligns text after a tab character.
             self.popup_menus.insert(submenu_id);
@@ -3047,10 +3564,7 @@ impl Backend for Win32Backend {
         // but concatenates it in menu-bar captions, where shortcuts are not
         // conventionally shown (GTK registers them as app accelerators and
         // never renders them). Only popup items carry the tab separator.
-        let display_text = match shortcut {
-            Some(value) if self.popup_menus.contains(&menu_id) => format!("{text}\t{value}"),
-            _ => text.to_owned(),
-        };
+        let display_text = self.menu_display_text(menu_id, text, shortcut);
         let text_w = to_wide(&display_text);
         unsafe {
             AppendMenuW(
@@ -3069,6 +3583,7 @@ impl Backend for Win32Backend {
                     "Invalid shortcut format: {value}"
                 )));
             };
+            self.menu_item_shortcuts.insert(item_id, value.to_owned());
             self.menu_shortcuts.insert(binding, (menu_id, item_id));
         }
         Ok(())
@@ -3190,6 +3705,212 @@ impl Backend for Win32Backend {
             }
         }
         Ok(())
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
+
+        let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        let shortcut = self.menu_item_shortcuts.get(&item_id).cloned();
+        let display = self.menu_display_text(menu_id, text, shortcut.as_deref());
+        let text_w = to_wide(&display);
+        unsafe {
+            ModifyMenuW(
+                menu,
+                u32::from(command_id),
+                MF_BYCOMMAND | MF_STRING,
+                command_id as usize,
+                PCWSTR(text_w.as_ptr()),
+            )
+            .map_err(|e| {
+                GuiError::Backend(format!("ModifyMenuW failed for item {}: {e}", item_id.0))
+            })?;
+        }
+        self.redraw_menus_for(menu);
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
+
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let command_id = self.next_menu_command;
+        self.next_menu_command = self.next_menu_command.saturating_add(1);
+
+        let display = self.menu_display_text(menu_id, text, shortcut);
+        let text_w = to_wide(&display);
+        unsafe {
+            InsertMenuW(
+                menu,
+                index as u32,
+                MF_BYPOSITION | MF_STRING,
+                command_id as usize,
+                PCWSTR(text_w.as_ptr()),
+            )
+            .map_err(|e| {
+                GuiError::Backend(format!(
+                    "InsertMenuW failed at index {index} in menu {}: {e}",
+                    menu_id.0
+                ))
+            })?;
+        }
+
+        self.menu_commands.insert(command_id, (menu_id, item_id));
+        if let Some(value) = shortcut {
+            let Some(binding) = parse_shortcut_binding(value) else {
+                return Err(GuiError::Backend(format!(
+                    "Invalid shortcut format: {value}"
+                )));
+            };
+            self.menu_item_shortcuts.insert(item_id, value.to_owned());
+            self.menu_shortcuts.insert(binding, (menu_id, item_id));
+        }
+        self.redraw_menus_for(menu);
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{DeleteMenu, MF_BYCOMMAND};
+
+        let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        unsafe {
+            DeleteMenu(menu, u32::from(command_id), MF_BYCOMMAND).map_err(|e| {
+                GuiError::Backend(format!("DeleteMenu failed for item {}: {e}", item_id.0))
+            })?;
+        }
+        self.menu_commands.remove(&command_id);
+        self.menu_item_shortcuts.remove(&item_id);
+        self.menu_shortcuts.retain(|_, (_, stored)| *stored != item_id);
+        self.redraw_menus_for(menu);
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            DestroyMenu, RemoveMenu, MF_BYCOMMAND, MF_POPUP,
+        };
+
+        let Some(parent_id) = self.menu_submenu_parents.remove(&submenu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        let Some(parent) = self.menus.get(&parent_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Parent menu not found: {}",
+                parent_id.0
+            )));
+        };
+        let Some(submenu) = self.menus.get(&submenu_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+
+        unsafe {
+            RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(|e| {
+                GuiError::Backend(format!(
+                    "RemoveMenu failed for submenu {}: {e}",
+                    submenu_id.0
+                ))
+            })?;
+            let _ = DestroyMenu(submenu);
+        }
+
+        // Collect the detached subtree (nested submenus included) before the
+        // bookkeeping is pruned.
+        let mut detached = vec![submenu_id];
+        let mut index = 0;
+        while index < detached.len() {
+            let current = detached[index];
+            index += 1;
+            for (child, parent) in &self.menu_submenu_parents {
+                if *parent == current {
+                    detached.push(*child);
+                }
+            }
+        }
+        for menu_id in detached {
+            self.menus.remove(&menu_id);
+            self.popup_menus.remove(&menu_id);
+            self.menu_submenu_parents.remove(&menu_id);
+            let commands: Vec<u16> = self
+                .menu_commands
+                .iter()
+                .filter(|(_, (owner, _))| *owner == menu_id)
+                .map(|(command, _)| *command)
+                .collect();
+            for command in commands {
+                if let Some((_, item)) = self.menu_commands.remove(&command) {
+                    self.menu_item_shortcuts.remove(&item);
+                    self.menu_shortcuts.retain(|_, (_, stored)| *stored != item);
+                }
+            }
+        }
+        self.redraw_menus_for(parent);
+        Ok(())
+    }
+
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let Some(state) = self.toolbars.get(&widget_id) else {
+            return Err(match self.widgets.get(&widget_id) {
+                None => GuiError::WidgetNotFound(widget_id.0),
+                Some(_) => GuiError::UnsupportedWidget("set_toolbar_items"),
+            });
+        };
+        let orientation = state.orientation;
+        self.apply_toolbar_items(widget_id, items, orientation)
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let Some(state) = self.toolbars.get(&widget_id) else {
+            return Err(match self.widgets.get(&widget_id) {
+                None => GuiError::WidgetNotFound(widget_id.0),
+                Some(_) => GuiError::UnsupportedWidget("toolbar"),
+            });
+        };
+        if state.orientation == orientation {
+            return Ok(());
+        }
+        // `CCS_VERT` is a creation-time style, so Win32 cannot restyle a
+        // toolbar between horizontal and vertical afterwards. Report the
+        // shared capability id instead of quietly applying an approximation.
+        Err(GuiError::UnsupportedCapability(
+            "toolbar_vertical".to_owned(),
+        ))
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -4282,6 +5003,10 @@ impl Backend for Win32Backend {
         if self.accelerator_consumed_char == Some(widget_id) {
             self.accelerator_consumed_char = None;
         }
+        // Toolbar command blocks and recorded rows die with the control.
+        self.toolbars.remove(&widget_id);
+        self.toolbar_commands
+            .retain(|_, (owner, _)| *owner != widget_id);
         // Theme typography fonts are owned by the backend, not the control.
         if let Some(font) = self.theme_fonts.remove(&widget_id) {
             unsafe {
@@ -6269,6 +6994,60 @@ impl Win32Backend {
             return None;
         }
 
+        if msg.message == WM_BRIDGED_TOOLBAR_DROPDOWN {
+            // NPC-008a: `TBN_DROPDOWN` carries the button index (wParam is
+            // the toolbar handle).
+            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                if let Some(tool_id) = self.toolbar_tool_at_index(widget_id, msg.lParam.0 as usize)
+                {
+                    return Some(UiEvent::ToolDropdown { widget_id, tool_id });
+                }
+            }
+            return None;
+        }
+
+        if msg.message == WM_BRIDGED_TOOLBAR_HOVER {
+            // `TBN_HOTITEMCHANGE` carries the newly hot button's command id
+            // (0 when the pointer left the bar).
+            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                let tool_id = self
+                    .toolbar_tool_for_command(msg.lParam.0 as u16)
+                    .map(|(_, tool_id)| tool_id);
+                return Some(UiEvent::ToolHovered { widget_id, tool_id });
+            }
+            return None;
+        }
+
+        if msg.message == WM_BRIDGED_TOOLBAR_CONTEXT {
+            // `WM_CONTEXTMENU` packs the screen position; convert it to client
+            // coordinates and hit-test the tool under the pointer.
+            let toolbar_hwnd = HWND(msg.wParam.0 as *mut _);
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(toolbar_hwnd) {
+                let screen_x = ((msg.lParam.0 as u32) & 0xFFFF) as u16 as i16 as i32;
+                let screen_y = (((msg.lParam.0 as u32) >> 16) & 0xFFFF) as u16 as i16 as i32;
+                let mut point = POINT {
+                    x: screen_x,
+                    y: screen_y,
+                };
+                let _ = ScreenToClient(toolbar_hwnd, &mut point);
+                let index = SendMessageW(
+                    toolbar_hwnd,
+                    TB_HITTEST,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&mut point as *mut POINT as isize)),
+                )
+                .0;
+                if index >= 0 {
+                    if let Some(tool_id) = self.toolbar_tool_at_index(widget_id, index as usize) {
+                        return Some(UiEvent::ToolContext { widget_id, tool_id });
+                    }
+                }
+            }
+            return None;
+        }
+
         if msg.message == WM_BRIDGED_TAB_SELECT {
             // `SysTabControl32` selection changes are bridged from
             // `window_proc`'s `WM_NOTIFY`; wParam carries the tab handle.
@@ -6623,6 +7402,12 @@ impl Win32Backend {
                 menu_id: *menu_id,
                 item_id: *item_id,
             });
+        }
+
+        // Toolbar buttons report their internal command ids through the same
+        // `WM_COMMAND` shape as menu items (NPC-008a).
+        if let Some((widget_id, tool_id)) = self.toolbar_tool_for_command(command_id) {
+            return self.handle_toolbar_command(widget_id, tool_id);
         }
 
         let notification_code = ((msg.wParam.0 >> 16) & 0xFFFF) as u16;
@@ -8136,9 +8921,15 @@ mod tests {
         // The panes shrink to fit the assigned box instead of overflowing it.
         let left_width = left_rect.right - left_rect.left;
         let right_width = right_rect.right - right_rect.left;
+        let left_height = left_rect.bottom - left_rect.top;
+        let right_height = right_rect.bottom - right_rect.top;
         assert!(
             left_width + right_width <= client_width,
             "panes fit the client width: {left_width} + {right_width} <= {client_width}"
+        );
+        assert!(
+            left_height > 220 && right_height > 220,
+            "split panes grow into the available height: left={left_height} right={right_height}"
         );
 
         // Container children fill the cross axis of their parent.
@@ -10558,6 +11349,80 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// Runtime evidence for MENU-002 (B-395): a recent-files submenu is
+    /// rebuilt through the shared dynamic-menu API — insert at a position,
+    /// relabel in place (a drop-down keeps its tab-aligned accelerator),
+    /// remove a row, and detach the whole submenu — with the real bar
+    /// inspected through `GetMenuItemCount`/`GetMenuStringW` after every
+    /// step.
+    #[test]
+    fn dynamic_menu_items_rebuild_the_native_bar() {
+        let _guard = native_test_guard();
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetMenuItemCount, GetMenuStringW, GetSubMenu, MF_BYPOSITION,
+        };
+
+        let backend = Win32Backend::new("NgrsDynamicMenuSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Dynamic menu"))
+            .expect("window");
+        let bar = ui.create_menu().expect("bar");
+        let file = ui.add_submenu(bar, "File").expect("File menu");
+        let recent = ui.add_submenu(file, "Open Recent").expect("recent submenu");
+        let first = ui
+            .insert_menu_item_with_shortcut(recent, 0, "notes.txt", Some("Ctrl+1"))
+            .expect("first recent file");
+        ui.attach_menu_to_window(window, bar).expect("attach menu");
+        ui.show(window).expect("show");
+
+        let bar_handle = *ui.backend().menus.get(&bar).expect("bar handle");
+        let file_handle = unsafe { GetSubMenu(bar_handle, 0) };
+        let recent_handle = unsafe { GetSubMenu(file_handle, 0) };
+        let count = |menu| unsafe { GetMenuItemCount(Some(menu)) };
+        let read = |menu, position| {
+            let mut buffer = [0u16; 128];
+            let len =
+                unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
+            String::from_utf16_lossy(&buffer[..len.max(0) as usize])
+        };
+
+        assert_eq!(count(file_handle), 1, "File holds just the recent submenu");
+        assert_eq!(count(recent_handle), 1);
+        assert_eq!(
+            read(recent_handle, 0),
+            "notes.txt\tCtrl+1",
+            "drop-down rows keep their accelerator"
+        );
+
+        // Insert-at-index in the parent, then relabel a row in place.
+        ui.insert_menu_item(file, 1, "Clear Recent")
+            .expect("clear item");
+        assert_eq!(count(file_handle), 2);
+        assert_eq!(read(file_handle, 1), "Clear Recent");
+
+        ui.set_menu_item_text(first, "renamed.txt")
+            .expect("relabel");
+        assert_eq!(read(recent_handle, 0), "renamed.txt\tCtrl+1");
+
+        // A second recent file inserts on top of the first.
+        ui.insert_menu_item(recent, 0, "todo.txt")
+            .expect("second recent file");
+        assert_eq!(read(recent_handle, 0), "todo.txt");
+        assert_eq!(read(recent_handle, 1), "renamed.txt\tCtrl+1");
+
+        // Removing a row shrinks the submenu; detaching it shrinks the File
+        // popup back to its own rows.
+        ui.remove_menu_item(first).expect("remove row");
+        assert_eq!(count(recent_handle), 1);
+        ui.remove_submenu(recent).expect("detach submenu");
+        assert_eq!(count(file_handle), 1);
+        assert_eq!(read(file_handle, 0), "Clear Recent");
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime paint-evidence harness (B-203 / DRAW-001c): drives the canvas
     /// through show, scene replacement, forced invalidation, and resize,
     /// captures the real client pixels via `BitBlt`, writes PNG artifacts
@@ -11089,5 +11954,371 @@ mod tests {
             Some(UiEvent::ThemeChanged { mode: current })
         );
         assert_eq!(unsafe { backend.map_message_to_event(&broadcast) }, None);
+    }
+
+    /// NPC-008a runtime evidence: a native `TOOLBARCLASSNAMEW` is created and
+    /// populated from the shared rows, declarative state reaches the native
+    /// buttons, and activation/toggle/dropdown/hover/context arrive as the
+    /// shared events. A runtime orientation switch reports the typed
+    /// capability error because `CCS_VERT` is creation-time only.
+    #[test]
+    fn toolbar_composition_applies_state_and_reports_events() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::ClientToScreen;
+        use windows::Win32::UI::Controls::{TB_GETITEMRECT, TB_GETSTATE, TB_ISBUTTONCHECKED};
+
+        let backend = Win32Backend::new("NgrsToolbarSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Toolbar smoke"))
+            .expect("window should be created");
+        let toolbar = ui
+            .create(WidgetKind::Toolbar, Some("Main"))
+            .expect("toolbar should be created");
+        ui.attach(window, toolbar).expect("attach toolbar");
+
+        let items = vec![
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(1), "New")),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10)),
+            ),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(11), "Center").with_radio_group(ToolId(10)),
+            ),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(20), "Bold")
+                    .with_checkable()
+                    .with_checked(true),
+            ),
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(30), "Layout").with_dropdown()),
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(40), "Off").with_enabled(false)),
+        ];
+        ui.set_toolbar_items(toolbar, items).expect("set items");
+        ui.show(window).expect("show should succeed");
+
+        // Creation and show queue unrelated events (resizes, theme probes),
+        // so the assertions below collect only the toolbar's own events. The
+        // pump returns `None` for a message that maps to nothing, so a fixed
+        // number of polls drains past them instead of stopping early.
+        fn toolbar_events(ui: &mut Ui<Win32Backend>) -> Vec<UiEvent> {
+            let mut found = Vec::new();
+            for _ in 0..64 {
+                if let Some(
+                    event @ (UiEvent::ToolActivated { .. }
+                    | UiEvent::ToolToggled { .. }
+                    | UiEvent::ToolDropdown { .. }
+                    | UiEvent::ToolHovered { .. }
+                    | UiEvent::ToolContext { .. }),
+                ) = ui.poll_event().expect("poll")
+                {
+                    found.push(event);
+                }
+            }
+            found
+        }
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let hwnd = ui.backend().widgets.get(&toolbar).expect("toolbar").hwnd;
+
+        // One native button per row, separators included.
+        let count =
+            unsafe { SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
+        assert_eq!(count, 7, "every row becomes a native button");
+
+        // Declarative state reaches the native buttons: the disabled tool
+        // drops TBSTATE_ENABLED and a checked tool reports TB_ISBUTTONCHECKED.
+        let off_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(40))
+            .expect("command for the disabled tool");
+        let off_state = unsafe {
+            SendMessageW(
+                hwnd,
+                TB_GETSTATE,
+                Some(WPARAM(off_command as usize)),
+                Some(LPARAM(0)),
+            )
+            .0 as u32
+        };
+        assert_eq!(
+            off_state & TBSTATE_ENABLED,
+            0,
+            "a disabled tool must not advertise TBSTATE_ENABLED"
+        );
+        let bold_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(20))
+            .expect("command for the checked tool");
+        let bold = unsafe {
+            SendMessageW(
+                hwnd,
+                TB_ISBUTTONCHECKED,
+                Some(WPARAM(bold_command as usize)),
+                Some(LPARAM(0)),
+            )
+            .0
+        };
+        assert_ne!(bold, 0, "a checked tool starts checked");
+
+        // A plain click activates through the parent's WM_COMMAND.
+        let new_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(1))
+            .expect("command for New");
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x0111,
+                Some(WPARAM(new_command as usize)),
+                Some(LPARAM(hwnd.0 as isize)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolActivated {
+                widget_id: toolbar,
+                tool_id: ToolId(1),
+            }]
+        );
+
+        // A radio click reports the peer it unchecked and the new member, in
+        // toolbar order (the second event queues behind the first).
+        let left_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(10))
+            .expect("command for Left");
+        let center_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(11))
+            .expect("command for Center");
+        for command in [left_command, center_command] {
+            unsafe {
+                SendMessageW(
+                    window_hwnd,
+                    0x0111,
+                    Some(WPARAM(command as usize)),
+                    Some(LPARAM(hwnd.0 as isize)),
+                );
+            }
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![
+                UiEvent::ToolToggled {
+                    widget_id: toolbar,
+                    tool_id: ToolId(10),
+                    checked: true,
+                },
+                UiEvent::ToolToggled {
+                    widget_id: toolbar,
+                    tool_id: ToolId(10),
+                    checked: false,
+                },
+                UiEvent::ToolToggled {
+                    widget_id: toolbar,
+                    tool_id: ToolId(11),
+                    checked: true,
+                },
+            ]
+        );
+        let center = unsafe {
+            SendMessageW(
+                hwnd,
+                TB_ISBUTTONCHECKED,
+                Some(WPARAM(center_command as usize)),
+                Some(LPARAM(0)),
+            )
+            .0
+        };
+        assert_ne!(center, 0, "the native check state follows the model");
+
+        // A disabled tool consumes its click silently.
+        let off_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(40))
+            .expect("command for the disabled tool");
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x0111,
+                Some(WPARAM(off_command as usize)),
+                Some(LPARAM(hwnd.0 as isize)),
+            );
+        }
+        assert_eq!(toolbar_events(&mut ui), Vec::<UiEvent>::new());
+
+        // A dropdown tool reports its menu request — from a click and from the
+        // control's own TBN_DROPDOWN notification.
+        let layout_command = ui
+            .backend()
+            .toolbar_command_of(toolbar, ToolId(30))
+            .expect("command for Layout");
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x0111,
+                Some(WPARAM(layout_command as usize)),
+                Some(LPARAM(hwnd.0 as isize)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolDropdown {
+                widget_id: toolbar,
+                tool_id: ToolId(30),
+            }]
+        );
+        let mut dropdown = NMTOOLBARW {
+            hdr: NMHDR {
+                hwndFrom: hwnd,
+                idFrom: 0,
+                code: TBN_DROPDOWN,
+            },
+            iItem: 5,
+            ..Default::default()
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x004E,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut dropdown as *mut NMTOOLBARW as isize)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolDropdown {
+                widget_id: toolbar,
+                tool_id: ToolId(30),
+            }]
+        );
+
+        // Hot-item transitions map to ToolHovered (Some on enter, None on
+        // leaving the bar).
+        let mut hot = NMTBHOTITEM {
+            hdr: NMHDR {
+                hwndFrom: hwnd,
+                idFrom: 0,
+                code: TBN_HOTITEMCHANGE,
+            },
+            idOld: 0,
+            idNew: new_command as i32,
+            dwFlags: Default::default(),
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x004E,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut hot as *mut NMTBHOTITEM as isize)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolHovered {
+                widget_id: toolbar,
+                tool_id: Some(ToolId(1)),
+            }]
+        );
+        hot.idOld = new_command as i32;
+        hot.idNew = 0;
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x004E,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut hot as *mut NMTBHOTITEM as isize)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolHovered {
+                widget_id: toolbar,
+                tool_id: None,
+            }]
+        );
+
+        // A right-click over a tool resolves through the hit test.
+        let mut rect = RECT::default();
+        let has_rect = unsafe {
+            SendMessageW(
+                hwnd,
+                TB_GETITEMRECT,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut rect as *mut RECT as isize)),
+            )
+            .0
+        };
+        assert_ne!(has_rect, 0, "TB_GETITEMRECT must succeed");
+        let mut point = POINT {
+            x: rect.left + 2,
+            y: rect.top + 2,
+        };
+        let _ = unsafe { ClientToScreen(hwnd, &mut point) };
+        let packed = ((point.x as u32 & 0xFFFF) | ((point.y as u32 & 0xFFFF) << 16)) as isize;
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                0x007B,
+                Some(WPARAM(hwnd.0 as usize)),
+                Some(LPARAM(packed)),
+            );
+        }
+        assert_eq!(
+            toolbar_events(&mut ui),
+            vec![UiEvent::ToolContext {
+                widget_id: toolbar,
+                tool_id: ToolId(1),
+            }]
+        );
+
+        // Orientation is fixed at creation: a runtime switch reports the
+        // shared capability id, while re-applying the current one succeeds.
+        assert_eq!(
+            ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical),
+            Err(GuiError::UnsupportedCapability(
+                "toolbar_vertical".to_owned()
+            ))
+        );
+        ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Horizontal)
+            .expect("re-applying the current orientation is a no-op");
+
+        // A declarative vertical spec becomes a `CCS_VERT` toolbar.
+        let vertical = WidgetId(9_100);
+        let mut spec = WidgetSpec::new(vertical, WidgetKind::Toolbar);
+        spec.parent = Some(window);
+        spec.toolbar_orientation = ToolbarOrientation::Vertical;
+        spec.toolbar_items = vec![ToolbarItem::tool(ToolId(1), "New")];
+        ui.backend_mut()
+            .create_widget(&spec)
+            .expect("vertical toolbar");
+        let vertical_hwnd = ui
+            .backend()
+            .widgets
+            .get(&vertical)
+            .expect("vertical toolbar")
+            .hwnd;
+        let style = unsafe { GetWindowLongW(vertical_hwnd, GWL_STYLE) as u32 };
+        assert_ne!(
+            style & CCS_VERT as u32,
+            0,
+            "a vertical spec sets the creation-time CCS_VERT style"
+        );
+        ui.backend_mut().remove(vertical).expect("remove");
+        assert_eq!(
+            ui.set_toolbar_items(toolbar, Vec::new()),
+            Ok(()),
+            "an empty replacement clears the toolbar"
+        );
+        let cleared =
+            unsafe { SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
+        assert_eq!(cleared, 0, "no native buttons remain");
+        ui.backend_mut().remove(toolbar).expect("remove toolbar");
+        assert!(
+            !ui.backend().toolbars.contains_key(&toolbar),
+            "removal drops the recorded toolbar state"
+        );
     }
 }

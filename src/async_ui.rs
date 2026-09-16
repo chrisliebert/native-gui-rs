@@ -81,6 +81,10 @@ impl fmt::Display for TaskId {
 /// [`crate::UiEvent::Task`] notifications instead of touching natives.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TaskCommand {
+    /// Replaces rows in a DataList/ListView widget.
+    SetDataListItems { widget_id: WidgetId, items: Vec<String> },
+    /// Replaces rows in a DataGrid widget.
+    SetDataGridRows { widget_id: WidgetId, rows: Vec<Vec<String>> },
     /// Updates text content for a widget.
     SetText { widget_id: WidgetId, text: String },
     /// Sets numeric value for Slider/SpinBox/ProgressBar widgets.
@@ -271,6 +275,30 @@ impl UiProxy {
         self.post(TaskCommand::SetText {
             widget_id,
             text: text.into(),
+        })
+    }
+
+    /// Posts a collection replacement for a list widget.
+    pub fn set_data_list_items(
+        &self,
+        widget_id: WidgetId,
+        items: impl IntoIterator<Item = String>,
+    ) -> Result<(), TaskSendError> {
+        self.post(TaskCommand::SetDataListItems {
+            widget_id,
+            items: items.into_iter().collect(),
+        })
+    }
+
+    /// Posts a row-major collection replacement for a data grid.
+    pub fn set_data_grid_rows(
+        &self,
+        widget_id: WidgetId,
+        rows: impl IntoIterator<Item = Vec<String>>,
+    ) -> Result<(), TaskSendError> {
+        self.post(TaskCommand::SetDataGridRows {
+            widget_id,
+            rows: rows.into_iter().collect(),
         })
     }
 

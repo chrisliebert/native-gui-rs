@@ -50,6 +50,12 @@ pub struct MockBackend {
     pub close_guards: HashMap<WidgetId, bool>,
     /// Menu-item enable state recorded by `set_menu_item_enabled` (B-306).
     pub menu_item_enabled: HashMap<MenuItemId, bool>,
+    /// Live menu-item labels (MENU-002, B-395): set at creation, replaced by
+    /// `set_menu_item_text`, dropped with the item.
+    pub menu_item_text: HashMap<MenuItemId, String>,
+    /// Row slot minted for each submenu by the shared model, so submenu rows
+    /// live in the same ordered list as items without sharing their id space.
+    pub menu_submenu_slots: HashMap<MenuId, MenuItemId>,
     pub last_canvas_scene: Option<crate::CanvasScene>,
     /// Last surface recorded by `set_canvas_surface` (PA-101a).
     pub last_canvas_surface: Option<crate::CanvasSurface>,
@@ -286,11 +292,18 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, _text: &str) -> GuiResult<()> {
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        slot_id: MenuItemId,
+        _text: &str,
+    ) -> GuiResult<()> {
         self.menus.entry(submenu_id).or_default();
         if let Some(items) = self.menus.get_mut(&parent_id) {
-            items.push(MenuItemId(submenu_id.0));
+            items.push(slot_id);
         }
+        self.menu_submenu_slots.insert(submenu_id, slot_id);
         Ok(())
     }
 
@@ -298,13 +311,14 @@ impl Backend for MockBackend {
         &mut self,
         menu_id: MenuId,
         item_id: MenuItemId,
-        _text: &str,
+        text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
         let Some(items) = self.menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         items.push(item_id);
+        self.menu_item_text.insert(item_id, text.to_owned());
         if let Some(value) = shortcut {
             self.menu_shortcuts.insert(item_id, value.to_owned());
         }
@@ -357,6 +371,81 @@ impl Backend for MockBackend {
             )));
         }
         self.menu_item_enabled.insert(item_id, enabled);
+        Ok(())
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let known = self.menus.values().any(|items| items.contains(&item_id));
+        if !known {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        self.menu_item_text.insert(item_id, text.to_owned());
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        let Some(items) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let position = index.min(items.len());
+        items.insert(position, item_id);
+        self.menu_item_text.insert(item_id, text.to_owned());
+        if let Some(value) = shortcut {
+            self.menu_shortcuts.insert(item_id, value.to_owned());
+        }
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let known = self.menus.values().any(|items| items.contains(&item_id));
+        if !known {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        for items in self.menus.values_mut() {
+            items.retain(|item| *item != item_id);
+        }
+        self.menu_item_text.remove(&item_id);
+        self.menu_item_enabled.remove(&item_id);
+        self.menu_shortcuts.remove(&item_id);
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        let Some(slot) = self.menu_submenu_slots.remove(&submenu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        let Some(items) = self.menus.get_mut(&submenu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        let orphaned = std::mem::take(items);
+        for owner in self.menus.values_mut() {
+            owner.retain(|item| *item != slot);
+        }
+        self.menus.remove(&submenu_id);
+        for item in orphaned {
+            self.menu_item_text.remove(&item);
+            self.menu_item_enabled.remove(&item);
+            self.menu_shortcuts.remove(&item);
+        }
         Ok(())
     }
 
