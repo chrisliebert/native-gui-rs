@@ -386,6 +386,12 @@ Proposed targets to judge the DX program (all measurable in CI/headless):
 4. First-app tutorial ≤ ~30 lines of code, no platform cfg (DX-008).
 5. `starter-template/` compiles with default features and runs on Mock out of the box.
 
+Metrics 1, 2, 4, and 5 are enforced by `scripts/check_dx_metrics.py --run` (with
+fixture tests in `scripts/check_dx_metrics_test.py`), which renders the template
+into a scratch directory, substitutes the path dependency, and asserts the
+headless Mock banner. Metric 3 stays owned by the Mock walkthroughs
+(`mock_todo_board`, `dx_api_prototype`).
+
 ## 9. Non-goals and explicit deferrals
 
 - **No immediate-mode rendering model.** The library is retained and native; egui-style

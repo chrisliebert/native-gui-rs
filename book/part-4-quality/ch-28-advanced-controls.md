@@ -104,6 +104,197 @@ bolted onto the API later.
 10,000-property grid does not emit 10,000 round trips — the performance envelope is
 part of the contract, not an optimization pass.
 
+## Build the model before the control
+
+You can use the PropertyGrid model without creating an advanced native control. That
+is intentional. `PropertyModel` is an always-compiled, Rust-owned description of an
+inspector; the optional `property-grid` feature only gates the facade that binds that
+description to a backend host. It lets an application validate an editable document
+or test a configuration workflow with Mock before a native editor factory exists.
+
+Start by making hierarchy and editing intent explicit. A category is a grouping row;
+an editable property names both its value and the editor family that can represent
+that value. The model rejects an invalid pairing at insertion time rather than asking
+a future backend to improvise one.
+
+```rust
+use native_gui_rs::{PropertyEditor, PropertyModel, PropertyValue};
+
+let mut properties = PropertyModel::new();
+let layout = properties.add_category(None, "Layout")?;
+let width = properties.add_property(
+  Some(layout),
+  "Width",
+  PropertyEditor::Numeric,
+  PropertyValue::Int(320),
+)?;
+let visible = properties.add_property(
+  Some(layout),
+  "Visible",
+  PropertyEditor::Checkbox,
+  PropertyValue::Bool(true),
+)?;
+// `width` and `visible` are stable PropertyId values, not row positions.
+```
+
+This is a verified fragment of `src/properties.rs`. `PropertyValue::Int` works with
+`PropertyEditor::Numeric`, while `PropertyValue::Bool` works with
+`PropertyEditor::Checkbox`. An attempt to pair the boolean with the numeric editor
+returns `PropertyError::IncompatibleEditor`; an enum with an empty option list, a
+non-finite float, an unsorted flag selection, or an empty path returns a typed
+`PropertyError::InvalidValue`. The model is the first boundary that preserves the
+meaning of a property.
+
+Stable identity is equally important. A renderer projects the tree into rows, but it
+does not own the identity of those rows. `PropertyId` values are never reused, even
+after `remove` or `clear`; expansion, category-free projection, sibling insertion,
+and serialization do not change them. Keep the id in your application state and use
+the projection only to decide what is visible:
+
+```rust
+use native_gui_rs::{ProjectionMode, PropertyModel};
+
+fn labels(model: &PropertyModel) -> Vec<String> {
+  model
+    .rows(ProjectionMode::Categorized)
+    .into_iter()
+    .map(|row| format!("{}{}", "  ".repeat(row.depth), row.label))
+    .collect()
+}
+```
+
+`PropertyRow` includes the renderer-facing state you need: category status,
+`expanded`, `has_children`, `enabled`, `read_only`, `modified`, `selected`, and the
+optional validation message. It deliberately exposes values by reference. The
+renderer cannot accidentally mutate the model while it is computing a frame.
+
+### Visibility, selection, and state transitions
+
+The model has several independent states that native presentation must preserve.
+`hidden` removes a node and its descendants from every projection. `read_only`
+blocks both edit paths. `enabled` blocks user edits and activation, but leaves the
+programmatic update path available so an application can refresh a disabled field.
+When a node becomes hidden, disabled, or read-only while it has a pending user edit,
+that pending decision is withdrawn rather than committed later against stale state.
+
+Use `ensure_visible` to reveal a known property before focusing its native row. It
+expands collapsed ancestors from the root toward the target, emitting an
+`ExpansionChanged` event for each actual change. It does not bypass hidden state: a
+hidden target, or a target below a hidden category, returns `PropertyError::Hidden`
+and names the node that keeps it inaccessible. That distinction lets a UI explain
+why a validation error cannot be navigated to instead of silently selecting an
+invisible row.
+
+Selection is also id-based. `set_selected(Some(id))` rejects unknown and hidden
+nodes; `set_selected(None)` clears selection. `activate(id)` is the programmatic
+equivalent of double-clicking a row or pressing Enter. It emits `PropertyEvent::Activated`
+only for a visible, enabled node. The eventual native PropertyGrid must map those
+rules to focus and keyboard behavior; it must not replace them with toolkit-specific
+selection guesses.
+
+## Two edit paths, one ordered event log
+
+Property editors need two different mutation paths. An application can update a
+field immediately after a document load, while a user typing into a native editor
+may need validation or a policy veto. `PropertyModel` keeps those paths separate.
+
+The programmatic path is short and deterministic:
+
+```rust
+use native_gui_rs::PropertyValue;
+
+properties.set_value(width, PropertyValue::Int(480))?;
+assert!(properties.is_modified(width));
+```
+
+`set_value` checks that the property exists, has a value/editor pair, is not
+read-only, and can represent the new value. A real update marks the node modified
+and emits one `PropertyEvent::Changed`. A no-op produces neither an event nor a dirty
+bit. Notably, disabled state does not block this path: disabling describes a user
+interaction affordance, not permission for the owning application to refresh its
+model.
+
+The user path stages a proposal first. A host reads the `Changing` event, applies its
+validation or policy decision, then consumes the one-shot token exactly once:
+
+```rust
+use native_gui_rs::{PropertyEvent, PropertyValue};
+
+let token = properties.request_change(width, PropertyValue::Int(640))?;
+match properties.drain_events().as_slice() {
+  [PropertyEvent::Changing { id, proposed, .. }] => {
+    assert_eq!(*id, width);
+    assert_eq!(proposed, &PropertyValue::Int(640));
+  }
+  _ => unreachable!("one staged edit emits Changing"),
+}
+properties.commit_change(token)?;
+```
+
+The stored value remains unchanged between `request_change` and `commit_change`.
+`deny_change`, `timeout_change`, and `resolve_change` instead emit `ChangeDenied`
+with `Vetoed`, `TimedOut`, or `DefaultDenied`. A newer request supersedes an older
+pending request; removing the node or clearing the model withdraws it. Reusing a
+decided token is a typed stale-change error. These rules make cancellation observable
+without requiring a native text field to keep a speculative value alive.
+
+Drain the event log at the boundary between the model and your application state.
+The order is part of the API: a proposal produces `Changing` before its `Changed` or
+`ChangeDenied` result; rejected operations do not leave partial events; a dependent
+withdrawal is recorded before the structural `Removed` or `Cleared` event that caused
+it. This is what allows Mock scenarios and future GTK4, Win32, and Cocoa presenters
+to assert the same interaction trace.
+
+## Hosting: capability first, native UI second
+
+After your model behaves correctly, a feature-enabled application can ask a backend
+to host the family. The host is an existing widget id, and the returned capability
+record is the source of truth for the lane:
+
+```rust
+#[cfg(feature = "property-grid")]
+fn inspect<B>(ui: &mut native_gui_rs::Ui<B>, host: native_gui_rs::WidgetId)
+  -> native_gui_rs::GuiResult<()>
+where
+  B: native_gui_rs::Backend + native_gui_rs::PropertyGridBackend,
+{
+  let capabilities = ui.host_advanced_control(
+    host,
+    native_gui_rs::AdvancedFamily::PropertyGrid,
+  )?;
+  if !capabilities.supported {
+    return Err(native_gui_rs::GuiError::UnsupportedCapability(
+      "property_grid".to_owned(),
+    ));
+  }
+  Ok(())
+}
+```
+
+The fragment mirrors the `Backend::host_advanced_control` contract in
+`src/advanced.rs`. Creating or hosting with an unknown id returns `WidgetNotFound`;
+repeating the same `(host, family)` pair is idempotent. The capability record tells
+you whether the lane is portable, whether native editors or virtualization exist,
+and whether an engine is involved. Do not infer those facts from Cargo features: a
+feature makes an API available, while a runtime record says what the selected backend
+can really deliver.
+
+Once a host is available, `bind_property_model` passes the Rust-owned model by
+reference and returns an `OperationId` allocated by `Ui`. Use
+`operation_pending`, `complete_operation`, and `cancel_operation` to track the
+request; stale completion and cancellation ids return `false` rather than turning a
+late callback into an error. For a burst of changes, open `begin_batch`, queue the
+last value for each `(host, PropertyId)` pair, and call `commit`. The backend receives
+one value application per distinct node and one refresh per affected host; the
+`BatchReport` records both the number of requested mutations and the coalesced work.
+
+**Platform note.** The hosted PropertyGrid substrate is proven on Mock and Win32.
+GTK4 currently returns the documented `property_grid_gtk_pending` capability error,
+and Cocoa adopts the contract in its own lane. Native editors, columns, filtering,
+and virtualization are later PropertyGrid work (`B-074` through `B-076`), not present
+capabilities. Keep that status visible in an application's own capability UI and in
+release notes.
+
 ## What has actually landed
 
 The honesty ledger at the tracked version:

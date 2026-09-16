@@ -1,5 +1,14 @@
 # Polish Log
 
+## Pass 30 — Fluent catalog evaluation (2026-09-15)
+
+- Scope: `docs/spikes/defense-009-fluent-evaluation.md`, Chapter 12, and
+  `meta/SOURCES.md`.
+- Changes: recorded the v1 decision to keep the dependency-free Rust catalog,
+  compared Fluent resource loading and selector behavior, and defined the
+  dependency/MSRV/adoption gates for a future adapter.
+- Trigger: B-398 (DEFENSE-009 Phase 2).
+
 Revision evidence for *The Native Contract*. Every significant pass over the manuscript
 is recorded here: structural passes, the first-draft polish cadence (20 passes), and all
 later maintenance updates.
@@ -14,6 +23,117 @@ later maintenance updates.
 ```
 
 ---
+
+## Pass 32 — Toolbar example pair and Win32 capture (2026-09-16)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/meta/SOURCES.md`, `book/meta/OUTLINE.md`.
+- Changes: corrected Chapter 10's stale claim that the native tool-strip
+  compositions were still pending with NPC-008 (B-099) — Win32 composes the real
+  control since B-390 and the new `gui_widget_toolbar`/`mock_widget_toolbar` pair
+  (B-393) walks the contract end to end, while GTK4 and Cocoa remain typed
+  `UnsupportedWidget("toolbar")` refusals; Chapter 5's tool-strip section now names
+  that pair as the executable walkthrough of the model/Mock/native split; mapped the
+  new example in `SOURCES.md` (Chapter 10 row) and refreshed the measured per-chapter
+  figures, section rows, and totals (239.9 pp, 71,964 words).
+- Trigger: B-393 (NPC-008a toolbar example pair + Win32 gallery capture).
+
+## Pass 32 — Folder-watcher example pair (2026-09-16)
+
+- Scope: `book/part-2-building-applications/ch-15-background-work.md`,
+  `book/meta/SOURCES.md`.
+- Changes: added the "streaming from the filesystem" section to the background-work
+  chapter — shared debouncing, pause-as-drop-policy, stale rejection after teardown,
+  and the std-only `WatcherSource` boundary — and registered the new example pair in
+  the chapter's source mapping.
+- Trigger: B-271 (ASYNC-004 folder-watcher example pair).
+
+## Pass 31 — Spreadsheet example pair (2026-09-16)
+
+- Scope: `book/part-2-building-applications/ch-13-data-widgets.md`, `book/meta/SOURCES.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: added the "spreadsheet shape (worked)" section to the data-widgets chapter —
+  editor-per-column-role, commit-through-the-model, and validation-in-the-commit
+  contracts, with the `gui_spreadsheet`/`mock_spreadsheet` pair as the reference —
+  and registered the pair in the chapter's source mapping.
+- Trigger: B-265 (GRID-001 spreadsheet example pair).
+
+## Pass 30 — Advanced-controls capacity decision (2026-09-15)
+
+- Scope: `docs/advanced-controls-five-year-plan.md`.
+- Changes: recorded that the documented staffing gate is unmet and activated the
+  existing reduced plan: PropertyGrid stays committed, StyledText follows its
+  beta, and WebView has no committed date without funded owners.
+- Trigger: B-068 ADV-001 capacity and ownership gate.
+
+## Pass 29 — Rust sample verification spike (2026-09-15)
+
+- Scope: `scripts/check_book_samples.py`, `scripts/check_book_samples_test.py`,
+  `book/appendices/ap-f-book-maintenance.md`.
+- Changes: added a conservative Rust-fence inventory with an explicit standalone
+  marker, JSON/text reports, opt-in `rustc` compilation, and fixtures. The first
+  audit found 108 fragments and no standalone samples, so the documented decision
+  is report-only maintenance rather than speculative compilation or immediate CI
+  wiring.
+- Trigger: B-378 (BD-02 book sample verification harness spike).
+
+## Pass 28 — Win32 toolbar composition (2026-09-16)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`.
+- Changes: Chapter 5's tool-strip section now records that Win32 composes the real
+  control (NPC-008a, B-390) and states the creation-time-only orientation rule (a
+  runtime switch reports the typed `toolbar_vertical` capability instead of
+  approximating); Appendix A's Toolbar row lists the concrete native anchors with the
+  GTK/Cocoa lanes marked pending; refreshed the measured page figures.
+- Trigger: B-390 (NPC-008a Win32 toolbar composition).
+
+## Pass 27 — Guard-table lane completion (2026-09-16)
+
+- Scope: `book/part-3-backends/ch-17-backend-contract.md`.
+- Changes: the backend-contract chapter now states that every desktop lane (Mock,
+  Win32, Cocoa, GTK) derives its kind guards from the shared `WidgetProperty`
+  applicability table, matching the completed B-387/B-388 lane migrations.
+- Trigger: B-387 (Cocoa guard single-sourcing; B-388 landed in parallel).
+
+## Pass 26 — Notepad polish pack (2026-09-16)
+
+- Scope: `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: Chapter 6 now documents the app's full surface — the derived
+  (content-based) dirty rule and what it means for undo across a save point,
+  snapshot history at edit-group granularity with the 128-entry bound, find/replace
+  expressed as offsets, counts, and ordinals, and the separately versioned
+  recent-files list. The core surface listing, the design-decision section (six
+  now), the test inventory (22 headless tests), the menu wiring, the headless-twin
+  scenario list (15), and the summary were re-synced. A new "Undo, find, and
+  recents in the shell" section records why the polish pack added no widgets, how
+  the create-once prompt window works, and the honest limit that made the MRU a
+  picker window instead of menu rows (B-395). Refreshed the measured page figure.
+- Trigger: B-274 (APP-001 notepad document polish pack).
+
+## Pass 25 — Calendar planner example (2026-09-15)
+
+- Scope: `book/part-2-building-applications/ch-16-persistence-settings.md`,
+  `book/meta/SOURCES.md`.
+- Changes: documented the DatePicker-driven planner pair's stable appointment
+  identity, duplicate-label safety, filtered row selection, and versioned atomic
+  persistence; mapped the examples and shared core as Chapter 16 sources.
+- Trigger: B-148 calendar planner example pair.
+
+## Pass 24 — Advanced controls model and lifecycle (2026-09-15)
+
+- Scope: `book/part-4-quality/ch-28-advanced-controls.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: expanded Chapter 28 from its architecture overview into a source-grounded
+  guide to building a `PropertyModel`, stable property identity and projection,
+  visibility/selection state, immediate versus staged default-deny edits and ordered
+  events, plus capability-first hosting and batch lifecycle semantics. The GTK4
+  hosting gap and unimplemented native editor scope remain explicit; refreshed the
+  measured page figure.
+- Trigger: B-377 (BD-01 book expansion phase 1), using `src/properties.rs`,
+  `src/advanced.rs`, and the ADV-002 RFC as sources of truth.
 
 ## Pass 23 — Toolbar shared model (2026-09-16)
 
@@ -246,6 +366,46 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-09-16 — Expanded plural-rule coverage (DEFENSE-009 Phase 1, B-397)
+
+- Files: `book/part-2-building-applications/ch-12-themes-styling-artprov.md` (the
+  localization section now names the covered plural families — English-style,
+  French zero-as-singular, Slavic modulo, Arabic's six categories, East Asian
+  no-distinction — and points at the split follow-ups B-398/B-399),
+  `book/meta/OUTLINE.md` (chapter 12 6.4→6.5 pp and the refreshed word/page
+  count), this log.
+- Trigger: `src/i18n.rs::plural_category` gained Arabic's six categories, French
+  zero handling, and explicit no-distinction arms for `ja`/`zh`/`ko`/`th`/`vi`,
+  with per-family tests (suite 7→12); `docs/backlog.md` B-397, split from B-334.
+- Changes: the chapter states the real coverage instead of the generic
+  "small deterministic model" line, so readers can see which languages select
+  which forms and where the remaining program stands. No capability claim was
+  widened — ICU4X and Fluent remain explicitly out of scope for v1.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 12 re-measured
+  (1,965 words ≈ 6.5 pp); `cargo test --lib i18n` 12/12, `cargo test`,
+  `cargo check --examples`, and rustfmt green.
+
+### 2026-09-16 — DX-008 metrics checker (B-262)
+
+- Files: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md` (the PR
+  checklist gains the DX acceptance-metrics item and the *Sources:* line names the
+  new checker), `book/meta/OUTLINE.md` (chapter 34 4.9→5.0 pp plus the re-measured
+  section/total figures and count), this log.
+- Trigger: `scripts/check_dx_metrics.py` (+ `scripts/check_dx_metrics_test.py`)
+  now enforces the DX research doc's section-8 acceptance metrics — starter
+  entry point free of `#[cfg]`, app core free of `.expect(`/`match UiEvent`/
+  `widget_id ==`, tutorial sample budget, cookbook and gallery surfaces, and a
+  rendered template that builds and runs on Mock (`docs/backlog.md` B-262,
+  wired into the `.github/workflows/ci.yml` mock-ubuntu cell and `AGENTS.md`).
+- Changes: the contributing chapter states the metric gate in the same checklist
+  as the other repository checkers, so a new contributor sees it next to
+  example coverage and book hygiene. No capability claim was widened.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 34 re-measured
+  (1,496 words ≈ 5.0 pp) and the OUTLINE section/total rows refreshed from
+  `--pages` (70,262 words ≈ 234.2 pp); `python scripts/check_dx_metrics.py --run`
+  PASS (0 issues, 0 warnings); checker self-tests 14/14; `cargo test`,
+  `cargo check --examples` (default), and `python scripts/check_backlog.py` green.
 
 ### 2026-09-16 — `ui!` attributes and the `menu!` macro (DX-006, B-260)
 

@@ -249,11 +249,20 @@ assert!(l10n.missing_keys().iter().any(|k| k == "missing.key"));
 The design decisions are frozen in the module and worth repeating as guidance:
 platform resource formats are never hard-wired into the shared API (unknown input
 passes through unchanged), and plural rules are a small deterministic model rather
-than a full CLDR database — honest scope that travels identically across lanes. The
-headless walkthrough `mock_i18n` exercises the catalog, fallback, plural, and
-missing-key behaviors with default features, and the shared-core pattern applies
-unchanged: keep message keys and re-render logic in your app core, keep widgets out
-of the localization layer.
+than a full CLDR database — honest scope that travels identically across lanes.
+The families covered today: English-style `one`/`other` (also German, Dutch,
+Spanish, Italian, Portuguese, Swedish), French zero-as-singular, the Slavic
+`one`/`few`/`many` modulo set, Arabic's six categories (`zero`/`one`/`two`/`few`/
+`many`/`other`), and the East Asian languages that draw no plural distinction at
+all; a Fluent (`.ftl`) catalog format and RTL mark-up are tracked as `B-398` and
+`B-399`. The [Fluent evaluation](../../docs/spikes/defense-009-fluent-evaluation.md)
+keeps the dependency-free Rust catalog for v1 and defines the adoption gate. The
+string-level RTL support now exposes `is_rtl_locale` and `isolate_text`; shaping
+and paragraph layout remain native-control responsibilities. The headless
+walkthrough `mock_i18n` exercises the catalog, fallback,
+plural, and missing-key behaviors with default features, and the shared-core
+pattern applies unchanged: keep message keys and re-render logic in your app core,
+keep widgets out of the localization layer.
 
 > **Honesty.** The portable model — parsing, fallback, plurals, formatting,
 > missing-key recording — is shared-model functionality today. Platform *resource*

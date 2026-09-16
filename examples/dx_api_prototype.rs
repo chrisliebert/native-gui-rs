@@ -99,7 +99,9 @@ impl DemoApp {
         let add_note = ui.create(WidgetKind::Button, Some("Add note"))?;
         let note_list = ui.create(WidgetKind::DataList, None)?;
 
-        for child in [status, inc, dec, toggle, progress, note_input, add_note, note_list] {
+        for child in [
+            status, inc, dec, toggle, progress, note_input, add_note, note_list,
+        ] {
             ui.attach(window, child)?;
         }
 
@@ -135,12 +137,7 @@ impl DemoApp {
     /// Applies one message. `ui` is available directly for the rare
     /// immediate action (clearing the input); everything else flows through
     /// [`Self::sync`] so unchanged properties stay untouched.
-    fn update<B: Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        ids: &DemoIds,
-        msg: DemoMsg,
-    ) -> GuiResult<()> {
+    fn update<B: Backend>(&mut self, ui: &mut Ui<B>, ids: &DemoIds, msg: DemoMsg) -> GuiResult<()> {
         match msg {
             DemoMsg::Inc => {
                 if self.enabled {
@@ -266,7 +263,8 @@ fn main() {
     };
 
     let (mut ui, mut app, ids, routes, mut bindings) = fixture();
-    app.sync(&mut ui, &ids, &mut bindings).expect("initial sync");
+    app.sync(&mut ui, &ids, &mut bindings)
+        .expect("initial sync");
     let first_writes = bindings.writes();
     app.sync(&mut ui, &ids, &mut bindings).expect("idle sync");
     harness.check(
@@ -274,11 +272,16 @@ fn main() {
         "idle sync writes nothing (retained bindings)",
     );
 
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: ids.inc });
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: ids.inc });
     ui.backend_mut()
-        .push_event(UiEvent::Toggled { widget_id: ids.toggle, checked: false });
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: ids.inc });
+        .push_event(UiEvent::Clicked { widget_id: ids.inc });
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: ids.inc });
+    ui.backend_mut().push_event(UiEvent::Toggled {
+        widget_id: ids.toggle,
+        checked: false,
+    });
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: ids.inc });
     let processed = drain(&mut ui, &mut app, &ids, &routes, &mut bindings).expect("drain");
     harness.check(processed == 4, "routes consumed all queued events");
     harness.check(app.count == 2, "clicks increment while enabled");
@@ -297,7 +300,9 @@ fn main() {
         widget_id: ids.note_input,
         text: "first".into(),
     });
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: ids.add_note });
+    ui.backend_mut().push_event(UiEvent::Clicked {
+        widget_id: ids.add_note,
+    });
     let writes_before_notes = bindings.writes();
     drain(&mut ui, &mut app, &ids, &routes, &mut bindings).expect("drain notes");
     harness.check(
@@ -317,7 +322,9 @@ fn main() {
         "list reload happens only when rows change",
     );
 
-    let unknown = UiEvent::Clicked { widget_id: WidgetId(9999) };
+    let unknown = UiEvent::Clicked {
+        widget_id: WidgetId(9999),
+    };
     harness.check(
         routes.translate(&unknown).is_none(),
         "unrouted events are ignored without matching",
@@ -325,7 +332,11 @@ fn main() {
 
     println!(
         "dx_api_prototype {} — {} scenarios, {} failures",
-        if harness.failures == 0 { "PASS" } else { "FAIL" },
+        if harness.failures == 0 {
+            "PASS"
+        } else {
+            "FAIL"
+        },
         harness.scenarios,
         harness.failures
     );
@@ -407,13 +418,17 @@ mod tests {
             ui.widget(ids.toggle).and_then(|spec| spec.checked),
             Some(false)
         );
-        assert_eq!(ui.widget(ids.inc).and_then(|spec| spec.enabled), Some(false));
+        assert_eq!(
+            ui.widget(ids.inc).and_then(|spec| spec.enabled),
+            Some(false)
+        );
     }
 
     #[test]
     fn unknown_events_are_ignored_without_touching_widgets() {
         let (mut ui, mut app, ids, routes, mut bindings) = fixture();
-        app.sync(&mut ui, &ids, &mut bindings).expect("initial sync");
+        app.sync(&mut ui, &ids, &mut bindings)
+            .expect("initial sync");
         let writes = bindings.writes();
         let handled = step(
             &mut ui,

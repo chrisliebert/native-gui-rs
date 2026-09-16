@@ -61,6 +61,22 @@ routes.on_menu(mi_new, Msg::NewDocument);
 Context menus reuse the same machinery: you build an ordinary menu and attach it to
 a *widget* instead of a window (below).
 
+### Mutable menu rows
+
+Menus also support session-driven content without a backend-specific rebuild:
+`set_menu_item_text(item, label)` relabels a row, `insert_menu_item(menu, index,
+label)` (or its shortcut form) inserts one at an index, and `remove_menu_item` /
+`remove_submenu` drop rows and nested menus. The shared model keeps submenu slots in
+the same ordering space as ordinary items, but assigns them distinct ids, so inserting
+before a submenu or removing it never aliases a selectable command. Removing an item
+also discards its callback; removing a submenu recursively clears its descendants.
+
+The Mock backend records labels and ordering for tests, and Win32 maps the operations
+to the native menu APIs. Other lanes currently return the typed
+`UnsupportedCapability("dynamic_menu_items")` rather than pretending a dynamic list
+updated. `gui_notepad` uses this for its `Recent Files` submenu when available and
+keeps its picker as the honest fallback (MENU-002, B-395).
+
 ### Shortcut syntax
 
 `add_menu_item_with_shortcut(menu, label, Some(spec))` takes one string in a
@@ -129,9 +145,11 @@ The same reasoning now has a shared model behind it. `WidgetKind::Toolbar` (NPC-
 B-098) replaces ad-hoc horizontal `Container`s of buttons with `Ui::set_toolbar_items`
 plus stable `ToolId`s, and reports activation through `ToolActivated`/`ToolToggled`
 instead of a bare `Clicked` — so the deferred-action pattern keeps one implementation,
-while the model owns radio exclusivity and tool state. The native compositions arrive
-with NPC-008 (B-099); until then the native lanes refuse the kind with the typed
-`UnsupportedWidget("toolbar")` error (Chapter 5).
+while the model owns radio exclusivity and tool state. Win32 composes the real control
+(NPC-008a, B-390) and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk the model
+end to end — including the lane's answer for a runtime orientation switch — while GTK4
+and Cocoa still refuse the kind with the typed `UnsupportedWidget("toolbar")` error
+until their compositions land (Chapter 5).
 
 ### State-dependent commands
 

@@ -158,6 +158,17 @@ render the settings, the settings load/save independently, and the headless twin
 proves the round trip. If your settings live only in widget values, you cannot test
 them and you cannot migrate them.
 
+### Calendar planner
+
+The calendar planner pair (`gui_calendar_planner` + `mock_calendar_planner`)
+uses the same separation for user content. `calendar_planner_core.rs` assigns an
+immutable numeric id to every appointment, then filters the visible rows by the
+ISO date selected through `DatePicker`. Titles are deliberately not identities:
+two "Design review" entries can coexist, and a selected row resolves through its
+id before edit or delete. The Mock walkthrough proves that behavior as well as
+the versioned atomic save/load path. Use the pattern whenever a filtered native
+list can contain duplicate labels.
+
 ## What to persist — and what not to
 
 A short, opinionated checklist distilled from the applications' choices:
@@ -213,6 +224,8 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
 
 *Sources:* `src/ui.rs` (`app_data_dir`), `examples/common/todo_board.rs`,
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
-`examples/mock_todo_board.rs`, `docs/backend-development.md` (Mock data dir).
+`examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
+`examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,
+`docs/backend-development.md` (Mock data dir).
 
 **Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

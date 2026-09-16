@@ -1084,6 +1084,7 @@ def _render_chapters_parallel(
     prepared: dict[str, list[NarrationBlock]],
     args: argparse.Namespace,
     out_dir: Path,
+    mp3_encoder: Optional[Mp3Encoder] = None,
 ) -> dict[str, ChapterResult]:
     """Render every chapter that needs synthesis across ``--jobs`` workers."""
 
@@ -1124,6 +1125,15 @@ def _render_chapters_parallel(
             results[payload["chapter"]] = result
             if not result.skipped:
                 print(f"    rendered: {payload['title']} ({_fmt_seconds(result.duration_seconds)})")
+                if mp3_encoder is not None:
+                    wav_path = Path(payload["output"])
+                    mp3_path = out_dir / _chapter_output_name(
+                        next(c for c in selected if c.rel == payload["chapter"]), "mp3"
+                    )
+                    mp3_encoder.encode(wav_path, mp3_path)
+                    if not args.keep_wav:
+                        wav_path.unlink(missing_ok=True)
+                    print(f"    encoded: {mp3_path.name}")
     return results
 
 
@@ -1451,7 +1461,9 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
     }
     render_results: dict[str, ChapterResult] = {}
     if engine is not None and args.jobs > 1:
-        render_results = _render_chapters_parallel(selected, prepared, args, out_dir)
+        render_results = _render_chapters_parallel(
+            selected, prepared, args, out_dir, mp3_encoder if args.format == "mp3" else None
+        )
 
     text_dir = out_dir / "text"
     failures = 0
@@ -1548,11 +1560,12 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                 if args.format == "mp3":
                     assert mp3_encoder is not None
                     mp3_path = out_dir / _chapter_output_name(chapter, "mp3")
-                    mp3_encoder.encode(wav_output, mp3_path)
+                    if not mp3_path.is_file():
+                        mp3_encoder.encode(wav_output, mp3_path)
+                        print(f"    encoded -> {mp3_path.name}")
                     entry["output"] = mp3_path.name
                     if not args.keep_wav:
                         wav_output.unlink(missing_ok=True)
-                    print(f"    encoded -> {mp3_path.name}")
 
         manifest.setdefault("chapters", {})[chapter.rel] = entry
         save_manifest(manifest_path, manifest)

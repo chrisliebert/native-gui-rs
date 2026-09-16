@@ -494,6 +494,16 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 
 This is the automatic fallback, not an aspirational second roadmap:
 
+**Activated 2026-09-15 (ADV-001).** The repository records one Rust engineer
+and part-time review capacity (3.5 planned engineer-years), not the four stable
+engineering FTE equivalents (14.0 planned engineer-years) required for the full
+program. No funded owners for the shared/Mock, Win32, GTK4, and Cocoa/release
+lanes are recorded. The reduced plan is therefore active: PropertyGrid remains
+the only committed delivery family, StyledText is sequenced after its beta, and
+WebView has no committed implementation date. The 70% planned, 20% reactive,
+and 10% exploration allocation remains protected; future staffing evidence can
+reopen the full-program schedule at a quarterly review.
+
 1. Keep the advanced-control extension RFC and conformance harness.
 2. Deliver PropertyGrid through WYSIWYG dogfooding with Mock plus one native backend, then finish parity serially.
 3. Deliver StyledText S1-S10 only after PropertyGrid reaches beta; keep advanced groups capability-gated.

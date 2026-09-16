@@ -1,17 +1,18 @@
 # `ngrs-mcp` — MCP stdio server for native-gui-rs tooling
 
 A small Model Context Protocol server that lets agent tooling inspect
-native-gui-rs repository knowledge and coordinate through the shared backlog
-over newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport —
-without shelling out to ad-hoc commands. Knowledge tools are read-only;
-the backlog coordination tools write to `docs/backlog.md` under an advisory
-lock with verify-after-write semantics.
+native-gui-rs repository knowledge, coordinate through the shared backlog, and
+route/run verification lanes over newline-delimited JSON-RPC 2.0 on stdio —
+the MCP stdio transport — without shelling out to ad-hoc commands. Knowledge
+tools are read-only; the backlog coordination tools write to `docs/backlog.md`
+under an advisory lock with verify-after-write semantics; the verification
+tools are exec-class with a fixed command allowlist.
 
-Backlog items: **B-281 (MCP-001)** protocol core and **B-282 (MCP-002)**
-serialized backlog coordination, from
-`docs/spikes/mcp-development-acceleration.md`. The protocol core was proven by
-the `examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
-production home.
+Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
+serialized backlog coordination, and **B-283 (MCP-003)** verification routing
+and execution, from `docs/spikes/mcp-development-acceleration.md`. The protocol
+core was proven by the `examples/mcp_stdio_prototype.rs` spike (B-280); this
+crate is its production home.
 
 ## Quickstart
 
@@ -22,8 +23,20 @@ cargo run -p ngrs-mcp
 # Call one tool for a human-readable smoke, no editor needed.
 cargo run -p ngrs-mcp -- --tool backlog_query '{"status":"open","limit":5}'
 
+# Shell quoting mangles JSON on PowerShell/cmd.exe — read arguments from a file.
+cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json
+
 # Claim a row (serialized write; one winner per row).
 cargo run -p ngrs-mcp -- --tool backlog_claim '{"id":"B-123","agent":"backlog-dev 2026-09-13 04:00 UTC"}'
+
+# Which lanes does this change set need? (pure; no side effects)
+cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json
+
+# Run one allowlisted lane with a pinned cwd, timeout, and capped output.
+cargo run -p ngrs-mcp -- --tool run_lane --args-file lane.json
+
+# Run a headless mock walkthrough and read its PASS/FAIL summary.
+cargo run -p ngrs-mcp -- --tool example_run --args-file example.json
 
 # CI-style structural check of the table.
 cargo run -p ngrs-mcp -- --tool backlog_validate
@@ -31,10 +44,8 @@ cargo run -p ngrs-mcp -- --tool backlog_validate
 # Read repository data from another checkout.
 cargo run -p ngrs-mcp -- --repo-root /path/to/native-gui-rs --tool widget_catalog
 
-# Unit tests (protocol, tools, parsing, concurrency).
+# Unit tests (protocol, tools, parsing, concurrency) and the stdio smoke.
 cargo test -p ngrs-mcp
-
-# End-to-end stdio smoke (scripted session against the real binary).
 python3 scripts/mcp_stdio_smoke.py
 ```
 
@@ -67,6 +78,40 @@ to the checkout that contains this crate). The first three are read-only; the
 | `backlog_claim` | `id`, `agent`, optional `plan`, optional `expected_status` (default `open`) | `claimed`, `id`, `claimed_by`, `line` — open rows only; a lost race is a typed `conflict`. |
 | `backlog_update` | `id`, plus any of `status`, `claimed_by`, `plan`, `notes` (replace), `append_notes` (append after a space) | `updated`, `changes`, `status`, `claimed_by`. |
 | `backlog_append` | `priority`, `item`, `source`, optional `plan`, `notes`, `status` (default `open`), `claimed_by` (required with `claimed`) | `appended`, allocated `id`, `line`, `row` summary. |
+| `verification_plan` | `changed_paths` (1–200 repository-relative paths) | `host`, `lane_count`, `lanes` (id, reason, description, command, platforms, `available_on_this_host`, `unavailable_reason`, `exit_criteria`), `runnable_on_this_host`, `known_lanes`, `paths_without_lanes`, `notes`. Pure. |
+| `run_lane` | `lane` (id from the plan), optional `timeout` (1–1800 s), `tail_lines` (1–400) | `status` (`passed`/`failed`/`timeout`/`spawn_error`), `exit_code`, `duration_ms`, `summary_lines`, `failing_tests`, `first_error`, `tail`, `log_path`. Exec. |
+| `gallery_verify` | optional `timeout`, `tail_lines` | Same shape as `run_lane` for the `gallery_verify` lane. Exec, effectively read-only. |
+| `example_run` | `name` (`mock_*`), optional `args` (≤16 simple tokens), `timeout`, `tail_lines` | Same shape as `run_lane`, plus the walkthrough's `[pass]`/`[fail]` summary lines. Exec. |
+
+### Verification lanes (MCP-003)
+
+The lane table in `src/verify.rs` encodes the `test-matrix` skill's rules as
+data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
+`check_examples_win32`, `gtk_lib_check`, `gtk_examples_check`,
+`cocoa_cross_check`, `clippy`, `fmt_check`, `mcp_tests`, `book_check`,
+`book_samples_check`, `backlog_check`, `example_coverage`, `dx_metrics`, and
+`gallery_verify` — plus two dynamic families that are validated against the
+checkout before they resolve: `example_run:<mock_name>` (the example file must
+exist) and `script_test:<checker>` (`scripts/<checker>_test.py` must exist).
+
+`verification_plan` maps paths to lanes: library sources add `mock_tests` +
+`check_examples` + `clippy`; a backend file adds its platform lane
+(`lib_tests_win32`/`check_examples_win32` on Windows, the GTK checks on Linux,
+`cocoa_cross_check` from any host); examples add the coverage checker and,
+for `mock_*`, their own runnable lane; `docs/backlog.md` adds
+`backlog_check`; `docs/screenshots/` adds `gallery_verify`; `book/` adds
+`book_check`; `tools/mcp/` adds `mcp_tests`; build/CI configuration adds the
+default lanes. Lanes that need another host report `available_on_this_host:
+false` with the reason instead of failing at spawn time, and prose-only paths
+are reported as needing no lanes.
+
+Exec safety (research doc §5): commands come from the tables above, never from
+tool input; `example_run` accepts only `mock_*` names (a `gui_*` request is a
+typed refusal — the tier never opens interactive windows unattended) and
+validates its extra arguments against `[A-Za-z0-9_-./:=]` before passing them
+after `--`; every run pins the repository root as its working directory, kills
+on timeout, and writes its full log to `target/mcp-exec/<lane>-<stamp>.log`
+while returning only a capped summary (`tail_lines`, default 60).
 
 `backlog_query` splits table rows on unescaped pipes with the same cell
 semantics as `scripts/check_backlog.py::split_row_cells` (`\|` stays in-cell

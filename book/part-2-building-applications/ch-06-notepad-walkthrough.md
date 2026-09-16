@@ -2,19 +2,22 @@
 
 Counter apps teach syntax; real apps teach architecture. This chapter dissects the
 repository's notepad example — a complete text editor with file open/save, dirty
-tracking, menus, and a headless test twin — because it establishes the pattern that
-every application in this repository converges on: **a backend-agnostic core, wrapped
-by a thin native shell, verified by a headless walkthrough.** You will use this
-pattern for the rest of your career with this library, so it is worth studying slowly.
+tracking, undo/redo, find & replace, recent files, menus, and a headless test twin —
+because it establishes the pattern that every application in this repository
+converges on: **a backend-agnostic core, wrapped by a thin native shell, verified by
+a headless walkthrough.** You will use this pattern for the rest of your career with
+this library, so it is worth studying slowly.
 
 **In this chapter:**
 
 - Why application logic should not know the library exists.
-- The `Document` core: fields, operations, and its unit tests.
+- The `Document` core: fields, operations, undo history, find & replace, and its
+  unit tests.
 - The declarative shell: how `gui_notepad` builds its window, toolbar, and menus.
 - The event loop: routing text changes, chooser selections, and menu items.
 - Dirty tracking, status feedback, and Save As.
-- The headless twin: `mock_notepad` and its eight scenarios.
+- Undo/redo, find & replace, and the recent-files list (the `APP-001` polish pack).
+- The headless twin: `mock_notepad` and its fifteen scenarios.
 - The lessons the project learned doing this twice (see also `mock_calculator`).
 
 ## The shape: core + shell + twin
@@ -32,9 +35,11 @@ The core file deliberately has **no `native_gui_rs` dependency**. Look at the he
 of `examples/common/notepad_core.rs`:
 
 ```rust
-//! Backend-agnostic notepad document model (defense review R-01, backlog B-039).
-//! Pure Rust — no `native_gui_rs` dependency — so the whole document workflow
-//! (open, save, dirty tracking) is unit-testable headlessly.
+//! Backend-agnostic notepad document model (defense review R-01, backlog
+//! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
+//! `native_gui_rs` dependency — so the whole document workflow (open, save,
+//! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
+//! headlessly.
 ```
 
 That one sentence encodes an architectural bet with three payoffs:
@@ -61,24 +66,54 @@ needs. Here is the whole public surface, abridged only in its doc comments:
 pub struct Document {
     path: Option<PathBuf>,   // where it lives, if anywhere
     text: String,            // what it says
-    dirty: bool,             // whether it has unsaved changes
+    saved_text: String,      // content as of the last new/open/save
+    history: Vec<String>,    // committed snapshots, oldest first
+    cursor: usize,           // index of the current committed snapshot
 }
 
 impl Document {
     pub fn new() -> Self;                       // empty, untitled, clean
     pub fn path(&self) -> Option<&Path>;
     pub fn text(&self) -> &str;
-    pub fn is_dirty(&self) -> bool;
+    pub fn is_dirty(&self) -> bool;             // derived, not stored
 
-    pub fn set_text(&mut self, text: String);   // dirty only on real change
+    pub fn set_text(&mut self, text: String);   // live text; history untouched
+    pub fn commit_edit(&mut self);              // close the current edit group
+    pub fn can_undo(&self) -> bool;
+    pub fn can_redo(&self) -> bool;
+    pub fn undo(&mut self) -> bool;
+    pub fn redo(&mut self) -> bool;
+
+    pub fn find_next(&self, needle: &str, from: usize, case_sensitive: bool)
+        -> Option<usize>;                       // wraps to the start
+    pub fn match_count(&self, needle: &str, case_sensitive: bool) -> usize;
+    pub fn match_ordinal(&self, needle: &str, index: usize, case_sensitive: bool)
+        -> Option<usize>;                       // 1-based, for status lines
+    pub fn replace_next(&mut self, needle: &str, replacement: &str, from: usize,
+        case_sensitive: bool) -> Option<usize>;
+    pub fn replace_all(&mut self, needle: &str, replacement: &str,
+        case_sensitive: bool) -> usize;
+
     pub fn new_document(&mut self);             // reset to empty/untitled/clean
     pub fn open(&mut self, path: &Path) -> Result<(), String>;
     pub fn save(&mut self) -> Result<Option<PathBuf>, String>;
     pub fn save_as(&mut self, path: &Path) -> Result<PathBuf, String>;
 }
+
+pub struct RecentFiles { /* Vec<PathBuf>, most recent first */ }
+
+impl RecentFiles {
+    pub fn files(&self) -> &[PathBuf];
+    pub fn record(&mut self, path: &Path);      // dedupe, move to front, cap
+    pub fn remove(&mut self, path: &Path);
+    pub fn clear(&mut self);
+    pub fn load(file: &Path) -> Self;           // missing/foreign => empty
+    pub fn save(&self, file: &Path) -> std::io::Result<()>;   // atomic
+    pub fn default_path(data_dir: &Path) -> PathBuf;
+}
 ```
 
-Four design decisions in that surface are worth naming, because they recur in every
+Six design decisions in that surface are worth naming, because they recur in every
 core you will write:
 
 **Fallible operations return `Result<_, String>`.** The core does not know about
@@ -93,21 +128,58 @@ write failed. This three-way result is why the shell's Save menu item can reuse 
 Save As flow when the document is untitled — a case that is easy to get wrong when
 `save` just returns `Result<()>`.
 
-**`set_text` preserves the dirty flag's meaning.** Setting the text to what it
-already was does not mark the document dirty. Small rule, real consequence: program
-code that echoes widget state back into the model can never flip a clean document to
-dirty by accident.
+**Dirty state is derived, not stored.** `is_dirty` compares the live text with the
+text the document was last saved, opened, or created with — there is no `dirty` flag
+to keep in sync. Two rules fall out of that for free: program code echoing widget
+state back into the model can never flip a clean document to dirty by accident, and
+**undoing back to the saved text makes the title's `*` disappear** while redoing away
+from it brings the star back. A stored flag would have to be recomputed on every
+history move, and would drift the first time somebody forgot.
+
+**History is snapshot-based at edit-group granularity.** `set_text` only moves the
+live text; `commit_edit` appends the *current* text as a new snapshot and drops any
+redo tail. The shell commits at command boundaries, so a burst of typing collapses
+into a single undo step, and `replace_all` is one step no matter how many matches it
+rewrote. The history is bounded (`MAX_HISTORY = 128` snapshots); the oldest fall off
+first, and `undo`/`redo` report `false` at the ends instead of panicking. The
+alternative — diffing or command objects — buys finer granularity at the cost of a
+much larger surface; an editor that acts on whole documents rarely needs it, and the
+WYSIWYG builder (Chapter 32) shows the command-object design where it *is* needed.
 
 **`open` and `save_as` are transactional enough to matter.** `open` reads first and
 only then replaces the document, so a failed read leaves the existing document
 untouched — the kind of guarantee a defense review asked for (`N-05`/`N-06` in
 `docs/notepad-calculator-defense-analysis.md`), and the kind you should write tests
-for.
+for. Both also restart the history at the new content and mark it saved: the document
+you just opened has nothing to undo *into*, so a file load can never undo past its own
+first character. `save` commits the pending edit group first, which is what makes
+"undo past the save point, redo back onto it" land exactly on the clean state.
 
-Those tests exist, in the same file: `new_document_is_empty_and_clean`,
-`set_text_marks_dirty_only_on_change`, `save_without_target_returns_none`,
-`save_as_writes_and_clears_dirty`, `open_loads_and_clears_dirty`, and more. Eight
-tests, no GUI, run everywhere.
+**The recent-files list is a second, separately versioned model.** `RecentFiles`
+keeps a most-recent-first list, deduplicated and capped at ten entries, and persists
+it as JSON (`version: 1`, atomic temp-file + rename) under `Ui::app_data_dir()`.
+Missing files, unreadable JSON, and unknown schema versions all load as an *empty
+list* rather than an error: a convenience list must never be able to stop the app from
+starting. Chapter 16 returns to that split between "data the user cannot lose" and
+"data that can always be rebuilt".
+
+Those tests exist, in the same file, and all are headless: eight lifecycle tests
+(`new_document_is_empty_and_clean`, `set_text_marks_dirty_only_on_change`,
+`new_document_resets_state`, `save_without_target_returns_none`,
+`save_as_writes_and_clears_dirty`, `open_loads_and_clears_dirty`,
+`save_round_trips_through_current_path`, `open_missing_file_errors`), six history
+tests (`typing_bursts_commit_as_one_undo_step`, `committed_edits_undo_and_redo_in_order`,
+`typing_after_undo_drops_the_redo_tail`,
+`undo_past_the_save_point_clears_and_redo_restores_dirty`,
+`open_and_new_restart_the_history`, `history_is_bounded_by_max_history`), six
+find/replace tests (wrap-around, case folding, non-overlapping counts, ordinals,
+replace-next, replace-all-as-one-step, non-ASCII offsets), and two recent-files tests
+(dedupe/cap/removal, and the versioned round trip with the foreign-version and
+missing-file cases). Twenty-two tests, no GUI, run everywhere:
+
+```bash
+cargo test --example mock_notepad -- notepad_core
+```
 
 ## The shell: `gui_notepad`
 
@@ -152,10 +224,11 @@ let menu_id = ui.create_menu()?;
 let file_menu = ui.add_submenu(menu_id, "File")?;
 let mi_new  = ui.add_menu_item(file_menu, "New")?;
 let mi_open = ui.add_menu_item(file_menu, "Open")?;
-let mi_save = ui.add_menu_item(file_menu, "Save")?;
-let mi_save_as = ui.add_menu_item(file_menu, "Save As...")?;
-let mi_exit = ui.add_menu_item(file_menu, "Exit")?;
-// ... Edit menu: Copy, Paste ...
+let mi_open_recent = ui.add_menu_item(file_menu, "Open Recent...")?; // fallback
+let recent_menu = ui.add_submenu(file_menu, "Recent Files")?;
+// ... Save, Save As..., Exit ...
+let edit_menu = ui.add_submenu(menu_id, "Edit")?;
+// ... Undo, Redo, Find..., Find Next, Replace All, Copy, Paste ...
 ui.attach_menu_to_window(window_id, menu_id)?;
 ```
 
@@ -251,6 +324,18 @@ After the pass, the shell applies the actions against the core:
   sets the same flag, so the X button and the menu item share one exit path.
 - **Copy / Paste** — the shared clipboard APIs (`Ui::copy_to_clipboard` /
   `paste_from_clipboard`), which Chapter 11 and 16 revisit.
+- **Undo / Redo** — `commit_edit()` first (closing the typing group), then
+  `undo()`/`redo()`; on a real move the text area is rewritten from the core and the
+  status says so. `can_undo`/`can_redo` drive `set_menu_item_enabled` every frame, so
+  the items grey out instead of silently doing nothing.
+- **Find / Replace** — the search cursor (`find_cursor`) advances through the core's
+  byte offsets, and every step reports textually: `Found "x" at byte 12 — match 2 of
+  3`, `Replaced 4 occurrence(s) of "x"`. There is no caret or selection API to
+  highlight the match with yet, so the *report* is text and the *truth* stays in the
+  core — when a selection surface lands, only this presentation changes.
+- **Open Recent** — picking a path from the MRU list falls into the same load path as
+  Open (dirty guard included), and every successful open or Save As records the file
+  back into the list and persists it.
 
 The title doubles as the dirty indicator — `Notepad Clone *` while there are unsaved
 changes — and the status label carries every transient message. Both replaced
@@ -264,13 +349,69 @@ should speak through its GUI.
 > example predates it and could adopt it. This is exactly the kind of small debt the
 > project records rather than hides.
 
+## Undo, find, and recents in the shell
+
+The polish pack (`APP-001`) is a case study in keeping a shell thin while the
+*surface* grows. Three pieces of shell work, in increasing order of interest.
+
+**Undo/Redo are two menu items and one commit call.** The only subtlety is *when* to
+close an edit group:
+
+```rust
+if undo_request {
+    doc.borrow_mut().commit_edit();     // close the typing group first
+    if doc.borrow_mut().undo() {
+        let content = doc.borrow().text().to_owned();
+        let _ = ui.set_text(text_area, &content);
+        find_cursor = 0;
+        let _ = ui.set_text(status_label, "Undo");
+    } else {
+        let _ = ui.set_text(status_label, "Nothing to undo");
+    }
+}
+```
+
+Snapshots, redo tails, save points, and the 128-entry bound all live in the core and
+are covered by its tests. The menu items read their enabled state from the model, so
+the UI can never disagree with it about what is possible:
+
+```rust
+let _ = ui.set_menu_item_enabled(mi_undo, doc.borrow().can_undo());
+let _ = ui.set_menu_item_enabled(mi_redo, doc.borrow().can_redo());
+```
+
+**Find & Replace lives in its own window.** `build_find_prompt` creates the window
+once — find and replace inputs, a `Match case` checkbox, `Find Next` / `Replace` /
+`Replace All` / `Close` buttons, and a status label — and `ui.hide`s it; the Edit menu
+shows it again on demand. The window is not the feature: its buttons read the inputs,
+call the core, and write the answer back into the text area and the status lines.
+Nothing about searching is implemented in the shell, which is why `find_next` can
+wrap, count ordinals, and stay in bounds on multi-byte text without a pixel involved.
+This is also the chapter's payoff for the "no caret API yet" honesty: the *report* is
+text (`match 2 of 3 at byte 12`) while the *truth* is a core offset, so when a
+selection surface lands only the presentation changes.
+
+**Open Recent now has a dynamic menu projection.** When a lane supports MENU-002,
+the shell projects its MRU into the `Recent Files` submenu after load, save, removal,
+or clear; selecting a row reuses the same dirty-guarded load path as Open. The
+create-once picker window (`DataList` plus `Open` / `Remove` / `Clear List`) remains
+reachable through `Open Recent...` where a backend returns the typed
+`dynamic_menu_items` capability refusal. This keeps the model and fallback honest
+while Win32 and Mock exercise the mutable-row contract (B-395).
+
 ## The headless twin: `mock_notepad`
 
 `examples/mock_notepad.rs` runs with **default features** — no display, no toolkit —
-and walks the core through eight scenarios: fresh state, editing, dirty flag
+and walks the core through fifteen scenarios: fresh state, editing, dirty flag
 behavior, save-without-target, save-as round-trip, open, failed open leaving the
-document intact, and reset. Each scenario prints PASS/FAIL and the process exits
-non-zero if any fail, which makes the walkthrough CI-usable as a binary.
+document intact, undo/redo stepping, typing-burst grouping, save-point dirty
+transitions (clean after undoing to the saved text, dirty again after redoing away),
+find next with wrap and case sensitivity, replace-all-as-one-step, replace-next
+advancing through the document, the recent-files rules (dedupe, cap, persistence,
+foreign-version rejection), and the mirrored Mock widget graph — text area, find
+input, recents list, and status label, six widgets under one shown window. Each
+scenario prints PASS/FAIL and the process exits non-zero if any fail, which makes the
+walkthrough CI-usable as a binary.
 
 The twin matters for a reason beyond convenience: it is the project's antidote to
 the "works on my machine" class of bugs. The *core* is where logic bugs live; the
@@ -312,11 +453,15 @@ tests, a shell with widgets, a twin with scenarios.
 - Applications converge on core + shell + twin: a pure-Rust model (no library
   dependency), a thin native entry point, and a headless walkthrough.
 - `Document` shows the core conventions: `Result<_, String>` errors, three-way save
-  semantics, dirty-only-on-change, transactional open.
+  semantics, derived dirty state, transactional open, bounded snapshot history, and
+  find/replace expressed as offsets and counts.
 - The shell builds the UI declaratively (`ui.render`), wires menus imperatively,
   registers a layout root instead of hand-rolling resize plumbing, and keeps one
   exit flag.
 - Event handlers translate and defer; actions apply after the pass, against the core.
+- Undo/redo, find & replace, and the recent-files list (the `APP-001` polish pack)
+  added no new widgets: history, search, and persistence are *core rules*, and the
+  shell only presents them — one create-once prompt window and one picker window.
 - `mock_notepad` exercises the core headlessly with PASS/FAIL scenarios — the
   repository's standard twin.
 - Real revisions produced the design: extraction, status feedback, and a documented

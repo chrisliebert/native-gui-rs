@@ -27,6 +27,7 @@ examples=(
   mock_widget_progress_bar
   mock_widget_data_list
   mock_widget_data_grid
+  mock_widget_toolbar
   mock_widget_background_colors
   mock_widget_container_directions
   mock_widget_container_scroll
@@ -40,6 +41,9 @@ examples=(
   mock_controls_lab
   mock_preferences
   mock_wizard
+  mock_calendar_planner
+  mock_spreadsheet
+  mock_folder_watcher
   mock_background_tasks
   mock_process_monitor
   mock_ui_macro

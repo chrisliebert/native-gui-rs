@@ -291,6 +291,16 @@ The complete mobile program is tracked by **B-101 through B-117**, with implemen
 
 ## 7. Resource Plan: Two Dedicated Engineers Are the Minimum Credible Lane
 
+**Capacity decision, 2026-09-15 (MOB-001).** The required two dedicated mobile
+engineering FTE equivalents, Android/shared owner, and Apple/quality owner are
+not recorded. The current engineer is already allocated to desktop work and
+cannot be counted again. The mobile program is therefore in research-only mode:
+time-boxed architecture and dual-host spikes may proceed, while Android and iOS
+implementation dates are removed from the committed horizon. The 70% planned,
+20% reactive, and 10% exploration allocation remains protected. A quarterly
+review may restore delivery sequencing only with additive funding and named
+owners.
+
 ### Capacity model
 
 The table is required program capacity, not current staffing. These FTE equivalents are separate from the four-engineer advanced-controls reference team. Sharing people between the two plans requires a portfolio rebaseline rather than counting one engineer twice.

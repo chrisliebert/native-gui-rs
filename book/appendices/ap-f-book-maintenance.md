@@ -17,6 +17,7 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
 | `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
+| `scripts/check_book_samples.py` | Rust-fence inventory; compiles only explicit standalone samples, never inferred fragments |
 | `meta/defense-*.md` | Board examinations and remediation records (2026-09-14) |
 | `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
 
@@ -38,6 +39,22 @@ status change, example rework, roadmap shift):
 6. **Verify**: run the code gates if the change is code-adjacent; re-run cheap
    commands quoted in the chapters; run `python scripts/check_book.py` (0 issues;
    `--pages` when lengths changed); confirm SUMMARY ↔ OUTLINE ↔ files agree.
+
+## Rust sample audit
+
+Run `python scripts/check_book_samples.py --compile` when changing Rust examples.
+The audit inventories every `rust` fence. A fence is compiled only when the line
+immediately before it is `<!-- sample: standalone -->`; everything else is reported
+as a fragment. This is deliberately conservative: most book samples demonstrate a
+method, a trait fragment, or a sequence that relies on surrounding application
+state, and wrapping them into invented imports and a `main` function would test the
+harness rather than the book.
+
+The first audit found 108 fragments and zero standalone samples. Therefore the
+script is a report-only maintenance tool, not a CI compile gate, until a chapter
+adds explicit standalone examples. The fixture test
+`python scripts/check_book_samples_test.py` protects the marker rule; a future CI
+decision should add both commands only after at least one standalone sample exists.
 
 ## Adding a chapter or appendix
 

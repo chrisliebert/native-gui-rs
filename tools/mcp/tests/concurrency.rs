@@ -147,8 +147,7 @@ fn concurrent_process_appends_allocate_distinct_ids() {
     let text = std::fs::read_to_string(root.join("docs").join("backlog.md")).unwrap();
     let last = text
         .lines()
-        .filter(|line| line.trim_start().starts_with("| B-"))
-        .next_back()
+        .rfind(|line| line.trim_start().starts_with("| B-"))
         .unwrap();
     assert!(last.starts_with("| B-007 | P2 |"), "last row: {last}");
 

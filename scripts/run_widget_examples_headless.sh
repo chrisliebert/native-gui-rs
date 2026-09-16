@@ -38,6 +38,7 @@ examples=(
   gui_widget_progress_bar
   gui_widget_data_list
   gui_widget_data_grid
+  gui_widget_toolbar
   gui_widget_background_colors
   gui_widget_theme
   gui_menu_example
@@ -49,6 +50,7 @@ examples=(
   gui_controls_lab
   gui_preferences
   gui_wizard
+  gui_calendar_planner
   gui_background_tasks
   gui_taborder
   gui_keyboard

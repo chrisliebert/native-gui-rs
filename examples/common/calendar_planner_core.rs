@@ -67,10 +67,18 @@ impl CalendarPlanner {
         data_dir.join(APP_DIR).join(FILE_NAME)
     }
 
-    pub fn selected_date(&self) -> &str { &self.selected_date }
-    pub fn selected_id(&self) -> Option<u64> { self.selected_id }
-    pub fn appointments(&self) -> &[Appointment] { &self.appointments }
-    pub fn is_dirty(&self) -> bool { self.appointments != self.saved }
+    pub fn selected_date(&self) -> &str {
+        &self.selected_date
+    }
+    pub fn selected_id(&self) -> Option<u64> {
+        self.selected_id
+    }
+    pub fn appointments(&self) -> &[Appointment] {
+        &self.appointments
+    }
+    pub fn is_dirty(&self) -> bool {
+        self.appointments != self.saved
+    }
 
     pub fn set_selected_date(&mut self, date: &str) -> Result<(), PlannerError> {
         validate_date(date)?;
@@ -81,15 +89,25 @@ impl CalendarPlanner {
     }
 
     pub fn visible(&self) -> Vec<&Appointment> {
-        self.appointments.iter().filter(|item| item.date == self.selected_date).collect()
+        self.appointments
+            .iter()
+            .filter(|item| item.date == self.selected_date)
+            .collect()
     }
 
     pub fn visible_rows(&self) -> Vec<String> {
-        self.visible().into_iter().map(|item| item.title.clone()).collect()
+        self.visible()
+            .into_iter()
+            .map(|item| item.title.clone())
+            .collect()
     }
 
     pub fn select_visible(&mut self, index: usize) -> Result<u64, PlannerError> {
-        let id = self.visible().get(index).ok_or(PlannerError::UnknownAppointment(0))?.id;
+        let id = self
+            .visible()
+            .get(index)
+            .ok_or(PlannerError::UnknownAppointment(0))?
+            .id;
         self.selected_id = Some(id);
         self.message = format!("Selected appointment #{id}");
         Ok(id)
@@ -97,10 +115,17 @@ impl CalendarPlanner {
 
     pub fn add(&mut self, title: &str, notes: &str) -> Result<u64, PlannerError> {
         let title = title.trim();
-        if title.is_empty() { return Err(PlannerError::EmptyTitle); }
+        if title.is_empty() {
+            return Err(PlannerError::EmptyTitle);
+        }
         let id = self.next_id;
         self.next_id += 1;
-        self.appointments.push(Appointment { id, date: self.selected_date.clone(), title: title.to_owned(), notes: notes.trim().to_owned() });
+        self.appointments.push(Appointment {
+            id,
+            date: self.selected_date.clone(),
+            title: title.to_owned(),
+            notes: notes.trim().to_owned(),
+        });
         self.selected_id = Some(id);
         self.message = format!("Added appointment #{id}");
         Ok(id)
@@ -108,8 +133,14 @@ impl CalendarPlanner {
 
     pub fn edit(&mut self, id: u64, title: &str, notes: &str) -> Result<(), PlannerError> {
         let title = title.trim();
-        if title.is_empty() { return Err(PlannerError::EmptyTitle); }
-        let appointment = self.appointments.iter_mut().find(|item| item.id == id).ok_or(PlannerError::UnknownAppointment(id))?;
+        if title.is_empty() {
+            return Err(PlannerError::EmptyTitle);
+        }
+        let appointment = self
+            .appointments
+            .iter_mut()
+            .find(|item| item.id == id)
+            .ok_or(PlannerError::UnknownAppointment(id))?;
         appointment.title = title.to_owned();
         appointment.notes = notes.trim().to_owned();
         self.message = format!("Updated appointment #{id}");
@@ -117,8 +148,14 @@ impl CalendarPlanner {
     }
 
     pub fn remove_selected(&mut self) -> Result<(), PlannerError> {
-        let id = self.selected_id.ok_or(PlannerError::UnknownAppointment(0))?;
-        let position = self.appointments.iter().position(|item| item.id == id).ok_or(PlannerError::UnknownAppointment(id))?;
+        let id = self
+            .selected_id
+            .ok_or(PlannerError::UnknownAppointment(0))?;
+        let position = self
+            .appointments
+            .iter()
+            .position(|item| item.id == id)
+            .ok_or(PlannerError::UnknownAppointment(id))?;
         self.appointments.remove(position);
         self.selected_id = None;
         self.message = format!("Deleted appointment #{id}");
@@ -126,10 +163,18 @@ impl CalendarPlanner {
     }
 
     pub fn save_to(&mut self, path: &Path) -> io::Result<()> {
-        if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
         let mut body = format!("version\t{SCHEMA_VERSION}\n");
         for item in &self.appointments {
-            body.push_str(&format!("{}\t{}\t{}\t{}\n", item.id, item.date, escape(&item.title), escape(&item.notes)));
+            body.push_str(&format!(
+                "{}\t{}\t{}\t{}\n",
+                item.id,
+                item.date,
+                escape(&item.title),
+                escape(&item.notes)
+            ));
         }
         let temporary = path.with_extension("tsv.tmp");
         fs::write(&temporary, body)?;
@@ -146,17 +191,37 @@ impl CalendarPlanner {
             Err(error) => return Err(error),
         };
         let mut lines = body.lines();
-        if lines.next() != Some("version\t1") { return Err(io::Error::new(ErrorKind::InvalidData, "unsupported planner version")); }
+        if lines.next() != Some("version\t1") {
+            return Err(io::Error::new(
+                ErrorKind::InvalidData,
+                "unsupported planner version",
+            ));
+        }
         let mut appointments = Vec::new();
         for line in lines {
             let fields: Vec<_> = line.splitn(4, '\t').collect();
-            if fields.len() != 4 { return Err(io::Error::new(ErrorKind::InvalidData, "invalid appointment row")); }
-            let id = fields[0].parse().map_err(|_| io::Error::new(ErrorKind::InvalidData, "invalid appointment id"))?;
-            validate_date(fields[1]).map_err(|_| io::Error::new(ErrorKind::InvalidData, "invalid appointment date"))?;
-            appointments.push(Appointment { id, date: fields[1].to_owned(), title: unescape(fields[2]), notes: unescape(fields[3]) });
+            if fields.len() != 4 {
+                return Err(io::Error::new(
+                    ErrorKind::InvalidData,
+                    "invalid appointment row",
+                ));
+            }
+            let id = fields[0]
+                .parse()
+                .map_err(|_| io::Error::new(ErrorKind::InvalidData, "invalid appointment id"))?;
+            validate_date(fields[1])
+                .map_err(|_| io::Error::new(ErrorKind::InvalidData, "invalid appointment date"))?;
+            appointments.push(Appointment {
+                id,
+                date: fields[1].to_owned(),
+                title: unescape(fields[2]),
+                notes: unescape(fields[3]),
+            });
         }
         self.next_id = appointments.iter().map(|item| item.id).max().unwrap_or(0) + 1;
-        self.saved = appointments.clone(); self.appointments = appointments; self.selected_id = None;
+        self.saved = appointments.clone();
+        self.appointments = appointments;
+        self.selected_id = None;
         self.message = format!("Loaded {} appointment(s)", self.appointments.len());
         Ok(true)
     }
@@ -164,10 +229,31 @@ impl CalendarPlanner {
 
 fn validate_date(value: &str) -> Result<(), PlannerError> {
     let bytes = value.as_bytes();
-    if bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-' && bytes.iter().enumerate().all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit()) { Ok(()) } else { Err(PlannerError::InvalidDate) }
+    if bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
+    {
+        Ok(())
+    } else {
+        Err(PlannerError::InvalidDate)
+    }
 }
-fn escape(value: &str) -> String { value.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n") }
-fn unescape(value: &str) -> String { value.replace("\\n", "\n").replace("\\t", "\t").replace("\\\\", "\\") }
+fn escape(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('\t', "\\t")
+        .replace('\n', "\\n")
+}
+fn unescape(value: &str) -> String {
+    value
+        .replace("\\n", "\n")
+        .replace("\\t", "\t")
+        .replace("\\\\", "\\")
+}
 
 #[cfg(test)]
 mod tests {
@@ -189,7 +275,10 @@ mod tests {
         let mut planner = CalendarPlanner::default();
         let id = planner.add("Review", "notes").unwrap();
         assert_eq!(planner.add(" ", "").unwrap_err(), PlannerError::EmptyTitle);
-        assert_eq!(planner.edit(id, "", "changed").unwrap_err(), PlannerError::EmptyTitle);
+        assert_eq!(
+            planner.edit(id, "", "changed").unwrap_err(),
+            PlannerError::EmptyTitle
+        );
         assert_eq!(planner.appointments()[0].notes, "notes");
         assert!(planner.set_selected_date("tomorrow").is_err());
     }
