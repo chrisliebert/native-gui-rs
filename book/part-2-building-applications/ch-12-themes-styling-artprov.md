@@ -21,6 +21,9 @@ three, and states exactly where native application stands today.
 
 ## The token model
 
+![Theme tokens applied to native controls on Windows](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
+*Figure 12.1: Theme demonstration rendered through Windows Win32 controls (gui_widget_theme).* 
+
 `src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
 

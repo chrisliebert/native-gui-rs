@@ -17,6 +17,9 @@ the library's data and layout layers under pressure.
 
 ## Requirements first
 
+![Photo gallery lighttable on Windows](../../docs/screenshots/windows/apps/gui_photo_gallery.png)
+*Figure 31.1: The Photo Gallery example running on Windows Win32 (gui_photo_gallery).* 
+
 `docs/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
 user stories, UX design, architecture, delivery plan — and the user stories share one
 theme: **browse a large local collection fluidly.** The scale numbers implied by

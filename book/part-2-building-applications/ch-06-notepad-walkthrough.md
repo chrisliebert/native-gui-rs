@@ -22,6 +22,9 @@ this library, so it is worth studying slowly.
 
 ## The shape: core + shell + twin
 
+![Notepad running with native Windows controls](../../docs/screenshots/windows/apps/gui_notepad.png)
+*Figure 6.1: The repository's Notepad example running on Windows Win32 (gui_notepad).* 
+
 The repository's application examples — notepad, calculator, todo board, file
 manager, paint, photo gallery, and the WYSIWYG builder — all share one structure:
 

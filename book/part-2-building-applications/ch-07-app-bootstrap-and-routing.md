@@ -17,6 +17,19 @@ that turns "I can run an example" into "I can structure an application."
 
 ## The `App` trait
 
+```mermaid
+flowchart LR
+    INPUT[Native or Mock event] --> UI[Ui dispatch]
+    UI --> CALLBACKS[Registered callbacks]
+    CALLBACKS --> ROUTES[Routes translate]
+    ROUTES --> UPDATE[App update]
+    UPDATE --> MODEL[Application model]
+    MODEL --> SETTERS[Ui setters]
+    SETTERS --> NATIVE[Native controls]
+```
+
+*Figure 7.1: Typed routing turns normalized events into application messages; only the `Ui` setters cross back to the backend.*
+
 The trait is three methods and one enum — and every one of them earns its place:
 
 ```rust
@@ -183,6 +196,9 @@ single-pass variant for frames you drive yourself (or in tests). The full menu o
 runners — `dispatch_events`, `dispatch_events_with`, `run_until_closed`,
 `run_until_closed_with`, `run_routed`, `dispatch_routed` — is cataloged with its
 ordering contracts in Chapter 9.
+
+![Declarative UI demo running with typed message routing](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)
+*Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings on Windows Win32 (gui_declarative_demo).*
 
 ## `Bindings`: zero-churn idle frames
 

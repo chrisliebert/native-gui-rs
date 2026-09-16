@@ -1,5 +1,17 @@
 # Polish Log
 
+## Pass 37 - Visual grounding across workflows and case studies (2026-09-15)
+
+- Scope: Chapters 6, 7, 9-15, 17, 24, and 29-32; `book/meta/OUTLINE.md`.
+- Changes: added 12 platform-labelled Windows screenshots from the committed capture
+  library and four Mermaid figures for routing, background-task handoff, the backend
+  seam, and the evidence ladder. Each figure has descriptive alt text and a caption
+  that identifies its platform and source example where applicable.
+- Verification: `python scripts/check_book.py` and `python scripts/check_book.py --pages`
+  reported 0 issues; current measured total is 73,000 words / 243.3 pages.
+- Trigger: reader-engagement visual expansion request; book visual-grounding program
+  B-416 through B-426.
+
 ## Pass 36 — Part I Foundations visual grounding (2026-09-15)
 
 - Scope: `book/part-1-foundations/ch-01-why-native.md`,

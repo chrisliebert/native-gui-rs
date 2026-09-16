@@ -18,6 +18,21 @@ are writing a backend from scratch.
 
 ## Why a trait, and why this long
 
+```mermaid
+flowchart TB
+  APP[Application code] --> UI[Ui and WidgetSpec]
+  UI --> SEAM{{Backend trait}}
+  SEAM --> MOCK[Mock backend]
+  SEAM --> WIN[Win32 backend]
+  SEAM --> GTK[GTK4 backend]
+  SEAM --> COCOA[Cocoa backend]
+  WIN --> WINAPI[Win32 controls]
+  GTK --> GTKAPI[GTK4 widgets]
+  COCOA --> APPKIT[AppKit controls]
+```
+
+*Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
+
 The `Backend` trait is long. Averaging the method groups below, it carries on the
 order of a hundred methods. That length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no

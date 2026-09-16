@@ -18,6 +18,9 @@ keyboard handlers will and will not observe.
 
 ## Menu identity
 
+![Native menu bar and shortcuts on Windows](../../docs/screenshots/windows/widgets/gui_menu_example.png)
+*Figure 10.1: Native menu bar, submenu, and accelerator presentation on Windows Win32 (gui_menu_example).* 
+
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `src/menus.rs`:
 

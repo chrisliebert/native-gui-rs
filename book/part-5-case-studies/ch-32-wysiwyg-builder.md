@@ -18,6 +18,9 @@ incremental adoption — appears in it at least once, solved and tested.
 
 ## The architecture
 
+![WYSIWYG builder with palette, canvas, and inspector on Windows](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)
+*Figure 32.1: The WYSIWYG Builder's four-pane native interface on Windows Win32 (gui_wysiwyg_editor).* 
+
 `docs/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated
 coverage ledger) defines the editor in four layers, and the implementation follows
 them exactly:

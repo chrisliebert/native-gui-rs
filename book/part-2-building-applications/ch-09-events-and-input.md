@@ -20,6 +20,9 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 
 ## The event catalog
 
+![Keyboard and IME event stream on Windows](../../docs/screenshots/windows/widgets/gui_keyboard.png)
+*Figure 9.1: The keyboard and IME demonstration on Windows Win32 exposes the normalized event stream (gui_keyboard).* 
+
 `src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
 source that produces it, and the chapter that uses it in context.
@@ -205,6 +208,9 @@ the shared layer, per `src/focus.rs` and the `Ui` API:
 > `makeFirstResponder`) is tracked under `B-224`, with the Win32 and GTK mechanics
 > described in `docs/backend-development.md`. The API returns
 > `UnsupportedCapability` on a lane that cannot honor it rather than pretending.
+
+![Focus traversal and tab order demonstration](../../docs/screenshots/windows/widgets/gui_taborder.png)
+*Figure 9.2: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls on Windows Win32 (gui_taborder).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

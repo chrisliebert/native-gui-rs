@@ -19,6 +19,9 @@ library.**
 
 ## The shape
 
+![Paint case study on Windows](../../docs/screenshots/windows/apps/gui_paint.png)
+*Figure 30.1: The Paint application on Windows Win32, with native tool controls around its Canvas (gui_paint).* 
+
 ```text
 examples/common/…             the document model and tool state (pure Rust)
 examples/gui_paint.rs         native shell: toolbar, canvas, status
