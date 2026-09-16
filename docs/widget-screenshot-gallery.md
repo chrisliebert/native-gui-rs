@@ -1,6 +1,12 @@
 # Widget Screenshot Gallery
 
-This gallery provides a visual index of all `gui_widget_*` examples. For a full 5-platform comparison matrix showing Windows, macOS, Linux, Android, and iOS side-by-side, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**.
+> **Visual Gallery Hub**:
+> - [Example Application Gallery](example-gallery.md) — runnable application and widget walkthroughs with code links
+> - [Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md) — 5-platform visual comparison matrix
+> - [Widget Screenshot Gallery](widget-screenshot-gallery.md) — compact visual index of all primitive widgets
+> - [Testing Matrix](testing-matrix.md) — canonical test status & capture evidence
+
+This gallery provides a compact visual index of all primitive `gui_widget_*` controls. For a full 5-platform comparison matrix showing Windows, macOS, Linux, Android, and iOS side-by-side, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**.
 
 Images are generated and updated by:
 

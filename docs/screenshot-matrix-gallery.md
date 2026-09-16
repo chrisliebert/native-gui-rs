@@ -1,5 +1,11 @@
 # Cross-Platform Screenshot Matrix Gallery
 
+> **Visual Gallery Hub**:
+> - [Example Application Gallery](example-gallery.md) — runnable application and widget walkthroughs with code links
+> - [Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md) — 5-platform visual comparison matrix
+> - [Widget Screenshot Gallery](widget-screenshot-gallery.md) — compact visual index of all primitive widgets
+> - [Testing Matrix](testing-matrix.md) — canonical test status & capture evidence
+
 This document is the canonical visual comparison matrix for `native-gui-rs` across all 5 target platform backends:
 - **Windows**: Native Win32 Controls (`windows-backend`)
 - **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)
@@ -137,4 +143,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-16T03:25:11.407528+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-16T04:55:58.034564+00:00 UTC.*
