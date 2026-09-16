@@ -460,6 +460,16 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-16 — README progress ledger synchronization (B-404)
+
+- Files: `book/README.md`, `book/meta/OUTLINE.md`, this log.
+- Trigger: backlog review found the README still reported the pre-maintenance
+  total of 66,611 words / 222 pages.
+- Changes: synchronized the public status summary and outline ledger with the
+  measured manuscript total of 73,297 words / 244.3 pages across 50 content files.
+- Verification: `python scripts/check_book.py --pages` reported 0 issues and
+  the same 73,297-word / 244.3-page total.
+
 ### 2026-09-16 — Expanded plural-rule coverage (DEFENSE-009 Phase 1, B-397)
 
 - Files: `book/part-2-building-applications/ch-12-themes-styling-artprov.md` (the
