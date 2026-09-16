@@ -1,5 +1,13 @@
 # Polish Log
 
+## Pass 33 — macOS contributor runbook (2026-09-15)
+
+- Scope: `docs/macos-contributor-runbook.md`, Chapter 3, and `meta/SOURCES.md`.
+- Changes: added the macOS host setup, cross-target verification, native smoke,
+  table-bridge, screenshot, backlog-closure, and failure-triage procedure; corrected
+  Chapter 3's starter-template attribution.
+- Trigger: macOS verification preparation and backlog item B-150.
+
 ## Pass 30 — Fluent catalog evaluation (2026-09-15)
 
 - Scope: `docs/spikes/defense-009-fluent-evaluation.md`, Chapter 12, and
