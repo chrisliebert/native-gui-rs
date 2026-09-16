@@ -822,7 +822,9 @@ pub enum ToolbarItem { Tool(ToolSpec), Separator }
 
 `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`, `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}`. Lifecycle rules (T2): ids stay valid across rebuilds and reorders; `update_tool` replaces label/icon/enable/visible in place; programmatic `set_tool_state(id, checked)` never emits activation events; radio groups are exclusive — checking one unchecks the rest of its group with one `ToolToggled` per changed tool; removing a tool cancels its pending dropdown and drops it from the radio group; disabled tools surface as disabled, never silently hidden.
 
-> **Landed (B-098, 2026-09-16).** The shared model ships in `src/toolbar.rs` (always compiled, exported from the crate root): `ToolId` (application-owned, never copied by the model), `ToolDisplay`/`ToolbarOrientation` (stable `as_str` ids), `ToolSpec` with builders, `ToolbarItem::{Tool, Separator}`, partial `ToolUpdate` patches, and the pure rules every lane must agree on — `validate_toolbar_items` (unique ids, radio groups anchored on a checkable owner), `set_tool_state` (radio-exclusive and silent, returning the changed tools in toolbar order), `apply_tool_update`, and `click_tool` (disabled/hidden consume the click; dropdown beats checkable; checkable toggles; otherwise activate). `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`/`toolbar_orientation` (+ builders), `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}` (kind-guarded; model validation runs before anything is recorded), the `Backend::{set_toolbar_items, set_toolbar_orientation}` defaults that refuse with `UnsupportedWidget("toolbar")`, the five events (`ToolActivated`, `ToolToggled` — one per changed tool, `ToolDropdown`, `ToolHovered`, `ToolContext`), and the deterministic Mock reference (`MockBackend::click_tool`/`hover_tool`/`context_tool`, generic `activate` clicking the first enabled visible tool) are live. GTK/Win32/Cocoa refuse the kind and the setters with the same typed error until B-099 composes the native toolbars (`toolbar_vertical` stays the capability id for horizontal-only lanes), and no example pair ships yet — both land with B-099. Interpretation note: radio-group removal is expressed by sending a replacement list; a list whose members still point at a removed owner is rejected (`UnknownRadioGroup`) instead of silently disbanding the group.
+> **Landed (B-098, 2026-09-16).** The shared model ships in `src/toolbar.rs` (always compiled, exported from the crate root): `ToolId` (application-owned, never copied by the model), `ToolDisplay`/`ToolbarOrientation` (stable `as_str` ids), `ToolSpec` with builders, `ToolbarItem::{Tool, Separator}`, partial `ToolUpdate` patches, and the pure rules every lane must agree on — `validate_toolbar_items` (unique ids, radio groups anchored on a checkable owner), `set_tool_state` (radio-exclusive and silent, returning the changed tools in toolbar order), `apply_tool_update`, and `click_tool` (disabled/hidden consume the click; dropdown beats checkable; checkable toggles; otherwise activate). `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`/`toolbar_orientation` (+ builders), `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}` (kind-guarded; model validation runs before anything is recorded), the `Backend::{set_toolbar_items, set_toolbar_orientation}` defaults that refuse with `UnsupportedWidget("toolbar")`, the five events (`ToolActivated`, `ToolToggled` — one per changed tool, `ToolDropdown`, `ToolHovered`, `ToolContext`), and the deterministic Mock reference (`MockBackend::click_tool`/`hover_tool`/`context_tool`, generic `activate` clicking the first enabled visible tool) are live. GTK and Cocoa refuse the kind and the setters with the same typed error until their lanes compose the native toolbars (B-391/B-392; `toolbar_vertical` stays the capability id for horizontal-only lanes; Win32 landed with B-390 below), and no example pair ships yet — it lands with B-393. Interpretation note: radio-group removal is expressed by sending a replacement list; a list whose members still point at a removed owner is rejected (`UnknownRadioGroup`) instead of silently disbanding the group.
+>
+> **Landed (B-390, 2026-09-16).** The Win32 lane now composes the real control: `TOOLBARCLASSNAMEW` in list mode (`TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | TBSTYLE_LIST`, `CCS_VERT` for a vertical spec) with one auto-sized text button per row from `TB_ADDBUTTONS`, separators (`BTNS_SEP`), checkable (`BTNS_CHECK`) and exclusive radio (`BTNS_GROUP`) tools, dropdown tools (`BTNS_DROPDOWN`), enable/visible/checked state from the shared rows, and per-tool tooltips through `TBN_GETINFOTIPW`. Clicks arrive as the parent's `WM_COMMAND` with an internal command id mapped back to `ToolId` (ids are never reused inside a session), `TBN_DROPDOWN` and `TBN_HOTITEMCHANGE` bridge through new `WM_BRIDGED_TOOLBAR_*` messages, and `WM_CONTEXTMENU` is hit-tested to the tool under the pointer — all four surface as the shared events, with `pre_dispatch` keeping the model in step with user toggles. `Backend::set_toolbar_items` rebuilds the native buttons; orientation is creation-time only on Win32, so a runtime switch reports `UnsupportedCapability("toolbar_vertical")`. Evidence: runtime test `toolbar_composition_applies_state_and_reports_events` (Windows host). GTK (B-391) and Cocoa (B-392) still refuse the kind until their lanes land, and the example pair stays with B-393.
 
 **Capability groups and events.**
 
@@ -847,3 +849,97 @@ Events (B-098): `UiEvent::ToolActivated { widget_id, tool_id }`, `ToolToggled { 
 **Example and test plan.** `gui_widget_toolbar` + `mock_widget_toolbar` (B-099) demonstrating orientation, display modes, separators, radio groups, a dropdown, and disabled tools; adoption in `gui_wysiwyg_editor`, `gui_file_manager`, and the data-grid demo replaces their ad-hoc `Container` toolbars. Mock oracle as above; Win32 runtime test for `TBBUTTON` mapping, radio exclusivity, dropdown/hover/context notifications; GTK CI lane; Cocoa cross-check with the smoke listed.
 
 **Non-goals.** Docking/ribbon (B-168/B-176), per-tool custom popup rendering beyond menus, drag-to-rearrange in v1 (app-managed through `set_toolbar_items`), and toolbar persistence (app-owned via the model).
+
+## Keyed collection updates (DX-009)
+
+**Problem.** `set_data_list_items`, `set_data_grid_rows`, and `set_tree_items` replace whole
+contents, so every model change is a full reload: selection and scroll reset, GTK rebuilds row
+widgets, and Win32 empties and refills the list. Apps maintain parallel row-to-identity vectors by
+hand (`places_paths`, `tree_paths`, `visible_entries` in the file manager). `Bindings::rows`
+(DX-005) already skips the call when the visible rows are unchanged; keyed updates are the second
+half — apply only what changed and keep the user's place.
+
+**Proposed model (`RowSet` + `set_rows_keyed`).** One shared vocabulary for the row-based widgets
+(`DataList`, `ListView`, `DataGrid`; `TreeView` keeps its flat indented-row contract for this
+first cut):
+
+```rust
+pub struct RowKey(pub u64);          // application-owned, stable for the row's lifetime
+
+pub struct RowSet {
+    pub key: RowKey,
+    pub cells: Vec<String>,          // 1 cell for DataList/ListView, N for DataGrid
+}
+
+pub struct RowDelta {
+    pub inserted: usize,             // keys present in the new set only
+    pub updated: usize,              // same key, different cells
+    pub removed: usize,              // keys present in the old set only
+    pub moved: usize,                // same key, different index
+    pub unchanged: usize,            // same key, same index, same cells
+}
+
+impl<B: Backend> Ui<B> {
+    pub fn set_rows_keyed(&mut self, widget_id: WidgetId, rows: &[RowSet])
+        -> GuiResult<RowDelta>;
+}
+```
+
+**Semantics.**
+- **Identity is the key.** `RowKey` is application-owned; the model never mints or reuses one
+  (the same contract as `ToolId`, NPC-007). Keys must be unique within a call: duplicates are
+  rejected with `GuiError::Backend("duplicate row key")` and the widget keeps its previous rows.
+- **Order comes from the caller.** The submitted vector defines display order; a key that keeps
+  its cells but changes index counts as `moved`, not `updated`.
+- **Cells replace, not merge.** An `updated` row's cells are written verbatim.
+- **A no-op call is free.** Equal keys, order, and cells produce an all-zero `RowDelta` and no
+  backend call at all — the DX-005 contract extended from vector equality to diff emptiness.
+- **Rejection is non-destructive.** A rejected call (duplicate keys, unknown widget, wrong kind)
+  leaves the previous rows and selection untouched.
+
+**Selection and scroll preservation.**
+- The widget keeps the *selected key*, not the index. After an apply, the selection follows the
+  key: an index change emits one `SelectionChanged { index }` carrying the new index; a removed
+  key clears the selection and emits one `SelectionChanged { selected: None, index: None }`.
+- With multi-select (`set_selected_indices`), surviving keys keep their membership; removed keys
+  are dropped, and `MultiSelectionChanged` is emitted only when the index set actually changed.
+- Scroll keeps the *anchor key*: the library remembers the topmost visible key where the backend
+  can report it and re-anchors it after an apply, clamping if the anchor was removed. A lane that
+  cannot report the anchor returns the typed
+  `GuiError::UnsupportedCapability("scroll_anchor")` and skips re-anchoring instead of guessing.
+
+**Per-lane mapping.**
+- **Mock.** Reference implementation: rows plus the selected key live on the spec, and the diff
+  is computed by shared code so every lane agrees on semantics.
+- **GTK4.** A keyed `ListStore::splice` per contiguous run for `ListView`/`DataList`/`DataGrid`;
+  `ListBox` row widgets are reused for `updated`/`moved` rows and created/dropped only for
+  `inserted`/`removed`. Re-anchor with `scroll_to` using the anchor row's `index()`.
+- **Win32.** A list box has no per-item patch: `inserted`/`removed` rebuild `LB_*` items, while
+  `updated` rows rewrite their item text in place (`LB_DELETESTRING` + `LB_INSERTSTRING`) so
+  `updated` and `moved` never reflow. `LB_SETCURSEL` restores the selected key's index and
+  `LB_SETTOPINDEX` restores the anchor; an owner-drawn `DataGrid` rebuilds cell storage only for
+  changed rows.
+- **Cocoa.** `NSTableView` insert/remove/reload rows inside `beginUpdates`/`endUpdates`, with
+  selection restored through `selectRowIndexes:byExtendingSelection:`; the flat first-cut
+  `NSOutlineView` applies the same diff to its row list.
+- **Capability notes.** No lane may silently reset selection or scroll: a lane that cannot
+  preserve one reports the typed capability above and still applies the delta.
+
+**Non-goals (v1).** No virtualized or lazy row providers (the PG-004 VirtualList foundation is
+their eventual home), no per-row composite widgets (rebuilt rows stay until a container-row API
+exists), no animations, and no nested keyed `TreeView` children (the indented first cut stands
+until the TreeView deepening, B-266).
+
+**Acceptance criteria and evidence.** The Mock oracle proves insert/remove/update/move/keep
+deltas, duplicate-key rejection, selection-follow, selection-clear, multi-select filtering, and
+the free no-op. `examples/rowset_prototype.rs` (this design's Mock-only prototype, following the
+B-120/B-121 pattern) is the executable specification: pure-Rust diff and selection rules plus a
+`MockBackend` `DataList` application with unit tests. The implementation row is filed after this
+design is reviewed; no native code lands before then.
+
+**Open points for review.** (1) Clearing a removed selection needs a shared `clear_selection`
+accessor — `set_selected_index` only sets an index, which is why the prototype reports the clear
+without writing it. (2) The anchor-query shape (`Ui::visible_anchor(widget_id)`) and the exact
+capability identifier (`scroll_anchor`) should be frozen with the implementation row. (3) `RowKey`
+is a `u64` payload because every in-repo consumer can key rows numerically; a generic
+`RowSet<K>` can follow if adopters need string keys.

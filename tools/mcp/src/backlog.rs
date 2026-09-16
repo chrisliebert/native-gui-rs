@@ -1108,11 +1108,7 @@ mod tests {
         assert_eq!(report["row"]["status"], "open");
 
         let text = fs::read_to_string(root.join("docs").join("backlog.md")).unwrap();
-        let last = text
-            .lines()
-            .filter(|line| is_row_candidate(line))
-            .next_back()
-            .unwrap();
+        let last = text.lines().rfind(|line| is_row_candidate(line)).unwrap();
         assert!(
             last.starts_with("| B-008 | P1 | new work | test | open |"),
             "{last}"

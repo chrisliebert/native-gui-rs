@@ -179,6 +179,21 @@ instead of depending on a shell: fake the boundary, not the pipe. Second,
 cancellation polls the token every 50 ms while output is quiet, then kills and reaps
 the child — remote work needs a boundary the flag can interrupt, not just a flag.
 
+### Streaming from the filesystem
+
+The folder-watcher pair (`gui_folder_watcher` / `mock_folder_watcher`) adds the
+bursty case: change notifications arrive in storms (editors write temp files, saves
+touch metadata twice), so the worker folds repeats per path into one live row before
+it posts. The debouncer is shared core code, not shell code, which is what makes the
+headless twin deterministic — it replays a `ScriptedSource` and asserts the folded
+rows, the pause counter, and the stale rejection after teardown. Two contracts are
+worth copying. *Pause is a drop policy, not a queue*: paused events are counted and
+discarded so resuming cannot replay a stale burst. *Teardown rejects late events*:
+`stop()` flips the debouncer to a state where `observe` returns `Stale`, mirroring
+the proxy's closed-means-stop rule. The change source is deliberately std-only
+(snapshot diffing on a poll interval), so the example needs no watcher crate; swap in
+a platform watcher behind the same `WatcherSource` trait when you want immediacy.
+
 ## Why there is no async runtime
 
 The library could have shipped a `tokio`-flavored executor and a `Future`-based

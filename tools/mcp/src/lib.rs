@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 mod backlog;
+mod verify;
 
 /// Pinned MCP protocol revision reported by `initialize`.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -261,6 +262,70 @@ impl Server {
                     "additionalProperties": false,
                 },
             },
+            {
+                "name": "verification_plan",
+                "description": "Maps changed paths to the test-matrix lanes that apply, with each lane's exact command, exit criteria, and whether this host can run it. Pure: no side effects.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "changed_paths": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "minItems": 1,
+                            "maxItems": 200,
+                            "description": "Repository-relative paths that changed.",
+                        },
+                    },
+                    "required": ["changed_paths"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "run_lane",
+                "description": "Runs one allowlisted verification lane (see verification_plan) with a pinned repository-root cwd, timeout with kill, and capped output; returns status, failing tests, and the first error block. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "lane": { "type": "string", "description": "Lane id from verification_plan, for example mock_tests or example_run:mock_notepad." },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Seconds; defaults to the lane's own timeout." },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400, "description": "Log lines returned in tail; defaults to 60." },
+                    },
+                    "required": ["lane"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "gallery_verify",
+                "description": "Verifies the screenshot manifest and generated galleries (wraps python scripts/update_screenshot_gallery.py --verify). Exec class, read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
+                    },
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "example_run",
+                "description": "Runs a mock_* walkthrough headlessly and returns its PASS/FAIL summary. Refuses gui_* names: this tier never opens interactive windows unattended. Exec class.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Example name, for example mock_notepad." },
+                        "args": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "maxItems": 16,
+                            "description": "Example arguments passed after --.",
+                        },
+                        "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false,
+                },
+            },
         ])
     }
 
@@ -274,6 +339,10 @@ impl Server {
             "backlog_claim" => backlog::claim(&self.repo_root, arguments),
             "backlog_update" => backlog::update(&self.repo_root, arguments),
             "backlog_append" => backlog::append(&self.repo_root, arguments),
+            "verification_plan" => verify::verification_plan(&self.repo_root, arguments),
+            "run_lane" => verify::run_lane(&self.repo_root, arguments),
+            "gallery_verify" => verify::gallery_verify(&self.repo_root, arguments),
+            "example_run" => verify::example_run(&self.repo_root, arguments),
             other => Err(ToolError::UnknownTool(format!("unknown tool: {other}"))),
         }
     }
@@ -511,7 +580,11 @@ mod tests {
                 "backlog_validate",
                 "backlog_claim",
                 "backlog_update",
-                "backlog_append"
+                "backlog_append",
+                "verification_plan",
+                "run_lane",
+                "gallery_verify",
+                "example_run"
             ]
         );
         for tool in tools {

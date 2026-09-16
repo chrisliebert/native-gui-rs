@@ -5,7 +5,9 @@ Spawns the server binary, runs a scripted MCP session over newline-delimited
 JSON-RPC 2.0 on stdio, and asserts the responses:
 
     initialize -> notifications/initialized -> ping -> tools/list
-    -> tools/call widget_catalog -> EOF shutdown
+-> tools/call widget_catalog -> tools/call verification_plan
+-> exec-class refusals (example_run gui_*, run_lane unknown)
+-> EOF shutdown
 
 A second phase drives the serialized backlog tools against a scratch
 repository (validate, claim, competing claim, update) so the write path is
@@ -341,6 +343,10 @@ def main() -> int:
                 "backlog_claim",
                 "backlog_update",
                 "backlog_append",
+                "verification_plan",
+                "run_lane",
+                "gallery_verify",
+                "example_run",
             ):
                 smoke.check(f"tools/list includes {expected}", expected in names, f"got {names!r}")
             smoke.check(
@@ -380,10 +386,110 @@ def main() -> int:
                     f"count: {payload.get('count')!r}",
                 )
 
-        # 5. Serialized backlog tools against a scratch repository.
+        # 5. Verification routing: the pure plan tool answers with runnable lanes.
+        planned = call_tool(
+            smoke,
+            process,
+            lines,
+            5,
+            "verification_plan",
+            {
+                "changed_paths": [
+                    "src/backend/windows_win32.rs",
+                    "docs/backlog.md",
+                    "examples/gui_notepad.rs",
+                ]
+            },
+            "verification_plan responds",
+        )
+        if planned is not None:
+            payload = planned["payload"] or {}
+            lanes = [lane.get("id") for lane in payload.get("lanes", [])]
+            smoke.check(
+                "verification_plan is not an error",
+                planned["is_error"] is False,
+                f"{planned}",
+            )
+            for expected in ("mock_tests", "check_examples", "backlog_check"):
+                smoke.check(
+                    f"verification_plan routes to {expected}",
+                    expected in lanes,
+                    f"lanes: {lanes!r}",
+                )
+            smoke.check(
+                "every lane is runnable here or explains why not",
+                all(
+                    lane.get("available_on_this_host") is True
+                    or isinstance(lane.get("unavailable_reason"), str)
+                    for lane in payload.get("lanes", [])
+                ),
+                f"lanes: {payload.get('lanes')!r}",
+            )
+            smoke.check(
+                "plan lanes carry exact commands and exit criteria",
+                bool(payload.get("lanes"))
+                and all(
+                    isinstance(lane.get("command"), str)
+                    and lane["command"]
+                    and isinstance(lane.get("exit_criteria"), str)
+                    for lane in payload["lanes"]
+                ),
+                f"lanes: {payload.get('lanes')!r}",
+            )
+            smoke.check(
+                "plan advertises the known lane vocabulary",
+                isinstance(payload.get("known_lanes"), list)
+                and len(payload["known_lanes"]) >= 10,
+                f"known: {payload.get('known_lanes')!r}",
+            )
+            smoke.check(
+                "plan lists host-runnable lanes",
+                isinstance(payload.get("runnable_on_this_host"), list)
+                and "mock_tests" in payload["runnable_on_this_host"],
+                f"runnable: {payload.get('runnable_on_this_host')!r}",
+            )
+
+        # 6. Exec-class refusals: no unattended GUI windows, no unlisted commands.
+        refused = call_tool(
+            smoke,
+            process,
+            lines,
+            6,
+            "example_run",
+            {"name": "gui_notepad"},
+            "example_run refuses gui examples",
+        )
+        if refused is not None:
+            payload = refused["payload"] or {}
+            smoke.check(
+                "example_run refuses gui_* unattended",
+                refused["is_error"] is True
+                and payload.get("error", {}).get("kind") == "invalid_arguments",
+                f"{refused}",
+            )
+
+        refused = call_tool(
+            smoke,
+            process,
+            lines,
+            7,
+            "run_lane",
+            {"lane": "definitely_not_a_lane"},
+            "run_lane rejects unknown lanes",
+        )
+        if refused is not None:
+            payload = refused["payload"] or {}
+            smoke.check(
+                "run_lane rejects unlisted commands",
+                refused["is_error"] is True
+                and payload.get("error", {}).get("kind") == "invalid_arguments",
+                f"{refused}",
+            )
+
+        # 7. Serialized backlog tools against a scratch repository.
         run_backlog_round_trip(smoke, args.binary)
 
-        # 6. EOF shutdown: closing stdin must end the server cleanly.
+        # 8. EOF shutdown: closing stdin must end the server cleanly.
         assert process.stdin is not None
         process.stdin.close()
         try:

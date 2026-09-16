@@ -202,9 +202,14 @@ Three properties of the model are worth internalising before you use it:
   all-or-nothing rule as the picker preferences in Chapter 11.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
-Mock reference are in place; the native compositions land separately (NPC-008, B-099),
-and until they do the Win32, GTK4, and Cocoa lanes refuse the kind with
-`UnsupportedWidget("toolbar")` rather than faking a tool strip.
+Mock reference are in place, and Win32 composes the real control (NPC-008a, B-390) —
+including the creation-time-only orientation rule: a vertical spec becomes a `CCS_VERT`
+toolbar, while a switch after creation reports the typed `toolbar_vertical` capability
+instead of approximating. The `gui_widget_toolbar`/`mock_widget_toolbar` pair (B-393)
+is the executable walkthrough for that contract: the same `ToolbarItem` list drives a
+native composition and the deterministic Mock reference. GTK4 and Cocoa still refuse
+the kind with `UnsupportedWidget("toolbar")` until their compositions land, rather than
+faking a tool strip.
 
 Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
 in `src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its

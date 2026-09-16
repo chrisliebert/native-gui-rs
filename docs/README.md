@@ -63,7 +63,7 @@ These documents explain why decisions were made. They are useful context, but th
 
 ## Visual Assets
 
-- `screenshots/windows/` - generated per-widget and per-application native Win32 screenshots.
+- `screenshots/windows/` - generated per-widget and per-application native Win32 screenshots. The capture script intentionally writes a root-level compatibility mirror plus the canonical `widgets/` and `apps/` subdirectories; keep those copies synchronized when refreshing captures.
 - `screenshots/linux/` (and `screenshots/widgets/`) - generated per-widget GTK captures and capture logs. The canonical image is the unsuffixed `.png` when present; `_000.png` files are retained alternate captures.
 - `screenshots/macos/` - generated macOS Cocoa captures.
 - `screenshots/android/` - planned Android View host captures.

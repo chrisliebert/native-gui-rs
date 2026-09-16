@@ -90,8 +90,8 @@ Every method repeats the kind guard `Ui` already applied (defense in depth) and
 returns `GuiError::UnsupportedWidget("<op>")` for kinds that cannot honor it. That
 repeated guard is a lookup in the shared `WidgetProperty` applicability table
 (B-380, Chapter 5) rather than a per-backend `matches!` list, so the model contract
-and the backends cannot drift apart; the Mock and Win32 lanes derive from the table
-today, and the Cocoa/GTK lane migrations are tracked in the backlog. A method that
+and the backends cannot drift apart; every desktop lane (Mock, Win32, Cocoa, and
+GTK) derives from the table today. A method that
 *cannot exist* on a lane yet — like a folder picker or an image fit mode — takes a
 **capability-refusing default**, discussed below.
 

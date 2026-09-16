@@ -270,6 +270,7 @@ $WidgetExamples = @(
     'gui_widget_progress_bar',
     'gui_widget_data_list',
     'gui_widget_data_grid',
+    'gui_widget_toolbar',
     'gui_widget_text_input',
     'gui_widget_text_area',
     'gui_widget_alert_dialog',

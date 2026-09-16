@@ -101,6 +101,18 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check --examples
 
+      # Backlog B-262 / DX-008: the starter template must keep meeting the
+      # acceptance metrics from docs/spikes/app-authoring-dx-research.md —
+      # platform-free entry point, tutorial sample budget, and a headless Mock
+      # run of the rendered template.
+      - name: Check DX acceptance metrics (DX-008)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: python3 scripts/check_dx_metrics.py --run
+
+      - name: Check DX metric checker self-tests
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: python3 scripts/check_dx_metrics_test.py
+
       - name: Check examples (native feature)
         if: matrix.backend != 'mock'
         run: cargo check --examples --features ${{ matrix.features }}
@@ -132,6 +144,12 @@ jobs:
         if: matrix.backend == 'gtk'
         timeout-minutes: 30
         run: bash scripts/run_widget_examples_headless.sh
+
+      # Backlog B-303 / PA-101c: prove the paint app's GTK CanvasSurface path
+      # produces a non-blank native frame under the same Xvfb lane.
+      - name: Capture GTK CanvasSurface evidence
+        if: matrix.backend == 'gtk'
+        run: bash scripts/capture_linux_canvas_surface_evidence.sh
 
       - name: Capture GTK widget screenshots
         if: matrix.backend == 'gtk'

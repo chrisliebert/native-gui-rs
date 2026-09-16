@@ -1,0 +1,1420 @@
+//! Verification routing and execution tools (MCP-003, backlog B-283).
+//!
+//! This module turns the `test-matrix` skill's lane rules into data and adds a
+//! bounded exec tier so agents can ask *what must run* and *run it* without
+//! re-deriving either from prose:
+//!
+//! - [`verification_plan`] — pure: maps changed paths to the lanes that apply,
+//!   with the exact command, exit criteria, and whether the lane can run on
+//!   this host at all.
+//! - [`run_lane`] — exec: runs one allowlisted lane with a pinned working
+//!   directory (the repository root), a timeout with kill, capped output, and
+//!   a compact structured result (status, failing tests, first error block).
+//! - [`gallery_verify`] — the `gallery_verify` lane as its own convenience
+//!   tool.
+//! - [`example_run`] — exec: runs a `mock_*` walkthrough headlessly and parses
+//!   its PASS/FAIL summary. `gui_*` names are refused: this tier never
+//!   launches interactive windows unattended.
+//!
+//! # Safety model (research doc section 5)
+//!
+//! Commands come from the static tables below — never from tool input. Caller
+//! input can only *select* a lane (and, for `example_run`, a `mock_*` example
+//! name plus simple example arguments validated against a character
+//! allowlist). Every run pins `current_dir` to the repository root, writes
+//! its full log under `target/mcp-exec/`, and returns a capped summary; the
+//! uncapped log stays on disk for humans. Lanes that need another platform
+//! (GTK on Linux, the Win32 test suite on Windows) report `available: false`
+//! instead of failing at spawn time, and the plan says why.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+use crate::{optional_str, to_text, ToolError, ToolResult};
+
+/// Hard cap on a caller-supplied timeout.
+pub const MAX_TIMEOUT_SECS: u64 = 1800;
+/// Default number of log lines returned in `tail`.
+pub const DEFAULT_TAIL_LINES: usize = 60;
+/// Maximum number of log lines a caller may request in `tail`.
+pub const MAX_TAIL_LINES: usize = 400;
+/// Cap on how much of a lane log is read back for summarization.
+const MAX_LOG_READ_BYTES: u64 = 4 * 1024 * 1024;
+/// Where full lane logs are written (relative to the repository root).
+pub const LOG_DIR: &str = "target/mcp-exec";
+
+// ---------------------------------------------------------------------------
+// Lane table (the skill's rules as data)
+// ---------------------------------------------------------------------------
+
+/// A host platform a lane needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    Windows,
+    Linux,
+    // No macOS-only lane exists yet: the Cocoa lane cross-checks from any
+    // host (the `macos-verify` skill), and macOS CI cells are CI wiring rather
+    // than a local command. The variant stays so a future lane can declare it.
+    #[allow(dead_code)]
+    MacOs,
+}
+
+impl Platform {
+    fn label(self) -> &'static str {
+        match self {
+            Platform::Windows => "windows",
+            Platform::Linux => "linux",
+            Platform::MacOs => "macos",
+        }
+    }
+
+    fn is_host(self) -> bool {
+        match self {
+            Platform::Windows => cfg!(target_os = "windows"),
+            Platform::Linux => cfg!(target_os = "linux"),
+            Platform::MacOs => cfg!(target_os = "macos"),
+        }
+    }
+}
+
+/// One allowlisted verification lane.
+#[derive(Debug)]
+pub struct LaneSpec {
+    /// Stable lane id, used by [`run_lane`] and referenced by the plan.
+    pub id: &'static str,
+    /// What the lane proves.
+    pub description: &'static str,
+    /// Command program (allowlisted by construction).
+    pub program: &'static str,
+    /// Command arguments (allowlisted by construction).
+    pub args: &'static [&'static str],
+    /// Host platforms the lane can run on; empty means any host.
+    pub platforms: &'static [Platform],
+    /// Default timeout, and the value used when the caller omits one.
+    pub default_timeout_secs: u64,
+    /// What a passing run means.
+    pub exit_criteria: &'static str,
+}
+
+static STATIC_LANES: &[LaneSpec] = &[
+    LaneSpec {
+        id: "mock_tests",
+        description: "Headless Mock suite (L1-L2) plus integration tests and doctests.",
+        program: "cargo",
+        args: &["test"],
+        platforms: &[],
+        default_timeout_secs: 1200,
+        exit_criteria: "exit 0; every suite reports 0 failed",
+    },
+    LaneSpec {
+        id: "nextest_ci",
+        description: "The CI profile of the Mock suite (requires cargo-nextest).",
+        program: "cargo",
+        args: &["nextest", "run", "--profile", "ci"],
+        platforms: &[],
+        default_timeout_secs: 1200,
+        exit_criteria: "exit 0; nextest reports no failing tests",
+    },
+    LaneSpec {
+        id: "check_examples",
+        description: "Type-check every example with default features.",
+        program: "cargo",
+        args: &["check", "--examples"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0 (no warnings expected)",
+    },
+    LaneSpec {
+        id: "lib_tests_win32",
+        description: "Win32 backend unit and runtime tests.",
+        program: "cargo",
+        args: &["test", "--features", "windows-backend", "--lib"],
+        platforms: &[Platform::Windows],
+        default_timeout_secs: 1800,
+        exit_criteria: "exit 0; runtime tests need a real desktop session",
+    },
+    LaneSpec {
+        id: "check_examples_win32",
+        description: "Type-check every example against the Win32 backend.",
+        program: "cargo",
+        args: &["check", "--examples", "--features", "windows-backend"],
+        platforms: &[Platform::Windows],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "gtk_lib_check",
+        description: "Check the GTK4 backend library (Linux lane).",
+        program: "cargo",
+        args: &["check", "--features", "gtk-backend", "--lib"],
+        platforms: &[Platform::Linux],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0; needs GTK4 development libraries",
+    },
+    LaneSpec {
+        id: "gtk_examples_check",
+        description: "Type-check every example against the GTK4 backend (Linux lane).",
+        program: "cargo",
+        args: &["check", "--examples", "--features", "gtk-backend"],
+        platforms: &[Platform::Linux],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0; needs GTK4 development libraries",
+    },
+    LaneSpec {
+        id: "cocoa_cross_check",
+        description: "Cross-check the Cocoa backend from any host.",
+        program: "cargo",
+        args: [
+            "check",
+            "--target",
+            "aarch64-apple-darwin",
+            "--lib",
+            "--features",
+            "cocoa-backend",
+        ]
+        .as_slice(),
+        platforms: &[],
+        default_timeout_secs: 1200,
+        exit_criteria: "exit 0; needs the aarch64-apple-darwin target installed",
+    },
+    LaneSpec {
+        id: "clippy",
+        description: "Clippy over all targets with warnings denied (default features).",
+        program: "cargo",
+        args: &["clippy", "--all-targets", "--", "-D", "warnings"],
+        platforms: &[],
+        default_timeout_secs: 1200,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "fmt_check",
+        description: "rustfmt drift check for the whole workspace.",
+        program: "cargo",
+        args: &["fmt", "--check"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "mcp_tests",
+        description: "Unit, protocol, and concurrency tests of this MCP server.",
+        program: "cargo",
+        args: &["test", "-p", "ngrs-mcp"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "book_check",
+        description: "Book hygiene: SUMMARY parity, skeletons, links, outline references.",
+        program: "python",
+        args: &["scripts/check_book.py"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0; 0 issues",
+    },
+    LaneSpec {
+        id: "book_samples_check",
+        description: "Compile the book's fenced Rust samples.",
+        program: "python",
+        args: &["scripts/check_book_samples.py", "--compile"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "backlog_check",
+        description: "Backlog table hygiene (cell count, ids, vocabulary, claims).",
+        program: "python",
+        args: &["scripts/check_backlog.py"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0; 0 issues (warnings allowed)",
+    },
+    LaneSpec {
+        id: "example_coverage",
+        description: "gui_*/mock_* twin coverage and runner-script wiring.",
+        program: "python",
+        args: &["scripts/check_example_coverage.py"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "dx_metrics",
+        description: "DX-008 acceptance metrics (starter template, tutorial budget, surfaces).",
+        program: "python",
+        args: &["scripts/check_dx_metrics.py", "--run"],
+        platforms: &[],
+        default_timeout_secs: 900,
+        exit_criteria: "exit 0",
+    },
+    LaneSpec {
+        id: "gallery_verify",
+        description: "Screenshot manifest and generated-gallery integrity.",
+        program: "python",
+        args: &["scripts/update_screenshot_gallery.py", "--verify"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0; every captured screenshot exists and is valid",
+    },
+];
+
+/// Every static lane id, in table order.
+pub fn lane_ids() -> Vec<&'static str> {
+    STATIC_LANES.iter().map(|lane| lane.id).collect()
+}
+
+fn static_lane(id: &str) -> Option<&'static LaneSpec> {
+    STATIC_LANES.iter().find(|lane| lane.id == id)
+}
+
+/// A lane resolved to a runnable command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedLane {
+    /// Lane id as accepted by [`run_lane`].
+    pub id: String,
+    /// Program to run.
+    pub program: String,
+    /// Arguments to pass (never parsed by a shell).
+    pub args: Vec<String>,
+    /// Timeout applied when the caller does not override it.
+    pub default_timeout_secs: u64,
+    /// What a passing run means.
+    pub exit_criteria: String,
+}
+
+impl ResolvedLane {
+    /// The command as a copy-pasteable line.
+    pub fn command_line(&self) -> String {
+        let mut parts = vec![self.program.clone()];
+        parts.extend(self.args.iter().cloned());
+        parts.join(" ")
+    }
+}
+
+/// Example names accepted by [`example_run`]: `mock_*`, lowercase words.
+fn is_valid_example_name(name: &str) -> bool {
+    name.strip_prefix("mock_").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+    })
+}
+
+/// Example arguments: short, shell-free tokens only (cargo receives them after
+/// `--`, so they can never be mistaken for cargo flags).
+fn validate_example_args(args: &[String]) -> Result<(), ToolError> {
+    if args.len() > 16 {
+        return Err(ToolError::InvalidArguments(
+            "example_run accepts at most 16 arguments".to_owned(),
+        ));
+    }
+    for arg in args {
+        if arg.is_empty() || arg.len() > 200 {
+            return Err(ToolError::InvalidArguments(
+                "example_run arguments must be 1..=200 characters".to_owned(),
+            ));
+        }
+        let ok = arg.chars().all(|ch| {
+            ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '/' | '.' | ':' | '=')
+        });
+        if !ok {
+            return Err(ToolError::InvalidArguments(format!(
+                "example_run argument {arg:?} contains characters outside [A-Za-z0-9_-./:=]"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Resolves a lane id to its command.
+///
+/// Static lanes come from [`STATIC_LANES`]; two dynamic families are accepted
+/// and validated against the repository:
+///
+/// - `example_run:<mock_name>` — the example file must exist.
+/// - `script_test:<checker>` — `scripts/<checker>_test.py` must exist.
+pub fn resolve_lane(repo_root: &Path, id: &str) -> Result<ResolvedLane, ToolError> {
+    if let Some(spec) = static_lane(id) {
+        return Ok(ResolvedLane {
+            id: spec.id.to_owned(),
+            program: spec.program.to_owned(),
+            args: spec.args.iter().map(|arg| (*arg).to_owned()).collect(),
+            default_timeout_secs: spec.default_timeout_secs,
+            exit_criteria: spec.exit_criteria.to_owned(),
+        });
+    }
+
+    if let Some(example) = id.strip_prefix("example_run:") {
+        if !is_valid_example_name(example) {
+            return Err(ToolError::InvalidArguments(format!(
+                "example_run lane ids take a mock_* example name, got {id}"
+            )));
+        }
+        let file = repo_root.join("examples").join(format!("{example}.rs"));
+        if !file.is_file() {
+            return Err(ToolError::InvalidArguments(format!(
+                "no example file at {}",
+                file.display()
+            )));
+        }
+        return Ok(ResolvedLane {
+            id: id.to_owned(),
+            program: "cargo".to_owned(),
+            args: vec!["run".to_owned(), "--example".to_owned(), example.to_owned()],
+            default_timeout_secs: 600,
+            exit_criteria: "exit 0; the walkthrough prints PASS and no [fail] line".to_owned(),
+        });
+    }
+
+    if let Some(script) = id.strip_prefix("script_test:") {
+        let valid = !script.is_empty()
+            && script
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_');
+        if !valid {
+            return Err(ToolError::InvalidArguments(format!(
+                "script_test lane ids take a checker name, got {id}"
+            )));
+        }
+        let test_file = repo_root.join("scripts").join(format!("{script}_test.py"));
+        if !test_file.is_file() {
+            return Err(ToolError::InvalidArguments(format!(
+                "no test file at {}",
+                test_file.display()
+            )));
+        }
+        return Ok(ResolvedLane {
+            id: id.to_owned(),
+            program: "python".to_owned(),
+            args: vec!["scripts".to_owned(), format!("{script}_test.py")],
+            default_timeout_secs: 300,
+            exit_criteria: "exit 0".to_owned(),
+        });
+    }
+
+    Err(ToolError::InvalidArguments(format!(
+        "unknown lane {id:?}; call verification_plan for the applicable lanes"
+    )))
+}
+
+/// Whether a static lane can run on this host, with the reason when it cannot.
+fn availability(repo_root: &Path, lane: &LaneSpec) -> (bool, Option<String>) {
+    if let Some(needed) = lane.platforms.iter().find(|platform| !platform.is_host()) {
+        return (
+            false,
+            Some(format!(
+                "needs the {} host (host is {})",
+                needed.label(),
+                host_label()
+            )),
+        );
+    }
+    if lane.program == "python" {
+        let script = lane.args.first().copied().unwrap_or_default();
+        if !repo_root.join(script).is_file() {
+            return (false, Some(format!("missing {script}")));
+        }
+    }
+    (true, None)
+}
+
+fn host_label() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "linux") {
+        "linux"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "other"
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Path rules (which lanes a change set needs)
+// ---------------------------------------------------------------------------
+
+/// A change-class rule: any path with one of `prefixes` and one of `suffixes`
+/// (empty lists match everything) needs `lanes`.
+struct PathRule {
+    prefixes: &'static [&'static str],
+    suffixes: &'static [&'static str],
+    lanes: &'static [&'static str],
+    reason: &'static str,
+}
+
+/// The rules, applied in order; every match contributes its lanes.
+///
+/// Mirrors `.github/skills/test-matrix/SKILL.md` and `docs/testing-matrix.md`:
+/// Mock first, then the native lanes the path actually touches, then the
+/// repository-hygiene checkers for docs, screenshots, and tooling.
+static PATH_RULES: &[PathRule] = &[
+    PathRule {
+        prefixes: &["src/backend/windows_win32.rs"],
+        suffixes: &[],
+        lanes: &["lib_tests_win32", "check_examples_win32"],
+        reason: "Win32 backend changes need the Windows runtime suite and example checks",
+    },
+    PathRule {
+        prefixes: &["src/backend/linux_gtk.rs"],
+        suffixes: &[],
+        lanes: &["gtk_lib_check", "gtk_examples_check"],
+        reason: "GTK backend changes need the Linux GTK lib and example checks",
+    },
+    PathRule {
+        prefixes: &["src/backend/macos_cocoa.rs"],
+        suffixes: &[],
+        lanes: &["cocoa_cross_check"],
+        reason: "Cocoa backend changes need the macOS cross-target check",
+    },
+    PathRule {
+        prefixes: &["src/backend/mock.rs"],
+        suffixes: &[],
+        lanes: &["mock_tests", "check_examples"],
+        reason: "Mock backend changes need the headless suite and example checks",
+    },
+    PathRule {
+        prefixes: &["src/"],
+        suffixes: &[],
+        lanes: &["mock_tests", "check_examples", "clippy"],
+        reason: "library source changes need the Mock suite, example checks, and clippy",
+    },
+    PathRule {
+        prefixes: &["examples/gui_"],
+        suffixes: &[".rs"],
+        lanes: &["check_examples", "example_coverage"],
+        reason: "native example changes need both lanes' example checks and coverage wiring",
+    },
+    PathRule {
+        prefixes: &["examples/mock_"],
+        suffixes: &[".rs"],
+        lanes: &["mock_tests", "example_coverage"],
+        reason: "mock walkthrough changes need the example's own tests and coverage wiring",
+    },
+    PathRule {
+        prefixes: &["examples/common/"],
+        suffixes: &[],
+        lanes: &["mock_tests", "check_examples"],
+        reason: "shared example cores are covered by the Mock suite and example checks",
+    },
+    PathRule {
+        prefixes: &["docs/backlog.md"],
+        suffixes: &[],
+        lanes: &["backlog_check"],
+        reason: "backlog edits must keep the table well formed",
+    },
+    PathRule {
+        prefixes: &["docs/screenshots/"],
+        suffixes: &[],
+        lanes: &["gallery_verify"],
+        reason: "capture changes must keep the manifest and generated galleries honest",
+    },
+    PathRule {
+        prefixes: &["docs/testing-matrix.md", "docs/widget-reference.md"],
+        suffixes: &[],
+        lanes: &["example_coverage"],
+        reason: "widget-surface docs are checked against the example wiring",
+    },
+    PathRule {
+        prefixes: &["book/"],
+        suffixes: &[],
+        lanes: &["book_check"],
+        reason: "book edits must keep SUMMARY, links, and the outline in sync",
+    },
+    PathRule {
+        prefixes: &["tools/mcp/"],
+        suffixes: &[],
+        lanes: &["mcp_tests"],
+        reason: "MCP server changes need its own test suite",
+    },
+    PathRule {
+        prefixes: &["Cargo.toml", "Cargo.lock", ".github/workflows/"],
+        suffixes: &[],
+        lanes: &["mock_tests", "check_examples", "clippy", "mcp_tests"],
+        reason: "build and CI configuration changes affect every default lane",
+    },
+];
+
+/// Normalizes a path for rule matching (forward slashes, no leading `./`).
+fn normalize(path: &str) -> String {
+    let trimmed = path.trim().trim_start_matches("./").replace('\\', "/");
+    trimmed.trim_start_matches('/').to_owned()
+}
+
+/// The lanes a single path needs, with the reason each rule gave.
+fn lanes_for_path(repo_root: &Path, path: &str, out: &mut Vec<(String, String)>) {
+    let path = normalize(path);
+    let mut push = |id: String, reason: &str| {
+        if !out.iter().any(|(existing, _)| existing == &id) {
+            out.push((id, reason.to_owned()));
+        }
+    };
+    for rule in PATH_RULES {
+        let prefix_ok = rule.prefixes.is_empty()
+            || rule
+                .prefixes
+                .iter()
+                .any(|prefix| path == *prefix || path.starts_with(prefix));
+        let suffix_ok =
+            rule.suffixes.is_empty() || rule.suffixes.iter().any(|suffix| path.ends_with(suffix));
+        if prefix_ok && suffix_ok {
+            for lane in rule.lanes {
+                push((*lane).to_owned(), rule.reason);
+            }
+        }
+    }
+    // Mock walkthroughs get their own runnable lane, and every changed script
+    // gets its fixture-test lane when one exists.
+    if path.starts_with("examples/mock_") && path.ends_with(".rs") {
+        if let Some(name) = path
+            .trim_start_matches("examples/")
+            .trim_end_matches(".rs")
+            .to_owned()
+            .into()
+        {
+            let lane = format!("example_run:{name}");
+            if resolve_lane(repo_root, &lane).is_ok() {
+                push(
+                    lane,
+                    "run this walkthrough headlessly and read its PASS/FAIL summary",
+                );
+            }
+        }
+    }
+    if let Some(script) = path.strip_prefix("scripts/") {
+        if let Some(name) = script.strip_suffix(".py") {
+            let lane = format!("script_test:{name}");
+            if resolve_lane(repo_root, &lane).is_ok() {
+                push(lane, "run this script's fixture tests");
+            }
+        }
+    }
+}
+
+/// The pure lane-plan tool.
+///
+/// Arguments: `{ "changed_paths": ["src/ui.rs", ...] }` (required, 1..=200
+/// entries).
+pub fn verification_plan(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let paths = arguments
+        .get("changed_paths")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            ToolError::InvalidArguments("changed_paths must be an array of strings".to_owned())
+        })?;
+    if paths.is_empty() || paths.len() > 200 {
+        return Err(ToolError::InvalidArguments(
+            "changed_paths must hold 1..=200 paths".to_owned(),
+        ));
+    }
+
+    let mut lanes: Vec<(String, String)> = Vec::new();
+    let mut unknown: Vec<String> = Vec::new();
+    let mut normalized_paths: Vec<String> = Vec::new();
+    for entry in paths {
+        let path = entry.as_str().ok_or_else(|| {
+            ToolError::InvalidArguments("changed_paths entries must be strings".to_owned())
+        })?;
+        let normalized = normalize(path);
+        let before = lanes.len();
+        lanes_for_path(repo_root, &normalized, &mut lanes);
+        if lanes.len() == before && !is_known_no_lane(&normalized) {
+            unknown.push(normalized.clone());
+        }
+        normalized_paths.push(normalized);
+    }
+
+    let mut lane_payloads = Vec::new();
+    for (id, reason) in &lanes {
+        // Dynamic ids are validated by resolve_lane; static ids come from the table.
+        let resolved = resolve_lane(repo_root, id);
+        let (command, platforms, criteria, available, unavailable) = match &resolved {
+            Ok(lane) => {
+                let (available, unavailable) = static_lane(id)
+                    .map(|spec| availability(repo_root, spec))
+                    .unwrap_or_else(|| {
+                        // Dynamic lanes are host-independent (cargo/python).
+                        (true, None)
+                    });
+                let platforms = static_lane(id)
+                    .map(|spec| {
+                        if spec.platforms.is_empty() {
+                            "any".to_owned()
+                        } else {
+                            spec.platforms
+                                .iter()
+                                .map(|platform| platform.label())
+                                .collect::<Vec<_>>()
+                                .join("+")
+                        }
+                    })
+                    .unwrap_or_else(|| "any".to_owned());
+                (
+                    lane.command_line(),
+                    platforms,
+                    lane.exit_criteria.clone(),
+                    available,
+                    unavailable,
+                )
+            }
+            Err(err) => (
+                format!("<unresolved: {}>", err.message()),
+                "any".to_owned(),
+                String::new(),
+                false,
+                Some(err.message().to_owned()),
+            ),
+        };
+        let description = static_lane(id)
+            .map(|spec| spec.description)
+            .unwrap_or("dynamic lane: one example or script fixture suite");
+        lane_payloads.push(json!({
+            "id": id,
+            "reason": reason,
+            "description": description,
+            "command": command,
+            "platforms": platforms,
+            "available_on_this_host": available,
+            "unavailable_reason": unavailable,
+            "exit_criteria": criteria,
+        }));
+    }
+
+    let runnable: Vec<&str> = lane_payloads
+        .iter()
+        .filter(|lane| lane["available_on_this_host"] == true)
+        .filter_map(|lane| lane["id"].as_str())
+        .collect();
+
+    to_text(&json!({
+        "host": host_label(),
+        "repo_root": repo_root.display().to_string(),
+        "changed_paths": normalized_paths,
+        "lane_count": lane_payloads.len(),
+        "runnable_on_this_host": runnable,
+        "lanes": lane_payloads,
+        "known_lanes": lane_ids(),
+        "paths_without_lanes": unknown,
+        "notes": plan_notes(&unknown),
+    }))
+}
+
+/// Paths that legitimately need no lane (docs prose, changelog).
+fn is_known_no_lane(path: &str) -> bool {
+    const NO_LANE: &[&str] = &[
+        "README.md",
+        "CHANGELOG.md",
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "ADOPTERS.md",
+        "LICENSE",
+        "prd.md",
+    ];
+    NO_LANE.contains(&path)
+        || path.starts_with("docs/")
+        || path.starts_with("plan/")
+        || path.ends_with(".md") && !path.starts_with("book/")
+}
+
+fn plan_notes(unknown: &[String]) -> Vec<String> {
+    let mut notes = vec![
+        "Lanes are the test-matrix skill's rules encoded as data; a lane's exact command and exit criteria travel with it.".to_owned(),
+        "Runnable lanes can be executed with run_lane (or example_run for mock walkthroughs) with a pinned repo-root cwd, a timeout, and capped output.".to_owned(),
+    ];
+    if !unknown.is_empty() {
+        notes.push(format!(
+            "{} path(s) matched no rule; consult .github/skills/test-matrix/SKILL.md and run the default lanes (mock_tests, check_examples) when unsure.",
+            unknown.len()
+        ));
+    }
+    notes
+}
+
+// ---------------------------------------------------------------------------
+// Exec substrate
+// ---------------------------------------------------------------------------
+
+/// How a run ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExecStatus {
+    Passed,
+    Failed,
+    Timeout,
+    SpawnError,
+}
+
+impl ExecStatus {
+    fn label(self) -> &'static str {
+        match self {
+            ExecStatus::Passed => "passed",
+            ExecStatus::Failed => "failed",
+            ExecStatus::Timeout => "timeout",
+            ExecStatus::SpawnError => "spawn_error",
+        }
+    }
+}
+
+/// Raw outcome of one process run.
+#[derive(Debug)]
+pub struct ProcessOutcome {
+    pub status: ExecStatus,
+    pub exit_code: Option<i32>,
+    pub duration: Duration,
+    pub log_path: PathBuf,
+    pub log: String,
+    pub spawn_error: Option<String>,
+}
+
+/// Runs one command with the repository root pinned as cwd.
+///
+/// stdout and stderr both stream into `target/mcp-exec/<lane>-<stamp>.log`, so
+/// a long lane cannot deadlock on a full pipe and the uncapped evidence stays
+/// on disk. The caller gets the (capped) log text back for summarization.
+pub fn run_process(
+    repo_root: &Path,
+    program: &str,
+    args: &[String],
+    timeout: Duration,
+    tag: &str,
+) -> Result<ProcessOutcome, ToolError> {
+    let log_dir = repo_root.join(LOG_DIR);
+    std::fs::create_dir_all(&log_dir)
+        .map_err(|err| ToolError::Io(format!("create {}: {err}", log_dir.display())))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis())
+        .unwrap_or_default();
+    let safe_tag: String = tag
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let log_path = log_dir.join(format!("{safe_tag}-{stamp}.log"));
+
+    let stdout = std::fs::File::create(&log_path)
+        .map_err(|err| ToolError::Io(format!("create {}: {err}", log_path.display())))?;
+    let stderr = stdout
+        .try_clone()
+        .map_err(|err| ToolError::Io(format!("clone log handle: {err}")))?;
+
+    let started = Instant::now();
+    let mut child = match Command::new(program)
+        .args(args)
+        .current_dir(repo_root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr))
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(err) => {
+            return Ok(ProcessOutcome {
+                status: ExecStatus::SpawnError,
+                exit_code: None,
+                duration: started.elapsed(),
+                log_path,
+                log: String::new(),
+                spawn_error: Some(format!("spawn {program}: {err}")),
+            })
+        }
+    };
+
+    let mut timed_out = false;
+    let exit_code = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.code(),
+            Ok(None) => {
+                if started.elapsed() >= timeout {
+                    timed_out = true;
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(err) => {
+                return Ok(ProcessOutcome {
+                    status: ExecStatus::SpawnError,
+                    exit_code: None,
+                    duration: started.elapsed(),
+                    log_path,
+                    log: String::new(),
+                    spawn_error: Some(format!("wait {program}: {err}")),
+                })
+            }
+        }
+    };
+
+    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let status = if timed_out {
+        ExecStatus::Timeout
+    } else if exit_code == Some(0) {
+        ExecStatus::Passed
+    } else {
+        ExecStatus::Failed
+    };
+    Ok(ProcessOutcome {
+        status,
+        exit_code,
+        duration: started.elapsed(),
+        log_path,
+        log,
+        spawn_error: None,
+    })
+}
+
+/// Compact, structured view of a lane log.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct OutputSummary {
+    pub summary_lines: Vec<String>,
+    pub failing_tests: Vec<String>,
+    pub first_error: Option<String>,
+    pub tail: Vec<String>,
+    pub truncated: bool,
+}
+
+/// Extracts the parts an agent needs from a lane log.
+pub fn summarize(log: &str, tail_lines: usize) -> OutputSummary {
+    let lines: Vec<&str> = log.lines().collect();
+    let mut summary_lines = Vec::new();
+    let mut failing_tests: Vec<String> = Vec::new();
+
+    for line in &lines {
+        let trimmed = line.trim();
+        let is_summary = trimmed.starts_with("test result:")
+            || trimmed.starts_with("[fail]")
+            || (trimmed.starts_with("[pass]") && summary_lines.len() < 5)
+            || trimmed.contains("PASS —")
+            || trimmed.contains("FAIL —")
+            || trimmed.contains(" PASS ")
+            || trimmed.contains(" FAIL ")
+            || trimmed.starts_with("error: could not compile")
+            || trimmed.starts_with("warning: build failed");
+        if is_summary && summary_lines.len() < 24 {
+            summary_lines.push(trimmed.to_owned());
+        }
+        if let Some(rest) = trimmed.strip_prefix("test ") {
+            if let Some(name) = rest.strip_suffix(" ... FAILED") {
+                if failing_tests.len() < 20 && !failing_tests.iter().any(|seen| seen == name) {
+                    failing_tests.push(name.to_owned());
+                }
+            }
+        }
+    }
+
+    // First error block: an `error`/`error[E0xxx]` line plus the next few lines.
+    let mut first_error = None;
+    for (index, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("error[") || trimmed.starts_with("error:") {
+            let mut block = Vec::new();
+            for follow in lines.iter().skip(index).take(9) {
+                block.push(follow.trim_end().to_owned());
+            }
+            first_error = Some(block.join("\n"));
+            break;
+        }
+    }
+
+    let truncated = lines.len() > tail_lines;
+    let tail: Vec<String> = lines
+        .iter()
+        .rev()
+        .take(tail_lines)
+        .rev()
+        .map(|line| line.trim_end().to_owned())
+        .collect();
+
+    OutputSummary {
+        summary_lines,
+        failing_tests,
+        first_error,
+        tail,
+        truncated,
+    }
+}
+
+fn read_capped(log: &str) -> String {
+    if log.len() as u64 <= MAX_LOG_READ_BYTES {
+        return log.to_owned();
+    }
+    let mut cut = MAX_LOG_READ_BYTES as usize;
+    while cut > 0 && !log.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    format!(
+        "{}\n[... log truncated at {MAX_LOG_READ_BYTES} bytes ...]",
+        &log[..cut]
+    )
+}
+
+/// Shared runner: resolves, executes, and shapes one lane run.
+fn execute_lane(
+    repo_root: &Path,
+    lane: &ResolvedLane,
+    timeout: Option<u64>,
+    tail_lines: usize,
+) -> ToolResult {
+    let default = lane.default_timeout_secs;
+    let timeout_secs = timeout.unwrap_or(default);
+    if timeout_secs == 0 || timeout_secs > MAX_TIMEOUT_SECS {
+        return Err(ToolError::InvalidArguments(format!(
+            "timeout must be 1..={MAX_TIMEOUT_SECS} seconds"
+        )));
+    }
+    if !(1..=MAX_TAIL_LINES).contains(&tail_lines) {
+        return Err(ToolError::InvalidArguments(format!(
+            "tail_lines must be 1..={MAX_TAIL_LINES}"
+        )));
+    }
+
+    let outcome = run_process(
+        repo_root,
+        &lane.program,
+        &lane.args,
+        Duration::from_secs(timeout_secs),
+        &lane.id,
+    )?;
+    let summary = summarize(&read_capped(&outcome.log), tail_lines);
+    let relative_log = outcome
+        .log_path
+        .strip_prefix(repo_root)
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| outcome.log_path.display().to_string());
+
+    to_text(&json!({
+        "lane": lane.id,
+        "command": lane.command_line(),
+        "cwd": repo_root.display().to_string(),
+        "status": outcome.status.label(),
+        "exit_code": outcome.exit_code,
+        "duration_ms": outcome.duration.as_millis() as u64,
+        "timeout_secs": timeout_secs,
+        "exit_criteria": lane.exit_criteria,
+        "spawn_error": outcome.spawn_error,
+        "summary_lines": summary.summary_lines,
+        "failing_tests": summary.failing_tests,
+        "first_error": summary.first_error,
+        "tail": summary.tail,
+        "tail_truncated": summary.truncated,
+        "log_path": relative_log,
+    }))
+}
+
+fn timeout_argument(arguments: &Value) -> Result<Option<u64>, ToolError> {
+    match arguments.get("timeout") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(number)) => number
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| ToolError::InvalidArguments("timeout must be an integer".to_owned())),
+        Some(_) => Err(ToolError::InvalidArguments(
+            "timeout must be an integer".to_owned(),
+        )),
+    }
+}
+
+fn tail_argument(arguments: &Value) -> Result<usize, ToolError> {
+    match arguments.get("tail_lines") {
+        None | Some(Value::Null) => Ok(DEFAULT_TAIL_LINES),
+        Some(Value::Number(number)) => number
+            .as_u64()
+            .map(|value| value as usize)
+            .ok_or_else(|| ToolError::InvalidArguments("tail_lines must be an integer".to_owned())),
+        Some(_) => Err(ToolError::InvalidArguments(
+            "tail_lines must be an integer".to_owned(),
+        )),
+    }
+}
+
+/// The exec lane tool: `{ "lane": "...", "timeout": 600, "tail_lines": 60 }`.
+pub fn run_lane(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let lane_id = optional_str(arguments, "lane")?
+        .ok_or_else(|| ToolError::InvalidArguments("lane is required".to_owned()))?;
+    let lane = resolve_lane(repo_root, lane_id)?;
+    let timeout = timeout_argument(arguments)?;
+    let tail_lines = tail_argument(arguments)?;
+    execute_lane(repo_root, &lane, timeout, tail_lines)
+}
+
+/// `gallery_verify()` — the gallery lane as its own tool.
+pub fn gallery_verify(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let lane = resolve_lane(repo_root, "gallery_verify")?;
+    let timeout = timeout_argument(arguments)?;
+    let tail_lines = tail_argument(arguments)?;
+    execute_lane(repo_root, &lane, timeout, tail_lines)
+}
+
+/// `example_run(name, args)` — headless mock walkthrough runs only.
+pub fn example_run(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let name = optional_str(arguments, "name")?
+        .ok_or_else(|| ToolError::InvalidArguments("name is required".to_owned()))?;
+    if let Some(gui) = name.strip_prefix("gui_") {
+        return Err(ToolError::InvalidArguments(format!(
+            "{name} would open an interactive window; this tier only runs mock_* walkthroughs (for {gui}, run the GUI example manually or use check_examples)"
+        )));
+    }
+    if !is_valid_example_name(name) {
+        return Err(ToolError::InvalidArguments(format!(
+            "example_run takes a mock_* example name, got {name:?}"
+        )));
+    }
+
+    let mut lane = resolve_lane(repo_root, &format!("example_run:{name}"))?;
+    let extra: Vec<String> = match arguments.get("args") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(values)) => values
+            .iter()
+            .map(|value| {
+                value.as_str().map(str::to_owned).ok_or_else(|| {
+                    ToolError::InvalidArguments(
+                        "example args must be an array of strings".to_owned(),
+                    )
+                })
+            })
+            .collect::<Result<Vec<String>, ToolError>>()?,
+        Some(_) => {
+            return Err(ToolError::InvalidArguments(
+                "args must be an array of strings".to_owned(),
+            ))
+        }
+    };
+    validate_example_args(&extra)?;
+    if !extra.is_empty() {
+        lane.args.push("--".to_owned());
+        lane.args.extend(extra);
+    }
+
+    let timeout = timeout_argument(arguments)?;
+    let tail_lines = tail_argument(arguments)?;
+    execute_lane(repo_root, &lane, timeout, tail_lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root")
+            .to_path_buf()
+    }
+
+    fn plan(changed: &[&str]) -> Value {
+        let text = verification_plan(&repo(), &json!({ "changed_paths": changed }))
+            .expect("plan must succeed");
+        serde_json::from_str(&text).expect("plan payload is JSON")
+    }
+
+    fn lane_ids_of(payload: &Value) -> Vec<String> {
+        payload["lanes"]
+            .as_array()
+            .expect("lanes array")
+            .iter()
+            .filter_map(|lane| lane["id"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    #[test]
+    fn plan_routes_a_backend_doc_and_example_change_set() {
+        let payload = plan(&[
+            "src/backend/windows_win32.rs",
+            "docs/backlog.md",
+            "examples/gui_notepad.rs",
+        ]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"lib_tests_win32".to_owned()), "{lanes:?}");
+        assert!(
+            lanes.contains(&"check_examples_win32".to_owned()),
+            "{lanes:?}"
+        );
+        assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"backlog_check".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"check_examples".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"example_coverage".to_owned()), "{lanes:?}");
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+
+        // The backend lane carries its platform reason on a Windows host.
+        let backend = payload["lanes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|lane| lane["id"] == "lib_tests_win32")
+            .expect("win32 lane");
+        assert_eq!(backend["platforms"], "windows");
+        assert_eq!(backend["available_on_this_host"], cfg!(windows));
+        if !cfg!(windows) {
+            assert!(backend["unavailable_reason"]
+                .as_str()
+                .unwrap()
+                .contains("windows"));
+        }
+    }
+
+    #[test]
+    fn plan_unions_rules_and_marks_unknown_paths() {
+        let payload = plan(&["examples/mock_notepad.rs", "weird/thing.txt"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"example_coverage".to_owned()), "{lanes:?}");
+        assert!(
+            lanes.contains(&"example_run:mock_notepad".to_owned()),
+            "{lanes:?}"
+        );
+        let unknown = payload["paths_without_lanes"].as_array().unwrap();
+        assert_eq!(unknown.len(), 1);
+        assert_eq!(unknown[0], "weird/thing.txt");
+        assert!(payload["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|note| note.as_str().unwrap().contains("no rule")));
+    }
+
+    #[test]
+    fn plan_is_explicitly_empty_for_prose_only_changes() {
+        let payload = plan(&["README.md", "docs/team-notes.md"]);
+        assert_eq!(lane_ids_of(&payload).len(), 0);
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn plan_offers_script_test_lanes_only_when_the_fixture_suite_exists() {
+        let payload = plan(&["scripts/check_backlog.py", "scripts/no_such_checker.py"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(
+            lanes.contains(&"script_test:check_backlog".to_owned()),
+            "{lanes:?}"
+        );
+        assert!(
+            !lanes.contains(&"script_test:no_such_checker".to_owned()),
+            "{lanes:?}"
+        );
+    }
+
+    #[test]
+    fn plan_rejects_malformed_arguments() {
+        for arguments in [
+            json!({}),
+            json!({ "changed_paths": [] }),
+            json!({ "changed_paths": [7] }),
+        ] {
+            let err = verification_plan(&repo(), &arguments).expect_err("must reject");
+            assert!(matches!(err, ToolError::InvalidArguments(_)), "{err:?}");
+        }
+    }
+
+    #[test]
+    fn run_lane_rejects_unknown_and_unpinned_commands() {
+        let err = run_lane(&repo(), &json!({ "lane": "rm -rf /" })).expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+        assert!(err.message().contains("unknown lane"));
+
+        let err = run_lane(&repo(), &json!({})).expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+
+        let err = run_lane(&repo(), &json!({ "lane": "gallery_verify", "timeout": 0 }))
+            .expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+
+        let err = run_lane(
+            &repo(),
+            &json!({ "lane": "example_run:mock_notepad", "tail_lines": 99_999 }),
+        )
+        .expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+    }
+
+    #[test]
+    fn example_run_refuses_gui_examples_and_loose_arguments() {
+        let err = example_run(&repo(), &json!({ "name": "gui_notepad" })).expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+        assert!(err.message().contains("interactive window"));
+
+        let err = example_run(
+            &repo(),
+            &json!({ "name": "mock_notepad", "args": ["$(rm)"] }),
+        )
+        .expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+
+        let err = example_run(&repo(), &json!({ "name": "not_a_mock" })).expect_err("must reject");
+        assert_eq!(err.kind(), "invalid_arguments");
+
+        // A valid mock walkthrough resolves to a pinned cargo command.
+        let lane = resolve_lane(&repo(), "example_run:mock_notepad").expect("lane resolves");
+        assert_eq!(lane.command_line(), "cargo run --example mock_notepad");
+        assert_eq!(lane.program, "cargo");
+    }
+
+    #[test]
+    fn every_static_lane_resolves_to_an_allowlisted_program() {
+        for id in lane_ids() {
+            let lane = resolve_lane(&repo(), id).expect("lane resolves");
+            assert!(
+                lane.program == "cargo" || lane.program == "python",
+                "{id} uses unexpected program {}",
+                lane.program
+            );
+            assert!(!lane.args.iter().any(|arg| arg.contains(';')), "{id}");
+            assert!(lane.default_timeout_secs <= MAX_TIMEOUT_SECS, "{id}");
+        }
+        // The gallery tool and lane agree on the exact command.
+        let gallery = resolve_lane(&repo(), "gallery_verify").unwrap();
+        assert_eq!(
+            gallery.command_line(),
+            "python scripts/update_screenshot_gallery.py --verify"
+        );
+    }
+
+    #[test]
+    fn summarize_extracts_cargo_test_failures() {
+        let log = "\
+   Compiling native-gui-rs v0.1.1
+    Finished `test` profile
+running 3 tests
+test alpha ... ok
+test beta ... FAILED
+test gamma ... FAILED
+
+failures:
+
+---- beta stdout ----
+thread 'beta' panicked at src/lib.rs:10:5:
+assertion failed
+
+failures:
+    beta
+    gamma
+
+error: test failed, to rerun pass `--lib`
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+";
+        let summary = summarize(log, 5);
+        assert_eq!(summary.failing_tests, vec!["beta", "gamma"]);
+        assert!(summary
+            .summary_lines
+            .iter()
+            .any(|line| line.starts_with("test result: FAILED")));
+        assert!(summary
+            .first_error
+            .as_deref()
+            .unwrap()
+            .starts_with("error: test failed"));
+        assert_eq!(summary.tail.len(), 5);
+        assert!(summary.truncated);
+    }
+
+    #[test]
+    fn summarize_reads_walkthrough_pass_fail_lines() {
+        let log = "\
+[pass] new document is empty and clean
+[fail] typing burst commits as one undo step
+mock_notepad FAIL — 1 scenario(s) failed
+";
+        let summary = summarize(log, 40);
+        assert!(summary
+            .summary_lines
+            .iter()
+            .any(|line| line.contains("FAIL — 1 scenario")));
+        assert!(summary
+            .summary_lines
+            .iter()
+            .any(|line| line == "[fail] typing burst commits as one undo step"));
+        assert!(!summary.truncated);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn run_process_captures_output_exit_code_and_timeout() {
+        let root = std::env::temp_dir().join(format!("ngrs-mcp-exec-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+
+        let ok = run_process(
+            &root,
+            "cmd",
+            &["/C".to_owned(), "echo hello-lane".to_owned()],
+            Duration::from_secs(30),
+            "unit_echo",
+        )
+        .expect("spawn");
+        assert_eq!(ok.status, ExecStatus::Passed);
+        assert_eq!(ok.exit_code, Some(0));
+        assert!(ok.log.contains("hello-lane"));
+        assert!(ok.log_path.is_file());
+
+        let failed = run_process(
+            &root,
+            "cmd",
+            &["/C".to_owned(), "exit 3".to_owned()],
+            Duration::from_secs(30),
+            "unit_exit",
+        )
+        .expect("spawn");
+        assert_eq!(failed.status, ExecStatus::Failed);
+        assert_eq!(failed.exit_code, Some(3));
+
+        let killed = run_process(
+            &root,
+            "cmd",
+            &["/C".to_owned(), "ping -n 6 127.0.0.1 >nul".to_owned()],
+            Duration::from_secs(1),
+            "unit_timeout",
+        )
+        .expect("spawn");
+        assert_eq!(killed.status, ExecStatus::Timeout);
+        assert!(killed.duration < Duration::from_secs(5));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_process_captures_output_exit_code_and_timeout() {
+        let root = std::env::temp_dir().join(format!("ngrs-mcp-exec-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+
+        let ok = run_process(
+            &root,
+            "sh",
+            &["-c".to_owned(), "echo hello-lane".to_owned()],
+            Duration::from_secs(30),
+            "unit_echo",
+        )
+        .expect("spawn");
+        assert_eq!(ok.status, ExecStatus::Passed);
+        assert!(ok.log.contains("hello-lane"));
+
+        let killed = run_process(
+            &root,
+            "sh",
+            &["-c".to_owned(), "sleep 5".to_owned()],
+            Duration::from_secs(1),
+            "unit_timeout",
+        )
+        .expect("spawn");
+        assert_eq!(killed.status, ExecStatus::Timeout);
+        assert!(killed.duration < Duration::from_secs(5));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

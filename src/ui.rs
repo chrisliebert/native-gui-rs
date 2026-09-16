@@ -52,7 +52,19 @@ pub trait Backend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
     /// Creates a native menu container.
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
-    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()>;
+    /// Creates a submenu under `parent_id`.
+    ///
+    /// `slot_id` names the submenu's row inside the parent's ordered list
+    /// (MENU-002, B-395); it is minted from the item-id space so a submenu
+    /// row can never be mistaken for a real item, and lanes that record
+    /// order (Mock) store it next to the items.
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()>;
     /// Creates a native menu item under an existing menu.
     fn create_menu_item(
         &mut self,
@@ -471,6 +483,47 @@ pub trait Backend {
             "set_menu_item_enabled".to_owned(),
         ))
     }
+
+    /// Relabels an existing menu item (MENU-002, B-395).
+    ///
+    /// State-driven menus (recent-file lists, session lists, plugin menus)
+    /// relabel rows in place instead of rebuilding the whole bar. Default:
+    /// [`GuiError::UnsupportedCapability`] — a lane without a mapping must
+    /// not pretend the label changed.
+    fn set_menu_item_text(&mut self, _item_id: MenuItemId, _text: &str) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "dynamic_menu_items".to_owned(),
+        ))
+    }
+
+    /// Inserts a menu item at `index` inside an existing menu (MENU-002,
+    /// B-395); an index past the end appends.
+    fn insert_menu_item(
+        &mut self,
+        _menu_id: MenuId,
+        _item_id: MenuItemId,
+        _index: usize,
+        _text: &str,
+        _shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "dynamic_menu_items".to_owned(),
+        ))
+    }
+
+    /// Removes a menu item from its menu (MENU-002, B-395).
+    fn remove_menu_item(&mut self, _item_id: MenuItemId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "dynamic_menu_items".to_owned(),
+        ))
+    }
+
+    /// Detaches a submenu from its parent and drops it (MENU-002, B-395).
+    fn remove_submenu(&mut self, _submenu_id: MenuId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "dynamic_menu_items".to_owned(),
+        ))
+    }
 }
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
@@ -481,6 +534,12 @@ pub struct Ui<B: Backend> {
     widgets: HashMap<WidgetId, WidgetSpec>,
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_item_to_menu: HashMap<MenuItemId, MenuId>,
+    /// Parent link for every submenu, so `remove_submenu` can detach it
+    /// from the owning bar (MENU-002, B-395).
+    menu_parents: HashMap<MenuId, MenuId>,
+    /// Row slot minted for each submenu, kept out of the item-id space used
+    /// by real items (MENU-002, B-395).
+    submenu_slots: HashMap<MenuId, MenuItemId>,
     next_id: u64,
     next_menu_id: u64,
     next_menu_item_id: u64,
@@ -521,6 +580,8 @@ impl<B: Backend> Ui<B> {
             widgets: HashMap::new(),
             menus: HashMap::new(),
             menu_item_to_menu: HashMap::new(),
+            menu_parents: HashMap::new(),
+            submenu_slots: HashMap::new(),
             next_id: 1,
             next_menu_id: 1,
             next_menu_item_id: 1,
@@ -591,8 +652,19 @@ impl<B: Backend> Ui<B> {
     pub fn add_submenu(&mut self, parent_id: MenuId, text: &str) -> GuiResult<MenuId> {
         let submenu_id = MenuId(self.next_menu_id);
         self.next_menu_id += 1;
-        self.backend.add_submenu(parent_id, submenu_id, text)?;
+        let slot_id = MenuItemId(self.next_menu_item_id);
+        self.next_menu_item_id += 1;
+        self.backend
+            .add_submenu(parent_id, submenu_id, slot_id, text)?;
         self.menus.insert(submenu_id, Vec::new());
+        // Track where the submenu hangs and hold its slot in the parent's
+        // ordered item list so index math and removal stay honest
+        // (MENU-002, B-395).
+        self.menu_parents.insert(submenu_id, parent_id);
+        self.submenu_slots.insert(submenu_id, slot_id);
+        if let Some(items) = self.menus.get_mut(&parent_id) {
+            items.push(slot_id);
+        }
         Ok(submenu_id)
     }
 
@@ -647,6 +719,130 @@ impl<B: Backend> Ui<B> {
             )));
         }
         self.backend.set_menu_item_enabled(item_id, enabled)
+    }
+
+    /// Relabels a menu item in place (MENU-002, B-395).
+    ///
+    /// State-driven menus (a recent-files list, session lists, plugin menus)
+    /// update existing rows instead of closing and rebuilding the bar. The
+    /// item must already exist; a lane without a native mapping answers the
+    /// typed `dynamic_menu_items` capability error.
+    pub fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        if !self.menu_item_to_menu.contains_key(&item_id) {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        self.backend.set_menu_item_text(item_id, text)
+    }
+
+    /// Inserts an item into an existing menu at `index` (MENU-002, B-395).
+    ///
+    /// An index past the end appends, matching the slice-insert rule the
+    /// bookkeeping uses, so a stale index can never panic a lane.
+    pub fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        index: usize,
+        text: &str,
+    ) -> GuiResult<MenuItemId> {
+        self.insert_menu_item_with_shortcut(menu_id, index, text, None)
+    }
+
+    /// Inserts an item with an optional keyboard shortcut at `index`
+    /// (MENU-002, B-395).
+    pub fn insert_menu_item_with_shortcut(
+        &mut self,
+        menu_id: MenuId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<MenuItemId> {
+        if !self.menus.contains_key(&menu_id) {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        }
+
+        let item_id = MenuItemId(self.next_menu_item_id);
+        self.next_menu_item_id += 1;
+        let position = match self.menus.get(&menu_id) {
+            Some(items) => index.min(items.len()),
+            None => index,
+        };
+
+        self.backend
+            .insert_menu_item(menu_id, item_id, position, text, shortcut)?;
+
+        if let Some(items) = self.menus.get_mut(&menu_id) {
+            items.insert(position, item_id);
+        }
+        self.menu_item_to_menu.insert(item_id, menu_id);
+        Ok(item_id)
+    }
+
+    /// Removes a menu item from its menu (MENU-002, B-395).
+    ///
+    /// Any `on_menu_item_selected` callback registered for the item is
+    /// dropped with it, so a stale row cannot fire into a dead handler.
+    pub fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_to_menu.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+
+        self.backend.remove_menu_item(item_id)?;
+
+        if let Some(items) = self.menus.get_mut(&menu_id) {
+            items.retain(|item| *item != item_id);
+        }
+        self.menu_item_to_menu.remove(&item_id);
+        self.on_menu_item_selected.remove(&item_id);
+        Ok(())
+    }
+
+    /// Detaches a submenu from its parent and drops it (MENU-002, B-395).
+    ///
+    /// The submenu's own rows and their callbacks go with it, mirroring
+    /// `remove_menu_item`. Menus created with `create_menu` have no parent
+    /// and are rejected.
+    pub fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        let Some(parent_id) = self.menu_parents.get(&submenu_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+
+        self.backend.remove_submenu(submenu_id)?;
+
+        if let Some(slot) = self.submenu_slots.remove(&submenu_id) {
+            if let Some(items) = self.menus.get_mut(&parent_id) {
+                items.retain(|item| *item != slot);
+            }
+        }
+        // Walk the detached subtree so nested submenus leave the bookkeeping
+        // with their parent instead of dangling.
+        let mut detached = vec![submenu_id];
+        let mut index = 0;
+        while index < detached.len() {
+            let current = detached[index];
+            index += 1;
+            for (child, parent) in &self.menu_parents {
+                if *parent == current {
+                    detached.push(*child);
+                }
+            }
+        }
+        for menu_id in detached {
+            self.menu_parents.remove(&menu_id);
+            for item in self.menus.remove(&menu_id).unwrap_or_default() {
+                self.menu_item_to_menu.remove(&item);
+                self.on_menu_item_selected.remove(&item);
+            }
+        }
+        Ok(())
     }
 
     /// Attaches a menu as a right-click context menu on any widget.
@@ -1791,6 +1987,14 @@ impl<B: Backend> Ui<B> {
                     } else {
                         self.hide(widget_id)
                     };
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetDataListItems { widget_id, items } => {
+                    let result = self.set_data_list_items(widget_id, &items);
+                    Self::note_task_outcome(result, &mut report);
+                }
+                TaskCommand::SetDataGridRows { widget_id, rows } => {
+                    let result = self.set_data_grid_rows(widget_id, &rows);
                     Self::note_task_outcome(result, &mut report);
                 }
                 TaskCommand::Progress { task, value } => {
@@ -4289,6 +4493,93 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_menu_items_relabel_insert_remove_and_detach_submenus() {
+        let mut ui = Ui::new(MockBackend::default());
+
+        let menu = ui.create_menu().expect("menu should be created");
+        let recent = ui.add_submenu(menu, "Open Recent").expect("submenu");
+        let recent_slot = *ui
+            .submenu_slots
+            .get(&recent)
+            .expect("the submenu row slot is recorded");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![recent_slot]),
+            "a submenu holds its slot in the parent's ordered list"
+        );
+
+        let first = ui
+            .insert_menu_item(menu, 0, "New")
+            .expect("insert at a valid position should succeed");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, recent_slot])
+        );
+
+        // Relabel in place: the recorded label changes, the order does not.
+        ui.set_menu_item_text(first, "New Document")
+            .expect("relabel should succeed");
+        assert_eq!(
+            ui.backend().menu_item_text.get(&first).map(String::as_str),
+            Some("New Document")
+        );
+
+        // Insert-at-index, then a clamped append past the end.
+        let second = ui
+            .insert_menu_item_with_shortcut(menu, 1, "Open", Some("Ctrl+O"))
+            .expect("insert with shortcut");
+        let tail = ui
+            .insert_menu_item(menu, 99, "Quit")
+            .expect("an index past the end appends");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, second, recent_slot, tail]),
+            "bookkeeping and the recorded lane order agree"
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&second).map(String::as_str),
+            Some("Ctrl+O")
+        );
+
+        // Removal drops the row, its label, and its callback everywhere.
+        ui.on_menu_item_selected(second, || {}).expect("callback");
+        assert!(ui.on_menu_item_selected.contains_key(&second));
+        ui.remove_menu_item(second).expect("remove should succeed");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, recent_slot, tail])
+        );
+        assert!(!ui.backend().menu_item_text.contains_key(&second));
+        assert!(!ui.on_menu_item_selected.contains_key(&second));
+
+        // Detaching a submenu drops its slot and orphaned rows.
+        let recent_item = ui
+            .add_menu_item(MenuId(recent.0), "notes.txt")
+            .expect("submenu item");
+        ui.remove_submenu(recent).expect("remove submenu");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, tail]),
+            "the parent loses the submenu slot"
+        );
+        assert!(!ui.backend().menus.contains_key(&MenuId(recent.0)));
+        assert!(!ui.backend().menu_item_text.contains_key(&recent_item));
+        assert!(!ui.menu_parents.contains_key(&recent));
+
+        // Validation: unknown ids and root menus are typed errors.
+        assert!(ui.set_menu_item_text(MenuItemId(9_999), "x").is_err());
+        assert!(ui.remove_menu_item(MenuItemId(9_999)).is_err());
+        assert!(ui.insert_menu_item(MenuId(9_999), 0, "x").is_err());
+        let err = ui
+            .remove_submenu(menu)
+            .expect_err("a root menu has no parent to detach from");
+        assert!(
+            matches!(&err, GuiError::Backend(message) if message.contains("Submenu not found")),
+            "{err:?}"
+        );
+    }
+
+    #[test]
     fn wait_event_returns_pushed_events_in_order() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -4352,11 +4643,21 @@ mod tests {
         let progress = ui
             .create(WidgetKind::ProgressBar, None)
             .expect("progress bar should be created");
+        let data_list = ui
+            .create(WidgetKind::DataList, None)
+            .expect("data list should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("data grid should be created");
         let proxy = ui.task_proxy();
 
         let token = proxy.start_task();
         proxy.set_text(label, "first").expect("post");
         proxy.set_value(progress, 25).expect("post");
+        proxy.set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
+            .expect("post");
+        proxy.set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
+            .expect("post");
         proxy.set_text(label, "second").expect("post");
         proxy.progress(&token, 25.0).expect("post");
 
@@ -4366,12 +4667,14 @@ mod tests {
             Some("start")
         );
         assert_eq!(ui.widget(progress).and_then(|spec| spec.value), None);
+        assert!(ui.widget(data_list).map(|spec| spec.data_list_items.clone()).unwrap_or_default().is_empty());
+        assert!(ui.widget(grid).map(|spec| spec.data_grid_rows.clone()).unwrap_or_default().is_empty());
 
         let report = ui.drain_task_commands();
         assert_eq!(
             report,
             TaskDrainReport {
-                applied: 4,
+                applied: 6,
                 rejected: 0,
             }
         );
@@ -4381,6 +4684,18 @@ mod tests {
             Some("second")
         );
         assert_eq!(ui.widget(progress).and_then(|spec| spec.value), Some(25));
+        assert_eq!(
+            ui.widget(data_list)
+                .map(|spec| spec.data_list_items.clone())
+                .unwrap_or_default(),
+            vec!["Alpha".to_owned(), "Beta".to_owned()]
+        );
+        assert_eq!(
+            ui.widget(grid)
+                .map(|spec| spec.data_grid_rows.clone())
+                .unwrap_or_default(),
+            vec![vec!["A1".to_owned(), "A2".to_owned()]]
+        );
 
         let event = ui.poll_event().expect("poll").expect("task event");
         assert_eq!(

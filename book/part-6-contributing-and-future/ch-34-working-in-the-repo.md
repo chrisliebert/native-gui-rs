@@ -94,6 +94,10 @@ The shape of a mergeable change:
       every-kind canary updated for new kinds.
 - [ ] The example-coverage checker passes
       (`python scripts/check_example_coverage.py`).
+- [ ] The DX acceptance metrics hold (`python scripts/check_dx_metrics.py --run`):
+      the starter template renders onto the prelude, builds with default features,
+      and runs on the Mock backend, and the tutorial's first sample stays inside
+      its line budget.
 - [ ] Docs synced: widget reference, README table, roadmap status; backlog row
       updated to `done` with the evidence.
 - [ ] Book updated for user-visible changes (`book-update` skill).
@@ -168,6 +172,6 @@ does not care who (or what) holds the claim — only that one holder owns one ro
 
 *Sources:* `AGENTS.md`, `CONTRIBUTING.md`, `docs/backlog.md`,
 `scripts/check_backlog.py`, `scripts/check_example_coverage.py`,
-`.github/skills/*`, `.github/workflows/ci.yml`.
+`scripts/check_dx_metrics.py`, `.github/skills/*`, `.github/workflows/ci.yml`.
 
 **Next:** [Chapter 35 — The Road Ahead](ch-35-road-ahead.md) →

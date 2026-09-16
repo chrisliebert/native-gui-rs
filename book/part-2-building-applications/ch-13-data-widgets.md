@@ -106,6 +106,31 @@ The optional-method design is the same additive-contract instinct as the `Backen
 trait, one level down: implement three methods and you have a grid; implement
 seven and you have a spreadsheet.
 
+### The spreadsheet shape (worked)
+
+The `gui_spreadsheet` example pair (`examples/common/spreadsheet_core.rs`) turns that
+sentence into a working sheet: a header row, editable data rows, and a computed
+totals row in one `DataGridModel`. Three contracts are worth copying:
+
+- **Editor per column role.** `get_editor` returns `Text` for the item column,
+  `Number { min, max, step }` for quantity and price, `Boolean` for the tax flag,
+  and `None` wherever the sheet stays computed (header row, totals row, totals
+  column). `get_attr` formats the header and totals rows bold, right-aligns the
+  numeric columns, and leaves everything else on the lane default.
+- **Commit through the model, not around it.** A backend that owns the editor
+  writes the commit into `set_value_at` and then emits `GridCellEditingFinished`;
+  pressing Escape tears the editor down without either call. The app re-applies the
+  committed text (idempotently) so its own copy, the derived totals, and the status
+  line move together — and a cancelled edit is a genuine no-op.
+- **Validation lives in the commit.** Rejecting `0` or `abc` for a quantity is a
+  model decision (`EditOutcome::Rejected`), not a dialog: the stored value and the
+  derived cells stay untouched and the reason lands in the status line.
+
+The headless twin (`mock_spreadsheet`) walks ten scenarios over the same rules.
+`MockBackend` validates `set_data_grid_model` without retaining the model, so the
+walkthrough drives the app-side copy directly — the same copy the native twin keeps
+beside the backend's rendering model.
+
 ## Selection, activation, identity
 
 Selection events and their contracts (all from Chapter 9, restated with the data

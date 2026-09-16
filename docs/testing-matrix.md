@@ -17,7 +17,7 @@ Canonical current platform/backend test matrix and per-feature screenshot galler
 | Matrix Cell ID | OS Runner | Backend | Feature Flag | Test Level | Commands | Artifact | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MATRIX-001 | ubuntu-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | `target/nextest/ci/junit.xml` | Live |
-| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh` | junit + `docs/screenshots/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Live |
+| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh`; `bash scripts/capture_linux_canvas_scene_evidence.sh` | junit + `docs/screenshots/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Live |
 | MATRIX-003 | ubuntu-latest | GTK4 (Wayland) | `gtk-backend` | L0–L3 | `cargo check --examples --features gtk-backend` under `weston`/`wayland` headless | junit | Deferred |
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
@@ -36,7 +36,18 @@ through show, scene replacement, forced invalidation, and resize, writes
 asserts the painted colors per stage — the scene present after show, the
 replaced shape gone, invalidation byte-identical, and the background filling
 the enlarged client area. The GTK/Xvfb half that produces the comparable
-MATRIX-002 artifacts is tracked as DRAW-001d (B-356).
+MATRIX-002 artifacts is tracked as DRAW-001d (B-356). Run `bash scripts/capture_linux_canvas_scene_evidence.sh` to build the WYSIWYG fixture under Xvfb and capture `01-show-red.png`, `02-replace-blue.png`, `03-invalidate-blue.png`, and `04-resize-blue.png`. The script asserts that red scene pixels appear on initial paint and blue scene pixels survive scene replacement, a queued redraw, and a window resize. The GTK CanvasSurface
+smoke for the paint application is owned by PA-101c (B-303):
+
+```bash
+bash scripts/capture_linux_canvas_surface_evidence.sh
+```
+
+That command builds `gui_paint` with `gtk-backend`, launches its deterministic
+`NGRS_PAINT_SELF_DEMO` fixture under Xvfb, captures the example's own window,
+and rejects missing, undersized, or effectively uniform-white output. The
+script is also run by the `gtk-ubuntu` CI cell and writes its artifact under
+`target/canvas-evidence/gtk/`.
 
 ### Planned mobile matrix
 
@@ -77,6 +88,9 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
 | Wizard | `gui_wizard` | `mock_wizard` |
+| Calendar planner | `gui_calendar_planner` | `mock_calendar_planner` |
+| Spreadsheet | `gui_spreadsheet` | `mock_spreadsheet` |
+| Folder watcher | `gui_folder_watcher` | `mock_folder_watcher` |
 | Paint | `gui_paint` | `mock_paint` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
@@ -111,6 +125,28 @@ and failed writes. The focused checks are:
 ```bash
 cargo check --example gui_preferences --features gtk-backend
 cargo run --example mock_preferences
+cargo check --example gui_calendar_planner --features gtk-backend
+cargo run --example mock_calendar_planner
+```
+
+The spreadsheet pair covers the DataGrid inline editors: per-column cell editors
+(text, number, boolean), Enter-commit and Escape-cancel semantics, read-only
+header/totals cells, header and totals formatting, and derived row/grand totals.
+The focused checks are:
+
+```bash
+cargo check --example gui_spreadsheet --features gtk-backend
+cargo run --example mock_spreadsheet
+```
+
+The folder-watcher pair covers background streaming through `UiProxy`: classified
+change events, per-path debouncing (coalesce, replace, cancel), pause as a drop
+policy, teardown stale rejection, and the std-only snapshot source. The focused
+checks are:
+
+```bash
+cargo check --example gui_folder_watcher --features gtk-backend
+cargo run --example mock_folder_watcher
 ```
 
 The wizard pair covers the composition-only multi-step flow: per-page validation
@@ -161,6 +197,20 @@ drives `set_enabled`. The focused checks are:
 ```bash
 cargo check --example gui_access --features gtk-backend
 cargo run --example mock_access
+```
+
+The notepad pair covers the document lifecycle on the shared API: New/Open/
+Save/Save As with the dirty guard, bounded undo/redo whose edit groups commit at
+command boundaries (a typing burst is one step), content-based dirty tracking
+that clears on undoing back to the saved text and restores on redo, find/replace
+(wrap-around search, case sensitivity, non-overlapping counts, replace-all
+results), and the versioned recent-files MRU (dedupe, cap, persistence, foreign
+schema rejection). The focused checks are:
+
+```bash
+cargo check --example gui_notepad --features gtk-backend
+cargo run --example mock_notepad
+cargo test --example mock_notepad -- notepad_core
 ```
 
 The photo gallery pair covers the PG-113/PG-114 flow on the shipped shell:
@@ -219,6 +269,7 @@ One row per `gui_widget_*` example. Screenshots are captured automatically by th
 | gui_widget_text_area | ![gui_widget_text_area](screenshots/widgets/gui_widget_text_area.png) | captured |
 | gui_widget_text_input | ![gui_widget_text_input](screenshots/widgets/gui_widget_text_input.png) | captured |
 | gui_widget_theme | Pending native capture | pending |
+| gui_widget_toolbar | Pending native capture | pending |
 | gui_widget_tree_view | ![gui_widget_tree_view](screenshots/widgets/gui_widget_tree_view.png) | captured |
 | gui_widget_vulkan_canvas | Pending native capture | pending |
 | gui_widget_window | ![gui_widget_window](screenshots/widgets/gui_widget_window.png) | captured |

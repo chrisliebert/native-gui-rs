@@ -45,7 +45,13 @@ fn repo_root() -> PathBuf {
 fn handle_message(message: &str) -> Option<String> {
     let request: Value = match serde_json::from_str(message) {
         Ok(value) => value,
-        Err(err) => return Some(error_response(Value::Null, -32700, &format!("parse error: {err}"))),
+        Err(err) => {
+            return Some(error_response(
+                Value::Null,
+                -32700,
+                &format!("parse error: {err}"),
+            ))
+        }
     };
 
     let id = request.get("id").cloned();
@@ -54,13 +60,20 @@ fn handle_message(message: &str) -> Option<String> {
         return None;
     };
 
-    let method = request.get("method").and_then(Value::as_str).unwrap_or_default();
+    let method = request
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     match method {
         "initialize" => Some(success(id, initialize_result())),
         "ping" => Some(success(id, json!({}))),
         "tools/list" => Some(success(id, json!({ "tools": tool_descriptors() }))),
         "tools/call" => Some(handle_tool_call(id, request.get("params"))),
-        other => Some(error_response(id, -32601, &format!("method not found: {other}"))),
+        other => Some(error_response(
+            id,
+            -32601,
+            &format!("method not found: {other}"),
+        )),
     }
 }
 
@@ -116,8 +129,14 @@ fn tool_descriptors() -> Value {
 
 fn handle_tool_call(id: Value, params: Option<&Value>) -> String {
     let params = params.cloned().unwrap_or(Value::Null);
-    let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
-    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let arguments = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
 
     let outcome = match name {
         "widget_catalog" => run_widget_catalog(),
@@ -160,7 +179,8 @@ fn run_widget_catalog() -> Result<String, String> {
 
 fn run_example_parity() -> Result<String, String> {
     let dir = repo_root().join("examples");
-    let entries = std::fs::read_dir(&dir).map_err(|err| format!("read {}: {err}", dir.display()))?;
+    let entries =
+        std::fs::read_dir(&dir).map_err(|err| format!("read {}: {err}", dir.display()))?;
 
     let mut gui = BTreeSet::new();
     let mut mock = BTreeSet::new();
@@ -200,12 +220,18 @@ fn run_example_parity() -> Result<String, String> {
 
 fn run_backlog_query(arguments: &Value) -> Result<String, String> {
     let path = repo_root().join("docs").join("backlog.md");
-    let text = std::fs::read_to_string(&path)
-        .map_err(|err| format!("read {}: {err}", path.display()))?;
+    let text =
+        std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
 
     let id_filter = arguments.get("id").and_then(Value::as_str).map(str::trim);
-    let status_filter = arguments.get("status").and_then(Value::as_str).map(str::trim);
-    let priority_filter = arguments.get("priority").and_then(Value::as_str).map(str::trim);
+    let status_filter = arguments
+        .get("status")
+        .and_then(Value::as_str)
+        .map(str::trim);
+    let priority_filter = arguments
+        .get("priority")
+        .and_then(Value::as_str)
+        .map(str::trim);
     let limit = arguments
         .get("limit")
         .and_then(Value::as_u64)
@@ -362,7 +388,10 @@ mod tests {
             "params": { "protocolVersion": PROTOCOL_VERSION, "capabilities": {} },
         }));
         assert_eq!(response["result"]["protocolVersion"], PROTOCOL_VERSION);
-        assert_eq!(response["result"]["capabilities"]["tools"]["listChanged"], false);
+        assert_eq!(
+            response["result"]["capabilities"]["tools"]["listChanged"],
+            false
+        );
         assert_eq!(response["result"]["serverInfo"]["name"], SERVER_NAME);
     }
 
@@ -376,8 +405,14 @@ mod tests {
     fn tools_list_exposes_schemas() {
         let response = request(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }));
         let tools = response["result"]["tools"].as_array().expect("tools array");
-        let names: Vec<&str> = tools.iter().filter_map(|tool| tool["name"].as_str()).collect();
-        assert_eq!(names, vec!["widget_catalog", "example_parity", "backlog_query"]);
+        let names: Vec<&str> = tools
+            .iter()
+            .filter_map(|tool| tool["name"].as_str())
+            .collect();
+        assert_eq!(
+            names,
+            vec!["widget_catalog", "example_parity", "backlog_query"]
+        );
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "schema for {tool}");
         }
@@ -388,7 +423,11 @@ mod tests {
         let (is_error, catalog) = tool_call("widget_catalog", json!({}));
         assert!(!is_error, "catalog must succeed: {catalog}");
         let kinds = catalog["kinds"].as_array().expect("kinds array");
-        assert!(kinds.len() >= 20, "expected the full catalog, got {}", kinds.len());
+        assert!(
+            kinds.len() >= 20,
+            "expected the full catalog, got {}",
+            kinds.len()
+        );
         assert!(kinds.iter().any(|kind| kind == "Label"));
         assert!(kinds.iter().any(|kind| kind == "DataGrid"));
     }
@@ -408,7 +447,10 @@ mod tests {
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        assert!(pair_names.contains(&"widget_button"), "pairs: {pair_names:?}");
+        assert!(
+            pair_names.contains(&"widget_button"),
+            "pairs: {pair_names:?}"
+        );
         assert!(pair_names.contains(&"todo_board"), "pairs: {pair_names:?}");
     }
 

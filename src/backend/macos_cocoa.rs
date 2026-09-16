@@ -75,7 +75,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, FileChooserMode, ImageFit,
-    TreeItem, WidgetId, WidgetKind, WidgetSpec,
+    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -171,6 +171,8 @@ fn default_position(kind: WidgetKind) -> (i32, i32) {
     }
 }
 
+/// Controls that AppKit can enable, disable, and font-style directly; a lane
+/// mapping capability rather than a shared applicability row (B-387).
 fn is_control(kind: WidgetKind) -> bool {
     matches!(
         kind,
@@ -189,20 +191,14 @@ fn is_control(kind: WidgetKind) -> bool {
     )
 }
 
-fn is_container(kind: WidgetKind) -> bool {
-    matches!(
-        kind,
-        WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-    )
-}
-
-/// True for the table-backed collection kinds (B-200): `ListView`, `DataList`,
-/// and `DataGrid` are `NSTableView`s, `TreeView` is an `NSOutlineView`.
-fn is_collection(kind: WidgetKind) -> bool {
-    matches!(
-        kind,
-        WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataList | WidgetKind::DataGrid
-    )
+/// Rejects `property` when `kind` is outside its shared applicability row
+/// (B-387): the allowed-kind lists live in [`WidgetProperty`], never here.
+fn ensure_property(kind: WidgetKind, property: WidgetProperty) -> GuiResult<()> {
+    if property.supports(kind) {
+        Ok(())
+    } else {
+        Err(GuiError::UnsupportedWidget(property.operation()))
+    }
 }
 
 /// NSAccessibility role identifiers applied through `setAccessibilityRole:`.
@@ -2927,7 +2923,13 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        _slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()> {
         let Some(parent) = self.menus.get(&parent_id).copied() else {
             return Err(GuiError::Backend(format!(
                 "Menu not found: {}",
@@ -3092,9 +3094,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
-            return Err(GuiError::UnsupportedWidget("set_checked"));
-        }
+        ensure_property(kind, WidgetProperty::Checked)?;
         unsafe {
             let state = if checked {
                 NS_CONTROL_STATE_ON
@@ -3111,12 +3111,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if !matches!(
-            kind,
-            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_value"));
-        }
+        ensure_property(kind, WidgetProperty::Value)?;
         unsafe {
             let _: () = msg_send![view, setDoubleValue: value as f64];
         }
@@ -3128,9 +3123,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if !matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_range"));
-        }
+        ensure_property(kind, WidgetProperty::Range)?;
         unsafe {
             let _: () = msg_send![view, setMinValue: min as f64];
             let _: () = msg_send![view, setMaxValue: max as f64];
@@ -3143,6 +3136,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        ensure_property(kind, WidgetProperty::Step)?;
         unsafe {
             match kind {
                 WidgetKind::Slider => {
@@ -3151,7 +3145,8 @@ impl Backend for MacosBackend {
                 WidgetKind::SpinBox => {
                     let _: () = msg_send![view, setIncrement: step as f64];
                 }
-                _ => return Err(GuiError::UnsupportedWidget("set_step")),
+                // The applicability row contains only Slider and SpinBox.
+                _ => {}
             }
         }
         Ok(())
@@ -3162,6 +3157,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        ensure_property(kind, WidgetProperty::SelectedIndex)?;
         unsafe {
             match kind {
                 WidgetKind::ComboBox => {
@@ -3178,7 +3174,8 @@ impl Backend for MacosBackend {
                         msg_send![table, selectRowIndexes: index_set byExtendingSelection: NO];
                     let _: () = msg_send![table, scrollRowToVisible: index as i64];
                 }
-                _ => return Err(GuiError::UnsupportedWidget("set_selected_index")),
+                // The applicability row contains only the arms above.
+                _ => {}
             }
         }
         Ok(())
@@ -3189,9 +3186,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::Tabs {
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        }
+        ensure_property(kind, WidgetProperty::TabItems)?;
         unsafe {
             // Existing tab-view items are relabelled in place; pages are
             // created by `attach_view` (label-only items come from the
@@ -3212,12 +3207,7 @@ impl Backend for MacosBackend {
 
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if !matches!(
-            kind,
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
-        }
+        ensure_property(kind, WidgetProperty::SelectedIndices)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         unsafe {
             // AppKit reports `MultiSelectionChanged` only while multiple
@@ -3237,9 +3227,7 @@ impl Backend for MacosBackend {
 
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if !is_collection(kind) {
-            return Err(GuiError::UnsupportedWidget("set_row_drag"));
-        }
+        ensure_property(kind, WidgetProperty::RowDrag)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.drag_source = source;
@@ -3283,9 +3271,7 @@ impl Backend for MacosBackend {
 
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if !matches!(kind, WidgetKind::DataList | WidgetKind::ListView) {
-            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
-        }
+        ensure_property(kind, WidgetProperty::DataListItems)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.rows = CollectionRows::List(items.to_vec());
@@ -3299,9 +3285,7 @@ impl Backend for MacosBackend {
 
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.rows = CollectionRows::Grid {
@@ -3322,9 +3306,7 @@ impl Backend for MacosBackend {
         model: Box<dyn crate::widgets::DataGridModel>,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridModel)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.rows = CollectionRows::Grid {
@@ -3346,9 +3328,7 @@ impl Backend for MacosBackend {
         height: i32,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridRowHeight)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.row_heights.insert(row, height);
@@ -3368,9 +3348,7 @@ impl Backend for MacosBackend {
         width: i32,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridColWidth)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
             entry.col_widths.insert(col, width);
@@ -3394,9 +3372,7 @@ impl Backend for MacosBackend {
         cols: usize,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridFrozenPanes)?;
         if cols > 0 {
             // A plain `NSTableView` scrolls all columns together; there is no
             // native frozen-column support to map this to honestly.
@@ -3425,9 +3401,7 @@ impl Backend for MacosBackend {
         _selection: &[(usize, usize)],
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
-        }
+        ensure_property(kind, WidgetProperty::DataGridSelection)?;
         // Cell-range selection has no plain `NSTableView` equivalent (the
         // table selects whole rows), so report it instead of silently
         // selecting rows the caller did not ask for.
@@ -3438,9 +3412,7 @@ impl Backend for MacosBackend {
 
     fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::TreeView {
-            return Err(GuiError::UnsupportedWidget("set_tree_items"));
-        }
+        ensure_property(kind, WidgetProperty::TreeItems)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| entry.set_tree_model(items))
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
@@ -3554,9 +3526,7 @@ impl Backend for MacosBackend {
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
-        if self.kind_of(widget_id)? != WidgetKind::AlertDialog {
-            return Err(GuiError::UnsupportedWidget("set_alert_level"));
-        }
+        ensure_property(self.kind_of(widget_id)?, WidgetProperty::AlertLevel)?;
         ALERT_INFO.with(|map| {
             let mut map = map.borrow_mut();
             let entry = map
@@ -3572,9 +3542,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_source"));
-        }
+        ensure_property(kind, WidgetProperty::ImageSource)?;
         unsafe { apply_image_source(view, source) };
         Ok(())
     }
@@ -3584,10 +3552,10 @@ impl Backend for MacosBackend {
         widget_id: WidgetId,
         mode: FileChooserMode,
     ) -> GuiResult<()> {
-        let kind = self.native(widget_id)?.kind;
-        if kind != WidgetKind::FileChooserDialog {
-            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
-        }
+        ensure_property(
+            self.native(widget_id)?.kind,
+            WidgetProperty::FileChooserMode,
+        )?;
         FILE_CHOOSER_MODES.with(|modes| modes.borrow_mut().insert(widget_id.0, mode));
         Ok(())
     }
@@ -3597,9 +3565,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_fit"));
-        }
+        ensure_property(kind, WidgetProperty::ImageFit)?;
         let Some(scaling) = ns_image_scaling(fit) else {
             return Err(GuiError::UnsupportedCapability(
                 "image_fit_cover".to_owned(),
@@ -3616,9 +3582,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::DatePicker {
-            return Err(GuiError::UnsupportedWidget("set_date_value"));
-        }
+        ensure_property(kind, WidgetProperty::DateValue)?;
         unsafe { apply_date_value(view, iso_date) };
         Ok(())
     }
@@ -3628,9 +3592,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::LinkLabel {
-            return Err(GuiError::UnsupportedWidget("set_link_url"));
-        }
+        ensure_property(kind, WidgetProperty::LinkUrl)?;
         LINK_URLS.with(|urls| urls.borrow_mut().insert(widget_id.0, url.to_owned()));
         unsafe {
             let tip = make_nsstring(url);
@@ -3649,9 +3611,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if !is_container(kind) {
-            return Err(GuiError::UnsupportedWidget("set_container_direction"));
-        }
+        ensure_property(kind, WidgetProperty::ContainerDirection)?;
         if kind == WidgetKind::SplitPane {
             unsafe {
                 // `NSSplitView.vertical` means "panes side by side".
@@ -3675,9 +3635,7 @@ impl Backend for MacosBackend {
         _horizontal: bool,
     ) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if !is_container(kind) {
-            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
-        }
+        ensure_property(kind, WidgetProperty::ContainerScroll)?;
         // Scrolling containers are tracked by B-156; accepting the flags keeps
         // the call sequence identical to the other backends.
         Ok(())
@@ -3685,9 +3643,7 @@ impl Backend for MacosBackend {
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
+        ensure_property(kind, WidgetProperty::DrawDemoCube)?;
         Err(Self::not_implemented("draw_demo_cube"))
     }
 
@@ -3700,9 +3656,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        }
+        ensure_property(kind, WidgetProperty::CanvasScene)?;
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
         unsafe {
             // Replaying happens in the view's `drawRect:` override.
@@ -3720,9 +3674,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
-        if kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
-        }
+        ensure_property(kind, WidgetProperty::CanvasSurface)?;
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
         unsafe {
             // Replaying happens in the view's `drawRect:` override.
@@ -3733,9 +3685,7 @@ impl Backend for MacosBackend {
 
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
         let kind = self.kind_of(widget_id)?;
-        if kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"));
-        }
+        ensure_property(kind, WidgetProperty::VulkanCanvasHandle)?;
         Err(Self::not_implemented("get_vulkan_canvas_handle"))
     }
 
@@ -4260,7 +4210,8 @@ mod tests {
         assert_eq!(initial_list_rows(&spec), vec!["item"]);
     }
 
-    /// Exactly the four collection kinds share the table bridge.
+    /// Exactly the four collection kinds share the table bridge; the row is
+    /// the shared `WidgetProperty::RowDrag` applicability row (B-387).
     #[test]
     fn collection_kinds_are_scoped_to_the_table_bridge() {
         for kind in [
@@ -4269,7 +4220,10 @@ mod tests {
             WidgetKind::DataList,
             WidgetKind::DataGrid,
         ] {
-            assert!(is_collection(kind), "{kind:?} should be table-backed");
+            assert!(
+                WidgetProperty::RowDrag.supports(kind),
+                "{kind:?} should be table-backed"
+            );
         }
         for kind in [
             WidgetKind::Window,
@@ -4279,7 +4233,10 @@ mod tests {
             WidgetKind::Tabs,
             WidgetKind::SplitPane,
         ] {
-            assert!(!is_collection(kind), "{kind:?} is not table-backed");
+            assert!(
+                !WidgetProperty::RowDrag.supports(kind),
+                "{kind:?} is not table-backed"
+            );
         }
     }
 }

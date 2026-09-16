@@ -2158,7 +2158,13 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, text: &str) -> GuiResult<()> {
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        submenu_id: MenuId,
+        _slot_id: MenuItemId,
+        text: &str,
+    ) -> GuiResult<()> {
         let Some(parent) = self.menus.get(&parent_id) else {
             return Err(GuiError::Backend(format!(
                 "Parent menu not found: {}",

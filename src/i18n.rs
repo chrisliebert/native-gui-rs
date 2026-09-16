@@ -5,8 +5,10 @@
 //!   (exact → language) → the key itself. Missing keys are recorded, never
 //!   panics.
 //! - **Plural rules** are a deliberately small, deterministic CLDR-lite model:
-//!   English-family `one`/`other`, Polish/Russian-family `one`/`few`/`many`,
-//!   and `other` for everything else. Catalogs declare the forms they use.
+//!   English-family `one`/`other`, French zero-as-singular, the Slavic
+//!   `one`/`few`/`many` modulo set, Arabic's six categories, East Asian
+//!   languages with no plural distinction, and `other` for everything else.
+//!   Catalogs declare the forms they use.
 //! - **Number/date formatting** uses per-locale data shipped with this module
 //!   (separators and a few date patterns) — platform resource formats are
 //!   never hard-wired into the shared API, and unknown input passes through
@@ -63,6 +65,17 @@ impl fmt::Display for Locale {
     }
 }
 
+/// Returns whether a locale conventionally lays out text right-to-left.
+pub fn is_rtl_locale(locale: &Locale) -> bool {
+    matches!(locale.language(), "ar" | "he" | "fa" | "ur")
+}
+
+/// Wraps text in a directional isolate for mixed-direction UI strings.
+pub fn isolate_text(locale: &Locale, text: &str) -> String {
+    let opener = if is_rtl_locale(locale) { '\u{2067}' } else { '\u{2066}' };
+    format!("{opener}{text}\u{2069}")
+}
+
 /// CLDR-lite plural categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PluralCategory {
@@ -90,14 +103,27 @@ impl PluralCategory {
 
 /// Deterministic CLDR-lite plural selection.
 ///
-/// English/German/Spanish/Italian-style languages use `one` for 1 and `other`
-/// otherwise; Polish/Russian/Ukrainian-style languages use `one`/`few`/`many`
-/// with the standard modulo rules; all other languages fall back to `other`.
+/// Rules are matched on the language subtag and the absolute count:
+///
+/// - `en`/`de`/`nl`/`es`/`it`/`pt`/`sv`: `one` for 1, `other` otherwise.
+/// - `fr`: `one` for 0 and 1 (French counts zero as a singular), `other` after.
+/// - `pl`/`ru`/`uk`: `one`/`few`/`many` with the standard modulo rules.
+/// - `ar`: all six categories — `zero` (0), `one` (1), `two` (2), `few`
+///   (n mod 100 in 3..=10), `many` (n mod 100 in 11..=99), `other`.
+/// - `ja`/`zh`/`ko`/`th`/`vi`: no plural distinction, always `other`.
+/// - Anything else: `other`.
 pub fn plural_category(locale: &Locale, count: i64) -> PluralCategory {
     let count = count.unsigned_abs();
     match locale.language() {
         "en" | "de" | "nl" | "es" | "it" | "pt" | "sv" => {
             if count == 1 {
+                PluralCategory::One
+            } else {
+                PluralCategory::Other
+            }
+        }
+        "fr" => {
+            if count <= 1 {
                 PluralCategory::One
             } else {
                 PluralCategory::Other
@@ -114,6 +140,23 @@ pub fn plural_category(locale: &Locale, count: i64) -> PluralCategory {
                 PluralCategory::Many
             }
         }
+        "ar" => {
+            let last_two = count % 100;
+            if count == 0 {
+                PluralCategory::Zero
+            } else if count == 1 {
+                PluralCategory::One
+            } else if count == 2 {
+                PluralCategory::Two
+            } else if (3..=10).contains(&last_two) {
+                PluralCategory::Few
+            } else if (11..=99).contains(&last_two) {
+                PluralCategory::Many
+            } else {
+                PluralCategory::Other
+            }
+        }
+        "ja" | "zh" | "ko" | "th" | "vi" => PluralCategory::Other,
         _ => PluralCategory::Other,
     }
 }
@@ -394,6 +437,16 @@ fn parse_iso_date(iso_date: &str) -> Option<(u32, u32, u32)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn rtl_detection_and_isolation_are_deterministic() {
+        let arabic = Locale::parse("ar-EG");
+        let english = Locale::parse("en-US");
+        assert!(is_rtl_locale(&arabic));
+        assert!(!is_rtl_locale(&english));
+        assert_eq!(isolate_text(&arabic, "42 files"), "\u{2067}42 files\u{2069}");
+        assert_eq!(isolate_text(&english, "42 ملفات"), "\u{2066}42 ملفات\u{2069}");
+    }
+
     fn english() -> MessageCatalog {
         let mut catalog = MessageCatalog::new();
         catalog.insert("greeting", "Hello");
@@ -421,6 +474,22 @@ mod tests {
                 (PluralCategory::One, "{n} plik"),
                 (PluralCategory::Few, "{n} pliki"),
                 (PluralCategory::Many, "{n} plików"),
+            ],
+        );
+        catalog
+    }
+
+    fn arabic() -> MessageCatalog {
+        let mut catalog = MessageCatalog::new();
+        catalog.insert_plural(
+            "files",
+            &[
+                (PluralCategory::Zero, "لا ملفات"),
+                (PluralCategory::One, "ملف واحد"),
+                (PluralCategory::Two, "ملفان"),
+                (PluralCategory::Few, "{n} ملفات"),
+                (PluralCategory::Many, "{n} ملفًا"),
+                (PluralCategory::Other, "{n} ملف"),
             ],
         );
         catalog
@@ -499,6 +568,96 @@ mod tests {
             plural_category(&Locale::parse("xx"), 1),
             PluralCategory::Other
         );
+    }
+
+    /// DEFENSE-009 Phase 1 (B-397): Arabic selects all six CLDR categories.
+    #[test]
+    fn plural_rules_cover_arabic_six_categories() {
+        let ar = Locale::parse("ar");
+        assert_eq!(plural_category(&ar, 0), PluralCategory::Zero);
+        assert_eq!(plural_category(&ar, 1), PluralCategory::One);
+        assert_eq!(plural_category(&ar, 2), PluralCategory::Two);
+        for count in [3, 10, 103] {
+            assert_eq!(
+                plural_category(&ar, count),
+                PluralCategory::Few,
+                "few: {count}"
+            );
+        }
+        for count in [11, 99, 111] {
+            assert_eq!(
+                plural_category(&ar, count),
+                PluralCategory::Many,
+                "many: {count}"
+            );
+        }
+        for count in [100, 101, 102, 200] {
+            assert_eq!(
+                plural_category(&ar, count),
+                PluralCategory::Other,
+                "other: {count}"
+            );
+        }
+    }
+
+    /// French treats zero as singular; Spanish does not.
+    #[test]
+    fn plural_rules_give_french_zero_the_one_form() {
+        let fr = Locale::parse("fr");
+        assert_eq!(plural_category(&fr, 0), PluralCategory::One);
+        assert_eq!(plural_category(&fr, 1), PluralCategory::One);
+        assert_eq!(plural_category(&fr, 2), PluralCategory::Other);
+
+        let es = Locale::parse("es");
+        assert_eq!(plural_category(&es, 0), PluralCategory::Other);
+        assert_eq!(plural_category(&es, 1), PluralCategory::One);
+    }
+
+    /// East Asian languages have no plural distinction at all.
+    #[test]
+    fn plural_rules_cover_east_asian_no_distinction() {
+        for tag in ["ja", "zh", "ko", "th", "vi"] {
+            let locale = Locale::parse(tag);
+            for count in [0, 1, 2, 5, 100] {
+                assert_eq!(
+                    plural_category(&locale, count),
+                    PluralCategory::Other,
+                    "{tag}:{count}"
+                );
+            }
+        }
+    }
+
+    /// The matcher works on absolute counts, so negative inputs stay sane.
+    #[test]
+    fn plural_rules_use_absolute_counts() {
+        assert_eq!(
+            plural_category(&Locale::parse("ar"), -2),
+            PluralCategory::Two
+        );
+        assert_eq!(
+            plural_category(&Locale::parse("ru"), -3),
+            PluralCategory::Few
+        );
+        assert_eq!(
+            plural_category(&Locale::parse("fr"), -1),
+            PluralCategory::One
+        );
+    }
+
+    /// End to end: an Arabic catalog renders each of the six forms.
+    #[test]
+    fn arabic_plural_rendering_uses_all_six_forms() {
+        let mut localizer = Localizer::new(Locale::parse("ar"));
+        localizer.add_catalog(Locale::parse("ar"), arabic());
+
+        assert_eq!(localizer.trn("files", 0), "لا ملفات");
+        assert_eq!(localizer.trn("files", 1), "ملف واحد");
+        assert_eq!(localizer.trn("files", 2), "ملفان");
+        assert_eq!(localizer.trn("files", 4), "4 ملفات");
+        assert_eq!(localizer.trn("files", 42), "42 ملفًا");
+        assert_eq!(localizer.trn("files", 100), "100 ملف");
+        assert!(localizer.missing_keys().is_empty());
     }
 
     #[test]

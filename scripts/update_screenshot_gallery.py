@@ -355,6 +355,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Multi-column tabular grid with column sorting, cell rendering, and selection models.",
         "widget_doc": "widget-reference.md#datagrid",
     },
+    "gui_widget_toolbar": {
+        "title": "Toolbar",
+        "category": "widget",
+        "description": "Portable tool strip with separators, checkable and exclusive radio tools, drop-down menus, display modes, and programmatic tool state.",
+        "widget_doc": "widget-reference.md#toolbar",
+    },
     "gui_widget_text_input": {
         "title": "TextInput",
         "category": "widget",
@@ -405,7 +411,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     # Applications
     "gui_todo_board": "A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root.",
     "gui_file_manager": "A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties.",
-    "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, text clipboard operations, file chooser flow, menus, and status feedback.",
+    "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, undo/redo, find & replace, a recent-files list, text clipboard operations, file chooser flow, menus, and status feedback.",
     "gui_paint": "A native raster editor: toolbar tools with keyboard shortcuts, brush size and a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As with the prompt flow, and the unsaved-changes close guard.",
     "gui_photo_gallery": "A keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted locally, a full-area viewer with fit/1:1, a slideshow, and a live inspector pane.",
     "gui_calculator": "A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback.",
@@ -448,6 +454,7 @@ GALLERY_DESCRIPTIONS: Dict[str, str] = {
     "gui_widget_text_area": "Multiline text editing with word wrapping.",
     "gui_widget_data_list": "Structured list data with selection and clipboard support.",
     "gui_widget_data_grid": "Sortable and filterable task table with selection and activation.",
+    "gui_widget_toolbar": "Tool strip with separators, exclusive radio tools, a drop-down menu, a checkable toggle, and programmatic state changes.",
     "gui_widget_combo_box": "Compact option selection from a drop-down.",
     "gui_widget_progress_bar": "Progress reporting for bounded work.",
     "gui_widget_background_colors": "Per-widget background styling through the shared API.",
