@@ -158,6 +158,12 @@ render the settings, the settings load/save independently, and the headless twin
 proves the round trip. If your settings live only in widget values, you cannot test
 them and you cannot migrate them.
 
+![Preferences settings dialog with tabs and validation](../../docs/screenshots/windows/apps/gui_preferences.png)
+*Figure 16.1: Tabbed preferences settings dialog with field validation on Windows Win32 (gui_preferences).*
+
+![Multi-page setup wizard with step validation](../../docs/screenshots/windows/apps/gui_wizard.png)
+*Figure 16.2: Multi-page setup wizard demonstrating forward-navigation gates and review summary on Windows Win32 (gui_wizard).*
+
 ### Calendar planner
 
 The calendar planner pair (`gui_calendar_planner` + `mock_calendar_planner`)

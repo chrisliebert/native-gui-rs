@@ -197,6 +197,9 @@ instead of depending on a shell: fake the boundary, not the pipe. Second,
 cancellation polls the token every 50 ms while output is quiet, then kills and reaps
 the child — remote work needs a boundary the flag can interrupt, not just a flag.
 
+![Process monitor streaming child process output](../../docs/screenshots/windows/widgets/gui_process_monitor.png)
+*Figure 15.3: Child process execution and output log streamed safely through UiProxy on Windows Win32 (gui_process_monitor).*
+
 ### Streaming from the filesystem
 
 The folder-watcher pair (`gui_folder_watcher` / `mock_folder_watcher`) adds the

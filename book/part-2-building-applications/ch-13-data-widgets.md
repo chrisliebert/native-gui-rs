@@ -55,6 +55,9 @@ Eager content is simple and right for hundreds of rows. The whole vector crosses
 seam on each write, so it is also a place to apply the sync discipline: rebuild only
 when the data changed (below).
 
+![DataList widget with selection on Windows](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)
+*Figure 13.2: The DataList widget rendering homogeneous list items on Windows Win32 (gui_widget_data_list).*
+
 ### Trees
 
 `TreeView` content is hierarchical:
@@ -68,6 +71,9 @@ let tree = TreeItem::new("Projects")
 
 ui.set_tree_items(tree_view, &[tree])?;
 ```
+
+![TreeView hierarchical outline on Windows](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)
+*Figure 13.3: Hierarchical TreeView outline with expandable nodes on Windows Win32 (gui_widget_tree_view).*
 
 > **Honesty.** The first cut renders trees as *selectable indented rows* — the
 > library flattens `TreeItem`s with `indented_rows()` (two spaces per depth) and
