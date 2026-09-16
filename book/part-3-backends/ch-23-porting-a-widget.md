@@ -72,18 +72,16 @@ update the field, forward.
 ```rust
 // src/ui.rs
 pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
-    let spec = self.widgets.get(&widget_id)
-        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-    if spec.kind != WidgetKind::TreeView {
-        return Err(GuiError::UnsupportedWidget("set_tree_items"));
-    }
-    // update stored spec, then:
+    let spec = self.require_property(widget_id, WidgetProperty::TreeItems)?;
+    spec.tree_items = items.to_vec();
     self.backend.set_tree_items(widget_id, items)
 }
 ```
 
-The guard's kind list is part of the public contract: tests assert both the happy
-path and the rejection (Chapter 18's double-duty idiom).
+The guard's kind list is part of the public contract — which is why it lives in the
+`WidgetProperty` applicability table (Step 1 adds the row), not in the setter body.
+The table-driven guard-matrix test (Chapter 24) then asserts both the happy path and
+the rejection for every kind, so a port cannot narrow or widen a row silently.
 
 **Artifact:** accessor + guard + spec update + forward.
 

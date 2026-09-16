@@ -15,6 +15,46 @@ later maintenance updates.
 
 ---
 
+## Pass 23 — Toolbar shared model (2026-09-16)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/appendices/ap-b-event-catalog.md`, `book/meta/OUTLINE.md`,
+  `book/meta/SOURCES.md`.
+- Changes: documented `WidgetKind::Toolbar` (NPC-007) as a model rather than ad-hoc
+  button rows — stable `ToolId`s, silent programmatic `set_tool_state` with radio
+  exclusivity, and validation-before-record in `set_toolbar_items` (Chapter 5); noted
+  in Chapter 10 that the deferred-action pattern now has a shared tool-strip model
+  behind it; added the Toolbar row to Appendix A and the five toolbar events
+  (`ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext`) to
+  Appendix B with the one-event-per-changed-tool rule; mapped the new
+  `src/toolbar.rs` in `SOURCES.md`; refreshed the measured page figures. The native
+  compositions (B-099) are called out as pending everywhere the model is described.
+- Trigger: B-098 (NPC-007 shared model/API/events + Mock).
+
+## Pass 22 — Widget guard table (2026-09-16)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-3-backends/ch-17-backend-contract.md`,
+  `book/part-3-backends/ch-23-porting-a-widget.md`, `book/meta/OUTLINE.md`.
+- Changes: documented the `WidgetProperty` applicability table as the single source
+  for setter kind guards (Chapter 5), the backend guard derivation with the
+  Cocoa/GTK migrations still pending (Chapter 17), and the porting checklist's
+  table-row step plus the guard-matrix test (Chapter 23); refreshed the measured
+  page figures.
+- Trigger: B-380 (TOOL-001 guard single-sourcing).
+
+## Pass 21 — GTK accessibility mapping (2026-09-15)
+
+- Scope: `src/backend/linux_gtk.rs`, `docs/widget-reference.md`,
+  `book/part-3-backends/ch-20-gtk-backend.md`.
+- Changes: applied shared accessible names and descriptions through GTK4's
+  `Accessible::update_property` during creation and through the live backend
+  setters; documented the compile-verified mapping while keeping AT-SPI runtime
+  evidence explicitly pending.
+- Trigger: B-205 (CAP-001b).
+
 ## Draft 0 — First draft (2026-09-14)
 
 - Scope: all files created for the first draft.
@@ -206,6 +246,141 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-09-16 — `ui!` attributes and the `menu!` macro (DX-006, B-260)
+
+- Files: `book/part-2-building-applications/ch-08-state-lifecycle-layout.md` (new
+  "The `ui!` and `menu!` macros" subsection documenting the static-vs-dynamic
+  split, the attribute vocabulary, and the macro_rules error trade-off; the
+  Summary and *Sources:* lines follow), `book/meta/SOURCES.md` (chapter 8 now maps
+  `examples/mock_ui_macro.rs` and `examples/gui_menu_example.rs`),
+  `book/meta/OUTLINE.md` (chapter 8 5.8→7.0 pp plus the re-measured section/total
+  figures and count), this log.
+- Trigger: `src/declarative.rs` `ui!` gained per-node attribute groups
+  (`size`/`tooltip`/`enabled`/`checked`/`value`/`direction`/`bg`, each expanding
+  to the matching `Ui::set_*` call) and a new `menu!` macro that builds, attaches,
+  and binds a window menu bar; `examples/mock_ui_macro.rs` grew to 18 scenarios
+  and `examples/gui_menu_example.rs` was rewritten on both macros
+  (`docs/backlog.md` B-260, DX research §DX-006).
+- Changes: the layout chapter now states which half of a UI belongs to the macros
+  (static, literal-driven, ids bound in caller scope) and which stays on `Node`
+  (dynamic render with flex style), names the panic-on-wrong-attribute contract,
+  and points readers at the working example instead of a second inline program.
+  No capability claim was widened: `gap`/`padding` are documented as staying on
+  the `Node` path.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 8 re-measured
+  (2,104 words ≈ 7.0 pp) and the OUTLINE section/total rows refreshed from
+  `--pages` (68,953 words ≈ 229.8 pp); every sample matches the shipped macros;
+  `cargo test` (212 lib + 26 functional + 1 + 9 doctests), `cargo run --example
+  mock_ui_macro` PASS 18/18, `cargo check --example gui_menu_example` default
+  lane, rustfmt clean.
+
+### 2026-09-16 — Setup wizard example pair (WXEX-003, B-147)
+
+- Files: `book/part-2-building-applications/ch-11-dialogs-and-modals.md` (new
+  "Multi-page flows: a wizard without a Wizard widget" section plus a platform
+  note), `book/part-3-backends/ch-18-mock-backend.md` (the walkthrough list now
+  mentions `mock_wizard`), `book/meta/SOURCES.md` (chapter 11 maps the new example
+  pair), `book/meta/OUTLINE.md` (chapters 11 and 18 plus the section/total page
+  counts), this log.
+- Trigger: new `examples/common/wizard_core.rs` + `examples/gui_wizard.rs` +
+  `examples/mock_wizard.rs` (composition-only multi-step flow: per-page validation,
+  blocked navigation, conditional routing, review gate) — `docs/backlog.md` B-147,
+  the wxWidgets sample audit's `wizard`/`validate` rows.
+- Changes: the dialogs chapter now shows how to build a multi-page flow with the
+  existing widget set instead of arguing for a dedicated control, and states the
+  three properties worth copying (typed blocked navigation, data-driven routing,
+  explicit commit + masked summary). No capability claim was widened.
+- Verification: `python scripts/check_book.py` 0 issues; chapters 11/18 re-measured
+  and the OUTLINE totals refreshed from `--pages`; every sample matches the shipped
+  example; `cargo run --example mock_wizard` PASS 56/56, 13 core unit tests,
+  default `cargo test`, `cargo test --examples` exit 0, warning-free example checks
+  on the default and windows-backend lanes, fresh Win32 capture inspected.
+
+### 2026-09-16 — FontDialog widget, events, and Mock (NPC-005, B-096)
+
+- Files: `book/part-2-building-applications/ch-11-dialogs-and-modals.md` (the
+  colour/font section now documents `FontDialog`'s setter, the preview/selection
+  events, `HelpRequested`, and the shared clamp rule, with the honesty callout
+  naming `B-097` as the native-mapping gap), `book/meta/OUTLINE.md` (chapter 11 and
+  the section/total page counts), this log.
+- Trigger: `src/widgets.rs` gained `WidgetKind::FontDialog` + `font_dialog_data`;
+  `src/ui.rs` gained `set_font_dialog_data` and the accepted-font state sync with
+  the shared clamp; `src/events.rs` gained `FontChanged`/`FontSelected`/
+  `HelpRequested`; Mock gained `inject_font_dialog_result` (`docs/backlog.md` B-096,
+  roadmap §13).
+- Changes: the chapter states the preview-versus-commit rule once for both pickers,
+  documents the clamping guarantee (applies where the answer is produced and again
+  when stored), and keeps the native-mapping gap named. No lane claim was widened.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 11 re-measured and
+  the OUTLINE totals refreshed from `--pages`; every sample compiles against the
+  shipped signatures; `cargo test` (201 lib, 24 functional), `cargo test --examples`
+  exit 0, `cargo check --examples` (default + windows-backend),
+  `cargo test --features windows-backend --lib` (236), Cocoa cross-check, clippy
+  green on both feature lanes.
+
+### 2026-09-16 — ColorDialog widget, events, and Mock (NPC-003, B-094)
+
+- Files: `book/part-2-building-applications/ch-11-dialogs-and-modals.md` (the
+  colour/font section now documents the widget, the `ColorChanged` preview contract,
+  the exactly-one-`ColorSelected` rule, the accept-refreshes-`initial` behaviour,
+  and an updated honesty callout), `book/meta/OUTLINE.md` (chapter 11 and the
+  section/total page counts), this log.
+- Trigger: `src/widgets.rs` gained `WidgetKind::ColorDialog` + `color_dialog_data`;
+  `src/ui.rs` gained `set_color_dialog_data` and the accepted-colour state sync;
+  `src/events.rs` gained `ColorChanged`/`ColorSelected`; Mock gained the
+  deterministic injection path (`docs/backlog.md` B-094, roadmap §12).
+- Changes: the chapter distinguishes preview from commit, states the
+  cancel-preserves-prior-state rule explicitly, and keeps the native-mapping gap
+  (`B-095`) and the font-picker gap (`B-096`/`B-097`) named as tracked rows. No
+  lane claim was widened: the native lanes refuse the kind with the typed error.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 11 re-measured and
+  the OUTLINE totals refreshed from `--pages`; every sample in the section compiles
+  against the shipped signatures; `cargo test` (200 lib, 23 functional),
+  `cargo test --examples` (0 failures), `cargo check --examples` (default +
+  windows-backend), `cargo test --features windows-backend --lib` (235), Cocoa
+  cross-check, clippy green.
+
+### 2026-09-16 — Typed picker-dialog foundation (NPC-002, B-093)
+
+- Files: `book/part-2-building-applications/ch-11-dialogs-and-modals.md` (new "Color
+  and font pickers: the shared foundation" section with the verified `pickers`
+  samples and an honesty callout, plus the in-chapter and summary bullets),
+  `book/meta/SOURCES.md` (chapter 11 now maps `src/pickers.rs`),
+  `book/meta/OUTLINE.md` (chapter 11 and the section/total page counts), this log.
+- Trigger: new public `src/pickers.rs` — `Rgba`, `FontWeight`/`FontDescriptor`,
+  `FontEffects`, `ColorDialogData` (16-entry palette cap), `FontDialogData`
+  (validated size range + shared `clamp_size`), typed `PickerError` (`docs/backlog.md`
+  B-093, design in `docs/widget-expansion-roadmap.md` §12/§13).
+- Changes: the dialogs chapter now documents exactly what exists (portable,
+  validated preference data) and marks the widget/event/native-mapping work as the
+  tracked B-094/B-095/B-096/B-097 rows; no capability claim was widened, and no
+  `WidgetKind`/event text was anticipated.
+- Verification: `python scripts/check_book.py` 0 issues; chapter 11 page count
+  re-measured (6.2 pp) and the section/total figures refreshed from `--pages`;
+  every sample in the new section compiles against `src/pickers.rs` signatures;
+  `cargo test` (10 picker tests), `cargo check --examples`,
+  `cargo test --features windows-backend --lib` (224), clippy green.
+
+### 2026-09-16 — PropertyGrid mutation/validation contract (PG-002, B-073)
+
+- Files: `book/part-4-quality/ch-28-advanced-controls.md` (PropertyGrid table row,
+  the landed-pieces ledger, the remaining-rows bullet, the summary),
+  `book/appendices/ap-c-feature-platform-matrix.md` (advanced-families row),
+  `book/meta/OUTLINE.md` (chapter 28 page count), this log.
+- Trigger: `src/properties.rs` gained the P4/P5 contract — `insert_property`/`clear`,
+  per-node interaction state, `ensure_visible`, `selected`/`activate`, the two edit
+  paths, the one-shot `ChangeToken` default-deny protocol, and the ordered
+  `PropertyEvent` log — with 18 `pg_p4_*`/`pg_p5_*` tests (`docs/backlog.md` B-073,
+  design in `docs/widget-expansion-roadmap.md` §11).
+- Changes: the chapter now documents the landed interaction contract next to the
+  PG-001 model, states the default-deny denial vocabulary (`Vetoed`, `TimedOut`,
+  `DefaultDenied`, `Superseded`, `Withdrawn`) and the frozen event-ordering rules,
+  and moves the “method semantics” gap from PG-002 to PG-003+ (`B-074`…`B-076`).
+  No capability claims were widened: the lane matrix wording is unchanged.
+- Verification: `python scripts/check_book.py` 0 issues; `cargo test` (34 property
+  tests + 22 functional + 8 doctests), `cargo check --examples`,
+  `cargo test --features windows-backend --lib` (224), clippy `-D warnings` green.
 
 ### 2026-09-15 — Audiobook delivery in MP3 + QA analysis (B-385)
 

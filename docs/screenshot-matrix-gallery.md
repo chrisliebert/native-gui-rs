@@ -13,11 +13,11 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
-| **Windows** | Win32 | Live / In-Progress | 51 / 51 | 100.0% |
-| **macOS** | Cocoa | In Development | 0 / 51 | 0.0% |
-| **Linux** | GTK4 | Live Reference | 26 / 51 | 51.0% |
-| **Android** | Android View | Planned (v2 Mobile) | 0 / 51 | 0.0% |
-| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 51 | 0.0% |
+| **Windows** | Win32 | Live / In-Progress | 52 / 52 | 100.0% |
+| **macOS** | Cocoa | In Development | 0 / 52 | 0.0% |
+| **Linux** | GTK4 | Live Reference | 26 / 52 | 50.0% |
+| **Android** | Android View | Planned (v2 Mobile) | 0 / 52 | 0.0% |
+| **iOS** | UIKit | Planned (v2 Mobile) | 0 / 52 | 0.0% |
 
 ## Application Examples Matrix
 
@@ -33,6 +33,7 @@ Full-fledged native desktop applications built on top of `native-gui-rs`, exerci
 | [Photo Gallery](prd-photo-gallery.md)<br/>`gui_photo_gallery` | Keyboard-first photo lighttable: scan a folder into a paged thumbnail grid, filter/search/sort, rate and favorite photos, open a full-area viewer or slideshow, with a live inspector and a versioned local ratings store. | [![Photo Gallery Windows](screenshots/windows/apps/gui_photo_gallery.png)](screenshots/windows/apps/gui_photo_gallery.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [Preferences](example-gallery.md#app-style-applications)<br/>`gui_preferences` | Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence. | [![Preferences Windows](screenshots/windows/apps/gui_preferences.png)](screenshots/windows/apps/gui_preferences.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [TODO Board](example-gallery.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | [![TODO Board Windows](screenshots/windows/apps/gui_todo_board.png)](screenshots/windows/apps/gui_todo_board.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
+| [Setup Wizard](example-gallery.md#app-style-applications)<br/>`gui_wizard` | Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard. | [![Setup Wizard Windows](screenshots/windows/apps/gui_wizard.png)](screenshots/windows/apps/gui_wizard.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 | [WYSIWYG Designer](wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [![WYSIWYG Designer Windows](screenshots/windows/apps/gui_wysiwyg_editor.png)](screenshots/windows/apps/gui_wysiwyg_editor.png) | *In Development (Cocoa)* | *Pending Capture (GTK4)* | *Planned (Android View)* | *Planned (UIKit)* |
 
 ## Demonstrations & Composite Patterns Matrix
@@ -132,4 +133,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-14T09:35:45.429974+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-16T01:17:29.401982+00:00 UTC.*

@@ -79,6 +79,9 @@ fn row_index(kind: WidgetKind) -> usize {
         WidgetKind::DataList => 24,
         WidgetKind::DataGrid => 25,
         WidgetKind::Canvas => 26,
+        WidgetKind::ColorDialog => 27,
+        WidgetKind::FontDialog => 28,
+        WidgetKind::Toolbar => 29,
     }
 }
 
@@ -328,6 +331,33 @@ pub const COVERAGE: &[KindCoverage] = &[
         builder: true,
         justification: "The editor surface hosts document nodes; it is not itself a placeable node.",
     },
+    KindCoverage {
+        kind: WidgetKind::ColorDialog,
+        palette_group: Some("Dialogs"),
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["text", "geometry"],
+        preview: true,
+        builder: true,
+        justification: "",
+    },
+    KindCoverage {
+        kind: WidgetKind::FontDialog,
+        palette_group: Some("Dialogs"),
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["text", "geometry"],
+        preview: true,
+        builder: true,
+        justification: "",
+    },
+    KindCoverage {
+        kind: WidgetKind::Toolbar,
+        palette_group: None,
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["geometry"],
+        preview: true,
+        builder: true,
+        justification: "Shared model only until the native compositions (NPC-008/B-099) land; not placeable from the palette yet.",
+    },
 ];
 
 /// The ledger row for a kind.
@@ -414,7 +444,11 @@ mod tests {
 
     #[test]
     fn coverage_has_exactly_one_row_per_kind() {
-        assert_eq!(COVERAGE.len(), 27, "one row per WidgetKind");
+        assert_eq!(
+            COVERAGE.len(),
+            native_gui_rs::widgets::ALL_KINDS.len(),
+            "one row per WidgetKind"
+        );
         let mut kinds: Vec<WidgetKind> = COVERAGE.iter().map(|row| row.kind).collect();
         kinds.sort_by_key(|kind| format!("{kind:?}"));
         kinds.dedup();

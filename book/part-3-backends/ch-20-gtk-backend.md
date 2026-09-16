@@ -118,6 +118,19 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
 
+## Accessibility metadata
+
+GTK4 exposes accessibility properties through the `Accessible` interface. The
+backend applies a shared widget's optional accessible name and description with
+`gtk::accessible::Property::Label` and `Property::Description` at creation time,
+and repeats the same operation when `Ui::set_accessible_name` or
+`Ui::set_accessible_description` is called. GTK supplies the role from the native
+control class, so the shared role table does not replace GTK's native semantics.
+
+> **Platform note.** The property mapping is compile-verified on the GTK lane, but
+> the repository still requires an AT-SPI tree artifact for the canvas and button
+> example before CAP-001 is marked complete. Track that runtime evidence in B-205.
+
 ## Focus, clipboard, dialogs
 
 - **Focus (`B-224`)**. `set_can_focus`/`grab_focus` apply the shared model;

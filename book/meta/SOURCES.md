@@ -14,13 +14,13 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 2 Landscape | DOC `docs/benchmarks/comparison.md`, DOC `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`, SRC `Cargo.toml` |
 | 3 Hello, Window | EX `examples/first_app.rs`, DOC `docs/tutorial.md`, SRC `src/app.rs`, SRC `src/prelude.rs`, SRC `src/backend/mod.rs` |
 | 4 Architecture | SRC `src/lib.rs`, `src/ui.rs` (`Backend`), `src/widgets.rs`, `src/events.rs`, DOC `docs/backend-development.md` |
-| 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), DOC `docs/widget-reference.md` |
+| 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), SRC `src/toolbar.rs`, DOC `docs/widget-reference.md` |
 | 6 Notepad | EX `examples/gui_notepad.rs`, `examples/mock_notepad.rs`, `examples/common/notepad_core.rs` |
 | 7 Bootstrap & Routing | SRC `src/app.rs`, `src/routes.rs`, `src/bindings.rs`, `src/prelude.rs`, EX `examples/first_app.rs`, `examples/dx_api_prototype.rs` |
-| 8 State, Lifecycle, Layout | SRC `src/state.rs`, `src/declarative.rs`, SRC `src/ui.rs` (`compute_layout`, `set_layout_root`), EX `examples/gui_declarative_demo.rs`, `examples/gui_taborder.rs` |
+| 8 State, Lifecycle, Layout | SRC `src/state.rs`, `src/declarative.rs`, SRC `src/ui.rs` (`compute_layout`, `set_layout_root`), EX `examples/gui_declarative_demo.rs`, `examples/gui_taborder.rs`, `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs` |
 | 9 Events & Input | SRC `src/events.rs`, `src/ui.rs` (`dispatch_events`, `wait_event`, `run_until_closed`), `src/focus.rs`, EX `examples/gui_keyboard.rs`, `examples/gui_event_dispatch.rs` |
-| 10 Menus & Shortcuts | SRC `src/menus.rs`, SRC `src/ui.rs` (menu APIs), EX `examples/gui_menu_example.rs` |
-| 11 Dialogs & Modals | SRC `src/ui.rs` (`show_confirm_dialog`, close guard), EX `examples/gui_widget_file_chooser_dialog.rs`, `examples/gui_widget_alert_dialog.rs`, `examples/gui_widget_window.rs` |
+| 10 Menus & Shortcuts | SRC `src/menus.rs`, SRC `src/ui.rs` (menu APIs), SRC `src/toolbar.rs` (tool strips), EX `examples/gui_menu_example.rs` |
+| 11 Dialogs & Modals | SRC `src/ui.rs` (`show_confirm_dialog`, close guard), SRC `src/pickers.rs`, EX `examples/gui_widget_file_chooser_dialog.rs`, `examples/gui_widget_alert_dialog.rs`, `examples/gui_widget_window.rs`, `examples/gui_wizard.rs`, `examples/mock_wizard.rs` |
 | 12 Themes, Styling & Localization | SRC `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, DOC `docs/brand-guidelines.md`, EX `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`, `examples/mock_i18n.rs` |
 | 13 Data Widgets | SRC `src/widgets.rs` (`TreeItem`, `DataGridModel`), SRC `src/ui.rs` (data APIs), EX `examples/gui_widget_data_grid.rs`, `examples/common/data_grid_demo.rs`, `examples/common/file_manager_core.rs` |
 | 14 Canvas & Painting | SRC `src/widgets.rs` (`CanvasScene`, `CanvasSurface`, primitives), SRC `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`), EX `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`, DOC `docs/canvas-api-rfc.md`, `docs/prd-paint-app.md` |
@@ -62,6 +62,7 @@ wider review:
 | `src/ui.rs` | 4, 5, 7, 8, 9, 10, 11, 13, 14, 15, 17 |
 | `src/widgets.rs` | 4, 5, 13, 14, A |
 | `src/events.rs` | 4, 9, B |
+| `src/toolbar.rs` | 5, 10, A, B |
 | `src/backend/mock.rs` | 18 |
 | `Cargo.toml` features | 2, 3, 22, C |
 | `README.md` (positioning) | 1, 2, 35 |

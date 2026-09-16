@@ -27,7 +27,7 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent, WidgetKind};
+use native_gui_rs::{Ui, UiEvent};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -37,31 +37,25 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsMenuExample").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui
-        .create(WidgetKind::Window, Some("Native menu example"))
-        .expect("window should be created");
-    let container = ui
-        .create(WidgetKind::Container, None)
-        .expect("container should be created");
-    let label = ui
-        .create(WidgetKind::Label, Some("Use menu items to trigger events"))
-        .expect("label should be created");
+    // DX-006: the window tree and the menu bar both come from the declarative
+    // macros; the ids they bind are ordinary `WidgetId` / `MenuItemId` values.
+    native_gui_rs::ui! { ui =>
+        window window: "Native menu example" => {
+            container _content: {
+                label _hint: "Use menu items to trigger events",
+            },
+        }
+    }
 
-    ui.attach(window, container).expect("attach container");
-    ui.attach(container, label).expect("attach label");
-
-    let menu = ui.create_menu().expect("create menu");
-    let about = ui
-        .add_menu_item_with_shortcut(menu, "About", Some("Ctrl+A"))
-        .expect("add about item");
-    let help = ui
-        .add_menu_item_with_shortcut(menu, "Help", Some("Ctrl+Shift+H"))
-        .expect("add help item");
-    let quit = ui
-        .add_menu_item_with_shortcut(menu, "Quit", Some("Ctrl+Q"))
-        .expect("add quit item");
-    ui.attach_menu_to_window(window, menu)
-        .expect("attach menu to window");
+    native_gui_rs::menu! { ui => window:
+        _help "Help" {
+            about "About" @ "Ctrl+A",
+            topics "Help Topics" @ "Ctrl+Shift+H",
+        },
+        _file "File" {
+            quit "Quit" @ "Ctrl+Q",
+        },
+    }
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_for_cb = Rc::clone(&should_exit);
@@ -69,10 +63,10 @@ fn main() {
         println!("About selected");
     })
     .expect("register about callback");
-    ui.on_menu_item_selected(help, || {
-        println!("Help selected");
+    ui.on_menu_item_selected(topics, || {
+        println!("Help Topics selected");
     })
-    .expect("register help callback");
+    .expect("register topics callback");
     ui.on_menu_item_selected(quit, move || {
         println!("Quit selected");
         should_exit_for_cb.set(true);

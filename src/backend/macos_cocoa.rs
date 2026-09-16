@@ -241,6 +241,9 @@ fn ns_role_string(role: AccessibleRole) -> &'static str {
         AccessibleRole::Tree => "AXOutline",
         AccessibleRole::Table => "AXTable",
         AccessibleRole::SplitPane => "AXSplitGroup",
+        // AppKit has no toolbar accessibility element for a container view;
+        // the roles below document the semantic the shared model reports.
+        AccessibleRole::Toolbar => "AXToolbar",
         // Deliberately the same graphic role as `Image`, mirroring the Win32
         // MSAA mapping (`ROLE_SYSTEM_GRAPHIC` for both).
         AccessibleRole::Canvas => "AXImage",
@@ -2845,6 +2848,21 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // macOS has no portable Vulkan equivalent; report it honestly
             // instead of faking a rendering surface.
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
+        }
+        WidgetKind::ColorDialog => {
+            // NPC-004 owns the `NSColorPanel` sheet mapping; report the
+            // missing chooser honestly until it lands.
+            return Err(GuiError::UnsupportedWidget("color_dialog"));
+        }
+        WidgetKind::FontDialog => {
+            // NPC-006 owns the `NSFontPanel` sheet mapping; report the
+            // missing chooser honestly until it lands.
+            return Err(GuiError::UnsupportedWidget("font_dialog"));
+        }
+        WidgetKind::Toolbar => {
+            // NPC-008 (B-099) owns the `NSToolbar` composition; report the
+            // missing toolbar honestly until it lands.
+            return Err(GuiError::UnsupportedWidget("toolbar"));
         }
         WidgetKind::ListView
         | WidgetKind::TreeView

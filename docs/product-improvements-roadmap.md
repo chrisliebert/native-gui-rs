@@ -60,8 +60,8 @@ unfinished platform program.
   focus/tab-order model, and Win32 focus application shipped
   (B-204/B-206/B-221/B-223/B-224); GTK AT-SPI and Cocoa NSAccessibility
   evidence open (B-205/B-207).
-- **M8 — Shipped:** the declarative `ui!` macro and `Signal::update`
-  (B-151); attribute and `menu!` extensions remain open (B-260).
+- **M8 — Shipped:** the declarative `ui!` macro (B-151) with per-node attributes and the `menu!` menu-bar macro (B-260), plus `Signal::update`;
+  two-way text binding stays deliberately deferred until the IME echo rules settle.
 - **M9 — Shipped:** versioned design JSON with validation and the live
   preview pipeline (B-055/B-057/B-059).
 - **M10 — In progress:** screenshot manifest/gallery verification and
@@ -160,10 +160,11 @@ Acceptance criteria:
 
 ### M8-M10, M16: DSL, builder, WYSIWYG editor, and visual tests
 
-Delivered so far: the `ui!` statement macro and `Signal` observability
-(B-151), the versioned design document with JSON load/save, validation, and
-the live preview pipeline (B-055/B-057/B-059), and screenshot manifest plus
-canvas paint-evidence verification (B-006/B-203). Remaining scope below.
+Delivered so far: the `ui!` statement macro with per-node attributes and the
+`menu!` menu-bar macro, plus `Signal` observability (B-151/B-260), the
+versioned design document with JSON load/save, validation, and the live
+preview pipeline (B-055/B-057/B-059), and screenshot manifest plus canvas
+paint-evidence verification (B-006/B-203). Remaining scope below.
 
 Deliverables:
 

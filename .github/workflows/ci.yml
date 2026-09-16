@@ -88,8 +88,14 @@ jobs:
         run: cargo test --examples
 
       - name: Run tests (native feature)
-        if: matrix.backend != 'mock'
+        if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
+
+      # GTK widgets and the backend unit tests require a display. Keep the
+      # native test command identical while providing the CI Xvfb display.
+      - name: Run GTK tests under Xvfb
+        if: matrix.backend == 'gtk'
+        run: xvfb-run -a cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
 
       - name: Check examples (default)
         if: matrix.backend == 'mock'

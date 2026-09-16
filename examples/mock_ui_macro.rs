@@ -1,10 +1,10 @@
-//! Headless walkthrough for the `ui!` declarative macro and the `Signal`
-//! observable store (default features, CI-runnable).
+//! Headless walkthrough for the `ui!` and `menu!` declarative macros and the
+//! `Signal` observable store (default features, CI-runnable).
 //!
-//! The macro expands to plain `Ui::create` / `Ui::attach` calls, so the same
-//! assertions that would run against a native backend run here against the
-//! Mock backend: tree shape, bound ids, event round-trips, and store
-//! notifications.
+//! The macros expand to plain `Ui::create` / `Ui::attach` / `Ui::set_*` calls,
+//! so the same assertions that would run against a native backend run here
+//! against the Mock backend: tree shape, attribute mapping, bound ids, menu
+//! structure, event round-trips, and store notifications.
 
 use std::cell::RefCell;
 
@@ -38,12 +38,12 @@ fn main() {
 
     // 1. The macro builds and attaches the tree, binding ids to the caller.
     native_gui_rs::ui! { ui =>
-        window window: "Macro demo" => {
-            label status: "Counter: 0",
-            button increment: "+1",
-            container controls: {
+        window window (size: (900, 600)): "Macro demo" => {
+            label status (tooltip: "Current count"): "Counter: 0",
+            button increment (enabled: true): "+1",
+            container controls (direction: vertical): {
                 checkbox enabled: "Enabled",
-                progress_bar load,
+                progress_bar load (value: 40),
                 any sep: [WidgetKind::Separator],
             },
         }
@@ -79,6 +79,20 @@ fn main() {
     harness.check(
         ui.widget(sep).map(|spec| spec.kind) == Some(WidgetKind::Separator),
         "any-kinds escape hatch maps to the requested kind",
+    );
+    harness.check(
+        ui.widget(window).and_then(|spec| spec.size) == Some((900, 600))
+            && ui.widget(status).and_then(|spec| spec.tooltip.as_deref()) == Some("Current count"),
+        "attribute groups map onto WidgetSpec (size, tooltip)",
+    );
+    harness.check(
+        ui.widget(increment).and_then(|spec| spec.enabled) == Some(true)
+            && ui.widget(load).and_then(|spec| spec.value) == Some(40)
+            && ui
+                .widget(controls)
+                .and_then(|spec| spec.container_direction)
+                == Some(native_gui_rs::ContainerDirection::Vertical),
+        "attribute groups map onto WidgetSpec (enabled, value, direction)",
     );
 
     // 2. Bound ids drive the ordinary event loop.
@@ -142,6 +156,43 @@ fn main() {
     harness.check(
         seen_reader.borrow().as_slice() == [1, 2, 7, 8],
         "all subscribers observe the same change stream",
+    );
+
+    // 5. menu! builds and attaches a menu bar whose ids drive the event loop.
+    native_gui_rs::menu! { ui => window:
+        file "File" {
+            save "Save" @ "Ctrl+S",
+            quit "Quit" @ "Ctrl+Q",
+        },
+        view "View" {
+            refresh "Refresh",
+        },
+    }
+    harness.check(
+        ui.backend().menus.get(&file).map(Vec::len) == Some(2)
+            && ui.backend().menus.get(&view).map(Vec::len) == Some(1),
+        "menu! creates two submenus with their items",
+    );
+    harness.check(
+        ui.backend().menu_shortcuts.get(&save).map(String::as_str) == Some("Ctrl+S")
+            && !ui.backend().menu_shortcuts.contains_key(&refresh),
+        "menu! registers shortcuts only for @-annotated items",
+    );
+    ui.backend_mut().push_event(UiEvent::MenuItemSelected {
+        menu_id: file,
+        item_id: quit,
+    });
+    let mut menu_seen = false;
+    let dispatched = ui
+        .dispatch_events(|event| {
+            if let UiEvent::MenuItemSelected { item_id, .. } = event {
+                menu_seen = item_id == quit;
+            }
+        })
+        .expect("dispatch should succeed");
+    harness.check(
+        dispatched == 1 && menu_seen,
+        "menu! item id round-trips through MenuItemSelected",
     );
 
     println!();

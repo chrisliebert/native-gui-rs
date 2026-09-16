@@ -37,6 +37,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `VulkanCanvas` | GPU host surface | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / `NSView`+layer |
 | `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`† | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileChooserDialog` / `NSOpenPanel` |
 | `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `MessageDialog` / `NSAlert` |
+| `Toolbar` | Tool strip with stable tool ids | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | shared model + Mock today; native compositions tracked as B-099 |
 
 † Capability-guarded setter: lanes without support return
 `UnsupportedCapability` (Chapters 17, 22).

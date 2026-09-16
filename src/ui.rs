@@ -10,11 +10,13 @@ use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
+use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
     AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId,
-    WidgetKind, WidgetSpec,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -185,6 +187,51 @@ pub trait Backend {
         Err(GuiError::UnsupportedCapability(
             "file_chooser_pick_folder".to_owned(),
         ))
+    }
+    /// Applies colour-dialog preferences to a live `ColorDialog` (NPC-003).
+    ///
+    /// The default reports the typed unsupported error: a lane that cannot
+    /// present the native chooser must refuse instead of pretending the
+    /// preferences took effect.
+    fn set_color_dialog_data(
+        &mut self,
+        _widget_id: WidgetId,
+        _data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("color_dialog"))
+    }
+    /// Applies font-dialog preferences to a live `FontDialog` (NPC-005).
+    ///
+    /// The default reports the typed unsupported error: a lane that cannot
+    /// present the native chooser must refuse instead of pretending the
+    /// preferences took effect.
+    fn set_font_dialog_data(
+        &mut self,
+        _widget_id: WidgetId,
+        _data: &FontDialogData,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("font_dialog"))
+    }
+    /// Replaces the tools of a `Toolbar` widget (NPC-007).
+    ///
+    /// The default reports the typed unsupported error: a lane that has not
+    /// composed the native toolbar refuses instead of pretending the items
+    /// took effect. GTK/Win32/Cocoa compositions land with NPC-008 (B-099).
+    fn set_toolbar_items(&mut self, _widget_id: WidgetId, _items: &[ToolbarItem]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("toolbar"))
+    }
+    /// Sets the orientation of a `Toolbar` widget (NPC-007).
+    ///
+    /// The default reports the typed unsupported error for the same reason as
+    /// [`Backend::set_toolbar_items`]; a lane whose native control is
+    /// horizontal-only reports `UnsupportedCapability("toolbar_vertical")`
+    /// for a vertical request once its composition lands.
+    fn set_toolbar_orientation(
+        &mut self,
+        _widget_id: WidgetId,
+        _orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("toolbar"))
     }
     /// Sets date value (`YYYY-MM-DD`) for date-capable widgets.
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()>;
@@ -580,7 +627,7 @@ impl<B: Backend> Ui<B> {
 
     /// Attaches a menu to a window widget.
     pub fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
-        self.ensure_window(window_id, "window_callback")?;
+        self.ensure_window(window_id, WidgetProperty::WindowCallback)?;
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
@@ -634,12 +681,7 @@ impl<B: Backend> Ui<B> {
     /// guard and calling [`Ui::remove`]. Lanes without interception return
     /// [`GuiError::UnsupportedCapability`].
     pub fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Window {
-            return Err(GuiError::UnsupportedWidget("set_close_guard"));
-        }
+        self.require_property(widget_id, WidgetProperty::CloseGuard)?;
         self.backend.set_close_guard(widget_id, guarded)
     }
 
@@ -654,26 +696,14 @@ impl<B: Backend> Ui<B> {
 
     /// Updates checked state for a widget that supports it.
     pub fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
+        let spec = self.require_property(widget_id, WidgetProperty::Checked)?;
         spec.checked = Some(checked);
         self.backend.set_checked(widget_id, checked)
     }
 
     /// Sets numeric value for widgets that support it.
     pub fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_value"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::Value)?;
         spec.value = Some(value);
         self.backend.set_value(widget_id, value)
     }
@@ -686,13 +716,7 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_range"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::Range)?;
         spec.range = Some((min, max));
         self.backend.set_range(widget_id, min, max)
     }
@@ -703,29 +727,14 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::Backend("Widget step must be positive".to_owned()));
         }
 
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_step"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::Step)?;
         spec.step = Some(step);
         self.backend.set_step(widget_id, step)
     }
 
     /// Sets selected index for widgets that support item/page selection.
     pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::ListView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_index"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
         spec.selected_index = Some(index);
         self.backend.set_selected_index(widget_id, index)
     }
@@ -736,13 +745,7 @@ impl<B: Backend> Ui<B> {
     /// label keep the backend placeholder header. The WYSIWYG inspector and
     /// app code can now drive `WidgetSpec.tab_items` at runtime.
     pub fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Tabs {
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::TabItems)?;
         spec.tab_items = items.to_vec();
         self.backend.set_tab_items(widget_id, items)
     }
@@ -753,16 +756,7 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         indices: &[usize],
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::SelectedIndices)?;
         spec.selected_indices = indices.to_vec();
         self.backend.set_selected_indices(widget_id, indices)
     }
@@ -779,19 +773,7 @@ impl<B: Backend> Ui<B> {
         source: bool,
         target: bool,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::ListView
-                | WidgetKind::DataList
-                | WidgetKind::DataGrid
-                | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_row_drag"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::RowDrag)?;
         spec.row_drag_source = source;
         spec.row_drop_target = target;
         self.backend.set_row_drag(widget_id, source, target)
@@ -827,25 +809,15 @@ impl<B: Backend> Ui<B> {
 
     /// Returns backend-native handle information for a Vulkan canvas widget.
     pub fn vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("vulkan_canvas_handle"));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::VulkanCanvasHandle)?;
 
         self.backend.get_vulkan_canvas_handle(widget_id)
     }
 
     /// Sets items for a data list widget.
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(spec.kind, WidgetKind::DataList | WidgetKind::ListView) {
-            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::DataListItems)?;
         spec.data_list_items = items.to_vec();
         self.backend.set_data_list_items(widget_id, items)
     }
@@ -856,13 +828,7 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         rows: &[Vec<String>],
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
         spec.data_grid_rows = rows.to_vec();
         self.backend.set_data_grid_rows(widget_id, rows)
     }
@@ -873,12 +839,8 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         model: Box<dyn crate::widgets::DataGridModel>,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        if self.widgets[&widget_id].kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridModel)?;
         self.backend.set_data_grid_model(widget_id, model)
     }
 
@@ -889,9 +851,8 @@ impl<B: Backend> Ui<B> {
         row: usize,
         height: i32,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRowHeight)?;
         self.backend
             .set_data_grid_row_height(widget_id, row, height)
     }
@@ -903,9 +864,8 @@ impl<B: Backend> Ui<B> {
         col: usize,
         width: i32,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridColWidth)?;
         self.backend.set_data_grid_col_width(widget_id, col, width)
     }
 
@@ -916,9 +876,8 @@ impl<B: Backend> Ui<B> {
         rows: usize,
         cols: usize,
     ) -> GuiResult<()> {
-        if !self.widgets.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridFrozenPanes)?;
         self.backend
             .set_data_grid_frozen_panes(widget_id, rows, cols)
     }
@@ -928,24 +887,13 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         selection: &[(usize, usize)],
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
-        }
+        self.require_property(widget_id, WidgetProperty::DataGridSelection)?;
         self.backend.set_data_grid_selection(widget_id, selection)
     }
 
     /// Sets hierarchical items for a tree view widget.
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::TreeView {
-            return Err(GuiError::UnsupportedWidget("set_tree_items"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::TreeItems)?;
         spec.tree_items = items.to_vec();
         self.backend.set_tree_items(widget_id, items)
     }
@@ -956,13 +904,7 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         scene: &crate::CanvasScene,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::CanvasScene)?;
         spec.canvas_scene = Some(scene.clone());
         self.backend.set_canvas_scene(widget_id, scene)
     }
@@ -978,13 +920,7 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         surface: &crate::CanvasSurface,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::CanvasSurface)?;
         spec.canvas_surface = Some(surface.clone());
         self.backend.set_canvas_surface(widget_id, surface)
     }
@@ -997,9 +933,8 @@ impl<B: Backend> Ui<B> {
     /// to the backend's platform clipboard where supported (GTK today;
     /// Win32 tracked in B-053).
     pub fn copy_to_clipboard(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::CopyToClipboard)?;
 
         let content = match spec.kind {
             WidgetKind::DataList | WidgetKind::ListView => spec.data_list_items.join("\n"),
@@ -1026,10 +961,9 @@ impl<B: Backend> Ui<B> {
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| self.clipboard.clone().unwrap_or_default());
 
-        let kind = match self.widgets.get(&widget_id) {
-            Some(spec) => spec.kind,
-            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
-        };
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::PasteFromClipboard)?;
+        let kind = spec.kind;
 
         match kind {
             WidgetKind::DataList | WidgetKind::ListView => {
@@ -1069,26 +1003,14 @@ impl<B: Backend> Ui<B> {
 
     /// Sets alert severity for an alert dialog widget.
     pub fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::AlertDialog {
-            return Err(GuiError::UnsupportedWidget("set_alert_level"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::AlertLevel)?;
         spec.alert_level = Some(level);
         self.backend.set_alert_level(widget_id, level)
     }
 
     /// Sets image source for an image widget.
     pub fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_source"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::ImageSource)?;
         spec.image_source = Some(source.to_owned());
         self.backend.set_image_source(widget_id, source)
     }
@@ -1098,13 +1020,7 @@ impl<B: Backend> Ui<B> {
     /// Validates the widget kind, records the mode on the shared spec, then
     /// forwards to the backend so unsupported lanes report a typed error.
     pub fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_fit"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::ImageFit)?;
         spec.image_fit = fit;
         self.backend.set_image_fit(widget_id, fit)
     }
@@ -1119,39 +1035,137 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         mode: FileChooserMode,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::FileChooserDialog {
-            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::FileChooserMode)?;
         spec.file_chooser_mode = mode;
         self.backend.set_file_chooser_mode(widget_id, mode)
     }
 
+    /// Sets the preferences of a colour-dialog widget (NPC-003).
+    ///
+    /// Validates the widget kind, applies the shared data rules (the
+    /// [`crate::MAX_CUSTOM_COLORS`] palette cap), records the data on the
+    /// shared spec, and forwards to the backend. Native lanes without a
+    /// mapping for the chooser report the typed unsupported error from the
+    /// backend default, so a caller never believes the preferences applied.
+    pub fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: ColorDialogData,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ColorDialogData)?;
+        data.validate()
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+
+        spec.color_dialog_data = Some(data.clone());
+        self.backend.set_color_dialog_data(widget_id, &data)
+    }
+
+    /// Sets the preferences of a font-dialog widget (NPC-005).
+    ///
+    /// Validates the widget kind and the shared data rules (finite,
+    /// non-inverted size range), records the data on the shared spec, and
+    /// forwards to the backend. Native lanes without a mapping for the
+    /// chooser report the typed unsupported error from the backend default.
+    pub fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: FontDialogData,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::FontDialogData)?;
+        data.validate()
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+
+        spec.font_dialog_data = Some(data.clone());
+        self.backend.set_font_dialog_data(widget_id, &data)
+    }
+
+    /// Replaces the rows of a toolbar widget (NPC-007).
+    ///
+    /// Validates the widget kind and the shared model rules (unique tool ids,
+    /// radio groups anchored on a checkable owner) before anything is
+    /// recorded, so a rejected list leaves the previous rows untouched. The
+    /// accepted list is stored on the shared spec and forwarded to the
+    /// backend; lanes without a native toolbar report the typed unsupported
+    /// error (NPC-008/B-099 composes them).
+    pub fn set_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: Vec<ToolbarItem>,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ToolbarItems)?;
+        toolbar::validate_toolbar_items(&items)
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+
+        spec.toolbar_items = items.clone();
+        self.backend.set_toolbar_items(widget_id, &items)
+    }
+
+    /// Sets the stacking orientation of a toolbar widget (NPC-007).
+    pub fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ToolbarOrientation)?;
+        spec.toolbar_orientation = orientation;
+        self.backend.set_toolbar_orientation(widget_id, orientation)
+    }
+
+    /// Applies a programmatic checked-state change to a toolbar tool
+    /// (NPC-007).
+    ///
+    /// Radio exclusivity is enforced by the shared rules: checking a member
+    /// unchecks the other members of its group. This is the programmatic
+    /// path, so it never emits `ToolToggled`/`ToolActivated` events — the
+    /// tools whose state actually changed are returned in toolbar order
+    /// (empty for a no-op), which is what an application mirrors into its own
+    /// model. Non-checkable tools report the typed model error.
+    pub fn set_tool_state(
+        &mut self,
+        widget_id: WidgetId,
+        tool_id: ToolId,
+        checked: bool,
+    ) -> GuiResult<Vec<(ToolId, bool)>> {
+        let spec = self.require_property(widget_id, WidgetProperty::ToolbarItems)?;
+        let changes = toolbar::set_tool_state(&mut spec.toolbar_items, tool_id, checked)
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+        if !changes.is_empty() {
+            let items = spec.toolbar_items.clone();
+            self.backend.set_toolbar_items(widget_id, &items)?;
+        }
+        Ok(changes)
+    }
+
+    /// Patches one toolbar tool in place (NPC-007): label, tooltip, icon,
+    /// display mode, enabled/visible state, and the dropdown flag.
+    ///
+    /// `checked` is deliberately not part of [`ToolUpdate`]; use
+    /// [`Ui::set_tool_state`] so radio exclusivity and the silent-programmatic
+    /// rule apply. The patched list is forwarded to the backend like
+    /// [`Ui::set_toolbar_items`].
+    pub fn update_tool(
+        &mut self,
+        widget_id: WidgetId,
+        tool_id: ToolId,
+        update: ToolUpdate,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ToolbarItems)?;
+        toolbar::apply_tool_update(&mut spec.toolbar_items, tool_id, &update)
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+        let items = spec.toolbar_items.clone();
+        self.backend.set_toolbar_items(widget_id, &items)
+    }
+
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.
     pub fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::DatePicker {
-            return Err(GuiError::UnsupportedWidget("set_date_value"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::DateValue)?;
         spec.date_value = Some(iso_date.to_owned());
         self.backend.set_date_value(widget_id, iso_date)
     }
 
     /// Sets URL for a link label widget.
     pub fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::LinkLabel {
-            return Err(GuiError::UnsupportedWidget("set_link_url"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::LinkUrl)?;
         spec.link_url = Some(url.to_owned());
         self.backend.set_link_url(widget_id, url)
     }
@@ -1162,16 +1176,7 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         direction: ContainerDirection,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_direction"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::ContainerDirection)?;
         spec.container_direction = Some(direction);
         // Keep the taffy tree in sync so `compute_layout` agrees with the
         // native auto-layout direction (imperative and declarative authoring
@@ -1195,16 +1200,7 @@ impl<B: Backend> Ui<B> {
         vertical: bool,
         horizontal: bool,
     ) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get_mut(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
-        }
-
+        let spec = self.require_property(widget_id, WidgetProperty::ContainerScroll)?;
         spec.container_scroll_vertical = vertical;
         spec.container_scroll_horizontal = horizontal;
         self.backend
@@ -1213,12 +1209,8 @@ impl<B: Backend> Ui<B> {
 
     /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
     pub fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DrawDemoCube)?;
         self.backend.draw_demo_cube(widget_id)
     }
 
@@ -2039,6 +2031,59 @@ impl<B: Backend> Ui<B> {
                 self.focused = None;
             }
         }
+        if let UiEvent::ColorSelected {
+            widget_id,
+            color: Some(color),
+        } = event
+        {
+            if let Some(spec) = self.widgets.get_mut(widget_id) {
+                if spec.kind == WidgetKind::ColorDialog {
+                    spec.color_dialog_data
+                        .get_or_insert_with(|| ColorDialogData::new(*color))
+                        .remember_accepted(*color);
+                }
+            }
+        }
+        if let UiEvent::FontSelected {
+            widget_id,
+            selection: Some((descriptor, effects)),
+        } = event
+        {
+            if let Some(spec) = self.widgets.get_mut(widget_id) {
+                if spec.kind == WidgetKind::FontDialog {
+                    let data = spec
+                        .font_dialog_data
+                        .get_or_insert_with(|| FontDialogData::new(descriptor.clone()));
+                    data.effects = *effects;
+                    // The shared clamp keeps the stored preference inside the
+                    // configured range even if a lane returns an unclamped
+                    // descriptor.
+                    let size = data.clamp_size(descriptor.size_pt);
+                    data.initial = FontDescriptor {
+                        size_pt: size,
+                        ..descriptor.clone()
+                    };
+                }
+            }
+        }
+        if let UiEvent::ToolToggled {
+            widget_id,
+            tool_id,
+            checked,
+        } = event
+        {
+            // User toggles arrive from the native control (or the Mock
+            // injector); mirroring the reported state means the shared model
+            // never fights the user's last action, so a later
+            // `set_tool_state` only reports real differences.
+            if let Some(spec) = self.widgets.get_mut(widget_id) {
+                if spec.kind == WidgetKind::Toolbar {
+                    if let Some(tool) = toolbar::find_tool_mut(&mut spec.toolbar_items, *tool_id) {
+                        tool.checked = *checked;
+                    }
+                }
+            }
+        }
         self.dispatch_registered_callbacks(event);
     }
 
@@ -2047,7 +2092,7 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut() + 'static,
     {
-        self.ensure_window(window_id, "window_callback")?;
+        self.ensure_window(window_id, WidgetProperty::WindowCallback)?;
         self.on_window_close
             .entry(window_id)
             .or_default()
@@ -2060,7 +2105,7 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut(i32, i32) + 'static,
     {
-        self.ensure_window(window_id, "window_callback")?;
+        self.ensure_window(window_id, WidgetProperty::WindowCallback)?;
         self.on_window_resize
             .entry(window_id)
             .or_default()
@@ -2076,7 +2121,7 @@ impl<B: Backend> Ui<B> {
     /// user handlers. App code no longer needs manual resize plumbing to
     /// keep taffy-based layouts correct.
     pub fn set_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
-        self.ensure_window(window_id, "set_layout_root")?;
+        self.ensure_window(window_id, WidgetProperty::LayoutRoot)?;
         self.layout_root = Some(window_id);
         Ok(())
     }
@@ -2100,14 +2145,35 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    fn ensure_window(&self, widget_id: WidgetId, operation: &'static str) -> GuiResult<()> {
-        let Some(spec) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        if spec.kind != WidgetKind::Window {
-            return Err(GuiError::UnsupportedWidget(operation));
-        }
-        Ok(())
+    /// Looks up a widget by id, returning the shared typed error when missing.
+    fn widget_spec(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))
+    }
+
+    /// Looks a widget up mutably and rejects `property` when its kind is
+    /// outside the row's applicability (B-380).
+    ///
+    /// This is the shared entry point for every kind guard in `Ui`: the
+    /// allowed kinds live in [`WidgetProperty::applicable_kinds`], never in
+    /// the setter body.
+    fn require_property(
+        &mut self,
+        widget_id: WidgetId,
+        property: WidgetProperty,
+    ) -> GuiResult<&mut WidgetSpec> {
+        let spec = self
+            .widgets
+            .get_mut(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        spec.ensure_property(property)?;
+        Ok(spec)
+    }
+
+    /// Validates that `widget_id` is a window (B-380).
+    fn ensure_window(&self, widget_id: WidgetId, property: WidgetProperty) -> GuiResult<()> {
+        self.widget_spec(widget_id)?.ensure_property(property)
     }
 
     fn dispatch_registered_callbacks(&mut self, event: &UiEvent) {
@@ -2181,6 +2247,7 @@ mod tests {
     use crate::access::AccessibleRole;
     use crate::backend::mock::MockBackend;
     use crate::events::UiEvent;
+    use crate::pickers::Rgba;
     use crate::theme::{Theme, ThemeMode, ThemeOverride};
 
     use super::*;
@@ -3486,6 +3553,218 @@ mod tests {
             ui.set_file_chooser_mode(label, FileChooserMode::PickFolder)
                 .unwrap_err(),
             GuiError::UnsupportedWidget("set_file_chooser_mode")
+        );
+    }
+
+    #[test]
+    fn set_color_dialog_data_round_trips_and_rejects_non_dialogs() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let dialog = ui
+            .create(WidgetKind::ColorDialog, Some("Pick colour…"))
+            .expect("colour dialog should be created");
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.color_dialog_data.as_ref()),
+            None,
+            "a fresh dialog carries no preferences"
+        );
+
+        let mut data = ColorDialogData::new(Rgba::new(4, 5, 6, 255));
+        data.push_custom(Rgba::new(7, 8, 9, 255)).unwrap();
+        ui.set_color_dialog_data(dialog, data.clone())
+            .expect("set_color_dialog_data should succeed");
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.color_dialog_data.as_ref()),
+            Some(&data)
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&dialog)
+                .and_then(|spec| spec.color_dialog_data.as_ref()),
+            Some(&data),
+            "the backend records the preferences too"
+        );
+
+        // The shared palette cap is enforced before anything is recorded.
+        let mut oversized = data.clone();
+        for index in 0..=crate::MAX_CUSTOM_COLORS {
+            oversized.custom.push(Rgba::new(index as u8, 0, 0, 255));
+        }
+        let error = ui.set_color_dialog_data(dialog, oversized).unwrap_err();
+        assert!(
+            matches!(error, GuiError::Backend(ref message) if message.contains("at most 16 are supported")),
+            "unexpected error: {error:?}"
+        );
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.color_dialog_data.as_ref()),
+            Some(&data),
+            "a rejected update leaves the stored preferences untouched"
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        assert_eq!(
+            ui.set_color_dialog_data(label, ColorDialogData::default())
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_color_dialog_data")
+        );
+    }
+
+    #[test]
+    fn set_font_dialog_data_round_trips_and_rejects_non_dialogs() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let dialog = ui
+            .create(WidgetKind::FontDialog, Some("Pick font…"))
+            .expect("font dialog should be created");
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.font_dialog_data.as_ref()),
+            None,
+            "a fresh dialog carries no preferences"
+        );
+
+        let mut data = FontDialogData::new(FontDescriptor::new("Inter", 12.0));
+        data.min_size_pt = Some(9.0);
+        data.max_size_pt = Some(24.0);
+        ui.set_font_dialog_data(dialog, data.clone())
+            .expect("set_font_dialog_data should succeed");
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.font_dialog_data.as_ref()),
+            Some(&data)
+        );
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&dialog)
+                .and_then(|spec| spec.font_dialog_data.as_ref()),
+            Some(&data),
+            "the backend records the preferences too"
+        );
+
+        // The shared range validation runs before anything is recorded.
+        let mut inverted = data.clone();
+        inverted.min_size_pt = Some(30.0);
+        inverted.max_size_pt = Some(20.0);
+        let error = ui.set_font_dialog_data(dialog, inverted).unwrap_err();
+        assert!(
+            matches!(error, GuiError::Backend(ref message) if message.contains("inverted")),
+            "unexpected error: {error:?}"
+        );
+        assert_eq!(
+            ui.widget(dialog)
+                .and_then(|spec| spec.font_dialog_data.as_ref()),
+            Some(&data),
+            "a rejected update leaves the stored preferences untouched"
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        assert_eq!(
+            ui.set_font_dialog_data(
+                label,
+                FontDialogData::new(FontDescriptor::new("Inter", 12.0))
+            )
+            .unwrap_err(),
+            GuiError::UnsupportedWidget("set_font_dialog_data")
+        );
+    }
+
+    #[test]
+    fn toolbar_setters_round_trip_and_reject_other_kinds() {
+        use crate::toolbar::ToolSpec;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let toolbar = ui
+            .create(WidgetKind::Toolbar, Some("Main"))
+            .expect("toolbar should be created");
+        assert!(ui.widget(toolbar).unwrap().toolbar_items.is_empty());
+        assert_eq!(
+            ui.widget(toolbar).unwrap().toolbar_orientation,
+            ToolbarOrientation::Horizontal
+        );
+
+        let items = vec![
+            ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New")),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Bold").with_checkable()),
+        ];
+        ui.set_toolbar_items(toolbar, items.clone())
+            .expect("set_toolbar_items should succeed");
+        assert_eq!(ui.widget(toolbar).unwrap().toolbar_items, items);
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&toolbar)
+                .map(|spec| spec.toolbar_items.clone()),
+            Some(items.clone()),
+            "the backend records the rows too"
+        );
+
+        ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical)
+            .expect("set_toolbar_orientation should succeed");
+        assert_eq!(
+            ui.widget(toolbar).unwrap().toolbar_orientation,
+            ToolbarOrientation::Vertical
+        );
+
+        // Model rules run before anything is recorded, and the programmatic
+        // state change reports the changed tools without emitting events.
+        let dangling = vec![ToolbarItem::Tool(
+            ToolSpec::new(ToolId(3), "Center").with_radio_group(ToolId(9)),
+        )];
+        let error = ui.set_toolbar_items(toolbar, dangling).unwrap_err();
+        assert!(
+            matches!(error, GuiError::Backend(ref message) if message.contains("radio group")),
+            "unexpected error: {error:?}"
+        );
+        assert_eq!(ui.widget(toolbar).unwrap().toolbar_items, items);
+        assert_eq!(
+            ui.set_tool_state(toolbar, ToolId(1), true).unwrap_err(),
+            GuiError::Backend(crate::toolbar::ToolbarError::NotCheckable(ToolId(1)).to_string())
+        );
+        assert_eq!(
+            ui.set_tool_state(toolbar, ToolId(2), true).unwrap(),
+            vec![(ToolId(2), true)]
+        );
+        ui.update_tool(toolbar, ToolId(1), ToolUpdate::new().with_label("New file"))
+            .unwrap();
+        assert_eq!(
+            crate::toolbar::find_tool(&ui.widget(toolbar).unwrap().toolbar_items, ToolId(1))
+                .map(|tool| tool.label.clone()),
+            Some("New file".to_owned())
+        );
+        assert!(
+            ui.poll_event().expect("poll_event").is_none(),
+            "no events were emitted"
+        );
+
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+        assert_eq!(
+            ui.set_toolbar_items(label, items.clone()).unwrap_err(),
+            GuiError::UnsupportedWidget("set_toolbar_items")
+        );
+        assert_eq!(
+            ui.set_toolbar_orientation(label, ToolbarOrientation::Horizontal)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_toolbar_orientation")
+        );
+        assert_eq!(
+            ui.update_tool(label, ToolId(1), ToolUpdate::new()),
+            Err(GuiError::UnsupportedWidget("set_toolbar_items"))
         );
     }
 

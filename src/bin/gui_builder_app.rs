@@ -149,6 +149,9 @@ fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::DataList => "DataList",
         WidgetKind::DataGrid => "DataGrid",
         WidgetKind::Canvas => "Canvas",
+        WidgetKind::ColorDialog => "ColorDialog",
+        WidgetKind::FontDialog => "FontDialog",
+        WidgetKind::Toolbar => "Toolbar",
     }
 }
 

@@ -46,7 +46,7 @@ screenshots. Always name the tier a claim actually reached (Chapter 22).
 | `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
 | `CAP-004` (+`-c`, `-d`) | Theming; system mode detection; stock art | Implemented (tokens, capability queries, art provider) | Native theme application per lane (`B-230`); native art tier per lane |
 | `PA-101` (`a`, `f`, …) | Paint program surfaces; close guards | Implemented (surfaces, `set_close_guard` + `CloseRequested`) | Per lane as designed |
-| `ADV-*` / `PG-*` | Advanced families (gated) | Property model landed (`src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
+| `ADV-*` / `PG-*` | Advanced families (gated) | Property model + mutation/validation contract landed (`src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
 
 ## "Not supported" answers
 

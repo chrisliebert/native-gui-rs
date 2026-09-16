@@ -1,7 +1,11 @@
 use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
-    AccessibleRole, FileChooserMode, GuiError, ImageFit, Theme, ThemeCapabilities, ThemeMode,
-    ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+    AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData, ContainerDirection,
+    FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError, GuiResult, IconRole,
+    ImageFit, Rgba, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
+    ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty,
 };
 
 #[test]
@@ -272,36 +276,9 @@ fn functional_all_widget_kinds_create_attach_show() {
     let root = ui.create(WidgetKind::Container, None).unwrap();
     ui.attach(window, root).unwrap();
 
-    let all_kinds = [
-        WidgetKind::Window,
-        WidgetKind::Container,
-        WidgetKind::Label,
-        WidgetKind::Button,
-        WidgetKind::RadioButton,
-        WidgetKind::Slider,
-        WidgetKind::SpinBox,
-        WidgetKind::Separator,
-        WidgetKind::GroupBox,
-        WidgetKind::Tabs,
-        WidgetKind::Image,
-        WidgetKind::DatePicker,
-        WidgetKind::LinkLabel,
-        WidgetKind::ListView,
-        WidgetKind::TreeView,
-        WidgetKind::SplitPane,
-        WidgetKind::FileChooserDialog,
-        WidgetKind::AlertDialog,
-        WidgetKind::TextInput,
-        WidgetKind::TextArea,
-        WidgetKind::VulkanCanvas,
-        WidgetKind::Checkbox,
-        WidgetKind::ComboBox,
-        WidgetKind::ProgressBar,
-        WidgetKind::DataList,
-        WidgetKind::DataGrid,
-    ];
-
-    for kind in all_kinds {
+    // `ALL_KINDS` is the shared kind list (B-380); it must enumerate every
+    // variant, so a new kind lands here and in the guard matrix at once.
+    for &kind in ALL_KINDS {
         let id = ui.create(kind, Some("matrix")).unwrap();
         assert_eq!(ui.widget(id).map(|spec| spec.kind), Some(kind));
         if kind != WidgetKind::Window {
@@ -313,7 +290,155 @@ fn functional_all_widget_kinds_create_attach_show() {
     ui.show(window).unwrap();
     assert_eq!(ui.backend().shown, vec![window]);
     // One `window`, one `root` container, plus every kind created in the loop.
-    assert_eq!(ui.widget_count(), all_kinds.len() + 2);
+    assert_eq!(ui.widget_count(), ALL_KINDS.len() + 2);
+}
+
+#[test]
+fn functional_color_dialog_reports_preview_then_selection_and_cancel() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Colours")).unwrap();
+    let dialog = ui
+        .create(WidgetKind::ColorDialog, Some("Pick colour..."))
+        .unwrap();
+    ui.attach(window, dialog).unwrap();
+    ui.set_color_dialog_data(dialog, ColorDialogData::new(Rgba::new(1, 2, 3, 255)))
+        .unwrap();
+
+    // Accept: the live preview precedes the selection, and the accepted
+    // colour becomes the stored initial value for the next open.
+    let accepted = Rgba::new(9, 8, 7, 200);
+    ui.backend_mut()
+        .inject_color_dialog_result(dialog, Some(accepted));
+    ui.activate(dialog).unwrap();
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![
+            UiEvent::ColorChanged {
+                widget_id: dialog,
+                color: accepted,
+            },
+            UiEvent::ColorSelected {
+                widget_id: dialog,
+                color: Some(accepted),
+            },
+        ]
+    );
+    assert_eq!(
+        ui.widget(dialog)
+            .unwrap()
+            .color_dialog_data
+            .as_ref()
+            .unwrap()
+            .initial,
+        accepted
+    );
+
+    // Cancel: exactly one response, and the initial colour survives it.
+    ui.backend_mut().inject_color_dialog_result(dialog, None);
+    ui.activate(dialog).unwrap();
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::ColorSelected {
+            widget_id: dialog,
+            color: None,
+        }]
+    );
+    assert_eq!(
+        ui.widget(dialog)
+            .unwrap()
+            .color_dialog_data
+            .as_ref()
+            .unwrap()
+            .initial,
+        accepted
+    );
+
+    // An activation with no injected fixture cancels deterministically, and
+    // the widget kind guard keeps the setter honest.
+    ui.activate(dialog).unwrap();
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::ColorSelected {
+            widget_id: dialog,
+            color: None,
+        }]
+    );
+    let button = ui.create(WidgetKind::Button, Some("Nope")).unwrap();
+    assert_eq!(
+        ui.set_color_dialog_data(button, ColorDialogData::default()),
+        Err(GuiError::UnsupportedWidget("set_color_dialog_data"))
+    );
+    assert_eq!(
+        ui.set_color_dialog_data(WidgetId(4242), ColorDialogData::default()),
+        Err(GuiError::WidgetNotFound(4242))
+    );
+}
+
+#[test]
+fn functional_font_dialog_clamps_preview_and_selection() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Fonts")).unwrap();
+    let dialog = ui
+        .create(WidgetKind::FontDialog, Some("Pick font..."))
+        .unwrap();
+    ui.attach(window, dialog).unwrap();
+    let mut data = FontDialogData::new(FontDescriptor::new("Inter", 12.0));
+    data.min_size_pt = Some(9.0);
+    data.max_size_pt = Some(24.0);
+    ui.set_font_dialog_data(dialog, data).unwrap();
+
+    // Accept an out-of-range size: the shared clamp applies to the preview,
+    // the selection, and the stored initial descriptor.
+    let effects = FontEffects {
+        underline: true,
+        ..FontEffects::default()
+    };
+    ui.backend_mut()
+        .inject_font_dialog_result(dialog, Some((FontDescriptor::new("Inter", 48.0), effects)));
+    ui.activate(dialog).unwrap();
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    let clamped = FontDescriptor::new("Inter", 24.0);
+    assert_eq!(
+        seen,
+        vec![
+            UiEvent::FontChanged {
+                widget_id: dialog,
+                descriptor: clamped.clone(),
+            },
+            UiEvent::FontSelected {
+                widget_id: dialog,
+                selection: Some((clamped.clone(), effects)),
+            },
+        ]
+    );
+    let stored = ui.widget(dialog).unwrap().font_dialog_data.clone().unwrap();
+    assert_eq!(stored.initial, clamped);
+    assert_eq!(stored.effects, effects);
+
+    // Cancel: exactly one response, and the accepted state survives it.
+    ui.backend_mut().inject_font_dialog_result(dialog, None);
+    ui.activate(dialog).unwrap();
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::FontSelected {
+            widget_id: dialog,
+            selection: None,
+        }]
+    );
+    let stored = ui.widget(dialog).unwrap().font_dialog_data.clone().unwrap();
+    assert_eq!(stored.initial, clamped);
+    assert_eq!(stored.effects, effects);
 }
 
 #[test]
@@ -936,4 +1061,280 @@ fn functional_close_guard_confirms_before_closing_on_mock() {
         "the No answer retried, the Yes answer closed: {events:?}"
     );
     assert!(*aborted_ok.borrow(), "the No answer left the window open");
+}
+
+/// B-380: every kind-restricted `Ui::set_*` derives its guard from the shared
+/// [`WidgetProperty`] applicability table.
+///
+/// The matrix drives every property row against every [`WidgetKind`] and
+/// asserts the exhaustive runtime contract: kinds outside the row fail with
+/// `UnsupportedWidget` naming the setter, and kinds inside the row never fail
+/// with a kind error. A drifted `matches!` list or a stale table row therefore
+/// fails this test instead of shipping.
+#[test]
+fn functional_setter_guard_matrix_follows_applicability_table() {
+    type Setter = fn(&mut Ui<MockBackend>, WidgetId) -> GuiResult<()>;
+
+    fn setter_for(property: WidgetProperty) -> Setter {
+        match property {
+            WidgetProperty::Checked => |ui, id| ui.set_checked(id, true),
+            WidgetProperty::Value => |ui, id| ui.set_value(id, 7),
+            WidgetProperty::Range => |ui, id| ui.set_range(id, 0, 10),
+            WidgetProperty::Step => |ui, id| ui.set_step(id, 2),
+            WidgetProperty::SelectedIndex => |ui, id| ui.set_selected_index(id, 0),
+            WidgetProperty::TabItems => |ui, id| ui.set_tab_items(id, &["Page".to_owned()]),
+            WidgetProperty::SelectedIndices => |ui, id| ui.set_selected_indices(id, &[0]),
+            WidgetProperty::RowDrag => |ui, id| ui.set_row_drag(id, true, true),
+            WidgetProperty::DataListItems => {
+                |ui, id| ui.set_data_list_items(id, &["row".to_owned()])
+            }
+            WidgetProperty::DataGridRows => {
+                |ui, id| ui.set_data_grid_rows(id, &[vec!["cell".to_owned()]])
+            }
+            WidgetProperty::DataGridModel => |ui, id| {
+                ui.set_data_grid_model(
+                    id,
+                    Box::new(SimpleDataGridModel {
+                        rows: vec![vec!["cell".to_owned()]],
+                    }),
+                )
+            },
+            WidgetProperty::DataGridRowHeight => |ui, id| ui.set_data_grid_row_height(id, 0, 20),
+            WidgetProperty::DataGridColWidth => |ui, id| ui.set_data_grid_col_width(id, 0, 60),
+            WidgetProperty::DataGridFrozenPanes => |ui, id| ui.set_data_grid_frozen_panes(id, 1, 1),
+            WidgetProperty::DataGridSelection => |ui, id| ui.set_data_grid_selection(id, &[(0, 0)]),
+            WidgetProperty::TreeItems => |ui, id| ui.set_tree_items(id, &[TreeItem::new("node")]),
+            WidgetProperty::AlertLevel => |ui, id| ui.set_alert_level(id, AlertLevel::Info),
+            WidgetProperty::ImageSource => |ui, id| ui.set_image_source(id, "asset.png"),
+            WidgetProperty::ImageFit => |ui, id| ui.set_image_fit(id, ImageFit::Contain),
+            WidgetProperty::FileChooserMode => {
+                |ui, id| ui.set_file_chooser_mode(id, FileChooserMode::OpenFile)
+            }
+            WidgetProperty::ColorDialogData => {
+                |ui, id| ui.set_color_dialog_data(id, ColorDialogData::new(Rgba::new(1, 2, 3, 255)))
+            }
+            WidgetProperty::FontDialogData => |ui, id| {
+                ui.set_font_dialog_data(id, FontDialogData::new(FontDescriptor::new("Inter", 12.0)))
+            },
+            WidgetProperty::ToolbarItems => {
+                |ui, id| ui.set_toolbar_items(id, vec![ToolbarItem::tool(ToolId(1), "Open")])
+            }
+            WidgetProperty::ToolbarOrientation => {
+                |ui, id| ui.set_toolbar_orientation(id, ToolbarOrientation::Vertical)
+            }
+            WidgetProperty::DateValue => |ui, id| ui.set_date_value(id, "2026-01-31"),
+            WidgetProperty::LinkUrl => |ui, id| ui.set_link_url(id, "https://example.com"),
+            WidgetProperty::ContainerDirection => {
+                |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
+            }
+            WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
+            WidgetProperty::CanvasScene => {
+                |ui, id| ui.set_canvas_scene(id, &CanvasScene::new(120.0, 80.0))
+            }
+            WidgetProperty::CanvasSurface => |ui, id| {
+                let surface = CanvasSurface::from_rgba(1, 1, vec![0, 0, 0, 255]).expect("surface");
+                ui.set_canvas_surface(id, &surface)
+            },
+            WidgetProperty::CloseGuard => |ui, id| ui.set_close_guard(id, true),
+            WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
+            WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
+            WidgetProperty::VulkanCanvasHandle => {
+                |ui, id| ui.vulkan_canvas_handle(id).map(|_handle| ())
+            }
+            WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
+            WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
+            WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
+        }
+    }
+
+    for &property in WidgetProperty::ALL {
+        let setter = setter_for(property);
+        for &kind in ALL_KINDS {
+            let backend = MockBackend::default();
+            let mut ui = Ui::new(backend);
+            let id = ui.create(kind, Some("matrix")).expect("widget created");
+
+            let result = setter(&mut ui, id);
+            if property.supports(kind) {
+                assert!(
+                    !matches!(result, Err(GuiError::UnsupportedWidget(_))),
+                    "{} must accept {kind:?}: {result:?}",
+                    property.operation()
+                );
+            } else {
+                assert_eq!(
+                    result,
+                    Err(GuiError::UnsupportedWidget(property.operation())),
+                    "{} must reject {kind:?}",
+                    property.operation()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn functional_toolbar_clicks_follow_the_shared_rules() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Tools")).unwrap();
+    let toolbar = ui.create(WidgetKind::Toolbar, Some("Main")).unwrap();
+    ui.attach(window, toolbar).unwrap();
+
+    let tools = vec![
+        ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New").with_icon(IconRole::New)),
+        ToolbarItem::tool(ToolId(2), "Open"),
+        ToolbarItem::Separator,
+        ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
+        ToolbarItem::Tool(ToolSpec::new(ToolId(11), "Center").with_radio_group(ToolId(10))),
+        ToolbarItem::Tool(ToolSpec::new(ToolId(20), "Bold").with_checkable()),
+        ToolbarItem::Tool(ToolSpec::new(ToolId(30), "Layout").with_dropdown()),
+        ToolbarItem::Tool(ToolSpec::new(ToolId(40), "Off").with_enabled(false)),
+    ];
+    ui.set_toolbar_items(toolbar, tools.clone()).unwrap();
+    ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical)
+        .unwrap();
+    assert_eq!(
+        ui.widget(toolbar).unwrap().toolbar_orientation,
+        ToolbarOrientation::Vertical
+    );
+    assert_eq!(
+        ui.backend()
+            .created
+            .get(&toolbar)
+            .unwrap()
+            .toolbar_items
+            .len(),
+        tools.len(),
+        "the backend records the rows too"
+    );
+
+    // An invalid list is rejected before anything is recorded.
+    let duplicate = vec![
+        ToolbarItem::tool(ToolId(1), "A"),
+        ToolbarItem::tool(ToolId(1), "B"),
+    ];
+    let error = ui.set_toolbar_items(toolbar, duplicate).unwrap_err();
+    assert!(
+        matches!(error, GuiError::Backend(ref message) if message.contains("duplicate")),
+        "unexpected error: {error:?}"
+    );
+    assert_eq!(
+        ui.widget(toolbar).unwrap().toolbar_items.len(),
+        tools.len(),
+        "a rejected list leaves the rows untouched"
+    );
+
+    // User-path interactions: generic activation clicks the first enabled,
+    // visible tool; plain/radio/check/dropdown/disabled clicks then follow the
+    // documented precedence.
+    ui.activate(toolbar).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(2)).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(10)).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(11)).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(20)).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(30)).unwrap();
+    ui.backend_mut().click_tool(toolbar, ToolId(40)).unwrap();
+    ui.backend_mut().hover_tool(toolbar, Some(ToolId(2))).unwrap();
+    ui.backend_mut().hover_tool(toolbar, None).unwrap();
+    ui.backend_mut().context_tool(toolbar, ToolId(2)).unwrap();
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![
+            UiEvent::ToolActivated {
+                widget_id: toolbar,
+                tool_id: ToolId(1),
+            },
+            UiEvent::ToolActivated {
+                widget_id: toolbar,
+                tool_id: ToolId(2),
+            },
+            UiEvent::ToolToggled {
+                widget_id: toolbar,
+                tool_id: ToolId(10),
+                checked: true,
+            },
+            UiEvent::ToolToggled {
+                widget_id: toolbar,
+                tool_id: ToolId(10),
+                checked: false,
+            },
+            UiEvent::ToolToggled {
+                widget_id: toolbar,
+                tool_id: ToolId(11),
+                checked: true,
+            },
+            UiEvent::ToolToggled {
+                widget_id: toolbar,
+                tool_id: ToolId(20),
+                checked: true,
+            },
+            UiEvent::ToolDropdown {
+                widget_id: toolbar,
+                tool_id: ToolId(30),
+            },
+            UiEvent::ToolHovered {
+                widget_id: toolbar,
+                tool_id: Some(ToolId(2)),
+            },
+            UiEvent::ToolHovered {
+                widget_id: toolbar,
+                tool_id: None,
+            },
+            UiEvent::ToolContext {
+                widget_id: toolbar,
+                tool_id: ToolId(2),
+            },
+        ]
+    );
+
+    // Programmatic state changes are silent (nothing new is queued), report
+    // the changed tools, and switch the radio group exclusively.
+    let changes = ui.set_tool_state(toolbar, ToolId(10), true).unwrap();
+    assert_eq!(
+        changes,
+        vec![(ToolId(10), true), (ToolId(11), false)],
+        "radio exclusivity reports both changes in toolbar order"
+    );
+    assert_eq!(ui.set_tool_state(toolbar, ToolId(10), true), Ok(vec![]));
+    let changes = ui.set_tool_state(toolbar, ToolId(20), false).unwrap();
+    assert_eq!(changes, vec![(ToolId(20), false)]);
+
+    // Patching one tool keeps the rest of the list (and the icons) intact.
+    ui.update_tool(
+        toolbar,
+        ToolId(2),
+        ToolUpdate::new().with_label("Open file").with_enabled(false),
+    )
+    .unwrap();
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(seen, Vec::<UiEvent>::new(), "programmatic edits are silent");
+
+    let spec = ui.widget(toolbar).unwrap();
+    let open = native_gui_rs::toolbar::find_tool(&spec.toolbar_items, ToolId(2)).unwrap();
+    assert_eq!(open.label, "Open file");
+    assert!(!open.enabled);
+    let new = native_gui_rs::toolbar::find_tool(&spec.toolbar_items, ToolId(1)).unwrap();
+    assert_eq!(new.label, "New", "unpatched tools are untouched");
+    assert_eq!(new.icon, Some(IconRole::New));
+
+    // Kind and existence guards stay typed.
+    let label = ui.create(WidgetKind::Label, Some("nope")).unwrap();
+    assert_eq!(
+        ui.set_toolbar_items(label, vec![ToolbarItem::tool(ToolId(1), "A")]),
+        Err(GuiError::UnsupportedWidget("set_toolbar_items"))
+    );
+    assert_eq!(
+        ui.set_toolbar_orientation(label, ToolbarOrientation::Horizontal),
+        Err(GuiError::UnsupportedWidget("set_toolbar_orientation"))
+    );
+    assert_eq!(
+        ui.set_tool_state(WidgetId(4242), ToolId(1), true),
+        Err(GuiError::WidgetNotFound(4242))
+    );
 }
