@@ -569,6 +569,12 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines = []
     lines.append("# Cross-Platform Screenshot Matrix Gallery")
     lines.append("")
+    lines.append("> **Visual Gallery Hub**:")
+    lines.append("> - [Example Application Gallery](example-gallery.md) — runnable application and widget walkthroughs with code links")
+    lines.append("> - [Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md) — 5-platform visual comparison matrix")
+    lines.append("> - [Widget Screenshot Gallery](widget-screenshot-gallery.md) — compact visual index of all primitive widgets")
+    lines.append("> - [Testing Matrix](testing-matrix.md) — canonical test status & capture evidence")
+    lines.append("")
     lines.append("This document is the canonical visual comparison matrix for `native-gui-rs` across all 5 target platform backends:")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")

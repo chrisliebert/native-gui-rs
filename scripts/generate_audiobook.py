@@ -55,14 +55,16 @@ Output layout (default ``dist/audiobook/``):
 * ``the-native-contract.<ext>`` -- with ``--single-file``: the whole book as a
   single file; M4B output carries per-chapter markers.
 
-Runs are resumable: existing chapter outputs (and leftover chapter WAVs from an
-interrupted MP3 run) are skipped unless ``--force`` is passed, and the manifest
-accumulates results across partial runs.
+Runs are incremental: chapter narration is hashed and existing output is reused
+only when its recorded narration matches. Leftover chapter WAVs from an
+interrupted MP3 run are also reused only when their recorded narration matches.
+Use ``--force`` to regenerate selected chapters regardless of their hashes.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import posixpath
@@ -1065,16 +1067,33 @@ def _worker_render(payload: dict) -> dict:
     }
 
 
-def _chapter_needs_render(chapter: Chapter, args: argparse.Namespace, out_dir: Path) -> bool:
-    """True when a chapter has no final audio and no reusable WAV on disk."""
+def _chapter_needs_render(
+    chapter: Chapter,
+    args: argparse.Namespace,
+    out_dir: Path,
+    manifest: Optional[dict] = None,
+    narration_hash: str = "",
+) -> bool:
+    """True unless a matching final output or resumable WAV is present."""
 
     if args.force:
         return True
+    previous = (manifest or {}).get("chapters", {}).get(chapter.rel, {})
+    # Manifests created before content hashing are deliberately refreshed once.
+    matches_narration = bool(narration_hash) and previous.get("narration_sha256") == narration_hash
     wav = out_dir / _chapter_output_name(chapter, "wav")
     final = out_dir / _chapter_output_name(chapter, args.format)
-    if final.is_file():
+    try:
+        legacy_output_is_current = (
+            not previous.get("narration_sha256")
+            and final.is_file()
+            and final.stat().st_mtime >= chapter.path.stat().st_mtime
+        )
+    except OSError:
+        legacy_output_is_current = False
+    if (matches_narration or legacy_output_is_current) and final.is_file():
         return False
-    if args.format == "mp3" and wav.is_file():
+    if matches_narration and args.format == "mp3" and wav.is_file():
         return False  # leftover WAVs from an interrupted run are reused
     return True
 
@@ -1084,11 +1103,17 @@ def _render_chapters_parallel(
     prepared: dict[str, list[NarrationBlock]],
     args: argparse.Namespace,
     out_dir: Path,
+    manifest: dict,
     mp3_encoder: Optional[Mp3Encoder] = None,
 ) -> dict[str, ChapterResult]:
     """Render every chapter that needs synthesis across ``--jobs`` workers."""
 
-    pending = [c for c in selected if _chapter_needs_render(c, args, out_dir)]
+    pending = [
+        chapter for chapter in selected
+        if _chapter_needs_render(
+            chapter, args, out_dir, manifest, narration_sha256(prepared[chapter.rel])
+        )
+    ]
     if not pending:
         return {}
     print(f"Rendering {len(pending)} chapter(s) with {args.jobs} parallel workers ...")
@@ -1390,7 +1415,10 @@ def command_list(chapters: Sequence[Chapter], manifest: dict, args: argparse.Nam
         estimate = words / WORDS_PER_MINUTE * 60
         entry = manifest.get("chapters", {}).get(chapter.rel, {})
         recorded = entry.get("output")
-        state = "done" if recorded and (args.out_dir / recorded).is_file() else "pending"
+        narration_hash = narration_sha256(_narration_for(chapter, args))
+        state = "done" if not _chapter_needs_render(
+            chapter, args, args.out_dir, manifest, narration_hash
+        ) else "stale" if recorded and (args.out_dir / recorded).is_file() else "pending"
         title = chapter.title if len(chapter.title) <= 58 else chapter.title[:55] + "..."
         print(f"{chapter.index:>3}  {title:<58} {words:>6}  {_fmt_seconds(estimate):>7}  {state}")
     print("-" * 92)
@@ -1422,6 +1450,13 @@ def _narration_for(chapter: Chapter, args: argparse.Namespace) -> list[Narration
         if announcement and not opens_with_its_title:
             blocks.insert(0, NarrationBlock(text=announcement, kind="heading"))
     return blocks
+
+
+def narration_sha256(blocks: Sequence[NarrationBlock]) -> str:
+    """Return a stable digest of the exact narration submitted to the engine."""
+
+    narration = "\n\n".join(block.text for block in blocks)
+    return hashlib.sha256(narration.encode("utf-8")).hexdigest()
 
 
 def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> int:
@@ -1462,7 +1497,8 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
     render_results: dict[str, ChapterResult] = {}
     if engine is not None and args.jobs > 1:
         render_results = _render_chapters_parallel(
-            selected, prepared, args, out_dir, mp3_encoder if args.format == "mp3" else None
+            selected, prepared, args, out_dir, manifest,
+            mp3_encoder if args.format == "mp3" else None,
         )
 
     text_dir = out_dir / "text"
@@ -1486,6 +1522,7 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             source=chapter.rel,
             words=words,
             chars=sum(len(b.text) for b in blocks),
+            narration_sha256=narration_sha256(blocks),
         )
 
         if args.dry_run:
@@ -1502,7 +1539,9 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
         else:
             recorded = previous.get("output")
             wav_output = out_dir / _chapter_output_name(chapter, "wav")
-            if recorded and (out_dir / recorded).is_file() and not args.force:
+            if not _chapter_needs_render(
+                chapter, args, out_dir, manifest, entry["narration_sha256"]
+            ) and recorded:
                 print(f"    skip (already generated: {recorded})")
                 total_seconds += float(previous.get("duration_seconds") or 0.0)
             else:
@@ -1512,7 +1551,9 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                     result is None
                     and args.format == "mp3"
                     and wav_output.is_file()
-                    and not args.force
+                    and not _chapter_needs_render(
+                        chapter, args, out_dir, manifest, entry["narration_sha256"]
+                    )
                 ):
                     result = ChapterResult(duration_seconds=_wav_duration(wav_output))
                     print("    reusing chapter WAV from an earlier run")
