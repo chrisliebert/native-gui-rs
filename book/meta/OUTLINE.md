@@ -33,11 +33,11 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.7 | polished* |
-| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.6 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.0 | polished* |
-| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.6 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.6 | polished* |
-| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.1 | polished* |
+| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.2 | polished* |
+| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.7 | polished* |
+| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.7 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.7 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.6 | polished* |

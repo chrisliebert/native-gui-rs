@@ -154,6 +154,9 @@ end to end — including the lane's answer for a runtime orientation switch — 
 and Cocoa still refuse the kind with the typed `UnsupportedWidget("toolbar")` error
 until their compositions land (Chapter 5).
 
+![Native Toolbar control with icon tools](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
+*Figure 10.2: Native toolbar strip composed on Windows Win32 with checkable, radio, and push tools (gui_widget_toolbar).*
+
 ### State-dependent commands
 
 Menus that offer Undo, Redo, Clear, or Save should reflect whether they can act.
