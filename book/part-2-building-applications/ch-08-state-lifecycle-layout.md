@@ -196,6 +196,55 @@ generated `WidgetId` into a local so your event code can compare against it.
 the builder language, you are never blocked — and "the builder gained a method for
 it" is a perfectly good library improvement to file.
 
+### The `ui!` and `menu!` macros
+
+The builder above is the *dynamic* path: you construct a `Node` tree per render,
+with flex style attached. For the part of an app that never varies — the window and
+the fixed controls — `src/declarative.rs` also ships two statement macros that lower
+to the same `create`/`attach`/`set_*` calls and bind ids in your scope. `ui!` takes
+literals (it is a static tree, not a template language), and any node may carry an
+attribute group that maps one-to-one onto the `Ui::set_*` API:
+
+```rust
+use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::{Color, Ui};
+
+let mut ui = Ui::new(MockBackend::default());
+
+native_gui_rs::ui! { ui =>
+    window root: "Demo" => {
+        label status (tooltip: "Current count"): "Counter: 0",
+        container panel (direction: horizontal, bg: Color::rgb(24, 28, 34)): {
+            button increment: "+1",
+            progress_bar load (value: 40),
+        },
+    }
+}
+
+native_gui_rs::menu! { ui => root:
+    file "File" {
+        quit "Quit" @ "Ctrl+Q",
+    },
+}
+// `root`, `status`, `increment`, `load`, and `quit` are ordinary ids from here on.
+```
+
+The attribute vocabulary is the setting API itself: `size: (width, height)`,
+`tooltip: "<literal>"`, `enabled: <bool>`, `checked: <bool>`, `value: <i32>`,
+`direction: horizontal|vertical`, and `bg: <color expr>` each expand to the setter of
+the same name, so the guard rules you already know apply unchanged — an attribute a
+kind does not accept panics with a `ui!:` message, exactly like a wrong kind does.
+`menu!` builds the bar from submenu blocks and `<id> "<label>" @ "<shortcut>"`
+items, attaches it to the window you name, and binds every submenu and item id so
+`on_menu_item_selected` can match them.
+
+Two differences matter in practice. Layout concerns (`gap`, `padding`, `flex_grow`,
+wrapping) stay on the `Node` path — the macros deliberately keep the static-tree
+contract and do not grow into a layout language. And because `ui!` is
+`macro_rules!`, its mistakes are token-level: the compiler points at the offending
+tokens rather than at a typed diagnostic. That trade is why `Node` remains the
+dynamic API and the macros are an ergonomic layer over it, not a replacement.
+
 > **Platform note.** A few container behaviors are native per lane: GTK containers
 > are `gtk::Box` inside `gtk::ScrolledWindow` (scrolling via `set_container_scroll`),
 > Win32 containers are custom-class windows re-laid-out on resize. The rectangles
@@ -233,6 +282,8 @@ plain.
   resizes automatic, and `natural_size` lets lanes supply intrinsic sizes.
 - The declarative builder lowers a window description to `create`/`attach` calls;
   `bind_id` captures generated ids; raw Taffy styles remain available.
+- `ui!` declares the static half of a tree (its attributes map onto `Ui::set_*`)
+  and `menu!` does the same for a menu bar; dynamic layout stays on `Node`.
 - Sync discipline: dirty flags in the model, change-only writes via `Bindings`,
   event-driven layout — idle frames cost nothing.
 
@@ -250,6 +301,7 @@ plain.
 
 *Sources:* `src/state.rs`, `src/declarative.rs`, `src/ui.rs` (`compute_layout`,
 `set_layout_root`, lifecycle), `src/bindings.rs`, `examples/gui_declarative_demo.rs`,
+`examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
 `examples/common/todo_board.rs`.
 
 **Next:** [Chapter 9 — Events and Input](ch-09-events-and-input.md) →

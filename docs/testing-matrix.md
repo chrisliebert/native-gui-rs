@@ -76,6 +76,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
 | Preferences | `gui_preferences` | `mock_preferences` |
+| Wizard | `gui_wizard` | `mock_wizard` |
 | Paint | `gui_paint` | `mock_paint` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
@@ -110,6 +111,17 @@ and failed writes. The focused checks are:
 ```bash
 cargo check --example gui_preferences --features gtk-backend
 cargo run --example mock_preferences
+```
+
+The wizard pair covers the composition-only multi-step flow: per-page validation
+(each reason), blocked forward navigation that keeps the answers, conditional
+routing (paid plans visit billing, free plans skip it), Back mirroring the route,
+the review gate and commit, cancellation, and the masked summary. The focused
+checks are:
+
+```bash
+cargo check --example gui_wizard --features gtk-backend
+cargo run --example mock_wizard
 ```
 
 The background-tasks pair covers the `UiProxy` contract: FIFO command

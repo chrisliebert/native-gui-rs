@@ -178,14 +178,64 @@ ui.set_value(progress, 42)?;                      // value-capable kinds
 ui.set_background_color(header, Color::rgb(0xEE, 0xEE, 0xEE))?;
 ```
 
+## Tool strips are a model, not ad-hoc rows
+
+Toolbars in this repository started as horizontal `Container`s full of `Button`s — a
+composition that works, but leaves the application owning every detail of tool state.
+`WidgetKind::Toolbar` (NPC-007, B-098) turns that composition into a shared model: a
+`Vec<ToolbarItem>` of `Tool(ToolSpec { .. })` rows and `Separator` gaps, applied with
+`ui.set_toolbar_items(toolbar, items)?`.
+
+Three properties of the model are worth internalising before you use it:
+
+- **`ToolId` is yours.** The model never mints or reuses ids, and ids stay valid
+  across rebuilds and reorders — so a `ToolActivated` maps back to a command without
+  title matching, the same lesson Chapter 10 teaches about list indexes.
+- **Programmatic state is silent.** `ui.set_tool_state(toolbar, id, checked)?`
+  enforces radio exclusivity (checking a member unchecks its group peers) and returns
+  the tools that actually changed, in toolbar order, instead of emitting events.
+  Events are for users: the native lane (or the Mock injector) reports a real toggle
+  as one `ToolToggled` per changed tool.
+- **Validation is part of the contract.** `ui.set_toolbar_items` rejects duplicate ids
+  and radio groups whose owner is missing or not checkable *before* recording
+  anything, so a rejected list leaves the previous rows untouched — the same
+  all-or-nothing rule as the picker preferences in Chapter 11.
+
+At the tracked version the shared model, its rules, its events, and the deterministic
+Mock reference are in place; the native compositions land separately (NPC-008, B-099),
+and until they do the Win32, GTK4, and Cocoa lanes refuse the kind with
+`UnsupportedWidget("toolbar")` rather than faking a tool strip.
+
+Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
+in `src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
+own, and neither does a backend:
+
+```rust
+// src/ui.rs — the guard is a table lookup, not a kind list
+pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+    let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
+    spec.selected_index = Some(index);
+    self.backend.set_selected_index(widget_id, index)
+}
+
+// src/widgets.rs — the single source of truth (excerpt)
+WidgetProperty::SelectedIndex => &[
+    WidgetKind::Tabs,
+    WidgetKind::ComboBox,
+    WidgetKind::DataList,
+    WidgetKind::ListView,
+],
+```
+
 What the pattern buys you:
 
 - **Fail fast, fail typed.** Calling `set_range` on a `Label` returns
   `UnsupportedWidget("set_range")` — you learn immediately, in tests, not visually
   on one platform months later.
-- **One validation, four implementations.** The kind guard is written in `Ui` and
-  repeated in each backend; a backend that forgets is caught by the Mock-parity test
-  discipline (Chapter 22).
+- **One table, every guard.** The applicability table in `src/widgets.rs` is the only
+  place the allowed kinds live; `Ui` and each backend ask it
+  (`WidgetSpec::ensure_property` or a native-widget helper) instead of repeating
+  `matches!` lists, and the guard-matrix test keeps the two in lockstep (Chapter 24).
 - **Queryability.** Because step 3 updates the spec before the backend call, the
   shared model always reflects the logical state of the UI, even on backends whose
   native mirror lags. `ui.widget(id)` is the single inspectable truth.

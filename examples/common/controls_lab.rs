@@ -59,7 +59,7 @@ pub struct CatalogEntry {
 }
 
 /// Every portable widget kind, grouped by category.
-pub const CATALOG: [CatalogEntry; 27] = [
+pub const CATALOG: [CatalogEntry; 30] = [
     CatalogEntry {
         kind: WidgetKind::Window,
         name: "Window",
@@ -203,6 +203,24 @@ pub const CATALOG: [CatalogEntry; 27] = [
         name: "FileChooserDialog",
         category: Category::Feedback,
         description: "Native open/save picker",
+    },
+    CatalogEntry {
+        kind: WidgetKind::ColorDialog,
+        name: "ColorDialog",
+        category: Category::Feedback,
+        description: "Portable RGBA colour picker (native mappings pending)",
+    },
+    CatalogEntry {
+        kind: WidgetKind::FontDialog,
+        name: "FontDialog",
+        category: Category::Feedback,
+        description: "Portable font picker (native mappings pending)",
+    },
+    CatalogEntry {
+        kind: WidgetKind::Toolbar,
+        name: "Toolbar",
+        category: Category::Layout,
+        description: "Portable tool strip (shared model; native mappings pending)",
     },
     CatalogEntry {
         kind: WidgetKind::Canvas,
@@ -491,7 +509,7 @@ mod tests {
         assert!(rows.iter().any(|row| row.contains("DataList")));
 
         lab.set_category(Some(Category::Layout));
-        assert_eq!(lab.visible_rows().len(), 6);
+        assert_eq!(lab.visible_rows().len(), 7);
     }
 
     #[test]
@@ -592,7 +610,7 @@ mod tests {
         let mut lab = LabState::new();
         lab.set_query("grid");
         let summary = lab.summary();
-        assert!(summary.contains("27 entries"));
+        assert!(summary.contains("30 entries"));
         assert!(summary.contains("1 visible"));
         assert!(summary.contains("value=35"));
     }

@@ -366,9 +366,36 @@ impl DataGrid {
 /// - `container <id>: { ...children... }`
 /// - `any <id>: [<WidgetKind expr>]` — any widget kind without text.
 ///
+/// Any node may carry an optional parenthesized attribute group right after
+/// its id. Attributes are applied through the ordinary `Ui::set_*` calls and
+/// map one-to-one onto them:
+///
+/// - `size: (width, height)` — [`Ui::set_size`]
+/// - `tooltip: "<literal>"` — [`Ui::set_tooltip`]
+/// - `enabled: <bool expr>` — [`Ui::set_enabled`]
+/// - `checked: <bool expr>` — [`Ui::set_checked`] (checkbox / radio button)
+/// - `value: <i32 expr>` — [`Ui::set_value`] (slider / spin box / progress bar)
+/// - `direction: horizontal` or `direction: vertical` —
+///   [`Ui::set_container_direction`] (container / group box / split pane)
+/// - `bg: <color expr>` — [`Ui::set_background_color`]
+///
+/// A setter that rejects the widget kind panics with a `ui!: <attribute>`
+/// message, the same way an unknown kind does: a wrong attribute is a
+/// programming error, not a runtime condition. `gap` and `padding` are layout
+/// concerns and stay on the dynamic [`Node`] path.
+///
+/// # `ui!` versus `Node`
+///
+/// `ui!` builds a *static* tree once — the widgets an app always has — and
+/// binds their ids for later updates and event matching. [`Node`] with
+/// `DeclarativeUi::render` is the *dynamic* path: it re-renders a tree that
+/// can vary per call and carries flexbox style (gap, padding, growth,
+/// wrapping). Use `ui!` for the app skeleton and `Node` for content that
+/// depends on runtime data.
+///
 /// ```
 /// use native_gui_rs::backend::mock::MockBackend;
-/// use native_gui_rs::{Ui, WidgetKind};
+/// use native_gui_rs::{Color, Ui, WidgetKind};
 ///
 /// let mut ui = Ui::new(MockBackend::default());
 ///
@@ -380,16 +407,29 @@ impl DataGrid {
 ///             text_input name: "Ada",
 ///             progress_bar progress,
 ///         },
+///         label status (tooltip: "Shows progress", size: (240, 24)): "Ready",
+///         container panel (direction: horizontal, bg: Color::rgb(24, 28, 34)): {
+///             slider zoom (value: 7),
+///         },
 ///     }
 /// }
 ///
-/// assert_eq!(ui.widget_count(), 6);
+/// assert_eq!(ui.widget_count(), 9);
 /// assert_eq!(ui.widget(go).and_then(|spec| spec.text.as_deref()), Some("Click"));
 /// assert_eq!(ui.widget(progress).and_then(|spec| spec.parent), Some(form));
-/// # let _ = (root, greeting, name);
+/// assert_eq!(ui.widget(status).and_then(|spec| spec.tooltip.as_deref()), Some("Shows progress"));
+/// assert_eq!(ui.widget(zoom).and_then(|spec| spec.value), Some(7));
+/// # let _ = (root, greeting, name, panel);
 /// ```
 #[macro_export]
 macro_rules! ui {
+    ( $ui:expr => window $root:ident ( $($attrs:tt)* ) : $title:expr => { $($children:tt)* } ) => {
+        let $root = $ui
+            .create($crate::WidgetKind::Window, Some($title))
+            .expect("ui!: create Window");
+        $crate::__ngrs_ui_attrs!($ui, $root, $($attrs)*,);
+        $crate::__ngrs_ui_children!($ui, $root, $($children)*);
+    };
     ( $ui:expr => window $root:ident : $title:expr => { $($children:tt)* } ) => {
         let $root = $ui
             .create($crate::WidgetKind::Window, Some($title))
@@ -407,6 +447,36 @@ macro_rules! __ngrs_ui_children {
     ( $ui:expr, $parent:ident, ) => {};
     // Consume the comma between two children.
     ( $ui:expr, $parent:ident, , $($rest:tt)* ) => {
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Leaf widgets with literal text and an attribute group.
+    ( $ui:expr, $parent:ident, label $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
+        $crate::__ngrs_ui_leaf!($ui, $parent, Label, $name, $text, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, button $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
+        $crate::__ngrs_ui_leaf!($ui, $parent, Button, $name, $text, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, checkbox $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
+        $crate::__ngrs_ui_leaf!($ui, $parent, Checkbox, $name, $text, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, text_input $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
+        $crate::__ngrs_ui_leaf!($ui, $parent, TextInput, $name, $text, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, text_area $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
+        $crate::__ngrs_ui_leaf!($ui, $parent, TextArea, $name, $text, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    // Textless leaf widgets with an attribute group.
+    ( $ui:expr, $parent:ident, progress_bar $name:ident ( $($attrs:tt)* ) $($rest:tt)* ) => {
+        $crate::__ngrs_ui_plain_leaf!($ui, $parent, ProgressBar, $name, $($attrs)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+    ( $ui:expr, $parent:ident, slider $name:ident ( $($attrs:tt)* ) $($rest:tt)* ) => {
+        $crate::__ngrs_ui_plain_leaf!($ui, $parent, Slider, $name, $($attrs)*);
         $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
     };
     // Leaf widgets with literal text.
@@ -460,6 +530,16 @@ macro_rules! __ngrs_ui_children {
         $ui.attach($parent, $name).expect("ui!: attach Slider");
         $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
     };
+    // Containers with an attribute group recurse into their children first.
+    ( $ui:expr, $parent:ident, container $name:ident ( $($attrs:tt)* ) : { $($children:tt)* } $($rest:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::Container, None)
+            .expect("ui!: create Container");
+        $ui.attach($parent, $name).expect("ui!: attach Container");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__ngrs_ui_children!($ui, $name, $($children)*);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
     // Containers recurse into their own children first.
     ( $ui:expr, $parent:ident, container $name:ident : { $($children:tt)* } $($rest:tt)* ) => {
         let $name = $ui
@@ -469,6 +549,15 @@ macro_rules! __ngrs_ui_children {
         $crate::__ngrs_ui_children!($ui, $name, $($children)*);
         $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
     };
+    // Escape hatch with an attribute group.
+    ( $ui:expr, $parent:ident, any $name:ident ( $($attrs:tt)* ) : [ $kind:expr ] $($rest:tt)* ) => {
+        let $name = $ui
+            .create($kind, None)
+            .expect("ui!: create widget");
+        $ui.attach($parent, $name).expect("ui!: attach widget");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
     // Escape hatch: any widget kind without text.
     ( $ui:expr, $parent:ident, any $name:ident : [ $kind:expr ] $($rest:tt)* ) => {
         let $name = $ui
@@ -476,6 +565,177 @@ macro_rules! __ngrs_ui_children {
             .expect("ui!: create widget");
         $ui.attach($parent, $name).expect("ui!: attach widget");
         $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+    };
+}
+
+/// Internal helper for [`ui!`]: creates one leaf with literal text, attaches
+/// it, and applies its attribute group. Not part of the public API.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_ui_leaf {
+    ( $ui:expr, $parent:ident, $kind:ident, $name:ident, $text:expr, $($attrs:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::$kind, Some($text))
+            .expect(concat!("ui!: create ", stringify!($kind)));
+        $ui.attach($parent, $name)
+            .expect(concat!("ui!: attach ", stringify!($kind)));
+        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+    };
+}
+
+/// Internal helper for [`ui!`]: creates one textless leaf, attaches it, and
+/// applies its attribute group. Not part of the public API.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_ui_plain_leaf {
+    ( $ui:expr, $parent:ident, $kind:ident, $name:ident, $($attrs:tt)* ) => {
+        let $name = $ui
+            .create($crate::WidgetKind::$kind, None)
+            .expect(concat!("ui!: create ", stringify!($kind)));
+        $ui.attach($parent, $name)
+            .expect(concat!("ui!: attach ", stringify!($kind)));
+        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+    };
+}
+
+/// Internal attribute application for [`ui!`] nodes; not part of the public
+/// API. Consumes a comma-separated attribute list in any order; a trailing
+/// comma is optional.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_ui_attrs {
+    ( $ui:expr, $name:ident, ) => {};
+    // Consume the separator between two attributes (also a trailing comma).
+    ( $ui:expr, $name:ident, , $($rest:tt)* ) => {
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, size: ( $width:expr, $height:expr ) $($rest:tt)* ) => {
+        $ui.set_size($name, $width, $height).expect("ui!: size");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, tooltip: $text:literal , $($rest:tt)* ) => {
+        $ui.set_tooltip($name, $text).expect("ui!: tooltip");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, enabled: $enabled:expr , $($rest:tt)* ) => {
+        $ui.set_enabled($name, $enabled).expect("ui!: enabled");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, checked: $checked:expr , $($rest:tt)* ) => {
+        $ui.set_checked($name, $checked).expect("ui!: checked");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, value: $value:expr , $($rest:tt)* ) => {
+        $ui.set_value($name, $value).expect("ui!: value");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, direction: horizontal , $($rest:tt)* ) => {
+        $ui.set_container_direction($name, $crate::ContainerDirection::Horizontal)
+            .expect("ui!: direction");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, direction: vertical , $($rest:tt)* ) => {
+        $ui.set_container_direction($name, $crate::ContainerDirection::Vertical)
+            .expect("ui!: direction");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, bg: $color:expr , $($rest:tt)* ) => {
+        $ui.set_background_color($name, $color).expect("ui!: bg");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+}
+
+/// Builds, populates, and attaches a window menu bar from a terse block.
+///
+/// Submenus and items are declared with ids that become ordinary `MenuId` /
+/// `MenuItemId` values in the caller's scope, so `Ui::on_menu_item_selected`
+/// and event matching work exactly as with the imperative calls.
+///
+/// Grammar:
+/// - `menu! { <ui> => <window-id>: ...entries... }` — attaches the bar to the
+///   window; the bar id stays internal (`__ngrs_menu_bar`).
+/// - `menu! { <ui> => <window-id> as <bar-id>: ...entries... }` — also binds
+///   the bar id (for example to reuse it through `Ui::attach_context_menu`).
+/// - Submenu: `<id> "<label>" { ...items... }`, comma-separated; a trailing
+///   comma is allowed.
+/// - Item: `<id> "<label>"` or `<id> "<label>" @ "<shortcut>"`; the
+///   shortcut registers exactly like [`Ui::add_menu_item_with_shortcut`].
+///
+/// ```
+/// use native_gui_rs::backend::mock::MockBackend;
+/// use native_gui_rs::Ui;
+///
+/// let mut ui = Ui::new(MockBackend::default());
+///
+/// native_gui_rs::ui! { ui => window root: "Menus" => { label body: "hi", } }
+/// native_gui_rs::menu! { ui => root:
+///     file "File" {
+///         new "New" @ "Ctrl+N",
+///         quit "Quit" @ "Ctrl+Q",
+///     },
+///     help "Help" {
+///         about "About",
+///     },
+/// }
+///
+/// assert_eq!(ui.backend().menus.get(&file).map(Vec::len), Some(2));
+/// assert_eq!(ui.backend().menu_shortcuts.get(&new).map(String::as_str), Some("Ctrl+N"));
+/// # let _ = (root, quit, help, about);
+/// ```
+#[macro_export]
+macro_rules! menu {
+    ( $ui:expr => $window:ident as $bar:ident : $($entries:tt)* ) => {
+        let $bar = $ui.create_menu().expect("menu!: create menu bar");
+        $crate::__ngrs_menu_entries!($ui, $bar, $($entries)*);
+        $ui.attach_menu_to_window($window, $bar)
+            .expect("menu!: attach menu bar to window");
+    };
+    ( $ui:expr => $window:ident : $($entries:tt)* ) => {
+        let __ngrs_menu_bar = $ui.create_menu().expect("menu!: create menu bar");
+        $crate::__ngrs_menu_entries!($ui, __ngrs_menu_bar, $($entries)*);
+        $ui.attach_menu_to_window($window, __ngrs_menu_bar)
+            .expect("menu!: attach menu bar to window");
+    };
+}
+
+/// Internal recursion for [`menu!`]: one submenu per entry. Not part of the
+/// public API.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_menu_entries {
+    ( $ui:expr, $bar:ident, ) => {};
+    ( $ui:expr, $bar:ident, , $($rest:tt)* ) => {
+        $crate::__ngrs_menu_entries!($ui, $bar, $($rest)*);
+    };
+    ( $ui:expr, $bar:ident, $submenu:ident $label:literal { $($items:tt)* } $($rest:tt)* ) => {
+        let $submenu = $ui
+            .add_submenu($bar, $label)
+            .expect("menu!: add submenu");
+        $crate::__ngrs_menu_items!($ui, $submenu, $($items)*);
+        $crate::__ngrs_menu_entries!($ui, $bar, $($rest)*);
+    };
+}
+
+/// Internal recursion for [`menu!`]: one item per entry, with an optional
+/// `@ "shortcut"`. Not part of the public API.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ngrs_menu_items {
+    ( $ui:expr, $menu:ident, ) => {};
+    ( $ui:expr, $menu:ident, , $($rest:tt)* ) => {
+        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
+    };
+    ( $ui:expr, $menu:ident, $item:ident $label:literal @ $shortcut:literal $($rest:tt)* ) => {
+        let $item = $ui
+            .add_menu_item_with_shortcut($menu, $label, Some($shortcut))
+            .expect("menu!: add menu item");
+        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
+    };
+    ( $ui:expr, $menu:ident, $item:ident $label:literal $($rest:tt)* ) => {
+        let $item = $ui
+            .add_menu_item($menu, $label)
+            .expect("menu!: add menu item");
+        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
     };
 }
 
@@ -641,6 +901,155 @@ mod tests {
             Some("Dark mode")
         );
         assert_eq!(ui.widget(sep).and_then(|spec| spec.parent), Some(root));
+    }
+
+    /// DX-006: per-node attribute groups apply through the `Ui::set_*` calls.
+    #[test]
+    fn ui_macro_applies_attribute_groups() {
+        use crate::backend::mock::MockBackend;
+        use crate::{Color, ContainerDirection, Ui};
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui =>
+            window root (size: (900, 600)): "Attr demo" => {
+                label greeting (tooltip: "Tip", size: (120, 24)): "Hello",
+                button go (enabled: false): "Click",
+                checkbox flag (checked: true): "Flag",
+                progress_bar load (value: 40),
+                container row (direction: horizontal, bg: Color::rgb(20, 30, 40)): {
+                    slider zoom (value: 7),
+                },
+                any badge (size: (10, 10), tooltip: "pinned"): [WidgetKind::Label],
+            }
+        }
+
+        assert_eq!(ui.widget(root).and_then(|spec| spec.size), Some((900, 600)));
+        assert_eq!(
+            ui.widget(greeting).and_then(|spec| spec.tooltip.as_deref()),
+            Some("Tip")
+        );
+        assert_eq!(
+            ui.widget(greeting).and_then(|spec| spec.size),
+            Some((120, 24))
+        );
+        assert_eq!(ui.widget(go).and_then(|spec| spec.enabled), Some(false));
+        assert_eq!(ui.widget(flag).and_then(|spec| spec.checked), Some(true));
+        assert_eq!(ui.widget(load).and_then(|spec| spec.value), Some(40));
+        assert_eq!(
+            ui.widget(row).and_then(|spec| spec.container_direction),
+            Some(ContainerDirection::Horizontal)
+        );
+        assert_eq!(
+            ui.widget(row).and_then(|spec| spec.background_color),
+            Some(Color::rgb(20, 30, 40))
+        );
+        assert_eq!(ui.widget(zoom).and_then(|spec| spec.value), Some(7));
+        assert_eq!(
+            ui.widget(badge).and_then(|spec| spec.tooltip.as_deref()),
+            Some("pinned")
+        );
+        // Attribute groups do not disturb tree wiring.
+        assert_eq!(ui.widget(zoom).and_then(|spec| spec.parent), Some(row));
+        assert_eq!(ui.widget(load).and_then(|spec| spec.parent), Some(root));
+    }
+
+    /// DX-006: a single attribute needs no trailing comma; several need only
+    /// the separators between them.
+    #[test]
+    fn ui_macro_accepts_optional_trailing_comma_in_attributes() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui =>
+            window root: "Attr demo" => {
+                label one (tooltip: "single"): "One",
+                label two (size: (80, 20), tooltip: "pair"): "Two",
+            }
+        }
+
+        assert_eq!(
+            ui.widget(one).and_then(|spec| spec.tooltip.as_deref()),
+            Some("single")
+        );
+        assert_eq!(ui.widget(two).and_then(|spec| spec.size), Some((80, 20)));
+        assert_eq!(
+            ui.widget(two).and_then(|spec| spec.tooltip.as_deref()),
+            Some("pair")
+        );
+    }
+
+    /// DX-006: `menu!` builds the submenu/item structure, registers
+    /// shortcuts, attaches the bar, and binds ids the event loop can match.
+    #[test]
+    fn menu_macro_builds_attaches_and_binds_menu_ids() {
+        use crate::backend::mock::MockBackend;
+        use crate::{MenuItemId, Ui, UiEvent};
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui => window root: "Menus" => { label _body: "hi", } }
+        crate::menu! { ui => root:
+            file "File" {
+                new "New" @ "Ctrl+N",
+                open "Open",
+            },
+            edit "Edit" {
+                _copy "Copy",
+            },
+        }
+
+        // Structure: two submenus on the bar, each with its own items.
+        let menus = &ui.backend().menus;
+        assert_eq!(menus.get(&file).map(Vec::len), Some(2));
+        assert_eq!(menus.get(&edit).map(Vec::len), Some(1));
+        assert_eq!(
+            menus.get(&file).map(|items| items[0]),
+            Some(MenuItemId(new.0))
+        );
+        // Only the `@`-annotated item carries an accelerator.
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&new).map(String::as_str),
+            Some("Ctrl+N")
+        );
+        assert_eq!(ui.backend().menu_shortcuts.get(&open), None);
+
+        // Bound ids round-trip through the ordinary event loop.
+        ui.backend_mut().push_event(UiEvent::MenuItemSelected {
+            menu_id: file,
+            item_id: new,
+        });
+        let mut seen = false;
+        let dispatched = ui
+            .dispatch_events(|event| {
+                if let UiEvent::MenuItemSelected { menu_id, item_id } = event {
+                    seen = menu_id == file && item_id == new;
+                }
+            })
+            .expect("dispatch should succeed");
+        assert!(
+            dispatched == 1 && seen,
+            "menu! ids match the dispatched event"
+        );
+    }
+
+    /// DX-006: the `as` form also binds the bar so it can double as a context
+    /// menu.
+    #[test]
+    fn menu_macro_binds_the_bar_when_named() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui => window root: "Menus" => { label body: "hi", } }
+        crate::menu! { ui => root as bar:
+            _file "File" {
+                _new "New",
+            },
+        }
+
+        ui.attach_context_menu(body, bar)
+            .expect("named bar can be reused as a context menu");
+        assert_eq!(ui.backend().context_menus.get(&body), Some(&bar));
     }
 
     #[test]

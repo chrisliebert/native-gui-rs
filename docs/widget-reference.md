@@ -104,7 +104,7 @@ Every widget carries portable accessibility metadata (CAP-001):
 - `WidgetSpec::with_accessible_name(...)` / `with_accessible_description(...)` — builders for declarative specs.
 - `AccessibilityState::of(&WidgetSpec)` derives `enabled`/`checked`/`selected` at announcement time; `AccessibleRole::default_actions()` reports the action vocabulary (`press`, `toggle`, `increment`, `decrement`, `expand`, `collapse`, `open`, `select`).
 
-Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no honest role — B-207, live macOS smoke pending); GTK AT-SPI application is tracked in B-205.
+Backend contract: `Backend::set_accessible_name`/`set_accessible_description` default to a typed `GuiError::UnsupportedCapability` — a backend without a native accessibility bridge fails loudly instead of silently ignoring the request. Mock stores the metadata; Win32 serves it through `WM_GETOBJECT`/`IAccessible` for every widget kind — the backend-owned window classes answer directly (B-206) and the standard controls are subclassed to serve the same shared metadata, with parent/sibling navigation and location resolved through window handles while the system standard object keeps providing children, values, and default actions (B-221); Cocoa applies the metadata through the `NSAccessibility` selectors for every mapped widget (`setAccessibilityLabel:`/`setAccessibilityHelp:` on create and on update, plus `setAccessibilityRole:` where AppKit derives no honest role — B-207, live macOS smoke pending); GTK applies `Label` and `Description` through `gtk::Accessible::update_property` at creation and through the live setters, with AT-SPI tree evidence still pending on the Linux lane (B-205).
 
 Example pair: `gui_access` / `mock_access` label a form's controls with accessible names/descriptions and render the live inspector readout — role, announced name, projected state, and the role's action vocabulary — with the Delete row flipping between available and unavailable as the disable toggle drives `set_enabled`; the Mock walkthrough is the CI oracle for the metadata and state-projection rules.
 
@@ -177,11 +177,11 @@ Use this quick index to jump directly to a widget section.
 
 | Category | Widgets |
 |---|---|
-| Core layout | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator) |
+| Core layout | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator), [Toolbar](#toolbar) |
 | Text and actions | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [TextInput](#textinput), [TextArea](#textarea) |
 | Choice and value controls | [Checkbox](#checkbox), [RadioButton](#radiobutton), [ComboBox](#combobox), [Slider](#slider), [SpinBox](#spinbox), [ProgressBar](#progressbar), [DatePicker](#datepicker) |
 | Data and views | [DataList](#datalist), [DataGrid](#datagrid), [ListView](#listview), [TreeView](#treeview), [Image](#image), [Canvas](#canvas) |
-| Dialogs and graphics | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog), [VulkanCanvas](#vulkancanvas) |
+| Dialogs and graphics | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog), [ColorDialog](#colordialog), [FontDialog](#fontdialog), [VulkanCanvas](#vulkancanvas) |
 
 ## Widget details
 
@@ -460,6 +460,38 @@ Use this quick index to jump directly to a widget section.
 - Events: no dedicated alert event; click triggers native dialog.
 - Example: `examples/gui_widget_alert_dialog.rs`
 - Screenshot: pending Linux-lane re-capture (the B-219 deletion removed the contaminated capture; tracked by B-337)
+
+### ColorDialog
+
+- Kind: `WidgetKind::ColorDialog`
+- Purpose: portable RGBA colour picker with an application-owned palette and preferences.
+- Key options: `text` (button label), `color_dialog_data` (`ColorDialogData { initial, custom, full_mode, show_alpha }`, settable through the `WidgetSpec` builder or `Ui::set_color_dialog_data`).
+- Common APIs: `Ui::set_color_dialog_data(...)` (kind-guarded; the shared 16-entry `MAX_CUSTOM_COLORS` cap is enforced and a rejected update leaves the stored preferences untouched).
+- Events: `UiEvent::ColorChanged { color }` — live preview while the dialog is open, capability-gated, so callers must restore their previous state if the final selection is a cancel; `UiEvent::ColorSelected { color: Option<Rgba> }` — exactly one per activation, `None` meaning cancelled. An accepted colour refreshes the stored `initial` so reopening starts where the user finished.
+- Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are landed (NPC-003, B-094); the native mappings — GTK `gtk::ColorDialog`, Win32 `ChooseColorW`, Cocoa `NSColorPanel` sheet — are tracked as NPC-004 (B-095), so those lanes currently answer `UnsupportedWidget("color_dialog")` instead of faking a chooser.
+- Example: pending with the native mappings (B-095)
+
+### FontDialog
+
+- Kind: `WidgetKind::FontDialog`
+- Purpose: portable font picker with effects, a size-range restriction, and (lane-gated) help.
+- Key options: `text` (button label), `font_dialog_data` (`FontDialogData { initial, effects, show_effects, min_size_pt, max_size_pt, fixed_pitch_only }`, settable through the `WidgetSpec` builder or `Ui::set_font_dialog_data`).
+- Common APIs: `Ui::set_font_dialog_data(...)` (kind-guarded; the shared validation rejects non-finite or inverted size ranges before anything is recorded, leaving the stored preferences untouched).
+- Events: `UiEvent::FontChanged { descriptor }` — live preview with the size already clamped to the configured range, capability-gated so callers restore their previous state on a cancel; `UiEvent::FontSelected { selection: Option<(FontDescriptor, FontEffects)> }` — exactly one per activation, `None` meaning cancelled; `UiEvent::HelpRequested { widget_id }` for lanes that offer a help affordance (capability `font_dialog_help`).
+- Range and cancel rules: the accepted descriptor is clamped through `FontDialogData::clamp_size` where the answer is produced (Mock clamps before emitting and the stored `initial` is clamped again on refresh), and a cancel preserves the previously stored descriptor and effects.
+- Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are landed (NPC-005, B-096); the native mappings — GTK `gtk::FontDialog`, Win32 `ChooseFontW`, Cocoa `NSFontPanel` — are tracked as NPC-006 (B-097), so those lanes currently answer `UnsupportedWidget("font_dialog")` instead of faking a chooser.
+- Example: pending with the native mappings (B-097)
+
+### Toolbar
+
+- Kind: `WidgetKind::Toolbar`
+- Purpose: a real tool strip with stable tool ids, replacing ad-hoc horizontal `Container` toolbars.
+- Key options: `toolbar_items` (`Vec<ToolbarItem>` — `ToolbarItem::Tool(ToolSpec { .. })` rows and `ToolbarItem::Separator` gaps, settable through the `WidgetSpec` builder or `Ui::set_toolbar_items`) and `toolbar_orientation` (`Horizontal` by default, `Vertical` where the lane supports it).
+- Model: `ToolId(u64)` is application-owned and never reused by the model, so a `ToolActivated` maps back to a command without title matching. `ToolSpec` carries `label`, `tooltip`, `icon` (an `IconRole`), `display` (`IconAndText`/`IconOnly`/`TextOnly`), `enabled`/`visible`, `checkable`/`checked`, `radio_group` (the id of the group's first member, which owns the group), and `dropdown`. Separators carry no state.
+- Common APIs: `Ui::set_toolbar_items(...)` (kind-guarded; validates unique ids and that every radio group is anchored on a checkable owner before anything is recorded, so a rejected list leaves the previous rows untouched), `Ui::set_toolbar_orientation(...)`, `Ui::update_tool(widget_id, tool_id, ToolUpdate { .. })` (patches label/tooltip/icon/display/enabled/visible/dropdown in place), and `Ui::set_tool_state(widget_id, tool_id, checked)` — the programmatic path, which applies radio exclusivity (checking a member unchecks its group peers), emits no events, and returns the tools whose state changed in toolbar order.
+- Events: `UiEvent::ToolActivated { tool_id }` for a plain tool, `UiEvent::ToolToggled { tool_id, checked }` for a user toggle (one event per changed tool, so switching a radio group reports the uncheck and the check), `UiEvent::ToolDropdown { tool_id }` (the app composes the menu with the existing menu API), `UiEvent::ToolHovered { tool_id: Option<ToolId> }` (capability-gated hot-item tracking), and `UiEvent::ToolContext { tool_id }` for a right-click. A click produces exactly one of activated/toggled/dropdown, and a disabled or hidden tool consumes it silently.
+- Status: the shared model, rules, events, and deterministic Mock behaviour (`MockBackend::click_tool`/`hover_tool`/`context_tool`) are landed (NPC-007, B-098); the native compositions — GTK `gtk::Box` of buttons (GTK4 has no `GtkToolbar`), Win32 `TOOLBARCLASSNAME`, Cocoa `NSToolbar` — are tracked as NPC-008 (B-099), so those lanes currently answer `UnsupportedWidget("toolbar")` instead of faking a toolbar. `toolbar_vertical` is the capability id for lanes whose native control is horizontal-only (Cocoa).
+- Example: pending with the native mappings (B-099)
 
 ### TextInput
 

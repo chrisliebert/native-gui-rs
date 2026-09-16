@@ -125,6 +125,14 @@ Some(Msg::OpenPressed) => ui.activate(open_chooser)?,   // reuses the toolbar fl
 That one call is why the notepad's toolbar and menu cannot drift apart — there is
 one code path, triggered two ways.
 
+The same reasoning now has a shared model behind it. `WidgetKind::Toolbar` (NPC-007,
+B-098) replaces ad-hoc horizontal `Container`s of buttons with `Ui::set_toolbar_items`
+plus stable `ToolId`s, and reports activation through `ToolActivated`/`ToolToggled`
+instead of a bare `Clicked` — so the deferred-action pattern keeps one implementation,
+while the model owns radio exclusivity and tool state. The native compositions arrive
+with NPC-008 (B-099); until then the native lanes refuse the kind with the typed
+`UnsupportedWidget("toolbar")` error (Chapter 5).
+
 ### State-dependent commands
 
 Menus that offer Undo, Redo, Clear, or Save should reflect whether they can act.

@@ -135,6 +135,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence.",
         "widget_doc": "example-gallery.md#app-style-applications",
     },
+    "gui_wizard": {
+        "title": "Setup Wizard",
+        "category": "application",
+        "description": "Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard.",
+        "widget_doc": "example-gallery.md#app-style-applications",
+    },
 
     # Demonstrations & Composite Patterns
     "gui_multi_widget": {

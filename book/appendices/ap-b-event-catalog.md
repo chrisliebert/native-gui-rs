@@ -18,6 +18,16 @@ Chapter 9. (Internal variant `TasksPending` is listed for completeness and is
 | `DateChanged` | `widget_id`, `iso_date` (`YYYY-MM-DD`) | DatePicker |
 | `LinkActivated` | `widget_id`, `url` | LinkLabel |
 
+## Toolbar
+
+| Variant | Fields | Produced by |
+|---|---|---|
+| `ToolActivated` | `widget_id`, `tool_id` | Toolbar plain tools (a click produces exactly one of activated/toggled/dropdown) |
+| `ToolToggled` | `widget_id`, `tool_id`, `checked` | Toolbar checkable tools — one event per changed tool, so a radio switch reports the uncheck and the check. Programmatic `set_tool_state` never emits it |
+| `ToolDropdown` | `widget_id`, `tool_id` | Toolbar dropdown tools; the menu itself stays app-composed |
+| `ToolHovered` | `widget_id`, `tool_id: Option<ToolId>` | Toolbar hot-item tracking where the lane reports it (capability-gated) |
+| `ToolContext` | `widget_id`, `tool_id` | Toolbar right-click (context request) |
+
 ## Selection
 
 | Variant | Fields | Produced by |

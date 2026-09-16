@@ -4,9 +4,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
+use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
+use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId,
-    UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetSpec,
+    UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 #[derive(Debug, Default)]
@@ -19,6 +21,13 @@ pub struct MockBackend {
     pub theme: Option<crate::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<crate::ThemeOverride>>,
+    /// Colour-dialog outcomes injected by `inject_color_dialog_result`
+    /// (NPC-003); an absent entry means "cancelled" so activation stays
+    /// deterministic without a fixture.
+    pub color_dialog_results: HashMap<WidgetId, Option<crate::Rgba>>,
+    /// Font-dialog outcomes injected by `inject_font_dialog_result`
+    /// (NPC-005); an absent entry means "cancelled".
+    pub font_dialog_results: HashMap<WidgetId, Option<(FontDescriptor, FontEffects)>>,
     /// System light/dark preference injected by `inject_system_theme_mode`
     /// (CAP-004c); `None` models "unknown / no detection".
     pub system_theme: Option<crate::ThemeMode>,
@@ -138,6 +147,105 @@ impl MockBackend {
     /// windows answer with `UiEvent::CloseRequested` through the event loop.
     pub fn inject_close_request(&mut self, widget_id: WidgetId) {
         self.push_event(UiEvent::CloseRequested { widget_id });
+    }
+
+    /// Injects the outcome of an activated colour dialog (NPC-003).
+    ///
+    /// The Mock never opens a native chooser. Fixtures call this to script
+    /// exactly what the user did: `Some(color)` accepts that colour (the
+    /// activation emits a `ColorChanged` preview first, then
+    /// `ColorSelected { color: Some(..) }`), and `None` models cancel (one
+    /// `ColorSelected { color: None }`, with the stored initial colour
+    /// untouched). An activation with no injected result is a cancel.
+    pub fn inject_color_dialog_result(&mut self, widget_id: WidgetId, result: Option<crate::Rgba>) {
+        self.color_dialog_results.insert(widget_id, result);
+    }
+
+    /// Injects the outcome of an activated font dialog (NPC-005).
+    ///
+    /// Same scripted contract as [`Self::inject_color_dialog_result`]: with
+    /// `Some((descriptor, effects))` the activation emits a `FontChanged`
+    /// preview (the descriptor's size clamped to the configured range) and
+    /// then `FontSelected { selection: Some(..) }`; `None` models cancel with
+    /// a single `FontSelected { selection: None }` and the stored initial
+    /// descriptor untouched. An activation with no injected result cancels.
+    pub fn inject_font_dialog_result(
+        &mut self,
+        widget_id: WidgetId,
+        result: Option<(FontDescriptor, FontEffects)>,
+    ) {
+        self.font_dialog_results.insert(widget_id, result);
+    }
+
+    /// Simulates a user click on a toolbar tool (NPC-007).
+    ///
+    /// Applies the shared [`crate::toolbar::click_tool`] rules to the stored
+    /// rows and queues the resulting event: a plain tool reports
+    /// `ToolActivated`, a dropdown tool `ToolDropdown`, a checkable tool one
+    /// `ToolToggled` per changed tool (radio exclusivity can uncheck one
+    /// peer), and a disabled or hidden tool consumes the click silently —
+    /// exactly like the native controls.
+    pub fn click_tool(&mut self, widget_id: WidgetId, tool_id: ToolId) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ToolbarItems)?;
+        let interaction = toolbar::click_tool(&mut spec.toolbar_items, tool_id)
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+
+        match interaction {
+            ToolInteraction::Activated(tool_id) => {
+                self.push_event(UiEvent::ToolActivated { widget_id, tool_id });
+            }
+            ToolInteraction::Dropdown(tool_id) => {
+                self.push_event(UiEvent::ToolDropdown { widget_id, tool_id });
+            }
+            ToolInteraction::Toggled(changes) => {
+                for (tool_id, checked) in changes {
+                    self.push_event(UiEvent::ToolToggled {
+                        widget_id,
+                        tool_id,
+                        checked,
+                    });
+                }
+            }
+            ToolInteraction::Ignored(_) => {}
+        }
+        Ok(())
+    }
+
+    /// Simulates the pointer entering (`Some`) or leaving (`None`) a toolbar
+    /// tool (NPC-007).
+    pub fn hover_tool(&mut self, widget_id: WidgetId, tool_id: Option<ToolId>) -> GuiResult<()> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ToolbarItems)?;
+        if let Some(tool_id) = tool_id {
+            if toolbar::find_tool(&spec.toolbar_items, tool_id).is_none() {
+                return Err(GuiError::Backend(
+                    crate::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
+                ));
+            }
+        }
+        self.push_event(UiEvent::ToolHovered { widget_id, tool_id });
+        Ok(())
+    }
+
+    /// Simulates a right-click on a toolbar tool, asking for a context menu
+    /// (NPC-007).
+    pub fn context_tool(&mut self, widget_id: WidgetId, tool_id: ToolId) -> GuiResult<()> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ToolbarItems)?;
+        if toolbar::find_tool(&spec.toolbar_items, tool_id).is_none() {
+            return Err(GuiError::Backend(
+                crate::toolbar::ToolbarError::UnknownTool(tool_id).to_string(),
+            ));
+        }
+        self.push_event(UiEvent::ToolContext { widget_id, tool_id });
+        Ok(())
     }
 }
 
@@ -260,11 +368,12 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn set_checked(&mut self, widget_id: WidgetId, _checked: bool) -> GuiResult<()> {
+    fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.checked = Some(_checked);
+        spec.ensure_property(WidgetProperty::Checked)?;
+        spec.checked = Some(checked);
         Ok(())
     }
 
@@ -272,12 +381,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_value"));
-        }
+        spec.ensure_property(WidgetProperty::Value)?;
 
         spec.value = Some(value);
         Ok(())
@@ -287,9 +391,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_range"));
-        }
+        spec.ensure_property(WidgetProperty::Range)?;
 
         spec.range = Some((min, max));
         Ok(())
@@ -299,9 +401,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-            return Err(GuiError::UnsupportedWidget("set_step"));
-        }
+        spec.ensure_property(WidgetProperty::Step)?;
 
         spec.step = Some(step);
         Ok(())
@@ -311,12 +411,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_index"));
-        }
+        spec.ensure_property(WidgetProperty::SelectedIndex)?;
 
         spec.selected_index = Some(index);
         Ok(())
@@ -326,12 +421,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_selected_indices"));
-        }
+        spec.ensure_property(WidgetProperty::SelectedIndices)?;
 
         spec.selected_indices = indices.to_vec();
         Ok(())
@@ -341,15 +431,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::ListView
-                | WidgetKind::DataList
-                | WidgetKind::DataGrid
-                | WidgetKind::TreeView
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_row_drag"));
-        }
+        spec.ensure_property(WidgetProperty::RowDrag)?;
 
         spec.row_drag_source = source;
         spec.row_drop_target = target;
@@ -376,9 +458,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(spec.kind, WidgetKind::DataList | WidgetKind::ListView) {
-            return Err(GuiError::UnsupportedWidget("set_data_list_items"));
-        }
+        spec.ensure_property(WidgetProperty::DataListItems)?;
 
         spec.data_list_items = items.to_vec();
         Ok(())
@@ -388,9 +468,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Tabs {
-            return Err(GuiError::UnsupportedWidget("set_tab_items"));
-        }
+        spec.ensure_property(WidgetProperty::TabItems)?;
 
         spec.tab_items = items.to_vec();
         Ok(())
@@ -400,9 +478,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
-        }
+        spec.ensure_property(WidgetProperty::DataGridRows)?;
 
         spec.data_grid_rows = rows.to_vec();
         Ok(())
@@ -413,12 +489,10 @@ impl Backend for MockBackend {
         widget_id: WidgetId,
         _model: Box<dyn crate::widgets::DataGridModel>,
     ) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
+        let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        if self.created[&widget_id].kind != WidgetKind::DataGrid {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
-        }
+        };
+        spec.ensure_property(WidgetProperty::DataGridModel)?;
         Ok(())
     }
 
@@ -428,13 +502,10 @@ impl Backend for MockBackend {
         row: usize,
         height: i32,
     ) -> GuiResult<()> {
-        match self.created.get(&widget_id) {
-            Some(spec) if spec.kind == WidgetKind::DataGrid => {}
-            Some(_) => {
-                return Err(GuiError::UnsupportedWidget("set_data_grid_row_height"));
-            }
-            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
-        }
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::DataGridRowHeight)?;
         if height > 0 {
             self.data_grid_row_heights.insert((widget_id, row), height);
         } else {
@@ -449,13 +520,10 @@ impl Backend for MockBackend {
         col: usize,
         width: i32,
     ) -> GuiResult<()> {
-        match self.created.get(&widget_id) {
-            Some(spec) if spec.kind == WidgetKind::DataGrid => {}
-            Some(_) => {
-                return Err(GuiError::UnsupportedWidget("set_data_grid_col_width"));
-            }
-            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
-        }
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::DataGridColWidth)?;
         if width > 0 {
             self.data_grid_col_widths.insert((widget_id, col), width);
         } else {
@@ -470,9 +538,10 @@ impl Backend for MockBackend {
         _rows: usize,
         _cols: usize,
     ) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
+        let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        };
+        spec.ensure_property(WidgetProperty::DataGridFrozenPanes)?;
         Ok(())
     }
 
@@ -481,9 +550,10 @@ impl Backend for MockBackend {
         widget_id: WidgetId,
         _selection: &[(usize, usize)],
     ) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
+        let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
+        };
+        spec.ensure_property(WidgetProperty::DataGridSelection)?;
         Ok(())
     }
 
@@ -491,9 +561,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::TreeView {
-            return Err(GuiError::UnsupportedWidget("set_tree_items"));
-        }
+        spec.ensure_property(WidgetProperty::TreeItems)?;
 
         spec.tree_items = items.to_vec();
         Ok(())
@@ -519,9 +587,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::AlertDialog {
-            return Err(GuiError::UnsupportedWidget("set_alert_level"));
-        }
+        spec.ensure_property(WidgetProperty::AlertLevel)?;
 
         spec.alert_level = Some(level);
         Ok(())
@@ -531,9 +597,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_source"));
-        }
+        spec.ensure_property(WidgetProperty::ImageSource)?;
 
         spec.image_source = Some(source.to_owned());
         Ok(())
@@ -543,9 +607,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Image {
-            return Err(GuiError::UnsupportedWidget("set_image_fit"));
-        }
+        spec.ensure_property(WidgetProperty::ImageFit)?;
 
         spec.image_fit = fit;
         Ok(())
@@ -559,9 +621,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::FileChooserDialog {
-            return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
-        }
+        spec.ensure_property(WidgetProperty::FileChooserMode)?;
 
         spec.file_chooser_mode = mode;
         Ok(())
@@ -571,9 +631,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::DatePicker {
-            return Err(GuiError::UnsupportedWidget("set_date_value"));
-        }
+        spec.ensure_property(WidgetProperty::DateValue)?;
 
         spec.date_value = Some(iso_date.to_owned());
         Ok(())
@@ -583,9 +641,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::LinkLabel {
-            return Err(GuiError::UnsupportedWidget("set_link_url"));
-        }
+        spec.ensure_property(WidgetProperty::LinkUrl)?;
 
         spec.link_url = Some(url.to_owned());
         Ok(())
@@ -599,12 +655,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_direction"));
-        }
+        spec.ensure_property(WidgetProperty::ContainerDirection)?;
 
         spec.container_direction = Some(direction);
         Ok(())
@@ -619,12 +670,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if !matches!(
-            spec.kind,
-            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
-        ) {
-            return Err(GuiError::UnsupportedWidget("set_container_scroll"));
-        }
+        spec.ensure_property(WidgetProperty::ContainerScroll)?;
 
         spec.container_scroll_vertical = vertical;
         spec.container_scroll_horizontal = horizontal;
@@ -635,9 +681,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
+        spec.ensure_property(WidgetProperty::DrawDemoCube)?;
         Ok(())
     }
 
@@ -649,9 +693,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        }
+        spec.ensure_property(WidgetProperty::CanvasScene)?;
         spec.canvas_scene = Some(scene.clone());
         self.last_canvas_scene = Some(scene.clone());
         Ok(())
@@ -665,9 +707,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::Canvas {
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
-        }
+        spec.ensure_property(WidgetProperty::CanvasSurface)?;
         spec.canvas_surface = Some(surface.clone());
         self.last_canvas_surface = Some(surface.clone());
         Ok(())
@@ -677,9 +717,7 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::VulkanCanvas {
-            return Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"));
-        }
+        spec.ensure_property(WidgetProperty::VulkanCanvasHandle)?;
 
         Ok(VulkanCanvasHandle::Mock {
             token: widget_id.0 as usize,
@@ -730,10 +768,114 @@ impl Backend for MockBackend {
     }
 
     fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        if !self.created.contains_key(&widget_id) {
+        let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let kind = spec.kind;
+        let dialog_data = spec.font_dialog_data.clone();
+        if kind == WidgetKind::ColorDialog {
+            // Scripted outcome; nothing injected means the user cancelled.
+            let result = self.color_dialog_results.remove(&widget_id).unwrap_or(None);
+            if let Some(color) = result {
+                self.push_event(UiEvent::ColorChanged { widget_id, color });
+            }
+            self.push_event(UiEvent::ColorSelected {
+                widget_id,
+                color: result,
+            });
+            return Ok(());
+        }
+        if kind == WidgetKind::FontDialog {
+            let result = self.font_dialog_results.remove(&widget_id).unwrap_or(None);
+            if let Some((descriptor, effects)) = result {
+                // The shared clamp runs where the answer is produced, so the
+                // preview and the selection agree on the same size.
+                let size = dialog_data
+                    .as_ref()
+                    .map(|data| data.clamp_size(descriptor.size_pt))
+                    .unwrap_or(descriptor.size_pt);
+                let descriptor = FontDescriptor {
+                    size_pt: size,
+                    ..descriptor
+                };
+                self.push_event(UiEvent::FontChanged {
+                    widget_id,
+                    descriptor: descriptor.clone(),
+                });
+                self.push_event(UiEvent::FontSelected {
+                    widget_id,
+                    selection: Some((descriptor, effects)),
+                });
+            } else {
+                self.push_event(UiEvent::FontSelected {
+                    widget_id,
+                    selection: None,
+                });
+            }
+            return Ok(());
+        }
+        if kind == WidgetKind::Toolbar {
+            // Generic activation clicks the first enabled, visible tool; the
+            // targeted injector below models a click on a specific tool.
+            let first = spec.toolbar_items.iter().find_map(|item| {
+                item.tool_spec()
+                    .filter(|tool| tool.enabled && tool.visible)
+                    .map(|tool| tool.id)
+            });
+            return match first {
+                Some(tool_id) => self.click_tool(widget_id, tool_id),
+                None => Ok(()),
+            };
         }
         self.events.push_back(UiEvent::Clicked { widget_id });
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::FontDialogData)?;
+        spec.font_dialog_data = Some(data.clone());
+        Ok(())
+    }
+
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ColorDialogData)?;
+        spec.color_dialog_data = Some(data.clone());
+        Ok(())
+    }
+
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ToolbarItems)?;
+        spec.toolbar_items = items.to_vec();
+        Ok(())
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ToolbarOrientation)?;
+        spec.toolbar_orientation = orientation;
         Ok(())
     }
 

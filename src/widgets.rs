@@ -3,7 +3,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::access::AccessibilitySpec;
-use crate::error::GuiError;
+use crate::error::{GuiError, GuiResult};
+use crate::pickers::{ColorDialogData, FontDialogData};
+use crate::toolbar::{ToolbarItem, ToolbarOrientation};
 
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -39,6 +41,320 @@ pub enum WidgetKind {
     DataList,
     DataGrid,
     Canvas,
+    /// Portable colour picker (NPC-003); the native dialog mappings land in
+    /// NPC-004, so lanes without them report the typed unsupported error.
+    ColorDialog,
+    /// Portable font picker (NPC-005); the native dialog mappings land in
+    /// NPC-006, so lanes without them report the typed unsupported error.
+    FontDialog,
+    /// Portable toolbar (NPC-007): stable tool ids, separators, checkable and
+    /// radio tools, and dropdown requests. The native compositions land in
+    /// NPC-008, so lanes without them report the typed unsupported error.
+    Toolbar,
+}
+
+/// Every [`WidgetKind`] variant, in declaration order (B-380).
+///
+/// The applicability rows of [`WidgetProperty`] and the table-driven
+/// guard-matrix test walk this list, so adding a kind here makes every row
+/// re-considered instead of silently stale.
+pub const ALL_KINDS: &[WidgetKind] = &[
+    WidgetKind::Window,
+    WidgetKind::Container,
+    WidgetKind::Label,
+    WidgetKind::Button,
+    WidgetKind::RadioButton,
+    WidgetKind::Slider,
+    WidgetKind::SpinBox,
+    WidgetKind::Separator,
+    WidgetKind::GroupBox,
+    WidgetKind::Tabs,
+    WidgetKind::Image,
+    WidgetKind::DatePicker,
+    WidgetKind::LinkLabel,
+    WidgetKind::ListView,
+    WidgetKind::TreeView,
+    WidgetKind::SplitPane,
+    WidgetKind::FileChooserDialog,
+    WidgetKind::AlertDialog,
+    WidgetKind::TextInput,
+    WidgetKind::TextArea,
+    WidgetKind::VulkanCanvas,
+    WidgetKind::Checkbox,
+    WidgetKind::ComboBox,
+    WidgetKind::ProgressBar,
+    WidgetKind::DataList,
+    WidgetKind::DataGrid,
+    WidgetKind::Canvas,
+    WidgetKind::ColorDialog,
+    WidgetKind::FontDialog,
+    WidgetKind::Toolbar,
+];
+
+/// A kind-restricted widget property, shared by [`crate::Ui`] and the backends
+/// (B-380).
+///
+/// `WidgetSpec` is a flat struct, so a property that only makes sense for some
+/// kinds (say `range` on a `Slider`) is rejected at runtime with
+/// [`GuiError::UnsupportedWidget`]. This enum single-sources those rejections —
+/// ADR decision 1-2 in `docs/adr-widgetspec-typing.md`: every `Ui::set_*` guard
+/// and backend kind guard asks [`WidgetProperty::supports`] (through
+/// [`WidgetSpec::ensure_property`]) instead of repeating `matches!` lists, and
+/// the table-driven guard-matrix test asserts that every setter rejects every
+/// kind outside its row with the typed error.
+///
+/// Two families stay out of the table on purpose:
+///
+/// - universally applicable properties (`text`, `size`, `position`,
+///   `background_color`, `enabled`, `focusable`, `tooltip`, accessibility
+///   metadata) carry no kind restriction to encode, and
+/// - per-lane mapping limits (Cocoa's control-scoped `enabled`/`focusable`,
+///   the theme-override text kinds) are backend capabilities, not model
+///   applicability. A lane that cannot map a valid property reports
+///   [`GuiError::UnsupportedCapability`] rather than a kind error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WidgetProperty {
+    /// Checked state (`Checkbox`, `RadioButton`).
+    Checked,
+    /// Numeric value (`Slider`, `SpinBox`, `ProgressBar`).
+    Value,
+    /// Numeric `(min, max)` range (`Slider`, `SpinBox`).
+    Range,
+    /// Numeric step (`Slider`, `SpinBox`).
+    Step,
+    /// Selected item/page index (`Tabs`, `ComboBox`, `DataList`, `ListView`).
+    SelectedIndex,
+    /// Tab page labels (`Tabs`).
+    TabItems,
+    /// Multi-selection indices (`ListView`, `DataList`, `TreeView`).
+    SelectedIndices,
+    /// Row drag source/drop target flags (`ListView`, `DataList`, `DataGrid`,
+    /// `TreeView`).
+    RowDrag,
+    /// Row strings (`DataList`, `ListView`).
+    DataListItems,
+    /// Row-major cell values (`DataGrid`).
+    DataGridRows,
+    /// Virtual data model (`DataGrid`).
+    DataGridModel,
+    /// Per-row height override (`DataGrid`).
+    DataGridRowHeight,
+    /// Per-column width override (`DataGrid`).
+    DataGridColWidth,
+    /// Frozen row/column counts (`DataGrid`).
+    DataGridFrozenPanes,
+    /// Cell selection overrides (`DataGrid`).
+    DataGridSelection,
+    /// Hierarchical items (`TreeView`).
+    TreeItems,
+    /// Alert severity (`AlertDialog`).
+    AlertLevel,
+    /// Raster image source (`Image`).
+    ImageSource,
+    /// Image scaling mode (`Image`).
+    ImageFit,
+    /// File chooser pick mode (`FileChooserDialog`).
+    FileChooserMode,
+    /// Colour-dialog preferences (`ColorDialog`).
+    ColorDialogData,
+    /// Font-dialog preferences (`FontDialog`).
+    FontDialogData,
+    /// Toolbar tools and separators (`Toolbar`).
+    ToolbarItems,
+    /// Toolbar stacking orientation (`Toolbar`).
+    ToolbarOrientation,
+    /// Date value (`DatePicker`).
+    DateValue,
+    /// Link URL (`LinkLabel`).
+    LinkUrl,
+    /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
+    ContainerDirection,
+    /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
+    ContainerScroll,
+    /// Retained drawing scene (`Canvas`).
+    CanvasScene,
+    /// Raster paint surface (`Canvas`).
+    CanvasSurface,
+    /// Close-request interception (`Window`).
+    CloseGuard,
+    /// Declarative layout root (`Window`).
+    LayoutRoot,
+    /// Window event callbacks (`Window`).
+    WindowCallback,
+    /// Backend-native Vulkan handle (`VulkanCanvas`).
+    VulkanCanvasHandle,
+    /// Built-in Vulkan demo scene (`VulkanCanvas`).
+    DrawDemoCube,
+    /// Clipboard copy sources (`DataList`, `ListView`, `DataGrid`, `TextInput`,
+    /// `TextArea`, `Label`).
+    CopyToClipboard,
+    /// Clipboard paste targets (`DataList`, `ListView`, `DataGrid`,
+    /// `TextInput`, `TextArea`, `Label`).
+    PasteFromClipboard,
+}
+
+impl WidgetProperty {
+    /// Every property row, in declaration order.
+    pub const ALL: &'static [WidgetProperty] = &[
+        WidgetProperty::Checked,
+        WidgetProperty::Value,
+        WidgetProperty::Range,
+        WidgetProperty::Step,
+        WidgetProperty::SelectedIndex,
+        WidgetProperty::TabItems,
+        WidgetProperty::SelectedIndices,
+        WidgetProperty::RowDrag,
+        WidgetProperty::DataListItems,
+        WidgetProperty::DataGridRows,
+        WidgetProperty::DataGridModel,
+        WidgetProperty::DataGridRowHeight,
+        WidgetProperty::DataGridColWidth,
+        WidgetProperty::DataGridFrozenPanes,
+        WidgetProperty::DataGridSelection,
+        WidgetProperty::TreeItems,
+        WidgetProperty::AlertLevel,
+        WidgetProperty::ImageSource,
+        WidgetProperty::ImageFit,
+        WidgetProperty::FileChooserMode,
+        WidgetProperty::ColorDialogData,
+        WidgetProperty::FontDialogData,
+        WidgetProperty::ToolbarItems,
+        WidgetProperty::ToolbarOrientation,
+        WidgetProperty::DateValue,
+        WidgetProperty::LinkUrl,
+        WidgetProperty::ContainerDirection,
+        WidgetProperty::ContainerScroll,
+        WidgetProperty::CanvasScene,
+        WidgetProperty::CanvasSurface,
+        WidgetProperty::CloseGuard,
+        WidgetProperty::LayoutRoot,
+        WidgetProperty::WindowCallback,
+        WidgetProperty::VulkanCanvasHandle,
+        WidgetProperty::DrawDemoCube,
+        WidgetProperty::CopyToClipboard,
+        WidgetProperty::PasteFromClipboard,
+    ];
+
+    /// The kinds this property accepts — the single source of truth for every
+    /// `Ui::set_*` guard and backend kind guard.
+    pub const fn applicable_kinds(self) -> &'static [WidgetKind] {
+        match self {
+            WidgetProperty::Checked => &[WidgetKind::Checkbox, WidgetKind::RadioButton],
+            WidgetProperty::Value => &[
+                WidgetKind::Slider,
+                WidgetKind::SpinBox,
+                WidgetKind::ProgressBar,
+            ],
+            WidgetProperty::Range | WidgetProperty::Step => {
+                &[WidgetKind::Slider, WidgetKind::SpinBox]
+            }
+            WidgetProperty::SelectedIndex => &[
+                WidgetKind::Tabs,
+                WidgetKind::ComboBox,
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+            ],
+            WidgetProperty::TabItems => &[WidgetKind::Tabs],
+            WidgetProperty::SelectedIndices => &[
+                WidgetKind::ListView,
+                WidgetKind::DataList,
+                WidgetKind::TreeView,
+            ],
+            WidgetProperty::RowDrag => &[
+                WidgetKind::ListView,
+                WidgetKind::DataList,
+                WidgetKind::DataGrid,
+                WidgetKind::TreeView,
+            ],
+            WidgetProperty::DataListItems => &[WidgetKind::DataList, WidgetKind::ListView],
+            WidgetProperty::DataGridRows
+            | WidgetProperty::DataGridModel
+            | WidgetProperty::DataGridRowHeight
+            | WidgetProperty::DataGridColWidth
+            | WidgetProperty::DataGridFrozenPanes
+            | WidgetProperty::DataGridSelection => &[WidgetKind::DataGrid],
+            WidgetProperty::TreeItems => &[WidgetKind::TreeView],
+            WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
+            WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
+            WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
+            WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
+            WidgetProperty::FontDialogData => &[WidgetKind::FontDialog],
+            WidgetProperty::ToolbarItems | WidgetProperty::ToolbarOrientation => {
+                &[WidgetKind::Toolbar]
+            }
+            WidgetProperty::DateValue => &[WidgetKind::DatePicker],
+            WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
+            WidgetProperty::ContainerDirection | WidgetProperty::ContainerScroll => &[
+                WidgetKind::Container,
+                WidgetKind::GroupBox,
+                WidgetKind::SplitPane,
+            ],
+            WidgetProperty::CanvasScene | WidgetProperty::CanvasSurface => &[WidgetKind::Canvas],
+            WidgetProperty::CloseGuard
+            | WidgetProperty::LayoutRoot
+            | WidgetProperty::WindowCallback => &[WidgetKind::Window],
+            WidgetProperty::VulkanCanvasHandle | WidgetProperty::DrawDemoCube => {
+                &[WidgetKind::VulkanCanvas]
+            }
+            WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+                WidgetKind::DataGrid,
+                WidgetKind::TextInput,
+                WidgetKind::TextArea,
+                WidgetKind::Label,
+            ],
+        }
+    }
+
+    /// The stable operation name reported by [`GuiError::UnsupportedWidget`];
+    /// it matches the setter that performed the check.
+    pub const fn operation(self) -> &'static str {
+        match self {
+            WidgetProperty::Checked => "set_checked",
+            WidgetProperty::Value => "set_value",
+            WidgetProperty::Range => "set_range",
+            WidgetProperty::Step => "set_step",
+            WidgetProperty::SelectedIndex => "set_selected_index",
+            WidgetProperty::TabItems => "set_tab_items",
+            WidgetProperty::SelectedIndices => "set_selected_indices",
+            WidgetProperty::RowDrag => "set_row_drag",
+            WidgetProperty::DataListItems => "set_data_list_items",
+            WidgetProperty::DataGridRows => "set_data_grid_rows",
+            WidgetProperty::DataGridModel => "set_data_grid_model",
+            WidgetProperty::DataGridRowHeight => "set_data_grid_row_height",
+            WidgetProperty::DataGridColWidth => "set_data_grid_col_width",
+            WidgetProperty::DataGridFrozenPanes => "set_data_grid_frozen_panes",
+            WidgetProperty::DataGridSelection => "set_data_grid_selection",
+            WidgetProperty::TreeItems => "set_tree_items",
+            WidgetProperty::AlertLevel => "set_alert_level",
+            WidgetProperty::ImageSource => "set_image_source",
+            WidgetProperty::ImageFit => "set_image_fit",
+            WidgetProperty::FileChooserMode => "set_file_chooser_mode",
+            WidgetProperty::ColorDialogData => "set_color_dialog_data",
+            WidgetProperty::FontDialogData => "set_font_dialog_data",
+            WidgetProperty::ToolbarItems => "set_toolbar_items",
+            WidgetProperty::ToolbarOrientation => "set_toolbar_orientation",
+            WidgetProperty::DateValue => "set_date_value",
+            WidgetProperty::LinkUrl => "set_link_url",
+            WidgetProperty::ContainerDirection => "set_container_direction",
+            WidgetProperty::ContainerScroll => "set_container_scroll",
+            WidgetProperty::CanvasScene => "set_canvas_scene",
+            WidgetProperty::CanvasSurface => "set_canvas_surface",
+            WidgetProperty::CloseGuard => "set_close_guard",
+            WidgetProperty::LayoutRoot => "set_layout_root",
+            WidgetProperty::WindowCallback => "window_callback",
+            WidgetProperty::VulkanCanvasHandle => "vulkan_canvas_handle",
+            WidgetProperty::DrawDemoCube => "draw_demo_cube",
+            WidgetProperty::CopyToClipboard => "copy_to_clipboard",
+            WidgetProperty::PasteFromClipboard => "paste_from_clipboard",
+        }
+    }
+
+    /// Whether `kind` is inside this property's applicability row.
+    pub fn supports(self, kind: WidgetKind) -> bool {
+        self.applicable_kinds().contains(&kind)
+    }
 }
 
 /// Direction used by container widgets to stack their children.
@@ -438,6 +754,17 @@ pub struct WidgetSpec {
     pub canvas_scene: Option<CanvasScene>,
     /// Optional raster surface painted beneath the canvas scene (PA-101a).
     pub canvas_surface: Option<CanvasSurface>,
+    /// Portable colour-dialog preferences (NPC-003): initial colour, custom
+    /// palette, and the full-mode/alpha requests.
+    pub color_dialog_data: Option<ColorDialogData>,
+    /// Portable font-dialog preferences (NPC-005): initial descriptor,
+    /// effects, and the size-range restriction.
+    pub font_dialog_data: Option<FontDialogData>,
+    /// Portable toolbar rows (NPC-007): tools and separators, in display
+    /// order. Ids are application-owned and survive rebuilds.
+    pub toolbar_items: Vec<ToolbarItem>,
+    /// Toolbar stacking orientation (NPC-007).
+    pub toolbar_orientation: ToolbarOrientation,
 }
 
 impl WidgetSpec {
@@ -491,6 +818,20 @@ impl WidgetSpec {
             split_ratio: None,
             canvas_scene: None,
             canvas_surface: None,
+            color_dialog_data: None,
+            font_dialog_data: None,
+            toolbar_items: Vec::new(),
+            toolbar_orientation: ToolbarOrientation::default(),
+        }
+    }
+
+    /// Rejects the property when this spec's kind is outside its
+    /// applicability row (B-380), returning the shared typed error.
+    pub fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
+        if property.supports(self.kind) {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget(property.operation()))
         }
     }
 
@@ -705,6 +1046,30 @@ impl WidgetSpec {
         self.canvas_surface = Some(surface);
         self
     }
+
+    /// Sets the colour-dialog preferences (NPC-003).
+    pub fn with_color_dialog_data(mut self, data: ColorDialogData) -> Self {
+        self.color_dialog_data = Some(data);
+        self
+    }
+
+    /// Sets the font-dialog preferences (NPC-005).
+    pub fn with_font_dialog_data(mut self, data: FontDialogData) -> Self {
+        self.font_dialog_data = Some(data);
+        self
+    }
+
+    /// Sets the toolbar rows (NPC-007).
+    pub fn with_toolbar_items(mut self, items: Vec<ToolbarItem>) -> Self {
+        self.toolbar_items = items;
+        self
+    }
+
+    /// Sets the toolbar orientation (NPC-007).
+    pub fn with_toolbar_orientation(mut self, orientation: ToolbarOrientation) -> Self {
+        self.toolbar_orientation = orientation;
+        self
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -739,6 +1104,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::DataList,
         WidgetKind::DataGrid,
         WidgetKind::Canvas,
+        WidgetKind::ColorDialog,
+        WidgetKind::FontDialog,
+        WidgetKind::Toolbar,
     ]
 }
 
@@ -871,7 +1239,10 @@ mod tests {
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
         assert!(list.contains(&WidgetKind::Canvas));
-        assert_eq!(list.len(), 27);
+        assert!(list.contains(&WidgetKind::ColorDialog));
+        assert!(list.contains(&WidgetKind::FontDialog));
+        assert!(list.contains(&WidgetKind::Toolbar));
+        assert_eq!(list.len(), 30);
     }
 
     #[test]

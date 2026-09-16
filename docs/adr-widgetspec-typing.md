@@ -104,6 +104,16 @@ incremental hardening now, in this priority order:
    rejects every kind outside its applicability row with the typed
    `UnsupportedWidget`, making the runtime contract exhaustive instead of sampled.
    Filed with the same row.
+
+**Landed 2026-09-16 (B-380).** `WidgetProperty` (with `ALL_KINDS`) in `src/widgets.rs`
+holds the rows; `Ui::require_property`, `WidgetSpec::ensure_property`, and a
+`NativeWidget` helper derive the `Ui`, Mock, and Win32 guards from it (the drift the
+survey found — Mock rejected `set_selected_index` on `ListView`, Win32 rejected row
+drag on `DataGrid` — is fixed by construction). The table-driven
+`functional_setter_guard_matrix_follows_applicability_table` test asserts the
+exhaustive contract over every property × kind pair, and the existing all-kinds test
+now walks the shared `ALL_KINDS` list. The Cocoa and GTK guard migrations are tracked
+as `B-387` and `B-388`.
 3. **Typed read views (non-breaking)** — optional per-kind views
    (`Ui::slider(id) -> GuiResult<SliderRef<'_>>`) can be added later without breaking
    `Ui::widget`; they give typed access where apps want it while the flat struct stays

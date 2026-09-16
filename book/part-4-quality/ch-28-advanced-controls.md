@@ -14,7 +14,8 @@ a family is optional.
   features.
 - Runtime capability records: `EngineInfo`, `AdvancedHostCapabilities`.
 - `OperationId`, `DecisionToken`, and the default-deny policy model.
-- The landed pieces: property model and the Mock+Win32 hosting spike.
+- The landed pieces: property model, its mutation/validation contract, and the
+  Mock+Win32 hosting spike.
 - Reading the honesty labels: gated features, engine versions, kill criteria.
 
 ## The three families
@@ -24,7 +25,7 @@ portable equivalents:
 
 | Family | Equivalent of | Manifest scope | Status |
 |---|---|---|---|
-| PropertyGrid | wxPropertyGrid | P1–P10: typed model, editors, columns, filtering, virtualization, accessibility | Model landed (`src/properties.rs`); hosting proven Mock + Win32 |
+| PropertyGrid | wxPropertyGrid | P1–P10: typed model, editors, columns, filtering, virtualization, accessibility | Model + mutation/validation contract landed (`src/properties.rs`, PG-001/PG-002); hosting proven Mock + Win32 |
 | StyledText | wxStyledTextCtrl / Scintilla | S1–S18: documents, ranges, lexing, folding, diagnostics, completion, IME, large files | Substrate spike planned (provider/packaging, `ST-001`) |
 | WebView | wxWebView | W1–W12: system-engine hosting (WebView2/WebKitGTK/WKWebView), async lifecycle, policies, messaging | Placeholder; explicitly *embedded content*, not an app shell |
 
@@ -116,15 +117,36 @@ The honesty ledger at the tracked version:
   tests including stable ids across expansion/projection changes. This is the
   substrate the PropertyGrid UI will render — **table-stakes model work, done
   first.**
+- **Mutation, validation, and event contract (`PG-002/P4–P5, B-073`).** The model
+  also owns the interaction surface a grid needs: `insert_property`/`clear` (ids are
+  retired, never reused), per-node `enabled`/`hidden`/`read_only` state, a `modified`
+  dirty marker, an application-facing validation message, one validated `selected`
+  id, `activate`, and `ensure_visible` (ancestors expand root-most first; a hidden
+  node — or a node under a hidden ancestor — is the typed `Hidden` error). Edits take
+  one of two documented paths: the programmatic `set_value` (one `Changed` per real
+  change, silent and non-dirtying for a no-op, blocked only by read-only) and the
+  **two-phase user edit**: `request_change` stages a `PendingChange` and emits
+  `Changing`; exactly one decision follows — `commit_change` applies and emits
+  `Changed`, while `deny_change`, `timeout_change`, `resolve_change`, supersede, or
+  withdrawal emit `ChangeDenied` with a reason (`Vetoed`, `TimedOut`,
+  `DefaultDenied`, `Superseded`, `Withdrawn`). That vocabulary is deliberately the
+  same default-deny shape as `DecisionToken`: an unanswered or stale `ChangeToken`
+  can never allow the change, and a denied proposal never touches the stored value.
+  Every transition lands in an ordered `PropertyEvent` log (`events`/
+  `drain_events`) whose ordering rules are frozen — `Changing` before `Changed`,
+  rejected operations silent, dependent resolutions before structural
+  `Removed`/`Cleared` events — and 18 tests named `pg_p4_*`/`pg_p5_*` pin the
+  matrix, because event order *is* the contract renderers build on.
 - **Hosting spike (`B-359`).** The RFC's pattern proven in Mock and on Win32:
   hosting hook, capability record, `OperationId` correlation, default-deny decisions,
   batch coalescing. The one outstanding proof named in the backlog is **real GTK
   hosting** — the GTK lane currently carries the typed pending default, and the
   parent row (`B-069`) closes when the Linux lane catches up. That sentence is the
   honesty system at its best: the gap is a tracked, named row.
-- **Method semantics (`PG-002`+).** Mutation/lookup/validation/event contracts,
-  selection/columns/filtering, editor factories, extensibility — designed and
-  sequenced in the backlog rows (`B-072`…`B-076` for PropertyGrid alone).
+- **Method semantics (`PG-003`+).** Native editors and their commit/cancel focus
+  behavior, selection/columns/filtering, extensibility, virtualization — designed and
+  sequenced in the backlog rows (`B-074`…`B-076` for PropertyGrid alone). The
+  P4/P5 model contract they build on landed as `PG-002`.
 
 ## Reading the labels
 
@@ -148,8 +170,9 @@ precision:
 - Capability records (`AdvancedHostCapabilities`, `EngineInfo`, family capability
   types) make "supported" a struct, not a slogan; async operations correlate by
   `OperationId`; policy is default-deny via `DecisionToken`.
-- Landed: the typed property model, and a hosting spike proven in Mock and Win32;
-  GTK hosting is the named outstanding proof.
+- Landed: the typed property model and its mutation/validation/event contract, and
+  a hosting spike proven in Mock and Win32; GTK hosting is the named outstanding
+  proof.
 - Gated/lane/engine labels carry all the precision you need to read any claim in
   this space.
 

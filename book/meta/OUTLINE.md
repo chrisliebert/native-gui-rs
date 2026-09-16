@@ -26,7 +26,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.6 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.3 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 8.3 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 8.4 | polished* |
 
 ## Part II — Building Applications
 
@@ -34,10 +34,10 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 7.5 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.3 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 5.8 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.0 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.2 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.1 | polished* |
-| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 5.2 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.0 | polished* |
+| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.0 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.6 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.9 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.6 | polished* |
@@ -48,13 +48,13 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 9.0 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.0 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 7.2 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.5 | polished* |
 | 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 4.4 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 4.9 | polished* |
-| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.3 | polished* |
+| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.4 | polished* |
 
 ## Part IV — Quality and Operations
 
@@ -64,7 +64,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 4.4 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.4 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 4.2 | polished* |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 5.0 | polished* |
 
 ## Part V — Case Studies
 
@@ -87,31 +87,34 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 2.5 | polished* |
-| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 1.9 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 2.6 | polished* |
+| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 2.2 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.0 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
-Measured 2026-09-14 (post-cadence draft + defense revision): 35 chapters + 6
-appendices + front matter + part intros = 50 content files, 66,611 words ≈ **222
-pages** (`python scripts/check_book.py --pages` is authoritative). Per-chapter
-figures above are per-file estimates; the section totals below are measured. The
-remaining distance to the 523-page outline is worked in `book-update` maintenance
-cycles (B-377); the per-chapter gap is the Target-vs-Current column above.
+Measured 2026-09-16 (post-cadence draft + defense revision, refreshed after the
+PG-002, NPC-002…NPC-005, WXEX-003, B-260, and B-380 guard-table maintenance
+syncs): 35 chapters + 6 appendices + front matter + part intros = 50 content
+files, 68,953 words ≈ **230 pages** (`python scripts/check_book.py --pages` is
+authoritative).
+Per-chapter figures above are per-file estimates; the section totals below are
+measured. The remaining distance to the 523-page outline is worked in `book-update`
+maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
+above.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.2 |
-| Part I | 68 | 32.4 |
-| Part II | 138 | 68.5 |
-| Part III | 104 | 41.2 |
-| Part IV | 68 | 25.3 |
-| Part V | 74 | 25.4 |
-| Part VI | 26 | 9.9 |
-| Appendices | 35 | 12.2 |
-| **Total** | **523** | **222.0** |
+| Part I | 68 | 33.5 |
+| Part II | 138 | 73.3 |
+| Part III | 104 | 42.0 |
+| Part IV | 68 | 26.1 |
+| Part V | 74 | 25.3 |
+| Part VI | 26 | 10.0 |
+| Appendices | 35 | 12.7 |
+| **Total** | **523** | **229.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

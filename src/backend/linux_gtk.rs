@@ -57,17 +57,15 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
     }
 }
 
-/// Renders the canvas content through cairo: white background, then the
-/// raster surface (PA-101a) or the editor grid dots, then the primitives in
-/// order (wireframe first cut — scene `Image` is skipped).
+/// Renders the canvas content through cairo using the shared scene model.
+/// The backend does not invent a white background or editor grid; it only
+/// paints the app-owned `CanvasSurface` and the stored `CanvasScene`.
 fn draw_canvas_content(
     ctx: &gtk::cairo::Context,
     scene: &Option<CanvasScene>,
     surface: &Option<CanvasSurface>,
 ) {
     let channel = |value: u8| value as f64 / 255.0;
-    ctx.set_source_rgb(1.0, 1.0, 1.0);
-    let _ = ctx.paint();
 
     if let Some(surface) = surface {
         draw_canvas_surface(ctx, surface);
@@ -76,20 +74,6 @@ fn draw_canvas_content(
     let Some(scene) = scene else {
         return;
     };
-
-    if surface.is_none() {
-        ctx.set_source_rgb(0.85, 0.85, 0.85);
-        let mut dot_y = 8.0f64;
-        while dot_y < scene.logical_height as f64 {
-            let mut dot_x = 8.0f64;
-            while dot_x < scene.logical_width as f64 {
-                ctx.rectangle(dot_x, dot_y, 1.0, 1.0);
-                dot_x += 8.0;
-            }
-            dot_y += 8.0;
-        }
-        let _ = ctx.fill();
-    }
 
     for primitive in &scene.primitives {
         match primitive {
@@ -142,8 +126,8 @@ fn draw_canvas_content(
                 let _ = ctx.show_text(text);
             }
             CanvasPrimitive::Image { .. } => {
-                // Wireframe first cut: images render as placeholder glyphs in
-                // the editor core's scene projection.
+                // Image primitives are rejected before `CanvasScene` is stored,
+                // so they cannot silently disappear when the backend paints.
             }
         }
     }
@@ -153,6 +137,19 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
     match direction {
         ContainerDirection::Vertical => gtk::Orientation::Vertical,
         ContainerDirection::Horizontal => gtk::Orientation::Horizontal,
+    }
+}
+
+fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
+    let mut properties = Vec::with_capacity(2);
+    if let Some(name) = spec.accessibility.name.as_deref() {
+        properties.push(gtk::accessible::Property::Label(name));
+    }
+    if let Some(description) = spec.accessibility.description.as_deref() {
+        properties.push(gtk::accessible::Property::Description(description));
+    }
+    if !properties.is_empty() {
+        widget.update_property(&properties);
     }
 }
 
@@ -735,6 +732,46 @@ struct NativeMenu {
 }
 
 impl NativeWidget {
+    fn kind(&self) -> WidgetKind {
+        match self {
+            NativeWidget::Window(_) => WidgetKind::Window,
+            NativeWidget::Container(_) => WidgetKind::Container,
+            NativeWidget::GroupBox(_) => WidgetKind::GroupBox,
+            NativeWidget::SplitPane(_) => WidgetKind::SplitPane,
+            NativeWidget::Label(_) => WidgetKind::Label,
+            NativeWidget::Button(_) => WidgetKind::Button,
+            NativeWidget::RadioButton(_) => WidgetKind::RadioButton,
+            NativeWidget::Slider(_) => WidgetKind::Slider,
+            NativeWidget::SpinBox(_) => WidgetKind::SpinBox,
+            NativeWidget::Separator(_) => WidgetKind::Separator,
+            NativeWidget::Tabs(_) => WidgetKind::Tabs,
+            NativeWidget::Image(_) => WidgetKind::Image,
+            NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
+            NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
+            NativeWidget::ListView(_) => WidgetKind::ListView,
+            NativeWidget::TreeView(_) => WidgetKind::TreeView,
+            NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
+            NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
+            NativeWidget::TextInput(_) => WidgetKind::TextInput,
+            NativeWidget::TextArea(_) => WidgetKind::TextArea,
+            NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
+            NativeWidget::Checkbox(_) => WidgetKind::Checkbox,
+            NativeWidget::ComboBox(_) => WidgetKind::ComboBox,
+            NativeWidget::ProgressBar(_) => WidgetKind::ProgressBar,
+            NativeWidget::DataList(_) => WidgetKind::DataList,
+            NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
+            NativeWidget::Canvas(_) => WidgetKind::Canvas,
+        }
+    }
+
+    fn ensure_property(&self, property: WidgetProperty) -> GuiResult<()> {
+        if property.supports(self.kind()) {
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget(property.operation()))
+        }
+    }
+
     fn widget(&self) -> &gtk::Widget {
         use gtk::prelude::*;
         match self {
@@ -1973,6 +2010,23 @@ impl Backend for GtkBackend {
                 self.canvas_surfaces.insert(spec.id, surface_cell);
                 NativeWidget::Canvas(area)
             }
+            WidgetKind::ColorDialog => {
+                // NPC-004 owns the `gtk::ColorDialog` mapping; this arm keeps
+                // the Linux build exhaustive while the lane refuses the kind
+                // with the same typed error the other backends report.
+                return Err(GuiError::UnsupportedWidget("color_dialog"));
+            }
+            WidgetKind::FontDialog => {
+                // NPC-006 owns the `gtk::FontDialog` mapping; refuse with the
+                // same typed error until it lands.
+                return Err(GuiError::UnsupportedWidget("font_dialog"));
+            }
+            WidgetKind::Toolbar => {
+                // NPC-008 (B-099) owns the GTK composition (there is no
+                // `GtkToolbar` in GTK4, so the lane composes a `gtk::Box` of
+                // buttons); refuse with the same typed error until it lands.
+                return Err(GuiError::UnsupportedWidget("toolbar"));
+            }
         };
 
         if let Some(color) = spec.background_color {
@@ -2072,6 +2126,7 @@ impl Backend for GtkBackend {
             native.widget().add_controller(keys);
         }
 
+        apply_accessibility(native.widget(), spec);
         self.widgets.insert(spec.id, native);
         if spec.kind == WidgetKind::Tabs {
             // Labels supplied in the creation spec apply as pages attach;
@@ -2293,10 +2348,38 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Label(name)]);
+        Ok(())
+    }
+
+    fn set_accessible_description(
+        &mut self,
+        widget_id: WidgetId,
+        description: &str,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Description(description)]);
+        Ok(())
+    }
+
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::Checked)?;
 
         match widget {
             NativeWidget::Checkbox(value) => {
@@ -2315,6 +2398,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::Value)?;
 
         match widget {
             NativeWidget::Slider(slider) => {
@@ -2338,6 +2423,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::Range)?;
+
         match widget {
             NativeWidget::Slider(slider) => {
                 slider.set_range(min as f64, max as f64);
@@ -2356,6 +2443,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::Step)?;
+
         match widget {
             NativeWidget::Slider(slider) => {
                 slider.set_increments(step as f64, step as f64);
@@ -2373,6 +2462,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::SelectedIndex)?;
 
         match widget {
             NativeWidget::Tabs(notebook) => {
@@ -2400,6 +2491,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::TabItems)?;
+
         let Some(notebook) = (match widget {
             NativeWidget::Tabs(notebook) => Some(notebook.clone()),
             _ => None,
@@ -2422,6 +2515,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
         match widget {
             NativeWidget::DataList(list)
@@ -2446,6 +2541,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::RowDrag)?;
 
         let Some(list) = (match widget {
             NativeWidget::ListView(list)
@@ -2548,6 +2645,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::DataListItems)?;
+
         let drop_config = self
             .row_drop_targets
             .contains(&widget_id)
@@ -2566,6 +2665,9 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::DataGridRows)?;
+
         let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
         };
@@ -2582,6 +2684,9 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::DataGridModel)?;
+
         let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_model"));
         };
@@ -2637,6 +2742,9 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::DataGridFrozenPanes)?;
+
         let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
         };
@@ -2656,6 +2764,9 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::DataGridSelection)?;
+
         let NativeWidget::DataGrid(grid) = widget else {
             return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
         };
@@ -2674,6 +2785,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::TreeItems)?;
 
         if let NativeWidget::TreeView(list) = widget {
             let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
@@ -2844,6 +2957,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::AlertLevel)?;
+
         if !matches!(widget, NativeWidget::AlertDialog(_)) {
             return Err(GuiError::UnsupportedWidget("set_alert_level"));
         }
@@ -2857,6 +2972,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::ImageSource)?;
+
         if let NativeWidget::Image(image) = widget {
             image.set_filename(Some(source));
             return Ok(());
@@ -2869,6 +2986,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::ImageFit)?;
 
         if let NativeWidget::Image(image) = widget {
             return apply_image_fit(image, fit);
@@ -2885,6 +3004,9 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::FileChooserMode)?;
+
         if !matches!(widget, NativeWidget::FileChooserDialog(_)) {
             return Err(GuiError::UnsupportedWidget("set_file_chooser_mode"));
         }
@@ -2898,6 +3020,8 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        widget.ensure_property(WidgetProperty::DateValue)?;
+
         if let NativeWidget::DatePicker(date) = widget {
             date.set_text(iso_date);
             return Ok(());
@@ -2910,6 +3034,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::LinkUrl)?;
 
         if let NativeWidget::LinkLabel(link) = widget {
             link.set_uri(url);
@@ -2927,6 +3053,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         match widget {
             NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
@@ -2952,6 +3080,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+
+        widget.ensure_property(WidgetProperty::ContainerScroll)?;
 
         match widget {
             NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
@@ -3116,6 +3246,13 @@ impl Backend for GtkBackend {
         let NativeWidget::Canvas(area) = widget else {
             return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
         };
+        if scene
+            .primitives
+            .iter()
+            .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+        {
+            return Err(GuiError::UnsupportedWidget("canvas_image"));
+        }
         if let Some(cell) = self.canvas_scenes.get(&widget_id) {
             *cell.borrow_mut() = Some(scene.clone());
             area.queue_draw();
@@ -3366,6 +3503,232 @@ impl Backend for GtkBackend {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Backend;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT_APP_ID: AtomicUsize = AtomicUsize::new(1);
+
+    fn backend() -> GtkBackend {
+        gtk::init().expect("GTK test display must be available");
+        let id = NEXT_APP_ID.fetch_add(1, Ordering::Relaxed);
+        GtkBackend::new(&format!("com.native_gui_rs.tests{id}"))
+    }
+
+    fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
+        let mut spec = WidgetSpec::new(WidgetId(id), kind);
+        spec.text = text.map(str::to_owned);
+        backend.create_widget(&spec).unwrap();
+        spec.id
+    }
+
+    fn events(backend: &mut GtkBackend) -> Vec<UiEvent> {
+        let context = gtk::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+        let mut result = Vec::new();
+        while let Some(event) = backend.poll_event().unwrap() {
+            result.push(event);
+        }
+        result
+    }
+
+    #[test]
+    fn button_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 1, WidgetKind::Button, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::Button(button) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(button.label().as_deref(), Some("After"));
+    }
+
+    #[test]
+    fn label_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 2, WidgetKind::Label, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::Label(label) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(label.label(), "After");
+    }
+
+    #[test]
+    fn text_input_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 3, WidgetKind::TextInput, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::TextInput(entry) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(entry.text(), "After");
+    }
+
+    #[test]
+    fn text_area_text_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 4, WidgetKind::TextArea, None);
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::TextArea(area) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let buffer = area.buffer();
+        let start = buffer.start_iter();
+        let end = buffer.end_iter();
+        assert_eq!(buffer.text(&start, &end, true), "After");
+    }
+
+    #[test]
+    fn checkbox_checked_state_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 5, WidgetKind::Checkbox, Some("Check"));
+        backend.set_checked(id, true).unwrap();
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!(check.is_active());
+    }
+
+    #[test]
+    fn radio_checked_state_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 6, WidgetKind::RadioButton, Some("Radio"));
+        backend.set_checked(id, true).unwrap();
+        let NativeWidget::RadioButton(radio) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!(radio.is_active());
+    }
+
+    #[test]
+    fn slider_value_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 7, WidgetKind::Slider, None);
+        backend.set_value(id, 37).unwrap();
+        let NativeWidget::Slider(slider) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(slider.value(), 37.0);
+    }
+
+    #[test]
+    fn spin_box_value_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 8, WidgetKind::SpinBox, None);
+        backend.set_value(id, 42).unwrap();
+        let NativeWidget::SpinBox(spin) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(spin.value(), 42.0);
+    }
+
+    #[test]
+    fn progress_value_propagates_as_fraction() {
+        let mut backend = backend();
+        let id = create(&mut backend, 9, WidgetKind::ProgressBar, None);
+        backend.set_value(id, 25).unwrap();
+        let NativeWidget::ProgressBar(progress) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert!((progress.fraction() - 0.25).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn container_direction_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 10, WidgetKind::Container, None);
+        backend
+            .set_container_direction(id, ContainerDirection::Horizontal)
+            .unwrap();
+        let NativeWidget::Container(container) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(
+            container.content.orientation(),
+            gtk::Orientation::Horizontal
+        );
+    }
+
+    #[test]
+    fn split_pane_direction_propagates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 11, WidgetKind::SplitPane, None);
+        backend
+            .set_container_direction(id, ContainerDirection::Vertical)
+            .unwrap();
+        let NativeWidget::SplitPane(pane) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(pane.orientation(), gtk::Orientation::Vertical);
+    }
+
+    #[test]
+    fn button_signal_emits_clicked() {
+        let mut backend = backend();
+        let id = create(&mut backend, 12, WidgetKind::Button, Some("Click"));
+        let NativeWidget::Button(button) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        button.emit_clicked();
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::Clicked { widget_id } if *widget_id == id
+        )));
+    }
+
+    #[test]
+    fn checkbox_signal_emits_toggled() {
+        let mut backend = backend();
+        let id = create(&mut backend, 13, WidgetKind::Checkbox, Some("Check"));
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        check.set_active(true);
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::Toggled { widget_id, checked } if *widget_id == id && *checked
+        )));
+    }
+
+    #[test]
+    fn text_input_signal_emits_text_changed() {
+        let mut backend = backend();
+        let id = create(&mut backend, 14, WidgetKind::TextInput, None);
+        let NativeWidget::TextInput(entry) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        entry.set_text("typed");
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event, UiEvent::TextChanged { widget_id, text } if *widget_id == id && text == "typed"
+        )));
+    }
+
+    #[test]
+    fn theme_application_installs_provider() {
+        let mut backend = backend();
+        backend.set_theme(&Theme::light()).unwrap();
+        assert!(backend.theme.is_some());
+        assert!(backend.theme_provider.is_some());
+    }
+
+    #[test]
+    fn invalid_setters_return_typed_errors() {
+        let mut backend = backend();
+        let id = create(&mut backend, 15, WidgetKind::Label, Some("Label"));
+        assert!(matches!(
+            backend.set_value(id, 1),
+            Err(GuiError::UnsupportedWidget("set_value"))
+        ));
+        assert!(matches!(
+            backend.set_checked(id, true),
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        ));
     }
 }
 

@@ -13,6 +13,7 @@ interception — and the patterns that keep flows coherent across lanes.
 - `AlertDialog` and alert severity levels.
 - Programmatic confirm dialogs: tokens, `DialogResponse`, and multi-dialog flows.
 - Prompt dialogs with `TextInput` in a dedicated window.
+- The colour/font picker foundation: `Rgba`, descriptors, and preferences.
 - Close interception: the unsaved-changes pattern.
 - Where native modal behavior differs per lane.
 
@@ -140,6 +141,76 @@ is not synchronous (the helper's comment in this repository says exactly that:
 "create-once, show/hide lifecycle because GTK `remove` does not destroy top-level
 windows").
 
+## Color and font pickers: the shared foundation
+
+The colour picker (`ColorDialog`) and font picker (`FontDialog`) families are the
+next native productivity controls on the roadmap (`docs/widget-expansion-roadmap.md`
+sections 12–14). Their *data* layer landed first, in `src/pickers.rs`, because
+preferences must validate and round-trip identically on every lane no matter which
+native dialog eventually presents them:
+
+- `Rgba` — the additive alpha-bearing colour. `Rgba::from(color)` is opaque
+  (`a = 255`), and `Color::from(rgba)` drops alpha, so the loss stays visible at the
+  call site.
+- `FontDescriptor` (`family`, `size_pt`, `weight`, `italic`) with `FontWeight` steps
+  from `Thin` to `Black`, plus `FontEffects` (`underline`, `strikeout`, `color`).
+- `ColorDialogData` — initial colour, the custom palette (capped at
+  `MAX_CUSTOM_COLORS = 16`), and the full-mode/alpha flags; `remember_accepted`
+  refreshes the initial colour so reopening starts where the user finished.
+- `FontDialogData` — initial descriptor, effects, and the size-range restriction,
+  including the shared `clamp_size` rule that keeps a native answer inside the
+  configured range even where the platform dialog cannot restrict itself. Validation
+  is typed (`PickerError`, `PickerResult`), and every type is serde-serializable, so
+  an application can persist its dialog preferences without backend help.
+
+```rust
+let mut data = ColorDialogData::new(Rgba::from(Color::rgb(28, 105, 190)));
+data.push_custom(Rgba::new(255, 255, 255, 255))?;  // 17th entry: TooManyCustomColors
+let json = serde_json::to_string(&data)?;           // app-owned preference file
+```
+
+`ColorDialog` itself is a widget now (NPC-003): create it, seed the preferences, and
+handle the two-event answer.
+
+```rust
+let dialog = ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))?;
+ui.set_color_dialog_data(dialog, data)?;
+
+// ... events, after activation lifts the native chooser ...
+UiEvent::ColorChanged { color, .. } => { candidate = Some(color); }   // live preview
+UiEvent::ColorSelected { color: Some(color), .. } => { doc.color = color; }
+UiEvent::ColorSelected { color: None, .. } => { candidate = None; }   // cancelled
+```
+
+Three contract details are the ones applications get wrong:
+
+- **Exactly one `ColorSelected` per activation**, with `None` meaning cancelled —
+  the same "cancel is a real event" discipline as the file chooser.
+- **`ColorChanged` is a preview, not a commit.** It arrives while the dialog is
+  still open, and only on lanes whose native chooser supports live preview (the
+  capability is reported per lane, like every other optional behaviour in this
+  book). If your application renders the candidate, it must be able to restore the
+  previous state — the cancel case is the trap.
+- **Accept updates the stored `initial` colour** through the shared model, so the
+  next open starts where the user finished, while the palette stays
+  application-owned and serializable.
+
+> **Honesty.** The shared model, the widget, its events, and the deterministic Mock
+> behaviour are landed (`MockBackend::inject_color_dialog_result` scripts accept or
+> cancel headlessly, and an activation with no fixture cancels). The native mappings
+> — GTK `gtk::ColorDialog`, Win32 `ChooseColorW`, the Cocoa `NSColorPanel` sheet —
+> and the example pair are the tracked `B-095` row, so those lanes refuse the kind
+> with `UnsupportedWidget("color_dialog")` instead of faking a chooser.
+
+`FontDialog` mirrors that shape: `set_font_dialog_data` seeds the descriptor,
+effects, and size range; `FontChanged` previews; `FontSelected` answers with
+`Some((FontDescriptor, FontEffects))` or `None`; and `HelpRequested` fires on lanes
+that offer a help affordance. One extra shared rule applies — the chosen point size
+is clamped to the configured `min_size_pt`/`max_size_pt` range where the answer is
+produced and again when the accepted value is stored, so a lane whose native dialog
+cannot restrict itself still returns a portable result. Its native mappings are the
+tracked `B-097` row.
+
 ## Close interception: protecting unsaved work
 
 The lifecycle chapter mentioned it; here is the full pattern. By default, an OS close
@@ -170,6 +241,31 @@ through the normal path (removing it, or letting the platform close now proceed)
 Keep the approval in one helper function so "close when clean", "close after confirm",
 and "close from the menu" cannot diverge — the same single-exit-path discipline as
 Chapter 6.
+
+## Multi-page flows: a wizard without a Wizard widget
+
+The setup-wizard example pair (`gui_wizard` + `mock_wizard`) answers a question this
+chapter keeps circling: how do you build a multi-step flow when the library has no
+step control? You compose it. The entire flow — pages, per-page validation,
+conditional routing, Back/Next/Cancel, and the review gate — lives in a pure-Rust
+state machine (`examples/common/wizard_core.rs`), and the native window is one
+container per page switched with `show`/`hide`, ordinary inputs, and three buttons.
+
+Three properties fall out of that split, and they are the reason to copy it:
+
+- **Blocked navigation is testable.** Next on an incomplete page returns a typed
+  `Blocked { page, reason }` and changes nothing; the headless walkthrough asserts
+  every route and every validation boundary.
+- **Routing is data.** A free plan skips the billing page, and Back mirrors the same
+  rule — one forward/backward target pair instead of two hand-built UI flows.
+- **The final commit is explicit.** The review page finishes only when the terms are
+  accepted, and the summary masks sensitive input (the card number shows its last
+  four digits).
+
+> **Platform note.** Because the flow is composition, it needs no new widget kind and
+> no per-lane code: the same core drives the native window and the headless
+> walkthrough, and the only platform sensitivity is the usual one — widget positions
+> and sizes are hints the lane may interpret slightly differently.
 
 ## How modal behavior differs per lane
 
@@ -203,6 +299,11 @@ tokens, not as dialog choreography.
   tokens match answers to requests; the call never blocks.
 - Prompts use a create-once window with `TextInput` + buttons; show/hide, don't
   create/destroy per use.
+- The `ColorDialog`/`FontDialog` data foundation (`src/pickers.rs`) round-trips and
+  validates preferences (`Rgba`, `FontDescriptor`, `FontEffects`, the 16-entry
+  palette cap, the shared size clamp); both widgets also ship with the
+  preview/accept/cancel event contract and a deterministic Mock, while the native
+  mappings (`B-095`/`B-097`) are still tracked rows.
 - Close interception (`set_close_guard` → `CloseRequested` → approve) makes
   unsaved-work protection reliable and capability-checked.
 - Modal presentation differs per lane; decision logic belongs in the testable core,

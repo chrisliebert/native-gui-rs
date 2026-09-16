@@ -39,6 +39,7 @@ examples=(
   mock_wysiwyg_editor
   mock_controls_lab
   mock_preferences
+  mock_wizard
   mock_background_tasks
   mock_process_monitor
   mock_ui_macro
