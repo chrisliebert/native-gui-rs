@@ -81,6 +81,10 @@ Three documents serve different readers:
 
 `scripts/update_screenshot_gallery.py` regenerates gallery content from the manifest,
 so the galleries are derived artifacts — editing them by hand is how drift starts.
+The runnable index in `docs/example-gallery.md` also distinguishes a missing
+capture (`Pending Capture`) from backend maturity (`In Development (Cocoa)`).
+Use `docs/testing-matrix.md` for support claims, and use the gallery only to
+choose an example or inspect committed visual evidence.
 The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 (`screenshots/brand/`) are *authored*, not generated; they are explicitly excluded
 from the widget capture system (the launch-material work `B-062`/`B-064` established

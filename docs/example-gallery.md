@@ -14,6 +14,22 @@ screenshot cells are generated from the capture files in `docs/screenshots/` by
 `python3 scripts/update_screenshot_gallery.py`; edit the capture scripts or the
 generator metadata, not the generated rows.
 
+## Reading the gallery
+
+The tables are a runnable index, not a support guarantee. `Native` names the
+native example binary and `Headless` names its Mock twin. A linked image means
+that a capture exists; `Pending Capture` means the example is known to the
+generator but that lane has no committed image yet. `In Development (Cocoa)`
+describes backend maturity, not a failed capture. For implementation support
+and release evidence, use the [testing matrix](testing-matrix.md); for the
+five-platform comparison, use the [screenshot matrix](screenshot-matrix-gallery.md).
+
+The generated rows come from `scripts/update_screenshot_gallery.py` and the
+example files in `examples/`. When adding an example, add its `gui_*` and
+`mock_*` pair, register its metadata in the generator, then regenerate and
+verify the tables. Do not hand-edit content between the `BEGIN GENERATED` and
+`END GENERATED` markers.
+
 ## Authoring styles: before and after
 
 The older examples below were written before the developer-experience
@@ -165,17 +181,34 @@ screenshot per desktop backend: Windows (Win32), macOS (Cocoa), and Linux
 
 ## Running the examples
 
-Run a headless application walkthrough with:
+Mock examples require no display server and use the default feature set:
 
 ```bash
 cargo run --example mock_file_manager
 cargo run --example mock_wysiwyg_editor
 ```
 
-Run a native GTK example on Linux with:
+Run a native example on Windows with PowerShell and on Linux with GTK4:
+
+```powershell
+cargo run --features windows-backend --example gui_todo_board
+```
 
 ```bash
 cargo run --features gtk-backend --example gui_todo_board
+```
+
+For a small widget smoke test, replace `gui_todo_board` with
+`gui_widget_button`. Native examples need a display; the Cocoa column is
+status documentation while the backend and its capture lane remain in
+development.
+
+Before committing a gallery change, type-check the examples and verify the
+generated references:
+
+```bash
+cargo check --examples
+python scripts/update_screenshot_gallery.py --verify
 ```
 
 To refresh the per-platform screenshots, run the capture script for each host,
@@ -192,7 +225,8 @@ bash scripts/capture_linux_screenshots.sh
 bash scripts/capture_macos_screenshots.sh
 
 # Rebuild the generated tables, the manifest, and the matrix gallery:
-python3 scripts/update_screenshot_gallery.py
+# Windows: python scripts/update_screenshot_gallery.py
+# Linux/macOS: python3 scripts/update_screenshot_gallery.py
 ```
 
 App captures land in `docs/screenshots/<platform>/apps/` and widget captures in
