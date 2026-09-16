@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 39 — Part II Advanced App Patterns visual grounding (2026-09-15)
+
+- Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/part-2-building-applications/ch-14-canvas-and-painting.md`,
+  `book/part-2-building-applications/ch-15-background-work.md`,
+  `book/part-2-building-applications/ch-16-persistence-settings.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: embedded relevant native screenshots and conforming figure captions across
+  all five Part II advanced application pattern chapters: Figure 12.2 (`gui_widget_background_colors.png`),
+  Figure 12.3 (`gui_artprov.png`), Figure 13.2 (`gui_widget_data_list.png`),
+  Figure 13.3 (`gui_widget_tree_view.png`), Figure 14.2 (`gui_vulkan_paint.png`),
+  Figure 15.3 (`gui_process_monitor.png`), Figure 16.1 (`gui_preferences.png`), and
+  Figure 16.2 (`gui_wizard.png`); updated measured page and word totals in `meta/OUTLINE.md`
+  (244.3 pp, 73,297 words).
+- Trigger: B-421 (BOOK-IMG-005, GH-066).
+
 ## Pass 38 — Part II Core Applications visual grounding (2026-09-15)
 
 - Scope: `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
