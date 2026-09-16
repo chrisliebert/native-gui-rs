@@ -1,4 +1,4 @@
-# Documentation Map
+﻿# Documentation Map
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, visual screenshot galleries, testing matrices, product plans, and contributor runbooks.
 
@@ -96,6 +96,7 @@ python3 scripts/update_screenshot_gallery.py
 - [PhD Defense Examination (2026-09-13)](phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the native-gui-rs architecture.
 - [PhD Defense Re-examination (2026-09-16)](phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
 - [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
+- [Independent PhD Review Board Report](phd-defense-independent-review-2026-09-15.md) — Second-board critique focused on release truthfulness, evidence reproducibility, accessibility validation, and documentation governance.
 - [Notepad & Calculator Defense Analysis](notepad-calculator-defense-analysis.md) — Defense audit of the original notepad and calculator example implementations with remediation history.
 
 ---
@@ -171,6 +172,7 @@ python3 scripts/update_screenshot_gallery.py
 | [PhD Defense Examination (2026-09-13)](phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
 | [PhD Defense Re-examination (2026-09-16)](phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
 | [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
+| [Independent PhD Review Board Report](phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
 | [Photo Gallery PRD](prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | [PRD Critical Analysis](prd-critical-analysis.md) | PRDs / Reviews | Critical analysis of the v1.0 PRD |
 | [PRD: Book Screenshot Integration](prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
