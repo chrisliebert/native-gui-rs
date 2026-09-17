@@ -6,13 +6,13 @@ tags: [progress, roadmap]
 summary: "An honest accounting of where native-gui-rs stands — measured in tests, benchmarks, and gaps."
 ---
 
-Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They promise that a single abstraction will render identical, native, fast interfaces across every desktop and mobile platform without compromise.
+Most cross-platform GUI libraries begin with an audacious promise: *"write once, run anywhere."* They claim a single abstraction will render identical, native, fast interfaces across every desktop and mobile platform without compromise.
 
 `native-gui-rs` was founded on a different premise: **a smaller, verifiable promise.**
 
-Rather than chasing universal abstractions that paper over platform differences with simulated controls or bundled browser engines, this project asks: what is the minimal, sound contract required to drive genuine OS controls through idiomatic Rust? Where can platform behavior be legitimately normalized, and where must platform variance be exposed as a typed contract?
+Rather than chasing universal abstractions that paper over platform differences with simulated controls or bundled browser runtimes, this project asks: what is the minimal, sound contract required to drive genuine OS controls through idiomatic Rust? Where can platform behavior be legitimately normalized, and where must platform variance be exposed as a typed contract?
 
-Today marks a major milestone for `native-gui-rs`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an honest state-of-the-project accounting. This is not marketing copy. It is an unvarnished technical audit of where the library stands today: what ships and works reliably, what is partial or experimental, what does not work yet, and what we are building next.
+Today marks a major milestone for `native-gui-rs`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an unvarnished state-of-the-project accounting: what ships and works reliably, what is partial or experimental, what does not work yet, and what we are building next.
 
 ---
 
@@ -33,7 +33,7 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 | **Backlog** | 388 tracked items | 190 done (49% completed) in `docs/backlog.md` |
 | **CI Matrix** | 6-lane matrix | Windows, Linux (Ubuntu/GTK4), macOS (Cocoa) × Mock/Native |
 
-These figures reflect a desktop foundation where architectural growth is anchored in verification.
+These figures reflect a desktop foundation where architectural growth is strictly anchored in verification.
 
 ---
 
@@ -51,18 +51,18 @@ pub struct Ui<B: Backend> {
 }
 ```
 
-Today, **27 of our 30 widget kinds have achieved complete triple parity** across `MockBackend`, GTK4 on Linux, and Win32 on Windows. Standard controls—buttons, inputs, text areas, checkboxes, radios, sliders, spin boxes, progress bars, combo boxes, list views, tree views, data lists, data grids, split panes, group boxes, tabs, images, date pickers, link labels, and dialogs—all instantiate genuine OS controls, lay them out via the embedded Taffy flexbox engine, and translate host messages into normalized `UiEvent` streams.
+Today, **27 of our 30 widget kinds have achieved complete triple parity** across `MockBackend`, GTK4 on Linux, and Win32 on Windows. Standard controls—buttons, text inputs, text areas, checkboxes, radio buttons, sliders, spin boxes, progress bars, combo boxes, list views, tree views, data lists, data grids, split panes, group boxes, tabs, images, date pickers, link labels, and dialogs—all instantiate genuine OS controls, lay them out via Taffy flexbox, and translate host messages into normalized `UiEvent` streams.
 
 The 3 newest widgets—`ColorDialog`, `FontDialog`, and `Toolbar`—landed shared contracts and initial implementations during the recent sprint and are in active hardening:
 - `ColorDialog` (NPC-003): Portable RGBA selection with a 16-color custom palette contract.
 - `FontDialog` (NPC-005): Structured font descriptor querying, point-size range clamping, and font effect toggles.
 - `Toolbar` (NPC-007): Command tools, toggle tools, dropdown affordances, and separators.
 
-To prevent capability drift, all widget property setters consult a centralized table: `WidgetProperty::supports(kind)` in `src/properties.rs`. If an application applies an inapplicable property—like a slider range on a button—the `Ui` facade intercepts the call and returns a typed `GuiError::IncompatibleProperty`. Unsupported platform capabilities return explicit `GuiError::UnsupportedCapability` errors rather than failing silently.
+To prevent capability drift, all widget property setters consult a centralized table: `WidgetProperty::supports(kind)` in `src/properties.rs`. Applying an inapplicable property (such as setting a slider range on a push button) is intercepted by `Ui` and returned as a typed `GuiError::IncompatibleProperty`. Unsupported platform capabilities return explicit `GuiError::UnsupportedCapability` errors rather than failing silently.
 
 ### Performance: Proving the PRD Budgets
 
-A core goal of `native-gui-rs` is eliminating the resource overhead of webview shells and immediate-mode canvas renderers.
+A core motivation for `native-gui-rs` is eliminating the resource overhead of webview shells and immediate-mode canvas renderers.
 
 We maintain a Criterion benchmark suite (`benches/`) and an automated cross-framework harness (`scripts/benchmarks/run_comparison.ps1`). Every figure is measured directly on release builds with real OS controls:
 
@@ -73,28 +73,28 @@ We maintain a Criterion benchmark suite (`benches/`) and an automated cross-fram
 | **iced 0.13 (wgpu + tiny-skia)**| 8.88 MiB | 1222.0 ms | ~48.0 MiB | 129.71 MiB |
 | **egui 0.32 (eframe glow)** | 3.67 MiB | 738.8 ms | ~22.0 MiB | 65.58 MiB |
 
-- **Binary size:** At **0.67 MiB**, a standalone `native-gui-rs` executable is **10× smaller than Tauri** and **13× smaller than iced**. It embeds no Chromium runtime, Node processes, or bundled web assets.
+- **Binary footprint:** At **0.67 MiB**, a standalone `native-gui-rs` executable is **10× smaller than Tauri** and **13× smaller than iced**. It embeds no Chromium runtime, Node processes, or web bundles.
 - **Memory disambiguation:** We report both *Private Commit* (heap and unshared memory) and *Working Set RSS* (total mapped pages, including shared OS DLLs like `user32.dll`). Comparing private commit to another tool's working set is misleading. At **2.44 MiB private commit**, `native-gui-rs` uses **6× less private memory than Tauri** and **20× less than iced**.
-- **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` takes **77–103 ns** and `set_background_color` takes **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns**, well within the 1 ms budget.
+- **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns**, well within the 1 ms budget.
 
 ### Testing: Mock-First Methodology and Hard-Won Lessons
 
-GUI code is notoriously difficult to test reliably in CI. `native-gui-rs` relies on a **Mock-First** architecture centered on `MockBackend`.
+GUI code is notoriously fragile in CI. `native-gui-rs` relies on a **Mock-First** architecture centered on `MockBackend`.
 
-`MockBackend` is the project's **semantic oracle**. Implementing all 80 `Backend` methods, it maintains an in-memory widget hierarchy, records layout reflows, and provides deterministic event injection. Developers test complex multi-window workflows, tab cycling, focus traversal, and background tasks in headless unit tests that run in milliseconds without a display server.
+`MockBackend` is the project's **semantic oracle**. Implementing all 80 `Backend` methods, it maintains an in-memory widget hierarchy, records layout reflows, and provides deterministic event injection. Developers test complex multi-window workflows, tab cycling, focus traversal, and background tasks in headless unit tests running in milliseconds without a display server.
 
 Two lessons shaped our testing discipline:
 
 #### The B-056 Lesson: Example Tests in CI
-During development of the WYSIWYG editor case study, four tests in the example modules were broken, yet local `cargo test` runs and CI were completely green. Plain `cargo test` does not compile or run tests inside example targets (`examples/`). The failures went unnoticed until someone ran `cargo test --example mock_wysiwyg_editor`.
+During development of our WYSIWYG editor case study, four tests in the example modules were broken, yet local `cargo test` runs and CI were completely green. Plain `cargo test` does not compile or run tests inside example targets (`examples/`). The failures went unnoticed until someone ran `cargo test --example mock_wysiwyg_editor`.
 
-The project converted this lesson into policy:
+The project converted this discovery into policy:
 1. CI lanes now run `cargo test --examples` across all 93 testable targets (236 active example tests).
 2. The pitfall was cataloged in Chapter 27 of our book (*Pitfalls Field Guide*, Entry #18).
 3. Every backtest in the repository explicitly states which verification gate detects it.
 
 #### Win32 Test Serialization (B-330)
-As the Win32 native test suite reached 248 tests, parallel test execution caused intermittent focus flakes (e.g., in `focus_moves_between_standard_controls_and_reports_events`). Win32 message queues and window focus are bound to the OS thread and desktop station; concurrent test worker threads stole focus from one another mid-assertion.
+As the Win32 native test suite expanded to 248 tests, parallel test execution caused intermittent focus flakes (e.g., in `focus_moves_between_standard_controls_and_reports_events`). Win32 message queues and window focus are tied to the OS thread and desktop station; parallel test worker threads stole focus from one another mid-assertion.
 
 Rather than slowing headless suites with a global `--test-threads=1`, we introduced a module-wide synchronization guard in `src/backend/windows_win32.rs`:
 
@@ -125,7 +125,7 @@ After 32 editorial passes, a systematic audit of all 50 files found only 8 minor
 
 Through a 50% codebase expansion (reaching 39,457 lines of Rust), our safety boundary held firm:
 - **Core Library (`src/` excluding backends): 0 `unsafe` blocks.** Shared models, layout engines, async channels, event pipelines, property grids, themes, and mock backends are 100% safe Rust.
-- **Quarantine Boundary:** Unsafe code is strictly quarantined to platform FFI modules (`windows_win32.rs`, `linux_gtk.rs`, `cocoa_macos.rs`). Unsafe FFI bugs cannot corrupt safe widget trees or event queues above the trait seam.
+- **Quarantine Boundary:** Unsafe code is quarantined to platform FFI modules (`windows_win32.rs`, `linux_gtk.rs`, `cocoa_macos.rs`). Unsafe FFI defects cannot corrupt safe widget trees or event queues above the trait seam.
 - **Production `unwrap()` Calls: Exactly 2.** One resides in an infallible Taffy layout calculation, and one in a GTK model data callback. All other paths use typed `GuiResult<T>` error propagation.
 
 ---
@@ -144,7 +144,7 @@ We frequently receive questions about iOS and Android. Our position is clear: **
 Our screenshot capture pipeline (`scripts/capture_gui_widget_screenshots.sh`) reliably captures automated screenshots under Xvfb and Win32, verified via `scripts/verify_screenshot_manifest.sh`. However, **automated pixel-diff comparison against blessed golden baselines has not yet shipped.** The capture pipeline exists, but the diff pipeline is tracked under B-329 and IRB-003. Screenshot verification currently remains a semi-automated review process.
 
 ### 4. Assistive Technology Runtime Verification (B-332, B-333)
-Compile-time accessibility mapping is complete: all 30 `WidgetKind` variants map to an `AccessibleRole` in `src/access.rs`, bridged to Win32 COM `IAccessible` and GTK AT-SPI. However, **runtime testing with live screen readers (NVDA on Windows, Orca on Linux, VoiceOver on macOS) has not been performed.** The accessibility trees are structurally complete, but real assistive technology verification remains tracked under B-332 and B-333.
+Compile-time accessibility mapping is complete: all 30 `WidgetKind` variants map to an `AccessibleRole` in `src/access.rs`, bridged to Win32 COM `IAccessible` and GTK AT-SPI. However, **runtime testing with live screen readers (NVDA on Windows, Orca on Linux, VoiceOver on macOS) has not been performed.** Real assistive technology verification remains tracked under B-332 and B-333.
 
 ### 5. PropertyGrid Native Inline Editors (B-074–B-076)
 Our advanced-controls program introduced `src/properties.rs` (2,764 lines), providing a typed property arena, two-phase transactional editing, validation rules, and a Win32 hosting substrate spike. However, the complete suite of **in-place native editing controls** (embedded text inputs, color pickers, dropdowns, and modal triggers inside cells) is still under active development under B-074 through B-076.
@@ -168,7 +168,7 @@ Our immediate roadmap focuses on specific architectural debts:
 
 ## How to Evaluate native-gui-rs
 
-If you are evaluating GUI libraries for your next Rust desktop application, we encourage you not to take our word for it—and certainly not to rely on marketing claims.
+If you are evaluating GUI libraries for your next Rust desktop application, do not take our word for it, and do not rely on marketing claims.
 
 Evaluate `native-gui-rs` through its concrete verification artifacts:
 
