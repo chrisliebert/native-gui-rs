@@ -10,9 +10,9 @@ Most cross-platform GUI libraries begin with an audacious promise: *"write once,
 
 `native-gui-rs` was founded on a different premise: **a smaller, verifiable promise.**
 
-Rather than chasing universal abstractions that paper over platform differences with simulated controls or bundled browser runtimes, this project asks: what is the minimal, sound contract required to drive genuine OS controls through idiomatic Rust? Where can platform behavior be legitimately normalized, and where must platform variance be exposed as a typed contract?
+Rather than chasing universal abstractions that paper over platform differences with simulated controls or bundled browser engines, this project asks: what is the minimal, sound contract required to drive genuine OS controls through idiomatic Rust? Where can platform behavior be legitimately normalized, and where must platform variance be exposed as a typed contract?
 
-Today marks a major milestone for `native-gui-rs`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an unvarnished state-of-the-project accounting: what ships and works reliably, what is partial or experimental, what does not work yet, and what we are building next.
+Today marks a major milestone for `native-gui-rs`. Following a formal academic dissertation re-examination and an intensive engineering sprint, we are publishing an unvarnished state-of-the-project accounting: what ships and works reliably, what is partial, what does not work yet, and what we are building next.
 
 ---
 
@@ -51,12 +51,12 @@ pub struct Ui<B: Backend> {
 }
 ```
 
-Today, **27 of our 30 widget kinds have achieved complete triple parity** across `MockBackend`, GTK4 on Linux, and Win32 on Windows. Standard controls—buttons, text inputs, text areas, checkboxes, radio buttons, sliders, spin boxes, progress bars, combo boxes, list views, tree views, data lists, data grids, split panes, group boxes, tabs, images, date pickers, link labels, and dialogs—all instantiate genuine OS controls, lay them out via Taffy flexbox, and translate host messages into normalized `UiEvent` streams.
+Today, **27 of our 30 widget kinds have achieved complete triple parity** across `MockBackend`, GTK4 on Linux, and Win32 on Windows. Standard controls—from buttons, text inputs, and combo boxes to data grids, tree views, tabs, split panes, and dialogs—instantiate genuine OS controls, lay them out via Taffy flexbox, and bridge host messages into normalized `UiEvent` streams.
 
-The 3 newest widgets—`ColorDialog`, `FontDialog`, and `Toolbar`—landed shared contracts and initial implementations during the recent sprint and are in active hardening:
-- `ColorDialog` (NPC-003): Portable RGBA selection with a 16-color custom palette contract.
-- `FontDialog` (NPC-005): Structured font descriptor querying, point-size range clamping, and font effect toggles.
-- `Toolbar` (NPC-007): Command tools, toggle tools, dropdown affordances, and separators.
+The 3 newest widgets are undergoing parity hardening:
+- `ColorDialog` (NPC-003): Portable RGBA selection with a 16-color custom palette.
+- `FontDialog` (NPC-005): Font descriptor querying, point-size range clamping, and effects.
+- `Toolbar` (NPC-007): Tool buttons, toggles, dropdowns, and separators.
 
 To prevent capability drift, all widget property setters consult a centralized table: `WidgetProperty::supports(kind)` in `src/properties.rs`. Applying an inapplicable property (such as setting a slider range on a push button) is intercepted by `Ui` and returned as a typed `GuiError::IncompatibleProperty`. Unsupported platform capabilities return explicit `GuiError::UnsupportedCapability` errors rather than failing silently.
 
@@ -73,9 +73,9 @@ We maintain a Criterion benchmark suite (`benches/`) and an automated cross-fram
 | **iced 0.13 (wgpu + tiny-skia)**| 8.88 MiB | 1222.0 ms | ~48.0 MiB | 129.71 MiB |
 | **egui 0.32 (eframe glow)** | 3.67 MiB | 738.8 ms | ~22.0 MiB | 65.58 MiB |
 
-- **Binary footprint:** At **0.67 MiB**, a standalone `native-gui-rs` executable is **10× smaller than Tauri** and **13× smaller than iced**. It embeds no Chromium runtime, Node processes, or web bundles.
-- **Memory disambiguation:** We report both *Private Commit* (heap and unshared memory) and *Working Set RSS* (total mapped pages, including shared OS DLLs like `user32.dll`). Comparing private commit to another tool's working set is misleading. At **2.44 MiB private commit**, `native-gui-rs` uses **6× less private memory than Tauri** and **20× less than iced**.
-- **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns**, well within the 1 ms budget.
+- **Binary footprint:** At **0.67 MiB**, our standalone executable is **10× smaller than Tauri** and **13× smaller than iced**, embedding no Chromium runtime or web bundles.
+- **Memory disambiguation:** We distinguish *Private Commit* (heap and unshared allocations) from *Working Set RSS* (total mapped pages including shared OS DLLs). At **2.44 MiB private commit**, `native-gui-rs` uses **6× less private memory than Tauri** and **20× less than iced**.
+- **PRD budgets:** Our PRD (`prd.md`) mandates widget mutations < 100 µs on 10,000 nodes. In Criterion benchmarks under `MockBackend`, `set_text` executes in **77–103 ns** and `set_background_color` in **26–41 ns** (~1,000× margin). Event poll dispatch takes **60–93 ns** (< 1 ms budget).
 
 ### Testing: Mock-First Methodology and Hard-Won Lessons
 
@@ -86,15 +86,15 @@ GUI code is notoriously fragile in CI. `native-gui-rs` relies on a **Mock-First*
 Two lessons shaped our testing discipline:
 
 #### The B-056 Lesson: Example Tests in CI
-During development of our WYSIWYG editor case study, four tests in the example modules were broken, yet local `cargo test` runs and CI were completely green. Plain `cargo test` does not compile or run tests inside example targets (`examples/`). The failures went unnoticed until someone ran `cargo test --example mock_wysiwyg_editor`.
+During development of the WYSIWYG editor case study, four tests in example modules were broken, yet local `cargo test` runs and CI were completely green. Plain `cargo test` does not compile or run tests inside example targets (`examples/`). The failures hid in plain sight until someone ran `cargo test --example mock_wysiwyg_editor`.
 
 The project converted this discovery into policy:
 1. CI lanes now run `cargo test --examples` across all 93 testable targets (236 active example tests).
 2. The pitfall was cataloged in Chapter 27 of our book (*Pitfalls Field Guide*, Entry #18).
-3. Every backtest in the repository explicitly states which verification gate detects it.
+3. Every backtest explicitly states which verification gate detects it.
 
 #### Win32 Test Serialization (B-330)
-As the Win32 native test suite expanded to 248 tests, parallel test execution caused intermittent focus flakes (e.g., in `focus_moves_between_standard_controls_and_reports_events`). Win32 message queues and window focus are tied to the OS thread and desktop station; parallel test worker threads stole focus from one another mid-assertion.
+As the Win32 native test suite expanded to 248 tests, parallel test execution caused intermittent focus flakes (e.g., in `focus_moves_between_standard_controls_and_reports_events`). Win32 message queues and window focus are tied to the OS thread and desktop station; parallel test threads stole focus mid-assertion.
 
 Rather than slowing headless suites with a global `--test-threads=1`, we introduced a module-wide synchronization guard in `src/backend/windows_win32.rs`:
 
@@ -158,8 +158,8 @@ While *The Native Contract* spans 240 pages across 35 complete chapters, our lon
 
 Our immediate roadmap focuses on specific architectural debts:
 
-1. **Spec-Based Widget Creation (B-400):** Currently, widgets are created via `ui.create(kind, text)` followed by setter calls. However, certain OS capabilities *must exist at window creation time*—such as Win32 vertical toolbars requiring `CCS_VERT` during `CreateWindowExW`. B-400 introduces `Ui::create_from_spec` to instantiate widgets with their full `WidgetSpec` atomically.
-2. **`TaskCommand` Collection Updates (B-401):** Background worker threads communicate with the UI via `UiProxy`. Currently, `TaskCommand` lacks collection payloads, forcing background workers (like filesystem watchers) to serialize data into strings for `TextArea`. B-401 adds `SetDataListItems` and `SetDataGridRows` commands.
+1. **Spec-Based Widget Creation (B-400):** Widgets are currently created via `ui.create(kind, text)` followed by setter calls. However, certain OS capabilities *must exist at window creation time*—such as Win32 vertical toolbars requiring `CCS_VERT` during `CreateWindowExW`. B-400 introduces `Ui::create_from_spec` to instantiate widgets with their full `WidgetSpec` atomically.
+2. **`TaskCommand` Collection Updates (B-401):** Background worker threads communicate with the UI via `UiProxy`. Currently, `TaskCommand` lacks collection payloads, forcing background workers to serialize data into strings for `TextArea`. B-401 adds `SetDataListItems` and `SetDataGridRows` commands.
 3. **Win32 Backend Modular Refactor Planning (B-415):** At 12,325 lines, `src/backend/windows_win32.rs` is approaching the threshold where a single file strains comprehension. We are planning a modular decomposition (`win32/controls.rs`, `win32/menus.rs`, `win32/accessibility.rs`) before the file crosses 15,000 lines.
 4. **Book Editorial Maintenance (B-402–B-409):** Resolving the 8 findings from the full book review, including synchronizing `WidgetKind` variant counts across Chapters 5 and 17, correcting code sample provenance in Chapter 3, and updating Appendix A.
 5. **Backend Trait Method-Group Index (B-414):** Documenting the 80 methods across the 13 functional subsystems in trait doc comments and Chapter 17 to lower the onboarding barrier for new backend contributors.
