@@ -20,7 +20,7 @@ Capturing screenshots across multiple operating systems is an ongoing initiative
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
 | **Windows** | Win32 | Live / In-Progress | 53 / 56 | 94.6% |
-| **macOS** | Cocoa | In Development | 0 / 56 | 0.0% |
+| **macOS** | Cocoa | In Development | 1 / 56 | 1.8% |
 | **Linux** | GTK4 | Live Reference | 51 / 56 | 91.1% |
 | **Android** | Android View | Planned (v2 Mobile) | 0 / 56 | 0.0% |
 | **iOS** | UIKit | Planned (v2 Mobile) | 0 / 56 | 0.0% |
@@ -72,7 +72,7 @@ Isolated visual tests for each primitive `WidgetKind` control supported by the s
 |---|---|---|---|---|---|---|
 | [AlertDialog](widget-reference.md#alertdialog)<br/>`gui_widget_alert_dialog` | Modal message alert dialog for Information, Warning, Error, and Confirmation prompts. | [![AlertDialog Windows](screenshots/windows/widgets/gui_widget_alert_dialog.png)](screenshots/windows/widgets/gui_widget_alert_dialog.png) | *In Development (Cocoa)* | [![AlertDialog Linux](screenshots/linux/widgets/gui_widget_alert_dialog.png)](screenshots/linux/widgets/gui_widget_alert_dialog.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Background Colors](widget-reference.md#container)<br/>`gui_widget_background_colors` | Dynamic background color customization and container color theming. | [![Background Colors Windows](screenshots/windows/widgets/gui_widget_background_colors.png)](screenshots/windows/widgets/gui_widget_background_colors.png) | *In Development (Cocoa)* | [![Background Colors Linux](screenshots/linux/widgets/gui_widget_background_colors.png)](screenshots/linux/widgets/gui_widget_background_colors.png) | *Planned (Android View)* | *Planned (UIKit)* |
-| [Button](widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | *In Development (Cocoa)* | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
+| [Button](widget-reference.md#button)<br/>`gui_widget_button` | Standard clickable push button control with active, hover, focused, and disabled states. | [![Button Windows](screenshots/windows/widgets/gui_widget_button.png)](screenshots/windows/widgets/gui_widget_button.png) | [![Button macOS](screenshots/macos/widgets/gui_widget_button.png)](screenshots/macos/widgets/gui_widget_button.png) | [![Button Linux](screenshots/linux/widgets/gui_widget_button.png)](screenshots/linux/widgets/gui_widget_button.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Checkbox](widget-reference.md#checkbox)<br/>`gui_widget_checkbox` | Two-state boolean toggle checkbox with customizable label and change notifications. | [![Checkbox Windows](screenshots/windows/widgets/gui_widget_checkbox.png)](screenshots/windows/widgets/gui_widget_checkbox.png) | *In Development (Cocoa)* | [![Checkbox Linux](screenshots/linux/widgets/gui_widget_checkbox.png)](screenshots/linux/widgets/gui_widget_checkbox.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [ComboBox](widget-reference.md#combobox)<br/>`gui_widget_combo_box` | Dropdown selection control presenting a pop-up list of choices. | [![ComboBox Windows](screenshots/windows/widgets/gui_widget_combo_box.png)](screenshots/windows/widgets/gui_widget_combo_box.png) | *In Development (Cocoa)* | [![ComboBox Linux](screenshots/linux/widgets/gui_widget_combo_box.png)](screenshots/linux/widgets/gui_widget_combo_box.png) | *Planned (Android View)* | *Planned (UIKit)* |
 | [Container](widget-reference.md#container)<br/>`gui_widget_container` | Flexible layout container organizing child controls with automatic spacing and alignment. | [![Container Windows](screenshots/windows/widgets/gui_widget_container.png)](screenshots/windows/widgets/gui_widget_container.png) | *In Development (Cocoa)* | [![Container Linux](screenshots/linux/widgets/gui_widget_container.png)](screenshots/linux/widgets/gui_widget_container.png) | *Planned (Android View)* | *Planned (UIKit)* |
@@ -143,4 +143,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-18T02:06:22.205370+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-18T02:21:25.407710+00:00 UTC.*

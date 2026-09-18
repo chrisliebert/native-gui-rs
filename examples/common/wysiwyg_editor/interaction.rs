@@ -12,6 +12,19 @@ use native_gui_rs::WidgetKind;
 pub const DEFAULT_DRAG_THRESHOLD_PX: f64 = 3.0;
 pub const DEFAULT_GRID_PX: i32 = 8;
 
+/// Snaps a coordinate to the nearest grid multiple; ties round away from
+/// zero. Shared so the interaction snap, resize adjustment, and guide
+/// generation all round identically.
+pub fn snap_to_grid(value: i32, grid: i32) -> i32 {
+    let grid = grid.max(1);
+    let half = grid / 2;
+    if value >= 0 {
+        ((value + half) / grid) * grid
+    } else {
+        -((-value + half) / grid) * grid
+    }
+}
+
 /// Resize handle: edges and corners.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Handle {
@@ -446,15 +459,7 @@ pub fn snap_guides_for_selection(
     guides
         .into_iter()
         .map(|mut guide| {
-            let snap = |value: i32| -> i32 {
-                let half = grid / 2;
-                if value >= 0 {
-                    ((value + half) / grid) * grid
-                } else {
-                    -((-value + half) / grid) * grid
-                }
-            };
-            guide.pos = snap(guide.pos);
+            guide.pos = snap_to_grid(guide.pos, grid);
             guide
         })
         .collect()
