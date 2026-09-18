@@ -17,7 +17,7 @@ check:
    Mock path and prints its banner.
 
 The DX-008 surfaces themselves are checked too: the cookbook keeps its recipe
-sections and the example gallery keeps the authoring before/after entry.
+sections and the examples index keeps the authoring before/after entry.
 
 Usage::
 
