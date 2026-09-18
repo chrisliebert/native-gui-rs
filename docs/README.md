@@ -1,23 +1,22 @@
 ﻿# Documentation Map
 
-Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, visual screenshot galleries, testing matrices, product plans, and contributor runbooks.
+Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
 ---
 
-## 🖼️ Visual Galleries & UI Showcases (Start Here)
+## 🖼️ Screenshots & Example Index (Start Here)
 
-If you are evaluating `native-gui-rs` or looking for visual evidence of rendered native controls and applications, explore these four galleries:
+All screenshots live in exactly one place; supporting pages stay text-only:
 
-| Gallery | What It Contains | Key Target Platforms |
+| Page | What It Contains | Audience |
 |---|---|---|
-| **[Example Application Gallery](example-gallery.md)** | Runnable applications (Notepad, Calculator, File Manager, Paint, Photo Gallery, WYSIWYG Editor, Preferences, Wizard, TODO Board) and composite API demonstrations with paired native screenshots. | Windows (Win32), Linux (GTK4), macOS (Cocoa) |
-| **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)** | Unified 5-platform visual comparison matrix showing every application, composite demonstration, and core widget across desktop and mobile lanes. | Windows, macOS, Linux, Android, iOS |
-| **[Widget Screenshot Gallery](widget-screenshot-gallery.md)** | Fast, compact visual index of all 20+ primitive `WidgetKind` controls linked directly to API reference sections. | Windows & Linux reference controls |
-| **[Testing Matrix & Visual QA](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), automated screenshot capture status, and manifest verification. | GTK4 reference lane & Win32 live harness |
+| **[Screenshot Gallery](screenshot-matrix-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across the Windows, macOS, Linux, Android, and iOS lanes. **Generated.** | Evaluators, docs, release material |
+| **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
+| **[Testing Matrix](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 
 ```bash
-# Regenerate galleries and manifests after new captures:
-python3 scripts/update_screenshot_gallery.py
+# Regenerate the gallery, manifests, and the generated index tables after new captures:
+python scripts/update_screenshot_gallery.py
 ```
 
 ---
@@ -123,7 +122,7 @@ python3 scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` (and `screenshots/widgets/`) — Generated per-widget GTK4 Linux screenshots and visual logs.
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` is a legacy GTK mirror retained only for the legacy widget-manifest contract.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/android/` — Planned Android View host captures.
 - `screenshots/ios/` — Planned iOS UIKit scene host captures.
@@ -151,7 +150,7 @@ python3 scripts/update_screenshot_gallery.py
 | [Cookbook](cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
-| [Example Application Gallery](example-gallery.md) | **Galleries** | Runnable applications and API demos with native screenshots |
+| [Examples Index](example-gallery.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
@@ -180,15 +179,14 @@ python3 scripts/update_screenshot_gallery.py
 | [Project Timeline](project-timeline.md) | Reviews | Historical timeline of delivered milestones |
 | [Qt Sample Audit](qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](release-checklist.md) | Guides | Release verification checklist and finalization steps |
-| [Screenshot Matrix Gallery](screenshot-matrix-gallery.md) | **Galleries** | 5-platform visual comparison matrix |
-| [Test Plan](test-plan.md) | Testing | Testing strategy, levels (L0-L4), and CI policies |
-| [Testing Matrix](testing-matrix.md) | Testing / **Galleries** | Canonical test matrix and screenshot QA status |
+| [Screenshot Gallery](screenshot-matrix-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
+| [Test Plan](test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
+| [Testing Matrix](testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
 | [Tutorial](tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](user-stories.md) | Coordination | Product user stories and personas |
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
-| [Widget Screenshot Gallery](widget-screenshot-gallery.md) | **Galleries** | Compact visual index of all primitive widgets |
 | [wxWidgets Sample Audit](wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
 | [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
 | [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
@@ -200,9 +198,9 @@ python3 scripts/update_screenshot_gallery.py
 
 1. Current API behavior is defined by `src/`, then documented in `widget-reference.md`.
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
-3. Platform coverage and screenshot status live in `testing-matrix.md`.
-4. Visual comparison across all operating systems lives in `screenshot-matrix-gallery.md`.
-5. Runnable examples and their headless twins are indexed in `example-gallery.md`.
+3. CI cells, capture status, and release evidence live in `testing-matrix.md`.
+4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-matrix-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
+5. Runnable examples and their headless twins are indexed in `example-gallery.md` (generated tables, no images).
 6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
