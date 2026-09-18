@@ -393,7 +393,7 @@ impl<B: Backend> App<B> for WizardApp {
 fn main() -> GuiResult<()> {
     if !app::has_native_backend() {
         eprintln!(
-            "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+            "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
         );
         return Ok(());
     }

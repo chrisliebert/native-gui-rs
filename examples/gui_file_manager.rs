@@ -9,38 +9,45 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::cell::{Cell, RefCell};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::collections::HashSet;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::path::{Component, Path, PathBuf};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::rc::Rc;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::time::Duration;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{ContainerDirection, TreeItem, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -48,6 +55,7 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
@@ -55,6 +63,7 @@ mod file_manager_core;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/file_manager_ops.rs"]
 mod file_manager_ops;
@@ -62,6 +71,7 @@ mod file_manager_ops;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/file_manager_bookmarks.rs"]
 mod file_manager_bookmarks;
@@ -70,6 +80,7 @@ mod file_manager_bookmarks;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn format_epoch(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
@@ -95,6 +106,7 @@ fn format_epoch(secs: u64) -> String {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
     model
@@ -122,6 +134,7 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn collect_tree(
     path: &Path,
@@ -159,6 +172,7 @@ fn collect_tree(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn rebuild_tree(
     root: &Path,
@@ -176,6 +190,7 @@ fn rebuild_tree(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn refresh_places<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
@@ -209,6 +224,7 @@ fn refresh_places<B: native_gui_rs::Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn rebuild_tab_bar<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
@@ -250,6 +266,7 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
@@ -289,6 +306,7 @@ fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
     use file_manager_core::{FileManagerModel, OpenOutcome, RealFs};
@@ -1192,9 +1210,10 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
     eprintln!(
-        "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
 }

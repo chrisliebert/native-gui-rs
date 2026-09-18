@@ -11,6 +11,7 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/background_jobs.rs"]
 mod background_jobs;
@@ -18,6 +19,7 @@ mod background_jobs;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -25,17 +27,20 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use background_jobs::{default_jobs, spawn_job, status_line, JobSpec, JobTargets, RunningJob};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 type AppUi = Ui<platform_backend::NativeBackend>;
 
@@ -43,6 +48,7 @@ type AppUi = Ui<platform_backend::NativeBackend>;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 const LOG_LINES: usize = 7;
 
@@ -50,6 +56,7 @@ const LOG_LINES: usize = 7;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn refresh_log(ui: &mut AppUi, log_widget: WidgetId, lines: &[String]) {
     let start = lines.len().saturating_sub(LOG_LINES);
@@ -60,6 +67,7 @@ fn refresh_log(ui: &mut AppUi, log_widget: WidgetId, lines: &[String]) {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
     let backend =
@@ -251,7 +259,8 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
-    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+    eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
 }
