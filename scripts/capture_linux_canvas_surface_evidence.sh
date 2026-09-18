@@ -86,24 +86,26 @@ awk -v mean="${MEAN}" 'BEGIN { if (mean >= 0.995) exit 1 }' || {
 read -r CAP_W CAP_H <<<"$(identify -format '%w %h' "${OUTPUT_FILE}")"
 
 # --- Locate the canvas -------------------------------------------------------
-# The self-demo draws an exact #dc1e1e diagonal from image (8,8) to (312,192),
-# so the stroke's exact-colour bounding box locates the canvas without a slow
-# whole-window search: origin = bbox min - (8,8). Rows above LOWER_Y are
-# excluded because the palette's Red swatch is exactly the same colour. The
-# extent assertions fail on a missing/short stroke, and the asset comparison
-# further down (AE must stay near 0) independently validates the origin.
-LOWER_Y=70
-STROKE="$(convert "${OUTPUT_FILE}" -crop "${CAP_W}x$((CAP_H - LOWER_Y))+0+${LOWER_Y}" +repage \
-  -alpha off -fuzz 0 -fill black +opaque '#dc1e1e' -fill white -opaque '#dc1e1e' \
-  -trim -format '%wx%h%O' info:)"
+# The self-demo draws an exact #dc1e1e diagonal from image (8,8) to (312,192).
+# Exact-colour connected components isolate it even though the palette's Red
+# swatch uses the same colour: the stroke is the widest exact-red blob, so its
+# bounding box gives the canvas origin (bbox min - (8,8)) without any
+# assumption about the palette or canvas position. The extent assertions fail
+# on a missing/short stroke, and the asset comparison further down (AE must
+# stay near 0) independently validates the derived origin.
+STROKE="$(convert "${OUTPUT_FILE}" -alpha off -fuzz 0 \
+  -fill black +opaque '#dc1e1e' -fill white -opaque '#dc1e1e' \
+  -define connected-components:verbose=true -define connected-components:area-threshold=50 \
+  -connected-components 8 null: 2>&1 \
+  | awk '/255,255,255/ { split($2, g, "x"); w=g[1]+0; if (w > best) { best=w; bbox=$2 } } END { print bbox }')"
 [[ "${STROKE}" =~ ^([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)$ ]] || {
-  echo "self-demo stroke not found in the capture (mask bbox '${STROKE}')" >&2
+  echo "self-demo stroke not found in the capture (widest exact-red blob '${STROKE}')" >&2
   exit 1
 }
 ST_W="${BASH_REMATCH[1]}"
 ST_H="${BASH_REMATCH[2]}"
 ST_X="${BASH_REMATCH[3]}"
-ST_Y=$((BASH_REMATCH[4] + LOWER_Y))
+ST_Y="${BASH_REMATCH[4]}"
 CANVAS_X=$((ST_X - 8))
 CANVAS_Y=$((ST_Y - 8))
 awk -v w="${ST_W}" -v h="${ST_H}" \
@@ -138,8 +140,20 @@ awk -v pre="${PRE_RED}" 'BEGIN { if (pre > 0.001) exit 1 }' || {
   echo "click probe area already contains red before the click (fraction=${PRE_RED})" >&2
   exit 1
 }
-xdotool mousemove --window "${WINDOW}" "${CLICK_WX}" "${CLICK_WY}" click 1
-sleep 0.6
+# The self-demo leaves the Line tool active, and a zero-length line stroke
+# paints nothing, so switch to Pencil (the first toolbar button) first: a
+# single click then paints a dab at the pressed pixel.
+xdotool mousemove --window "${WINDOW}" 40 20
+sleep 0.3
+xdotool click 1
+sleep 0.5
+# Warp first, let GDK process the motion, then press: a combined
+# `mousemove ... click` can deliver the press before the surface has routed
+# the pointer, and GTK then drops the click.
+xdotool mousemove --window "${WINDOW}" "${CLICK_WX}" "${CLICK_WY}"
+sleep 0.3
+xdotool click 1
+sleep 0.8
 POST_FILE="${OUTPUT_DIR}/gui_paint_surface_post_click.png"
 import -window "${WIN_ID}" "${POST_FILE}"
 convert "${POST_FILE}" -crop "24x24+$((CLICK_WX - 12))+$((CLICK_WY - 12))" +repage \
