@@ -23,7 +23,9 @@ param(
     [ValidateSet('All', 'Widgets', 'Apps', 'Demos')]
     [string]$Category = 'All',
 
-    [string]$Example = '',
+    # One or more example names (`-Example a,b` or repeated); explicit names
+    # override -Category (B-451).
+    [string[]]$Example = @(),
 
     [double]$Delay = 2.0,
 
@@ -310,7 +312,7 @@ $DemoExamples = @(
 
 $TargetExamples = @()
 
-if ($Example -ne '') {
+if ($Example.Count -gt 0) {
     $TargetExamples += $Example
 } else {
     if ($Category -eq 'All' -or $Category -eq 'Widgets') { $TargetExamples += $WidgetExamples }

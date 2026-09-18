@@ -14,7 +14,7 @@ LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.5"
 FEATURE="cocoa-backend"
 CATEGORY="all"
-SINGLE_EXAMPLE=""
+declare -a EXAMPLE_FILTERS=()
 
 usage() {
   cat <<'EOF'
@@ -24,7 +24,8 @@ Captures native Cocoa window screenshots on macOS hosts.
 
 Options:
   --category <all|apps|widgets|demos>  Example category to capture (default: all)
-  --example <name>                     Capture a specific single example (e.g. gui_widget_button)
+  --example <name> [name ...]          Capture specific examples (repeatable; names
+                                       may follow one flag and override --category)
   --output-dir <path>                  Output directory (default: docs/screenshots/macos)
   --delay <seconds>                    Startup delay before screenshot (default: 2.5)
   -h, --help                           Show this help message
@@ -38,8 +39,20 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --example)
-      SINGLE_EXAMPLE="$2"
-      shift 2
+      shift
+      # Names may follow one flag (`--example a b c`) or repeat
+      # (`--example a --example b`); the next option ends the list.
+      added=0
+      while [[ $# -gt 0 && "$1" != -* ]]; do
+        EXAMPLE_FILTERS+=("$1")
+        added=$((added + 1))
+        shift
+      done
+      if [[ "${added}" -eq 0 ]]; then
+        echo "--example needs at least one example name" >&2
+        usage
+        exit 1
+      fi
       ;;
     --output-dir)
       OUTPUT_DIR="$2"
@@ -73,8 +86,16 @@ mkdir -p "${LOG_DIR}"
 
 declare -a examples=()
 
-if [[ -n "${SINGLE_EXAMPLE}" ]]; then
-  examples+=("${SINGLE_EXAMPLE}")
+if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
+  # Explicit names override --category. An unknown name fails loudly instead
+  # of silently producing a partial or empty batch.
+  for example in "${EXAMPLE_FILTERS[@]}"; do
+    if [[ ! -f "${ROOT_DIR}/examples/${example}.rs" ]]; then
+      echo "Unknown example: ${example} (no examples/${example}.rs)" >&2
+      exit 1
+    fi
+    examples+=("${example}")
+  done
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
     for path in "${ROOT_DIR}/examples"/gui_widget_*.rs; do
