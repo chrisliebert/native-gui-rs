@@ -1,13 +1,16 @@
 # Screenshot Gallery
 
 The single screenshot gallery for `native-gui-rs`: one visual comparison matrix covering
-every application, demonstration, and core widget across all five target platform lanes.
+every application, demonstration, and core widget, with per-lane cells for the five target
+platform lanes — captured where evidence exists and marked pending, in development, or
+planned otherwise.
 Runnable-example details live in the [Examples Index](example-gallery.md); CI status and
 capture procedures live in the [Testing Matrix](testing-matrix.md).
 
 > **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.
 
-Platform backends behind the five lanes:
+Platform backends behind the five target lanes (captured: Windows, Linux; in development:
+macOS; planned: Android, iOS):
 - **Windows**: Native Win32 Controls (`windows-backend`)
 - **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)
 - **Linux**: GTK4 (`gtk-backend`, reference implementation)
@@ -151,4 +154,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-18T22:42:41.889673+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-18T23:15:23.916022+00:00 UTC.*
