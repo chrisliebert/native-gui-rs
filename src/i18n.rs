@@ -453,13 +453,12 @@ fn number_separators(language: &str) -> (char, char) {
 /// The default compares case-folded letters by code point, with non-letter
 /// characters after the letters. `sv` places `å ä ö` after `z`, and
 /// `da`/`nb`/`no` place `æ ø å` after `z` — the documented non-code-point
-/// tails this helper exists for. Ties fall back to the original strings so
-/// the order is total.
+/// tails this helper exists for. Case-folded equality reports `Equal` so
+/// stable sorts keep the caller's order.
 pub fn collate(locale: &Locale, left: &str, right: &str) -> std::cmp::Ordering {
     sort_key(locale.language(), left)
         .cmp(&sort_key(locale.language(), right))
         .then_with(|| left.to_lowercase().cmp(&right.to_lowercase()))
-        .then_with(|| left.cmp(right))
 }
 
 fn sort_key(language: &str, text: &str) -> Vec<u32> {
