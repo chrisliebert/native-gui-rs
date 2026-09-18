@@ -95,6 +95,41 @@ else
   fi
 fi
 
+# Window discovery: the example's own window is located by PID via osascript,
+# mirroring scripts/capture_linux_screenshots.sh. Without a window the capture
+# fails loudly; the script never falls back to a whole-display screenshot.
+WINDOW_TIMEOUT="20"
+
+# Return the window id of the first window owned by the given PID, or an empty
+# string. Uses the same System Events query the original capture relied on, but
+# now the PID is the GUI binary (not cargo), so the lookup succeeds.
+window_id_for_pid() {
+  local pid="$1"
+  local wid
+  wid="$(osascript -e 'tell application "System Events" to get id of first window of (first process whose unix id is '"${pid}"')' 2>/dev/null || true)"
+  if [[ -n "${wid}" && "${wid}" =~ ^[0-9]+$ ]]; then
+    printf '%s' "${wid}"
+  fi
+}
+
+wait_for_window() {
+  local pid="$1"
+  local wid=""
+  local deadline=$((SECONDS + WINDOW_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    if ! kill -0 "${pid}" >/dev/null 2>&1; then
+      return 1
+    fi
+    wid="$(window_id_for_pid "${pid}")"
+    if [[ -n "${wid}" ]]; then
+      printf '%s' "${wid}"
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
 failures=0
 
 for example in "${examples[@]+"${examples[@]}"}"; do
@@ -105,26 +140,47 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   dest_file="${OUTPUT_DIR}/${subfolder}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
 
-  echo "[run] cargo run --features ${FEATURE} --example ${example}"
-  (
-    cd "${ROOT_DIR}"
-    cargo run --features "${FEATURE}" --example "${example}"
-  ) >"${log_file}" 2>&1 &
-  app_pid=$!
-
-  sleep "${STARTUP_DELAY}"
-
-  if ! kill -0 "${app_pid}" >/dev/null 2>&1; then
-    echo "[fail] ${example}: process exited before capture (see ${log_file})"
+  echo "[build] cargo build --features ${FEATURE} --example ${example}"
+  if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+    echo "[fail] ${example}: build failed (see ${log_file})"
     failures=$((failures + 1))
     continue
   fi
 
-  # Capture frontmost window using native screencapture
-  if screencapture -l"$(osascript -e 'tell application "System Events" to get id of first window of (first process whose unix id is '"${app_pid}"')' 2>/dev/null || echo "")" -o "${dest_file}" 2>/dev/null || screencapture -m "${dest_file}"; then
-    echo "[ok] ${dest_file}"
+  exe="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}/debug/examples/${example}"
+  if [[ ! -x "${exe}" ]]; then
+    echo "[fail] ${example}: binary not found at ${exe}"
+    failures=$((failures + 1))
+    continue
+  fi
+
+  # Launch the binary directly so its PID owns the window we capture. The
+  # subshell keeps the working directory at the repo root and 'exec' keeps the
+  # PID identical to the example process.
+  echo "[run] ${exe}"
+  (
+    cd "${ROOT_DIR}"
+    exec "${exe}"
+  ) >"${log_file}" 2>&1 &
+  app_pid=$!
+
+  if ! wid="$(wait_for_window "${app_pid}")"; then
+    echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
+    failures=$((failures + 1))
+    kill -TERM "${app_pid}" 2>/dev/null || true
+    wait "${app_pid}" 2>/dev/null || true
+    continue
+  fi
+
+  sleep "${STARTUP_DELAY}"
+
+  # Capture exactly the located window using native screencapture. The -o flag
+  # excludes the drop shadow. There is deliberately no whole-display fallback:
+  # a missing window is a loud failure, never a saved desktop grab.
+  if screencapture -l"${wid}" -o "${dest_file}" 2>/dev/null; then
+    echo "[ok] ${dest_file} (window ${wid})"
   else
-    echo "[fail] ${example}: screencapture failed"
+    echo "[fail] ${example}: screencapture of window ${wid} failed"
     failures=$((failures + 1))
   fi
 
