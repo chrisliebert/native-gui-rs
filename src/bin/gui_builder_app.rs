@@ -17,6 +17,9 @@ use gtk4 as gtk;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 use native_gui_rs::backend::windows_win32::Win32Backend;
 
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+use native_gui_rs::backend::macos_cocoa::MacosBackend;
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -71,6 +74,13 @@ fn normalize_gtk_app_id(source: &str) -> String {
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 fn make_backend(class_name: &str) -> GuiResult<Win32Backend> {
     Win32Backend::new(class_name)
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn make_backend(_app_id: &str) -> GuiResult<MacosBackend> {
+    // AppKit configures the shared `NSApplication` inside `MacosBackend::new`;
+    // there is no per-app identifier to normalize like GTK/Win32.
+    MacosBackend::new()
 }
 
 #[cfg(any(
