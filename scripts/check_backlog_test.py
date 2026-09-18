@@ -124,6 +124,16 @@ class CheckBacklogTests(unittest.TestCase):
         _, report = check_backlog.check(fresh, now=now)
         self.assertEqual(report["warnings"], [])
 
+    def test_date_only_claim_stamp_ages_from_end_of_day(self) -> None:
+        now = datetime(2026, 9, 13, 12, 0, tzinfo=timezone.utc)
+        aged = HEADER + row("B-001", status="claimed", claimed="dev 2026-09-10") + "\n"
+        _, report = check_backlog.check(aged, now=now)
+        self.assertTrue(any("claim is" in warning for warning in report["warnings"]), report)
+
+        same_day = HEADER + row("B-002", status="claimed", claimed="dev 2026-09-13") + "\n"
+        _, report = check_backlog.check(same_day, now=now)
+        self.assertEqual(report["warnings"], [])
+
     def test_unknown_reference_warns_but_retired_ids_do_not(self) -> None:
         unknown = HEADER + row("B-001", notes="see B-999") + "\n"
         _, report = check_backlog.check(unknown)
