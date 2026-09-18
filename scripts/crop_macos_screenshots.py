@@ -65,9 +65,11 @@ RIGHT_RUN = 100
 BLOB_MIN = 18
 BLOB_MAX = 40
 # Expected offsets of the red button centre from the window's top-left corner.
-# Standard chrome measures (30, 30); toolbar-style windows reach (50, 50).
-LIGHT_OFFSET_MIN = 24
-LIGHT_OFFSET_MAX = 64
+# Every native-gui-rs example window in the 2026-09-17 capture set measures
+# exactly (30, 30); foreign windows vary (System Settings uses (50, 50)), so
+# the range both admits rendering jitter and rejects look-alike chrome.
+LIGHT_OFFSET_MIN = 25
+LIGHT_OFFSET_MAX = 37
 
 
 @dataclass
@@ -119,13 +121,14 @@ def _color_blobs(mask: np.ndarray, y_limit: int) -> list[tuple[int, int, int, in
     return blobs
 
 
-def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> Lights | None:
-    """Locate the red/yellow/green title-bar triple of the example window.
+def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> list[Lights]:
+    """Locate candidate red/yellow/green title-bar triples.
 
-    Other windows on screen (an editor with dark chrome) can carry a matching
-    triple, so each candidate is additionally validated by the bright chrome
-    between the red and yellow buttons; the example window's white title bar
-    passes, dark chrome does not.
+    Other windows on screen can carry a matching triple, so each candidate is
+    additionally validated by the bright chrome between the red and yellow
+    buttons; the example window's white title bar passes, dark chrome does
+    not. Callers treat more than one surviving candidate as an ambiguous
+    capture (two example windows on screen at once).
     """
     r = rgb[..., 0].astype(np.int16)
     g = rgb[..., 1].astype(np.int16)
@@ -134,6 +137,7 @@ def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> Lights | None:
     reds = _color_blobs((r > 200) & (g < 130) & (b < 130) & (r - g > 90) & (r - b > 90), y_limit)
     yellows = _color_blobs((r > 220) & (g > 160) & (g < 215) & (b < 115), y_limit)
     greens = _color_blobs((g > 170) & (r < 125) & (b < 125) & (g - r > 70), y_limit)
+    found: list[Lights] = []
     for rx0, rx1, ry0, ry1 in reds:
         rcx, rcy = (rx0 + rx1) // 2, (ry0 + ry1) // 2
         for yx0, yx1, yy0, yy1 in yellows:
@@ -151,8 +155,8 @@ def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> Lights | None:
                 gap = lum[ry0 : ry1 + 1 : 2, rx1 + 4 : rx1 + 15]
                 if gap.size == 0 or (gap > LIGHT).mean() < 0.9:
                     continue
-                return Lights(rcx, rcy, rx0, ry0, gx1)
-    return None
+                found.append(Lights(rcx, rcy, rx0, ry0, gx1))
+    return found
 
 
 def _walk_light(lum_line: np.ndarray, start: int, step: int) -> int:
@@ -196,10 +200,12 @@ def _median_bottom(lum: np.ndarray, left: int, right: int, start: int, run: int,
 def detect_window(rgb: np.ndarray) -> Detection:
     h, w = rgb.shape[:2]
     lum = _luminance(rgb)
-    lights = find_traffic_lights(rgb, lum)
-    if lights is None:
+    candidates = find_traffic_lights(rgb, lum)
+    if not candidates:
         return Detection("fail", "no example-window title bar in capture (window missing; re-capture)")
-
+    if len(candidates) > 1:
+        return Detection("fail", f"{len(candidates)} example-window title bars on screen (leftover window; re-capture)")
+    lights = candidates[0]
     cx, cy = lights.red_cx, lights.red_cy
     top = _walk_light(lum[:cy, cx], lights.red_y0 - 3, -1) + 1
     left = _walk_light(lum[cy, :cx], lights.red_x0 - 3, -1) + 1
@@ -261,6 +267,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="STEM=X,Y,W,H",
         help="manual crop box (pixels) for one file stem; bypasses detection",
     )
+    parser.add_argument(
+        "--skip",
+        action="append",
+        default=[],
+        metavar="STEM",
+        help="leave a file untouched (e.g. capture shows the wrong window; needs re-capture)",
+    )
     return parser
 
 
@@ -291,6 +304,7 @@ def parse_rects(specs: list[str]) -> dict[str, tuple[int, int, int, int]]:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     overrides = parse_rects(args.rect)
+    skip = set(args.skip)
     files = collect_pngs(args.paths)
     if not files:
         print("no PNGs found", file=sys.stderr)
@@ -304,7 +318,9 @@ def main(argv: list[str] | None = None) -> int:
         with Image.open(path) as im:
             rgb = np.asarray(im.convert("RGB"))
         stem = path.stem
-        if stem in overrides:
+        if stem in skip:
+            det = Detection("skip", "excluded by --skip")
+        elif stem in overrides:
             x0, y0, x1, y1 = overrides[stem]
             det = Detection("manual", "manual --rect", (x0, y0, x1, y1))
         else:
@@ -315,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
             rect_txt = f"{x0},{y0},{x1 - x0},{y1 - y0}"
         print(f"{det.status:<8} {str(path.relative_to(ROOT_DIR) if path.is_relative_to(ROOT_DIR) else path):<44} {rect_txt:<26} {det.reason}")
 
-        if det.status in ("fail", "suspect"):
+        if det.status in ("fail", "skip", "suspect"):
             unresolved += 1
             continue
         if det.status in ("ok", "manual"):
