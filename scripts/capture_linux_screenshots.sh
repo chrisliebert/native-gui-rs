@@ -22,7 +22,7 @@ LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
 CATEGORY="all"
-SINGLE_EXAMPLE=""
+declare -a EXAMPLE_FILTERS=()
 XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
 usage() {
@@ -33,7 +33,8 @@ Captures GTK4 native screenshots for native-gui-rs examples.
 
 Options:
   --category <all|apps|widgets|demos>  Example category to capture (default: all)
-  --example <name>                     Capture a specific single example (e.g. gui_todo_board)
+  --example <name> [name ...]          Capture specific examples (repeatable; names
+                                       may follow one flag and override --category)
   --output-dir <path>                  Output directory (default: docs/screenshots/linux)
   --delay <seconds>                    Settle delay after the example window appears (default: 2.0)
   --xvfb-args <args>                   Args passed to xvfb-run when re-executing headless
@@ -52,8 +53,20 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --example)
-      SINGLE_EXAMPLE="$2"
-      shift 2
+      shift
+      # Names may follow one flag (`--example a b c`) or repeat
+      # (`--example a --example b`); the next option ends the list.
+      added=0
+      while [[ $# -gt 0 && "$1" != -* ]]; do
+        EXAMPLE_FILTERS+=("$1")
+        added=$((added + 1))
+        shift
+      done
+      if [[ "${added}" -eq 0 ]]; then
+        echo "--example needs at least one example name" >&2
+        usage
+        exit 1
+      fi
       ;;
     --output-dir)
       OUTPUT_DIR="$2"
@@ -138,8 +151,16 @@ WINDOW_TIMEOUT="15"
 
 declare -a examples=()
 
-if [[ -n "${SINGLE_EXAMPLE}" ]]; then
-  examples+=("${SINGLE_EXAMPLE}")
+if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 ]]; then
+  # Explicit names override --category. An unknown name fails loudly instead
+  # of silently producing a partial or empty batch.
+  for example in "${EXAMPLE_FILTERS[@]}"; do
+    if [[ ! -f "${ROOT_DIR}/examples/${example}.rs" ]]; then
+      echo "Unknown example: ${example} (no examples/${example}.rs)" >&2
+      exit 1
+    fi
+    examples+=("${example}")
+  done
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
     while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
