@@ -237,8 +237,8 @@ impl EditorShell {
     /// Loads a design from disk (the File > Open path), resetting history and
     /// selection so undo cannot reach across files.
     pub fn load_from(&mut self, path: &Path) -> Result<(), String> {
-        let source =
-            std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let source = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         let doc = super::json::load(&source).map_err(format_errors)?;
         self.doc = doc;
         self.history = History::new(DEFAULT_HISTORY_CAP);
@@ -345,9 +345,10 @@ impl EditorShell {
         }
     }
 
-    /// Fills a placement command with the window parent, the snapped click
-    /// position, and the document index so `apply`/`invert` stay exact.
-    fn prepare_placement(&self, command: EditorCommand, pos: (i32, i32)) -> EditorCommand {
+    /// Fills a placement command with a minted id, the window parent, the
+    /// snapped click position, and the document index so `apply`/`invert`
+    /// stay exact.
+    fn prepare_placement(&mut self, command: EditorCommand, pos: (i32, i32)) -> EditorCommand {
         let EditorCommand::AddNode { mut nodes, .. } = command else {
             return command;
         };
@@ -357,13 +358,22 @@ impl EditorShell {
             .map(|window| window.id)
             .unwrap_or(NodeId(1));
         let index = self.doc.nodes.len();
+        let snapped = (
+            self.interaction.snap(pos.0).max(0),
+            self.interaction.snap(pos.1).max(0),
+        );
         for node in &mut nodes {
+            // The interaction machine creates the placeholder with `NodeId(0)`;
+            // the document mints the real, never-reused id.
+            if node.id.0 == 0 {
+                node.id = self.doc.mint_id();
+            }
             if node.parent.is_none() {
                 node.parent = Some(root);
             }
             node.layout = LayoutProps::Absolute {
-                x: self.interaction.snap(pos.0).max(0),
-                y: self.interaction.snap(pos.1).max(0),
+                x: snapped.0,
+                y: snapped.1,
                 width: PLACED_SIZE.0,
                 height: PLACED_SIZE.1,
             };
@@ -395,12 +405,12 @@ fn current_value(node: &DesignNode, field: PropField) -> Option<PropValue> {
         PropField::LinkUrl => props.link_url.clone().map(PropValue::LinkUrl),
         PropField::SplitRatio => props.split_ratio.map(PropValue::SplitRatio),
         PropField::BackgroundColor => props.background_color.map(PropValue::BackgroundColor),
-        PropField::ContainerDirection => props
-            .container_direction
-            .map(PropValue::ContainerDirection),
-        PropField::ContainerScrollVertical => {
-            Some(PropValue::ContainerScrollVertical(props.container_scroll_vertical))
+        PropField::ContainerDirection => {
+            props.container_direction.map(PropValue::ContainerDirection)
         }
+        PropField::ContainerScrollVertical => Some(PropValue::ContainerScrollVertical(
+            props.container_scroll_vertical,
+        )),
         PropField::ContainerScrollHorizontal => Some(PropValue::ContainerScrollHorizontal(
             props.container_scroll_horizontal,
         )),
@@ -443,6 +453,7 @@ mod tests {
             panic!("expected AddNode");
         };
         let placed = nodes[0].id;
+        assert!(placed.0 != 0, "placement mints a real document id");
         assert_eq!(index, shell.doc.nodes.len() - 1);
         match shell.doc.find_node(placed).unwrap().layout {
             LayoutProps::Absolute { x, y, .. } => {
