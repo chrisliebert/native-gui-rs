@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Automated macOS (Cocoa) GUI Screenshot Capture Script for native-gui-rs.
 # Captures native Cocoa window screenshots on macOS hosts.
+#
+# Every capture is window-scoped and size-validated: the saved PNG must match
+# the example window's own rectangle (1x or 2x), so a whole-display grab or a
+# wrong window can never land in docs/screenshots/macos/ again (B-445).
 
 set -euo pipefail
 
@@ -95,38 +99,125 @@ else
   fi
 fi
 
-# Window discovery: the example's own window is located by PID via osascript,
-# mirroring scripts/capture_linux_screenshots.sh. Without a window the capture
-# fails loudly; the script never falls back to a whole-display screenshot.
+# Window discovery: the example's own window is located by PID and screencapture
+# is asked for exactly that window. Discovery goes through the CoreGraphics
+# window list (JXA), because System Events "id of window" returns an AX id that
+# `screencapture -l` cannot use -- feeding it one made screencapture silently
+# emit a whole-display grab (B-445). System Events bounds remain as a fallback,
+# and every capture is validated against the window's bounds before it is kept:
+# a missing window or a mismatched PNG fails loudly; the script never saves the
+# desktop.
 WINDOW_TIMEOUT="20"
 
-# Return the window id of the first window owned by the given PID, or an empty
-# string. Uses the same System Events query the original capture relied on, but
-# now the PID is the GUI binary (not cargo), so the lookup succeeds.
-window_id_for_pid() {
+# Print "cg <id> <x> <y> <w> <h>" (CoreGraphics window id and bounds in points)
+# for the largest normal window owned by the PID, or nothing on failure.
+window_info_jxa() {
   local pid="$1"
-  local wid
-  wid="$(osascript -e 'tell application "System Events" to get id of first window of (first process whose unix id is '"${pid}"')' 2>/dev/null || true)"
-  if [[ -n "${wid}" && "${wid}" =~ ^[0-9]+$ ]]; then
-    printf '%s' "${wid}"
-  fi
+  osascript -l JavaScript -e '
+ObjC.import("CoreGraphics");
+function run(argv) {
+  var pid = parseInt(argv[0], 10);
+  var list = ObjC.deepUnwrap($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID)) || [];
+  var best = null;
+  for (var i = 0; i < list.length; i++) {
+    var w = list[i];
+    if (w.kCGWindowOwnerPID !== pid || w.kCGWindowLayer !== 0) continue;
+    var b = w.kCGWindowBounds;
+    if (!b || b.Width < 50 || b.Height < 50) continue;
+    var area = b.Width * b.Height;
+    if (!best || area > best.area) best = { id: w.kCGWindowNumber, x: b.X, y: b.Y, w: b.Width, h: b.Height, area: area };
+  }
+  return best ? best.id + " " + best.x + " " + best.y + " " + best.w + " " + best.h : "";
+}' "${pid}" 2>/dev/null
 }
 
+# Fallback: "ax - <x> <y> <w> <h>" from System Events (needs Accessibility
+# permission; the placeholder id means captures take the region path).
+window_info_ax() {
+  local pid="$1" out ax ay aw ah
+  out="$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is ${pid}) to get {position of front window, size of front window}" 2>/dev/null)" || return 1
+  read -r ax ay aw ah <<<"${out//,/ }" || return 1
+  [[ -n "${ah:-}" ]] || return 1
+  printf 'ax - %s %s %s %s' "${ax}" "${ay}" "${aw}" "${ah}"
+}
+
+window_info_for_pid() {
+  local info
+  info="$(window_info_jxa "$1")" || true
+  if [[ -n "${info}" ]]; then
+    printf 'cg %s' "${info}"
+    return 0
+  fi
+  info="$(window_info_ax "$1")" || true
+  if [[ -n "${info}" ]]; then
+    printf '%s' "${info}"
+    return 0
+  fi
+  return 1
+}
+
+# Wait for the example's window and print its info line. Fails fast when the
+# process dies (a crashed example cannot produce a window).
 wait_for_window() {
-  local pid="$1"
-  local wid=""
+  local pid="$1" info=""
   local deadline=$((SECONDS + WINDOW_TIMEOUT))
   while ((SECONDS < deadline)); do
     if ! kill -0 "${pid}" >/dev/null 2>&1; then
       return 1
     fi
-    wid="$(window_id_for_pid "${pid}")"
-    if [[ -n "${wid}" ]]; then
-      printf '%s' "${wid}"
+    info="$(window_info_for_pid "${pid}")" || true
+    if [[ -n "${info}" ]]; then
+      printf '%s' "${info}"
       return 0
     fi
     sleep 0.25
   done
+  return 1
+}
+
+# Verify the saved PNG really is the window: pixel dimensions must equal the
+# window bounds at 1x or 2x (Retina), within 3%. Catches screencapture emitting
+# a whole-display grab, shadow padding, or a different window.
+capture_matches_window() {
+  local file="$1" win_w="$2" win_h="$3" dims pw="" ph=""
+  dims="$(sips -g pixelWidth -g pixelHeight "${file}" 2>/dev/null | awk '/pixelWidth/ { w = $2 } /pixelHeight/ { h = $2 } END { print w, h }')" || true
+  read -r pw ph <<<"${dims}" || true
+  [[ -n "${pw:-}" && -n "${ph:-}" ]] || return 1
+  awk -v pw="${pw}" -v ph="${ph}" -v w="${win_w}" -v h="${win_h}" '
+    BEGIN {
+      rw = pw / w; rh = ph / h;
+      ok_w = (rw > 0.97 && rw < 1.03) || (rw > 1.94 && rw < 2.06);
+      ok_h = (rh > 0.97 && rh < 1.03) || (rh > 1.94 && rh < 2.06);
+      exit !(ok_w && ok_h);
+    }'
+}
+
+# Capture the example's window into $2. Sets METHOD for logging. Preferred
+# path is `screencapture -l<cgid>` (the window itself, immune to anything
+# overlapping it); the fallback captures the window's screen region. Both are
+# validated; a failed validation deletes the file and retries the other path.
+capture_window() {
+  local pid="$1" dest="$2" info kind win_id bx by bw bh rx ry rw rh
+  info="$(wait_for_window "${pid}")" || return 1
+  read -r kind win_id bx by bw bh <<<"${info}" || return 1
+  # Let the just-shown window finish rendering before capturing its pixels.
+  sleep "${STARTUP_DELAY}"
+  rx=$(printf '%.0f' "${bx}")
+  ry=$(printf '%.0f' "${by}")
+  rw=$(printf '%.0f' "${bw}")
+  rh=$(printf '%.0f' "${bh}")
+  if [[ "${kind}" == "cg" ]]; then
+    if screencapture -x -o -l"${win_id}" "${dest}" 2>/dev/null && capture_matches_window "${dest}" "${bw}" "${bh}"; then
+      METHOD="window ${win_id} (${rw}x${rh}pt)"
+      return 0
+    fi
+    rm -f "${dest}"
+  fi
+  if screencapture -x -o -R"${rx},${ry},${rw},${rh}" "${dest}" 2>/dev/null && capture_matches_window "${dest}" "${bw}" "${bh}"; then
+    METHOD="window region ${rx},${ry},${rw}x${rh} (window id unavailable)"
+    return 0
+  fi
+  rm -f "${dest}"
   return 1
 }
 
@@ -164,23 +255,15 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 
-  if ! wid="$(wait_for_window "${app_pid}")"; then
-    echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
-    failures=$((failures + 1))
-    kill -TERM "${app_pid}" 2>/dev/null || true
-    wait "${app_pid}" 2>/dev/null || true
-    continue
-  fi
-
-  sleep "${STARTUP_DELAY}"
-
-  # Capture exactly the located window using native screencapture. The -o flag
-  # excludes the drop shadow. There is deliberately no whole-display fallback:
-  # a missing window is a loud failure, never a saved desktop grab.
-  if screencapture -l"${wid}" -o "${dest_file}" 2>/dev/null; then
-    echo "[ok] ${dest_file} (window ${wid})"
+  # Capture exactly the located window (after it appears and settles), then
+  # validate the saved pixels against the window's own size. There is
+  # deliberately no whole-display fallback: a missing window or a mismatched
+  # capture is a loud failure, never a saved desktop grab.
+  METHOD=""
+  if capture_window "${app_pid}" "${dest_file}"; then
+    echo "[ok] ${dest_file} (${METHOD})"
   else
-    echo "[fail] ${example}: screencapture of window ${wid} failed"
+    echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))
   fi
 

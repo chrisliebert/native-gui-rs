@@ -83,6 +83,13 @@ setters refuse loudly, and versions travel in the record.** When an adopter asks
 "can I ship a code editor on this lane, and what engine will run it?", the answer is
 a struct, not a promise.
 
+One capability family already ships an inspector you can run: the `gui_access`
+example renders the shared role/state model as a live readout of every control in
+its window.
+
+![Accessibility inspector readout on Windows](../../docs/screenshots/windows/widgets/gui_access.png)
+*Figure 28.1: The gui_access example on Windows Win32 — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
+
 ## Async semantics: `OperationId`, `DecisionToken`
 
 Advanced families bring two interaction shapes the base widgets never needed:
@@ -338,6 +345,13 @@ The honesty ledger at the tracked version:
   behavior, selection/columns/filtering, extensibility, virtualization — designed and
   sequenced in the backlog rows (`B-074`…`B-076` for PropertyGrid alone). The
   P4/P5 model contract they build on landed as `PG-002`.
+
+While the advanced families land, the base controls stay the acceptance floor for
+every lane — the spin-control example exercises value, step, and formatted-display
+semantics through the shared model:
+
+![Spin control example on Windows](../../docs/screenshots/windows/widgets/gui_spin_control.png)
+*Figure 28.2: The gui_spin_control example on Windows Win32 — value/step semantics with a formatted display, exercised through the shared model like every widget in the suite (gui_spin_control).*
 
 ## Reading the labels
 

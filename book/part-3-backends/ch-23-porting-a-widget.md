@@ -17,6 +17,21 @@ each step's artifacts, not just its instructions.
 - The verification ladder, and what "done" means.
 - Two port archetypes: full native widget vs capability-guarded addition.
 
+```mermaid
+flowchart TB
+  D[0. Roadmap design] --> M[1. Shared model types and WidgetSpec field]
+  M --> U[2. Ui accessor: guard, update, forward]
+  U --> T[3. Backend trait method]
+  T --> MK[4. Mock implementation plus guard]
+  MK --> G[5. GTK4 arm and signal wiring]
+  G --> W[6. Win32 arm and notification bridge]
+  W --> EX[7. Example pair plus coverage script]
+  EX --> TS[8. Tests: canary, model, functional]
+  TS --> DS[9. Docs sync and book maintenance]
+```
+
+*Figure 23.1: The port pipeline — nine artifacts in order, each layer repeating its guard, ending with the docs sync and the verification ladder (add-widget skill).*
+
 ## Step 0 — Design first, in the roadmap
 
 No widget lands because someone felt like it. The source of truth for design is

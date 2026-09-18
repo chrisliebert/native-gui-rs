@@ -38,6 +38,19 @@ The capture script's job, in order:
    screenshot filename, and capture status (`captured` / `missing`). The script
    **fails** if an expected PNG is missing — a silent gap is not allowed.
 
+End to end, the pipeline is four stages, each with a single owner:
+
+```mermaid
+flowchart LR
+  CAP[capture script per lane] --> PNG[PNG assets per lane]
+  CAP --> MAN[manifest.json: example, feature, status]
+  MAN --> VER[verify_screenshot_manifest.sh]
+  VER --> GAL[update_screenshot_gallery.py]
+  GAL --> DOC[gallery + examples index]
+```
+
+*Figure 25.1: The capture pipeline — a per-lane script writes both the PNGs and the manifest; the verifier enforces the manifest invariants in both directions; the gallery and examples index are regenerated from the manifest, never hand-edited.*
+
 The verifying script then enforces the manifest's invariants in both directions:
 
 - exactly one manifest entry per `gui_widget_*` example (no gaps, no orphans);
@@ -90,6 +103,12 @@ The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 from the widget capture system (the launch-material work `B-062`/`B-064` established
 that boundary).
 
+Beyond the widget grid, the gallery carries application captures — among them the
+Controls Lab, the interactive widget preview with a live event readout:
+
+![Controls Lab with widget list and live preview on Windows](../../docs/screenshots/windows/apps/gui_controls_lab.png)
+*Figure 25.2: The Controls Lab application on Windows Win32 — the interactive widget preview with a live event readout whose captures enter the same gallery and manifest system (gui_controls_lab).*
+
 ## Cross-platform capture
 
 Each lane has its own capture script because each OS has its own automation reality:
@@ -99,7 +118,11 @@ Each lane has its own capture script because each OS has its own automation real
   this), captures, writes into the shared manifest schema.
 - **Linux**: the shell script above (Xvfb + imagemagick).
 - **macOS**: `scripts/capture_macos_screenshots.sh` — belongs to the Cocoa lane's
-  evidence (`MATRIX-007`, Chapter 21).
+  evidence (`MATRIX-007`, Chapter 21). It resolves the example's window through
+  the CoreGraphics window list (System Events returns AX ids, which
+  `screencapture -l` cannot use and which once made it silently save the whole
+  display), grabs that window, and validates every saved PNG against the
+  window's size before keeping it — a mismatch is deleted and reported.
 - **Mobile**: `scripts/capture_mobile_screenshots.sh` and the
   `docs/screenshots/{android,ios}/` directories are **planned lanes** — the scripts
   exist as placeholders and the directories say "planned" until the mobile program
