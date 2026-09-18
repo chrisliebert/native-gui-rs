@@ -765,6 +765,7 @@ unsafe extern "C" {
         background: c_ulong,
     ) -> c_ulong;
     fn XMapWindow(display: *mut c_void, window: c_ulong) -> c_int;
+    fn XUnmapWindow(display: *mut c_void, window: c_ulong) -> c_int;
     fn XMoveResizeWindow(
         display: *mut c_void,
         window: c_ulong,
@@ -3425,8 +3426,17 @@ impl Backend for GtkBackend {
 
         // B-436: the fallback cube is painted by the area's cairo draw func,
         // so every repaint replays it (parity with the Win32 GDI path) and
-        // examples without a Vulkan renderer keep running.
+        // examples without a Vulkan renderer keep running. If the example
+        // already fetched the Vulkan host handle, the mapped X11 child
+        // window would cover the drawing area, so hide it while the software
+        // fallback owns the canvas.
         canvas.demo_cube.set(true);
+        if let Some(child) = *canvas.x11_child.borrow() {
+            unsafe {
+                XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
+                XFlush(child.display as *mut c_void);
+            }
+        }
         canvas.area.queue_draw();
         Ok(())
     }
@@ -3502,6 +3512,13 @@ impl Backend for GtkBackend {
                 }
 
                 if let Some(existing_child) = *canvas.x11_child.borrow() {
+                    // Re-show the host window in case the software fallback
+                    // cube (draw_demo_cube) hid it, then keep it aligned with
+                    // the canvas allocation.
+                    unsafe {
+                        XMapWindow(xdisplay as *mut c_void, existing_child.window as c_ulong);
+                        XFlush(xdisplay as *mut c_void);
+                    }
                     move_resize_x11_child_window(&canvas.area, &root_window, existing_child);
                     return Ok(VulkanCanvasHandle::X11 {
                         window: existing_child.window,
