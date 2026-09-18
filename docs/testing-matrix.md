@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture, across all five platform lanes, lives in the single [Screenshot Gallery](screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
+Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture — across the captured desktop lanes, with planned mobile lanes marked — lives in the single [Screenshot Gallery](screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
 
 ## Test levels
 
