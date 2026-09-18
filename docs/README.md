@@ -12,7 +12,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 
 | Page | What It Contains | Audience |
 |---|---|---|
-| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across the Windows, macOS, Linux, Android, and iOS lanes. **Generated.** | Evaluators, docs, release material |
+| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget. Windows, Linux, and macOS captures where they exist, pending cells marked; the Android and iOS lanes are planned, not captured. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 

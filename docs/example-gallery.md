@@ -3,8 +3,9 @@
 The text index of every runnable example in `native-gui-rs`. This page owns the
 example names, their headless Mock twins, and how to run them; **screenshots
 live only in the [Screenshot Gallery](screenshot-gallery.md)** — the
-single visual gallery covering all five platform lanes with per-example
-descriptions. CI status and release evidence live in the
+single visual gallery with per-example descriptions, showing captures from the
+Windows, Linux, and macOS lanes where evidence exists (pending, in-development,
+and planned cells are marked). CI status and release evidence live in the
 [Testing Matrix](testing-matrix.md).
 
 The examples are executable reference applications for the shared `Ui` and
