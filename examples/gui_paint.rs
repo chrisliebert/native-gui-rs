@@ -17,6 +17,7 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -24,6 +25,7 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/paint_core.rs"]
 mod paint_core;
@@ -31,6 +33,7 @@ mod paint_core;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/paint_shell_core.rs"]
 mod paint_shell_core;
@@ -38,18 +41,21 @@ mod paint_shell_core;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::path::Path;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::time::{Duration, Instant};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
     Backend, CanvasSurface, Color, ContainerDirection, GuiResult, MenuItemId, Ui, UiEvent,
@@ -59,11 +65,13 @@ use native_gui_rs::{
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use paint_core::{PaintDocument, PaintTool};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use paint_shell_core::{CloseIntent, KeyAction};
 
@@ -71,6 +79,7 @@ use paint_shell_core::{CloseIntent, KeyAction};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 struct MenuItems {
     new: MenuItemId,
@@ -89,6 +98,7 @@ struct MenuItems {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 struct SaveAsPrompt {
     window: WidgetId,
@@ -101,6 +111,7 @@ struct SaveAsPrompt {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn build_save_as_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<SaveAsPrompt> {
     let window = ui.create(WidgetKind::Window, Some("Save As"))?;
@@ -137,6 +148,7 @@ fn build_save_as_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<SaveAsPrompt> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn show_save_as_prompt<B: Backend>(
     ui: &mut Ui<B>,
@@ -159,6 +171,7 @@ fn show_save_as_prompt<B: Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn confirm_save_as<B: Backend>(
     ui: &mut Ui<B>,
@@ -182,6 +195,7 @@ fn confirm_save_as<B: Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn perform_save<B: Backend>(
     ui: &mut Ui<B>,
@@ -223,6 +237,7 @@ fn perform_save<B: Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn perform_save_as<B: Backend>(
     ui: &mut Ui<B>,
@@ -239,6 +254,7 @@ fn perform_save_as<B: Backend>(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn apply_surface<B: Backend>(
     ui: &mut Ui<B>,
@@ -262,9 +278,15 @@ fn main() {
     native_main();
 }
 
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn main() {
+    native_main();
+}
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn native_main() {
     let backend =
@@ -718,6 +740,7 @@ fn native_main() {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[allow(clippy::too_many_arguments)]
 fn handle_menu(
@@ -787,6 +810,7 @@ fn handle_menu(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn request_close<B: Backend>(
     ui: &mut Ui<B>,
@@ -818,9 +842,10 @@ fn request_close<B: Backend>(
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
     eprintln!(
-        "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
 }

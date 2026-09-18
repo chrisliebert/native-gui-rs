@@ -10,6 +10,7 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -17,6 +18,7 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
     ContainerDirection, GuiResult, LoopFlow, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
@@ -26,6 +28,7 @@ use native_gui_rs::{
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn toolbar_items() -> Vec<ToolbarItem> {
     vec![
@@ -46,6 +49,7 @@ fn toolbar_items() -> Vec<ToolbarItem> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
     let backend =
@@ -159,7 +163,8 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
-    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+    eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
 }

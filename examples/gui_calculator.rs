@@ -1,48 +1,57 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::cell::Cell;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::cell::RefCell;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::collections::HashMap;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::rc::Rc;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::time::Duration;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::Color;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{Ui, UiEvent, WidgetId};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -50,6 +59,7 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[path = "common/calculator_core.rs"]
 mod calculator_core;
@@ -57,6 +67,7 @@ mod calculator_core;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn button_color(label: &str) -> Color {
     match label {
@@ -70,6 +81,7 @@ fn button_color(label: &str) -> Color {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn add_button_row(
     ui: &mut Ui<platform_backend::NativeBackend>,
@@ -97,6 +109,7 @@ fn add_button_row(
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsCalculator").expect("create backend");
@@ -350,7 +363,8 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
-    eprintln!("This example requires Linux with --features gtk-backend or Windows with --features windows-backend");
+    eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
 }

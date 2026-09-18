@@ -1,6 +1,7 @@
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::GuiResult;
 
@@ -19,18 +20,21 @@ use native_gui_rs::backend::windows_win32::Win32Backend;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::fs;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use std::time::Duration;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{ContainerDirection, Ui, UiEvent, WidgetKind};
 
@@ -72,6 +76,7 @@ fn make_backend(class_name: &str) -> GuiResult<Win32Backend> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[derive(Clone)]
 struct BuilderItem {
@@ -82,6 +87,7 @@ struct BuilderItem {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[derive(serde::Serialize, serde::Deserialize)]
 struct PersistedItem {
@@ -92,6 +98,7 @@ struct PersistedItem {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 #[derive(serde::Serialize, serde::Deserialize)]
 struct PersistedLayout {
@@ -101,6 +108,7 @@ struct PersistedLayout {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn parse_widget_kind(label: &str) -> WidgetKind {
     match label.trim() {
@@ -119,6 +127,7 @@ fn parse_widget_kind(label: &str) -> WidgetKind {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn kind_name(kind: WidgetKind) -> &'static str {
     match kind {
@@ -158,6 +167,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn escape_rust_string(text: &str) -> String {
     text.replace('\\', "\\\\")
@@ -168,6 +178,7 @@ fn escape_rust_string(text: &str) -> String {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn builder_item_text(kind: WidgetKind, draft: &str) -> Option<String> {
     let trimmed = draft.trim();
@@ -213,6 +224,7 @@ fn builder_item_text(kind: WidgetKind, draft: &str) -> Option<String> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn parse_kind_name(label: &str) -> WidgetKind {
     match label {
@@ -231,6 +243,7 @@ fn parse_kind_name(label: &str) -> WidgetKind {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn save_builder_items(path: &str, items: &[BuilderItem]) -> Result<(), String> {
     let layout = PersistedLayout {
@@ -250,6 +263,7 @@ fn save_builder_items(path: &str, items: &[BuilderItem]) -> Result<(), String> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn load_builder_items(path: &str) -> Result<Vec<BuilderItem>, String> {
     let text = fs::read_to_string(path).map_err(|err| format!("read {path}: {err}"))?;
@@ -269,6 +283,7 @@ fn load_builder_items(path: &str) -> Result<Vec<BuilderItem>, String> {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn render_builder_code(items: &[BuilderItem]) -> String {
     let mut output = String::new();
@@ -307,6 +322,7 @@ fn render_builder_code(items: &[BuilderItem]) -> String {
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
     let backend = make_backend("NativeGuiRsBuilderApp").expect("create backend");
@@ -574,9 +590,10 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
     eprintln!(
-        "This example requires Linux with --features gtk-backend or Windows with --features windows-backend"
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
 }
