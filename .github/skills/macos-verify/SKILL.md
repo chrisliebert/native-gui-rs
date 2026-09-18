@@ -1,6 +1,6 @@
 ---
 name: macos-verify
-description: 'Verify macOS/Cocoa changes in native-gui-rs from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin`, `--examples --features cocoa-backend`, interpreting deprecation-warning noise, knowing which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
+description: 'Verify macOS/Cocoa changes in native-gui-rs from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin`, interpreting deprecation-warning noise, knowing the off-Mac limits (the `--examples` cross-check is blocked by criterion/alloca needing a Darwin `cc`; B-452), which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
 argument-hint: '(none — runs the macOS verification lanes)'
 ---
 
@@ -13,7 +13,7 @@ Runs every macOS verification lane that is possible without a Mac, states honest
 | Lane | Off-Mac (Windows/Linux) | macOS host | CI (`macos-latest`) |
 |---|---|---|---|
 | Type-check Cocoa lib | ✅ cross-target `cargo check` | ✅ | ✅ |
-| Type-check examples | ✅ cross-target `cargo check --examples` | ✅ | ✅ |
+| Type-check examples | ⚠️ blocked off-Mac: criterion → alloca needs a Darwin `cc` (exit 101); run on Mac/CI | ✅ | ✅ |
 | Mock test suite | ✅ host | ✅ | ✅ (`mock-macos`) |
 | Linking/frameworks | ❌ | ✅ | ✅ |
 | Runtime behavior/events/layout | ❌ | ✅ | ⚠️ compile-only today |
@@ -36,19 +36,27 @@ cargo check --target aarch64-apple-darwin --lib --features cocoa-backend
 cargo check --target aarch64-apple-darwin --lib           # default features
 ```
 
-- Compiles the `#[cfg(target_os = "macos")]` module (`src/backend/macos_cocoa.rs`) and all macOS-gated deps without linking — that is why it works from Windows (verified on `aarch64-pc-windows-msvc`, exit 0; repeat runs are cached and finish in ~1s).
+- Compiles the `#[cfg(target_os = "macos")]` module (`src/backend/macos_cocoa.rs`) and all macOS-gated deps without linking — that is why it works from Windows (re-verified 2026-09-18 on `aarch64-pc-windows-msvc`, rustc 1.94.1, exit 0; repeat runs are cached and finish in ~1s).
 - Catches: type errors, missing/renamed AppKit methods, trait-impl gaps, use-after-move in the backend code.
 - Misses: link errors (frameworks), Objective-C runtime issues, anything behind `NSApplication` at runtime.
 
 **PowerShell exit-code tip (verified):** piping cargo output through `Select-Object` can mask the real exit code in tool wrappers — append `; Write-Host "EXIT=$LASTEXITCODE"` to read cargo's true result, and remember `2>$null` hides errors (never use it when diagnosing).
 
-## Step 3 — Cross-check the examples
+## Step 3 — Cross-check the examples (Mac/CI only as of 2026-09-18)
 
 ```powershell
 cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
 ```
 
-Mirrors the CI `cocoa-macos` "Check examples" step. If the `platform_backend.rs` macOS arm is missing, examples fall back to non-native `main()`s and this still passes — inspect the change rather than trusting the check alone.
+**Off-Mac this currently fails, and that is expected:** the dev-dependency chain
+(criterion → `alloca`) compiles a C shim and needs a Darwin `cc`, so every
+`--examples`/`--example` cross-check exits 101 with
+`failed to find tool "cc" ... error occurred in cc-rs`. This is a toolchain
+limitation, not a code regression — do not debug it as one; unblocking it is
+backlog B-452. Run this lane on the Mac or rely on the CI `cocoa-macos` job.
+If the `platform_backend.rs` macOS arm is missing, examples fall back to
+non-native `main()`s and the check still passes — inspect the change rather
+than trusting it alone.
 
 ## Step 4 — Host regression suite (always)
 
@@ -76,6 +84,7 @@ When reading cross-target output, separate noise from signal:
 - `mock-macos`: `cargo nextest run --profile ci`; `cargo check --examples`; clippy (default features) on `macos-latest`.
 - `cocoa-macos` (`MATRIX-007`, compile-only L0): `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo check --examples --features cocoa-backend`; clippy.
 - L4 visuals: `bash scripts/capture_macos_screenshots.sh` — macOS host only, requires the Cocoa backend to render real windows first.
+- Screenshot-lane verification (Mac only): `python scripts/crop_macos_screenshots.py` audits which assets are tight vs defective (needs `pillow`+`numpy`); the hardened `scripts/capture_macos_screenshots.sh` validates every new PNG against the window bounds (`sips`, 1x/2x, 3% tolerance) and deletes mismatches; finish with `python scripts/update_screenshot_gallery.py --verify`. The 18 known-defective assets and the re-capture loop live in `docs/macos.md` section 6.
 
 ## Report format
 
@@ -84,7 +93,7 @@ End with a table plus explicit unverified items:
 | Lane | Command | Result |
 |---|---|---|
 | Cross-target lib | `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` | pass/fail |
-| Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | pass/fail |
+| Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | Mac/CI only (B-452) |
 | Host tests | `cargo test` | pass/fail |
 | Host examples | `cargo check --examples` | pass/fail |
 | Cross clippy (-D warnings) | `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` | pass (B-177) |

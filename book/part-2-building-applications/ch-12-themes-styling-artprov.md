@@ -138,7 +138,7 @@ This is also the chapter's best example of a *documented platform difference*:
 > differences; the repository's own widget example
 > (`gui_widget_background_colors`) is written to be.
 
-The library's brand guidance (`docs/brand-guidelines.md`) is the same advice applied
+The library's brand guidance (`docs/business/brand-guidelines.md`) is the same advice applied
 to product work: pick token-level colors, expect the platform to own the details it
 owns, and verify visually per lane (Chapter 25 is that process).
 
@@ -312,6 +312,6 @@ keep widgets out of the localization layer.
 
 *Sources:* `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, `src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
-`examples/mock_artprov.rs`, `examples/mock_i18n.rs`, `docs/brand-guidelines.md`.
+`examples/mock_artprov.rs`, `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 
 **Next:** [Chapter 13 — Data Widgets: Lists, Trees, and Grids](ch-13-data-widgets.md) →

@@ -4,7 +4,7 @@
 Maintains:
   - docs/screenshots/manifest.json (comprehensive cross-platform manifest)
   - docs/screenshots/widgets/manifest.json (legacy GTK widget manifest)
-  - docs/screenshot-matrix-gallery.md (the single screenshot gallery: one
+  - docs/screenshot-gallery.md (the single screenshot gallery: one
     5-platform visual matrix for every app, demo, and core widget)
   - docs/example-gallery.md (text-only runnable-example index tables, generated
     in place between HTML comment markers; this file embeds no screenshots)
@@ -772,7 +772,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate/Update the Screenshot Gallery, Examples Index & Manifests")
     parser.add_argument("--verify", action="store_true", help="Verify existing manifest & gallery integrity")
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
-    parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-matrix-gallery.md", help="Output path for gallery markdown")
+    parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
     parser.add_argument("--example-gallery-out", type=Path, default=DOCS_DIR / "example-gallery.md", help="Output path for the examples index markdown")
     args = parser.parse_args()

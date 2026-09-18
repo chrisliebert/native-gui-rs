@@ -237,7 +237,7 @@ desktop UI testable in CI. Write once. Ship native. Test anywhere.
 
 - [ ] Reserve `native-gui-rs` on crates.io (name currently free).
 - [ ] Update README hero + badges (MIT core + Premium gold badge).
-- [ ] Apply palette to `docs/business-plan-deck.md` (Marp theme variables).
+- [ ] Apply palette to `docs/business/business-plan-deck.md` (Marp theme variables).
 - [ ] Create social profiles with the bios above.
 - [x] Add brand SVGs: `mark.svg` (Concept A, primary) and `logo.svg` (Concept C, premium).
 - [ ] Trademark search before the paid launch.

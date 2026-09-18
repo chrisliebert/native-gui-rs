@@ -9,7 +9,7 @@ It covers:
 - Example source file.
 
 Screenshots are not embedded here: every widget capture, with per-lane status,
-lives in the single [Screenshot Gallery](screenshot-matrix-gallery.md#core-widget-matrix),
+lives in the single [Screenshot Gallery](screenshot-gallery.md#core-widget-matrix),
 produced by `scripts/capture_gui_widget_screenshots.sh` and the per-platform
 capture scripts.
 
@@ -552,6 +552,6 @@ Use this quick index to jump directly to a widget section.
 - Event polling flow: `examples/gui_event_dispatch.rs`
 - App template (kanban board): `examples/gui_todo_board.rs` (+ `examples/mock_todo_board.rs`)
 - Tutorial: `docs/tutorial.md`
-- Screenshot gallery: `docs/screenshot-matrix-gallery.md`
+- Screenshot gallery: `docs/screenshot-gallery.md`
 - Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`
 - Documentation map: `docs/README.md`
