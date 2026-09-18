@@ -25,13 +25,8 @@ conformance section below makes them release gates:
 
 ## Test levels
 
-Taxonomy (canonical matrix: `docs/testing-matrix.md`):
-
-- **L0** — compile-only checks (`cargo check`).
-- **L1** — unit tests (`#[cfg(test)]` modules in `src/`).
-- **L2** — Mock functional tests (`tests/functional_flow.rs`, headless).
-- **L3** — native backend smoke (compile + headless run of native examples).
-- **L4** — automated screenshot capture + manifest verification (GTK only).
+The L0–L4 taxonomy is defined once in the [testing matrix](testing-matrix.md#test-levels);
+this plan owns the scope, suites, and conventions that apply each level.
 
 Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001, B-311) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
 

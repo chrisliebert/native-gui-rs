@@ -9,7 +9,8 @@ maintained entry point. The parts of it this book draws on most:
 - `docs/tutorial.md` — the guided version of Part I's first app.
 - `docs/cookbook.md` — task recipes with code (bootstrap, routing, dialogs,
   persistence, background work, menus, theming, accessibility).
-- `docs/example-gallery.md` — runnable examples with platform screenshots.
+- `docs/example-gallery.md` — text index of runnable examples and their
+  headless twins (screenshots live in the gallery).
 - `docs/widget-reference.md` — the canonical per-widget reference (Appendix A's
   source).
 - `docs/test-plan.md`, `docs/testing-matrix.md` — test levels, lanes, and live
@@ -35,8 +36,8 @@ maintained entry point. The parts of it this book draws on most:
   `prd-photo-gallery.md`) — scope and acceptance criteria (Part V).
 - `docs/benchmark-results.md`, `docs/benchmarks/comparison.md` — performance
   evidence with regeneration commands (Chapter 26).
-- `docs/screenshot-matrix-gallery.md`, `docs/widget-screenshot-gallery.md` — visual
-  evidence (Chapter 25).
+- `docs/screenshot-matrix-gallery.md` — the single visual gallery
+  (Chapter 25).
 - `docs/backlog.md` — the authoritative work ledger; every `B-nnn` citation in this
   book resolves there.
 

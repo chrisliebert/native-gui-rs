@@ -61,7 +61,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.6 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 4.4 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 4.6 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.1 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 8.9 | polished* |
@@ -94,11 +94,12 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
-Measured 2026-09-16 (post-cadence draft + defense revision, refreshed after the
-PG-002, NPC-002…NPC-005, WXEX-003, WXEX-004, B-260, B-262, B-397, B-380
-guard-table, and APP-001 notepad-polish maintenance syncs): 35 chapters + 6
-appendices + front matter + part intros = 50 content files, 73,297 words ≈
-**244.3 pages** (`python scripts/check_book.py --pages` is authoritative).
+Measured 2026-09-18 (after the single-screenshot-gallery docs reconciliation;
+previous measurement 2026-09-16 covered the defense revision and the PG-002,
+NPC-002…NPC-005, WXEX-003/004, B-260, B-262, B-397, B-380, and APP-001 syncs):
+35 chapters + 6 appendices + front matter + part intros = 50 content files,
+73,348 words ≈ **244.5 pages** (`python scripts/check_book.py --pages` is
+authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -110,11 +111,11 @@ above.
 | Part I | 68 | 34.3 |
 | Part II | 138 | 81.7 |
 | Part III | 104 | 42.0 |
-| Part IV | 68 | 30.0 |
+| Part IV | 68 | 30.2 |
 | Part V | 74 | 25.3 |
 | Part VI | 26 | 10.1 |
 | Appendices | 35 | 13.2 |
-| **Total** | **523** | **244.3** |
+| **Total** | **523** | **244.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Verifies the screenshot manifest against the examples and the gallery in
-# docs/testing-matrix.md (plan TASK-015 / REQ-008). Exits non-zero on any mismatch.
+# Verifies the screenshot manifest against the examples and the single
+# Screenshot Gallery in docs/screenshot-matrix-gallery.md (plan TASK-015 /
+# REQ-008). Exits non-zero on any mismatch.
 #
 # Checks:
 #   1. every examples/gui_widget_*.rs has exactly one manifest entry (and none orphaned)
 #   2. every entry has status "captured" and its PNG exists and is non-blank (> 1 KB)
-#   3. every gallery image reference in docs/testing-matrix.md resolves to a manifest entry
+#   3. every gui_widget_* image reference in the gallery resolves to a manifest entry
 #   4. every manifest entry is referenced from the gallery
 #
 # Env overrides (used by tests): NGRS_MANIFEST, NGRS_GALLERY, NGRS_EXAMPLES_DIR.
@@ -14,7 +15,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${NGRS_MANIFEST:-${ROOT_DIR}/docs/screenshots/widgets/manifest.json}"
-GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/testing-matrix.md}"
+GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/screenshot-matrix-gallery.md}"
 EXAMPLES_DIR="${NGRS_EXAMPLES_DIR:-${ROOT_DIR}/examples}"
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -87,7 +88,7 @@ for entry in features:
 gallery = open(gallery_path).read()
 refs = set(
     re.findall(
-        r"!\[(gui_widget_[a-z0-9_]+)\]\(screenshots/widgets/\1\.png\)",
+        r"!\[[^\]]+\]\(screenshots/[a-z0-9_]+/(?:apps|widgets)/(gui_widget_[a-z0-9_]+)\.png\)",
         gallery,
     )
 )

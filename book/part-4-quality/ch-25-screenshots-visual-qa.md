@@ -5,14 +5,14 @@ clipped a label, or that a theme looks broken. For a native-controls library, pi
 are a first-class output, and the project treats them that way: every widget example
 can be captured per platform, every capture is tracked in a manifest, the gallery is
 generated from the manifest, and the whole pipeline is verified by script. This
-chapter covers the capture system, the manifest contract, the galleries, and the
+chapter covers the capture system, the manifest contract, the gallery, and the
 human review process that closes the loop.
 
 **In this chapter:**
 
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
-- The gallery documents and how they are generated.
+- The gallery document and the examples index, and how they are generated.
 - Cross-platform capture: Windows, Linux, macOS, and the planned mobile lanes.
 - The human review loop (the `gallery-review` workflow).
 - Honesty in visual claims: pending states, captures vs ideals.
@@ -69,22 +69,22 @@ Everything downstream (galleries, review tooling, release assets) reads the mani
 not the filesystem. That indirection is why the system scales to five platforms: each
 lane produces the same artifact shape.
 
-## The galleries
+## The gallery
 
-Three documents serve different readers:
+One gallery plus two text companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-matrix-gallery.md` | Evaluators | Cross-platform comparison matrix: Windows, macOS, Linux, and the planned mobile columns |
-| `docs/widget-screenshot-gallery.md` | Browsers | Compact visual index per widget |
-| `docs/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with screenshot status this chapter's pipeline feeds |
+| `docs/screenshot-matrix-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
+| `docs/example-gallery.md` | Browsers | Text-only index of runnable examples and their headless twins |
+| `docs/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
-`scripts/update_screenshot_gallery.py` regenerates gallery content from the manifest,
-so the galleries are derived artifacts — editing them by hand is how drift starts.
-The runnable index in `docs/example-gallery.md` also distinguishes a missing
-capture (`Pending Capture`) from backend maturity (`In Development (Cocoa)`).
-Use `docs/testing-matrix.md` for support claims, and use the gallery only to
-choose an example or inspect committed visual evidence.
+`scripts/update_screenshot_gallery.py` regenerates the gallery and the examples
+index from the manifest, so both are derived artifacts — editing them by hand is
+how drift starts. Screenshots live in exactly one document; the gallery marks a
+missing capture (`Pending Capture`) separately from backend maturity
+(`In Development (Cocoa)`). Use `docs/testing-matrix.md` for support claims, and
+use the gallery only to choose an example or inspect committed visual evidence.
 The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 (`screenshots/brand/`) are *authored*, not generated; they are explicitly excluded
 from the widget capture system (the launch-material work `B-062`/`B-064` established
@@ -131,7 +131,7 @@ The screenshot system is where marketing temptation is strongest, so the project
 rules are strictest:
 
 - **Pending is a state, not an embarrassment.** Missing captures are marked
-  explicitly (`pending` in the matrix, absent from galleries with a note) rather than
+  explicitly (`pending` in the gallery and matrix, or absent with a note) rather than
   represented by a stale image. `B-065` did exactly this cleanup across the docs.
 - **A capture proves rendering, not correctness.** The review loop exists because
   "a PNG exists" and "the widget looks right" are different claims.
@@ -161,8 +161,9 @@ let a stale image speak for current code.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.
-- Galleries are generated from the manifest; blog/brand assets are authored and
-  excluded; `docs/testing-matrix.md` remains the canonical status source.
+- The gallery and the examples index are generated from the manifest; blog/brand
+  assets are authored and excluded; `docs/testing-matrix.md` remains the canonical
+  status source.
 - Human review (the `gallery-review` workflow) sweeps lanes for defect classes and
   re-captures suspects to separate stale assets from real bugs.
 - Honesty: pending is a visible state, captures prove rendering not correctness, and
@@ -183,7 +184,7 @@ let a stale image speak for current code.
 *Sources:* `scripts/capture_gui_widget_screenshots.sh`,
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-matrix-gallery.md`,
-`docs/widget-screenshot-gallery.md`, `docs/testing-matrix.md`,
+`docs/example-gallery.md`, `docs/testing-matrix.md`,
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →
