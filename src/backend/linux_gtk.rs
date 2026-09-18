@@ -16,6 +16,7 @@ use gtk4 as gtk;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::toolbar::{self, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
@@ -137,6 +138,55 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
     match direction {
         ContainerDirection::Vertical => gtk::Orientation::Vertical,
         ContainerDirection::Horizontal => gtk::Orientation::Horizontal,
+    }
+}
+
+fn gtk_toolbar_orientation(orientation: ToolbarOrientation) -> gtk::Orientation {
+    match orientation {
+        ToolbarOrientation::Horizontal => gtk::Orientation::Horizontal,
+        ToolbarOrientation::Vertical => gtk::Orientation::Vertical,
+    }
+}
+
+/// Separators run across the toolbar, so they take the cross-axis
+/// orientation of the strip.
+fn gtk_toolbar_separator(orientation: ToolbarOrientation) -> gtk::Orientation {
+    match orientation {
+        ToolbarOrientation::Horizontal => gtk::Orientation::Vertical,
+        ToolbarOrientation::Vertical => gtk::Orientation::Horizontal,
+    }
+}
+
+/// Applies a user click through the shared toolbar rules and queues the
+/// resulting event(s). Radio exclusivity and the disabled/dropdown precedence
+/// come from `toolbar::click_tool`, so GTK matches Mock and Win32.
+fn emit_tool_click(
+    widget_id: WidgetId,
+    tool_id: ToolId,
+    items: &Rc<RefCell<Vec<ToolbarItem>>>,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+) {
+    match toolbar::click_tool(&mut items.borrow_mut(), tool_id) {
+        Ok(toolbar::ToolInteraction::Activated(id)) => {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::ToolActivated { widget_id, tool_id: id });
+        }
+        Ok(toolbar::ToolInteraction::Dropdown(id)) => {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::ToolDropdown { widget_id, tool_id: id });
+        }
+        Ok(toolbar::ToolInteraction::Toggled(changes)) => {
+            for (id, checked) in changes {
+                events.borrow_mut().push_back(UiEvent::ToolToggled {
+                    widget_id,
+                    tool_id: id,
+                    checked,
+                });
+            }
+        }
+        Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => {}
     }
 }
 
@@ -598,6 +648,21 @@ struct NativeContainer {
     label_frame: Option<gtk::Frame>,
 }
 
+/// GTK4 composition for `WidgetKind::Toolbar` (NPC-008b / B-435): a
+/// `gtk::Box` of native buttons (GTK4 has no `GtkToolbar`), driven by the
+/// shared toolbar model so click semantics cannot drift from Mock/Win32.
+struct NativeToolbar {
+    root: gtk::Box,
+    orientation: ToolbarOrientation,
+    /// Shared model rows; click handling mutates them through
+    /// `toolbar::click_tool`.
+    items: Rc<RefCell<Vec<ToolbarItem>>>,
+    /// Toggle buttons by tool id, re-synced after radio exclusivity.
+    toggles: Rc<RefCell<Vec<(ToolId, gtk::ToggleButton)>>>,
+    /// Guards programmatic `set_active` from re-entering the click handler.
+    syncing: Rc<Cell<bool>>,
+}
+
 #[derive(Clone, Copy)]
 struct X11ChildWindow {
     display: usize,
@@ -607,6 +672,83 @@ struct X11ChildWindow {
 struct NativeVulkanCanvas {
     area: gtk::DrawingArea,
     x11_child: Rc<RefCell<Option<X11ChildWindow>>>,
+    /// B-436: while set, the area's cairo draw func paints the built-in
+    /// fallback cube (the real Vulkan path uses the X11 child window).
+    demo_cube: Rc<Cell<bool>>,
+}
+
+/// B-436: cairo fallback cube for runs without a Vulkan renderer. Mirrors the
+/// Win32 GDI cube (`paint_colored_cube`): the same six painter-sorted faces
+/// around the canvas centre, so the lanes stay visually aligned.
+fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
+    let width = width.max(1.0);
+    let height = height.max(1.0);
+
+    let vertices = [
+        [-1.0, -1.0, -1.0],
+        [1.0, -1.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [-1.0, 1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [1.0, -1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 1.0, 1.0],
+    ];
+
+    let yaw = 0.65_f64;
+    let pitch = -0.45_f64;
+    let (sy, cy) = yaw.sin_cos();
+    let (sx, cx) = pitch.sin_cos();
+
+    let transformed: Vec<[f64; 3]> = vertices
+        .iter()
+        .map(|v| {
+            let x1 = v[0] * cy + v[2] * sy;
+            let z1 = -v[0] * sy + v[2] * cy;
+            let y2 = v[1] * cx - z1 * sx;
+            let z2 = v[1] * sx + z1 * cx;
+            [x1, y2, z2]
+        })
+        .collect();
+
+    let projected: Vec<(f64, f64)> = transformed
+        .iter()
+        .map(|v| {
+            let depth = v[2] + 4.0;
+            let scale = (width.min(height) * 0.28) / depth;
+            (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
+        })
+        .collect();
+
+    let mut faces = vec![
+        ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
+        ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
+        ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
+        ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
+        ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
+        ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
+    ];
+    faces.sort_by(|(a, _), (b, _)| {
+        let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+        let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+        az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    for (face, (r, g, b)) in faces {
+        cr.set_source_rgb(
+            f64::from(r) / 255.0,
+            f64::from(g) / 255.0,
+            f64::from(b) / 255.0,
+        );
+        let (x0, y0) = projected[face[0]];
+        cr.move_to(x0, y0);
+        for index in &face[1..] {
+            let (x, y) = projected[*index];
+            cr.line_to(x, y);
+        }
+        cr.close_path();
+        let _ = cr.fill();
+    }
 }
 
 #[link(name = "X11")]
@@ -695,6 +837,7 @@ enum NativeWidget {
     DataList(gtk::ListBox),
     DataGrid(NativeDataGrid),
     Canvas(gtk::DrawingArea),
+    Toolbar(NativeToolbar),
 }
 
 struct NativeMenu {
@@ -732,6 +875,7 @@ impl NativeWidget {
             NativeWidget::DataList(_) => WidgetKind::DataList,
             NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
             NativeWidget::Canvas(_) => WidgetKind::Canvas,
+            NativeWidget::Toolbar(_) => WidgetKind::Toolbar,
         }
     }
 
@@ -773,6 +917,7 @@ impl NativeWidget {
             NativeWidget::DataList(value) => value.upcast_ref(),
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             NativeWidget::Canvas(value) => value.upcast_ref(),
+            NativeWidget::Toolbar(value) => value.root.upcast_ref(),
         }
     }
 }
@@ -872,6 +1017,90 @@ impl GtkBackend {
         window.set_child(Some(&host));
         self.window_hosts.insert(window_id, host.clone());
         host
+    }
+
+    /// Rebuilds a toolbar's native composition (NPC-008b / B-435). Shared by
+    /// `create_widget` (declarative rows) and `set_toolbar_items`.
+    fn apply_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[ToolbarItem],
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let toolbar = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Toolbar(toolbar)) => toolbar,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_toolbar_items")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        let root = toolbar.root.clone();
+        let state = Rc::clone(&toolbar.items);
+        let toggles = Rc::clone(&toolbar.toggles);
+        let syncing = Rc::clone(&toolbar.syncing);
+        let events = Rc::clone(&self.events);
+
+        *state.borrow_mut() = items.to_vec();
+        toggles.borrow_mut().clear();
+        syncing.set(true);
+        while let Some(child) = root.first_child() {
+            root.remove(&child);
+        }
+        root.set_spacing(4);
+        root.set_orientation(gtk_toolbar_orientation(orientation));
+
+        for item in items {
+            match item {
+                ToolbarItem::Separator => {
+                    root.append(&gtk::Separator::new(gtk_toolbar_separator(orientation)));
+                }
+                ToolbarItem::Tool(tool) => {
+                    let button = gtk::ToggleButton::with_label(&tool.label);
+                    if let Some(tooltip) = &tool.tooltip {
+                        button.set_tooltip_text(Some(tooltip));
+                    }
+                    button.set_sensitive(tool.enabled);
+                    button.set_visible(tool.visible);
+                    button.set_active(tool.checked);
+                    button.update_property(&[gtk::accessible::Property::Label(&tool.label)]);
+                    let tool_id = tool.id;
+                    let checkable = tool.checkable;
+                    {
+                        let state = Rc::clone(&state);
+                        let toggles = Rc::clone(&toggles);
+                        let syncing = Rc::clone(&syncing);
+                        let events = Rc::clone(&events);
+                        let reset = button.clone();
+                        button.connect_clicked(move |_| {
+                            if syncing.get() {
+                                return;
+                            }
+                            emit_tool_click(widget_id, tool_id, &state, &events);
+                            if checkable {
+                                // Mirror the model back onto every toggle so
+                                // radio exclusivity un-checks the peers.
+                                syncing.set(true);
+                                let model = state.borrow();
+                                for (id, peer) in toggles.borrow().iter() {
+                                    if let Some(spec) = toolbar::find_tool(&model, *id) {
+                                        peer.set_active(spec.checked);
+                                    }
+                                }
+                                drop(model);
+                                syncing.set(false);
+                            } else {
+                                // Plain buttons must not stay depressed.
+                                reset.set_active(false);
+                            }
+                        });
+                    }
+                    if checkable {
+                        toggles.borrow_mut().push((tool.id, button.clone()));
+                    }
+                    root.append(&button);
+                }
+            }
+        }
+        syncing.set(false);
+        Ok(())
     }
 
     pub fn run(self) {
@@ -1549,6 +1778,13 @@ impl Backend for GtkBackend {
                 let canvas = gtk::DrawingArea::new();
                 let (width, height) = spec.size.unwrap_or((640, 360));
                 canvas.set_size_request(width, height);
+                let demo_cube = Rc::new(Cell::new(false));
+                let draw_flag = Rc::clone(&demo_cube);
+                canvas.set_draw_func(move |_, cr, width, height| {
+                    if draw_flag.get() {
+                        paint_demo_cube(cr, f64::from(width), f64::from(height));
+                    }
+                });
                 let x11_child = Rc::new(RefCell::new(None));
                 let resize_child = Rc::clone(&x11_child);
                 canvas.connect_resize(move |area, _, _| {
@@ -1567,6 +1803,7 @@ impl Backend for GtkBackend {
                 NativeWidget::VulkanCanvas(NativeVulkanCanvas {
                     area: canvas,
                     x11_child,
+                    demo_cube,
                 })
             }
             WidgetKind::Checkbox => {
@@ -2026,10 +2263,18 @@ impl Backend for GtkBackend {
                 return Err(GuiError::UnsupportedWidget("font_dialog"));
             }
             WidgetKind::Toolbar => {
-                // NPC-008 (B-099) owns the GTK composition (there is no
-                // `GtkToolbar` in GTK4, so the lane composes a `gtk::Box` of
-                // buttons); refuse with the same typed error until it lands.
-                return Err(GuiError::UnsupportedWidget("toolbar"));
+                // GTK4 has no `GtkToolbar`; the lane composes a `gtk::Box` of
+                // native buttons driven by the shared model (NPC-008b/B-435),
+                // matching the Win32 mapping. Declarative rows are applied
+                // after registration.
+                let root = gtk::Box::new(gtk_toolbar_orientation(spec.toolbar_orientation), 4);
+                NativeWidget::Toolbar(NativeToolbar {
+                    root,
+                    orientation: spec.toolbar_orientation,
+                    items: Rc::new(RefCell::new(Vec::new())),
+                    toggles: Rc::new(RefCell::new(Vec::new())),
+                    syncing: Rc::new(Cell::new(false)),
+                })
             }
         };
 
@@ -2136,6 +2381,10 @@ impl Backend for GtkBackend {
 
         apply_accessibility(native.widget(), spec);
         self.widgets.insert(spec.id, native);
+        if spec.kind == WidgetKind::Toolbar {
+            // Compose the native buttons from the declarative rows (B-435).
+            self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
+        }
         if spec.kind == WidgetKind::Tabs {
             // Labels supplied in the creation spec apply as pages attach;
             // `set_tab_items` updates the same list (B-349).
@@ -2361,7 +2610,8 @@ impl Backend for GtkBackend {
             | NativeWidget::VulkanCanvas(_)
             | NativeWidget::DataList(_)
             | NativeWidget::DataGrid(_)
-            | NativeWidget::Canvas(_) => {
+            | NativeWidget::Canvas(_)
+            | NativeWidget::Toolbar(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
@@ -2658,6 +2908,48 @@ impl Backend for GtkBackend {
         }
 
         widget.widget().set_size_request(width, height);
+        Ok(())
+    }
+
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let orientation = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Toolbar(toolbar)) => toolbar.orientation,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_toolbar_items")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        self.apply_toolbar_items(widget_id, items, orientation)
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        if !matches!(
+            self.widgets.get(&widget_id),
+            Some(NativeWidget::Toolbar(_))
+        ) {
+            return Err(match self.widgets.get(&widget_id) {
+                None => GuiError::WidgetNotFound(widget_id.0),
+                Some(_) => GuiError::UnsupportedWidget("toolbar"),
+            });
+        }
+        let Some(NativeWidget::Toolbar(toolbar)) = self.widgets.get_mut(&widget_id) else {
+            return Err(GuiError::UnsupportedWidget("toolbar"));
+        };
+        // A GTK box restyles in place, so a vertical switch is a real
+        // capability on this lane (Win32 reports `toolbar_vertical` instead).
+        toolbar.orientation = orientation;
+        toolbar
+            .root
+            .set_orientation(gtk_toolbar_orientation(orientation));
+        let mut child = toolbar.root.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            if let Some(separator) = widget.downcast_ref::<gtk::Separator>() {
+                separator.set_orientation(gtk_toolbar_separator(orientation));
+            }
+        }
         Ok(())
     }
 
@@ -3127,14 +3419,16 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        if !matches!(widget, NativeWidget::VulkanCanvas(_)) {
+        let NativeWidget::VulkanCanvas(canvas) = widget else {
             return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        }
+        };
 
-        Err(GuiError::Backend(
-            "Built-in GTK cube renderer removed; use Vulkan renderer code in the example"
-                .to_owned(),
-        ))
+        // B-436: the fallback cube is painted by the area's cairo draw func,
+        // so every repaint replays it (parity with the Win32 GDI path) and
+        // examples without a Vulkan renderer keep running.
+        canvas.demo_cube.set(true);
+        canvas.area.queue_draw();
+        Ok(())
     }
 
     fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
@@ -3649,6 +3943,29 @@ mod tests {
         );
     }
 
+    /// B-436 regression: the GTK fallback cube no longer refuses with a
+    /// Backend error - it flags the drawing area so the cairo draw func
+    /// paints it on every repaint.
+    #[test]
+    fn draw_demo_cube_flags_the_gtk_canvas() {
+        let mut backend = backend();
+        let canvas = create(&mut backend, 44, WidgetKind::VulkanCanvas, None);
+        backend.draw_demo_cube(canvas).expect("the fallback cube draws");
+        let NativeWidget::VulkanCanvas(native) = backend.widgets.get(&canvas).unwrap() else {
+            panic!()
+        };
+        assert!(
+            native.demo_cube.get(),
+            "the draw func owns the fallback flag"
+        );
+
+        let label = create(&mut backend, 45, WidgetKind::Label, Some("L"));
+        assert!(matches!(
+            backend.draw_demo_cube(label),
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        ));
+    }
+
     #[test]
     fn label_text_propagates() {
         let mut backend = backend();
@@ -3770,6 +4087,159 @@ mod tests {
         };
         let frame = container.label_frame.as_ref().expect("group box frame");
         assert_eq!(frame.label().as_deref(), Some("After"));
+    }
+
+    fn create_toolbar(
+        backend: &mut GtkBackend,
+        id: u64,
+        items: Vec<ToolbarItem>,
+        orientation: ToolbarOrientation,
+    ) -> WidgetId {
+        let mut spec = WidgetSpec::new(WidgetId(id), WidgetKind::Toolbar);
+        spec.toolbar_items = items;
+        spec.toolbar_orientation = orientation;
+        backend.create_widget(&spec).unwrap();
+        spec.id
+    }
+
+    fn toolbar_children(toolbar: &NativeToolbar) -> Vec<gtk::Widget> {
+        use gtk::prelude::*;
+        let mut children = Vec::new();
+        let mut child = toolbar.root.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            children.push(widget);
+        }
+        children
+    }
+
+    /// B-435: the GTK lane composes the toolbar from native controls instead
+    /// of refusing the kind, with the separator on the cross axis.
+    #[test]
+    fn toolbar_composes_buttons_and_separators() {
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "New"),
+            ToolbarItem::separator(),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Bold").with_checkable()),
+        ];
+        let id = create_toolbar(&mut backend, 50, items, ToolbarOrientation::Vertical);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(toolbar.root.orientation(), gtk::Orientation::Vertical);
+        let children = toolbar_children(toolbar);
+        assert_eq!(children.len(), 3);
+        assert_eq!(
+            children[0]
+                .downcast_ref::<gtk::ToggleButton>()
+                .and_then(|button| button.label())
+                .as_deref(),
+            Some("New")
+        );
+        let separator = children[1]
+            .downcast_ref::<gtk::Separator>()
+            .expect("separator row");
+        assert_eq!(separator.orientation(), gtk::Orientation::Horizontal);
+        assert!(children[2].downcast_ref::<gtk::ToggleButton>().is_some());
+    }
+
+    /// B-435: clicks run through the shared rules — plain tools activate,
+    /// radio members toggle with exclusivity reported per changed tool.
+    #[test]
+    fn toolbar_clicks_emit_shared_events() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "Run"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(11), "Right").with_radio_group(ToolId(10))),
+        ];
+        let id = create_toolbar(&mut backend, 51, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 3);
+
+        buttons[0].emit_clicked();
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolActivated { tool_id, .. }) if tool_id.0 == 1
+        ));
+
+        buttons[1].emit_clicked();
+        buttons[2].emit_clicked();
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.get(queue.len() - 2),
+            Some(UiEvent::ToolToggled {
+                tool_id,
+                checked: false,
+                ..
+            }) if tool_id.0 == 10
+        ));
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolToggled {
+                tool_id,
+                checked: true,
+                ..
+            }) if tool_id.0 == 11
+        ));
+    }
+
+    /// B-435: rebuilds keep the orientation, vertical switching restyles the
+    /// strip in place, and other kinds still report the typed error.
+    #[test]
+    fn toolbar_items_rebuild_and_orientation_switch() {
+        let mut backend = backend();
+        let id = create_toolbar(
+            &mut backend,
+            52,
+            vec![ToolbarItem::tool(ToolId(1), "One")],
+            ToolbarOrientation::Horizontal,
+        );
+        backend
+            .set_toolbar_items(
+                id,
+                &[
+                    ToolbarItem::tool(ToolId(2), "Two"),
+                    ToolbarItem::separator(),
+                ],
+            )
+            .unwrap();
+        backend
+            .set_toolbar_orientation(id, ToolbarOrientation::Vertical)
+            .unwrap();
+
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        assert_eq!(toolbar.root.orientation(), gtk::Orientation::Vertical);
+        let children = toolbar_children(toolbar);
+        let labels: Vec<String> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .map(|button| button.label().map(|l| l.to_string()).unwrap_or_default())
+            .collect();
+        assert_eq!(labels, vec!["Two"]);
+        let separator = children[1]
+            .downcast_ref::<gtk::Separator>()
+            .expect("separator row");
+        assert_eq!(separator.orientation(), gtk::Orientation::Horizontal);
+
+        let label = create(&mut backend, 53, WidgetKind::Label, Some("x"));
+        assert!(matches!(
+            backend.set_toolbar_items(label, &[]),
+            Err(GuiError::UnsupportedWidget("set_toolbar_items"))
+        ));
     }
 
     #[test]
