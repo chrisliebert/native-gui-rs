@@ -3434,11 +3434,26 @@ impl Backend for MacosBackend {
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
-        let view = self.native(widget_id)?.view;
-        // AppKit views have no background color of their own, so the color is
-        // applied to a layer-backed view (mirrors the Mock/Win32 behaviour of
-        // painting behind the widget).
-        unsafe { apply_view_background(view, color) }
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        unsafe {
+            if kind == WidgetKind::Window {
+                // `NSWindow` colors itself through `setBackgroundColor:` with
+                // an `NSColor`; it is not an `NSView`, so the layer-backed
+                // path below would send `setWantsLayer:`/`layer` to an object
+                // that does not respond to them and raise an ObjC exception
+                // (which aborts the process across the Rust FFI boundary).
+                let ns_color = make_ns_color(color);
+                let _: () = msg_send![view, setBackgroundColor: ns_color];
+                return Ok(());
+            }
+            // AppKit views have no background color of their own, so the color
+            // is applied to a layer-backed view (mirrors the Mock/Win32
+            // behaviour of painting behind the widget).
+            apply_view_background(view, color)
+        }
     }
 
     fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
