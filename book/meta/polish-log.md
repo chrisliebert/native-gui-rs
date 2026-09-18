@@ -1,5 +1,16 @@
 # Polish Log
 
+## Pass 46 — Claim-evidence wording pass (B-427, 2026-09-18)
+
+- Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`, `book/meta/OUTLINE.md`.
+- Changes: qualified Chapter 25's "scales to five platforms" sentence to the
+  captured/planned lane split (three captured desktop lanes today, two planned mobile
+  lanes), matching the IRB-001 public-claim audit; ledger resynced to
+  248.7 pp / 74,601 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 248.7 pp;
+  gallery `--verify` PASS; `check_backlog.py` 0 issues.
+- Trigger: B-427 (IRB-001) execution.
+
 ## Pass 45 — GTK canvas-surface evidence lane and poll_event fix (2026-09-18)
 
 - Scope: `book/part-3-backends/ch-20-gtk-backend.md`,
