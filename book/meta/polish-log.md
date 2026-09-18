@@ -1,5 +1,24 @@
 # Polish Log
 
+## Pass 40 — Documentation reconciliation: one screenshot gallery (2026-09-18)
+
+- Scope: `docs/README.md`, `docs/screenshot-matrix-gallery.md` (generated),
+  `docs/example-gallery.md`, `docs/testing-matrix.md`, `docs/widget-reference.md`,
+  `README.md`, `scripts/update_screenshot_gallery.py`, `book/meta/SOURCES.md`,
+  `book/appendices/ap-e-further-reading.md`,
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`, `book/meta/OUTLINE.md`.
+- Changes: consolidated four overlapping visual galleries into one generated
+  Screenshot Gallery; deleted `docs/widget-screenshot-gallery.md`; stripped the
+  per-feature gallery from `docs/testing-matrix.md`; converted `docs/example-gallery.md`
+  into a text-only Examples Index (generated twin tables, no images); removed 23
+  embedded widget screenshots from `docs/widget-reference.md` in favour of a gallery
+  link.
+- Verification: `python scripts/update_screenshot_gallery.py --verify`,
+  `python scripts/check_book.py`, `python scripts/check_dx_metrics.py`;
+  `python scripts/check_book.py --pages` reports 244.5 pp / 73,348 words
+  (OUTLINE totals and Chapter 25's figure refreshed).
+- Trigger: documentation reconciliation request (fragmentation/duplication).
+
 ## Pass 39 — Part II Advanced App Patterns visual grounding (2026-09-15)
 
 - Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,

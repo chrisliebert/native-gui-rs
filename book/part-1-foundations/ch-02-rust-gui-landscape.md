@@ -113,8 +113,8 @@ added only with adopter demand." No capability is claimed that an adopter cannot
 actually exercise.
 
 When you evaluate the library for your own project, run the same exercise in
-reverse: take the three screens that define your application, then grep the example
-gallery (`docs/example-gallery.md`) and the widget reference for the primitives they
+reverse: take the three screens that define your application, then grep the examples
+index (`docs/example-gallery.md`) and the widget reference for the primitives they
 need. The audits are the project doing that work for the ecosystems it came from.
 
 ## What the library deliberately is not
@@ -172,7 +172,7 @@ choice less intimidating than it used to be — not to claim it is always correc
 
 ## Try it
 
-1. Open `docs/example-gallery.md` and find the three examples closest to your product.
+1. Open the examples index (`docs/example-gallery.md`) and find the three examples closest to your product.
    Run each one with your platform's feature flag.
 2. Read one of the sample audits (`docs/wxwidgets-sample-audit.md` is the deepest)
    and find a family classified *Blocked* or *Composable*. Search

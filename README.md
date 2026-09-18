@@ -324,13 +324,10 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 
 **The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
-## Visual galleries and examples
+## Visual gallery and examples
 
-Explore native screenshots and running application examples across supported platforms:
-
-- **[Example Application Gallery](docs/example-gallery.md)** — Runnable applications (Notepad, Calculator, File Manager, Paint, Photo Gallery, WYSIWYG Designer) and composite API demonstrations with side-by-side screenshots.
-- **[Cross-Platform Screenshot Matrix Gallery](docs/screenshot-matrix-gallery.md)** — Comprehensive 5-platform visual comparison matrix across Windows (Win32), Linux (GTK4), macOS (Cocoa), Android, and iOS.
-- **[Widget Screenshot Gallery](docs/widget-screenshot-gallery.md)** — Fast visual index of all primitive `WidgetKind` controls.
+- **[Screenshot Gallery](docs/screenshot-matrix-gallery.md)** — The single screenshot gallery: every application, demo, and widget across the Windows (Win32), Linux (GTK4), macOS (Cocoa), Android, and iOS lanes.
+- **[Examples Index](docs/example-gallery.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
 ### Widget basics
@@ -679,7 +676,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
 - [Widget Reference](docs/widget-reference.md)
-- [Cross-Platform Screenshot Matrix Gallery](docs/screenshot-matrix-gallery.md)
-- [Widget Screenshot Gallery](docs/widget-screenshot-gallery.md)
+- [Screenshot Gallery](docs/screenshot-matrix-gallery.md)
+- [Examples Index](docs/example-gallery.md)
 - [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
 - [Release Checklist](docs/release-checklist.md)

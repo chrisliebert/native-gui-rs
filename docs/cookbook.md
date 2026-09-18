@@ -448,6 +448,6 @@ let _ = ui.focus_previous()?;    // non-focusable and disabled widgets
 
 - [Tutorial](tutorial.md) — the first app and the widget-level tour.
 - [Widget reference](widget-reference.md) — every widget, setter, and event.
-- [Example gallery](example-gallery.md) — runnable examples per platform.
+- [Examples index](example-gallery.md) — runnable examples and their headless twins.
 - [Testing matrix](testing-matrix.md) — the commands for each validation lane.
 - [Starter template](../starter-template/) — scaffold for a new app.
