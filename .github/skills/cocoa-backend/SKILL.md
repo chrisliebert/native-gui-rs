@@ -1,6 +1,6 @@
 ---
 name: cocoa-backend
-description: 'Develop, extend, or port the macOS (Cocoa/AppKit) backend of native-gui-rs. Use for any macOS backend work: implementing the `Backend` trait in `src/backend/macos_cocoa.rs`, mapping `WidgetKind` to AppKit controls (NSWindow, NSButton, NSTextField, NSTextView, NSTableView, NSAlert, NSOpenPanel…), wiring AppKit target-action/delegate callbacks into `UiEvent`, the `cocoa-backend` feature, migrating from deprecated `cocoa`/`objc` to `objc2`/`objc2-app-kit`, the `platform_backend.rs` macOS arm, macOS parity gaps, MATRIX-007, and backlog items B-150/B-152.'
+description: 'Develop, extend, or port the macOS (Cocoa/AppKit) backend of native-gui-rs. Use for any macOS backend work: implementing the `Backend` trait in `src/backend/macos_cocoa.rs`, mapping `WidgetKind` to AppKit controls (NSWindow, NSButton, NSTextField, NSTextView, NSTableView, NSAlert, NSOpenPanel…), wiring AppKit target-action/delegate callbacks into `UiEvent`, the `cocoa-backend` feature, migrating from deprecated `cocoa`/`objc` to `objc2`/`objc2-app-kit`, the `platform_backend.rs` macOS arm, macOS parity gaps, MATRIX-007, the screenshot/capture lane (B-440…B-448), and backlog items B-150/B-152/B-200/B-392/B-443.'
 argument-hint: '[widget or slice, e.g. "Window+Button+TextInput core slice" or "DataGrid"]'
 ---
 
@@ -10,21 +10,21 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 
 ## Source of truth
 
-- `docs/macos-requirements.md` — functional/non-functional requirements (GH-005).
-- `docs/macos-detailed-design.md` — architecture, `MacosBackend` struct sketch, `WidgetKind` → AppKit table, event strategy, coordinate system.
-- `docs/macos-test-plan.md` — unit/functional/integration expectations.
+- `docs/macos.md` — the single macOS/Cocoa document: requirements (GH-005),
+  detailed design and `WidgetKind` → AppKit table, test plan, contributor
+  runbook, and bounty.
 - `prd.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
 - `docs/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
 
-## Current state (verified 2026-09-12)
+## Current state (verified 2026-09-18)
 
 | Item | State |
 |---|---|
-| `src/backend/macos_cocoa.rs` | **`MacosBackend` implements `Backend`** (B-178/B-179/B-190/B-191/B-200, 2026-09-12): real `NSWindow`/`NSButton`/`NSTextField` mapping for Window/Container/Button/Label/TextInput/Checkbox/RadioButton, the basic-control catalog (Slider/SpinBox/Separator/GroupBox/ProgressBar/TextArea/ComboBox/Tabs/Image/DatePicker/LinkLabel), the dialog/canvas catalog (SplitPane → `NSSplitView` with `set_container_direction`; FileChooserDialog → `NSOpenPanel` → `SelectionChanged`; AlertDialog → `NSAlert` by level; Canvas → `NGRSCanvasView` `drawRect:` replaying `CanvasScene` with `isFlipped`; layer-backed `set_background_color`; VulkanCanvas → structured `UnsupportedWidget`), the collection bridge (ListView/DataList/DataGrid → `NSTableView`, TreeView → `NSOutlineView`; item/rows/model/tree setters, selection and activation events, row drag/drop; frozen grid columns and cell-range selection are typed `UnsupportedCapability` — B-200, awaiting the live macOS smoke), lifecycle, coordinates, `data_dir`, the AppKit event pump, native event translation (runtime-declared ObjC target/delegate classes + main-thread event queue), the `NSMenu` app menu bar with shortcut parsing, `NSAlert` confirm dialogs, and the `NSPasteboard` clipboard. Context menus remain B-189. Module-scoped `#![allow(deprecated)]`; clippy lane green (B-177). |
+| `src/backend/macos_cocoa.rs` | **`MacosBackend` implements `Backend`** (B-178/B-179/B-190/B-191/B-200, 2026-09-12): real `NSWindow`/`NSButton`/`NSTextField` mapping for Window/Container/Button/Label/TextInput/Checkbox/RadioButton, the basic-control catalog (Slider/SpinBox/Separator/GroupBox/ProgressBar/TextArea/ComboBox/Tabs/Image/DatePicker/LinkLabel), the dialog/canvas catalog (SplitPane → `NSSplitView` with `set_container_direction`; FileChooserDialog → `NSOpenPanel` → `SelectionChanged`; AlertDialog → `NSAlert` by level; Canvas → `NGRSCanvasView` `drawRect:` replaying `CanvasScene` with `isFlipped`; layer-backed `set_background_color`; VulkanCanvas → structured `UnsupportedWidget`), the collection bridge (ListView/DataList/DataGrid → `NSTableView`, TreeView → `NSOutlineView`; item/rows/model/tree setters, selection and activation events, row drag/drop; frozen grid columns and cell-range selection are typed `UnsupportedCapability` — B-200, awaiting the live macOS smoke), lifecycle, coordinates, `data_dir`, the AppKit event pump, native event translation (runtime-declared ObjC target/delegate classes + main-thread event queue), the `NSMenu` app menu bar with shortcut parsing, `NSAlert` confirm dialogs, and the `NSPasteboard` clipboard. Context menus remain B-189, and `Toolbar` returns a structured `UnsupportedWidget("toolbar")` until B-392. Module-scoped `#![allow(deprecated)]`; clippy lane green (B-177). |
 | `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]`, **both optional and enabled by `cocoa-backend = ["dep:cocoa", "dep:objc"]`** — both crates are deprecated upstream ("use the objc2-app-kit crate instead"); migration decision tracked as B-177. |
 | `src/backend/mod.rs` | `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]` — aligned with the GTK/Win32 gating. |
-| `examples/common/platform_backend.rs` | No macOS arm (`NativeBackend`, `make_backend`, `run_event_loop`) — examples cannot select the Cocoa backend yet (B-181). |
-| Toolchain | `cargo check --target aarch64-apple-darwin` **works from Windows/Linux hosts** (type-check only; no linking). |
+| `examples/common/platform_backend.rs` | **macOS arm present (B-440, 2026-09-17)**: `NativeBackend = MacosBackend`, `make_backend`, and the `Ui::run_until_closed` AppKit pump; 54 example/bin files carry the macOS guard and `gui_paint` has a macOS `main`. Verified on a real Mac: `cargo build --features cocoa-backend --examples` exit 0. |
+| Toolchain | `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` **works from Windows/Linux hosts** (type-check only; no linking; verified 2026-09-18, rustc 1.94.1). The `--examples` cross-check is blocked off-Mac (criterion → alloca needs a Darwin `cc`; exits 101) — run it on the Mac; tracked as B-452. |
 
 ## Files to touch, in order
 
@@ -34,9 +34,9 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
    Record the decision in `docs/backlog.md` / the design doc. Target-gate deps; make the `cocoa-backend` feature enable them via `dep:`.
 2. **`src/backend/mod.rs`** — done in B-178: gating is `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]`; keep it aligned with GTK/Win32.
 3. **`src/backend/macos_cocoa.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`src/backend/windows_win32.rs`).
-4. **`examples/common/platform_backend.rs`** — add the macOS arm: `pub type NativeBackend = MacosBackend;`, `pub fn make_backend(...)`, `run_event_loop(...)` calling `MacosBackend::run()`.
+4. **`examples/common/platform_backend.rs`** — done in B-440: the macOS arm selects `MacosBackend` and drives the AppKit pump via `Ui::run_until_closed`; keep it aligned when the backend API changes.
 5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
-6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update `docs/macos-detailed-design.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
+6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/macos.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
 
 ## Implementing the `Backend` trait (`src/ui.rs`)
 
@@ -93,16 +93,41 @@ Every required method must exist. Use `GuiError::UnsupportedWidget("...")` for k
 
 ## Verification
 
-Full lane in the `macos-verify` skill. Minimum for any change here (works from Windows/Linux):
+Full lane in the `macos-verify` skill. Minimum for any change here:
 
 ```
 rustup target add aarch64-apple-darwin
-cargo check --target aarch64-apple-darwin --lib --features cocoa-backend
-cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
+cargo check --target aarch64-apple-darwin --lib --features cocoa-backend   # works off-Mac
 cargo test && cargo check --examples          # host Mock regression
 ```
 
-Then note that runtime behavior on macOS is CI/Mac-only (MATRIX-007 is compile-only today).
+The examples cross-check (`cargo check --target aarch64-apple-darwin --examples --features cocoa-backend`)
+currently needs a Mac or CI: off-Mac it fails inside the criterion dev-dependency
+chain (`alloca` → missing Darwin `cc`; B-452). Runtime behavior and screenshots
+are Mac-only regardless (MATRIX-007 is compile-only today).
+
+## Next macOS session (prepared 2026-09-18)
+
+Everything the next Mac session needs is pre-staged; run it from Terminal.app
+(VS Code on macOS has been unreliable). Order:
+
+1. **Baseline + verification (B-443/B-150):** `git status --short`,
+   `python scripts/check_backlog.py`, `cargo test`,
+   `cargo build --features cocoa-backend --examples`, full
+   `cargo test --features cocoa-backend`, and the clippy lane from `docs/macos.md`
+   section 3; record versions and exit codes.
+2. **Table-bridge smoke (B-200):** follow the checklist in `docs/macos.md`
+   section 5 for ListView/DataList/TreeView/DataGrid.
+3. **Screenshot re-captures (B-441/B-446/B-447/B-448):** re-capture the 18
+   defective assets and verify the gallery — exact loop in `docs/macos.md`
+   section 6.
+4. **Optional:** B-392 (Cocoa `Toolbar` still returns `UnsupportedWidget`),
+   B-442 (autoclose hooks), B-189 (context menus).
+
+Do not re-derive the capture or crop logic:
+`scripts/capture_macos_screenshots.sh` already validates window-scoped PNGs
+(B-448) and `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`) handles
+legacy assets only.
 
 ## Known pitfalls
 
@@ -111,3 +136,5 @@ Then note that runtime behavior on macOS is CI/Mac-only (MATRIX-007 is compile-o
 - Module gating changed in B-178: it now requires `cocoa-backend`, so default-feature macOS builds no longer compile it (matching GTK/Win32 and AGENTS.md's "no backend enabled by default" rule). The `mock-macos` cell still passes; use `--features cocoa-backend` for the `cocoa-macos` target lanes.
 - `sel_impl` import in the stub is an `objc` 0.2 macro workaround; unnecessary after objc2 migration.
 - Don't put `#[cfg(target_os = "macos")]` workarounds in `examples/` — platform work belongs in the library (`AGENTS.md`).
+- **Capture lane:** never commit a full-desktop grab. The hardened capture script validates each PNG against the window bounds and deletes mismatches (B-446/B-448); new captures are window-only — do not crop them. Legacy desktop assets are repaired with `scripts/crop_macos_screenshots.py`.
+- **Toolbar:** Cocoa `WidgetKind::Toolbar` intentionally returns `UnsupportedWidget("toolbar")` until B-392; the toolbar example surfacing that refusal is correct behavior.

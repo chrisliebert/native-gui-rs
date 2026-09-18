@@ -20,6 +20,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `cargo nextest run --profile ci` — L1–L2 tests (Mock backend, works headless); `cargo test` also works.
 - `cargo check --examples` — type-check every example (default features).
 - `python scripts/check_backlog.py` — validate backlog table hygiene (8 cells per row, unique ids, valid status/priority, one contiguous data table, claims younger than 24 h, resolved id references) after editing `docs/backlog.md`; `--fix` repairs malformed rows and table-splitting blank lines in place. `python scripts/check_backlog_test.py` runs the checker's fixture tests.
+- `python scripts/check_mojibake.py` — UTF-8 hygiene guard for the docs reading path (root Markdown, `docs/**`, `book/**`); fails on code-page damage, `--fix` reverses it in place, `--scan-all` widens the sweep to every text file, `--self-test` runs its fixtures. Documents that deliberately quote damaged sequences are skipped.
 - `python scripts/check_example_coverage.py` — verify `gui_widget_*`/`mock_widget_*` twins and mock/native runner-script wiring for every example.
 - `python scripts/check_dx_metrics.py --run` — verify the DX-008 acceptance metrics (starter template renders, builds with default features, and runs on Mock; tutorial sample budget; cookbook/gallery surfaces). `python scripts/check_dx_metrics_test.py` runs the checker's fixture tests.
 - `python scripts/check_book.py` — validate *The Native Contract* (`book/`): SUMMARY↔files parity, chapter skeletons, relative links, and `meta/OUTLINE.md` references; `--pages` prints word/page totals, `--self-test` runs the checker's fixtures.
@@ -54,15 +55,17 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) resolves the `rust-analyzer-mcp` binary from `PATH` (install with `cargo install rust-analyzer-mcp`) and passes the host's backend feature — `windows-backend` on Windows, `gtk-backend` on Linux; pass the matching one so backend code is analyzed instead of silently skipped.
 - `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
+- **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works off-Mac); the `--examples` cross-check needs a Mac or CI (criterion → alloca → Darwin `cc`; B-452). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/macos.md` section 6 and the `macos-verify` skill.
 
 ## Key docs
 
 - `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
 - `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
 - `docs/mobile-platform-five-year-plan.md` — source of truth for future Android/iOS lifecycle, semantic profiles, host packaging, and mobile backlog B-101–B-117. Mobile work is v2+ and must not be mixed into the desktop v1 backend matrix.
+- `docs/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/widget-reference.md` — per-widget API reference.
 - `docs/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
-- `docs/testing-matrix.md` — canonical live matrix + per-widget screenshot gallery (source of truth once the plan is fully implemented).
+- `docs/testing-matrix.md` — canonical live matrix and capture workflow (no images; every screenshot lives in `docs/screenshot-gallery.md`, the single generated visual gallery).
 - `book/` — *The Native Contract*, the maintained technical book (`book/README.md`; `book/meta/SOURCES.md` maps every chapter to the sources it documents; update it via the `book-update` skill).
 - `CONTRIBUTING.md` — workflow and PR checklist.

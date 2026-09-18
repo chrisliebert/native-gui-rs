@@ -219,6 +219,10 @@ jobs:
         run: python3 scripts/check_book.py
       - name: Check book checker self-tests
         run: python3 scripts/check_book.py --self-test
+      - name: Check documentation encoding (mojibake)
+        run: python3 scripts/check_mojibake.py
+      - name: Check mojibake checker self-tests
+        run: python3 scripts/check_mojibake.py --self-test
       - name: Check shell script syntax
         run: |
           for script in scripts/*.sh; do

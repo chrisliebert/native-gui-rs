@@ -35,7 +35,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 ### 2.1 Business goals
 
 - Ship a daily-drivable, delightful gallery application that a user could adopt as their default folder viewer for photos.
-- Become the README's lead visual example with screenshots in the widget/app galleries and launch material (`docs/launch-blog-post.md`).
+- Become the README's lead visual example with screenshots in the widget/app galleries and launch material (`docs/business/launch-blog-post.md`).
 - Exercise the Image widget, scrollable containers, the async proxy, menus/shortcuts, focus/keyboard navigation, persistence, and accessibility in one realistic app, exposing gaps as prioritized doc-first items.
 - Attract adopters and contributors by showing that native Rust GUI applications can be both fast and polished.
 
