@@ -220,15 +220,29 @@ Menus are fully testable on Mock: create, attach, and selection events are all
 recorded/dispatched in-memory. The repository's pattern:
 
 ```rust
-let mut backend = MockBackend::default();
-let mut ui = Ui::new(backend);
-// ... build menu, attach to window ...
-backend = /* backend_mut() or push before dispatch */;
-ui.push? // (see Chapter 24 for the exact test idiom)
+let mut ui = Ui::new(MockBackend::default());
+let window = ui.create(WidgetKind::Window, Some("App"))?;
+let menu = ui.create_menu()?;
+let file = ui.add_submenu(menu, "File")?;
+let quit = ui.add_menu_item(file, "Quit")?;
+ui.attach_menu_to_window(window, menu)?;
+
+// Simulate the platform reporting the selection, then dispatch it:
+ui.backend_mut()
+    .push_event(UiEvent::MenuItemSelected { menu_id: file, item_id: quit });
+let mut quit_seen = false;
+ui.dispatch_events(|event| {
+    if let UiEvent::MenuItemSelected { item_id, .. } = event {
+        quit_seen = item_id == quit;
+    }
+})?;
+assert!(quit_seen, "the Quit item must route to its handler");
 ```
 
-Chapter 24 gives the exact test idiom; the takeaway here is that "the menu item
-wires to the right action" is an assertion you can make in CI, not a manual QA item.
+Chapter 24 places this idiom in the wider test matrix; the takeaway here is that
+"the menu item wires to the right action" is an assertion you can make in CI, not a
+manual QA item. The same pattern covers context menus (`attach_context_menu`) and
+accelerator-driven items.
 
 ## A full menu-bar blueprint
 

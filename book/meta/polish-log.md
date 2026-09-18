@@ -1,5 +1,24 @@
 # Polish Log
 
+## Pass 47 — Appendix completeness, headless menu sample, typo fixes (2026-09-18)
+
+- Scope: `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/appendices/ap-c-feature-platform-matrix.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/part-3-backends/ch-22-parity-and-capabilities.md`, `book/meta/OUTLINE.md`.
+- Changes: Appendix A gains the missing `SplitPane` (structure group) and
+  `ColorDialog`/`FontDialog` (dialogs group) rows so the table covers all 30
+  `WidgetKind` variants (B-405); Appendix C gains the `CAP-005` display-metrics
+  capability row and Chapter 22's stale `B-382` reference is corrected to `B-383`
+  (B-406); Chapter 10's pseudo-code test fragment is replaced with a runnable Mock
+  headless menu test following the repository idiom (B-407); Chapter 13's trailing
+  comma and missing-article typos are fixed (B-408). Ledger resynced to
+  249.3 pp / 74,778 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 249.3 pp;
+  `check_backlog.py` 0 issues; `check_mojibake.py` clean.
+- Trigger: B-405, B-406, B-407, B-408 execution.
+
 ## Pass 46 — Claim-evidence wording pass (B-427, 2026-09-18)
 
 - Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`, `book/meta/OUTLINE.md`.

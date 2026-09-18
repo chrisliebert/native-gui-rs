@@ -13,6 +13,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 |---|---|---|---|---|
 | `Window` | Top-level container presented with `show` | `set_size`, `set_background_color`, `set_close_guard` | `WindowResized`, `WindowClosed`, `CloseRequested` (guarded) | custom class / `ApplicationWindow` / `NSWindow` |
 | `Container` | Layout group; vertical by default | `set_container_direction`, `set_container_scroll` | — | custom class / `Box`+`ScrolledWindow` / `NSStackView`-class composite |
+| `SplitPane` | Two resizable panes | `set_container_direction` (pane split axis; ratio is creation-time via `with_split_ratio`) | — | layout-engine panes (B-354) / `Paned` / `NSSplitView` |
 | `Label` | Static text | `set_text`, `set_background_color`, `set_tooltip` | — | `STATIC` / `Label` / `NSTextField` (non-editable) |
 | `Button` | Push button | `set_text`, `set_enabled` | `Clicked` (also via `activate`) | `BUTTON` / `Button` / `NSButton` |
 | `Checkbox` | Boolean toggle | `set_checked`, `set_text` | `Toggled` | `BUTTON (BS_AUTOCHECKBOX)` / `CheckButton` / `NSButton` |
@@ -37,6 +38,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `VulkanCanvas` | GPU host surface | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / `NSView`+layer |
 | `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`† | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileChooserDialog` / `NSOpenPanel` |
 | `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `MessageDialog` / `NSAlert` |
+| `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | native mappings tracked as B-095; Mock reference today |
+| `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped), `FontSelected` (accept/cancel), `HelpRequested` where supported | native mappings tracked as B-097; Mock reference today |
 | `Toolbar` | Tool strip with stable tool ids | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | `TOOLBARCLASSNAME` (B-390) / `Box` composition pending (B-391) / `NSToolbar` pending (B-392) |
 
 † Capability-guarded setter: lanes without support return
