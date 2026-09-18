@@ -392,11 +392,11 @@ fn main() {
     while !should_exit.get() {
         if evidence_mode {
             let elapsed = evidence_started.elapsed().as_millis();
-            let stage = if elapsed >= 3_600 {
+            let stage = if elapsed >= 8_000 {
                 3
-            } else if elapsed >= 2_400 {
+            } else if elapsed >= 6_000 {
                 2
-            } else if elapsed >= 1_200 {
+            } else if elapsed >= 4_000 {
                 1
             } else {
                 0
@@ -411,7 +411,7 @@ fn main() {
                 ui.set_canvas_scene(canvas, &scene)
                     .expect("update GTK canvas evidence scene");
             }
-            if elapsed >= 5_200 {
+            if elapsed >= 10_000 {
                 should_exit.set(true);
             }
         }
@@ -582,7 +582,11 @@ fn main() {
         if tree_dirty {
             rebuild_tree(&mut ui, tree_list, &doc);
             let _ = ui.set_text(inspector, &inspector_text(&doc, selected));
-            let _ = ui.set_canvas_scene(canvas, &scene_for(&doc, selected));
+            // The evidence fixture owns the canvas scene while it runs (B-356);
+            // the ordinary editor re-seeds it from the document.
+            if !evidence_mode {
+                let _ = ui.set_canvas_scene(canvas, &scene_for(&doc, selected));
+            }
             let _ = ui.set_text(
                 status,
                 &format!(

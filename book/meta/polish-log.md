@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 45 — GTK canvas-surface evidence lane and poll_event fix (2026-09-18)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`,
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/meta/SOURCES.md`, `book/meta/OUTLINE.md`.
+- Changes: documented the strengthened CanvasSurface evidence lane (B-303) in
+  Chapter 25 (locate the canvas from the exact-colour stroke component, pixel-exact
+  asset comparison, X11 click → dab pixel probe, post-click artifact) and the
+  `poll_event` input-starvation fix in Chapter 20 (GDK's X source only becomes
+  observable after a poll, so self-driven poll loops previously received no pointer
+  or keyboard input). Chapter 25 sources gain
+  `scripts/capture_linux_canvas_surface_evidence.sh`. Ledger resynced to
+  248.6 pp / 74,587 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 248.6 pp;
+  GTK nextest lane 237/237 under Xvfb; `cargo test`; `cargo check --examples`.
+- Trigger: B-303 (PA-101c) execution.
+
 ## Pass 44 — Docs consolidation: subfolders, merged macOS doc, gallery rename (2026-09-18)
 
 - Scope: `docs/README.md`, `docs/macos.md` (new), `README.md`, `AGENTS.md`,
