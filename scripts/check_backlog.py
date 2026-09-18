@@ -18,7 +18,8 @@ Checks (exit 1 when any fail):
    two and drops the header row from the second half).
 
 Warnings (reported, exit 0): done rows without a result note, ``claimed`` rows
-older than 24 hours (claiming rule 4 allows takeover), ``open`` rows whose
+older than 24 hours (claiming rule 4 allows takeover; date-only stamps age
+from the end of that UTC day), ``open`` rows whose
 ``Claimed by`` cell still holds claim text (released-claim leftovers), and
 ``B-nnn`` mentions with no matching row that are not in ``RETIRED_IDS``.
 
@@ -48,7 +49,7 @@ from pathlib import Path
 
 ROW_RE = re.compile(r"^\|\s*(B-\d{3})\s*\|")
 ID_RE = re.compile(r"B-\d{3}")
-CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})")
+CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?")
 EXPECTED_CELLS = 8
 PRIORITIES = {"P0", "P1", "P2", "P3"}
 STATUSES = {"open", "claimed", "done"}
@@ -185,7 +186,14 @@ def check(
             stamp_match = CLAIMED_AT_RE.search(claimed)
             if stamp_match:
                 year, month, day, hour, minute = stamp_match.groups()
-                stamp = datetime.strptime(f"{year}-{month}-{day} {hour}:{minute}", "%Y-%m-%d %H:%M")
+                if hour is None:
+                    # Date-only stamps age from the end of that UTC day so a
+                    # same-day claim is never treated as older than it can be.
+                    stamp = datetime.strptime(f"{year}-{month}-{day} 23:59", "%Y-%m-%d %H:%M")
+                else:
+                    stamp = datetime.strptime(
+                        f"{year}-{month}-{day} {hour}:{minute}", "%Y-%m-%d %H:%M"
+                    )
                 age_hours = (current - stamp.replace(tzinfo=timezone.utc)).total_seconds() / 3600
                 if age_hours > CLAIM_STALE_AFTER_HOURS:
                     warnings.append(
