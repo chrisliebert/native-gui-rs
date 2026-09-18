@@ -55,7 +55,7 @@ STATUSES = {"open", "claimed", "done"}
 MAX_WARNINGS_PRINTED = 20
 CLAIM_STALE_AFTER_HOURS = 24
 # Renumbered ids that history notes may mention but that have no row.
-RETIRED_IDS = frozenset({"B-154", "B-155", "B-156", "B-157", "B-291"})
+RETIRED_IDS = frozenset({"B-154", "B-155", "B-156", "B-157", "B-291", "B-453", "B-454", "B-455"})
 
 
 def repo_root() -> Path:

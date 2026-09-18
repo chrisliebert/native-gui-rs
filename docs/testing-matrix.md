@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture, across all five platform lanes, lives in the single [Screenshot Gallery](screenshot-matrix-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
+Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture, across all five platform lanes, lives in the single [Screenshot Gallery](screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
 
 ## Test levels
 
@@ -240,7 +240,7 @@ deletes it after the capture.
 
 Per-widget captures are not embedded here. Every `gui_widget_*` capture — with
 its per-lane status and the rest of the five-platform matrix — lives in the
-single [Screenshot Gallery](screenshot-matrix-gallery.md#core-widget-matrix),
+single [Screenshot Gallery](screenshot-gallery.md#core-widget-matrix),
 generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
 [How to add a feature screenshot](#how-to-add-a-feature-screenshot).
 
@@ -264,7 +264,7 @@ Rules:
 
 - Every `gui_widget_*.rs` example has exactly one entry with `status == "captured"` after the L4 step runs.
 - Every `screenshot` path must resolve to an existing PNG.
-- Every image reference in the [Screenshot Gallery](screenshot-matrix-gallery.md) must resolve to a manifest entry.
+- Every image reference in the [Screenshot Gallery](screenshot-gallery.md) must resolve to a manifest entry.
 - `scripts/verify_screenshot_manifest.sh` enforces all three and exits non-zero on any mismatch.
 
 ## How to add a feature screenshot

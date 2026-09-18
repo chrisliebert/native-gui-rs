@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the screenshot manifest against the examples and the single
-# Screenshot Gallery in docs/screenshot-matrix-gallery.md (plan TASK-015 /
+# Screenshot Gallery in docs/screenshot-gallery.md (plan TASK-015 /
 # REQ-008). Exits non-zero on any mismatch.
 #
 # Checks:
@@ -15,7 +15,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${NGRS_MANIFEST:-${ROOT_DIR}/docs/screenshots/widgets/manifest.json}"
-GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/screenshot-matrix-gallery.md}"
+GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/screenshot-gallery.md}"
 EXAMPLES_DIR="${NGRS_EXAMPLES_DIR:-${ROOT_DIR}/examples}"
 
 if ! command -v python3 >/dev/null 2>&1; then

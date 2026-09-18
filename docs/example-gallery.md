@@ -2,7 +2,7 @@
 
 The text index of every runnable example in `native-gui-rs`. This page owns the
 example names, their headless Mock twins, and how to run them; **screenshots
-live only in the [Screenshot Gallery](screenshot-matrix-gallery.md)** — the
+live only in the [Screenshot Gallery](screenshot-gallery.md)** — the
 single visual gallery covering all five platform lanes with per-example
 descriptions. CI status and release evidence live in the
 [Testing Matrix](testing-matrix.md).
@@ -18,7 +18,7 @@ host-driven lifecycle contract.
 `Native` names the native example binary, `Headless twin` names its Mock
 counterpart (a dash means the flow has no dedicated headless walkthrough —
 its coverage lives in the shared Mock tests instead). For capture status per
-platform lane, open the [Screenshot Gallery](screenshot-matrix-gallery.md);
+platform lane, open the [Screenshot Gallery](screenshot-gallery.md);
 "In Development (Cocoa)" there describes backend maturity, not a failed
 capture. For implementation support and release evidence, use the
 [testing matrix](testing-matrix.md).
@@ -117,7 +117,7 @@ important enough to test independently of a display server.
 
 Focused demonstrations for one shared capability each. Capture status and
 five-lane comparisons live in the
-[Screenshot Gallery](screenshot-matrix-gallery.md#demonstrations--composite-patterns-matrix).
+[Screenshot Gallery](screenshot-gallery.md#demonstrations--composite-patterns-matrix).
 
 <!-- BEGIN GENERATED:demo-examples -->
 | Example | Headless twin |
@@ -144,7 +144,7 @@ five-lane comparisons live in the
 Each widget example is intentionally small and focused. Every `gui_widget_*`
 example has a `mock_widget_*` twin; the per-platform captures are shown in the
 Screenshot Gallery's [Core Widget
-Matrix](screenshot-matrix-gallery.md#core-widget-matrix).
+Matrix](screenshot-gallery.md#core-widget-matrix).
 
 <!-- BEGIN GENERATED:widget-examples -->
 | Example | Headless twin |
@@ -215,7 +215,7 @@ python scripts/update_screenshot_gallery.py --verify
 
 To refresh captures or regenerate the gallery and this index, follow the
 capture and maintenance procedure in the
-[Screenshot Gallery](screenshot-matrix-gallery.md): the capture scripts write
+[Screenshot Gallery](screenshot-gallery.md): the capture scripts write
 into `docs/screenshots/<platform>/apps/` and
 `docs/screenshots/<platform>/widgets/`, and the generator refreshes the
 manifest, the gallery, and the generated tables on this page together.

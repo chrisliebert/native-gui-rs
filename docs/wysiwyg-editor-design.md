@@ -333,7 +333,7 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 - L1 mock editor scenario: a scripted editing session (place, move, resize, property edit, undo) asserted through scene primitives.
 - L2 functional flow: the preview pipeline applied to `Ui<MockBackend>` asserts `widget_count()`, specs, and parent-child structure.
 - L3 snapshots: golden `CanvasScene` files catch accidental rendering-model changes; this also seeds the M10 visual regression harness.
-- L4 manual: `gui_wysiwyg_editor` on GTK and Win32, with captures landing in the [Screenshot Gallery](screenshot-matrix-gallery.md).
+- L4 manual: `gui_wysiwyg_editor` on GTK and Win32, with captures landing in the [Screenshot Gallery](screenshot-gallery.md).
 - CI: `cargo check --examples` with default features keeps both editor examples compiling.
 
 ### 6.1 Scripted mock scenario (L1)
