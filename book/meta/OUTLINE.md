@@ -48,23 +48,23 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.1 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.2 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.6 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.1 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 4.4 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.1 | polished* |
-| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.4 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.9 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.4 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 4.6 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
+| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.7 | polished* |
 
 ## Part IV — Quality and Operations
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.6 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 4.6 | polished* |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.1 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 5.3 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.4 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 8.9 | polished* |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 
 ## Part V — Case Studies
 
@@ -74,7 +74,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 4.3 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.0 | polished* |
-| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 5.0 | polished* |
+| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 5.4 | polished* |
 
 ## Part VI — Contributing and the Future
 
@@ -94,11 +94,13 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
-Measured 2026-09-18 (after the single-screenshot-gallery docs reconciliation;
-previous measurement 2026-09-16 covered the defense revision and the PG-002,
-NPC-002…NPC-005, WXEX-003/004, B-260, B-262, B-397, B-380, and APP-001 syncs):
+Measured 2026-09-18 (after the Part III–V visual grounding embeds in Chapters
+17–23, 25–28, and 29–33; earlier the same day, the single-screenshot-gallery docs
+reconciliation; the previous 2026-09-16 measurement covered the defense revision and
+the PG-002, NPC-002…NPC-005, WXEX-003/004, B-260, B-262, B-397, B-380, and APP-001
+syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-73,348 words ≈ **244.5 pages** (`python scripts/check_book.py --pages` is
+74,369 words ≈ **247.9 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -109,13 +111,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.2 |
 | Part I | 68 | 34.3 |
-| Part II | 138 | 81.7 |
-| Part III | 104 | 42.0 |
-| Part IV | 68 | 30.2 |
-| Part V | 74 | 25.3 |
+| Part II | 138 | 81.8 |
+| Part III | 104 | 43.5 |
+| Part IV | 68 | 31.8 |
+| Part V | 74 | 26.0 |
 | Part VI | 26 | 10.1 |
 | Appendices | 35 | 13.2 |
-| **Total** | **523** | **244.5** |
+| **Total** | **523** | **247.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

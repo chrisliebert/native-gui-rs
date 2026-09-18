@@ -58,6 +58,18 @@ message pump), main-thread affinity is strict (all UI on the main thread — whi
 single-UI-thread design already guarantees), and memory semantics follow
 Objective-C's reference counting, which the Rust bindings express.
 
+```mermaid
+flowchart LR
+  NSAPP[NSApplication run loop] --> WIN[NSWindow and NSButton]
+  WIN --> TA[target/action wiring]
+  WIN --> DEL[delegates: text fields and table views]
+  TA --> Q[MacosBackend event queue]
+  DEL --> Q
+  Q --> UI[UiEvent to application code]
+```
+
+*Figure 21.1: The AppKit architecture the design targets — one application run loop, with target/action and delegate callbacks normalized into the backend's event queue (design intent; Cocoa is in development).*
+
 ## The `objc2` migration
 
 The lane's dependencies today are the older `cocoa` and `objc` crates — and the

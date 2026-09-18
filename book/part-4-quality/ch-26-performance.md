@@ -85,6 +85,22 @@ builds them) and rewrites `docs/benchmarks/comparison.md` with:
 - explicit `not-run` cells with reasons where a measurement is impossible on the
   host.
 
+On the reference host, the measurable time-to-window column reads like this:
+
+```mermaid
+gantt
+    title Time-to-window medians (ms): bare-window cold launch, 2026-09-14 Windows 11 ARM64 host
+    dateFormat X
+    axisFormat %s
+    section Launch median
+    native-gui-rs 415 : a1, 0, 415
+    Tauri 391 : a2, 0, 391
+    egui 739 : a3, 0, 739
+    iced 1222 : a4, 0, 1222
+```
+
+*Figure 26.1: Bare-window time-to-window medians (native-gui-rs 415.4 ms, Tauri 391.3 ms, egui 738.8 ms, iced 1222 ms) from docs/benchmarks/comparison.md, measured 2026-09-14 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
+
 What the document *refuses* to claim is as instructive as what it reports:
 
 - **No cross-framework latency comparison.** Event-dispatch and layout numbers are

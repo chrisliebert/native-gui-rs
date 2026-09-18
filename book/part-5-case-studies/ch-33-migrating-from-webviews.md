@@ -49,6 +49,24 @@ mid-teen working sets for a bare Win32 window, versus Tauri's ~6.7 MiB / ~29.6 M
 and Electron's far larger footprint. Quote them from the document, with its caveats,
 or regenerate — never from memory.
 
+Drawn out, the two architectures make the structural win concrete:
+
+```mermaid
+flowchart TB
+  subgraph SHELL[Webview shell - Tauri or Electron]
+    WUI[App UI: HTML, CSS, JS] --> ENGINE[WebView engine process: DOM and JS runtime]
+    ENGINE <--> IPC[IPC bridge: serialize, send, deserialize]
+    IPC <--> WCORE[Rust application core]
+    ENGINE --> WSW[OS window and webview surface]
+  end
+  subgraph NATIVE[native-gui-rs]
+    NUI[Rust app: shared Ui and WidgetSpec] --> NSEAM[Backend seam]
+    NSEAM --> NCTRL[Native Win32 or GTK4 controls in the OS window]
+  end
+```
+
+*Figure 33.1: Webview shell versus native controls — the engine process, JS runtime, and IPC bridge disappear when the UI is the platform's own controls (architecture from docs/the-webview-tax.md; the footprint rows this chapter quotes live there and in docs/benchmarks/comparison.md).*
+
 ## The audits as migration maps
 
 The repository scanned the wxWidgets, Qt, and GTK sample suites and classified every

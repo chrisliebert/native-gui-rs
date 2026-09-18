@@ -76,6 +76,9 @@ Two mappings deserve a note because they reveal design decisions:
   rather than fighting the grid — a legitimate application-level decision the book
   documents honestly (Chapter 29).
 
+![GTK4 GroupBox rendering with a checkbox child on Linux](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)
+*Figure 20.1: The GroupBox example on the GTK4 lane — a Frame rendering the same shared spec as the Win32 capture in Chapter 19 (gui_widget_group_box).*
+
 ## Signals: the queueing discipline
 
 Every signal handler in `linux_gtk.rs` does the same two-step dance:
@@ -118,6 +121,9 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
 
+![GTK4 ComboBoxText in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
+*Figure 20.3: A ComboBoxText in the default Adwaita style — CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
+
 ## Accessibility metadata
 
 GTK4 exposes accessibility properties through the `Accessible` interface. The
@@ -148,6 +154,9 @@ control class, so the shared role table does not replace GTK's native semantics.
   wire `connect_response` into `UiEvent::DialogResponse`, and destroy the dialog.
   File choosers and alerts use the GTK-native dialogs behind the shared widgets;
   alert levels map to `MessageType` severities (Chapter 11).
+
+![GTK4 Entry with focus ring and typed text on Linux](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)
+*Figure 20.2: A gtk::Entry with the Adwaita focus ring; changed/activate signals feed TextChanged and TextSubmitted through the queueing discipline above (gui_widget_text_input).*
 
 ## Debugging checklist
 

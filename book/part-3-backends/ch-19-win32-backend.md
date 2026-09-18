@@ -61,6 +61,9 @@ The window class name for app windows created through `app::run` is
 `NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
 screenshot capture) discovers app windows by class name.
 
+![Win32 GroupBox framing a checkbox child control](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)
+*Figure 19.1: A BUTTON-class GroupBox kept exactly as the system made it, framing a child checkbox in the native system font (gui_widget_group_box).*
+
 ## The bridging pattern
 
 Here is the single most important mechanism in the lane. Child controls send their
@@ -184,6 +187,9 @@ MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
   created lazily, registered with `TTM_ADDTOOLW` (`TTF_IDISHWND | TTF_SUBCLASS`),
   and updated with `TTM_SETTOOLINFOW`; `remove()` destroys it with its owner.
 
+![Native EDIT control with placeholder text on Windows](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)
+*Figure 19.2: A native EDIT control with the system caret and focus ring — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
+
 ## The debugging checklist
 
 When something misbehaves only on Windows, work this list in order:
@@ -223,6 +229,9 @@ The last two rows are the kind of documentation this lane keeps in its source
 comments — if you port or extend Win32 widgets, keep the same habit: **every
 platform quirk that could cost a future maintainer an afternoon gets a comment at
 the site and, if user-visible, a note in `docs/widget-reference.md`.
+
+![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)
+*Figure 19.3: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*
 
 ## Summary
 

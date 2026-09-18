@@ -1,5 +1,53 @@
 # Polish Log
 
+## Pass 43 — Part V visual grounding: application case studies (2026-09-18)
+
+- Scope: `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,
+  `book/meta/OUTLINE.md` (Chapters 29–32 already carried their application captures
+  and conforming captions from earlier passes — verified, untouched).
+- Changes: embedded Figure 33.1 in Chapter 33 — a webview-shell vs native-gui-rs
+  architecture comparison diagram (engine process, JS runtime, and IPC bridge versus
+  the direct backend seam), with the footprint evidence pointed at
+  `docs/the-webview-tax.md` and `docs/benchmarks/comparison.md` rather than restated.
+  Ledger resynced to 247.9 pp / 74,369 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 247.9 pp;
+  `python scripts/check_backlog.py`; `cargo test`.
+- Trigger: B-424 (BOOK-IMG-008, GH-069).
+
+## Pass 42 — Part IV visual grounding: quality and operations (2026-09-18)
+
+- Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `ch-26-performance.md`, `ch-28-advanced-controls.md`, `book/meta/OUTLINE.md`.
+- Changes: embedded the Part IV figures per `docs/prd-book-screenshot-integration.md` —
+  Figure 25.1 (capture-pipeline diagram: per-lane capture → manifest → verifier →
+  generated gallery), Figure 25.2 (`gui_controls_lab` Controls Lab capture),
+  Figure 26.1 (time-to-window chart from `docs/benchmarks/comparison.md`, with the
+  one-host/one-run and sub-200 ms caveats in the caption), Figure 28.1 (`gui_access`
+  CAP-001 inspector readout), and Figure 28.2 (`gui_spin_control` capture). Chapters
+  24 and 27 retain their existing grounding (24.1) / have no honest committed asset,
+  so no synthetic mockups were inserted (PRD non-goal). Ledger resynced to 247.5 pp /
+  74,253 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 247.5 pp;
+  `python scripts/check_backlog.py`; `cargo test`.
+- Trigger: B-423 (BOOK-IMG-007, GH-068).
+
+## Pass 41 — Part III visual grounding: platform backends and parity (2026-09-18)
+
+- Scope: `book/part-3-backends/ch-17-backend-contract.md`,
+  `ch-19-win32-backend.md`, `ch-20-gtk-backend.md`, `ch-21-cocoa-backend.md`,
+  `ch-22-parity-and-capabilities.md`, `ch-23-porting-a-widget.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: embedded the Part III figures per `docs/prd-book-screenshot-integration.md` —
+  Figure 17.2 (architecture diagram), Figures 19.1–19.3 (Win32 GroupBox, TextInput,
+  ComboBox captures), Figures 20.1–20.3 (the GTK4 equivalents), Figure 21.1 (AppKit
+  event-path diagram, marked design intent for the in-development lane), Figures
+  22.1–22.2 (Win32-vs-GTK4 Button and Slider comparison pairs), and Figure 23.1 (the
+  nine-step port pipeline diagram). All captions follow the STYLE image rules and
+  name the platform explicitly; page/word totals resynced in `meta/OUTLINE.md`.
+- Verification: `python scripts/check_book.py` — 0 issues; `--pages` reports
+  246.1 pp / 73,827 words; `python scripts/check_backlog.py` and `cargo test` pass.
+- Trigger: B-422 (BOOK-IMG-006, GH-067/GH-071).
+
 ## Pass 40 — Documentation reconciliation: one screenshot gallery (2026-09-18)
 
 - Scope: `docs/README.md`, `docs/screenshot-matrix-gallery.md` (generated),
@@ -478,6 +526,21 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-09-18 — macOS screenshot lane sync (GALLERY-018, B-446/B-448)
+
+- Files: `book/part-4-quality/ch-25-screenshots-visual-qa.md` (the macOS lane
+  bullet now describes the window-scoped, size-validated capture path),
+  `book/meta/SOURCES.md` (chapter 25 gains the macOS capture and crop scripts),
+  this log.
+- Trigger: the macOS capture lane was hardened after the B-446 root cause (AX
+  window ids fed to `screencapture -l` produced whole-display grabs) and the
+  committed macOS assets were re-cropped in place (31 of 49; the rest await a
+  macOS re-capture, B-447/B-448).
+- Changes: one paragraph in Chapter 25; no capability claims changed — the Cocoa
+  evidence lane stays "in development" per the matrix.
+- Verification: `python scripts/check_book.py` 0 issues; sentence-level edit (the
+  running page total also moves with the concurrent visual-grounding passes).
 
 ### 2026-09-16 — README progress ledger synchronization (B-404)
 
