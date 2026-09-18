@@ -24,9 +24,15 @@ command -v convert >/dev/null 2>&1 || { echo "ImageMagick convert is required" >
 
 mkdir -p "${OUTPUT_DIR}"
 export GTK_THEME="${GTK_THEME:-Adwaita}"
+# GTK4's EGL/zink probing fails under Xvfb without these (B-433 pattern):
+# the window never maps and every capture attempt times out.
+export GDK_BACKEND="${GDK_BACKEND:-x11}"
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 
+TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}"
 (cd "${ROOT_DIR}" && cargo build --features gtk-backend --example gui_wysiwyg_editor)
-EXE="${ROOT_DIR}/target/debug/examples/gui_wysiwyg_editor"
+EXE="${TARGET_DIR}/debug/examples/gui_wysiwyg_editor"
 
 (
   cd "${ROOT_DIR}"
@@ -60,25 +66,42 @@ has_color() {
   local image="$1"
   local color="$2"
   local mean
-  mean="$(convert "${image}" -alpha off -fuzz 12% -fill white -opaque "${color}" -format '%[fx:mean]' info:)"
+  # Black out non-matching pixels first so the mean is the matching fraction.
+  mean="$(convert "${image}" -alpha off -fuzz 12% -fill black +opaque "${color}" -fill white -opaque "${color}" -format '%[fx:mean]' info:)"
   awk -v value="${mean}" 'BEGIN { if (value <= 0.01) exit 1 }'
 }
 
 sleep 0.8
-capture 01-show-red
-has_color "${OUTPUT_DIR}/01-show-red.png" '#dc1e1e' || {
+# Poll for each expected state instead of racing fixed sleeps: window
+# discovery and the fixture's staged updates are not synchronised.
+wait_for_color() {
+  local name="$1"
+  local color="$2"
+  local attempts="${3:-32}"
+  for _ in $(seq 1 "${attempts}"); do
+    capture "${name}"
+    if has_color "${OUTPUT_DIR}/${name}.png" "${color}"; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
+wait_for_color 01-show-red '#dc1e1e' || {
   echo "initial GTK CanvasScene capture has no red scene pixels" >&2
   exit 1
 }
 
-sleep 1.0
-capture 02-replace-blue
-has_color "${OUTPUT_DIR}/02-replace-blue.png" '#1e5adc' || {
+wait_for_color 02-replace-blue '#1e5adc' || {
   echo "replacement GTK CanvasScene capture has no blue scene pixels" >&2
   exit 1
 }
 
-sleep 1.0
+# The fixture re-sets the same blue scene (queued redraw) before the resize
+# stage; capture after a settle window so the assertion covers a repaint
+# rather than the original scene replacement.
+sleep 0.6
 capture 03-invalidate-blue
 has_color "${OUTPUT_DIR}/03-invalidate-blue.png" '#1e5adc' || {
   echo "forced-redraw GTK CanvasScene capture has no blue scene pixels" >&2

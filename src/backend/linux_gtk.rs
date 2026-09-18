@@ -3515,6 +3515,11 @@ impl Backend for GtkBackend {
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         let context = gtk::glib::MainContext::default();
+        // Poll the fds once before checking `pending()`: GDK's X source only
+        // becomes observable after a poll, so `pending()` alone would starve
+        // pointer/keyboard input in apps that drive their own poll loop
+        // (found via the B-303 canvas evidence lane).
+        context.iteration(false);
         while context.pending() {
             context.iteration(false);
         }

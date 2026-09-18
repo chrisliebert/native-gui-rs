@@ -152,6 +152,12 @@ jobs:
         if: matrix.backend == 'gtk'
         run: bash scripts/capture_linux_canvas_surface_evidence.sh
 
+      # Backlog B-356 / DRAW-001d: prove the retained CanvasScene path paints
+      # show, replacement, redraw, and resize under the same Xvfb lane.
+      - name: Capture GTK CanvasScene evidence
+        if: matrix.backend == 'gtk'
+        run: bash scripts/capture_linux_canvas_scene_evidence.sh
+
       - name: Capture GTK widget screenshots
         if: matrix.backend == 'gtk'
         timeout-minutes: 30
