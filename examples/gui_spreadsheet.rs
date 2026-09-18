@@ -6,7 +6,7 @@
 mod spreadsheet_core;
 
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
 
 #[derive(Clone, Copy)]
@@ -18,6 +18,10 @@ struct Ids {
 struct SpreadsheetApp {
     sheet: Sheet,
     ids: Option<Ids>,
+    /// Set when the backend cannot apply per-column widths (typed
+    /// `data_grid_metrics` capability); shown in the status line so the
+    /// degradation is visible instead of looking like a bug.
+    metrics_note: Option<String>,
 }
 
 impl SpreadsheetApp {
@@ -25,6 +29,14 @@ impl SpreadsheetApp {
         Self {
             sheet: Sheet::sample(),
             ids: None,
+            metrics_note: None,
+        }
+    }
+
+    fn status_text(&self) -> String {
+        match &self.metrics_note {
+            Some(note) => format!("{} · {note}", self.sheet.message()),
+            None => self.sheet.message().to_string(),
         }
     }
 }
@@ -49,10 +61,21 @@ impl<B: Backend> App<B> for SpreadsheetApp {
             (COL_TAXABLE, 90),
             (COL_TOTAL, 110),
         ] {
-            ui.set_data_grid_col_width(grid, col, width)?;
+            match ui.set_data_grid_col_width(grid, col, width) {
+                Ok(()) => {}
+                // Uniform metrics are an honest degrade, not a failure: keep
+                // the grid usable and say so in the status line (B-437).
+                Err(GuiError::UnsupportedCapability(_)) => {
+                    self.metrics_note =
+                        Some("column widths not applied (uniform metrics on this backend)".into());
+                    break;
+                }
+                Err(error) => return Err(error),
+            }
         }
 
-        let status = ui.create(WidgetKind::Label, Some(self.sheet.message()))?;
+        let status_text = self.status_text();
+        let status = ui.create(WidgetKind::Label, Some(status_text.as_str()))?;
         ui.attach(window, status)?;
         ui.set_position(status, 16, 362)?;
         ui.set_size(status, 688, 24)?;
@@ -108,7 +131,8 @@ impl<B: Backend> App<B> for SpreadsheetApp {
             _ => false,
         };
         if handled {
-            ui.set_text(ids.status, self.sheet.message())?;
+            let text = self.status_text();
+            ui.set_text(ids.status, &text)?;
         }
         Ok(AppFlow::Continue)
     }
