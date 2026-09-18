@@ -3583,6 +3583,51 @@ mod tests {
         assert_eq!(button.label().as_deref(), Some("After"));
     }
 
+    /// B-449 regression: attaching several widgets straight to a window must
+    /// keep every child. A bare `GtkWindow::set_child` replaced the previous
+    /// child, so only the last attached widget (often a status line) stayed
+    /// visible in the committed Linux captures.
+    #[test]
+    fn window_keeps_every_attached_child() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 40, WidgetKind::Window, Some("Multi"));
+        let first = create(&mut backend, 41, WidgetKind::Label, Some("First"));
+        let second = create(&mut backend, 42, WidgetKind::Label, Some("Second"));
+        let third = create(&mut backend, 43, WidgetKind::Button, Some("Third"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.add_child(window, third).unwrap();
+
+        let NativeWidget::Window(native) = backend.widgets.get(&window).unwrap() else {
+            panic!()
+        };
+        let host = native
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("the window hosts a multi-child box");
+        let mut hosted = Vec::new();
+        let mut child = host.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            hosted.push(widget);
+        }
+        assert_eq!(
+            hosted.len(),
+            3,
+            "every attached child stays inside the window host"
+        );
+        for widget in &hosted {
+            assert!(widget.parent().is_some(), "hosted children stay parented");
+        }
+        assert_eq!(
+            hosted[2].downcast_ref::<gtk::Button>().and_then(|b| b.label()).as_deref(),
+            Some("Third"),
+            "children keep their attach order"
+        );
+    }
+
     #[test]
     fn label_text_propagates() {
         let mut backend = backend();

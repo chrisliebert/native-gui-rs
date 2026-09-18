@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${1:-${ROOT_DIR}/target/canvas-evidence/gtk-scene}"
-XVFB_ARGS="-a -s -screen 0 1440x900x24"
+XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
 if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   command -v xvfb-run >/dev/null 2>&1 || {
@@ -14,7 +14,7 @@ if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
     exit 1
   }
   export NGRS_SCREENSHOT_UNDER_XVFB=1
-  exec xvfb-run ${XVFB_ARGS} "$0" "$OUTPUT_DIR"
+  exec xvfb-run "${XVFB_ARGS[@]}" "$0" "$OUTPUT_DIR"
 fi
 
 [[ -n "${DISPLAY:-}" ]] || { echo "DISPLAY is required under Xvfb" >&2; exit 1; }
