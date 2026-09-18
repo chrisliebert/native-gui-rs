@@ -207,8 +207,130 @@ fn main() {
     assert_eq!(reloaded, shell_doc);
     let _ = std::fs::remove_file(&temp_file);
 
+    // 12. Shell-level placement (B-411): the same `EditorShell` the native
+    // editor runs places a palette kind at the snapped click point, selects
+    // it, and records an undoable command.
+    use wysiwyg_editor::shell::EditorShell;
+    let mut editor = EditorShell::new("Shell walkthrough");
+    let editor_root = editor.doc.window_node().map(|window| window.id).unwrap();
+    editor.arm(WidgetKind::Button);
+    let placed = editor.pointer_down((40, 24)).expect("armed click places");
+    let placed_id = match &placed {
+        EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+        _ => panic!("placement emits AddNode"),
+    };
+    assert_eq!(editor.selected, Some(placed_id));
+    match editor.doc.find_node(placed_id).unwrap().layout {
+        LayoutProps::Absolute {
+            x,
+            y,
+            width,
+            height,
+        } => assert_eq!((x, y, width, height), (40, 24, 120, 32)),
+        _ => panic!("placement is absolute"),
+    }
+    assert!(editor.doc.find_node(placed_id).unwrap().parent == Some(editor_root));
+
+    // 13. Shell-level drag and resize through the shared interaction machine:
+    // one coalesced move command per gesture, then a handle resize.
+    editor.pointer_down((100, 40)); // body click keeps the selection
+    assert_eq!(editor.selected, Some(placed_id));
+    assert!(
+        editor.pointer_move((102, 40)).is_none(),
+        "below the 3 px drag threshold nothing is emitted"
+    );
+    let dragged = editor.pointer_move((102 + 40, 40)).expect("drag moves");
+    assert!(matches!(dragged, EditorCommand::MoveNode { .. }));
+    let undo_after_drag = editor.history.undo_len();
+    editor.pointer_move((102 + 80, 40));
+    assert_eq!(
+        editor.history.undo_len(),
+        undo_after_drag,
+        "moves coalesce into one command per gesture"
+    );
+    editor.pointer_up((182, 40));
+
+    let rect = match editor.doc.find_node(placed_id).unwrap().layout {
+        LayoutProps::Absolute {
+            x,
+            y,
+            width,
+            height,
+        } => (x, y, width, height),
+        _ => panic!("absolute layout"),
+    };
+    assert_eq!(
+        editor.pointer_down((rect.0 + rect.2, rect.1 + rect.3)),
+        None,
+        "the south-east handle is a drag, not a placement"
+    );
+    let resized = editor
+        .pointer_move((rect.0 + rect.2 + 16, rect.1 + rect.3 + 8))
+        .expect("handle drag resizes");
+    assert!(matches!(resized, EditorCommand::ResizeNode { .. }));
+    editor.pointer_up((rect.0 + rect.2 + 16, rect.1 + rect.3 + 8));
+    match editor.doc.find_node(placed_id).unwrap().layout {
+        LayoutProps::Absolute { width, height, .. } => {
+            assert!(width > rect.2 && height > rect.3, "the node grew")
+        }
+        _ => panic!("absolute layout"),
+    }
+
+    // 14. Shell-level undo/redo and inspector mutation.
+    assert!(editor.undo(), "the resize is undoable");
+    assert!(editor.redo(), "the resize is redoable");
+    assert!(editor.set_text(placed_id, Some("Launch".to_owned())));
+    assert_eq!(
+        editor
+            .doc
+            .find_node(placed_id)
+            .unwrap()
+            .props
+            .text
+            .as_deref(),
+        Some("Launch")
+    );
+    assert!(editor.undo(), "inspector edits are undoable");
+    assert_eq!(editor.doc.find_node(placed_id).unwrap().props.text, None);
+
+    // 15. Shell-level save/open (the File > Save / File > Open paths), with
+    // history reset across loads.
+    let shell_file = std::env::temp_dir().join(format!(
+        "ngrs-shell-walkthrough-{}.ngrs-design.json",
+        std::process::id()
+    ));
+    editor.save_to(&shell_file).expect("shell save");
+    let saved_nodes = editor.doc.nodes.len();
+    editor.reset("Scratch");
+    assert_eq!(editor.doc.nodes.len(), 1, "reset leaves the window root");
+    editor.load_from(&shell_file).expect("shell load");
+    assert_eq!(editor.doc.nodes.len(), saved_nodes);
+    assert!(!editor.undo(), "load resets the history");
+    let _ = std::fs::remove_file(&shell_file);
+
+    // 16. The shared shell scene paints the node frame, label, selection
+    // highlight, and resize handles the native canvas shows.
+    editor.select(Some(placed_id));
+    let shell_scene = editor.scene();
+    assert!(
+        shell_scene.primitives.iter().any(|primitive| matches!(
+            primitive,
+            CanvasPrimitive::Text { text, .. } if text.starts_with("Button #")
+        )),
+        "the scene labels every placed node"
+    );
+    assert!(
+        shell_scene
+            .primitives
+            .iter()
+            .filter(|primitive| matches!(primitive, CanvasPrimitive::Rect { .. }))
+            .count()
+            >= 2,
+        "node frame plus handle squares"
+    );
+
     println!(
-        "mock_wysiwyg_editor PASS — 11 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 16 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()
