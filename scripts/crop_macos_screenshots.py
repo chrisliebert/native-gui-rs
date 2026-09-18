@@ -83,7 +83,7 @@ class Lights:
     red_cx: int
     red_cy: int
     red_x0: int
-    red_y1: int
+    red_y0: int
     green_x1: int
 
 
@@ -151,7 +151,7 @@ def find_traffic_lights(rgb: np.ndarray, lum: np.ndarray) -> Lights | None:
                 gap = lum[ry0 : ry1 + 1 : 2, rx1 + 4 : rx1 + 15]
                 if gap.size == 0 or (gap > LIGHT).mean() < 0.9:
                     continue
-                return Lights(rcx, rcy, rx0, ry1, gx1)
+                return Lights(rcx, rcy, rx0, ry0, gx1)
     return None
 
 
@@ -198,10 +198,10 @@ def detect_window(rgb: np.ndarray) -> Detection:
     lum = _luminance(rgb)
     lights = find_traffic_lights(rgb, lum)
     if lights is None:
-        return Detection("fail", "no example-window traffic-light triple found")
+        return Detection("fail", "no example-window title bar in capture (window missing; re-capture)")
 
     cx, cy = lights.red_cx, lights.red_cy
-    top = _walk_light(lum[:cy, cx], lights.red_y1 - 2, -1) + 1
+    top = _walk_light(lum[:cy, cx], lights.red_y0 - 3, -1) + 1
     left = _walk_light(lum[cy, :cx], lights.red_x0 - 3, -1) + 1
 
     right = _last_bright_run_end(lum[cy] > LIGHT, RIGHT_RUN)
