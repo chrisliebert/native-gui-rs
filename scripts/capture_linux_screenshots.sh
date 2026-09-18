@@ -106,6 +106,12 @@ mkdir -p "${LOG_DIR}"
 
 export GTK_THEME="${GTK_THEME:-Adwaita}"
 
+# Xvfb has no GPU: without these GTK4 fails EGL/zink driver probing and never
+# maps a window, so window discovery times out on every example.
+export GDK_BACKEND="${GDK_BACKEND:-x11}"
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+
 # Window discovery: the example's own window is located by PID, mirroring
 # scripts/capture_windows_screenshots.ps1. Without a discovery tool the script
 # fails instead of saving a whole-desktop screenshot.
@@ -303,7 +309,7 @@ for example in "${examples[@]}"; do
     continue
   fi
 
-  exe="${ROOT_DIR}/target/debug/examples/${example}"
+  exe="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}/debug/examples/${example}"
   if [[ ! -x "${exe}" ]]; then
     echo "[fail] ${example}: binary not found at ${exe}"
     failures=$((failures + 1))
@@ -316,7 +322,8 @@ for example in "${examples[@]}"; do
   echo "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
-    exec NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}" "${exe}"
+    export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+    exec "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 
