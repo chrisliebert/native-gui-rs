@@ -45,6 +45,7 @@ screenshots. Always name the tier a claim actually reached (Chapter 22).
 | `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles/states) | Implemented | Win32 `IAccessible` + `WM_GETOBJECT` shipped; GTK/Cocoa bridges tracked (`B-205`…`B-207`); UIA on the roadmap (`B-374` family) |
 | `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
 | `CAP-004` (+`-c`, `-d`) | Theming; system mode detection; stock art | Implemented (tokens, capability queries, art provider) | Native theme application per lane (`B-230`); native art tier per lane |
+| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors; `DisplayChanged`) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped; GTK/Cocoa lanes tracked (`B-383`) |
 | `PA-101` (`a`, `f`, …) | Paint program surfaces; close guards | Implemented (surfaces, `set_close_guard` + `CloseRequested`) | Per lane as designed |
 | `ADV-*` / `PG-*` | Advanced families (gated) | Property model + mutation/validation contract landed (`src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
 

@@ -79,7 +79,7 @@ evidence rules. The families you will meet in this book and the docs:
 | `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles, states) | Implemented | Per-lane bridges track separately (Win32 `IAccessible` shipped; UIA on the roadmap; GTK/Cocoa per `B-205`…`B-207`) |
 | `CAP-002` (incl. `-c`) | Focus, tab order, keyboard/IME semantics | Implemented (`src/focus.rs`; `KeyDown`/`Char`/`CompositionChanged` contracts) | Native focus application per lane (`B-224`), IME behavior per lane |
 | `CAP-004` (incl. `-c`, `-d`) | Theming and stock art | Tokens, modes, capability queries, art provider implemented | Native theme application per lane (`B-230`); native art tier per lane |
-| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-382`) |
+| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-383`) |
 | `PA-101` (`a`, `f`, …) | Paint-app workstream: canvas surfaces, close guards, and friends | Implemented pieces | Per-lane as designed |
 | `ADV-*` / `PG-*` | Advanced-control families (PropertyGrid, StyledText, WebView) | Gated; see Chapter 28 | Mixed: Mock + Win32 proven so far |
 
