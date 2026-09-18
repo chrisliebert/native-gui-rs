@@ -19,7 +19,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
-    WidgetId, WidgetKind, WidgetSpec,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
@@ -309,13 +309,6 @@ fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
         .unwrap_or_default()
 }
 
-fn serialize_data_grid_rows(rows: &[Vec<String>]) -> String {
-    rows.iter()
-        .map(|row| row.join("\t"))
-        .collect::<Vec<String>>()
-        .join("\n")
-}
-
 fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     let mut primary = false;
     let mut shift = false;
@@ -374,31 +367,6 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     }
     accel.push_str(&key);
     Some(accel)
-}
-
-fn set_data_grid_widget_rows(grid: &gtk::TextView, rows: &[Vec<String>]) {
-    let text = serialize_data_grid_rows(rows);
-    let buffer = grid.buffer();
-    buffer.set_text(&text);
-}
-
-/// Resolves the DataGrid line under the given widget coordinates to its row
-/// index and first-column text; `None` when the click is past the text.
-fn data_grid_row_at(grid: &gtk::TextView, x: f64, y: f64) -> Option<(usize, String)> {
-    let (buffer_x, buffer_y) =
-        grid.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
-    let buffer = grid.buffer();
-    let iter = grid.iter_at_location(buffer_x, buffer_y)?;
-    let line = iter.line();
-    if line < 0 {
-        return None;
-    }
-    let Some(start) = buffer.iter_at_line(line) else {
-        return None;
-    };
-    let mut end = start;
-    end.forward_to_line_end();
-    Some((line as usize, buffer.text(&start, &end, false).to_string()))
 }
 
 fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
@@ -800,7 +768,7 @@ impl NativeWidget {
             NativeWidget::ComboBox(value) => value.upcast_ref(),
             NativeWidget::ProgressBar(value) => value.upcast_ref(),
             NativeWidget::DataList(value) => value.upcast_ref(),
-            NativeWidget::DataGrid(value) => value.upcast_ref(),
+            NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             NativeWidget::Canvas(value) => value.upcast_ref(),
         }
     }
@@ -840,7 +808,9 @@ impl GtkBackend {
         // (CAP-004c): GTK's settings object owns the desktop preference.
         if let Some(settings) = gtk::Settings::default() {
             let theme_events = Rc::clone(&events);
-            settings.connect_notify(Some("gtk-theme-name"), move |settings, _| {
+            // `connect_notify` requires a `Send + Sync` closure; the event queue
+            // is `Rc`-shared on the GTK main thread, so use the local variant.
+            settings.connect_notify_local(Some("gtk-theme-name"), move |settings, _| {
                 if let Some(mode) = theme_mode_from_settings(settings) {
                     theme_events
                         .borrow_mut()
@@ -848,7 +818,7 @@ impl GtkBackend {
                 }
             });
             let theme_events = Rc::clone(&events);
-            settings.connect_notify(
+            settings.connect_notify_local(
                 Some("gtk-application-prefer-dark-theme"),
                 move |settings, _| {
                     if let Some(mode) = theme_mode_from_settings(settings) {
@@ -1793,17 +1763,18 @@ impl Backend for GtkBackend {
                                     ctx.set_font_size(14.0);
                                 }
 
-                                let extents = ctx.text_extents(&text).unwrap_or_default();
+                                let text_width =
+                                    ctx.text_extents(&text).map(|e| e.width()).unwrap_or(0.0);
                                 let text_x = match attr
                                     .alignment
                                     .unwrap_or(crate::widgets::TextAlignment::Left)
                                 {
                                     crate::widgets::TextAlignment::Left => x + 4.0,
                                     crate::widgets::TextAlignment::Center => {
-                                        x + (col_width - extents.width()) / 2.0
+                                        x + (col_width - text_width) / 2.0
                                     }
                                     crate::widgets::TextAlignment::Right => {
-                                        x + col_width - extents.width() - 4.0
+                                        x + col_width - text_width - 4.0
                                     }
                                 };
 
@@ -2087,8 +2058,12 @@ impl Backend for GtkBackend {
             if spec.kind == WidgetKind::Canvas {
                 let im_context = gtk::IMMulticontext::new();
                 im_context.set_client_widget(Some(native.widget()));
-                bridge_im_context_events(&im_context, spec.id, &events);
-                keys.set_im_context(Some(&im_context));
+                bridge_im_context_events(
+                    im_context.upcast_ref::<gtk::IMContext>(),
+                    spec.id,
+                    &events,
+                );
+                keys.set_im_context(Some(im_context.upcast_ref::<gtk::IMContext>()));
             } else if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
                 if let Some(im_context) = find_text_control_im_context(native.widget()) {
                     bridge_im_context_events(&im_context, spec.id, &events);
@@ -2223,8 +2198,10 @@ impl Backend for GtkBackend {
         for menu_id in menu_ids {
             let name = format!("menu_{}_{}", menu_id.0, item_id.0);
             if let Some(action) = self.app.lookup_action(&name) {
-                action.set_enabled(enabled);
-                return Ok(());
+                if let Ok(action) = action.downcast::<gtk::gio::SimpleAction>() {
+                    action.set_enabled(enabled);
+                    return Ok(());
+                }
             }
         }
         Err(GuiError::Backend(format!(
@@ -2678,7 +2655,16 @@ impl Backend for GtkBackend {
             return Err(GuiError::UnsupportedWidget("set_data_grid_rows"));
         };
 
-        set_data_grid_widget_rows(grid, rows);
+        // The grid renders from a `DataGridModel`; plain row vectors are
+        // adapted through the shared in-memory model.
+        let row_count = rows.len();
+        let col_count = rows.first().map(Vec::len).unwrap_or(0);
+        grid.area.set_content_width((col_count * 120) as i32);
+        grid.area.set_content_height((row_count * 24) as i32);
+        *grid.model.borrow_mut() = Some(Box::new(crate::widgets::SimpleDataGridModel {
+            rows: rows.to_vec(),
+        }));
+        grid.area.queue_draw();
         Ok(())
     }
 
