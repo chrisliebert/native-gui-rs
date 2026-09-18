@@ -274,7 +274,7 @@ Why this order, and where each part lives:
    this is where the gallery's bounded/streamed scanning differs (Chapter 31) — but
    for thousands of rows, one pass is right.
 2. **Filter as a view, not a mutation.** `Vec<&Row>` borrows; the underlying rows
-   stay stable. Rebuilding the display never loses data,
+   stay stable. Rebuilding the display never loses data.
 3. **Sort with a stable tiebreaker.** Sort by the active key, then by a stable key
    (name, id) so equal rows do not shuffle between renders — the kind of detail
    users notice as "the list twitches".
@@ -312,7 +312,7 @@ let rows = model.visible_rows().into_iter()
 bindings.rows(ui, grid, &rows)?;      // change-only write
 ```
 
-The split matters: `visible_rows` is testable page of logic with no widgets at
+The split matters: `visible_rows` is a testable page of logic with no widgets at
 all, and the shell's half is three lines that cannot go wrong quietly.
 
 ## Summary
