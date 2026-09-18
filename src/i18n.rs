@@ -161,6 +161,49 @@ pub fn plural_category(locale: &Locale, count: i64) -> PluralCategory {
     }
 }
 
+/// Deterministic CLDR-lite ordinal plural selection.
+///
+/// `en`: `one` (1), `two` (2), `few` (3), `other`.
+/// `fr`: `one` (1), `other`.
+/// `ar`: `one` (1), `two` (2), `few` (n % 100 in 3..=10), `many`
+/// (n % 100 in 11..=99), `other` — note the divergence from the cardinal
+/// rules: ordinals never select `zero`, so 0 is `other` (cardinal 0 is
+/// `zero`) and the category set is five-wide instead of six.
+/// Anything else: `other`.
+pub fn ordinal_category(locale: &Locale, count: i64) -> PluralCategory {
+    let count = count.unsigned_abs();
+    match locale.language() {
+        "en" => match count {
+            1 => PluralCategory::One,
+            2 => PluralCategory::Two,
+            3 => PluralCategory::Few,
+            _ => PluralCategory::Other,
+        },
+        "fr" => {
+            if count == 1 {
+                PluralCategory::One
+            } else {
+                PluralCategory::Other
+            }
+        }
+        "ar" => {
+            let last_two = count % 100;
+            if count == 1 {
+                PluralCategory::One
+            } else if count == 2 {
+                PluralCategory::Two
+            } else if (3..=10).contains(&last_two) {
+                PluralCategory::Few
+            } else if (11..=99).contains(&last_two) {
+                PluralCategory::Many
+            } else {
+                PluralCategory::Other
+            }
+        }
+        _ => PluralCategory::Other,
+    }
+}
+
 /// One catalog message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
@@ -403,6 +446,39 @@ fn number_separators(language: &str) -> (char, char) {
         "fr" => (' ', ','),
         _ => (',', '.'),
     }
+}
+
+/// Deterministic CLDR-lite collation for UI sorting.
+///
+/// The default compares case-folded letters by code point, with non-letter
+/// characters after the letters. `sv` places `å ä ö` after `z`, and
+/// `da`/`nb`/`no` place `æ ø å` after `z` — the documented non-code-point
+/// tails this helper exists for. Ties fall back to the original strings so
+/// the order is total.
+pub fn collate(locale: &Locale, left: &str, right: &str) -> std::cmp::Ordering {
+    sort_key(locale.language(), left)
+        .cmp(&sort_key(locale.language(), right))
+        .then_with(|| left.cmp(right))
+}
+
+fn sort_key(language: &str, text: &str) -> Vec<u32> {
+    let tail: &[char] = match language {
+        "sv" => &['å', 'ä', 'ö'],
+        "da" | "nb" | "no" => &['æ', 'ø', 'å'],
+        _ => &[],
+    };
+    text.chars()
+        .map(|ch| {
+            let lower = ch.to_lowercase().next().unwrap_or(ch);
+            if let Some(index) = tail.iter().position(|candidate| *candidate == lower) {
+                return 27 + index as u32;
+            }
+            if lower.is_ascii_lowercase() {
+                return (lower as u32 - 'a' as u32) + 1;
+            }
+            10_000 + lower as u32
+        })
+        .collect()
 }
 
 enum DatePattern {
@@ -687,5 +763,123 @@ mod tests {
         // Invalid or non-ISO input passes through unchanged.
         assert_eq!(localizer.format_date("not-a-date"), "not-a-date");
         assert_eq!(localizer.format_date("2026-13-01"), "2026-13-01");
+    }
+
+    /// RBE-003/B-464: Arabic ordinals never select `zero`; every other
+    /// category matches the cardinal classification.
+    #[test]
+    fn ordinal_rules_diverge_from_cardinals_for_arabic_zero() {
+        let ar = Locale::parse("ar_EG");
+        assert_eq!(plural_category(&ar, 0), PluralCategory::Zero);
+        assert_eq!(ordinal_category(&ar, 0), PluralCategory::Other);
+        for (count, cardinal, ordinal) in [
+            (1, PluralCategory::One, PluralCategory::One),
+            (2, PluralCategory::Two, PluralCategory::Two),
+            (3, PluralCategory::Few, PluralCategory::Few),
+            (11, PluralCategory::Many, PluralCategory::Many),
+            (100, PluralCategory::Other, PluralCategory::Other),
+        ] {
+            assert_eq!(plural_category(&ar, count), cardinal, "cardinal {count}");
+            assert_eq!(ordinal_category(&ar, count), ordinal, "ordinal {count}");
+        }
+        // Modulo rules use the absolute count like the cardinal rules.
+        assert_eq!(ordinal_category(&ar, -103), PluralCategory::Few);
+        assert_eq!(
+            ordinal_category(&ar, 111),
+            PluralCategory::Many,
+            "11..=99 modulo 100"
+        );
+
+        let en = Locale::parse("en");
+        assert_eq!(ordinal_category(&en, 2), PluralCategory::Two);
+        assert_eq!(ordinal_category(&en, 3), PluralCategory::Few);
+        assert_eq!(ordinal_category(&en, 4), PluralCategory::Other);
+        assert_eq!(ordinal_category(&Locale::parse("fr"), 1), PluralCategory::One);
+        assert_eq!(ordinal_category(&Locale::parse("fr"), 0), PluralCategory::Other);
+
+        // Rendered ordinals and the bidi helper compose deterministically.
+        let mut localizer = Localizer::new(ar.clone());
+        let mut catalog = MessageCatalog::new();
+        catalog.insert_plural(
+            "place",
+            &[
+                (PluralCategory::Few, "المركز {n}"),
+                (PluralCategory::Many, "المركز {n}"),
+                (PluralCategory::Other, "المركز {n}"),
+            ],
+        );
+        localizer.add_catalog(ar.clone(), catalog);
+        let rendered = localizer.trn("place", 3);
+        assert_eq!(rendered, "المركز 3");
+        let isolated = isolate_text(&ar, &rendered);
+        assert!(
+            isolated.starts_with('\u{2067}') && isolated.ends_with('\u{2069}'),
+            "Arabic UI strings wrap in a right-to-left isolate"
+        );
+    }
+
+    /// RBE-003/B-464: French zero-as-singular stays consistent when the count
+    /// is displayed through the locale's decimal formatter.
+    #[test]
+    fn french_decimals_interact_with_zero_as_singular() {
+        let fr = Locale::parse("fr");
+        let mut localizer = Localizer::new(fr.clone());
+        let mut catalog = MessageCatalog::new();
+        catalog.insert_plural(
+            "items",
+            &[
+                (PluralCategory::One, "{n} article"),
+                (PluralCategory::Other, "{n} articles"),
+            ],
+        );
+        localizer.add_catalog(fr, catalog);
+
+        assert_eq!(localizer.trn("items", 0), "0 article", "zero is singular");
+        assert_eq!(localizer.trn("items", 1), "1 article");
+        assert_eq!(localizer.trn("items", 2), "2 articles");
+
+        // A rounded display count and the plural form agree: 0.4 renders as
+        // "0" and therefore selects the singular form.
+        assert_eq!(localizer.format_number(0.4, 0), "0");
+        let displayed: i64 = localizer
+            .format_number(0.4, 0)
+            .parse()
+            .expect("plain digits");
+        assert_eq!(localizer.trn("items", displayed), "0 article");
+
+        // Decimal and grouping separators stay French.
+        assert_eq!(localizer.format_number(1.5, 1), "1,5");
+        assert_eq!(localizer.format_number(1234.5, 1), "1 234,5");
+        assert_eq!(localizer.format_number(1.5, 0), "2", "rounds, not truncates");
+    }
+
+    /// RBE-003/B-464: Nordic collation tails differ from code-point order.
+    #[test]
+    fn collation_tailors_nordic_letters_after_z() {
+        use std::cmp::Ordering;
+
+        let sv = Locale::parse("sv_SE");
+        assert_eq!(collate(&sv, "Zebra", "Ål"), Ordering::Less, "Å after Z");
+        assert_eq!(
+            collate(&sv, "Ål", "Äppel"),
+            Ordering::Less,
+            "sv order is Å < Ä < Ö, not code point order"
+        );
+        assert_eq!(collate(&sv, "Äppel", "Öland"), Ordering::Less);
+        assert_eq!(collate(&sv, "Ö", "Ö"), Ordering::Equal);
+
+        let da = Locale::parse("da_DK");
+        assert_eq!(
+            collate(&da, "Ål", "Æble"),
+            Ordering::Greater,
+            "da/nb order is Æ < Ø < Å"
+        );
+        assert_eq!(collate(&da, "Æble", "Øl"), Ordering::Less);
+
+        // The default keeps a stable code-point order after the ASCII
+        // letters (no Nordic tail).
+        let en = Locale::parse("en_US");
+        assert_eq!(collate(&en, "Zebra", "Ål"), Ordering::Less);
+        assert_eq!(collate(&en, "apple", "Apple"), Ordering::Less);
     }
 }
