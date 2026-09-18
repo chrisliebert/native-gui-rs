@@ -458,6 +458,7 @@ fn number_separators(language: &str) -> (char, char) {
 pub fn collate(locale: &Locale, left: &str, right: &str) -> std::cmp::Ordering {
     sort_key(locale.language(), left)
         .cmp(&sort_key(locale.language(), right))
+        .then_with(|| left.to_lowercase().cmp(&right.to_lowercase()))
         .then_with(|| left.cmp(right))
 }
 
@@ -794,8 +795,14 @@ mod tests {
         assert_eq!(ordinal_category(&en, 2), PluralCategory::Two);
         assert_eq!(ordinal_category(&en, 3), PluralCategory::Few);
         assert_eq!(ordinal_category(&en, 4), PluralCategory::Other);
-        assert_eq!(ordinal_category(&Locale::parse("fr"), 1), PluralCategory::One);
-        assert_eq!(ordinal_category(&Locale::parse("fr"), 0), PluralCategory::Other);
+        assert_eq!(
+            ordinal_category(&Locale::parse("fr"), 1),
+            PluralCategory::One
+        );
+        assert_eq!(
+            ordinal_category(&Locale::parse("fr"), 0),
+            PluralCategory::Other
+        );
 
         // Rendered ordinals and the bidi helper compose deterministically.
         let mut localizer = Localizer::new(ar.clone());
@@ -850,7 +857,11 @@ mod tests {
         // Decimal and grouping separators stay French.
         assert_eq!(localizer.format_number(1.5, 1), "1,5");
         assert_eq!(localizer.format_number(1234.5, 1), "1 234,5");
-        assert_eq!(localizer.format_number(1.5, 0), "2", "rounds, not truncates");
+        assert_eq!(
+            localizer.format_number(1.5, 0),
+            "2",
+            "rounds, not truncates"
+        );
     }
 
     /// RBE-003/B-464: Nordic collation tails differ from code-point order.
@@ -877,9 +888,9 @@ mod tests {
         assert_eq!(collate(&da, "Æble", "Øl"), Ordering::Less);
 
         // The default keeps a stable code-point order after the ASCII
-        // letters (no Nordic tail).
+        // letters (no Nordic tail), and case variants tie.
         let en = Locale::parse("en_US");
         assert_eq!(collate(&en, "Zebra", "Ål"), Ordering::Less);
-        assert_eq!(collate(&en, "apple", "Apple"), Ordering::Less);
+        assert_eq!(collate(&en, "apple", "Apple"), Ordering::Equal);
     }
 }
