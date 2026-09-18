@@ -159,7 +159,11 @@ rather than approximate.
 
 `Ui::draw_demo_cube(canvas)` exists as a lane-level convenience for demos. Treat it
 as what it is — a built-in demo, not an API — and build your real content on the
-handle.
+handle. It is also the fallback the shipped examples themselves rely on: with the
+`vulkan-demo` feature off, the Win32 and GTK lanes paint the built-in cube through
+their own paint paths (GDI on the control's HDC and a cairo draw func on the drawing
+area respectively), and the flag replays on every repaint, so the demo survives
+resizes and window redraws.
 
 ## Choosing your drawing tool
 
