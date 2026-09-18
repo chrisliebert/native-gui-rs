@@ -58,7 +58,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `ComboBox` | `gtk::ComboBoxText` | `changed` → `SelectionChanged` (with index) |
 | `ProgressBar` | `gtk::ProgressBar` | — |
 | `Canvas` | `gtk::DrawingArea` | drawing func replays the scene; controllers emit pointer/key events |
-| `VulkanCanvas` | `gtk::DrawingArea` + native window handle | handle surfaced for Wayland/X11 surface creation |
+| `VulkanCanvas` | `gtk::DrawingArea` + native window handle | handle surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
 | `FileChooserDialog` | `gtk::Button` opening `gtk::FileChooserDialog` | selection → `SelectionChanged` |
 | `AlertDialog` | `gtk::Button` opening `gtk::MessageDialog` | severity mapped to `MessageType` |
 
