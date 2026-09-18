@@ -36,14 +36,14 @@ maintained entry point. The parts of it this book draws on most:
   `prd-photo-gallery.md`) — scope and acceptance criteria (Part V).
 - `docs/benchmark-results.md`, `docs/benchmarks/comparison.md` — performance
   evidence with regeneration commands (Chapter 26).
-- `docs/screenshot-matrix-gallery.md` — the single visual gallery
+- `docs/screenshot-gallery.md` — the single visual gallery
   (Chapter 25).
 - `docs/backlog.md` — the authoritative work ledger; every `B-nnn` citation in this
   book resolves there.
 
 **Reviews (why decisions were made)**
-- `docs/prd-critical-analysis.md`, `docs/notepad-calculator-defense-analysis.md`,
-  `docs/phd-defense-review-board-remediation.md` — findings and remediations that
+- `docs/defense/prd-critical-analysis.md`, `docs/defense/notepad-calculator-defense-analysis.md`,
+  `docs/defense/phd-defense-review-board-remediation.md` — findings and remediations that
   Chapters 6 and 27 cite.
 - `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`
   — toolkit coverage maps (Chapter 33).

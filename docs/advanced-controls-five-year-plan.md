@@ -478,7 +478,7 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 - [Widget model](../src/widgets.rs), [backend contract](../src/ui.rs), and [event model](../src/events.rs) - T1 current implementation, reviewed 2026-09-12.
 - [WYSIWYG editor design](wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
 - [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
-- [Brand guidelines](brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
+- [Brand guidelines](business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
 
 ### External technical references
 

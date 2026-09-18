@@ -23,11 +23,11 @@ The supported product today is desktop: Windows and Linux are the active native 
 
 This is not a browser shell pretending to be a desktop application, and it is not a software renderer trying to imitate every operating system at once. It is a compact Rust abstraction over the controls the operating system already knows how to render and operate.
 
-![A cropped native window screenshot framed with a native-controls message](screenshots/blog/native-window.png)
+![A cropped native window screenshot framed with a native-controls message](../screenshots/blog/native-window.png)
 
 *The project starts with the thing users actually see: a real desktop window, not a simulated one.*
 
-![Architecture diagram showing one shared UI model flowing to GTK4, Win32, Mock, and Cocoa](screenshots/blog/architecture-diagram.png)
+![Architecture diagram showing one shared UI model flowing to GTK4, Win32, Mock, and Cocoa](../screenshots/blog/architecture-diagram.png)
 
 *One model. Multiple destinations. A portability boundary contributors can understand and strengthen.*
 
@@ -45,7 +45,7 @@ cargo run --example mock_wysiwyg_editor
 
 That means a file manager can test navigation and copy/move behavior headlessly. A notepad can test its document lifecycle. A calculator can test expression evaluation. The WYSIWYG editor can test JSON round-trips, commands, history, Canvas scenes, and pointer events. Native smoke tests still matter, but they no longer have to carry the entire weight of correctness.
 
-![A cropped DataGrid screenshot framed as a native task-table message](screenshots/blog/data-grid.png)
+![A cropped DataGrid screenshot framed as a native task-table message](../screenshots/blog/data-grid.png)
 
 *Data does not stop being important because the UI is native. Tables, selection, activation, and updates belong in the same testable model.*
 
@@ -59,11 +59,11 @@ There is also a retained `Canvas` for application-drawn scenes and an embedded `
 
 This is the part of the project that is easiest to feel. Here is a small tour through the controls already represented in the repository's visual gallery.
 
-![A cropped split-pane and tabs collage with a native desktop composition message](screenshots/blog/desktop-composition.png)
+![A cropped split-pane and tabs collage with a native desktop composition message](../screenshots/blog/desktop-composition.png)
 
 *Split panes and tabs for applications that have more than one useful surface.*
 
-![A cropped collage of input and progress controls with a growing widget vocabulary message](screenshots/blog/widget-vocabulary.png)
+![A cropped collage of input and progress controls with a growing widget vocabulary message](../screenshots/blog/widget-vocabulary.png)
 
 *Dialogs, inputs, progress, and hierarchy are not afterthoughts. They are the product.*
 

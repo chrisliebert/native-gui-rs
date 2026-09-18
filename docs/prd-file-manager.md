@@ -23,7 +23,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 ### 2.1 Business goals
 
 - Prove that `native-gui-rs` can build a real, daily-drivable application, not just per-widget demos.
-- Create a showcase application for the README, the screenshot gallery, and launch material (`docs/launch-blog-post.md`).
+- Create a showcase application for the README, the screenshot gallery, and launch material (`docs/business/launch-blog-post.md`).
 - Exercise all 26 widgets in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
 - Attract contributors and adopters by shipping a file manager that feels native and polished on Linux and Windows.
 

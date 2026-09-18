@@ -7,7 +7,7 @@
 - PRD: native-gui-rs v1.0
 - Version: 1.1
 - Date: 2026-09-07
-- Review: `docs/prd-critical-analysis.md` (defense review with remediation plan)
+- Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
 - User story IDs continue in feature-level PRDs such as `docs/prd-file-manager.md` (`GH-020`–`GH-034`); new stories in this document continue from `GH-035`.
 
 ### 1.2 Product summary
@@ -154,7 +154,7 @@ Mobile support is scenario-based rather than widget-count-based. Each capability
 
 - Genuine native fidelity: real Win32, GTK4, and AppKit controls, menus, dialogs, and icons.
 - One consistent naming pattern (`create`, `set_*`, `UiEvent`) across all 26 widgets.
-- Paired native and headless examples (indexed in `docs/example-gallery.md`) plus the single screenshot gallery (`docs/screenshot-matrix-gallery.md`) demonstrate every widget.
+- Paired native and headless examples (indexed in `docs/example-gallery.md`) plus the single screenshot gallery (`docs/screenshot-gallery.md`) demonstrate every widget.
 
 ## 6. Narrative
 

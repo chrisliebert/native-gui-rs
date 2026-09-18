@@ -17,6 +17,8 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
 
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery — every application, demo, and widget captured on the Windows, macOS, and Linux lanes.
+
 ### Why native-gui-rs?
 
 - **No webview shell:** Your application UI is composed from platform controls rather than an embedded browser runtime.
@@ -326,7 +328,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 
 ## Visual gallery and examples
 
-- **[Screenshot Gallery](docs/screenshot-matrix-gallery.md)** — The single screenshot gallery: every application, demo, and widget across the Windows (Win32), Linux (GTK4), macOS (Cocoa), Android, and iOS lanes.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget across the Windows (Win32), Linux (GTK4), macOS (Cocoa), Android, and iOS lanes.
 - **[Examples Index](docs/example-gallery.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
@@ -420,9 +422,9 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship, consider supporting sustainable development:
 
-- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/macos-bounty.md) to contribute or sponsor.
+- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/macos.md#backend-bounty) to contribute or sponsor.
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
-- 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/marketing-launch-kit.md` for sponsor outreach copy.
+- 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/business/marketing-launch-kit.md` for sponsor outreach copy.
 
 Your sponsorship directly funds the work that keeps this the *native* choice for cross-platform Rust GUIs.
 
@@ -676,7 +678,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [User Stories](docs/user-stories.md)
 - [Test Plan](docs/test-plan.md)
 - [Widget Reference](docs/widget-reference.md)
-- [Screenshot Gallery](docs/screenshot-matrix-gallery.md)
+- [Screenshot Gallery](docs/screenshot-gallery.md)
 - [Examples Index](docs/example-gallery.md)
 - [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
 - [Release Checklist](docs/release-checklist.md)

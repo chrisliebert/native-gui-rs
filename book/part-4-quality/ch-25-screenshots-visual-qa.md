@@ -88,7 +88,7 @@ One gallery plus two text companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-matrix-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
+| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
 | `docs/example-gallery.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `docs/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
@@ -197,7 +197,7 @@ let a stale image speak for current code.
 1. Run the verify script against the current tree and read each failure message
    class. Then run the capture script (if your host has the prerequisites) and verify
    again.
-2. Open `docs/screenshot-matrix-gallery.md` and find one widget whose mobile columns
+2. Open `docs/screenshot-gallery.md` and find one widget whose mobile columns
    are pending. Explain, in the manifest's vocabulary, what would have to exist
    before that cell could say `captured`.
 3. Pick a screen from your own application and implement the five-step loop above —
@@ -206,7 +206,7 @@ let a stale image speak for current code.
 
 *Sources:* `scripts/capture_gui_widget_screenshots.sh`,
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
-`scripts/capture_*.{ps1,sh}`, `docs/screenshot-matrix-gallery.md`,
+`scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
 `docs/example-gallery.md`, `docs/testing-matrix.md`,
 `.github/skills/gallery-review/SKILL.md`.
 

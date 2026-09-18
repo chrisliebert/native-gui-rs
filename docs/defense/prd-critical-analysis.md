@@ -94,7 +94,7 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 
 ### Follow-ups resolved in this revision
 
-- Threshold derivations: 10 examples (`docs/macos-requirements.md`), 15 snapshot widgets (`docs/product-improvements-roadmap.md`), 200 history entries (`docs/wysiwyg-editor-design.md` 4.5).
+- Threshold derivations: 10 examples (`docs/macos.md`), 15 snapshot widgets (`docs/product-improvements-roadmap.md`), 200 history entries (`docs/wysiwyg-editor-design.md` 4.5).
 - Capacity decision: `prd.md` 9.2 now sequences the primary engineer's epics — the macOS backend first, then the WYSIWYG editor — while the already-active file-manager workstreams continue in parallel via contributors; shared library gaps (canvas and drag-and-drop events) are designed once and consumed by both.
 - `ADOPTERS.md` created and added to `docs/release-checklist.md`.
 - Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/wysiwyg-editor-design.md`.

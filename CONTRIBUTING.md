@@ -84,4 +84,4 @@ cross-compile checks you can run without a Mac.
 
 ## Community and sponsorship
 
-If your company depends on native-gui-rs, consider sponsoring maintenance and roadmap work. See docs/marketing-launch-kit.md for sponsor messaging and positioning collateral.
+If your company depends on native-gui-rs, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.
