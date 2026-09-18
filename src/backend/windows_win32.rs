@@ -1996,10 +1996,12 @@ unsafe extern "system" fn window_proc(
     if msg == WM_PAINT {
         // Canvas widgets replay their raster surface (PA-101a) and/or their
         // stored scene; both are attached as window properties by
-        // `set_canvas_surface`/`set_canvas_scene`.
+        // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
+        // a property too, so a later paint cannot erase it (B-457).
         let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
         let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
-        if !surface_prop.0.is_null() || !scene_prop.0.is_null() {
+        let demo_prop = GetPropW(hwnd, w!("NGRS_DEMO_CUBE"));
+        if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
             let mut ps = PAINTSTRUCT::default();
             let hdc = BeginPaint(hwnd, &mut ps);
             if !surface_prop.0.is_null() {
@@ -2011,6 +2013,11 @@ unsafe extern "system" fn window_proc(
                     &*(scene_prop.0 as *const CanvasScene),
                     surface_prop.0.is_null(),
                 );
+            }
+            if !demo_prop.0.is_null() && surface_prop.0.is_null() && scene_prop.0.is_null() {
+                let mut rect = RECT::default();
+                let _ = GetClientRect(hwnd, &mut rect);
+                paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
             }
             let _ = EndPaint(hwnd, &ps);
             return LRESULT(0);
@@ -2037,6 +2044,8 @@ unsafe extern "system" fn window_proc(
         if !surface_prop.0.is_null() {
             drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
         }
+        // The demo-cube flag carries no allocation of its own.
+        let _ = RemovePropW(hwnd, w!("NGRS_DEMO_CUBE"));
         // Release the toolbar tooltip table attached by `apply_toolbar_items`.
         let tips_prop = GetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
         if !tips_prop.0.is_null() {
@@ -2182,6 +2191,7 @@ unsafe extern "system" fn control_subclass_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     const WM_DESTROY: u32 = 0x0002;
+    const WM_PAINT: u32 = 0x000F;
     const WM_SETFOCUS: u32 = 0x0007;
     const WM_KILLFOCUS: u32 = 0x0008;
     const WM_KEYDOWN: u32 = 0x0100;
@@ -2249,6 +2259,22 @@ unsafe extern "system" fn control_subclass_proc(
     if msg == WM_DESTROY {
         drop_a11y_snapshot(hwnd);
         drop_ime_result(hwnd);
+    }
+
+    if msg == WM_PAINT {
+        // `VulkanCanvas` is a standard STATIC control, so its own paint would
+        // erase the built-in demo cube; when the window carries the flag,
+        // replay the cube here instead (B-457).
+        let demo_prop = GetPropW(hwnd, w!("NGRS_DEMO_CUBE"));
+        if !demo_prop.0.is_null() {
+            let mut ps = PAINTSTRUCT::default();
+            let hdc = BeginPaint(hwnd, &mut ps);
+            let mut rect = RECT::default();
+            let _ = GetClientRect(hwnd, &mut rect);
+            paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+            let _ = EndPaint(hwnd, &ps);
+            return LRESULT(0);
+        }
     }
 
     let original = GetPropW(hwnd, w!("NGRS_A11Y_ORIG_PROC"));
@@ -4748,7 +4774,12 @@ impl Backend for Win32Backend {
 
         self.demo_cube_widgets.insert(widget_id);
         unsafe {
+            // Remember the cube as a window property so `WM_PAINT` replays
+            // it; the immediate draw below is wiped by the next paint of the
+            // canvas class background (B-457).
+            let _ = SetPropW(widget.hwnd, w!("NGRS_DEMO_CUBE"), Some(HANDLE(1 as *mut _)));
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let _ = InvalidateRect(Some(widget.hwnd), None, false);
         }
         Ok(())
     }
@@ -6148,13 +6179,21 @@ unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core:
 unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
     let mut rect = RECT::default();
     GetClientRect(hwnd, &mut rect)?;
-    let width = (rect.right - rect.left).max(1) as f64;
-    let height = (rect.bottom - rect.top).max(1) as f64;
-
     let hdc = GetDC(Some(hwnd));
     if hdc.0.is_null() {
         return Ok(());
     }
+    paint_colored_cube(hdc, rect.right - rect.left, rect.bottom - rect.top);
+    let _ = ReleaseDC(Some(hwnd), hdc);
+    Ok(())
+}
+
+/// Draws the built-in colored cube into `hdc` for a `width` x `height`
+/// canvas: six painter-sorted polygon faces around the canvas centre.
+/// Shared by the immediate `draw_demo_cube` call and the `WM_PAINT` replay.
+unsafe fn paint_colored_cube(hdc: HDC, width: i32, height: i32) {
+    let width = width.max(1) as f64;
+    let height = height.max(1) as f64;
 
     let vertices = [
         [-1.0, -1.0, -1.0],
@@ -6226,9 +6265,6 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
         let _ = SelectObject(hdc, old_brush);
         let _ = DeleteObject(HGDIOBJ(brush.0));
     }
-
-    let _ = ReleaseDC(Some(hwnd), hdc);
-    Ok(())
 }
 
 /// Packs a shared-model color into a GDI `COLORREF`.
@@ -11889,6 +11925,60 @@ mod tests {
                 face,
                 colorref(red),
                 "the owner-draw face paints the attached brush"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-457 regression evidence: the built-in demo cube is registered as a
+    /// window property, so a repaint after `draw_demo_cube` replays the cube
+    /// instead of erasing it with the canvas class background.
+    #[test]
+    fn demo_cube_survives_a_repaint() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+
+        let backend = Win32Backend::new("NgrsDemoCubeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Demo cube"))
+            .expect("window");
+        ui.set_size(window, 420, 320).expect("size");
+        let canvas = ui
+            .create(WidgetKind::VulkanCanvas, None)
+            .expect("canvas");
+        ui.attach(window, canvas).expect("attach");
+        ui.show(window).expect("show");
+        ui.draw_demo_cube(canvas).expect("draw demo cube");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        unsafe {
+            let prop = GetPropW(canvas_hwnd, w!("NGRS_DEMO_CUBE"));
+            assert!(!prop.0.is_null(), "draw_demo_cube registers the repaint flag");
+
+            // The app keeps laying out after the draw (and window resizes
+            // repaint every child); the cube must survive that repaint
+            // instead of being wiped with the class background.
+            ui.set_size(canvas, 500, 260).expect("resize canvas");
+            let _ = InvalidateRect(Some(canvas_hwnd), None, true);
+            let _ = UpdateWindow(canvas_hwnd);
+
+            let mut rect = RECT::default();
+            GetClientRect(canvas_hwnd, &mut rect).expect("client rect");
+            let cx = (rect.right - rect.left) / 2;
+            let cy = ((rect.bottom - rect.top) as f64 * 0.52) as i32;
+            let hdc = GetDC(Some(canvas_hwnd));
+            let pixel = GetPixel(hdc, cx, cy);
+            let _ = ReleaseDC(Some(canvas_hwnd), hdc);
+            assert_ne!(pixel.0, u32::MAX, "GetPixel failed");
+            let red = (pixel.0 & 0xFF) as u8;
+            let green = ((pixel.0 >> 8) & 0xFF) as u8;
+            let blue = ((pixel.0 >> 16) & 0xFF) as u8;
+            assert!(
+                !(red > 240 && green > 240 && blue > 240),
+                "a repaint erased the demo cube (centre pixel {red},{green},{blue})"
             );
         }
 
