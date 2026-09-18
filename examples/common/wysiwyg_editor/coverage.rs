@@ -104,7 +104,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["geometry", "direction", "gap", "padding", "appearance"],
         preview: true,
         builder: true,
-        justification: "",
+        justification: "Inspector `gap`/`padding` are model-only: the shared `Ui` has no per-widget flex setters, so the preview projects direction, appearance, and absolute geometry; flow geometry belongs to the host layout root.",
     },
     KindCoverage {
         kind: WidgetKind::Label,
@@ -131,7 +131,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["text", "checked", "geometry", "appearance"],
         preview: true,
         builder: true,
-        justification: "",
+        justification: "`group_name` is model/JSON-only: the shared library exposes no portable radio-group API, so the preview applies text, checked state, and geometry.",
     },
     KindCoverage {
         kind: WidgetKind::Slider,
@@ -167,7 +167,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["text", "geometry", "direction", "gap"],
         preview: true,
         builder: true,
-        justification: "",
+        justification: "Inspector `gap` is model-only (no per-widget flex setter); the caption, direction, and geometry project (GTK `set_text` for GroupBox landed with B-411).",
     },
     KindCoverage {
         kind: WidgetKind::Tabs,
@@ -230,7 +230,7 @@ pub const COVERAGE: &[KindCoverage] = &[
         inspector: &["split_ratio", "geometry"],
         preview: true,
         builder: true,
-        justification: "",
+        justification: "`split_ratio` is model/JSON-only until a portable ratio setter exists; the preview projects direction and geometry.",
     },
     KindCoverage {
         kind: WidgetKind::FileChooserDialog,

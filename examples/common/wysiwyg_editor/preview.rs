@@ -106,6 +106,12 @@ pub fn apply_preview<B: Backend>(
         let widget = ui.create(node.kind, node.props.text.as_deref())?;
         ids.insert(node.id, widget);
         apply_props(ui, widget, node)?;
+        // The document root carries its own `WindowProps` (title, size,
+        // background): project them after the node-era defaults so the window
+        // the user designed is the window the preview shows (B-411).
+        if node.kind == WidgetKind::Window {
+            apply_window_props(ui, widget, doc)?;
+        }
     }
 
     for node in &doc.nodes {
@@ -127,9 +133,29 @@ pub fn apply_preview<B: Backend>(
     Ok(ids)
 }
 
+/// Projects the document root's [`WindowProps`](super::document::WindowProps)
+/// onto the preview window (B-411).
+fn apply_window_props<B: Backend>(
+    ui: &mut Ui<B>,
+    widget: WidgetId,
+    doc: &DesignDocument,
+) -> GuiResult<()> {
+    ui.set_text(widget, &doc.window.title)?;
+    ui.set_size(widget, doc.window.width as i32, doc.window.height as i32)?;
+    if let Some(background) = doc.window.background {
+        ui.set_background_color(
+            widget,
+            Color::rgb(background.r, background.g, background.b),
+        )?;
+    }
+    Ok(())
+}
+
 /// Maps a node's editable properties onto the library `set_*` surface.
-/// Fields without a library setter yet (`group_name`, `tab_items`,
-/// `split_ratio`) are skipped; the inspector still edits them in the model.
+/// Fields without a library setter yet (`group_name`, `split_ratio`) are
+/// justified in the coverage ledger and applied by neither lane; flow-layout
+/// geometry is measured by the host layout root, so the preview projects
+/// explicit absolute rectangles only.
 fn apply_props<B: Backend>(
     ui: &mut Ui<B>,
     widget: WidgetId,
@@ -154,6 +180,9 @@ fn apply_props<B: Backend>(
     }
     if let Some(index) = props.selected_index {
         ui.set_selected_index(widget, index)?;
+    }
+    if !props.tab_items.is_empty() {
+        ui.set_tab_items(widget, &props.tab_items)?;
     }
     if !props.data_list_items.is_empty() {
         ui.set_data_list_items(widget, &props.data_list_items)?;
@@ -288,5 +317,42 @@ mod tests {
             assert_eq!(spec.kind, node.kind);
             assert!(spec.parent.is_some() || node.parent.is_none());
         }
+    }
+
+    /// B-411: the window the preview shows carries the designed title, size,
+    /// and background instead of the node-era defaults.
+    #[test]
+    fn window_props_project_title_size_and_background() {
+        use super::super::document::Rgb;
+
+        let mut doc = DesignDocument::new("Projected");
+        doc.window.width = 800;
+        doc.window.height = 600;
+        doc.window.background = Some(Rgb { r: 10, g: 20, b: 30 });
+
+        let mut ui = Ui::new(MockBackend::default());
+        let ids = apply_preview(&mut ui, &doc).expect("preview applies");
+        let window = doc.window_node().map(|node| node.id).unwrap();
+        let spec = ui.widget(ids[&window]).expect("window spec exists");
+        assert_eq!(spec.text.as_deref(), Some("Projected"));
+        assert_eq!(spec.size, Some((800, 600)));
+        assert_eq!(spec.background_color, Some(Color::rgb(10, 20, 30)));
+    }
+
+    /// B-411: `Tabs` pages are projected instead of being skipped.
+    #[test]
+    fn tab_items_project_to_the_tabs_widget() {
+        use super::super::document::DesignNode;
+
+        let mut doc = DesignDocument::new("Tabbed");
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let tabs = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Tabs, Some(root)));
+        doc.find_node_mut(tabs).unwrap().props.tab_items =
+            vec!["One".to_owned(), "Two".to_owned()];
+
+        let mut ui = Ui::new(MockBackend::default());
+        let ids = apply_preview(&mut ui, &doc).expect("preview applies");
+        let spec = ui.widget(ids[&tabs]).expect("tabs spec exists");
+        assert_eq!(spec.tab_items, vec!["One".to_owned(), "Two".to_owned()]);
     }
 }
