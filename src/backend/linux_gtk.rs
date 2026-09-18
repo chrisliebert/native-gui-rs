@@ -796,6 +796,11 @@ pub struct GtkBackend {
     /// into a single display provider that is reloaded in place.
     theme: Option<Theme>,
     theme_provider: Option<gtk::CssProvider>,
+    /// Multi-child host per window (B-449): a `GtkWindow` has a single
+    /// `set_child` slot, so the first child attach installs this vertical
+    /// box and every later attach appends to it (the Windows lane stacks
+    /// window children the same way).
+    window_hosts: HashMap<WidgetId, gtk::Box>,
 }
 
 impl GtkBackend {
@@ -846,7 +851,24 @@ impl GtkBackend {
             css_providers: Vec::new(),
             theme: None,
             theme_provider: None,
+            window_hosts: HashMap::new(),
         }
+    }
+
+    /// Returns the multi-child host for `window_id`, installing a vertical
+    /// box as the window's single child on first use (B-449).
+    fn ensure_window_host(
+        &mut self,
+        window_id: WidgetId,
+        window: &gtk::ApplicationWindow,
+    ) -> gtk::Box {
+        if let Some(host) = self.window_hosts.get(&window_id) {
+            return host.clone();
+        }
+        let host = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        window.set_child(Some(&host));
+        self.window_hosts.insert(window_id, host.clone());
+        host
     }
 
     pub fn run(self) {
@@ -2218,13 +2240,13 @@ impl Backend for GtkBackend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
-        let layout = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        layout.append(&menu.bar);
-        if let Some(child) = window.child() {
-            window.set_child(None::<&gtk::Widget>);
-            layout.append(&child);
-        }
-        window.set_child(Some(&layout));
+        // The menu bar lives at the top of the window's multi-child host
+        // (B-449); prepending keeps the bar above every existing child and
+        // leaves the host as the window's single child.
+        let window = window.clone();
+        let menu_bar = menu.bar.clone();
+        let host = self.ensure_window_host(window_id, &window);
+        host.prepend(&menu_bar);
         Ok(())
     }
 
@@ -3284,16 +3306,39 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(child.0));
         };
 
-        match parent_widget {
-            NativeWidget::Window(window) => {
-                window.set_child(Some(child_widget.widget()));
-                Ok(())
-            }
+        // Clone the handles the branch needs so the `self.widgets` borrows
+        // end before the `window_hosts` mutation below (B-449).
+        enum Attach {
+            Window(gtk::ApplicationWindow),
+            Container(gtk::Box),
+            Tabs(gtk::Notebook),
+            Split(gtk::Paned),
+        }
+        let attach = match parent_widget {
+            NativeWidget::Window(window) => Attach::Window(window.clone()),
             NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
-                container.content.append(child_widget.widget());
-                Ok(())
+                Attach::Container(container.content.clone())
             }
-            NativeWidget::Tabs(notebook) => {
+            NativeWidget::Tabs(notebook) => Attach::Tabs(notebook.clone()),
+            NativeWidget::SplitPane(paned) => Attach::Split(paned.clone()),
+            _ => {
+                return Err(GuiError::InvalidParentChild {
+                    parent: parent.0,
+                    child: child.0,
+                });
+            }
+        };
+        let child_native = child_widget.widget().clone();
+
+        match attach {
+            Attach::Window(window) => {
+                // A `GtkWindow` has one `set_child` slot; attach through the
+                // per-window host box so every child survives (B-449).
+                let host = self.ensure_window_host(parent, &window);
+                host.append(&child_native);
+            }
+            Attach::Container(content) => content.append(&child_native),
+            Attach::Tabs(notebook) => {
                 let position = notebook.n_pages() as usize;
                 let label = self
                     .tab_items
@@ -3302,22 +3347,17 @@ impl Backend for GtkBackend {
                     .map(String::as_str)
                     .unwrap_or("Tab");
                 let tab_label = gtk::Label::new(Some(label));
-                notebook.append_page(child_widget.widget(), Some(&tab_label));
-                Ok(())
+                notebook.append_page(&child_native, Some(&tab_label));
             }
-            NativeWidget::SplitPane(paned) => {
+            Attach::Split(paned) => {
                 if paned.start_child().is_none() {
-                    paned.set_start_child(Some(child_widget.widget()));
+                    paned.set_start_child(Some(&child_native));
                 } else {
-                    paned.set_end_child(Some(child_widget.widget()));
+                    paned.set_end_child(Some(&child_native));
                 }
-                Ok(())
             }
-            _ => Err(GuiError::InvalidParentChild {
-                parent: parent.0,
-                child: child.0,
-            }),
         }
+        Ok(())
     }
 
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -3367,6 +3407,7 @@ impl Backend for GtkBackend {
         }
 
         self.widgets.remove(&widget_id);
+        self.window_hosts.remove(&widget_id);
         Ok(())
     }
 
