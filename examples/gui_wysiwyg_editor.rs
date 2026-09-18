@@ -58,11 +58,8 @@ mod wysiwyg_editor;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    use wysiwyg_editor::commands::{EditorCommand, History};
-    use wysiwyg_editor::document::{
-        validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId,
-    };
-    use wysiwyg_editor::json;
+    use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
+    use wysiwyg_editor::shell::{EditorShell, ShellNotice};
 
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
@@ -88,6 +85,9 @@ fn main() {
     let redo_btn = ui
         .create(WidgetKind::Button, Some("Redo"))
         .expect("redo button");
+    let open_button = ui
+        .create(WidgetKind::FileChooserDialog, Some("Open…"))
+        .expect("open chooser");
 
     let split = ui
         .create(WidgetKind::SplitPane, None)
@@ -115,6 +115,17 @@ fn main() {
     let inspector = ui
         .create(WidgetKind::Label, Some("Select a node in the widget tree"))
         .expect("create inspector");
+    // Real inspector (B-411): a text field plus Apply/Toggle buttons routed
+    // through the shared shell, instead of a read-only summary label.
+    let inspector_input = ui
+        .create(WidgetKind::TextInput, None)
+        .expect("create inspector input");
+    let inspector_apply = ui
+        .create(WidgetKind::Button, Some("Apply Text"))
+        .expect("create inspector apply");
+    let inspector_toggle = ui
+        .create(WidgetKind::Button, Some("Toggle Checked"))
+        .expect("create inspector toggle");
     let status = ui
         .create(WidgetKind::Label, Some("Ready"))
         .expect("create status");
@@ -123,6 +134,7 @@ fn main() {
     ui.attach(column, toolbar).expect("attach toolbar");
     ui.attach(toolbar, undo_btn).expect("attach undo");
     ui.attach(toolbar, redo_btn).expect("attach redo");
+    ui.attach(toolbar, open_button).expect("attach open chooser");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
     ui.attach(left_col, palette).expect("attach palette");
@@ -130,6 +142,9 @@ fn main() {
     ui.attach(split, center).expect("attach center");
     ui.attach(center, canvas).expect("attach canvas");
     ui.attach(center, inspector).expect("attach inspector");
+    ui.attach(center, inspector_input).expect("attach inspector input");
+    ui.attach(center, inspector_apply).expect("attach inspector apply");
+    ui.attach(center, inspector_toggle).expect("attach inspector toggle");
     ui.attach(column, status).expect("attach status");
 
     ui.set_layout_root(window).expect("register layout root");
@@ -139,6 +154,7 @@ fn main() {
     let menu = ui.create_menu().expect("create menu");
     let file = ui.add_submenu(menu, "File").expect("add File");
     let mi_new = ui.add_menu_item(file, "New").expect("add New");
+    let mi_open = ui.add_menu_item(file, "Open…").expect("add Open");
     let mi_save = ui.add_menu_item(file, "Save").expect("add Save");
     let mi_exit = ui.add_menu_item(file, "Exit").expect("add Exit");
     let edit = ui.add_submenu(menu, "Edit").expect("add Edit");
@@ -153,10 +169,12 @@ fn main() {
     ui.show(window).expect("show window");
 
     // --- Editor state ----------------------------------------------------
-    let mut doc = DesignDocument::new("Untitled");
-    let mut history = History::new(200);
-    let mut selected: Option<NodeId> = None;
+    // One shared shell drives the native editor and the headless walkthrough
+    // (B-411): pointer, selection, inspector, undo/redo, and save/load all
+    // live in `wysiwyg_editor::shell`.
+    let mut shell = EditorShell::new("Untitled");
     let mut preview_windows: Vec<WidgetId> = Vec::new();
+    let mut inspector_draft = String::new();
 
     // Palette: the coverage ledger (B-297) is the source of truth for which
     // kinds are placeable and in what order, so the shell and the checked-in
@@ -239,99 +257,19 @@ fn main() {
         )
     }
 
-    fn place_node(doc: &mut DesignDocument, kind: WidgetKind) -> NodeId {
-        let root = doc
-            .window_node()
-            .map(|window| window.id)
-            .unwrap_or(NodeId(1));
-        let cascade = doc.nodes.len() as i32 * 24;
-        let mut node = DesignNode::new(NodeId(0), kind, Some(root));
-        node.layout = LayoutProps::Absolute {
-            x: 16 + cascade,
-            y: 16 + cascade,
-            width: 120,
-            height: 32,
-        };
-        doc.add_node(node)
-    }
-
-    fn scene_for(doc: &DesignDocument, selected: Option<NodeId>) -> CanvasScene {
-        let mut scene = CanvasScene::new(720.0, 480.0);
-        let grid = Color::rgb(226, 230, 235);
-        for x in (8..720).step_by(8) {
-            scene.primitives.push(CanvasPrimitive::Line {
-                from: (x, 0),
-                to: (x, 480),
-                color: grid,
-                width: 1,
-            });
+    fn notice_text(notice: &ShellNotice) -> String {
+        match notice {
+            ShellNotice::Placed(id) => format!("Placed #{}", id.0),
+            ShellNotice::Selected(Some(id)) => format!("Selected #{}", id.0),
+            ShellNotice::Selected(None) => "Selection cleared".to_owned(),
+            ShellNotice::Moved(id) => format!("Moved #{}", id.0),
+            ShellNotice::Resized(id) => format!("Resized #{}", id.0),
+            ShellNotice::Undone => "Undo".to_owned(),
+            ShellNotice::Redone => "Redo".to_owned(),
+            ShellNotice::PropEdited(id) => format!("Edited #{}", id.0),
+            ShellNotice::Loaded => "Opened design".to_owned(),
+            ShellNotice::Reset => "New design".to_owned(),
         }
-        for y in (8..480).step_by(8) {
-            scene.primitives.push(CanvasPrimitive::Line {
-                from: (0, y),
-                to: (720, y),
-                color: grid,
-                width: 1,
-            });
-        }
-        for node in doc.nodes.iter().filter(|node| node.parent.is_some()) {
-            let LayoutProps::Absolute {
-                x,
-                y,
-                width,
-                height,
-            } = node.layout
-            else {
-                continue;
-            };
-            let is_selected = selected == Some(node.id);
-            scene.primitives.push(CanvasPrimitive::Rect {
-                rect: CanvasRect {
-                    x,
-                    y,
-                    width,
-                    height,
-                },
-                fill: is_selected.then(|| Color::rgb(225, 239, 255)),
-                stroke: Some(if is_selected {
-                    Color::rgb(28, 105, 190)
-                } else {
-                    Color::rgb(90, 105, 120)
-                }),
-                stroke_width: if is_selected { 2 } else { 1 },
-            });
-            scene.primitives.push(CanvasPrimitive::Text {
-                pos: (x + 6, y + 18),
-                text: format!("{:?} #{}", node.kind, node.id.0),
-                color: Color::rgb(30, 40, 52),
-                size: 12,
-            });
-            if is_selected {
-                for (handle_x, handle_y) in [
-                    (x, y),
-                    (x + width / 2, y),
-                    (x + width, y),
-                    (x, y + height / 2),
-                    (x + width, y + height / 2),
-                    (x, y + height),
-                    (x + width / 2, y + height),
-                    (x + width, y + height),
-                ] {
-                    scene.primitives.push(CanvasPrimitive::Rect {
-                        rect: CanvasRect {
-                            x: handle_x - 3,
-                            y: handle_y - 3,
-                            width: 6,
-                            height: 6,
-                        },
-                        fill: Some(Color::rgb(255, 255, 255)),
-                        stroke: Some(Color::rgb(28, 105, 190)),
-                        stroke_width: 1,
-                    });
-                }
-            }
-        }
-        scene
     }
 
     fn canvas_evidence_scene(color: Color) -> CanvasScene {
@@ -361,15 +299,21 @@ fn main() {
         Redo,
         Arm(usize),
         TreeSelect(usize),
-        PlaceAt(WidgetKind, (i32, i32)),
-        CanvasSelect(Option<NodeId>),
+        PointerDown((i32, i32)),
+        PointerMove((i32, i32)),
+        PointerUp((i32, i32)),
+        DraftChanged(String),
+        ApplyInspectorText(Option<String>),
+        ToggleInspectorChecked,
+        OpenChooser,
+        Load(PathBuf),
         Save,
         New,
         RunPreview,
     }
 
-    rebuild_tree(&mut ui, tree_list, &doc);
-    ui.set_canvas_scene(canvas, &scene_for(&doc, None))
+    rebuild_tree(&mut ui, tree_list, &shell.doc);
+    ui.set_canvas_scene(canvas, &shell.scene())
         .expect("seed canvas scene");
 
     let evidence_mode = std::env::var_os("NGRS_CANVAS_EVIDENCE").is_some();
@@ -387,7 +331,7 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut tree_dirty = true;
-    let mut armed: Option<WidgetKind> = None;
+    let mut scene_dirty = false;
 
     while !should_exit.get() {
         if evidence_mode {
@@ -425,10 +369,17 @@ fn main() {
                         actions.push(Action::Undo);
                     } else if widget_id == redo_btn {
                         actions.push(Action::Redo);
+                    } else if widget_id == inspector_apply {
+                        actions.push(Action::ApplyInspectorText(None));
+                    } else if widget_id == inspector_toggle {
+                        actions.push(Action::ToggleInspectorChecked);
                     }
                 }
                 UiEvent::SelectionChanged {
-                    widget_id, index, ..
+                    widget_id,
+                    selected,
+                    index,
+                    ..
                 } => {
                     if widget_id == palette {
                         if let Some(index) = index {
@@ -438,19 +389,30 @@ fn main() {
                         if let Some(index) = index {
                             actions.push(Action::TreeSelect(index));
                         }
+                    } else if widget_id == open_button {
+                        if let Some(path) = selected {
+                            actions.push(Action::Load(PathBuf::from(path)));
+                        }
                     }
                 }
                 UiEvent::PointerDown {
                     widget_id, x, y, ..
                 } if widget_id == canvas => {
-                    let position = (x.round() as i32, y.round() as i32);
-                    if let Some(kind) = armed {
-                        actions.push(Action::PlaceAt(kind, position));
-                    } else {
-                        actions.push(Action::CanvasSelect(wysiwyg_editor::interaction::hit_test(
-                            &doc, position,
-                        )));
-                    }
+                    actions.push(Action::PointerDown((x.round() as i32, y.round() as i32)));
+                }
+                UiEvent::PointerMove { widget_id, x, y } if widget_id == canvas => {
+                    actions.push(Action::PointerMove((x.round() as i32, y.round() as i32)));
+                }
+                UiEvent::PointerUp {
+                    widget_id, x, y, ..
+                } if widget_id == canvas => {
+                    actions.push(Action::PointerUp((x.round() as i32, y.round() as i32)));
+                }
+                UiEvent::TextChanged { widget_id, text } if widget_id == inspector_input => {
+                    actions.push(Action::DraftChanged(text));
+                }
+                UiEvent::TextSubmitted { widget_id, text } if widget_id == inspector_input => {
+                    actions.push(Action::ApplyInspectorText(Some(text)));
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     if item_id == mi_undo {
@@ -459,6 +421,8 @@ fn main() {
                         actions.push(Action::Redo);
                     } else if item_id == mi_save {
                         actions.push(Action::Save);
+                    } else if item_id == mi_open {
+                        actions.push(Action::OpenChooser);
                     } else if item_id == mi_new {
                         actions.push(Action::New);
                     } else if item_id == mi_preview {
@@ -483,89 +447,122 @@ fn main() {
         for action in actions {
             match action {
                 Action::Undo => {
-                    if history.can_undo() {
-                        history.undo(&mut doc).expect("undo applies");
+                    if shell.undo() {
                         tree_dirty = true;
+                        scene_dirty = true;
                         let _ = ui.set_text(status, "Undo");
                     }
                 }
                 Action::Redo => {
-                    if history.can_redo() {
-                        history.redo(&mut doc).expect("redo applies");
+                    if shell.redo() {
                         tree_dirty = true;
+                        scene_dirty = true;
                         let _ = ui.set_text(status, "Redo");
                     }
                 }
                 Action::Arm(index) => {
                     if let Some(kind) = palette_kinds.get(index).copied() {
-                        armed = Some(kind);
+                        shell.arm(kind);
                         let _ =
                             ui.set_text(status, &format!("Armed {kind:?}; click canvas to place"));
                     }
                 }
-                Action::PlaceAt(kind, (x, y)) => {
-                    let node_id = place_node(&mut doc, kind);
-                    if let Some(node) = doc.find_node_mut(node_id) {
-                        if let LayoutProps::Absolute {
-                            x: node_x,
-                            y: node_y,
-                            ..
-                        } = &mut node.layout
-                        {
-                            *node_x = x.max(0);
-                            *node_y = y.max(0);
+                Action::PointerDown(pos) => {
+                    shell.pointer_down(pos);
+                    tree_dirty = true;
+                    scene_dirty = true;
+                    if let Some(notice) = shell.notice() {
+                        let _ = ui.set_text(status, &notice_text(notice));
+                    }
+                }
+                Action::PointerMove(pos) => {
+                    if shell.pointer_move(pos).is_some() {
+                        scene_dirty = true;
+                    }
+                }
+                Action::PointerUp(pos) => shell.pointer_up(pos),
+                Action::DraftChanged(text) => {
+                    inspector_draft = text;
+                }
+                Action::ApplyInspectorText(submitted) => match shell.selected {
+                    None => {
+                        let _ = ui.set_text(status, "Select a node first");
+                    }
+                    Some(id) => {
+                        let text = submitted.unwrap_or_else(|| inspector_draft.clone());
+                        if shell.set_text(id, Some(text)) {
+                            tree_dirty = true;
+                            scene_dirty = true;
+                        }
+                        let _ = ui.set_text(status, &format!("Text applied to #{}", id.0));
+                    }
+                },
+                Action::ToggleInspectorChecked => match shell.selected {
+                    None => {
+                        let _ = ui.set_text(status, "Select a node first");
+                    }
+                    Some(id) => {
+                        let checked = shell.doc.find_node(id).and_then(|node| node.props.checked);
+                        match checked {
+                            Some(checked) if shell.set_checked(id, !checked) => {
+                                tree_dirty = true;
+                                scene_dirty = true;
+                                let _ =
+                                    ui.set_text(status, &format!("Checked toggled on #{}", id.0));
+                            }
+                            Some(_) => {}
+                            None => {
+                                let _ = ui
+                                    .set_text(status, &format!("#{} has no checked state", id.0));
+                            }
                         }
                     }
-                    history.push(
-                        EditorCommand::AddNode {
-                            nodes: vec![doc.find_node(node_id).expect("just added").clone()],
-                            index: doc.nodes.len() - 1,
-                        },
-                        false,
-                    );
-                    selected = Some(node_id);
-                    armed = None;
-                    tree_dirty = true;
-                    let _ = ui.set_text(status, &format!("Placed {kind:?}"));
-                }
+                },
                 Action::TreeSelect(index) => {
-                    if let Some(node) = doc.nodes.get(index) {
-                        selected = Some(node.id);
-                        let _ = ui.set_text(inspector, &inspector_text(&doc, selected));
+                    if let Some(id) = shell.node_at_row(index) {
+                        shell.select(Some(id));
+                        tree_dirty = true;
+                        scene_dirty = true;
+                        if let Some(notice) = shell.notice() {
+                            let _ = ui.set_text(status, &notice_text(notice));
+                        }
                     }
                 }
-                Action::CanvasSelect(node_id) => {
-                    selected = node_id;
-                    tree_dirty = true;
+                Action::OpenChooser => {
+                    let _ = ui.activate(open_button);
                 }
-                Action::Save => match json::save(&doc) {
-                    Ok(contents) => match std::fs::write(&design_file, contents) {
-                        Ok(()) => {
-                            let _ =
-                                ui.set_text(status, &format!("Saved {}", design_file.display()));
-                        }
-                        Err(err) => {
-                            let _ = ui.set_text(status, &format!("Save failed: {err}"));
-                        }
-                    },
-                    Err(errors) => {
-                        let _ = ui.set_text(status, &format!("Save failed: {}", errors[0].message));
+                Action::Load(path) => match shell.load_from(&path) {
+                    Ok(()) => {
+                        tree_dirty = true;
+                        scene_dirty = true;
+                        let _ = ui.set_text(status, &format!("Opened {}", path.display()));
+                    }
+                    Err(err) => {
+                        let _ = ui.set_text(status, &format!("Open failed: {err}"));
+                    }
+                },
+                Action::Save => match shell.save_to(&design_file) {
+                    Ok(()) => {
+                        let _ = ui.set_text(status, &format!("Saved {}", design_file.display()));
+                    }
+                    Err(err) => {
+                        let _ = ui.set_text(status, &format!("Save failed: {err}"));
                     }
                 },
                 Action::New => {
-                    doc = DesignDocument::new("Untitled");
-                    history = History::new(200);
-                    selected = None;
+                    shell.reset("Untitled");
+                    inspector_draft.clear();
                     tree_dirty = true;
+                    scene_dirty = true;
                     let _ = ui.set_text(status, "New document");
                 }
                 Action::RunPreview => {
                     // Live preview in the same Ui: the document's window is a
                     // real native window built from the shared core.
-                    match wysiwyg_editor::preview::apply_preview(&mut ui, &doc) {
+                    match wysiwyg_editor::preview::apply_preview(&mut ui, &shell.doc) {
                         Ok(ids) => {
                             if let Some(preview_window) =
-                                doc.window_node().and_then(|w| ids.get(&w.id))
+                                shell.doc.window_node().and_then(|w| ids.get(&w.id))
                             {
                                 preview_windows.push(*preview_window);
                             }

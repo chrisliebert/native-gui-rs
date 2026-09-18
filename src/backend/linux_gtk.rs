@@ -593,6 +593,9 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
 struct NativeContainer {
     scroller: gtk::ScrolledWindow,
     content: gtk::Box,
+    /// GroupBox caption frame (`None` for plain containers); `set_text`
+    /// updates its label so the kind matches Win32/Cocoa parity (B-411).
+    label_frame: Option<gtk::Frame>,
 }
 
 #[derive(Clone, Copy)]
@@ -1028,7 +1031,11 @@ impl Backend for GtkBackend {
                 let content = gtk::Box::new(gtk_orientation(direction), 6);
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_child(Some(&content));
-                let container = NativeContainer { scroller, content };
+                let container = NativeContainer {
+                    scroller,
+                    content,
+                    label_frame: None,
+                };
                 set_container_scroll_policy(
                     &container,
                     spec.container_scroll_vertical,
@@ -1045,7 +1052,11 @@ impl Backend for GtkBackend {
                 frame.set_child(Some(&content));
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_child(Some(&frame));
-                let container = NativeContainer { scroller, content };
+                let container = NativeContainer {
+                    scroller,
+                    content,
+                    label_frame: Some(frame),
+                };
                 set_container_scroll_policy(
                     &container,
                     spec.container_scroll_vertical,
@@ -2330,10 +2341,15 @@ impl Backend for GtkBackend {
             NativeWidget::TextInput(value) => value.set_text(text),
             NativeWidget::TextArea(value) => value.buffer().set_text(text),
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
+            NativeWidget::GroupBox(value) => {
+                let Some(frame) = &value.label_frame else {
+                    return Err(GuiError::UnsupportedWidget("set_text"));
+                };
+                frame.set_label(Some(text));
+            }
             NativeWidget::ComboBox(_)
             | NativeWidget::ProgressBar(_)
             | NativeWidget::Container(_)
-            | NativeWidget::GroupBox(_)
             | NativeWidget::SplitPane(_)
             | NativeWidget::Slider(_)
             | NativeWidget::SpinBox(_)
@@ -3738,6 +3754,22 @@ mod tests {
             container.content.orientation(),
             gtk::Orientation::Horizontal
         );
+    }
+
+    /// B-411: GroupBox captions are updatable so the WYSIWYG preview can
+    /// project GroupBox text portably (Win32/Cocoa already did).
+    #[test]
+    fn group_box_text_updates_frame_label() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let id = create(&mut backend, 44, WidgetKind::GroupBox, Some("Before"));
+        backend.set_text(id, "After").unwrap();
+        let NativeWidget::GroupBox(container) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let frame = container.label_frame.as_ref().expect("group box frame");
+        assert_eq!(frame.label().as_deref(), Some("After"));
     }
 
     #[test]

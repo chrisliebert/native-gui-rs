@@ -98,8 +98,9 @@ The manifest is deliberately small and boring — a machine-readable claim list:
   by omission.
 
 Everything downstream (galleries, review tooling, release assets) reads the manifest,
-not the filesystem. That indirection is why the system scales to five platforms: each
-lane produces the same artifact shape.
+not the filesystem. That indirection is why the system scales across lanes — three
+captured desktop lanes today (Windows, Linux, macOS), two planned mobile lanes
+tomorrow — each lane producing the same artifact shape.
 
 ## The gallery
 

@@ -6,6 +6,7 @@ Use this checklist before tagging a release.
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
+- [ ] **Claim-evidence review (IRB-001):** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/testing-matrix.md` and the evidence recorded in `docs/backlog.md`: macOS claims never exceed compile-verified plus the captures that actually exist, Android/iOS stay *planned* until their programs land, and gallery copy marks pending cells instead of implying full coverage.
 - [ ] If adding new widget families, update `docs/widget-expansion-roadmap.md` before code/examples/tests.
 - [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 
