@@ -143,10 +143,7 @@ fn apply_window_props<B: Backend>(
     ui.set_text(widget, &doc.window.title)?;
     ui.set_size(widget, doc.window.width as i32, doc.window.height as i32)?;
     if let Some(background) = doc.window.background {
-        ui.set_background_color(
-            widget,
-            Color::rgb(background.r, background.g, background.b),
-        )?;
+        ui.set_background_color(widget, Color::rgb(background.r, background.g, background.b))?;
     }
     Ok(())
 }
@@ -328,7 +325,11 @@ mod tests {
         let mut doc = DesignDocument::new("Projected");
         doc.window.width = 800;
         doc.window.height = 600;
-        doc.window.background = Some(Rgb { r: 10, g: 20, b: 30 });
+        doc.window.background = Some(Rgb {
+            r: 10,
+            g: 20,
+            b: 30,
+        });
 
         let mut ui = Ui::new(MockBackend::default());
         let ids = apply_preview(&mut ui, &doc).expect("preview applies");
@@ -347,8 +348,7 @@ mod tests {
         let mut doc = DesignDocument::new("Tabbed");
         let root = doc.window_node().map(|window| window.id).unwrap();
         let tabs = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Tabs, Some(root)));
-        doc.find_node_mut(tabs).unwrap().props.tab_items =
-            vec!["One".to_owned(), "Two".to_owned()];
+        doc.find_node_mut(tabs).unwrap().props.tab_items = vec!["One".to_owned(), "Two".to_owned()];
 
         let mut ui = Ui::new(MockBackend::default());
         let ids = apply_preview(&mut ui, &doc).expect("preview applies");

@@ -134,7 +134,8 @@ fn main() {
     ui.attach(column, toolbar).expect("attach toolbar");
     ui.attach(toolbar, undo_btn).expect("attach undo");
     ui.attach(toolbar, redo_btn).expect("attach redo");
-    ui.attach(toolbar, open_button).expect("attach open chooser");
+    ui.attach(toolbar, open_button)
+        .expect("attach open chooser");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
     ui.attach(left_col, palette).expect("attach palette");
@@ -142,9 +143,12 @@ fn main() {
     ui.attach(split, center).expect("attach center");
     ui.attach(center, canvas).expect("attach canvas");
     ui.attach(center, inspector).expect("attach inspector");
-    ui.attach(center, inspector_input).expect("attach inspector input");
-    ui.attach(center, inspector_apply).expect("attach inspector apply");
-    ui.attach(center, inspector_toggle).expect("attach inspector toggle");
+    ui.attach(center, inspector_input)
+        .expect("attach inspector input");
+    ui.attach(center, inspector_apply)
+        .expect("attach inspector apply");
+    ui.attach(center, inspector_toggle)
+        .expect("attach inspector toggle");
     ui.attach(column, status).expect("attach status");
 
     ui.set_layout_root(window).expect("register layout root");
@@ -512,8 +516,8 @@ fn main() {
                             }
                             Some(_) => {}
                             None => {
-                                let _ = ui
-                                    .set_text(status, &format!("#{} has no checked state", id.0));
+                                let _ =
+                                    ui.set_text(status, &format!("#{} has no checked state", id.0));
                             }
                         }
                     }
@@ -577,23 +581,25 @@ fn main() {
         }
 
         if tree_dirty {
-            rebuild_tree(&mut ui, tree_list, &doc);
-            let _ = ui.set_text(inspector, &inspector_text(&doc, selected));
-            // The evidence fixture owns the canvas scene while it runs (B-356);
-            // the ordinary editor re-seeds it from the document.
-            if !evidence_mode {
-                let _ = ui.set_canvas_scene(canvas, &scene_for(&doc, selected));
-            }
+            rebuild_tree(&mut ui, tree_list, &shell.doc);
+            let _ = ui.set_text(inspector, &inspector_text(&shell.doc, shell.selected));
             let _ = ui.set_text(
                 status,
                 &format!(
                     "{} node(s), {} undoable",
-                    doc.nodes.len(),
-                    history.undo_len()
+                    shell.doc.nodes.len(),
+                    shell.history.undo_len()
                 ),
             );
-            let _ = validate_structure(&doc); // commands mirror exactly
+            let _ = validate_structure(&shell.doc); // commands mirror exactly
             tree_dirty = false;
+        }
+
+        // The evidence fixture owns the canvas scene while it runs (B-356);
+        // the ordinary editor repaints from the shell's scene builder.
+        if scene_dirty && !evidence_mode {
+            let _ = ui.set_canvas_scene(canvas, &shell.scene());
+            scene_dirty = false;
         }
 
         std::thread::sleep(std::time::Duration::from_millis(16));
