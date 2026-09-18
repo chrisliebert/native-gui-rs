@@ -68,6 +68,25 @@ The failure messages are worth reading once: they distinguish *missing capture*
 bug) from *gallery drift* (docs reference something the manifest does not know). Each
 class has a different fix, and the script says so.
 
+### Pixel-truth evidence beyond the gallery
+
+A gallery capture proves a window existed; it does not prove a *canvas* rendered
+the pixels an application uploaded. The paint app's CanvasSurface lane (`PA-101c`,
+`B-303`) therefore asserts content directly, machine-checked rather than reviewed:
+
+```bash
+bash scripts/capture_linux_canvas_surface_evidence.sh
+```
+
+Under Xvfb the script runs the deterministic `NGRS_PAINT_SELF_DEMO` fixture, locates
+the canvas from the self-demo stroke's exact-colour component, compares a
+diagonal-free region against the source asset **pixel for pixel** (a stray editor
+grid, a scaled blit, or a stale surface fails the match), clicks a known image pixel
+through X11, and probes that the dab landed at exactly that pixel — the
+pointer-to-pixel mapping an editor's correctness rests on. The post-click frame is
+saved beside the base capture. This lane is also how the GTK input-starvation bug
+documented in Chapter 20 was caught: the click simply never arrived.
+
 ## The manifest contract
 
 The manifest is deliberately small and boring — a machine-readable claim list:

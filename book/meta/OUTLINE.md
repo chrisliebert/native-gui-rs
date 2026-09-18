@@ -94,13 +94,13 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.1 | polished* |
 
-Measured 2026-09-18 (after the Part III–V visual grounding embeds in Chapters
-17–23, 25–28, and 29–33; earlier the same day, the single-screenshot-gallery docs
-reconciliation; the previous 2026-09-16 measurement covered the defense revision and
-the PG-002, NPC-002…NPC-005, WXEX-003/004, B-260, B-262, B-397, B-380, and APP-001
-syncs):
+Measured 2026-09-18 (after the B-303 canvas-surface evidence sync in Chapters 20
+and 25; earlier the same day, the Part III–V visual grounding embeds in Chapters
+17–23, 25–28, and 29–33, and the single-screenshot-gallery docs reconciliation;
+the previous 2026-09-16 measurement covered the defense revision and the PG-002,
+NPC-002…NPC-005, WXEX-003/004, B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-74,369 words ≈ **247.9 pages** (`python scripts/check_book.py --pages` is
+74,587 words ≈ **248.6 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -112,12 +112,12 @@ above.
 | Front matter | 10 | 7.2 |
 | Part I | 68 | 34.3 |
 | Part II | 138 | 81.8 |
-| Part III | 104 | 43.5 |
-| Part IV | 68 | 31.8 |
+| Part III | 104 | 43.8 |
+| Part IV | 68 | 32.2 |
 | Part V | 74 | 26.0 |
 | Part VI | 26 | 10.1 |
 | Appendices | 35 | 13.2 |
-| **Total** | **523** | **247.9** |
+| **Total** | **523** | **248.6** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

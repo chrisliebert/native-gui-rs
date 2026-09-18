@@ -36,7 +36,13 @@ through show, scene replacement, forced invalidation, and resize, writes
 asserts the painted colors per stage — the scene present after show, the
 replaced shape gone, invalidation byte-identical, and the background filling
 the enlarged client area. The GTK/Xvfb half that produces the comparable
-MATRIX-002 artifacts is tracked as DRAW-001d (B-356). Run `bash scripts/capture_linux_canvas_scene_evidence.sh` to build the WYSIWYG fixture under Xvfb and capture `01-show-red.png`, `02-replace-blue.png`, `03-invalidate-blue.png`, and `04-resize-blue.png`. The script asserts that red scene pixels appear on initial paint and blue scene pixels survive scene replacement, a queued redraw, and a window resize. The GTK CanvasSurface
+MATRIX-002 artifacts is DRAW-001d (B-356, runtime-verified on the Ubuntu
+24.04 / GTK 4.14.5 lane): `bash scripts/capture_linux_canvas_scene_evidence.sh`
+builds the WYSIWYG fixture under Xvfb and captures `01-show-red.png`,
+`02-replace-blue.png`, `03-invalidate-blue.png`, and `04-resize-blue.png`
+into `target/canvas-evidence/gtk-scene/`, polling each expected color before
+asserting it so a stored scene cannot silently pass as render evidence; the
+CI `gtk` cell runs the script next to the CanvasSurface evidence step. The GTK CanvasSurface
 smoke for the paint application is owned by PA-101c (B-303):
 
 ```bash
@@ -44,10 +50,16 @@ bash scripts/capture_linux_canvas_surface_evidence.sh
 ```
 
 That command builds `gui_paint` with `gtk-backend`, launches its deterministic
-`NGRS_PAINT_SELF_DEMO` fixture under Xvfb, captures the example's own window,
-and rejects missing, undersized, or effectively uniform-white output. The
-script is also run by the `gtk-ubuntu` CI cell and writes its artifact under
-`target/canvas-evidence/gtk/`.
+`NGRS_PAINT_SELF_DEMO` fixture under Xvfb, and asserts real pixels instead of a
+non-blank heuristic: the self-demo stroke's exact-colour connected component must
+span image (8,8)..(312,192) — which also locates the canvas — a diagonal-free
+120x40 canvas region must match `examples/assets/image.png` pixel-for-pixel
+(catches an injected editor grid, scaling, or a stale surface), and an X11
+`xdotool` click at image (250,60) must paint its dab at exactly that pixel
+(pointer-to-pixel mapping). The post-click frame is saved beside the base
+capture (`gui_paint_surface_post_click.png`). The script is also run by the
+`gtk-ubuntu` CI cell (which installs `xdotool` for it) and writes its artifacts
+under `target/canvas-evidence/gtk/`.
 
 ### Planned mobile matrix
 

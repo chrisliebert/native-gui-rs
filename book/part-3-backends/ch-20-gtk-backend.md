@@ -103,6 +103,12 @@ call stack.
   is empty it iterates the main context (`MainContext::iteration(true)`), with a
   guard against parking forever when no sources exist (the no-sources sleep guard —
   a real defect class in GTK event loops, and one this project hit and fixed).
+- **Polling.** `poll_event` polls the main context once before draining. GDK delivers
+  X input through a source that only becomes *observable* after a poll, so checking
+  `pending()` alone left self-driven loops — the paint app's `poll_event` plus idle
+  sleep — with no pointer or keyboard input at all; the canvas surface evidence lane
+  (`B-303`, Chapter 25) surfaced the starvation and this release fixes it. The
+  blocking and polling paths now differ only in whether they wait.
 - **Waking.** The wake hook requests a main-context wakeup, so a worker's
   `UiProxy` post interrupts a parked loop (Chapter 15). This is the GTK half of the
   `B-149` condvar/wake design that Mock also implements.
