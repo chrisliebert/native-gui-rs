@@ -30,6 +30,7 @@ python scripts/update_screenshot_gallery.py
 - [Widget Reference](widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
 - [Backend Development Guide](backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Release Checklist](release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
+- [Claim-to-Evidence Ledger](claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
 
