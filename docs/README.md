@@ -2,6 +2,8 @@
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
+Related material is grouped into subfolders: `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
+
 ---
 
 ## 🖼️ Screenshots & Example Index (Start Here)
@@ -10,7 +12,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 
 | Page | What It Contains | Audience |
 |---|---|---|
-| **[Screenshot Gallery](screenshot-matrix-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across the Windows, macOS, Linux, Android, and iOS lanes. **Generated.** | Evaluators, docs, release material |
+| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across the Windows, macOS, Linux, Android, and iOS lanes. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 
@@ -56,17 +58,12 @@ python scripts/update_screenshot_gallery.py
 - [Paint App PRD](prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
 - [Photo Gallery PRD](prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
 - [Book Screenshot Integration PRD](prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
-- [PRD Critical Analysis](prd-critical-analysis.md) — Defense-style critical analysis and remediation plan for the core v1.0 PRD.
 
 ---
 
-## 🍎 macOS Subsystem (Cocoa) Documentation
+## 🍎 macOS Subsystem (Cocoa)
 
-- [macOS Requirements](macos-requirements.md) — Functional and non-functional requirements for the AppKit Cocoa backend (`GH-005`).
-- [macOS Detailed Design](macos-detailed-design.md) — Cocoa backend architecture, target-action delegation, and implementation breakdown.
-- [macOS Test Plan](macos-test-plan.md) — Platform-specific Cocoa test levels, cross-compilation checks, and native verification.
-- [macOS Contributor Runbook](macos-contributor-runbook.md) — Step-by-step developer guide for macOS host setup, cross-target verification, native smoke runs, and screenshot capture.
-- [The macOS Backend Bounty](macos-bounty.md) — Community bounty program and deliverables for completing the Cocoa backend.
+- [macOS (Cocoa) Backend](macos.md) — The single macOS document: requirements (`GH-005`), detailed design and implementation status, test plan, contributor runbook (host setup, cross-target checks, smoke order, table-bridge checklist), and the backend bounty.
 
 ---
 
@@ -83,31 +80,34 @@ python scripts/update_screenshot_gallery.py
 
 ## 🧪 Testing & Quality Assurance
 
-- [Test Plan](test-plan.md) — Test levels (L0–L4), headless Mock Oracle model, regression suites, and CI matrix policies.
+- [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
 ---
 
-## 📜 Reviews, Defense Remediation & Project History
+## 📜 Reviews, Defense & Project History
 
 - [Project Timeline](project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
-- [PhD Defense Examination (2026-09-13)](phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the native-gui-rs architecture.
-- [PhD Defense Re-examination (2026-09-16)](phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
-- [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
-- [Independent PhD Review Board Report](phd-defense-independent-review-2026-09-15.md) — Second-board critique focused on release truthfulness, evidence reproducibility, accessibility validation, and documentation governance.
-- [Notepad & Calculator Defense Analysis](notepad-calculator-defense-analysis.md) — Defense audit of the original notepad and calculator example implementations with remediation history.
+- The defense and review archive lives in `defense/`:
+  - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
+  - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the native-gui-rs architecture.
+  - [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
+  - [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
+  - [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) — Second-board critique focused on release truthfulness, evidence reproducibility, accessibility validation, and documentation governance.
+  - [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) — Defense audit of the original notepad and calculator example implementations with remediation history.
+  - [PRD Critical Analysis](defense/prd-critical-analysis.md) — Defense-style critical analysis and remediation plan for the core v1.0 PRD.
 
 ---
 
 ## 💼 Commercial, Business & Launch
 
-- [Launch Blog Post](launch-blog-post.md) — Public launch announcement, visual product story, and architectural positioning.
-- [Marketing Launch Kit](marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
-- [Brand Guidelines](brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
-- [Business Plan Deck](business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
-- [Market Research & Monetization](monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
-- [Commercial License Agreement (EULA Draft)](EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
+- [Launch Blog Post](business/launch-blog-post.md) — Public launch announcement, visual product story, and architectural positioning.
+- [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
+- [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
+- [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
+- [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
+- [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
 
 ---
 
@@ -144,42 +144,39 @@ python scripts/update_screenshot_gallery.py
 | [Backend Development Guide](backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
-| [Brand Guidelines](brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
-| [Business Plan Deck](business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
+| [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
+| [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Cookbook](cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
-| [EULA Draft](EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
+| [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
 | [Examples Index](example-gallery.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for native-gui-rs vs egui, iced, and Tauri |
 | [GTK Sample Audit](gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
-| [Launch Blog Post](launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
-| [macOS Bounty](macos-bounty.md) | macOS | macOS Cocoa backend contributor bounty terms |
-| [macOS Contributor Runbook](macos-contributor-runbook.md) | macOS | Step-by-step developer runbook for Cocoa backend |
-| [macOS Detailed Design](macos-detailed-design.md) | macOS | AppKit integration design and architecture |
-| [macOS Requirements](macos-requirements.md) | macOS | Requirements and acceptance scope for Cocoa backend |
-| [macOS Test Plan](macos-test-plan.md) | macOS | Testing methodology for macOS backend |
-| [Marketing Launch Kit](marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
+| [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
+| [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
+| [macOS (Cocoa) Backend](macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
+| [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
 | [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
-| [Monetization Market Research](monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
-| [Notepad & Calculator Defense Analysis](notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
+| [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
+| [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
 | [Paint App PRD](prd-paint-app.md) | PRDs | Raster paint editor product requirements |
-| [PhD Defense Examination (2026-09-13)](phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
-| [PhD Defense Re-examination (2026-09-16)](phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
-| [PhD Defense Review Board Remediation](phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
-| [Independent PhD Review Board Report](phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
+| [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
+| [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
+| [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
+| [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
 | [Photo Gallery PRD](prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
-| [PRD Critical Analysis](prd-critical-analysis.md) | PRDs / Reviews | Critical analysis of the v1.0 PRD |
+| [PRD Critical Analysis](defense/prd-critical-analysis.md) | Reviews | Critical analysis of the v1.0 PRD |
 | [PRD: Book Screenshot Integration](prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
 | [Product Improvements Roadmap](product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
 | [Project Timeline](project-timeline.md) | Reviews | Historical timeline of delivered milestones |
 | [Qt Sample Audit](qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](release-checklist.md) | Guides | Release verification checklist and finalization steps |
-| [Screenshot Gallery](screenshot-matrix-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
+| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
 | [Test Plan](test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
@@ -199,7 +196,7 @@ python scripts/update_screenshot_gallery.py
 1. Current API behavior is defined by `src/`, then documented in `widget-reference.md`.
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
 3. CI cells, capture status, and release evidence live in `testing-matrix.md`.
-4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-matrix-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
+4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `example-gallery.md` (generated tables, no images).
 6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.

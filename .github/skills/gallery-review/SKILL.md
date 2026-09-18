@@ -14,13 +14,14 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 |---|---|
 | `docs/screenshots/manifest.json` | Machine manifest: per-example × per-platform status, path, size. **Generated** |
 | `docs/screenshots/widgets/manifest.json` | Legacy GTK widget manifest for `verify_screenshot_manifest.sh`. **Generated** |
-| `docs/screenshot-matrix-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
+| `docs/screenshot-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
 | `docs/example-gallery.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
 | `docs/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |
 | `scripts/update_screenshot_gallery.py` | Generator/verifier (`--verify`, `--stats`) |
 | `scripts/capture_windows_screenshots.ps1` | Win32 lane capture (window-scoped, never desktop) |
 | `scripts/capture_linux_screenshots.sh`, `scripts/capture_gui_widget_screenshots.sh` | GTK lane (Xvfb) |
-| `scripts/capture_macos_screenshots.sh`, `scripts/capture_mobile_screenshots.sh` | macOS/mobile lanes (host-dependent) |
+| `scripts/capture_macos_screenshots.sh`, `scripts/capture_mobile_screenshots.sh` | macOS/mobile lanes (host-dependent); the macOS script validates window-scoped PNGs (B-448) |
+| `scripts/crop_macos_screenshots.py` | macOS crop/audit utility for legacy full-desktop PNGs (dry-run, then `--write`) |
 
 Never hand-edit a generated file — run the generator.
 
@@ -36,8 +37,8 @@ python scripts/update_screenshot_gallery.py --stats          # per-lane coverage
 If the run produced a timestamp-only diff (no capture changed), restore the churn so the review stays read-only:
 
 ```powershell
-git diff --stat -- docs/screenshots/manifest.json docs/screenshot-matrix-gallery.md
-git restore -- docs/screenshots/manifest.json docs/screenshot-matrix-gallery.md docs/screenshots/widgets/manifest.json
+git diff --stat -- docs/screenshots/manifest.json docs/screenshot-gallery.md
+git restore -- docs/screenshots/manifest.json docs/screenshot-gallery.md docs/screenshots/widgets/manifest.json
 ```
 
 ## Step 2 — Lane coverage inventory
@@ -46,7 +47,7 @@ Read the manifest `summary` (or run `--stats`). Lane rules:
 
 - **windows (Win32)** — fully verifiable on a Windows host (build + capture + visual).
 - **linux (GTK4)** — needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
-- **macos (Cocoa)** — `in-development`; captures are pending. Compile/test claims belong to the `macos-verify` skill.
+- **macos (Cocoa)** — captured (49 assets): 31 frames were re-cropped in place (B-446) and 18 are known defective pending an on-Mac re-capture (B-447/B-448). `scripts/capture_macos_screenshots.sh` is window-scoped and size-validated (a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Compile/test claims belong to the `macos-verify` skill.
 - **android / ios** — `planned`; no captures expected. Do not file defects against empty lanes.
 
 ## Step 3 — Visual sweep
@@ -147,7 +148,7 @@ python scripts/update_screenshot_gallery.py --verify # must exit 0
 bash scripts/verify_screenshot_manifest.sh           # legacy GTK manifest contract (Linux/CI)
 ```
 
-`docs/screenshot-matrix-gallery.md` is the single visual gallery and `docs/example-gallery.md` is its text-only examples index; both are consumed by the README and release material — keep them generator-clean.
+`docs/screenshot-gallery.md` is the single visual gallery and `docs/example-gallery.md` is its text-only examples index; both are consumed by the README and release material — keep them generator-clean.
 
 ## Known recurring defect families
 

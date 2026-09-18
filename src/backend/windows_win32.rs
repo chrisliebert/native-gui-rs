@@ -1388,7 +1388,15 @@ impl Win32Backend {
                             .is_some_and(|widget| widget.kind == WidgetKind::SplitPane)
                 });
                 let target = split_index.or_else(|| {
+                    // A container with exactly one child stretches it to fill
+                    // the assigned box (GTK box parity). Anchored siblings
+                    // (explicit positions, including the positions
+                    // `Ui::compute_layout` derives from taffy) keep their own
+                    // rects, so a lone flow child must not be inflated over
+                    // them - that hid the In Progress/Done columns of
+                    // `gui_todo_board` under a full-width To Do column.
                     if flow_count == 1
+                        && planned.len() == 1
                         && planned.first().is_some_and(|child| {
                             self.widgets.get(&child.id).is_some_and(|widget| {
                                 Self::is_layout_container(widget.kind)
@@ -9071,6 +9079,82 @@ mod tests {
             AUTO_LAYOUT_GAP,
             "the window stacks the row below the column: column={column_rect:?} row={row_rect:?}"
         );
+    }
+
+    /// B-456 regression evidence: `Ui::compute_layout` anchors every child
+    /// whose taffy position is non-origin, so a row can end up with a single
+    /// flow child; that child must keep its own size instead of stretching
+    /// over its anchored siblings (the To Do column used to cover the
+    /// In Progress/Done columns of `gui_todo_board`).
+    #[test]
+    fn lone_flow_child_keeps_its_size_with_anchored_siblings() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsAnchoredSiblingsSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Anchored siblings"))
+            .expect("window");
+        ui.set_size(window, 980, 300).expect("window size");
+
+        let board = ui.create(WidgetKind::Container, None).expect("board");
+        ui.set_container_direction(board, ContainerDirection::Horizontal)
+            .expect("board direction");
+        let first = ui.create(WidgetKind::Container, None).expect("first");
+        let second = ui.create(WidgetKind::Container, None).expect("second");
+        let third = ui.create(WidgetKind::Container, None).expect("third");
+        ui.attach(window, board).expect("attach board");
+        ui.attach(board, first).expect("attach first");
+        ui.attach(board, second).expect("attach second");
+        ui.attach(board, third).expect("attach third");
+
+        // Mirror the taffy result: three explicit column sizes, with the
+        // second and third anchored at their computed (non-origin) offsets.
+        ui.set_size(first, 304, 200).expect("first size");
+        ui.set_size(second, 304, 200).expect("second size");
+        ui.set_size(third, 304, 200).expect("third size");
+        ui.set_position(second, 312, 0).expect("second position");
+        ui.set_position(third, 624, 0).expect("third position");
+
+        ui.show(window).expect("show");
+
+        let hwnd_of = |id: WidgetId| {
+            ui.backend()
+                .widgets
+                .get(&id)
+                .unwrap_or_else(|| panic!("widget {id:?}"))
+                .hwnd
+        };
+        let rect_of = |id: WidgetId| {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd_of(id), &mut rect).expect("GetWindowRect") };
+            rect
+        };
+
+        let board_hwnd = hwnd_of(board);
+        let (board_width, _) = ui
+            .backend()
+            .client_size(board_hwnd)
+            .expect("board client size");
+        let first_rect = rect_of(first);
+        let first_width = first_rect.right - first_rect.left;
+        assert_eq!(
+            first_width, 304,
+            "the lone flow child keeps its explicit size: {first_rect:?}"
+        );
+        assert!(
+            first_width < board_width,
+            "the lone flow child must not stretch over anchored siblings: \
+             {first_width} < {board_width}"
+        );
+        let second_rect = rect_of(second);
+        let third_rect = rect_of(third);
+        assert_eq!(
+            second_rect.left - first_rect.right,
+            AUTO_LAYOUT_GAP,
+            "anchored siblings keep their computed offsets: first={first_rect:?} second={second_rect:?}"
+        );
+        assert!(third_rect.left >= second_rect.right);
     }
 
     /// CAP-005 runtime evidence: the Win32 lane enumerates real displays,

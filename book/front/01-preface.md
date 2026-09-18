@@ -59,7 +59,7 @@ experience, and it does not assume any of the three native toolkits.
   repository remains the terse, exhaustive reference. This book explains, motivates,
   and connects; the reference lists.
 - **Not marketing.** The project has marketing material — `README.md`,
-  `docs/launch-blog-post.md` — and this book is not part of it. Every capability is
+  `docs/business/launch-blog-post.md` — and this book is not part of it. Every capability is
   described with its real status, including the gaps.
 - **Not frozen.** The library is young and moving quickly. This manuscript is
   maintained in the same repository as the code, revised alongside it, and versioned

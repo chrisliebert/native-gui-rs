@@ -170,6 +170,6 @@ would hide behind fast hardware.
 
 *Sources:* `docs/prd-photo-gallery.md`, `examples/gui_photo_gallery.rs`,
 `examples/mock_photo_gallery.rs`, `Cargo.toml` (codec policy comment),
-`docs/screenshot-matrix-gallery.md` (gallery captures).
+`docs/screenshot-gallery.md` (gallery captures).
 
 **Next:** [Chapter 32 — Case Study: The WYSIWYG Builder](ch-32-wysiwyg-builder.md) →

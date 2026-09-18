@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 44 — Docs consolidation: subfolders, merged macOS doc, gallery rename (2026-09-18)
+
+- Scope: `docs/README.md`, `docs/macos.md` (new), `README.md`, `AGENTS.md`,
+  `CHANGELOG.md`, `scripts/check_mojibake.py`, `scripts/update_screenshot_gallery.py`,
+  `scripts/verify_screenshot_manifest.sh`, `.github/skills/*`,
+  `book/part-3-backends/ch-21-cocoa-backend.md`, `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/part-5-case-studies/ch-31-photo-gallery.md`, `book/appendices/ap-e-further-reading.md`,
+  `book/meta/SOURCES.md`.
+- Changes: screenshot gallery renamed to `docs/screenshot-gallery.md` (the single
+  visual gallery, now linked from the top of the README); five macOS docs merged
+  into `docs/macos.md`; launch/brand/commercial docs moved to `docs/business/`;
+  defense/review records moved to `docs/defense/`; hub folder-layout note and
+  index rows refreshed. Path-only book edits; no prose or capability changes.
+- Verification: `python scripts/check_book.py` 0 issues (247.9 pp / 74,369 words,
+  unchanged); `python scripts/check_mojibake.py` 117 files clean;
+  `python scripts/check_backlog.py` 428 rows, 0 issues; gallery `--verify` PASS;
+  676 relative doc links checked (2 intentional placeholder examples excepted).
+- Trigger: documentation reconciliation request (fewer fragmented docs; make the
+  screenshot gallery easy to find).
+
 ## Pass 43 — Part V visual grounding: application case studies (2026-09-18)
 
 - Scope: `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,

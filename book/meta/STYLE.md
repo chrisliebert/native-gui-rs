@@ -14,7 +14,7 @@ sessions. These rules are binding for every chapter and every maintenance update
   in development. Every such statement carries either an inline note or a pointer to
   `docs/backlog.md` IDs and the platform matrix.
 - **Calm.** No hype adjectives ("amazing", "revolutionary"). The project's marketing
-  material lives in `docs/launch-blog-post.md`; the book argues with facts.
+  material lives in `docs/business/launch-blog-post.md`; the book argues with facts.
 
 ## Terminology (canonical forms)
 

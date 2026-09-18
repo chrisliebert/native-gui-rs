@@ -152,7 +152,7 @@ WYSIWYG builder (Chapter 32) shows the command-object design where it *is* neede
 **`open` and `save_as` are transactional enough to matter.** `open` reads first and
 only then replaces the document, so a failed read leaves the existing document
 untouched — the kind of guarantee a defense review asked for (`N-05`/`N-06` in
-`docs/notepad-calculator-defense-analysis.md`), and the kind you should write tests
+`docs/defense/notepad-calculator-defense-analysis.md`), and the kind you should write tests
 for. Both also restart the history at the new content and mark it saved: the document
 you just opened has nothing to undo *into*, so a file load can never undo past its own
 first character. `save` commits the pending edit group first, which is what makes
@@ -430,7 +430,7 @@ cargo run --features gtk-backend --example gui_notepad    # real window (Linux)
 ## The lessons
 
 This example was revised twice in response to structured reviews (the defense
-analysis in `docs/notepad-calculator-defense-analysis.md` and its remediation
+analysis in `docs/defense/notepad-calculator-defense-analysis.md` and its remediation
 backlog items), and the lessons generalize to every application:
 
 1. **Extract the core early.** The first version had file logic inlined in the shell;
@@ -487,6 +487,6 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
 
 *Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
 `examples/mock_notepad.rs`, `src/declarative.rs` (introduction),
-`docs/notepad-calculator-defense-analysis.md`.
+`docs/defense/notepad-calculator-defense-analysis.md`.
 
 **Next:** [Chapter 7 — App Bootstrap and Typed Routing](ch-07-app-bootstrap-and-routing.md) →
