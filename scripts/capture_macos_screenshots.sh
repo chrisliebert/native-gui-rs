@@ -73,7 +73,11 @@ if [[ -n "${SINGLE_EXAMPLE}" ]]; then
   examples+=("${SINGLE_EXAMPLE}")
 else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
-    while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+    for path in "${ROOT_DIR}/examples"/gui_widget_*.rs; do
+      [[ -e "$path" ]] || continue
+      base="$(basename "$path" .rs)"
+      examples+=("$base")
+    done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
     for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
@@ -93,7 +97,7 @@ fi
 
 failures=0
 
-for example in "${examples[@]}"; do
+for example in "${examples[@]+"${examples[@]}"}"; do
   subfolder="widgets"
   if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
     subfolder="apps"
