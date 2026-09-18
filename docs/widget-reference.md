@@ -7,7 +7,11 @@ It covers:
 - Supported options (metadata and `Ui` setter APIs).
 - Emitted events (`UiEvent`).
 - Example source file.
-- Screenshot image path produced by `scripts/capture_gui_widget_screenshots.sh`.
+
+Screenshots are not embedded here: every widget capture, with per-lane status,
+lives in the single [Screenshot Gallery](screenshot-matrix-gallery.md#core-widget-matrix),
+produced by `scripts/capture_gui_widget_screenshots.sh` and the per-platform
+capture scripts.
 
 ## Shared option model
 
@@ -209,9 +213,6 @@ Use this quick index to jump directly to a widget section.
   - `UiEvent::WindowResized`
   - `UiEvent::FilesDropped { widget_id, paths }`
 - Example: `examples/gui_widget_window.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_window.png`
-
-![Window](screenshots/widgets/gui_widget_window.png)
 
 ### Container
 
@@ -226,9 +227,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
 - Example: `examples/gui_widget_container.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_container.png`
-
-![Container](screenshots/widgets/gui_widget_container.png)
 
 ### Label
 
@@ -238,9 +236,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`.
 - Events: none label-specific.
 - Example: `examples/gui_widget_label.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_label.png`
-
-![Label](screenshots/widgets/gui_widget_label.png)
 
 ### Button
 
@@ -250,9 +245,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`.
 - Events: `UiEvent::Clicked`.
 - Example: `examples/gui_widget_button.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_button.png`
-
-![Button](screenshots/widgets/gui_widget_button.png)
 
 ### RadioButton
 
@@ -265,9 +257,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
 - Example: `examples/gui_widget_radio_button.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_radio_button.png`
-
-![RadioButton](screenshots/widgets/gui_widget_radio_button.png)
 
 ### Slider
 
@@ -283,9 +272,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_step(...)`
 - Events: `UiEvent::ValueChanged`.
 - Example: `examples/gui_widget_slider.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_slider.png`
-
-![Slider](screenshots/widgets/gui_widget_slider.png)
 
 ### SpinBox
 
@@ -295,9 +281,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`.
 - Events: `UiEvent::ValueChanged`.
 - Example: `examples/gui_widget_spin_box.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_spin_box.png`
-
-![SpinBox](screenshots/widgets/gui_widget_spin_box.png)
 
 ### Separator
 
@@ -307,9 +290,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: standard sizing/positioning.
 - Events: none separator-specific.
 - Example: `examples/gui_widget_separator.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_separator.png`
-
-![Separator](screenshots/widgets/gui_widget_separator.png)
 
 ### GroupBox
 
@@ -325,9 +305,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach(group_box, child)`
 - Events: none group-box-specific.
 - Example: `examples/gui_widget_group_box.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_group_box.png`
-
-![GroupBox](screenshots/widgets/gui_widget_group_box.png)
 
 ### Tabs
 
@@ -342,9 +319,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach(tabs, child_page_widget)`
 - Events: `UiEvent::SelectionChanged`.
 - Example: `examples/gui_widget_tabs.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_tabs.png`
-
-![Tabs](screenshots/widgets/gui_widget_tabs.png)
 
 ### Image
 
@@ -356,10 +330,7 @@ Use this quick index to jump directly to a widget section.
 - Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: `examples/gui_widget_image.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_image.png`
 - Design: `docs/widget-expansion-roadmap.md` section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
-
-![Image](screenshots/widgets/gui_widget_image.png)
 
 ### DatePicker
 
@@ -369,9 +340,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_date_value(...)`.
 - Events: `UiEvent::DateChanged`.
 - Example: `examples/gui_widget_date_picker.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_date_picker.png`
-
-![DatePicker](screenshots/widgets/gui_widget_date_picker.png)
 
 ### LinkLabel
 
@@ -383,9 +351,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_link_url(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::LinkActivated`.
 - Example: `examples/gui_widget_link_label.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_link_label.png`
-
-![LinkLabel](screenshots/widgets/gui_widget_link_label.png)
 
 ### ListView
 
@@ -401,7 +366,6 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_list_view.rs`
-- Screenshot: pending native capture (`docs/screenshots/widgets/gui_widget_list_view.png` is not committed yet)
 
 ### TreeView
 
@@ -414,9 +378,6 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` after `Ui::set_selected_indices(...)`; `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NGRSTableBridge` data source/delegate — B-200; live macOS smoke pending). Expansion events are not part of the shared contract yet.
 - Example: `examples/gui_widget_tree_view.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_tree_view.png`
-
-![TreeView](screenshots/widgets/gui_widget_tree_view.png)
 
 ### SplitPane
 
@@ -433,9 +394,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach(split_pane, child)` (first attached child becomes one pane, second child becomes other pane).
 - Events: none split-pane-specific.
 - Example: `examples/gui_widget_split_pane.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_split_pane.png`
-
-![SplitPane](screenshots/widgets/gui_widget_split_pane.png)
 
 ### FileChooserDialog
 
@@ -446,9 +404,6 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
 - Mode: `PickFolder` maps to GTK `FileChooserAction::SelectFolder`, Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: `examples/gui_widget_file_chooser_dialog.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_file_chooser_dialog.png`
-
-![FileChooserDialog](screenshots/widgets/gui_widget_file_chooser_dialog.png)
 
 ### AlertDialog
 
@@ -460,7 +415,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_alert_level(...)`, `Ui::set_text(...)`.
 - Events: no dedicated alert event; click triggers native dialog.
 - Example: `examples/gui_widget_alert_dialog.rs`
-- Screenshot: pending Linux-lane re-capture (the B-219 deletion removed the contaminated capture; tracked by B-337)
 
 ### ColorDialog
 
@@ -502,9 +456,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`.
 - Events: `UiEvent::TextChanged`.
 - Example: `examples/gui_widget_text_input.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_text_input.png`
-
-![TextInput](screenshots/widgets/gui_widget_text_input.png)
 
 ### TextArea
 
@@ -514,9 +465,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_text(...)`.
 - Events: `UiEvent::TextChanged`.
 - Example: `examples/gui_widget_text_area.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_text_area.png`
-
-![TextArea](screenshots/widgets/gui_widget_text_area.png)
 
 ### VulkanCanvas
 
@@ -528,7 +476,6 @@ Use this quick index to jump directly to a widget section.
   - `Ui::draw_demo_cube(...)`
 - Events: none canvas-specific.
 - Example: `examples/gui_widget_vulkan_canvas.rs`
-- Screenshot: pending native capture (`docs/screenshots/widgets/gui_widget_vulkan_canvas.png` is not committed yet)
 
 ### Checkbox
 
@@ -538,9 +485,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
 - Example: `examples/gui_widget_checkbox.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_checkbox.png`
-
-![Checkbox](screenshots/widgets/gui_widget_checkbox.png)
 
 ### ComboBox
 
@@ -552,9 +496,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_selected_index(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::SelectionChanged`.
 - Example: `examples/gui_widget_combo_box.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_combo_box.png`
-
-![ComboBox](screenshots/widgets/gui_widget_combo_box.png)
 
 ### ProgressBar
 
@@ -566,9 +507,6 @@ Use this quick index to jump directly to a widget section.
 - Common APIs: `Ui::set_value(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::ProgressChanged` may be emitted by backend when supported.
 - Example: `examples/gui_widget_progress_bar.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_progress_bar.png`
-
-![ProgressBar](screenshots/widgets/gui_widget_progress_bar.png)
 
 ### DataList
 
@@ -582,9 +520,6 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
 - Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_data_list.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_data_list.png`
-
-![DataList](screenshots/widgets/gui_widget_data_list.png)
 
 ### DataGrid
 
@@ -597,9 +532,6 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
 - Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_data_grid.rs`
-- Screenshot: `docs/screenshots/widgets/gui_widget_data_grid.png`
-
-![DataGrid](screenshots/widgets/gui_widget_data_grid.png)
 
 ### Canvas
 
@@ -620,6 +552,6 @@ Use this quick index to jump directly to a widget section.
 - Event polling flow: `examples/gui_event_dispatch.rs`
 - App template (kanban board): `examples/gui_todo_board.rs` (+ `examples/mock_todo_board.rs`)
 - Tutorial: `docs/tutorial.md`
-- Screenshot gallery: `docs/widget-screenshot-gallery.md`
+- Screenshot gallery: `docs/screenshot-matrix-gallery.md`
 - Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`
 - Documentation map: `docs/README.md`

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Cross-platform Screenshot Matrix Gallery & Manifest Generator for native-gui-rs.
+"""Screenshot Gallery & Examples Index Generator for native-gui-rs.
 
 Maintains:
   - docs/screenshots/manifest.json (comprehensive cross-platform manifest)
   - docs/screenshots/widgets/manifest.json (legacy GTK widget manifest)
-  - docs/screenshot-matrix-gallery.md (canonical 5-platform matrix gallery)
-  - docs/example-gallery.md (per-platform screenshot tables, generated in place
-    between HTML comment markers)
+  - docs/screenshot-matrix-gallery.md (the single screenshot gallery: one
+    5-platform visual matrix for every app, demo, and core widget)
+  - docs/example-gallery.md (text-only runnable-example index tables, generated
+    in place between HTML comment markers; this file embeds no screenshots)
 
 Supported platforms:
   - Windows (Win32)
@@ -69,10 +70,7 @@ PLATFORMS = [
     },
 ]
 
-# Desktop platforms rendered as screenshot columns in the example gallery.
-GALLERY_PLATFORMS = ["windows", "macos", "linux"]
-
-# Generated example-gallery tables: marker name -> manifest category.
+# Generated examples-index tables: marker name -> manifest category.
 GALLERY_SECTIONS = {
     "app-examples": "application",
     "demo-examples": "demo",
@@ -405,64 +403,6 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# Example-focused copy used by the example gallery tables; falls back to the
-# EXAMPLE_METADATA description when an example id is not listed here.
-GALLERY_DESCRIPTIONS: Dict[str, str] = {
-    # Applications
-    "gui_todo_board": "A kanban board with To Do, In Progress, and Done columns. It demonstrates shared app state, task movement, persistence, menus, selection, progress tracking, and a responsive layout root.",
-    "gui_file_manager": "A cross-platform file browser with places, folder tree, tabs, breadcrumbs, filtering, bookmarks, dual-pane browsing, context menus, drag-and-drop, copy/move, trash, and properties.",
-    "gui_notepad": "A minimal native text editor with New, Open, Save, Save As, dirty-document state, undo/redo, find & replace, a recent-files list, text clipboard operations, file chooser flow, menus, and status feedback.",
-    "gui_paint": "A native raster editor: toolbar tools with keyboard shortcuts, brush size and a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As with the prompt flow, and the unsaved-changes close guard.",
-    "gui_photo_gallery": "A keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted locally, a full-area viewer with fit/1:1, a slideshow, and a live inspector pane.",
-    "gui_calculator": "A native calculator with expression evaluation, scientific controls, undo, clipboard integration, error handling, and a status line for transient feedback.",
-    "gui_wysiwyg_editor": "A visual UI designer built on native-gui-rs itself. It includes a grouped palette, retained Canvas, click-to-place and hit-test selection, inspector, widget tree, preview, undo/redo, and versioned JSON documents.",
-    # Demonstrations & composite patterns
-    "gui_multi_widget": "Compact baseline showing several controls attached to one native window.",
-    "gui_spin_control": "Composite speed-control pattern built from a checkbox and selector controls.",
-    "gui_declarative_demo": "Declarative widget-tree construction and state binding demonstration.",
-    "gui_event_dispatch": "Event polling, dispatch, callbacks, and resize-aware layout in one small application.",
-    "gui_menu_example": "Native menu bars, menu items, shortcuts, and selection events.",
-    "gui_vulkan_paint": "Native window integration for an animated Vulkan drawing surface. Enable `vulkan-demo` for the renderer.",
-    "gui_background_tasks": "Worker threads report progress through `UiProxy` without touching `Ui`; the UI thread drains the commands on its event loop and cancels jobs cooperatively.",
-    "gui_taborder": "A small form whose tab order is creation-order focusable widgets only: the disabled checkbox, the non-focusable label, and the `set_focusable(false)` delete button are skipped, and the status line reports the current position.",
-    "gui_keyboard": "Focus the message field and type: every stroke lands in the log as `KeyDown` -> `Char` -> `KeyUp`, IME preedits arrive as `CompositionChanged`, and the counters flag contract violations.",
-    "gui_access": "Every control carries an accessible name/description; the inspector shows role, announced name, projected state, and action vocabulary, and the Delete row flips live when the disable toggle drives `set_enabled`.",
-    "gui_artprov": "One row per role with the provider's small (32 px) and large (64 px) 2x rasters, Light/Dark buttons that re-resolve the palette, and a native-tier probe that shows real Win32 system icons or the typed `UnsupportedCapability` message.",
-    # Core widgets
-    "gui_widget_window": "Creates and shows a native window.",
-    "gui_widget_container": "Attaches child widgets in a container.",
-    "gui_widget_container_scroll": "Scrollable container content and viewport behavior.",
-    "gui_widget_container_directions": "Vertical and horizontal container directions.",
-    "gui_widget_label": "Static text display.",
-    "gui_widget_button": "Clickable button and click event flow.",
-    "gui_widget_radio_button": "Mutually exclusive option selection.",
-    "gui_widget_checkbox": "Boolean state and checked-change events.",
-    "gui_widget_slider": "Numeric range selection with a slider.",
-    "gui_widget_spin_box": "Numeric entry with bounded stepping.",
-    "gui_widget_separator": "Native visual separation between groups of controls.",
-    "gui_widget_group_box": "Labeled grouping of related controls.",
-    "gui_widget_tabs": "Multiple views in a tabbed native surface.",
-    "gui_widget_image": "Loads and displays a checked-in raster image asset.",
-    "gui_widget_date_picker": "Native date selection control.",
-    "gui_widget_link_label": "Link-styled label and activation behavior.",
-    "gui_widget_list_view": "Selectable list rows and indexed selection events.",
-    "gui_widget_tree_view": "Hierarchical tree data with selection and expansion.",
-    "gui_widget_split_pane": "Resizable panes for related content.",
-    "gui_widget_file_chooser_dialog": "Native file chooser and selection/cancel events.",
-    "gui_widget_alert_dialog": "Native informational, warning, and error alerts.",
-    "gui_widget_text_input": "Single-line text entry and submission events.",
-    "gui_widget_text_area": "Multiline text editing with word wrapping.",
-    "gui_widget_data_list": "Structured list data with selection and clipboard support.",
-    "gui_widget_data_grid": "Sortable and filterable task table with selection and activation.",
-    "gui_widget_toolbar": "Tool strip with separators, exclusive radio tools, a drop-down menu, a checkable toggle, and programmatic state changes.",
-    "gui_widget_combo_box": "Compact option selection from a drop-down.",
-    "gui_widget_progress_bar": "Progress reporting for bounded work.",
-    "gui_widget_background_colors": "Per-widget background styling through the shared API.",
-    "gui_widget_theme": "Theme tokens applied natively: the startup dark theme restyles window, surface, and text colors, the button switches modes at runtime, and per-widget overrides survive the switch.",
-    "gui_widget_vulkan_canvas": "Embeds a native host surface for Vulkan rendering.",
-}
-
-
 def discover_examples() -> List[str]:
     """Find all gui_*.rs files in examples/."""
     if not EXAMPLES_DIR.is_dir():
@@ -565,24 +505,32 @@ def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, An
 
 
 def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
-    """Generate comprehensive cross-platform Screenshot Matrix Gallery Markdown."""
+    """Generate the single Screenshot Gallery Markdown document."""
     lines = []
-    lines.append("# Cross-Platform Screenshot Matrix Gallery")
+    lines.append("# Screenshot Gallery")
     lines.append("")
-    lines.append("> **Visual Gallery Hub**:")
-    lines.append("> - [Example Application Gallery](example-gallery.md) — runnable application and widget walkthroughs with code links")
-    lines.append("> - [Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md) — 5-platform visual comparison matrix")
-    lines.append("> - [Widget Screenshot Gallery](widget-screenshot-gallery.md) — compact visual index of all primitive widgets")
-    lines.append("> - [Testing Matrix](testing-matrix.md) — canonical test status & capture evidence")
+    lines.append("The single screenshot gallery for `native-gui-rs`: one visual comparison matrix covering")
+    lines.append("every application, demonstration, and core widget across all five target platform lanes.")
+    lines.append("Runnable-example details live in the [Examples Index](example-gallery.md); CI status and")
+    lines.append("capture procedures live in the [Testing Matrix](testing-matrix.md).")
     lines.append("")
-    lines.append("This document is the canonical visual comparison matrix for `native-gui-rs` across all 5 target platform backends:")
+    lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
+    lines.append("")
+    lines.append("Platform backends behind the five lanes:")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
     lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
     lines.append("- **Android**: Android View Hierarchy (`android-backend`, planned in 5-year mobile roadmap)")
     lines.append("- **iOS**: UIKit Scene Hierarchy (`ios-backend`, planned in 5-year mobile roadmap)")
     lines.append("")
-    lines.append("Capturing screenshots across multiple operating systems is an ongoing initiative. As platform backends achieve parity and test harnesses come online, screenshots are captured and embedded into this single comparative matrix.")
+    lines.append("### How to read this gallery")
+    lines.append("")
+    lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
+    lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
+    lines.append("- *In Development (Cocoa)* describes backend maturity, not a failed capture.")
+    lines.append("- *Planned (Android View)* / *Planned (UIKit)* lanes are future v2+ mobile hosts, not current support claims.")
+    lines.append("- Widget rows link to `widget-reference.md` sections; screenshots live only in this gallery,")
+    lines.append("  and other documents link here instead of embedding images of their own.")
     lines.append("")
 
     # Summary table
@@ -700,31 +648,29 @@ def mock_twin_for(example_id: str) -> Optional[str]:
 
 
 def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
-    """Render one example-gallery table (header + rows, without markers)."""
+    """Render one text-only examples-index table (header + rows, without markers).
+
+    The examples index intentionally carries no screenshots or descriptions:
+    the screenshot gallery owns all visuals, and these tables own the runnable
+    example names, their headless twins, and links to the source files.
+    """
     category = GALLERY_SECTIONS[section]
-    platforms = sorted(
-        (p for p in manifest["platforms"] if p["id"] in GALLERY_PLATFORMS),
-        key=lambda p: GALLERY_PLATFORMS.index(p["id"]),
-    )
-
-    header = ["Application" if category == "application" else "Example", "Description"]
     if category == "application":
-        header += ["Native", "Headless"]
-    header += [f"{p['name']} ({p['backend']})" for p in platforms]
-
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+        lines = ["| Application | Native example | Headless twin |", "|---|---|---|"]
+    else:
+        lines = ["| Example | Headless twin |", "|---|---|"]
 
     for entry in manifest["entries"]:
         if entry["category"] != category:
             continue
-        row = [
-            entry["title"] if category == "application" else f"`{entry['id']}`",
-            GALLERY_DESCRIPTIONS.get(entry["id"], entry["description"]),
-        ]
+        ex_id = entry["id"]
+        twin = mock_twin_for(ex_id)
+        label = entry["title"] if category == "application" else f"`{ex_id}`"
+        source = f"[{label}](../examples/{ex_id}.rs)"
         if category == "application":
-            twin = mock_twin_for(entry["id"])
-            row += [f"`{entry['id']}`", f"`{twin}`" if twin else "—"]
-        row += [format_matrix_cell(entry["platforms"][p["id"]], p, entry["title"]) for p in platforms]
+            row = [source, f"`{ex_id}`", f"`{twin}`" if twin else "—"]
+        else:
+            row = [source, f"`{twin}`" if twin else "—"]
         lines.append("| " + " | ".join(row) + " |")
 
     return "\n".join(lines)
@@ -795,7 +741,7 @@ def verify_gallery_and_manifest(
 
     if example_gallery_md_path is not None:
         if not example_gallery_md_path.is_file():
-            errors.append(f"Example gallery markdown file missing: {example_gallery_md_path}")
+            errors.append(f"Examples index markdown file missing: {example_gallery_md_path}")
         else:
             text = example_gallery_md_path.read_text(encoding="utf-8")
             for name in GALLERY_SECTIONS:
@@ -803,24 +749,32 @@ def verify_gallery_and_manifest(
                     f"<!-- BEGIN GENERATED:{name} -->" not in text
                     or f"<!-- END GENERATED:{name} -->" not in text
                 ):
-                    errors.append(f"Example gallery is missing the generated '{name}' section markers")
+                    errors.append(f"Examples index is missing the generated '{name}' section markers")
+            # The examples index is text-only: the screenshot gallery owns visuals.
             for rel_path in re.findall(r"\]\((screenshots/[^)\s]+\.(?:png|jpe?g))\)", text):
-                abs_path = DOCS_DIR / rel_path
-                if not abs_path.is_file():
-                    errors.append(f"Example gallery references a missing image: {abs_path}")
-                elif abs_path.stat().st_size < 100:
-                    errors.append(f"Example gallery image too small / corrupted: {abs_path}")
+                errors.append(
+                    f"Examples index must not embed screenshots (found {rel_path}); "
+                    "the screenshot gallery owns all visuals"
+                )
+            # Screenshot-gallery rows link back to these anchor headings.
+            for heading in ("## App-style applications", "## Application and API demonstrations"):
+                if heading not in text:
+                    errors.append(f"Examples index is missing the heading '{heading}'")
+            # Every generated source link must resolve.
+            for rel_path in re.findall(r"\]\((\.\./examples/[^)\s]+\.rs)\)", text):
+                if not (example_gallery_md_path.parent / rel_path).resolve().is_file():
+                    errors.append(f"Examples index references a missing example: {rel_path}")
 
     return errors
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate/Update Cross-Platform Screenshot Matrix Gallery & Manifest")
+    parser = argparse.ArgumentParser(description="Generate/Update the Screenshot Gallery, Examples Index & Manifests")
     parser.add_argument("--verify", action="store_true", help="Verify existing manifest & gallery integrity")
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-matrix-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
-    parser.add_argument("--example-gallery-out", type=Path, default=DOCS_DIR / "example-gallery.md", help="Output path for the example gallery markdown")
+    parser.add_argument("--example-gallery-out", type=Path, default=DOCS_DIR / "example-gallery.md", help="Output path for the examples index markdown")
     args = parser.parse_args()
 
     examples = discover_examples()
@@ -855,23 +809,23 @@ def main():
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")
 
-    # Refresh the generated per-platform screenshot tables in the example gallery
+    # Refresh the generated text-only index tables in the examples index
     if args.example_gallery_out.is_file():
         original = args.example_gallery_out.read_text(encoding="utf-8")
         sections = generate_example_gallery_sections(manifest_data)
         updated, missing = apply_generated_sections(original, sections)
         if missing:
             print(
-                f"Warning: example gallery is missing generated markers: {', '.join(missing)}",
+                f"Warning: examples index is missing generated markers: {', '.join(missing)}",
                 file=sys.stderr,
             )
         if updated != original:
             args.example_gallery_out.write_text(updated, encoding="utf-8")
-            print(f"Updated generated example-gallery tables in {args.example_gallery_out}")
+            print(f"Updated generated examples-index tables in {args.example_gallery_out}")
         else:
-            print(f"Example gallery tables already up to date in {args.example_gallery_out}")
+            print(f"Examples-index tables already up to date in {args.example_gallery_out}")
     else:
-        print(f"Example gallery not found at {args.example_gallery_out}; skipped", file=sys.stderr)
+        print(f"Examples index not found at {args.example_gallery_out}; skipped", file=sys.stderr)
 
     if args.verify:
         errors = verify_gallery_and_manifest(manifest_data, args.gallery_out, args.example_gallery_out)

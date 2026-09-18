@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix and per-feature screenshot gallery for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs and what each desktop feature looks like on the reference backend (GTK4 on Linux). For the complete cross-platform visual matrix across Windows, macOS, Linux, Android, and iOS, see the **[Cross-Platform Screenshot Matrix Gallery](screenshot-matrix-gallery.md)**. The detailed plan behind it is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
+Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture, across all five platform lanes, lives in the single [Screenshot Gallery](screenshot-matrix-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Future mobile cells are defined separately in the [mobile platform five-year plan](mobile-platform-five-year-plan.md) and are not current support claims.
 
 ## Test levels
 
@@ -236,43 +236,13 @@ points `gui_file_manager` at it with `NGRS_FILE_MANAGER_FOLDER` (GALLERY-016 /
 B-366) — no personal user name appears in the breadcrumb or path input — and
 deletes it after the capture.
 
-## Per-feature screenshot gallery
+## Screenshots
 
-One row per `gui_widget_*` example. Screenshots are captured automatically by the GTK cell (`MATRIX-002`, L4) and committed here; rows show `pending` until the first capture run.
-
-| Feature | Screenshot | Status |
-|---|---|---|
-| gui_widget_alert_dialog | Pending native capture | pending |
-| gui_widget_background_colors | ![gui_widget_background_colors](screenshots/widgets/gui_widget_background_colors.png) | captured |
-| gui_widget_button | ![gui_widget_button](screenshots/widgets/gui_widget_button.png) | captured |
-| gui_widget_checkbox | ![gui_widget_checkbox](screenshots/widgets/gui_widget_checkbox.png) | captured |
-| gui_widget_combo_box | ![gui_widget_combo_box](screenshots/widgets/gui_widget_combo_box.png) | captured |
-| gui_widget_container | ![gui_widget_container](screenshots/widgets/gui_widget_container.png) | captured |
-| gui_widget_container_directions | ![gui_widget_container_directions](screenshots/widgets/gui_widget_container_directions.png) | captured |
-| gui_widget_container_scroll | ![gui_widget_container_scroll](screenshots/widgets/gui_widget_container_scroll.png) | captured |
-| gui_widget_data_grid | ![gui_widget_data_grid](screenshots/widgets/gui_widget_data_grid.png) | captured |
-| gui_widget_data_list | ![gui_widget_data_list](screenshots/widgets/gui_widget_data_list.png) | captured |
-| gui_widget_date_picker | ![gui_widget_date_picker](screenshots/widgets/gui_widget_date_picker.png) | captured |
-| gui_widget_file_chooser_dialog | ![gui_widget_file_chooser_dialog](screenshots/widgets/gui_widget_file_chooser_dialog.png) | captured |
-| gui_widget_group_box | ![gui_widget_group_box](screenshots/widgets/gui_widget_group_box.png) | captured |
-| gui_widget_image | ![gui_widget_image](screenshots/widgets/gui_widget_image.png) | captured |
-| gui_widget_label | ![gui_widget_label](screenshots/widgets/gui_widget_label.png) | captured |
-| gui_widget_link_label | ![gui_widget_link_label](screenshots/widgets/gui_widget_link_label.png) | captured |
-| gui_widget_list_view | Pending native capture | pending |
-| gui_widget_progress_bar | ![gui_widget_progress_bar](screenshots/widgets/gui_widget_progress_bar.png) | captured |
-| gui_widget_radio_button | ![gui_widget_radio_button](screenshots/widgets/gui_widget_radio_button.png) | captured |
-| gui_widget_separator | ![gui_widget_separator](screenshots/widgets/gui_widget_separator.png) | captured |
-| gui_widget_slider | ![gui_widget_slider](screenshots/widgets/gui_widget_slider.png) | captured |
-| gui_widget_spin_box | ![gui_widget_spin_box](screenshots/widgets/gui_widget_spin_box.png) | captured |
-| gui_widget_split_pane | ![gui_widget_split_pane](screenshots/widgets/gui_widget_split_pane.png) | captured |
-| gui_widget_tabs | ![gui_widget_tabs](screenshots/widgets/gui_widget_tabs.png) | captured |
-| gui_widget_text_area | ![gui_widget_text_area](screenshots/widgets/gui_widget_text_area.png) | captured |
-| gui_widget_text_input | ![gui_widget_text_input](screenshots/widgets/gui_widget_text_input.png) | captured |
-| gui_widget_theme | Pending native capture | pending |
-| gui_widget_toolbar | Pending native capture | pending |
-| gui_widget_tree_view | ![gui_widget_tree_view](screenshots/widgets/gui_widget_tree_view.png) | captured |
-| gui_widget_vulkan_canvas | Pending native capture | pending |
-| gui_widget_window | ![gui_widget_window](screenshots/widgets/gui_widget_window.png) | captured |
+Per-widget captures are not embedded here. Every `gui_widget_*` capture — with
+its per-lane status and the rest of the five-platform matrix — lives in the
+single [Screenshot Gallery](screenshot-matrix-gallery.md#core-widget-matrix),
+generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
+[How to add a feature screenshot](#how-to-add-a-feature-screenshot).
 
 ## Screenshot manifest
 
@@ -283,7 +253,7 @@ One row per `gui_widget_*` example. Screenshots are captured automatically by th
   "features": [
     {
       "feature": "gui_widget_button",
-      "screenshot": "screenshots/widgets/gui_widget_button.png",
+      "screenshot": "screenshots/linux/widgets/gui_widget_button.png",
       "status": "captured"
     }
   ]
@@ -294,14 +264,14 @@ Rules:
 
 - Every `gui_widget_*.rs` example has exactly one entry with `status == "captured"` after the L4 step runs.
 - Every `screenshot` path must resolve to an existing PNG.
-- Every gallery image reference in this document must resolve to a manifest entry.
+- Every image reference in the [Screenshot Gallery](screenshot-matrix-gallery.md) must resolve to a manifest entry.
 - `scripts/verify_screenshot_manifest.sh` enforces all three and exits non-zero on any mismatch.
 
 ## How to add a feature screenshot
 
 1. Add the example `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
 2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, ImageMagick, and `xdotool` (or `wmctrl`). The script refuses to run outside Xvfb and captures only the launched example's own window (located by PID), so editor/desktop windows can never leak into a capture. It writes the PNG and updates `manifest.json`.
-3. Add a gallery row above with the feature's `screenshots/widgets/` PNG path and set `Status` to `captured`.
+3. Regenerate the gallery and manifests with `python scripts/update_screenshot_gallery.py` so the new capture is picked up automatically; never hand-edit gallery rows.
 4. Re-run `bash scripts/verify_screenshot_manifest.sh` until it passes.
 
 ## How to add a new platform/backend
@@ -309,5 +279,5 @@ Rules:
 1. Add a `matrix.include` entry to `.github/workflows/ci.yml` (name, os, backend, features).
 2. Add the native-feature compile/test steps for that backend, guarded by the backend's matrix condition.
 3. Add a new `MATRIX-xxx` row to the matrix table above with its test levels.
-4. If the backend is the reference screenshot backend, add gallery rows for every `gui_widget_*` feature it captures.
+4. If the backend is a capture lane, add its capture script and output directory under `docs/screenshots/<platform>/`; the generator picks captured files up automatically.
 5. Link the new job as a required status check in the repository settings.
