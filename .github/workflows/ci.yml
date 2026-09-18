@@ -73,6 +73,7 @@ jobs:
             libgtk-4-dev \
             libx11-dev \
             xvfb \
+            xdotool \
             imagemagick
 
       - name: Run tests (Mock)
