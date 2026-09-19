@@ -2,7 +2,7 @@
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
-Related material is grouped into subfolders: `architecture/` (the architecture hub, deep reference, and ADR registry), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `architecture/` (the architecture hub, deep reference, and ADR registry), `accessibility/` (runtime accessibility evidence artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
 ---
 
@@ -86,6 +86,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Accessibility Evidence](accessibility/README.md) — Runtime AT-SPI capture artifacts backing the CAP-001 accessibility claims, with the `scripts/atspi_dump.py` regeneration harness.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
 ---

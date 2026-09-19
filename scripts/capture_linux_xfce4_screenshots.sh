@@ -151,11 +151,26 @@ export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 # GTK_THEME is intentionally left as-is: the lane captures the session theme
 # (recorded in the lane log) unless the caller pins one.
 
+# The lane log appends a dated run header (B-494): a failed run leaves durable
+# evidence instead of overwriting the previous run's record.
 {
-  echo "XFCE4 lane capture - $(date -u '+%Y-%m-%d %H:%M UTC')"
+  echo ""
+  echo "=== run $(date -u '+%Y-%m-%d %H:%M:%S UTC') ==="
   echo "DISPLAY=${DISPLAY} WM=${WM_NAME:-unknown} xsettings.ThemeName=${SESSION_THEME:-unknown}"
   echo "renderer: GSK_RENDERER=${GSK_RENDERER} GDK_BACKEND=${GDK_BACKEND} (GTK_THEME=${GTK_THEME:-<session default>})"
-} > "${LOG_DIR}/lane.log"
+} >> "${LOG_DIR}/lane.log"
+
+# Outcome helper (B-494): the console keeps the lane's interface, and every
+# line also lands in the durable lane log and - when an example is in flight -
+# in that example's own log, which previously carried only build and app
+# output, so a failed capture was invisible in the artifact it names.
+outcome() {
+  echo "$*"
+  printf '[%s] %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S')" "$*" >> "${LOG_DIR}/lane.log"
+  if [[ -n "${log_file:-}" ]]; then
+    printf '[lane] %s\n' "$*" >> "${log_file}"
+  fi
+}
 
 # --- Example selection ------------------------------------------------------
 # Categories come from scripts/update_screenshot_gallery.py (the gallery's
@@ -459,6 +474,7 @@ for example in "${examples[@]}"; do
   dest_dir="${OUTPUT_DIR}/$(category_dir "${category}")"
   dest_file="${dest_dir}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
+  printf '=== %s lane run %s ===\n' "${example}" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" > "${log_file}"
 
   auto_open_file_chooser="0"
   if [[ "${example}" == "gui_widget_file_chooser_dialog" ]]; then
@@ -485,30 +501,34 @@ for example in "${examples[@]}"; do
     )
   fi
 
-  echo "[build] cargo build --features ${FEATURE} --example ${example}"
+  outcome "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
-    echo "[fail] ${example}: build failed (see ${log_file})"
+    outcome "[fail] ${example}: build failed (see ${log_file})"
     failures=$((failures + 1))
     continue
   fi
 
   exe="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}/debug/examples/${example}"
   if [[ ! -x "${exe}" ]]; then
-    echo "[fail] ${example}: binary not found at ${exe}"
+    outcome "[fail] ${example}: binary not found at ${exe}"
     failures=$((failures + 1))
     continue
   fi
 
-  echo "[run] ${exe}"
+  outcome "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
     export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+    # GTK4 carries its own input-method handling; a host GTK_IM_MODULE (fcitx
+    # and friends) only produces 'No IM module matching' noise in every
+    # capture log (B-494).
+    unset GTK_IM_MODULE
     exec env "${gallery_env[@]}" "${file_manager_env[@]}" "${exe}"
-  ) >"${log_file}" 2>&1 &
+  ) >>"${log_file}" 2>&1 &
   app_pid=$!
 
   if ! wid="$(wait_for_window "${app_pid}")"; then
-    echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
+    outcome "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))
     graceful_stop "${app_pid}"
     wait "${app_pid}" >/dev/null 2>&1 || true
@@ -535,16 +555,16 @@ for example in "${examples[@]}"; do
       panel_top="$(bottom_dock_top "${screen_h:-0}")"
       if [[ "${panel_top}" =~ ^[0-9]+$ && "${panel_top}" -gt "${client_y}" && $((client_y + client_h)) -gt "${panel_top}" ]]; then
         crop_height=$((panel_top - client_y))
-        echo "[note] ${example}: window ${client_w}x${client_h} at ${client_x},${client_y} reaches under the panel; cropping at ${crop_height}px"
+        outcome "[note] ${example}: window ${client_w}x${client_h} at ${client_x},${client_y} reaches under the panel; cropping at ${crop_height}px"
       fi
     fi
   fi
 
   if capture_window "${wid}" "${dest_file}" "${crop_height}"; then
     captured=$((captured + 1))
-    echo "[ok] ${dest_file} (window ${hex_wid})"
+    outcome "[ok] ${dest_file} (window ${hex_wid})"
   else
-    echo "[fail] ${example}: capture of window ${hex_wid} failed"
+    outcome "[fail] ${example}: capture of window ${hex_wid} failed"
     failures=$((failures + 1))
   fi
 
@@ -552,7 +572,7 @@ for example in "${examples[@]}"; do
   wait "${app_pid}" >/dev/null 2>&1 || true
 done
 
-echo "XFCE4 lane capture finished: ${captured} captured, ${failures} failures."
+outcome "XFCE4 lane capture finished: ${captured} captured, ${failures} failures."
 
 if [[ "${REGENERATE_GALLERY}" -eq 1 ]]; then
   echo "Updating cross-platform screenshot gallery..."

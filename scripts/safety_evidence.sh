@@ -26,6 +26,16 @@ HOST_TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
 SAN_TARGET_DIR="$OUT/target"
 MIRI_TARGET_DIR="$OUT/target-miri"
 
+# GTK lanes need a display server: use the live session when one is present
+# (as the XFCE4 capture lane does), otherwise fall back to xvfb-run (as CI
+# does), otherwise the lane is skipped with a note.
+declare -a DISPLAY_CMD=()
+if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  if command -v xvfb-run >/dev/null 2>&1; then
+    DISPLAY_CMD=(xvfb-run -a)
+  fi
+fi
+
 {
   echo "host: $HOST_TRIPLE"
   echo "stable: $(rustc -V)"
@@ -59,9 +69,43 @@ miri_lib() {
   CARGO_TARGET_DIR="$MIRI_TARGET_DIR" cargo +nightly miri test --lib
 }
 
+# GTK lanes: gtk4-rs forbids initializing GTK from two different threads, and
+# libtest runs every test on its own thread, so the `backend::linux_gtk::tests`
+# cases must each run in a fresh process (CI gets the same isolation from
+# nextest). Phase 1 runs everything else in one process; phase 2 loops the GTK
+# tests one process each.
+gtk_suite() { # $1 = sanitizer
+  local san="$1" rc=0
+
+  RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
+    "${DISPLAY_CMD[@]}" cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib \
+    -- --skip linux_gtk::tests || rc=1
+
+  local names
+  names="$(RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
+    cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib \
+    -- --list --format terse | sed -n 's/: test$//p' | grep '^backend::linux_gtk::tests::' || true)"
+  if [ -z "$names" ]; then
+    echo "no backend::linux_gtk::tests entries listed" >&2
+    return 1
+  fi
+  local count=0
+  while IFS= read -r test_name; do
+    count=$((count + 1))
+    RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
+      "${DISPLAY_CMD[@]}" cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib \
+      -- --exact "$test_name" || rc=1
+  done <<< "$names"
+  echo "gtk phase 2: ran $count linux_gtk tests, one process each"
+  return "$rc"
+}
+
 gated_gtk_test() { # $1 = sanitizer
-  RUSTFLAGS="-Zsanitizer=$1" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
-    cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib
+  if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ "${#DISPLAY_CMD[@]}" -eq 0 ]; then
+    echo "no display and no xvfb-run; GTK lanes cannot run on this host" >&2
+    return 125
+  fi
+  gtk_suite "$1"
 }
 
 asan_gtk()  { ASAN_OPTIONS="detect_leaks=0" gated_gtk_test address; }

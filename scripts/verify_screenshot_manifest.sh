@@ -5,7 +5,10 @@
 #
 # Checks:
 #   1. every examples/gui_widget_*.rs has exactly one manifest entry (and none orphaned)
-#   2. every entry has status "captured" and its PNG exists and is non-blank (> 1 KB)
+#   2. every entry has status "captured" and its PNG exists and passes the
+#      content probe (scripts/check_screenshot_content.py; B-491) - a size
+#      floor backstops hosts without Pillow, and the by-design empty Window
+#      cell is exempt
 #   3. every gui_widget_* image reference in the gallery resolves to a manifest entry
 #   4. every manifest entry is referenced from the gallery
 #
@@ -29,10 +32,13 @@ if [[ ! -f "${MANIFEST}" ]]; then
   exit 1
 fi
 
-python3 - "${MANIFEST}" "${GALLERY_DOC}" "${EXAMPLES_DIR}" <<'PY'
+python3 - "${MANIFEST}" "${GALLERY_DOC}" "${EXAMPLES_DIR}" "${ROOT_DIR}" <<'PY'
 import json, os, re, sys
 
-manifest_path, gallery_path, examples_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+manifest_path, gallery_path, examples_dir, root_dir = sys.argv[1:5]
+sys.path.insert(0, os.path.join(root_dir, "scripts"))
+from check_screenshot_content import check as content_check  # noqa: E402
+
 errors = []
 
 # 1. Enumerate examples on disk.
@@ -70,7 +76,7 @@ for name in by_name:
     if name not in examples:
         errors.append(f"manifest: orphan entry for unknown example {name}")
 
-# 4. Every entry captured, PNG exists, and is non-blank (> 1 KB).
+# 4. Every entry captured, PNG exists, and passes the content probe.
 doc_root = os.path.dirname(gallery_path)
 for entry in features:
     name = entry.get("feature")
@@ -81,8 +87,12 @@ for entry in features:
     png = os.path.join(doc_root, shot) if shot else ""
     if not png or not os.path.isfile(png):
         errors.append(f"manifest: {name} screenshot file missing: {shot or '(no path)'}")
-    elif os.path.getsize(png) <= 1024:
-        errors.append(f"manifest: {name} screenshot is blank/too small: {shot}")
+    else:
+        # The Window widget example is an intentionally empty window (B-344);
+        # every other cell must carry real content (B-491, reconciles B-477).
+        problem = content_check(png, allow_blank=(name == "gui_widget_window"))
+        if problem:
+            errors.append(f"manifest: {name} screenshot is {problem}: {shot}")
 
 # 5. Every gallery reference resolves to a manifest entry; none orphaned.
 gallery = open(gallery_path).read()
