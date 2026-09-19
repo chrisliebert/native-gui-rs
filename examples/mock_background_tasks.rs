@@ -412,6 +412,50 @@ fn main() {
         "finish is rejected after teardown",
     );
 
+    // 14. Collection payloads (B-401): background work refreshes list and
+    // grid widgets directly through the proxy instead of rendering text rows.
+    let mut fixture = Fixture::new();
+    let list = fixture
+        .ui
+        .create(WidgetKind::DataList, None)
+        .expect("list should be created");
+    let grid = fixture
+        .ui
+        .create(WidgetKind::DataGrid, None)
+        .expect("grid should be created");
+    fixture
+        .proxy
+        .set_data_list_items(list, ["alpha".to_owned(), "beta".to_owned()])
+        .expect("post list rows");
+    fixture
+        .proxy
+        .set_data_grid_rows(grid, [vec!["1".to_owned(), "2".to_owned()]])
+        .expect("post grid rows");
+    let list_empty_before_drain = fixture
+        .ui
+        .widget(list)
+        .map(|spec| spec.data_list_items.is_empty())
+        .unwrap_or(false);
+    let report = fixture.drain();
+    let list_rows = fixture
+        .ui
+        .widget(list)
+        .map(|spec| spec.data_list_items.clone())
+        .unwrap_or_default();
+    let grid_rows = fixture
+        .ui
+        .widget(grid)
+        .map(|spec| spec.data_grid_rows.clone())
+        .unwrap_or_default();
+    harness.check(
+        list_empty_before_drain
+            && report.applied == 2
+            && report.rejected == 0
+            && list_rows == vec!["alpha".to_owned(), "beta".to_owned()]
+            && grid_rows == vec![vec!["1".to_owned(), "2".to_owned()]],
+        "collection commands refresh list and grid widgets after a drain",
+    );
+
     println!();
     if harness.failures == 0 {
         println!(
