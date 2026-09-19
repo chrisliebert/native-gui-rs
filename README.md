@@ -408,6 +408,7 @@ Start here:
 - `CONTRIBUTING.md` for workflow and validation checks.
 - `docs/product-improvements-roadmap.md` for milestone-level implementation plans.
 - `docs/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
+- `docs/mcp.md` for the `ngrs-mcp` MCP server — backlog coordination, verification lanes, widget authoring, and repo docs as agent tools.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
 - 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.

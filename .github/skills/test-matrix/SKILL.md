@@ -12,6 +12,7 @@ Determines which platform/backend matrix cells apply to the machine we are on, r
 
 - Today: `plan/infrastructure-testing-matrix-1.md` (canonical matrix `MATRIX-001`…`MATRIX-007`, test-level taxonomy `L0`–`L4`, implementation tasks `TASK-001`…`TASK-026`).
 - Once created (TASK-001): `docs/testing-matrix.md`. Prefer it when it exists; the plan file stays the fallback.
+- Executable form: the `verification_plan` MCP tool encodes these rules as data (changed paths → lanes with exact commands, exit criteria, and host availability) and `run_lane` executes one lane with a pinned cwd, timeout, and capped output. Prefer them when the `ngrs-mcp` server is available; keep reading this skill when it is not.
 
 ## Step 1 — Detect platform
 

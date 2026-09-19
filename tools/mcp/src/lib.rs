@@ -82,9 +82,12 @@ running anything, then run the lanes it returns with `run_lane` (`example_run` f
 walkthroughs, `gallery_verify` for screenshots). Lanes that need another host report \
 `available_on_this_host: false` instead of failing at spawn time; a `timeout` status is not a pass.
 
-Backlog: `docs/backlog.md` is the shared work table. `backlog_query` finds work, `backlog_claim` \
-takes a row before you start (agent = name + UTC timestamp; exactly one claimant wins), and \
-`backlog_update` keeps Plan/Notes truthful and closes rows with the evidence you ran.
+Backlog: `docs/backlog.md` is the shared work table. `backlog_board` shows the current WIP with \
+claim ages, stale/takeover-eligible claims, and the next ready rows — check it before claiming \
+and search with `backlog_query` (`text=`, `claimed_by=`) before appending so concurrent agents do \
+not file or do the same work twice. `backlog_claim` takes a row before you start (agent = name + \
+UTC timestamp; exactly one claimant wins), and `backlog_update` keeps Plan/Notes truthful and \
+closes rows with the evidence you ran.
 
 Widgets and authoring: `widget_catalog` (kinds), `widget_props` (one kind's setters, defaults, \
 and docs), `ui_snippet` (a JSON widget tree rendered as `ui!` code), `new_example_pair` and \
@@ -251,7 +254,10 @@ impl Server {
     /// `resources/read`: protocol-level `-32002` for unknown or refused URIs.
     fn handle_resource_read(&self, id: Value, params: Option<&Value>) -> String {
         let params = params.cloned().unwrap_or(Value::Null);
-        let uri = params.get("uri").and_then(Value::as_str).unwrap_or_default();
+        let uri = params
+            .get("uri")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if uri.is_empty() {
             return error_response(id, -32602, "resources/read requires a uri");
         }
@@ -264,11 +270,17 @@ impl Server {
     /// `prompts/get`: protocol-level `-32602` for unknown prompts or arguments.
     fn handle_prompt_get(&self, id: Value, params: Option<&Value>) -> String {
         let params = params.cloned().unwrap_or(Value::Null);
-        let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
+        let name = params
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if name.is_empty() {
             return error_response(id, -32602, "prompts/get requires a name");
         }
-        let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        let arguments = params
+            .get("arguments")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
         match prompts::get(&self.repo_root, name, &arguments) {
             Ok(payload) => success(id, payload),
             Err(err) => error_response(id, -32602, &format!("{}: {}", err.kind(), err.message())),
@@ -295,13 +307,15 @@ impl Server {
             tool(
                 "backlog_query",
                 "Backlog query",
-                "Queries docs/backlog.md rows by id, status, and priority. Read-only.",
+                "Queries docs/backlog.md rows by id, status, priority, claimant, or item text. Read-only.",
                 json!({
                     "type": "object",
                     "properties": {
                         "id": { "type": "string", "description": "Exact row id, for example B-280." },
                         "status": { "type": "string", "enum": ["open", "claimed", "done"] },
                         "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+                        "claimed_by": { "type": "string", "description": "Case-insensitive substring of the Claimed by cell; use it to list your own claims." },
+                        "text": { "type": "string", "description": "Case-insensitive substring of the Item cell; search before appending so concurrent agents do not file the same work twice." },
                         "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
                     },
                     "additionalProperties": false,
@@ -313,6 +327,20 @@ impl Server {
                 "Backlog validation",
                 "Structural checks over docs/backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, and claimants on claimed rows. Read-only.",
                 json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+                &READ_HINTS,
+            ),
+            tool(
+                "backlog_board",
+                "Backlog board",
+                "One-call coordination snapshot: status/priority counts, work in progress with claim ages, stale (takeover-eligible) claims, the next ready open rows, duplicate ids, and the next free id. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "stale_hours": { "type": "integer", "minimum": 1, "maximum": 720, "description": "Claim age that marks a row takeover-eligible; defaults to 24 (the hygiene checker's rule)." },
+                        "ready_limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "How many ready open rows to return, oldest priority first; defaults to 10." },
+                    },
+                    "additionalProperties": false,
+                }),
                 &READ_HINTS,
             ),
             tool(
@@ -541,6 +569,7 @@ impl Server {
             "example_parity" => self.tool_example_parity(),
             "backlog_query" => backlog::query(&self.repo_root, arguments),
             "backlog_validate" => backlog::validate(&self.repo_root),
+            "backlog_board" => backlog::board(&self.repo_root, arguments),
             "backlog_claim" => backlog::claim(&self.repo_root, arguments),
             "backlog_update" => backlog::update(&self.repo_root, arguments),
             "backlog_append" => backlog::append(&self.repo_root, arguments),
@@ -795,7 +824,130 @@ mod tests {
             response["result"]["capabilities"]["tools"]["listChanged"],
             false
         );
+        assert_eq!(
+            response["result"]["capabilities"]["resources"]["subscribe"],
+            false
+        );
+        assert!(response["result"]["capabilities"]["prompts"].is_object());
         assert_eq!(response["result"]["serverInfo"]["name"], SERVER_NAME);
+        assert!(response["result"]["instructions"]
+            .as_str()
+            .is_some_and(|text| text.contains("verification_plan")));
+    }
+
+    #[test]
+    fn initialize_negotiates_the_protocol_revision() {
+        let supported = request(
+            &server(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": { "protocolVersion": "2024-11-05" },
+            }),
+        );
+        assert_eq!(supported["result"]["protocolVersion"], "2024-11-05");
+
+        let unknown = request(
+            &server(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "initialize",
+                "params": { "protocolVersion": "1999-01-01" },
+            }),
+        );
+        assert_eq!(unknown["result"]["protocolVersion"], PROTOCOL_VERSION);
+    }
+
+    #[test]
+    fn resources_list_read_and_templates() {
+        let server = server();
+        let listed = request(
+            &server,
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "resources/list" }),
+        );
+        let resources = listed["result"]["resources"].as_array().expect("resources");
+        assert!(resources
+            .iter()
+            .any(|entry| entry["uri"] == "ngrs://repo/docs/backlog.md"));
+
+        let read = request(
+            &server,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "resources/read",
+                "params": { "uri": "ngrs://repo/Cargo.toml" },
+            }),
+        );
+        let text = read["result"]["contents"][0]["text"]
+            .as_str()
+            .expect("text");
+        assert!(text.contains("native-gui-rs"));
+
+        let templates = request(
+            &server,
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/templates/list" }),
+        );
+        assert_eq!(
+            templates["result"]["resourceTemplates"][0]["uriTemplate"],
+            "ngrs://repo/{path}"
+        );
+
+        // Unknown URIs are protocol-level errors (-32002), not tool errors.
+        let missing = request(
+            &server,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "resources/read",
+                "params": { "uri": "ngrs://repo/../escape" },
+            }),
+        );
+        assert_eq!(missing["error"]["code"], -32002);
+
+        let nameless = request(
+            &server,
+            json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read" }),
+        );
+        assert_eq!(nameless["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn prompts_list_and_get_round_trip() {
+        let server = server();
+        let listed = request(
+            &server,
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "prompts/list" }),
+        );
+        let prompts = listed["result"]["prompts"].as_array().expect("prompts");
+        assert!(prompts.iter().any(|entry| entry["name"] == "add-widget"));
+
+        let fetched = request(
+            &server,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "prompts/get",
+                "params": { "name": "test-matrix", "arguments": { "task": "Cocoa lane" } },
+            }),
+        );
+        let text = fetched["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .expect("prompt text");
+        assert!(text.contains("Cocoa lane"));
+
+        let unknown = request(
+            &server,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "prompts/get",
+                "params": { "name": "nope" },
+            }),
+        );
+        assert_eq!(unknown["error"]["code"], -32602);
     }
 
     #[test]
@@ -822,23 +974,46 @@ mod tests {
                 "example_parity",
                 "backlog_query",
                 "backlog_validate",
+                "backlog_board",
                 "backlog_claim",
                 "backlog_update",
                 "backlog_append",
                 "verification_plan",
                 "run_lane",
                 "gallery_verify",
-                "example_run"
+                "example_run",
+                "widget_props",
+                "ui_snippet",
+                "new_widget_scaffold",
+                "new_example_pair",
+                "docs_lookup"
             ]
         );
-        for tool in tools {
-            assert_eq!(tool["inputSchema"]["type"], "object", "schema for {tool}");
+        for entry in tools {
+            assert_eq!(entry["inputSchema"]["type"], "object", "schema for {entry}");
             assert!(
-                tool["description"]
+                entry["description"]
                     .as_str()
                     .is_some_and(|text| !text.is_empty()),
-                "description for {tool}"
+                "description for {entry}"
             );
+            // Every tool carries a human title and full behavior hints, so
+            // hosts can auto-approve read-only calls and warn before writes.
+            assert!(
+                entry["title"].as_str().is_some_and(|text| !text.is_empty()),
+                "title for {entry}"
+            );
+            let annotations = &entry["annotations"];
+            assert!(annotations["readOnlyHint"].is_boolean(), "{entry}");
+            assert!(annotations["destructiveHint"].is_boolean(), "{entry}");
+            assert!(annotations["idempotentHint"].is_boolean(), "{entry}");
+            assert_eq!(annotations["openWorldHint"], false, "{entry}");
+        }
+        // Read-only tools must never be advertised as destructive.
+        for entry in tools {
+            if entry["annotations"]["readOnlyHint"] == true {
+                assert_eq!(entry["annotations"]["destructiveHint"], false, "{entry}");
+            }
         }
     }
 

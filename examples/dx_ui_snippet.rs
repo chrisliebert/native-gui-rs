@@ -33,5 +33,8 @@ fn main() {
     // <<< ui_snippet (generated)
 
     ui.show(root).expect("show the playground window");
-    println!("ui_snippet golden example: {root:?} + {} widgets", ui.widget_count());
+    println!(
+        "ui_snippet golden example: {root:?} + {} widgets",
+        ui.widget_count()
+    );
 }

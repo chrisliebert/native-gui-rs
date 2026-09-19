@@ -208,6 +208,16 @@ static STATIC_LANES: &[LaneSpec] = &[
         exit_criteria: "exit 0",
     },
     LaneSpec {
+        id: "mcp_smoke",
+        description:
+            "Scripted end-to-end stdio session (tools, annotations, resources, prompts, backlog).",
+        program: "python",
+        args: &["scripts/mcp_stdio_smoke.py"],
+        platforms: &[],
+        default_timeout_secs: 600,
+        exit_criteria: "exit 0; every check passes",
+    },
+    LaneSpec {
         id: "book_check",
         description: "Book hygiene: SUMMARY parity, skeletons, links, outline references.",
         program: "python",
@@ -233,6 +243,16 @@ static STATIC_LANES: &[LaneSpec] = &[
         platforms: &[],
         default_timeout_secs: 300,
         exit_criteria: "exit 0; 0 issues (warnings allowed)",
+    },
+    LaneSpec {
+        id: "mojibake_check",
+        description:
+            "UTF-8 hygiene guard for the docs reading path (root Markdown, docs/**, book/**).",
+        program: "python",
+        args: &["scripts/check_mojibake.py"],
+        platforms: &[],
+        default_timeout_secs: 300,
+        exit_criteria: "exit 0; no code-page damage in the scanned set",
     },
     LaneSpec {
         id: "example_coverage",
@@ -492,6 +512,13 @@ static PATH_RULES: &[PathRule] = &[
         reason: "native example changes need both lanes' example checks and coverage wiring",
     },
     PathRule {
+        prefixes: &["examples/"],
+        suffixes: &[".rs"],
+        lanes: &["check_examples", "example_coverage"],
+        reason:
+            "example sources must compile with default features and stay wired into the runners",
+    },
+    PathRule {
         prefixes: &["examples/mock_"],
         suffixes: &[".rs"],
         lanes: &["mock_tests", "example_coverage"],
@@ -528,10 +555,30 @@ static PATH_RULES: &[PathRule] = &[
         reason: "book edits must keep SUMMARY, links, and the outline in sync",
     },
     PathRule {
+        prefixes: &[
+            "README.md",
+            "AGENTS.md",
+            "CONTRIBUTING.md",
+            "CHANGELOG.md",
+            "docs/",
+            "book/",
+            ".github/skills/",
+        ],
+        suffixes: &[".md"],
+        lanes: &["mojibake_check"],
+        reason: "markdown on the docs reading path must stay valid UTF-8",
+    },
+    PathRule {
         prefixes: &["tools/mcp/"],
         suffixes: &[],
-        lanes: &["mcp_tests"],
-        reason: "MCP server changes need its own test suite",
+        lanes: &["mcp_tests", "mcp_smoke"],
+        reason: "MCP server changes need its own test suite and the scripted stdio session",
+    },
+    PathRule {
+        prefixes: &["scripts/mcp_stdio_smoke.py", ".vscode/mcp.json"],
+        suffixes: &[],
+        lanes: &["mcp_smoke"],
+        reason: "editor wiring and the smoke script must still drive a full protocol session",
     },
     PathRule {
         prefixes: &["Cargo.toml", "Cargo.lock", ".github/workflows/"],
@@ -622,10 +669,17 @@ pub fn verification_plan(repo_root: &Path, arguments: &Value) -> ToolResult {
             ToolError::InvalidArguments("changed_paths entries must be strings".to_owned())
         })?;
         let normalized = normalize(path);
-        let before = lanes.len();
-        lanes_for_path(repo_root, &normalized, &mut lanes);
-        if lanes.len() == before && !is_known_no_lane(&normalized) {
+        // Attribute lanes per path, then merge: a second path that resolves to
+        // the same lane must not look like a path with no rule.
+        let mut path_lanes: Vec<(String, String)> = Vec::new();
+        lanes_for_path(repo_root, &normalized, &mut path_lanes);
+        if path_lanes.is_empty() && !is_known_no_lane(&normalized) {
             unknown.push(normalized.clone());
+        }
+        for (id, reason) in path_lanes {
+            if !lanes.iter().any(|(existing, _)| existing == &id) {
+                lanes.push((id, reason));
+            }
         }
         normalized_paths.push(normalized);
     }
@@ -1188,13 +1242,37 @@ mod tests {
     }
 
     #[test]
-    fn plan_is_explicitly_empty_for_prose_only_changes() {
-        let payload = plan(&["README.md", "docs/team-notes.md"]);
-        assert_eq!(lane_ids_of(&payload).len(), 0);
+    fn plan_attributes_lanes_per_path_not_by_dedupe_order() {
+        // Regression: two paths resolving to the same lane set must not be
+        // reported as rule-less just because the second added nothing new.
+        let payload = plan(&["tools/mcp/src/lib.rs", "tools/mcp/src/verify.rs"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"mcp_tests".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"mcp_smoke".to_owned()), "{lanes:?}");
         assert!(payload["paths_without_lanes"]
             .as_array()
             .unwrap()
             .is_empty());
+
+        // A non-paired example (like the generated golden sample) still needs
+        // the example lanes.
+        let payload = plan(&["examples/dx_ui_snippet.rs"]);
+        let lanes = lane_ids_of(&payload);
+        assert!(lanes.contains(&"check_examples".to_owned()), "{lanes:?}");
+        assert!(lanes.contains(&"example_coverage".to_owned()), "{lanes:?}");
+    }
+
+    #[test]
+    fn plan_routes_prose_only_changes_to_the_utf8_guard() {
+        let payload = plan(&["README.md", "docs/team-notes.md"]);
+        assert_eq!(lane_ids_of(&payload), vec!["mojibake_check"]);
+        assert!(payload["paths_without_lanes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        // Non-Markdown prose files still need no lane at all.
+        let payload = plan(&["LICENSE"]);
+        assert_eq!(lane_ids_of(&payload).len(), 0);
     }
 
     #[test]

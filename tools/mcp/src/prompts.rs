@@ -233,8 +233,7 @@ fn protocol_text(name: &str, arguments: &Value) -> Option<String> {
         }
         "claim-backlog-item" => {
             let id = argument("id").unwrap_or_else(|| "the highest-value open row".to_owned());
-            let task = argument("task")
-                .unwrap_or_else(|| "the row's own item text".to_owned());
+            let task = argument("task").unwrap_or_else(|| "the row's own item text".to_owned());
             Some(format!(
                 "Land one backlog row (`docs/backlog.md` is the shared work table).\n\n\
                  Row: {id}\n\
@@ -357,7 +356,8 @@ mod tests {
         assert!(text.contains("verification_plan"));
         assert!(text.contains("run_lane"));
 
-        let parsed = get(&repo(), "claim-backlog-item", &json!({ "id": "B-284" })).expect("payload");
+        let parsed =
+            get(&repo(), "claim-backlog-item", &json!({ "id": "B-284" })).expect("payload");
         let text = parsed["messages"][0]["content"]["text"].as_str().unwrap();
         assert!(text.contains("B-284"));
         assert!(text.contains("backlog_claim"));
@@ -374,7 +374,9 @@ mod tests {
     fn frontmatter_parser_handles_the_real_skills() {
         // Every registered skill parses a description out of its frontmatter.
         for prompt in PROMPTS {
-            let Some(path) = prompt.skill_path else { continue };
+            let Some(path) = prompt.skill_path else {
+                continue;
+            };
             let text = read_repo_text(&repo(), path).expect("skill readable");
             let description = frontmatter_description(&text);
             assert!(description.is_some(), "{path} frontmatter not parsed");

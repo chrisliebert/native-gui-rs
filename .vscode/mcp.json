@@ -3,7 +3,12 @@
     "rustAnalyzer": {
       "type": "stdio",
       "command": "${userHome}/.cargo/bin/rust-analyzer-mcp",
-      "args": ["--features", "gtk-backend"],
+      "cwd": "${workspaceFolder}"
+    },
+    "nativeGuiRs": {
+      "type": "stdio",
+      "command": "cargo",
+      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }
