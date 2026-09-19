@@ -116,7 +116,8 @@ Checks:
 
 ### Headless app walkthroughs
 
-Run the application-level workflows without a display:
+Run the application-level workflows without a display (`bash scripts/run_mock_widget_examples.sh`
+runs every `mock_*` walkthrough in one lane; CI runs it on the Linux mock cell):
 
 ```bash
 cargo run --example mock_widget_data_grid
@@ -125,6 +126,15 @@ cargo run --example mock_wysiwyg_editor
 
 These checks exercise state transitions and shared events; they complement, but
 do not replace, the native smoke checks above.
+
+[`docs/example-contract-audit.md`](example-contract-audit.md) (EXAMPLE-AUDIT-001,
+B-509) maps every app-style claim in the README, the PRDs, the showcase design,
+and the WYSIWYG coverage ledger to the walkthrough scenario, unit test, or native
+lane that proves it - consult it to find the check behind a claim (or to confirm
+that a claim has none) before adding another. Its companion
+`scripts/check_example_coverage.py` keeps the pair and runner wiring honest
+(`gui_widget_*`/`mock_widget_*` twins, every `mock_*` in the runner lane, every
+`gui_*` in a native runner).
 
 ## Canvas drawing conformance
 

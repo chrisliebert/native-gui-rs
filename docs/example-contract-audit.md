@@ -273,8 +273,8 @@ and the CAP bullets). Same check classes.
 | `gui_keyboard` / `mock_keyboard` | `KeyDown -> Char -> KeyUp` ordering, IME preedit/commit lifecycle, contract guards, bounded log | L1 scenarios 1–11 | verified |
 | `gui_access` / `mock_access` | Portable roles, names/descriptions, state projection, action vocabulary, live `set_enabled` effect | L1 scenarios 1–10; `access_core.rs` (`L0`, 5 tests) | verified |
 | `gui_artprov` / `mock_artprov` | Role rasters per DPI variant and theme; re-resolution on mode change; BMP bridge; typed Mock no-OS-art error | L1 scenarios 1–9 | verified |
-| `gui_i18n` / `mock_i18n` | Locale chain, plurals, number/date formatting, runtime switch re-render | L1 scenarios 1–5; `src/i18n.rs` (`L2`, 16 tests) | verified |
-| `gui_ui_macro` / `mock_ui_macro` | `ui!` tree build, id binding, store notifications, `menu!` | L1 scenarios 1–5 | verified |
+| `mock_i18n` (no native twin; the native surface is the Showcase A11y & i18n page) | Locale chain, plurals, number/date formatting, runtime switch re-render | L1 scenarios 1–5; `src/i18n.rs` (`L2`, 16 tests) | verified |
+| `mock_ui_macro` (no native binary; the native surfaces are `gui_declarative_demo` and the Showcase Declarative page) | `ui!` tree build, id binding, store notifications, `menu!` | L1 scenarios 1–5 | verified |
 
 ## 4. PRD scope notes
 

@@ -96,7 +96,7 @@ no captures yet).
 
 ## App-style example coverage
 
-App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` twins run under default features in CI via `scripts/run_mock_widget_examples.sh`; the `gui_*` entries run in L3 via the native run scripts.
+App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` twins run under default features in CI via `scripts/run_mock_widget_examples.sh`; the `gui_*` entries run in L3 via the native run scripts. The claim-to-check mapping for every pair (what each walkthrough scenario and unit test proves, plus the native-only residues) lives in [`example-contract-audit.md`](example-contract-audit.md).
 
 | App | Native | Mock walkthrough |
 |---|---|---|
@@ -119,6 +119,9 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Tab order | `gui_taborder` | `mock_taborder` |
 | Keyboard / IME | `gui_keyboard` | `mock_keyboard` |
 | Accessibility | `gui_access` | `mock_access` |
+| Stock art provider | `gui_artprov` | `mock_artprov` |
+| Localization | — (native surface: the Showcase A11y & i18n page) | `mock_i18n` |
+| `ui!` macro | — (native surfaces: `gui_declarative_demo`, the Showcase Declarative page) | `mock_ui_macro` |
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
