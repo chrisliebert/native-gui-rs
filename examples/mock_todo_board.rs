@@ -16,6 +16,8 @@ fn main() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
+    // 1. Build the board, attach the layout root, seed three tasks, and show
+    // the window.
     let mut board = todo_board::TodoBoard::build(&mut ui).expect("build board");
     ui.set_layout_root(board.widgets.window)
         .expect("layout root");
@@ -36,16 +38,18 @@ fn main() {
     let status = board.widgets.status;
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 3);
 
-    // Idle render is a no-op: retained bindings skip unchanged values (F5/
+    // 2. Idle renders are no-ops: retained bindings skip unchanged values (F5/
     // DX-005; the old per-column dirty flags are gone).
     assert_eq!(board.render(&mut ui).expect("idle render"), 0);
 
-    // The status label uses the canonical shared formatter (F6).
+    // 3. The status label uses the canonical shared formatter (F6).
     assert_eq!(
         ui.widget(status).unwrap().text.as_deref(),
         Some(status_text(&board.state).as_str())
     );
 
+    // 4. Select the first task and click "→": it moves to In Progress and the
+    // column lists, status line, and progress bar all follow.
     // Simulate native events: select the first task, then click "→".
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: todo_list,
@@ -81,10 +85,10 @@ fn main() {
     assert_eq!(ui.widget(board.widgets.progress).unwrap().value, Some(0));
 
     // After the move the bindings are current again: another render writes
-    // nothing (identical behavior to the former dirty-flag rendering).
+    // nothing (5; identical behavior to the former dirty-flag rendering).
     assert_eq!(board.render(&mut ui).expect("idle render after move"), 0);
 
-    // Delete a task via the column button.
+    // 6. Delete a task via the column button.
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: todo_list,
         index: Some(0),
@@ -104,7 +108,7 @@ fn main() {
         vec!["Ship 1.0".to_owned()]
     );
 
-    // Duplicate titles are preserved verbatim — selection identity is the
+    // 7. Duplicate titles are preserved verbatim - selection identity is the
     // index, never the text (F3).
     let (mutations, quit) = board.apply(&[Action::AddTask("Ship 1.0".to_owned())]);
     assert_eq!((mutations, quit), (1, false));
@@ -114,7 +118,7 @@ fn main() {
         vec!["Ship 1.0".to_owned(), "Ship 1.0".to_owned()]
     );
 
-    // Regression (F4): two "→" clicks in ONE dispatch batch move exactly
+    // 8. Regression (F4): two "→" clicks in ONE dispatch batch move exactly
     // one task — the selection is consumed by the first click.
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: todo_list,
@@ -145,7 +149,7 @@ fn main() {
         ]
     );
 
-    // Pressing Enter in the input submits a task (TextSubmitted, R4).
+    // 9. Pressing Enter in the input submits a task (TextSubmitted, R4).
     ui.backend_mut().push_event(UiEvent::TextSubmitted {
         widget_id: board.widgets.input,
         text: "New task from Enter".to_owned(),
@@ -162,7 +166,7 @@ fn main() {
         .data_list_items
         .contains(&"New task from Enter".to_owned()));
 
-    // Delete with no selection shows feedback instead of failing (F1).
+    // 10. Delete with no selection shows feedback instead of failing (F1).
     ui.backend_mut().push_event(UiEvent::Clicked {
         widget_id: board.widgets.column(Column::ToDo).delete,
     });
@@ -184,7 +188,7 @@ fn main() {
         "status was: {status_text_shown}"
     );
 
-    // Persistence round-trip: save, wipe state, load, verify.
+    // 11. Persistence round-trip: save, wipe state, load, verify.
     let path = std::env::temp_dir().join("ngrs_mock_todo_board.json");
     board.save_to(&path).expect("save");
     board.state = todo_board::AppState::default();
@@ -194,7 +198,7 @@ fn main() {
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 2);
     let _ = std::fs::remove_file(&path);
 
-    // A foreign version is rejected, keeping defaults (R6).
+    // 12. A foreign version is rejected, keeping defaults (R6).
     let path = std::env::temp_dir().join("ngrs_mock_todo_board_v99.json");
     std::fs::write(
         &path,
@@ -208,7 +212,7 @@ fn main() {
     let _ = std::fs::remove_file(&path);
 
     println!(
-        "TODO board mock flow OK ({} widgets, {} tasks)",
+        "mock_todo_board PASS — 12 scenarios, {} widgets, {} tasks",
         ui.widget_count(),
         board.state.progress().1
     );
