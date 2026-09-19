@@ -1,5 +1,8 @@
 # Preface
 
+![Five complete desktop applications built on one shared widget model](../../docs/screenshots/blog/desktop-composition.png)
+*Figure F.1: Five complete desktop applications built on the same shared widget and event model (authored card; application captures from the Windows Win32 lane).*
+
 ## The problem this book solves
 
 There is a decision every Rust desktop developer eventually faces: how do you put a

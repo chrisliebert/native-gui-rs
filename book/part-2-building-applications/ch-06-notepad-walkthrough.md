@@ -25,6 +25,12 @@ this library, so it is worth studying slowly.
 ![Notepad running with native Windows controls](../../docs/screenshots/windows/apps/gui_notepad.png)
 *Figure 6.1: The repository's Notepad example running on Windows Win32 (gui_notepad).* 
 
+The same application runs on the other gate lane without a change to its shared
+core:
+
+![Notepad running with native GTK4 controls on Linux](../../docs/screenshots/linux/apps/gui_notepad.png)
+*Figure 6.2: The same Notepad example on Linux GTK4 — identical shared core and event routing, authentic Adwaita chrome (gui_notepad).*
+
 The repository's application examples — notepad, calculator, todo board, file
 manager, paint, photo gallery, and the WYSIWYG builder — all share one structure:
 

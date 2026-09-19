@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
+![The widget vocabulary the project treats as a closed contract](../../docs/screenshots/blog/widget-vocabulary.png)
+*Figure P6.1: The widget vocabulary the project treats as a closed contract (authored figure).*
+
 The last two chapters are about the project as a place to work, and as a bet on the
 future:
 

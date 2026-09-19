@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part. The chapters follow in order.*
 
+![A native window with genuine OS controls](../../docs/screenshots/blog/native-window.png)
+*Figure P1.1: A native window with genuine operating-system controls — the book's starting claim (authored card; Windows Win32 capture).*
+
 Part I is the part you read once and return to. It answers three questions before you
 write a line of application code:
 

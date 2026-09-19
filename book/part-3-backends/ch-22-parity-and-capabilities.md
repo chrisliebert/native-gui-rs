@@ -47,6 +47,22 @@ binaries running on the two gate lanes.
 ![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
 *Figure 22.2: The same gui_widget_slider example on Win32 (top) and GTK4 (bottom): the classic trackbar versus the Adwaita scale, both driving the same ValueChanged contract (gui_widget_slider).*
 
+More of the vocabulary on the same two lanes — plus, for context, the third lane as
+it stands today (Chapter 21):
+
+![Checkbox on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png)
+![Checkbox on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_checkbox.png)
+![Checkbox on macOS Cocoa (in development)](../../docs/screenshots/macos/widgets/gui_widget_checkbox.png)
+*Figure 22.3: The same gui_widget_checkbox example on Win32, GTK4, and macOS Cocoa (top to bottom) — the third lane is in development (gui_widget_checkbox).*
+
+![TextInput on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)
+![TextInput on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)
+*Figure 22.4: The same gui_widget_text_input example on Win32 (top) and GTK4 (bottom) — a native EDIT with its caret versus an Entry with its focus ring (gui_widget_text_input).*
+
+![Tabs on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tabs.png)
+![Tabs on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_tabs.png)
+*Figure 22.5: The same gui_widget_tabs example on Win32 (top) and GTK4 (bottom) — the classic tab control versus the Adwaita notebook (gui_widget_tabs).*
+
 ## The matrix: cells and levels
 
 The testing plan (`plan/infrastructure-testing-matrix-1.md`) defines seven cells; the

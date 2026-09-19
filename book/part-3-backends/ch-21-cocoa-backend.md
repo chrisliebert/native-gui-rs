@@ -70,6 +70,14 @@ flowchart LR
 
 *Figure 21.1: The AppKit architecture the design targets — one application run loop, with target/action and delegate callbacks normalized into the backend's event queue (design intent; Cocoa is in development).*
 
+The design is not only on paper: the lane has a working core control set, and the
+captures below come from its reviewed screenshot corpus (Chapter 25 covers how that
+corpus is produced and audited):
+
+![Button control rendered natively on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)
+![Notepad application running natively on macOS Cocoa](../../docs/screenshots/macos/apps/gui_notepad.png)
+*Figure 21.2: The lane's native rendering today: a Button and the Notepad application on macOS Cocoa (in development — documented but not yet GA; macOS capture corpus).*
+
 ## The `objc2` migration
 
 The lane's dependencies today are the older `cocoa` and `objc` crates — and the

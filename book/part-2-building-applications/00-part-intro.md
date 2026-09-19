@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
+![The Controls Lab with every subsystem live](../../docs/screenshots/windows/apps/gui_controls_lab.png)
+*Figure P2.1: The Controls Lab — every application-facing subsystem in one live window (gui_controls_lab; Windows Win32).*
+
 Part II is the working half of the book. It assumes you have read Part I — or at
 least Chapter 3 and 4 — and takes you through every application-facing subsystem in
 the order a real application needs them:

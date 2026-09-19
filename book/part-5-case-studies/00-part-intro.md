@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
+![The TODO board: the smallest complete application in the case-study family](../../docs/screenshots/windows/apps/gui_todo_board.png)
+*Figure P5.1: The TODO board — the smallest complete application in the case-study family (gui_todo_board; Windows Win32).*
+
 Documentation explains parts; architecture shows assemblies. Part V follows five
 complete applications from requirements to shipped example, each built with the
 patterns from Part II and each exercising a different corner of the library:

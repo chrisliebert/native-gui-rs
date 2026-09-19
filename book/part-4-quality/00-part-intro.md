@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
+![A rendered DataGrid from the screenshot corpus](../../docs/screenshots/blog/data-grid.png)
+*Figure P4.1: Visual evidence from the capture lane — a rendered DataGrid from the screenshot corpus (authored card).*
+
 A cross-platform library is only as good as its evidence. Part IV documents how this
 project produces and audits that evidence — and doubles as a playbook you can copy
 for your own applications.

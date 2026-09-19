@@ -2,6 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
+![The backend seam: one shared model dispatching to the native lanes and the Mock reference](../../docs/screenshots/blog/architecture-diagram.png)
+*Figure P3.1: The backend seam — one shared model dispatching to the native lanes and the Mock reference (authored figure).*
+
 Below the seam, the same contract has four very different implementations. Part III
 is the contributor's half of the book, and it is the part that most distinguishes it
 from typical framework documentation: it does not stop at "your code runs
