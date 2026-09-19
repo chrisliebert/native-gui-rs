@@ -30,8 +30,16 @@ styled-text = []
 webview = []
 advanced-controls = ["property-grid", "styled-text", "webview"]
 
+# Benchmark toolchain (B-452, host-only): Criterion is optional so the default
+# `cargo check --examples`/`--tests` graph never pulls it - its `alloca`
+# dependency compiles C code and needs a target `cc`, which broke the
+# cross-target Cocoa example lanes on Windows/Linux hosts. The Criterion bench
+# targets require this feature: `cargo bench --features bench`.
+bench = ["dep:criterion"]
+
 [dependencies]
 ash = { version = "0.38", optional = true }
+criterion = { version = "0.8.2", optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 taffy = "0.14.0"
@@ -84,21 +92,32 @@ image = { version = "0.25", default-features = false, features = [
   "bmp",
   "webp",
 ] }
-criterion = "0.8.2"
+# `criterion` is deliberately NOT a dev-dependency here: dev-dependencies are
+# compiled for every example/test target, which dragged `alloca` (cc) into the
+# cross-target lanes. It is an optional host dependency behind the `bench`
+# feature instead (B-452).
 
 # Backlog B-326 / DEFENSE-001: Criterion benchmark suite (MockBackend, headless).
+# The three Criterion targets require the optional `bench` feature (B-452), so
+# the default example/test dependency graph stays free of criterion's
+# C-compiling `alloca` transitive.
 [[bench]]
 name = "widget_creation"
 harness = false
+required-features = ["bench"]
 
 [[bench]]
 name = "event_dispatch"
 harness = false
+required-features = ["bench"]
 
 [[bench]]
 name = "layout_computation"
 harness = false
+required-features = ["bench"]
 
+# Plain counting-allocator harness: no criterion surface, so it stays runnable
+# without the feature (`cargo bench --bench memory_footprint`).
 [[bench]]
 name = "memory_footprint"
 harness = false

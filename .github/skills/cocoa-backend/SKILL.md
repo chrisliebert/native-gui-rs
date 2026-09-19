@@ -24,7 +24,7 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 | `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]`, **both optional and enabled by `cocoa-backend = ["dep:cocoa", "dep:objc"]`** — both crates are deprecated upstream ("use the objc2-app-kit crate instead"); migration decision tracked as B-177. |
 | `src/backend/mod.rs` | `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]` — aligned with the GTK/Win32 gating. |
 | `examples/common/platform_backend.rs` | **macOS arm present (B-440, 2026-09-17)**: `NativeBackend = MacosBackend`, `make_backend`, and the `Ui::run_until_closed` AppKit pump; 54 example/bin files carry the macOS guard and `gui_paint` has a macOS `main`. Verified on a real Mac: `cargo build --features cocoa-backend --examples` exit 0. |
-| Toolchain | `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` **works from Windows/Linux hosts** (type-check only; no linking; verified 2026-09-18, rustc 1.94.1). The `--examples` cross-check is blocked off-Mac (criterion → alloca needs a Darwin `cc`; exits 101) — run it on the Mac; tracked as B-452. |
+| Toolchain | `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa-backend` **work from Windows/Linux hosts** (type-check only; no linking; examples/tests re-verified 2026-09-18, rustc 1.94.1, after B-452 moved Criterion behind the optional `bench` feature — the old `alloca`/`cc` blocker is gone). |
 
 ## Files to touch, in order
 
@@ -101,9 +101,10 @@ cargo check --target aarch64-apple-darwin --lib --features cocoa-backend   # wor
 cargo test && cargo check --examples          # host Mock regression
 ```
 
-The examples cross-check (`cargo check --target aarch64-apple-darwin --examples --features cocoa-backend`)
-currently needs a Mac or CI: off-Mac it fails inside the criterion dev-dependency
-chain (`alloca` → missing Darwin `cc`; B-452). Runtime behavior and screenshots
+The examples and tests cross-checks (`cargo check --target aarch64-apple-darwin
+--examples/--tests --features cocoa-backend`) now run off-Mac as well (B-452
+resolved 2026-09-18: Criterion lives behind the optional `bench` feature, so the
+target graphs no longer pull `alloca`/`cc`). Runtime behavior and screenshots
 are Mac-only regardless (MATRIX-007 is compile-only today).
 
 ## Next macOS session (prepared 2026-09-18)
