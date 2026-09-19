@@ -258,6 +258,10 @@ jobs:
         run: python3 scripts/check_claims.py
       - name: Check claim ledger self-tests
         run: python3 scripts/check_claims.py --self-test
+      - name: Check for committed secrets
+        run: python3 scripts/check_secrets.py
+      - name: Check secret-scan self-tests
+        run: python3 scripts/check_secrets.py --self-test
       - name: Check shell script syntax
         run: |
           for script in scripts/*.sh; do
