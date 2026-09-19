@@ -2203,6 +2203,27 @@ fn shortcut_parts(shortcut: &str) -> (String, NSEventModifierFlags) {
     (key, modifiers)
 }
 
+/// Clamps an insert index to `[0, item_count]` so a stale index can never
+/// panic AppKit (`NSMenu insertItem:atIndex:` raises on an out-of-range
+/// index). Used by `insert_menu_item` (MENU-002b, B-466).
+fn clamp_menu_insert_index(item_count: isize, index: usize) -> isize {
+    (index as isize).clamp(0, item_count.max(0))
+}
+
+/// Finds the `(menu, item)` key for a leaf menu item by its item id
+/// (MENU-002b, B-466). Leaf items are keyed by both ids because the backend
+/// must still recover the owning `NSMenu` from the item-id-only surface the
+/// shared `Ui` forwards to a backend.
+fn menu_item_key_for_id(
+    items: &HashMap<(MenuId, MenuItemId), id>,
+    item_id: MenuItemId,
+) -> Option<(MenuId, MenuItemId)> {
+    items
+        .keys()
+        .find(|(_, stored)| *stored == item_id)
+        .copied()
+}
+
 struct NativeWidget {
     view: id,
     kind: WidgetKind,
@@ -2225,6 +2246,13 @@ pub struct MacosBackend {
     menu_items: HashMap<(MenuId, MenuItemId), id>,
     /// Retained action target per menu item.
     menu_item_targets: HashMap<(MenuId, MenuItemId), id>,
+    /// `NSMenuItem` per submenu (the row that links the submenu into its
+    /// parent), retained so `remove_submenu` can detach it directly
+    /// (MENU-002b, B-466).
+    submenu_items: HashMap<MenuId, id>,
+    /// Parent menu id per submenu, mirroring `Ui` bookkeeping so a nested
+    /// submenu subtree can be released without walking the AppKit item array.
+    menu_parents: HashMap<MenuId, MenuId>,
     /// Resolved theme applied by `set_theme` (CAP-004b).
     theme: Option<Theme>,
     /// Per-widget overrides re-applied after theme application so switching
@@ -2273,6 +2301,8 @@ impl MacosBackend {
                 menus: HashMap::new(),
                 menu_items: HashMap::new(),
                 menu_item_targets: HashMap::new(),
+                submenu_items: HashMap::new(),
+                menu_parents: HashMap::new(),
                 theme: None,
                 theme_overrides: HashMap::new(),
                 appearance_observer: Some(observer),
@@ -2292,6 +2322,25 @@ impl MacosBackend {
 
     fn kind_of(&self, widget_id: WidgetId) -> GuiResult<WidgetKind> {
         Ok(self.native(widget_id)?.kind)
+    }
+
+    /// Collects a submenu and every nested submenu beneath it by walking the
+    /// backend's parent links (MENU-002b, B-466). The shared `Ui` layer does
+    /// the same walk over its own bookkeeping, but the backend needs its own
+    /// copy to release the AppKit objects.
+    fn collect_submenu_subtree(&self, root: MenuId) -> Vec<MenuId> {
+        let mut subtree = vec![root];
+        let mut index = 0;
+        while index < subtree.len() {
+            let current = subtree[index];
+            index += 1;
+            for (child, parent) in &self.menu_parents {
+                if *parent == current && !subtree.contains(child) {
+                    subtree.push(*child);
+                }
+            }
+        }
+        subtree
     }
 
     /// Applies the active theme's defaults to one widget: window background,
@@ -2472,6 +2521,9 @@ impl Drop for MacosBackend {
                 release_object(target);
             }
             for (_, item) in self.menu_items.drain() {
+                release_object(item);
+            }
+            for (_, item) in self.submenu_items.drain() {
                 release_object(item);
             }
             for (_, menu) in self.menus.drain() {
@@ -2950,8 +3002,11 @@ impl Backend for MacosBackend {
             release_object(title);
             NSMenuItem::setSubmenu_(item, submenu);
             NSMenu::addItem_(parent, item);
-            // The parent menu retains the item; the backend retains the submenu.
-            release_object(item);
+            // The parent menu retains the item, and the backend retains both
+            // the submenu and the item so `remove_submenu` can detach the row
+            // directly without walking the AppKit item array (MENU-002b).
+            self.submenu_items.insert(submenu_id, item);
+            self.menu_parents.insert(submenu_id, parent_id);
             self.menus.insert(submenu_id, submenu);
         }
         Ok(())
@@ -3014,6 +3069,140 @@ impl Backend for MacosBackend {
             // the AppKit message directly (same pattern as the other menu
             // calls in this file).
             let _: () = msg_send![item, setEnabled: enabled];
+        }
+        Ok(())
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some((menu_id, _)) = menu_item_key_for_id(&self.menu_items, item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let item = self.menu_items[&(menu_id, item_id)];
+        unsafe {
+            let title = make_nsstring(text);
+            let _: () = msg_send![item, setTitle: title];
+            release_object(title);
+        }
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        unsafe {
+            let (key, modifiers) = match shortcut {
+                Some(shortcut) => shortcut_parts(shortcut),
+                None => (String::new(), NSEventModifierFlags::empty()),
+            };
+            let title = make_nsstring(text);
+            let key_string = make_nsstring(&key);
+            let item: id = NSMenuItem::initWithTitle_action_keyEquivalent_(
+                NSMenuItem::alloc(nil),
+                title,
+                sel!(ngrsHandleAction:),
+                key_string,
+            );
+            release_object(title);
+            release_object(key_string);
+            if item == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSMenuItem could not be created".to_owned(),
+                ));
+            }
+            let target = make_action_target(ACTION_KIND_MENU_ITEM, menu_id.0, item_id.0);
+            NSMenuItem::setTarget_(item, target);
+            NSMenuItem::setKeyEquivalentModifierMask_(item, modifiers);
+            let count: isize = msg_send![menu, numberOfItems];
+            let position = clamp_menu_insert_index(count, index);
+            let _: () = msg_send![menu, insertItem: item atIndex: position];
+            self.menu_item_targets.insert((menu_id, item_id), target);
+            self.menu_items.insert((menu_id, item_id), item);
+        }
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(key) = menu_item_key_for_id(&self.menu_items, item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let (menu_id, _) = key;
+        let item = match self.menu_items.remove(&key) {
+            Some(item) => item,
+            None => {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found: {}",
+                    item_id.0
+                )))
+            }
+        };
+        let target = self.menu_item_targets.remove(&key);
+        unsafe {
+            if let Some(menu) = self.menus.get(&menu_id).copied() {
+                let _: () = msg_send![menu, removeItem: item];
+            }
+            if let Some(target) = target {
+                release_object(target);
+            }
+            release_object(item);
+        }
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        if !self.menus.contains_key(&submenu_id) {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        }
+        let subtree = self.collect_submenu_subtree(submenu_id);
+        unsafe {
+            // Detach each submenu row from its parent menu and release the
+            // backend's retain on the row (MENU-002b, B-466).
+            for menu_id in &subtree {
+                if let Some(parent_id) = self.menu_parents.remove(menu_id) {
+                    if let Some(item) = self.submenu_items.remove(menu_id) {
+                        if let Some(parent) = self.menus.get(&parent_id).copied() {
+                            let _: () = msg_send![parent, removeItem: item];
+                        }
+                        release_object(item);
+                    }
+                }
+            }
+            // Release leaf items and their action targets that lived inside
+            // the removed menus.
+            let leaf_keys: Vec<(MenuId, MenuItemId)> =
+                self.menu_items.keys().copied().collect();
+            for key in leaf_keys {
+                if subtree.contains(&key.0) {
+                    if let Some(item) = self.menu_items.remove(&key) {
+                        release_object(item);
+                    }
+                    if let Some(target) = self.menu_item_targets.remove(&key) {
+                        release_object(target);
+                    }
+                }
+            }
+            // Release the removed NSMenu objects last, after their rows are gone.
+            for menu_id in &subtree {
+                if let Some(menu) = self.menus.remove(menu_id) {
+                    release_object(menu);
+                }
+            }
         }
         Ok(())
     }
@@ -4634,5 +4823,37 @@ mod tests {
     #[test]
     fn nsnumber_index_returns_none_for_nil() {
         assert_eq!(nsnumber_index(nil), None);
+    }
+
+    /// A stale insert index is clamped into `[0, numberOfItems]` so the AppKit
+    /// `insertItem:atIndex:` call can never receive an out-of-range index.
+    #[test]
+    fn clamp_menu_insert_index_bounds_stale_indices() {
+        assert_eq!(clamp_menu_insert_index(0, 0), 0);
+        assert_eq!(clamp_menu_insert_index(0, 5), 0);
+        assert_eq!(clamp_menu_insert_index(3, 0), 0);
+        assert_eq!(clamp_menu_insert_index(3, 2), 2);
+        assert_eq!(clamp_menu_insert_index(3, 3), 3);
+        assert_eq!(clamp_menu_insert_index(3, 99), 3);
+        assert_eq!(clamp_menu_insert_index(-1, 7), 0);
+    }
+
+    /// The `(menu, item)` key lookup recovers the owning menu from a bare item
+    /// id and rejects unknown ids, matching the item-id-only surface the
+    /// shared `Ui` forwards to a backend.
+    #[test]
+    fn menu_item_key_for_id_finds_matching_item_and_misses_others() {
+        let mut items = HashMap::new();
+        items.insert((MenuId(1), MenuItemId(10)), nil);
+        items.insert((MenuId(2), MenuItemId(11)), nil);
+        assert_eq!(
+            menu_item_key_for_id(&items, MenuItemId(10)),
+            Some((MenuId(1), MenuItemId(10)))
+        );
+        assert_eq!(
+            menu_item_key_for_id(&items, MenuItemId(11)),
+            Some((MenuId(2), MenuItemId(11)))
+        );
+        assert_eq!(menu_item_key_for_id(&items, MenuItemId(99)), None);
     }
 }
