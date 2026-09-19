@@ -7,7 +7,7 @@
 //! native entry point and the Mock walkthrough drive the same code.
 
 use native_gui_rs::{
-    Backend, Color, ContainerDirection, GuiResult, MenuItemId, Routes, Rgba, TaskEvent, ToolId,
+    Backend, Color, ContainerDirection, GuiResult, MenuItemId, Rgba, Routes, TaskEvent, ToolId,
     ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
@@ -164,7 +164,10 @@ pub fn build<B: Backend>(ui: &mut Ui<B>, state: &mut ShowcaseState) -> GuiResult
     ui.attach(root, nav)?;
     ui.set_position(nav, 20, 72)?;
     ui.set_size(nav, 220, 520)?;
-    let nav_rows: Vec<String> = PageId::ALL.iter().map(|page| page.label().to_owned()).collect();
+    let nav_rows: Vec<String> = PageId::ALL
+        .iter()
+        .map(|page| page.label().to_owned())
+        .collect();
     ui.set_data_list_items(nav, &nav_rows)?;
     ui.set_selected_index(nav, state.page.index())?;
 
@@ -399,7 +402,9 @@ pub fn handle<B: Backend>(
             ui.set_data_list_items(ids.pages.data.list_view, &state.data_list_rows())?;
         }
         UiEvent::SelectionChanged {
-            widget_id, selected, ..
+            widget_id,
+            selected,
+            ..
         } if widget_id == ids.pages.data.entries
             || widget_id == ids.pages.data.list_view
             || widget_id == ids.pages.data.tree =>
@@ -425,7 +430,10 @@ pub fn handle<B: Backend>(
         }
         UiEvent::Clicked { widget_id } if widget_id == ids.pages.data.copy_button => {
             state.data_note = match ui.copy_to_clipboard(ids.pages.data.entries) {
-                Ok(()) => format!("copied {} rows to the clipboard", state.data_list_rows().len()),
+                Ok(()) => format!(
+                    "copied {} rows to the clipboard",
+                    state.data_list_rows().len()
+                ),
                 Err(error) => format!("copy failed: {error}"),
             };
             ui.set_text(ids.pages.data.note, &state.data_note)?;
@@ -829,11 +837,7 @@ fn apply_log_visibility<B: Backend>(
     Ok(())
 }
 
-fn refresh_log<B: Backend>(
-    ui: &mut Ui<B>,
-    shell: &Shell,
-    state: &ShowcaseState,
-) -> GuiResult<()> {
+fn refresh_log<B: Backend>(ui: &mut Ui<B>, shell: &Shell, state: &ShowcaseState) -> GuiResult<()> {
     ui.set_data_list_items(shell.ids.log_list, &state.log.rows())?;
     ui.set_text(
         shell.ids.pages.controls.last_event,

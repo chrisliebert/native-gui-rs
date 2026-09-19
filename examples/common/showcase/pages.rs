@@ -306,15 +306,7 @@ fn optional_widget(
 
 fn build_overview<B: Backend>(ui: &mut Ui<B>, content: WidgetId) -> GuiResult<OverviewIds> {
     let container = page_container(ui, content)?;
-    label(
-        ui,
-        container,
-        "native-gui-rs Showcase",
-        10,
-        10,
-        880,
-        26,
-    )?;
+    label(ui, container, "native-gui-rs Showcase", 10, 10, 880, 26)?;
     label(
         ui,
         container,
@@ -870,10 +862,7 @@ fn build_look<B: Backend>(
                 ui.attach(container, image)?;
                 ui.set_position(image, 10 + index as i32 * 80, 170)?;
                 ui.set_size(image, 64, 64)?;
-                if ui
-                    .set_image_source(image, &path.to_string_lossy())
-                    .is_ok()
-                {
+                if ui.set_image_source(image, &path.to_string_lossy()).is_ok() {
                     icons[index] = Some(image);
                 }
             }
@@ -1064,10 +1053,18 @@ fn build_gpu<B: Backend>(
     ui.set_size(canvas, 420, 240)?;
 
     let handle_text = match ui.vulkan_canvas_handle(canvas) {
-        Ok(native_gui_rs::VulkanCanvasHandle::Win32 { .. }) => "handle: Win32 (HWND + HINSTANCE)".to_owned(),
-        Ok(native_gui_rs::VulkanCanvasHandle::Wayland { .. }) => "handle: Wayland (wl_surface + display)".to_owned(),
-        Ok(native_gui_rs::VulkanCanvasHandle::X11 { .. }) => "handle: X11 (Window + Display)".to_owned(),
-        Ok(native_gui_rs::VulkanCanvasHandle::Mock { .. }) => "handle: Mock (no native surface)".to_owned(),
+        Ok(native_gui_rs::VulkanCanvasHandle::Win32 { .. }) => {
+            "handle: Win32 (HWND + HINSTANCE)".to_owned()
+        }
+        Ok(native_gui_rs::VulkanCanvasHandle::Wayland { .. }) => {
+            "handle: Wayland (wl_surface + display)".to_owned()
+        }
+        Ok(native_gui_rs::VulkanCanvasHandle::X11 { .. }) => {
+            "handle: X11 (Window + Display)".to_owned()
+        }
+        Ok(native_gui_rs::VulkanCanvasHandle::Mock { .. }) => {
+            "handle: Mock (no native surface)".to_owned()
+        }
         Err(error) => format!("handle: not reported here ({error})"),
     };
     let handle = label(ui, container, &handle_text, 450, 10, 440, 22)?;
@@ -1103,7 +1100,15 @@ fn build_gpu<B: Backend>(
 
 fn build_evidence<B: Backend>(ui: &mut Ui<B>, content: WidgetId) -> GuiResult<EvidenceIds> {
     let container = page_container(ui, content)?;
-    label(ui, container, "Evidence for this application", 10, 10, 880, 26)?;
+    label(
+        ui,
+        container,
+        "Evidence for this application",
+        10,
+        10,
+        880,
+        26,
+    )?;
     for (index, line) in [
         "mock_showcase — headless walkthrough over this same tree (PASS/FAIL summary; run: cargo run --example mock_showcase).",
         "cargo check --examples (default features) and --features gtk-backend — the compile contract for every lane.",

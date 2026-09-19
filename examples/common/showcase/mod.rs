@@ -25,7 +25,9 @@ pub mod shell;
 pub mod sketch;
 
 use native_gui_rs::state::Signal;
-use native_gui_rs::{AlertLevel, Backend, FontDescriptor, GuiResult, Rgba, ThemeMode, TreeItem, Ui};
+use native_gui_rs::{
+    AlertLevel, Backend, FontDescriptor, GuiResult, Rgba, ThemeMode, TreeItem, Ui,
+};
 
 pub use log::EventLog;
 pub use pages::PageIds;
@@ -451,7 +453,12 @@ impl ShowcaseState {
             .iter()
             .enumerate()
             .map(|(index, (name, owner, status))| {
-                vec![(index + 1).to_string(), (*name).to_owned(), (*owner).to_owned(), (*status).to_owned()]
+                vec![
+                    (index + 1).to_string(),
+                    (*name).to_owned(),
+                    (*owner).to_owned(),
+                    (*status).to_owned(),
+                ]
             })
             .collect()
     }
@@ -514,7 +521,8 @@ impl ShowcaseState {
         match ui.set_theme_mode(self.theme.mode()) {
             Ok(()) => self.theme_note = format!("theme: {} applied", self.theme.as_str()),
             Err(error) => {
-                self.theme_note = format!("theme: {} not applied here ({error})", self.theme.as_str())
+                self.theme_note =
+                    format!("theme: {} not applied here ({error})", self.theme.as_str())
             }
         }
     }
@@ -553,13 +561,8 @@ mod tests {
         assert_eq!(config.self_demo.as_deref(), Some("dialogs"));
         assert_eq!(config.tour_ms, None, "zero disables the tour");
 
-        let fallback = ShowcaseConfig::from_sources(
-            Some("missing"),
-            Some("neon"),
-            Some("soon"),
-            None,
-            None,
-        );
+        let fallback =
+            ShowcaseConfig::from_sources(Some("missing"), Some("neon"), Some("soon"), None, None);
         assert_eq!(fallback.page, None);
         assert_eq!(fallback.theme, None);
         assert_eq!(fallback.autoclose_ms, None);
@@ -630,7 +633,11 @@ mod tests {
         state.data_filter = "doc".to_owned();
         assert_eq!(state.data_list_rows().len(), 2);
         state.data_filter = "DOC".to_owned();
-        assert_eq!(state.data_list_rows().len(), 2, "filter is case-insensitive");
+        assert_eq!(
+            state.data_list_rows().len(),
+            2,
+            "filter is case-insensitive"
+        );
 
         state.sketch.stroke(10.0, 10.0, 40.0, 10.0, state.pen_color);
         assert!(state.canvas_summary().contains("undo: yes"));
