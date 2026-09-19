@@ -105,7 +105,7 @@ else
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
+    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_showcase; do
       if [[ -f "${ROOT_DIR}/examples/${app}.rs" ]]; then
         examples+=("${app}")
       fi
@@ -246,7 +246,7 @@ failures=0
 
 for example in "${examples[@]+"${examples[@]}"}"; do
   subfolder="widgets"
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
+  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_showcase)$ ]]; then
     subfolder="apps"
   fi
   dest_file="${OUTPUT_DIR}/${subfolder}/${example}.png"

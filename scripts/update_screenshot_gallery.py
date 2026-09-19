@@ -148,6 +148,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log.",
         "widget_doc": "example-gallery.md#app-style-applications",
     },
+    "gui_showcase": {
+        "title": "Showcase",
+        "category": "application",
+        "description": "Composed showcase application: one shell (menu bar, toolbar, navigation, event log, status bar) with live Overview, Controls, and Dialogs pages, versioned preferences, and the NGRS_SHOWCASE_* capture contract.",
+        "widget_doc": "showcase-app-design.md",
+    },
     "gui_preferences": {
         "title": "Preferences",
         "category": "application",
