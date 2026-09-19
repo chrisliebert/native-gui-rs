@@ -9,7 +9,7 @@ workflow lives in [testing-matrix.md](../testing-matrix.md).
 
 | Artifact | Lane | Backs |
 |---|---|---|
-| [gtk-atspi-2026-09-19.txt](gtk-atspi-2026-09-19.txt) | Linux / GTK4 (XFCE4/X11 session) | B-205 `CAP-001b` — accessible names/descriptions on the GTK lane (including the empty-text-button fix) and the `GtkDrawingArea` limit, now reported as a typed `UnsupportedCapability` (B-499) |
+| [gtk-atspi-2026-09-19.txt](gtk-atspi-2026-09-19.txt) | Linux / GTK4 (XFCE4/X11 session) | B-205 `CAP-001b` — accessible names/descriptions on the GTK lane (including the empty-text-button fix), the `GtkDrawingArea` limit now reported as a typed `UnsupportedCapability` (B-499), and the application-name fix so the bus no longer announces the apps as "Unnamed" (B-500) |
 
 Regenerate with `scripts/atspi_dump.py`, which walks the accessibility bus with
 `python3-pyatspi` (install `python3-pyatspi`; needs a running session bus with
