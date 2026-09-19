@@ -14,6 +14,10 @@ set -euo pipefail
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Hermetic build dir (B-473): the Xvfb lane must not share ./target with other
+# agents' builds; a concurrent `cargo build` can swap the example binary
+# between this lane's build and its run, producing nondeterministic captures.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target/capture-lane-xvfb}"
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/widgets"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
@@ -293,7 +297,7 @@ for example in "${examples[@]}"; do
     continue
   fi
 
-  exe="${ROOT_DIR}/target/debug/examples/${example}"
+  exe="${CARGO_TARGET_DIR}/debug/examples/${example}"
   if [[ ! -x "${exe}" ]]; then
     echo "[fail] ${example}: binary not found at ${exe}"
     failures=$((failures + 1))

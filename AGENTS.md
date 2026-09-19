@@ -32,6 +32,8 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
 - `cargo run --features windows-backend --example gui_widget_button` — Windows only.
 - `bash scripts/run_widget_examples_headless.sh` — headless GTK smoke run (Xvfb + per-example timeouts).
+- `bash scripts/run_mock_widget_examples.sh` — run all 52 headless `mock_*` walkthroughs (Mock functional lane; CI runs it on the Linux mock cell).
+- `cargo test --features advanced-controls --lib` — unit tests behind the optional advanced-control families (not compiled by the default-feature lanes; CI runs it on the Linux mock cell).
 - `bash scripts/capture_gui_widget_screenshots.sh` — GTK screenshots + manifest (needs `libgtk-4-dev`, `xvfb`, `imagemagick`); then `bash scripts/verify_screenshot_manifest.sh`.
 
 Full CI matrix: `.github/workflows/ci.yml`.

@@ -53,6 +53,8 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use cocoa::appkit::{
@@ -2240,6 +2242,10 @@ pub struct MacosBackend {
     run_loop_mode: id,
     widgets: HashMap<WidgetId, NativeWidget>,
     events: VecDeque<UiEvent>,
+    /// Set by the thread-safe wake handle (ASYNC-002 / B-199); `poll_event`
+    /// and `wait_event` swap it and report `UiEvent::TasksPending` once, so a
+    /// `UiProxy` post drains promptly instead of waiting for an organic event.
+    wake_flag: Arc<AtomicBool>,
     /// `NSMenu` per menu id (`create_menu`/`add_submenu` targets).
     menus: HashMap<MenuId, id>,
     /// `NSMenuItem` per `(menu, item)` pair.
@@ -2298,6 +2304,7 @@ impl MacosBackend {
                 run_loop_mode,
                 widgets: HashMap::new(),
                 events: VecDeque::new(),
+                wake_flag: Arc::new(AtomicBool::new(false)),
                 menus: HashMap::new(),
                 menu_items: HashMap::new(),
                 menu_item_targets: HashMap::new(),
@@ -4242,17 +4249,32 @@ impl Backend for MacosBackend {
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         self.pump_native_events();
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         Ok(self.events.pop_front())
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         loop {
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
             if let Some(event) = self.events.pop_front() {
                 return Ok(event);
             }
             self.pump_native_events();
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        // The Cocoa loop pumps on a 5 ms cadence rather than parking in
+        // `nextEventMatchingMask`, so a shared flag is enough to drain proxy
+        // posts promptly (B-199). If the pump ever blocks in the run loop,
+        // this must also wake it (`CFRunLoopWakeUp` on the main run loop).
+        let flag = Arc::clone(&self.wake_flag);
+        Some(Arc::new(move || flag.store(true, Ordering::SeqCst)))
     }
 
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {

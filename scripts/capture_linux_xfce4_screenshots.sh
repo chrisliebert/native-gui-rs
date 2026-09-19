@@ -14,13 +14,22 @@
 #   3. the window is grabbed with xwd -id (its own contents, so an overlapping
 #      editor window cannot leak in) and converted with scripts/xwd_to_png.py,
 #   4. when no window can be located the capture fails loudly; there is no
-#      whole-desktop fallback.
+#      whole-desktop fallback,
+#   5. the lane builds and runs from its own CARGO_TARGET_DIR
+#      (target/capture-lane-xfce4) so a concurrent build can never swap the
+#      example binary between the lane's build and its capture.
 
 set -euo pipefail
 
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Hermetic build dir (B-473): never share ./target with other agents' builds.
+# A concurrent `cargo build` landing between our build and our run swaps the
+# example binary underneath the lane - observed as runs of one command exiting
+# with "requires a native backend" (featureless binary), scanning a different
+# dataset, or showing a stale UI. The lane gets its own target dir.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target/capture-lane-xfce4}"
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux-xfce4"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs/xfce4"
 FEATURE="gtk-backend"

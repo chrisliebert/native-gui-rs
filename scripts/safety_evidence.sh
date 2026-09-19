@@ -89,14 +89,18 @@ gtk_suite() { # $1 = sanitizer
     echo "no backend::linux_gtk::tests entries listed" >&2
     return 1
   fi
-  local count=0
+  local ran=0 passed=0
   while IFS= read -r test_name; do
-    count=$((count + 1))
-    RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
+    ran=$((ran + 1))
+    if RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
       "${DISPLAY_CMD[@]}" cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib \
-      -- --exact "$test_name" || rc=1
+      -- --exact "$test_name"; then
+      passed=$((passed + 1))
+    else
+      rc=1
+    fi
   done <<< "$names"
-  echo "gtk phase 2: ran $count linux_gtk tests, one process each"
+  echo "gtk phase 2: $passed/$ran linux_gtk tests passed (one process each)"
   return "$rc"
 }
 
