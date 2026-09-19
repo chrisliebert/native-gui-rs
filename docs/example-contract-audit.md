@@ -94,14 +94,14 @@ is the gap this matrix closes by naming the check for every claim.
 
 | Claim | Source | Executable check | Disposition |
 |-------|--------|------------------|-------------|
-| Kanban board with To Do / In Progress / Done columns; add and move tasks | README bullet | L1 walkthrough (seed, select + move, column counts, status text) | verified |
-| Backend-agnostic app core drives the render (retained bindings; idle render is a no-op) | README bullet | L1 walkthrough (mutation count, idle-render == 0) | verified |
-| JSON persistence with version rejection | README bullet | L1 walkthrough (round-trip, foreign-version reject) | verified |
-| Progress tracking in the status line | README bullet | L1 walkthrough compares against `status_text(&state)` | verified |
+| Kanban board with To Do / In Progress / Done columns; add and move tasks | README bullet | L1 scenarios 1, 4, 8 (seed, select + move, one-move-per-batch regression); column counts and status text asserted throughout | verified |
+| Backend-agnostic app core drives the render (retained bindings; idle render is a no-op) | README bullet | L1 scenarios 2, 5 (mutation count, idle-render == 0) | verified |
+| JSON persistence with version rejection | README bullet | L1 scenarios 11–12 (round-trip, foreign-version reject) | verified |
+| Progress tracking in the status line | README bullet | L1 scenario 3 compares against `status_text(&state)`; scenario 10 covers the empty-selection feedback | verified |
 | Built as the project-template starting point | README bullet | `python3 scripts/check_dx_metrics.py --run` (starter template renders, builds, runs on Mock) | verified |
 | Native menus | README bullet | `NAT`: compile lanes + GTK headless smoke | verified (native-only residue) |
 
-Note: `mock_todo_board` predates the numbered-scenario convention (see §5).
+Note: `mock_todo_board` now prints `mock_todo_board PASS — 12 scenarios` (normalized under B-512).
 
 ### 3.4 File manager — `gui_file_manager` / `mock_file_manager`
 
@@ -117,7 +117,7 @@ Note: `mock_todo_board` predates the numbered-scenario convention (see §5).
 | Multi-select bulk operations; empty-selection operations fail cleanly | GH-028 | L1 scenarios 11–12 | verified |
 | Drag a grid row onto a folder row to move it | GH-031 | L1 scenario 13 (core command); the native drag events are `NAT` | verified (native-only residue) |
 | Context menus, tabs, folder tree, properties dialog, dual-pane | GH-026/GH-027/GH-029/GH-030 | Delivered under B-041/B-042/B-044/B-046–B-050; headless halves in the walkthrough/tests, native halves in the capture lanes | verified (native-only residue) |
-| Complete workflow testable headlessly; destructive operations confirmed | GH-033 | L1 walkthrough (14 labelled steps: 13 scenarios plus the Mock-backend mirror); confirmations are `NAT` | verified |
+| Complete workflow testable headlessly; destructive operations confirmed | GH-033 | L1 walkthrough (14 labelled scenarios: 13 file operations plus the Mock-backend mirror); confirmations are `NAT` | verified |
 
 ### 3.5 WYSIWYG designer — `gui_wysiwyg_editor` / `mock_wysiwyg_editor`
 
@@ -175,12 +175,11 @@ The native chooser/menu paths are `NAT`.
 
 | Claim | Source | Executable check | Disposition |
 |-------|--------|------------------|-------------|
-| DatePicker-driven appointment planner with validated add/edit flows | README bullet | L1 walkthrough (9 named checks); `calendar_planner_core.rs` (`L0`, 2 tests) | verified |
-| Stable duplicate-title selection | README bullet | L1 walkthrough checks | verified |
-| Versioned atomic persistence | README bullet | L1 walkthrough checks | verified |
+| DatePicker-driven appointment planner with validated add/edit flows | README bullet | L1 walkthrough (9 labelled checks, one `[pass]` line each); `calendar_planner_core.rs` (`L0`, 2 tests) | verified |
+| Stable duplicate-title selection | README bullet | L1 label *duplicate titles retain stable distinct identities* plus the selection/edit/delete checks | verified |
+| Versioned atomic persistence | README bullet | L1 labels *atomic save clears dirty state* and *versioned persistence round-trips appointments* | verified |
 
-Note: the walkthrough prints only a count (`mock_calendar_planner PASS - 9
-scenarios`); see §5.
+Note: the walkthrough prints labelled `[pass]` lines and closes with `PASS - 9 scenarios`.
 
 ### 3.11 Spreadsheet — `gui_spreadsheet` / `mock_spreadsheet`
 
@@ -297,13 +296,17 @@ were identified:
 1. **B-507 / B-508** (already filed by the SHOWCASE-005 capture session): the
    showcase hero is a top-viewport crop until the flow-first sizing lands, and
    the book integration waits on that.
-2. **EXAMPLE-AUDIT-004** (filed by this audit): walkthrough evidence ergonomics.
-   `mock_todo_board` predates the numbered-scenario convention (no scenario
-   labels, no `PASS — N scenarios` line); `mock_file_manager` labels 14 steps
-   but reports 13 scenarios; `mock_calendar_planner` prints only a count. A
-   reader (or an audit like this one) cannot cite named checks for those pairs.
-   Normalize the labelling so every walkthrough reports labelled scenarios with
-   a stable count.
+2. **EXAMPLE-AUDIT-004** (filed by this audit, B-512): walkthrough evidence
+   ergonomics. `mock_todo_board` predated the numbered-scenario convention (no
+   scenario labels, no `PASS — N scenarios` line) and `mock_file_manager`
+   labelled 14 steps but reported 13 scenarios, so a reader (or an audit like
+   this one) could not cite named checks for those pairs. **Implemented
+   2026-09-19**: `mock_todo_board` now numbers its 12 scenarios and prints
+   `mock_todo_board PASS — 12 scenarios`; `mock_file_manager`'s mirror step is
+   scenario 14 and the reported count matches. The original item also listed
+   `mock_calendar_planner`, which in fact already printed labelled `[pass]`
+   lines — the audit wording was wrong there, and this document now cites those
+   labels.
 
 No downgrade-needed dispositions were required: every README, PRD, design, and
 ledger claim in the audited set is backed by an executable check or an explicit

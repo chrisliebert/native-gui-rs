@@ -240,7 +240,7 @@ fn main() {
         .any(|entry| entry.name == dragged_name));
     model.up().expect("up to home");
 
-    // 7. Mirror the widget graph through the Mock backend (headless UI proof).
+    // 14. Mirror the widget graph through the Mock backend (headless UI proof).
     let mut ui = Ui::new(MockBackend::default());
     let window = ui
         .create(WidgetKind::Window, Some("File Manager (Mock)"))
@@ -276,7 +276,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     println!(
-        "mock_file_manager PASS — 13 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 14 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
