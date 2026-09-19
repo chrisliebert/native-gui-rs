@@ -165,7 +165,7 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(state.page == PageId::Dialogs, "View > Next page routes");
+    harness.check(state.page == PageId::Data, "View > Next page routes");
     let _ = showcase::handle(
         &mut ui,
         &shell,
@@ -609,22 +609,34 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(
-        state.sketch.inked_pixels() == 0,
-        "undo restores the previous frame",
-    );
+    let after_first_undo = state.sketch.inked_pixels();
     let _ = showcase::handle(
         &mut ui,
         &shell,
         &mut state,
         UiEvent::Clicked {
-            widget_id: shell.ids.pages.canvas.redo_button,
+            widget_id: shell.ids.pages.canvas.undo_button,
         },
     )
     .expect("handle");
     harness.check(
+        after_first_undo < inked && state.sketch.inked_pixels() == 0,
+        "undo steps back through the stroke frames",
+    );
+    for _ in 0..2 {
+        let _ = showcase::handle(
+            &mut ui,
+            &shell,
+            &mut state,
+            UiEvent::Clicked {
+                widget_id: shell.ids.pages.canvas.redo_button,
+            },
+        )
+        .expect("handle");
+    }
+    harness.check(
         state.sketch.inked_pixels() == inked,
-        "redo re-applies the stroke",
+        "redo re-applies both frames",
     );
     let _ = showcase::handle(
         &mut ui,
@@ -766,7 +778,7 @@ fn main() {
 fn report(harness: Harness) {
     if harness.failures == 0 {
         println!(
-            "mock_showcase PASS — {} scenarios, first wave (overview/controls/dialogs)",
+            "mock_showcase PASS — {} scenarios, seven pages",
             harness.scenarios
         );
     } else {
