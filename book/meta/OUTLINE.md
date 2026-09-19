@@ -15,7 +15,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | File | Target pp | Current pp | Status |
 |---|---|---|---|
 | `front/00-title.md` | 1 | 0.6 | draft |
-| `front/01-preface.md` | 5 | 4.3 | draft |
+| `front/01-preface.md` | 5 | 4.4 | draft |
 | `front/02-reading-paths.md` | 4 | 2.4 | draft |
 
 ## Part I — Foundations
@@ -32,7 +32,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.7 | polished* |
+| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.8 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.2 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
@@ -52,8 +52,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.9 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.4 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 4.6 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 5.1 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.8 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.7 | polished* |
 
 ## Part IV — Quality and Operations
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-75,086 words ≈ **250.3 pages** (`python scripts/check_book.py --pages` is
+75,525 words ≈ **251.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors and the Chapter 25 live-desktop (XFCE4) capture-lane
 description.
@@ -114,15 +114,15 @@ above.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 7.2 |
+| Front matter | 10 | 7.3 |
 | Part I | 68 | 34.3 |
-| Part II | 138 | 81.9 |
-| Part III | 104 | 43.8 |
-| Part IV | 68 | 32.8 |
-| Part V | 74 | 26.0 |
-| Part VI | 26 | 10.1 |
+| Part II | 138 | 82.3 |
+| Part III | 104 | 45.0 |
+| Part IV | 68 | 32.9 |
+| Part V | 74 | 26.1 |
+| Part VI | 26 | 10.2 |
 | Appendices | 35 | 13.6 |
-| **Total** | **523** | **250.3** |
+| **Total** | **523** | **251.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

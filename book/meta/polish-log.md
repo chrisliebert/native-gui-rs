@@ -1,5 +1,23 @@
 # Polish Log
 
+## Pass 53 — Wave-2 figures: front matter, part heroes, first Cocoa and parity set (B-488, 2026-09-19)
+
+- Scope: `book/front/01-preface.md`, all six `book/part-*/00-part-intro.md`,
+  `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
+  `book/part-3-backends/ch-21-cocoa-backend.md`,
+  `book/part-3-backends/ch-22-parity-and-capabilities.md`, `book/meta/STYLE.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: first slice of `docs/book-figure-expansion-plan.md` (W2-01–W2-05).
+  The preface and every part intro now open with a figure; STYLE defines the
+  `F.<n>` / `P<part>.<n>` numbering those use. Chapter 6 pairs the Windows
+  Notepad with its GTK4 twin; Chapter 21 gains the lane's first real captures
+  (Button and Notepad on Cocoa, labeled in development); Chapter 22 extends the
+  parity set to three lanes with Checkbox and adds TextInput and Tabs pairs.
+  Ledger resynced: 251.8 pp / 75,525 words.
+- Verification: `python scripts/check_book.py` 0 issues; every new image path
+  resolves; `python scripts/check_mojibake.py` clean.
+- Trigger: B-488 (BOOK-IMG-011) first slice.
+
 ## Pass 52 — Linux XFCE4 live-desktop capture lane (B-474, 2026-09-19)
 
 - Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,

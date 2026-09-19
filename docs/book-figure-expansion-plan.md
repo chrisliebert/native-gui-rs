@@ -4,6 +4,13 @@
 `docs/prd-book-screenshot-integration.md` (B-416–B-426) and its still-open
 items B-425 (Part VI + Appendix A atlas) and B-426 (ledger).
 
+**Progress (2026-09-19, first slice).** W2-01–W2-05 are embedded: the preface
+and all six part-intro heroes, the first Cocoa figures (Ch 21, labeled in
+development), the Ch 6 GTK twin, and the Ch 22 parity additions. W2-04 landed as
+a three-lane Checkbox figure (Win32 + GTK4 + macOS) plus TextInput and Tabs
+pairs — a separate Button triptych was unnecessary, and the title-page brand
+mark is deferred. Open: W2-06–W2-18 and the `figures/` generator.
+
 The baseline epic grounded Parts I–V with roughly one figure per concept. This
 plan covers the *next* wave: where additional screenshots and authored figures
 add the most reader value now that four capture lanes plus the authored blog set
