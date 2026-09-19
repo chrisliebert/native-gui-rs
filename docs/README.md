@@ -87,6 +87,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Example Contract Audit](example-contract-audit.md) — Claim-to-check matrix for every app-style example pair: README/PRD/design claims mapped to walkthrough scenarios, unit tests, and native lanes (EXAMPLE-AUDIT-001).
 - [Accessibility Evidence](accessibility/README.md) — Runtime AT-SPI capture artifacts backing the CAP-001 accessibility claims, with the `scripts/atspi_dump.py` regeneration harness.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 - [Safety Evidence](safety-evidence.md) — Formal Miri / ASan / LSan / TSan lane results for the core, GTK, and async surfaces, reproduced by `scripts/safety_evidence.sh` (RBE-001).
@@ -161,6 +162,7 @@ python scripts/update_screenshot_gallery.py
 | [Cookbook](cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
+| [Example Contract Audit](example-contract-audit.md) | Testing | Claim-to-check matrix for every app-style example pair |
 | [Examples Index](example-gallery.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
