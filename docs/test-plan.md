@@ -38,6 +38,8 @@ The [drawing API migration spike](spikes/architecture-drawing-api-wxwidgets-migr
 
 The [mobile platform plan](mobile-platform-five-year-plan.md) defines a future mobile test profile. Mobile adds host lifecycle, graph restoration, density/safe-area/keyboard metrics, IME, document-resource handles, UI-thread dispatch, accessibility, emulator/simulator, and physical-device gates. These are planned Mock/Android/iOS cells, not current desktop L0-L4 coverage. The existing `run_until_closed` and blocking `wait_event` tests remain desktop-runner tests.
 
+Formal safety evidence (RBE-001, backlog B-462) is published in [safety-evidence.md](safety-evidence.md): Miri over the core + Mock library tests, Address and Leak sanitizers over the GTK tests, and ThreadSanitizer over the `UiProxy` async path. Rerun with `bash scripts/safety_evidence.sh` (see the document for the nightly-toolchain requirements).
+
 ### 1) Unit tests (`src/**/*.rs`)
 
 Focus:

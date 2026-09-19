@@ -4,7 +4,7 @@
 # Runs the host-runnable lanes and writes one log per lane plus a summary:
 #   miri-lib    Miri over the default-feature lib tests (core + Mock backend)
 #   asan-gtk    AddressSanitizer over the gtk-backend lib tests
-#   ubsan-gtk   UndefinedBehaviorSanitizer over the gtk-backend lib tests
+#   ubsan-gtk   documented skip: rustc has no UBSan; UB coverage comes from Miri
 #   lsan-gtk    LeakSanitizer over the gtk-backend lib tests
 #   tsan-async  ThreadSanitizer over the async_ui (UiProxy) lib tests
 #
@@ -141,12 +141,28 @@ gated_gtk_test() { # $1 = sanitizer
 }
 
 asan_gtk()  { ASAN_OPTIONS="detect_leaks=0" gated_gtk_test address; }
-ubsan_gtk() { gated_gtk_test undefined; }
-lsan_gtk()  { gated_gtk_test leak; }
+ubsan_gtk() {
+  # rustc exposes no UBSan sanitizer (`-Zsanitizer=undefined` is rejected), so
+  # this lane is an explicit, documented skip. Undefined-behavior coverage
+  # comes from the miri-lib lane; see docs/safety-evidence.md.
+  echo "rustc has no UBSan (-Zsanitizer=undefined is not a supported sanitizer)." >&2
+  echo "Undefined-behavior coverage is provided by the miri-lib lane." >&2
+  return 125
+}
+lsan_gtk()  {
+  # System-library init caches (fontconfig, Pango, GTK type registration) are
+  # process-lifetime allocations the GTK stack never frees; keep the lane
+  # focused on leaks whose stacks are not attributable to those libraries.
+  LSAN_OPTIONS="suppressions=$PWD/scripts/lsan_suppressions.txt" gated_gtk_test leak
+}
 
 tsan_async() {
+  # TSan requires an instrumented standard library; -Zbuild-std rebuilds std
+  # and the dependency graph with the sanitizer (needs the rust-src component).
+  rustup +nightly component add rust-src
   RUSTFLAGS="-Zsanitizer=thread" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
-    cargo +nightly test --target "$HOST_TRIPLE" --lib -- async
+    timeout "${LANE_TIMEOUT:-3600}" \
+    cargo +nightly test -Zbuild-std --target "$HOST_TRIPLE" --lib -- async
 }
 
 win32_asan() {
