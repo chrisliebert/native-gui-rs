@@ -4323,6 +4323,86 @@ mod tests {
         assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
     }
 
+    /// B-472/B-225 GTK evidence: a commit on a bridge-wired IM context
+    /// reports exactly one `UiEvent::Char` per commit, with control
+    /// characters filtered out (the documented CAP-002c contract).
+    #[test]
+    fn ime_commit_bridge_reports_char_events() {
+        use gtk::prelude::*;
+
+        // `backend()` runs `gtk::init`, which creating an IM context needs.
+        let _backend = backend();
+        let im_context = gtk::IMMulticontext::new();
+        let events = Rc::new(RefCell::new(VecDeque::new()));
+        bridge_im_context_events(
+            im_context.upcast_ref::<gtk::IMContext>(),
+            WidgetId(62),
+            &events,
+        );
+        im_context.emit_by_name::<()>("commit", &[&"日本語"]);
+        im_context.emit_by_name::<()>("commit", &[&"a\u{7}b"]);
+
+        let seen: Vec<(WidgetId, String)> = events
+            .borrow_mut()
+            .drain(..)
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            vec![
+                (WidgetId(62), "日本語".to_owned()),
+                (WidgetId(62), "ab".to_owned()),
+            ],
+            "one Char per commit, control characters filtered"
+        );
+    }
+
+    /// B-472/B-225 GTK evidence: the canvas installs its own bridged
+    /// `IMMulticontext` and standard text controls bridge GTK's context; in
+    /// both cases the context is discoverable through the widget's key
+    /// controller, and a commit on it reaches the backend event queue.
+    #[test]
+    fn canvas_and_text_input_bridge_discovered_im_contexts() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let canvas = create(&mut backend, 63, WidgetKind::Canvas, None);
+        let input = create(&mut backend, 64, WidgetKind::TextInput, None);
+
+        let canvas_context = backend
+            .widgets
+            .get(&canvas)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the canvas exposes a bridged IM context");
+        canvas_context.emit_by_name::<()>("commit", &[&"canvas-commit"]);
+
+        let input_context = backend
+            .widgets
+            .get(&input)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text input exposes a bridged IM context");
+        input_context.emit_by_name::<()>("commit", &[&"input-commit"]);
+
+        let seen: Vec<(WidgetId, String)> = events(&mut backend)
+            .into_iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            seen.contains(&(canvas, "canvas-commit".to_owned())),
+            "the canvas commit reaches the queue: {seen:?}"
+        );
+        assert!(
+            seen.contains(&(input, "input-commit".to_owned())),
+            "the text-input commit reaches the queue: {seen:?}"
+        );
+    }
+
     #[test]
     fn label_text_propagates() {
         let mut backend = backend();
