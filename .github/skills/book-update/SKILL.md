@@ -24,6 +24,10 @@ Run after **any user-visible change**:
 Skip it only for changes with no user-visible surface (internal refactors, CI
 plumbing, backlog bookkeeping).
 
+Executable checks: `run_lane book_check` wraps `scripts/check_book.py` (SUMMARY parity,
+skeletons, links, outline references) and `run_lane book_samples_check` compiles the book's
+fenced Rust samples.
+
 ## Workflow
 
 1. **Identify affected chapters.** Map the changed files through

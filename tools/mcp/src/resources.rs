@@ -211,18 +211,18 @@ pub fn resolve_repo_path(repo_root: &Path, relative: &str) -> Result<PathBuf, To
 /// Reads one repository text file with the standard caps.
 pub fn read_repo_text(repo_root: &Path, relative: &str) -> Result<String, ToolError> {
     let path = resolve_repo_path(repo_root, relative)?;
-    let metadata = std::fs::metadata(&path)
-        .map_err(|err| ToolError::Io(format!("stat {relative}: {err}")))?;
+    let metadata =
+        std::fs::metadata(&path).map_err(|err| ToolError::Io(format!("stat {relative}: {err}")))?;
     if metadata.len() > MAX_RESOURCE_BYTES {
         return Err(ToolError::InvalidArguments(format!(
             "{relative} is {} bytes; the resource cap is {MAX_RESOURCE_BYTES}",
             metadata.len()
         )));
     }
-    let bytes = std::fs::read(&path).map_err(|err| ToolError::Io(format!("read {relative}: {err}")))?;
-    String::from_utf8(bytes).map_err(|_| {
-        ToolError::InvalidArguments(format!("{relative} is not UTF-8 text"))
-    })
+    let bytes =
+        std::fs::read(&path).map_err(|err| ToolError::Io(format!("read {relative}: {err}")))?;
+    String::from_utf8(bytes)
+        .map_err(|_| ToolError::InvalidArguments(format!("{relative} is not UTF-8 text")))
 }
 
 /// Resolves a resource URI to `(relative_path, text)`.
@@ -244,7 +244,8 @@ pub fn read_uri(repo_root: &Path, uri: &str) -> Result<(String, String), ToolErr
     }
     Err(ToolError::InvalidArguments(format!(
         "unknown resource URI {uri:?}; curated URIs start with {REPO_URI_PREFIX} or {SKILL_URI_PREFIX}, \
-         and the template `ngrs://repo/{{path}}` reads any repository text file"
+         the template `ngrs://repo/{{path}}` reads any repository text file, and resources/list \
+         returns the curated set"
     )))
 }
 
@@ -361,7 +362,10 @@ mod tests {
         std::fs::write(root.join("note.md"), "hello").expect("text fixture");
         std::fs::write(root.join("blob.bin"), [0xff, 0xfe, 0x00, 0x80]).expect("binary fixture");
 
-        assert_eq!(read_repo_text(&root, "note.md").expect("text reads"), "hello");
+        assert_eq!(
+            read_repo_text(&root, "note.md").expect("text reads"),
+            "hello"
+        );
         let err = read_repo_text(&root, "blob.bin").expect_err("binary must fail");
         assert_eq!(err.kind(), "invalid_arguments");
         assert!(err.message().contains("not UTF-8"));

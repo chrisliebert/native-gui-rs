@@ -12,6 +12,8 @@ Adds a shared widget end-to-end (or ports one to a missing backend) following th
 
 Read `docs/widget-expansion-roadmap.md` — it is the source of truth for widget design: GTK4/Win32 control mapping, metadata fields, event expectations, and example/test plans. Do not invent API that is not listed there.
 
+**MCP tools that mirror this skill:** `new_widget_scaffold(kind)` returns this checklist with ready-to-paste stubs for each file, `widget_props(kind)` reports the current property table and defaults, `new_example_pair(name)` scaffolds the example pair with the runner/doc checklist, and the `verification_plan`/`run_lane` tools run the lanes listed under Validate.
+
 ## Files to touch, in order
 
 1. **`src/widgets.rs`** — add a `WidgetKind` variant. Add `WidgetSpec` fields only if the widget needs state the struct does not already model (e.g. `range`, `value`, `tab_items`, `selected_index`, `image_source`, `date_value`, `link_url`).

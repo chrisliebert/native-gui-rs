@@ -52,9 +52,35 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
 
 - Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
+
+## MCP tooling (`ngrs-mcp`)
+
+`.vscode/mcp.json` runs two MCP servers: `rust-analyzer-mcp` (symbol intelligence) and
+`ngrs-mcp` (this repository's own tools — `cargo run --quiet -p ngrs-mcp`, source in
+`tools/mcp/`, guide in `docs/mcp.md`). Prefer them over re-deriving project knowledge:
+
+- **Verification** — `verification_plan` turns changed paths into the applicable test-matrix
+  lanes (exact commands, exit criteria, host availability); `run_lane` executes one with a
+  pinned cwd, timeout, and capped output; `example_run` drives `mock_*` walkthroughs headlessly.
+- **Backlog coordination** — `docs/backlog.md` is the shared work table. `backlog_board` shows
+  WIP with claim ages, stale/takeover-eligible claims, ready rows, duplicate ids, and the next
+  free id; `backlog_query` filters by id/status/priority/claimant/item text; `backlog_claim`
+  takes a row (claim-first; one winner); `backlog_update` keeps Plan/Notes truthful and closes
+  with evidence. Claims older than 24 h are takeover-eligible (`expected_status: "claimed"`).
+- **Authoring** — `widget_catalog`/`widget_props` (the library's own metadata),
+  `ui_snippet` (JSON tree → `ui!` code; `examples/dx_ui_snippet.rs` is the generated golden
+  sample), `new_example_pair`, `new_widget_scaffold`, `docs_lookup`.
+- **Docs and workflows** — `resources/list` + `resources/read` (`ngrs://repo/{path}`) expose
+  the guidance files, key docs, and skills; `prompts/list` serves the skills as host prompts.
+
+The server is read-first: exec tools only run allowlisted commands, never open interactive
+windows, and log under `target/mcp-exec/`; mutate tools are lock-guarded and confined to the
+checkout. CI runs `cargo test -p ngrs-mcp` plus `python3 scripts/mcp_stdio_smoke.py` in the
+`mcp` job.
+
 ## Gotchas
 
-- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) launches `rust-analyzer-mcp` by full path — `${userHome}/.cargo/bin`, where `cargo install rust-analyzer-mcp` puts it on Linux, macOS, and Windows alike (a bare command name is not portable: `~/.cargo/bin` is not on every host's `PATH`, which produced `spawn rust-analyzer-mcp ENOENT`) — and passes the host's backend feature: `windows-backend` on Windows, `gtk-backend` on Linux. Keep the configured feature matching the host so backend code is analyzed instead of silently skipped.
+- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server entry in `.vscode/mcp.json` launches `rust-analyzer-mcp` by full path — `${userHome}/.cargo/bin`, where `cargo install rust-analyzer-mcp` puts it on Linux, macOS, and Windows alike (a bare command name is not portable: `~/.cargo/bin` is not on every host's `PATH`, which produced `spawn rust-analyzer-mcp ENOENT`). The committed config is host-neutral and passes no backend feature; add your host's feature locally (`["--features", "gtk-backend"]` on Linux, `["--features", "windows-backend"]` on Windows) when you want backend code in the analysis graph — never commit it, because a pinned host feature breaks every other host (B-285).
 - `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
 - **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa-backend` (all work off-Mac since B-452 moved Criterion behind the optional `bench` feature; run benchmarks with `cargo bench --features bench`). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/macos.md` section 6 and the `macos-verify` skill.
@@ -65,6 +91,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
 - `docs/mobile-platform-five-year-plan.md` — source of truth for future Android/iOS lifecycle, semantic profiles, host packaging, and mobile backlog B-101–B-117. Mobile work is v2+ and must not be mixed into the desktop v1 backend matrix.
 - `docs/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
+- `docs/mcp.md` — the `ngrs-mcp` guide: editor/CLI/adopter setup, the tool, resource, and prompt surfaces, the backlog coordination protocol, and the security/consent model.
 - `docs/widget-reference.md` — per-widget API reference.
 - `docs/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.

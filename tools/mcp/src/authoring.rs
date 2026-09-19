@@ -31,7 +31,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use native_gui_rs::{abstractable_widget_types, WidgetProperty, WidgetKind, WidgetSpec};
+use native_gui_rs::{abstractable_widget_types, WidgetKind, WidgetProperty, WidgetSpec};
 use serde_json::{json, Value};
 
 use crate::{optional_str, to_text, ToolError, ToolResult};
@@ -60,7 +60,7 @@ const UNIVERSAL_PROPERTIES: &[(&str, &str)] = &[
 fn property_value(property: WidgetProperty) -> &'static str {
     use WidgetProperty as P;
     match property {
-        P::Checked | P::CloseGuard | P::DrawDemoCube => "bool",
+        P::Checked => "bool",
         P::Value | P::Step => "value: i32",
         P::Range => "min: i32, max: i32",
         P::SelectedIndex => "index: usize (0-based)",
@@ -221,7 +221,11 @@ fn sanitize_identifier(raw: &str, fallback: &str, used: &mut BTreeSet<String>) -
     } else {
         trimmed
     };
-    if candidate.chars().next().is_some_and(|ch| ch.is_ascii_digit()) {
+    if candidate
+        .chars()
+        .next()
+        .is_some_and(|ch| ch.is_ascii_digit())
+    {
         candidate = format!("w_{candidate}");
     }
     if RUST_KEYWORDS.contains(&candidate.as_str()) {
@@ -254,9 +258,12 @@ fn color_expression(value: &Value) -> Result<String, ToolError> {
     }
     let mut parts = Vec::new();
     for channel in channels {
-        let number = channel.as_u64().filter(|value| *value <= 255).ok_or_else(|| {
-            ToolError::InvalidArguments("bg channels must be integers 0..=255".to_owned())
-        })?;
+        let number = channel
+            .as_u64()
+            .filter(|value| *value <= 255)
+            .ok_or_else(|| {
+                ToolError::InvalidArguments("bg channels must be integers 0..=255".to_owned())
+            })?;
         parts.push(number.to_string());
     }
     Ok(format!(
@@ -276,12 +283,21 @@ fn render_node(
     indent: usize,
     used: &mut BTreeSet<String>,
 ) -> Result<Rendered, ToolError> {
-    let object = node.as_object().ok_or_else(|| {
-        ToolError::InvalidArguments("each node must be a JSON object".to_owned())
-    })?;
+    let object = node
+        .as_object()
+        .ok_or_else(|| ToolError::InvalidArguments("each node must be a JSON object".to_owned()))?;
     const NODE_KEYS: &[&str] = &[
-        "kind", "name", "text", "tooltip", "size", "enabled", "checked", "value", "direction",
-        "bg", "children",
+        "kind",
+        "name",
+        "text",
+        "tooltip",
+        "size",
+        "enabled",
+        "checked",
+        "value",
+        "direction",
+        "bg",
+        "children",
     ];
     for key in object.keys() {
         if !NODE_KEYS.contains(&key.as_str()) {
@@ -311,9 +327,11 @@ fn render_node(
     let text = object.get("text").and_then(Value::as_str);
     let children = object.get("children");
 
-    if children.is_some() && !WidgetProperty::ContainerDirection.supports(kind) {
+    if children.is_some() && kind != WidgetKind::Container {
         return Err(ToolError::InvalidArguments(format!(
-            "{kind_name} cannot take children; only Container, GroupBox, and SplitPane nest them"
+            "{kind_name} cannot nest children in a ui! block: only `container` recurses. \
+             (GroupBox and SplitPane take children through the library API, but the macro has \
+             no form for them; build those with the imperative Ui calls.)"
         )));
     }
 
@@ -324,9 +342,12 @@ fn render_node(
         attrs.push(format!("tooltip: {}", literal(tooltip)));
     }
     if let Some(size) = object.get("size") {
-        let pair = size.as_array().filter(|value| value.len() == 2).ok_or_else(|| {
-            ToolError::InvalidArguments("size must be [width, height]".to_owned())
-        })?;
+        let pair = size
+            .as_array()
+            .filter(|value| value.len() == 2)
+            .ok_or_else(|| {
+                ToolError::InvalidArguments("size must be [width, height]".to_owned())
+            })?;
         let width = pair[0].as_i64().filter(|value| *value > 0).ok_or_else(|| {
             ToolError::InvalidArguments("size values must be positive integers".to_owned())
         })?;
@@ -336,9 +357,9 @@ fn render_node(
         attrs.push(format!("size: ({width}, {height})"));
     }
     if let Some(checked) = object.get("checked") {
-        let checked = checked.as_bool().ok_or_else(|| {
-            ToolError::InvalidArguments("checked must be a boolean".to_owned())
-        })?;
+        let checked = checked
+            .as_bool()
+            .ok_or_else(|| ToolError::InvalidArguments("checked must be a boolean".to_owned()))?;
         if !WidgetProperty::Checked.supports(kind) {
             return Err(ToolError::InvalidArguments(format!(
                 "{kind_name} has no checked state; supported: Checkbox, RadioButton"
@@ -358,14 +379,16 @@ fn render_node(
         attrs.push(format!("value: {value}"));
     }
     if let Some(enabled) = object.get("enabled") {
-        let enabled = enabled.as_bool().ok_or_else(|| {
-            ToolError::InvalidArguments("enabled must be a boolean".to_owned())
-        })?;
+        let enabled = enabled
+            .as_bool()
+            .ok_or_else(|| ToolError::InvalidArguments("enabled must be a boolean".to_owned()))?;
         attrs.push(format!("enabled: {enabled}"));
     }
     if let Some(direction) = object.get("direction") {
         let direction = direction.as_str().ok_or_else(|| {
-            ToolError::InvalidArguments("direction must be \"horizontal\" or \"vertical\"".to_owned())
+            ToolError::InvalidArguments(
+                "direction must be \"horizontal\" or \"vertical\"".to_owned(),
+            )
         })?;
         if !WidgetProperty::ContainerDirection.supports(kind) {
             return Err(ToolError::InvalidArguments(format!(
@@ -396,26 +419,12 @@ fn render_node(
     let mut follow_ups = Vec::new();
 
     let mut declaration = Vec::new();
-    if WidgetProperty::ContainerDirection.supports(kind) && kind != WidgetKind::SplitPane {
+    if kind == WidgetKind::Container {
         let nested = children
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or(&[]);
-        declaration.push(format!(
-            "{pad}{keyword}{attr_group}: {{",
-            keyword = if kind == WidgetKind::Container {
-                "container".to_owned()
-            } else {
-                format!("any {name}")
-            },
-        ));
-        if kind != WidgetKind::Container {
-            // GroupBox is not a macro keyword; fall back to the escape hatch.
-            declaration[0] = format!("{pad}any {name}{attr_group}: [WidgetKind::{kind_name}] {{");
-        }
-        if kind == WidgetKind::Container {
-            declaration[0] = format!("{pad}container {name}{attr_group}: {{");
-        }
+        declaration.push(format!("{pad}container {name}{attr_group}: {{"));
         for child in nested {
             let rendered = render_node(child, indent + 4, used)?;
             declaration.extend(rendered.declaration);
@@ -505,16 +514,22 @@ pub fn ui_snippet_code(spec: &Value) -> Result<String, ToolError> {
 
     let mut used = BTreeSet::new();
     let window_name = sanitize_identifier(
-        object.get("window_name").and_then(Value::as_str).unwrap_or("root"),
+        object
+            .get("window_name")
+            .and_then(Value::as_str)
+            .unwrap_or("root"),
         "root",
         &mut used,
     );
 
     let mut window_attrs = Vec::new();
     if let Some(size) = object.get("window_size") {
-        let pair = size.as_array().filter(|value| value.len() == 2).ok_or_else(|| {
-            ToolError::InvalidArguments("window_size must be [width, height]".to_owned())
-        })?;
+        let pair = size
+            .as_array()
+            .filter(|value| value.len() == 2)
+            .ok_or_else(|| {
+                ToolError::InvalidArguments("window_size must be [width, height]".to_owned())
+            })?;
         let width = pair[0].as_i64().filter(|value| *value > 0).ok_or_else(|| {
             ToolError::InvalidArguments("window_size values must be positive integers".to_owned())
         })?;
@@ -640,7 +655,10 @@ fn write_new_file(path: &Path, content: &str) -> Result<(), ToolError> {
         .open(path)
         .map_err(|err| {
             if err.kind() == std::io::ErrorKind::AlreadyExists {
-                ToolError::Conflict(format!("{} already exists; refusing to overwrite", path.display()))
+                ToolError::Conflict(format!(
+                    "{} already exists; refusing to overwrite",
+                    path.display()
+                ))
             } else {
                 ToolError::Io(format!("create {}: {err}", path.display()))
             }
@@ -833,7 +851,10 @@ pub fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResult {
 
     let gui = format!("gui_{name}");
     let mock = format!("mock_{name}");
-    let core_path = repo_root.join("examples").join("common").join(format!("{name}_core.rs"));
+    let core_path = repo_root
+        .join("examples")
+        .join("common")
+        .join(format!("{name}_core.rs"));
     let gui_path = repo_root.join("examples").join(format!("{gui}.rs"));
     let mock_path = repo_root.join("examples").join(format!("{mock}.rs"));
 
@@ -866,7 +887,7 @@ pub fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResult {
         "title": title,
         "twin": { "gui": gui, "mock": mock },
         "next": [
-            format!("cargo check --examples"),
+            "cargo check --examples".to_string(),
             format!("cargo run --example {mock}"),
             format!("run the verification lanes: example_run:{mock}, check_examples, mcp_tests"),
         ],
@@ -900,7 +921,9 @@ pub fn new_widget_scaffold(_repo_root: &Path, arguments: &Value) -> ToolResult {
     let raw = optional_str(arguments, "kind")?
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| ToolError::InvalidArguments("kind is required (the new WidgetKind name)".to_owned()))?;
+        .ok_or_else(|| {
+            ToolError::InvalidArguments("kind is required (the new WidgetKind name)".to_owned())
+        })?;
     let valid = raw.len() <= 40
         && raw.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
         && raw
@@ -950,7 +973,7 @@ pub fn new_widget_scaffold(_repo_root: &Path, arguments: &Value) -> ToolResult {
             {
                 "path": "src/ui.rs",
                 "action": "Add Ui::set_<x> only for new state; follow the require_property + backend-forward pattern.",
-                "stub": format!("    pub fn set_<x>(&mut self, widget_id: WidgetId, <args>) -> GuiResult<()> {{\n        let spec = self.require_property(widget_id, WidgetProperty::<PropertyName>)?;\n        spec.<field> = <value>;\n        self.backend.set_<x>(widget_id, <args>)\n    }}"),
+                "stub": "    pub fn set_<x>(&mut self, widget_id: WidgetId, <args>) -> GuiResult<()> {\n        let spec = self.require_property(widget_id, WidgetProperty::<PropertyName>)?;\n        spec.<field> = <value>;\n        self.backend.set_<x>(widget_id, <args>)\n    }".to_string(),
             },
             {
                 "path": "src/backend/mock.rs",
@@ -1035,7 +1058,15 @@ pub fn new_widget_scaffold(_repo_root: &Path, arguments: &Value) -> ToolResult {
 // ---------------------------------------------------------------------------
 
 /// Files and directories `docs_lookup` searches, in scan order.
-const LOOKUP_ROOTS: &[&str] = &["README.md", "AGENTS.md", "CONTRIBUTING.md", "prd.md", "docs", "book", ".github/skills"];
+const LOOKUP_ROOTS: &[&str] = &[
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "prd.md",
+    "docs",
+    "book",
+    ".github/skills",
+];
 
 fn collect_markdown(path: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     if depth > 6 || out.len() >= 500 {
@@ -1178,10 +1209,15 @@ mod tests {
         assert!(properties
             .iter()
             .any(|entry| entry["setter"] == "set_checked"));
-        assert!(properties
-            .iter()
-            .any(|entry| entry["setter"] == "set_selected_indices"));
-        let universal = parsed["universal_properties"].as_array().expect("universal");
+        assert!(
+            !properties
+                .iter()
+                .any(|entry| entry["setter"] == "set_data_grid_rows"),
+            "Checkbox must not report DataGrid-only setters: {properties:?}"
+        );
+        let universal = parsed["universal_properties"]
+            .as_array()
+            .expect("universal");
         assert!(universal.iter().any(|entry| entry["setter"] == "set_text"));
         assert_eq!(parsed["defaults"]["focusable"], true);
     }
@@ -1195,22 +1231,46 @@ mod tests {
         assert_eq!(err.kind(), "invalid_arguments");
     }
 
+    /// Normalizes a text block's common leading indentation; the generator
+    /// emits column-zero code, while the example indents it inside `main`.
+    fn dedent(text: &str) -> String {
+        let lines: Vec<&str> = text.lines().collect();
+        let indent = lines
+            .iter()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| line.len() - line.trim_start().len())
+            .min()
+            .unwrap_or(0);
+        lines
+            .iter()
+            .map(|line| {
+                if line.len() >= indent {
+                    &line[indent..]
+                } else {
+                    line.trim_start()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     #[test]
     fn ui_snippet_reproduces_the_golden_example_block() {
         let code = ui_snippet_code(&spec()).expect("render");
-        let example = std::fs::read_to_string(
-            Server::default_repo_root().join("examples/dx_ui_snippet.rs"),
-        )
-        .expect("golden example readable");
+        let example =
+            std::fs::read_to_string(Server::default_repo_root().join("examples/dx_ui_snippet.rs"))
+                .expect("golden example readable");
         let start = example
             .find("// >>> ui_snippet (generated)")
             .expect("start marker");
         let start = example[start..].find('\n').expect("marker line") + start + 1;
-        let end = example.find("// <<< ui_snippet (generated)").expect("end marker");
-        let block = example[start..end].trim_end_matches('\n');
+        let end = example
+            .find("// <<< ui_snippet (generated)")
+            .expect("end marker");
+        let block = example[start..end].trim_end();
         assert_eq!(
-            block,
-            code,
+            dedent(block),
+            dedent(&code),
             "examples/dx_ui_snippet.rs is stale; regenerate it from the fixture with the ui_snippet tool"
         );
     }
@@ -1233,13 +1293,13 @@ mod tests {
         .expect_err("Button without text");
         assert!(err.message().contains("needs text"), "{err}");
 
-        // Children only on kinds that nest them.
+        // Children only on the kind whose macro form recurses.
         let err = ui_snippet_code(&json!({
             "title": "T",
             "children": [{ "kind": "Label", "text": "x", "children": [] }],
         }))
         .expect_err("children on Label");
-        assert!(err.message().contains("cannot take children"), "{err}");
+        assert!(err.message().contains("cannot nest children"), "{err}");
 
         // Unknown fields are refused, not ignored.
         let err = ui_snippet_code(&json!({
@@ -1308,9 +1368,7 @@ mod tests {
         assert_eq!(parsed["snake_name"], "timeline");
         assert_eq!(parsed["example_pair"]["mock"], "mock_widget_timeline");
         let files = parsed["files"].as_array().expect("files");
-        assert!(files
-            .iter()
-            .any(|entry| entry["path"] == "src/widgets.rs"));
+        assert!(files.iter().any(|entry| entry["path"] == "src/widgets.rs"));
         assert!(files.iter().any(|entry| entry["path"] == "examples/"));
         assert!(parsed["order"].as_array().unwrap().len() >= 5);
 
@@ -1324,7 +1382,8 @@ mod tests {
     #[test]
     fn docs_lookup_finds_headings_before_body_text() {
         let repo = Server::default_repo_root();
-        let payload = docs_lookup(&repo, &json!({ "topic": "widget", "limit": 5 })).expect("lookup");
+        let payload =
+            docs_lookup(&repo, &json!({ "topic": "widget", "limit": 5 })).expect("lookup");
         let parsed: Value = serde_json::from_str(&payload).expect("JSON");
         assert!(parsed["total_matches"].as_u64().unwrap() > 0);
         assert_eq!(parsed["returned"], 5);

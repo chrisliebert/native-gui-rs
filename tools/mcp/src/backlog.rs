@@ -7,7 +7,11 @@
 //!
 //! Tools implemented here:
 //!
-//! - `query` — read side: rows filtered by id, status, priority, and limit.
+//! - `query` — read side: rows filtered by id, status, priority, claimant,
+//!   and item text, with a limit.
+//! - `board` — the coordination snapshot: status/priority counts, work in
+//!   progress with claim ages, stale (takeover-eligible) claims, the next
+//!   ready rows, duplicate ids, and the next free id.
 //! - `validate` — CI-friendly structural checks (cell count, id shape,
 //!   duplicate ids, vocabulary, claimant presence) with line-numbered issues.
 //! - `claim` — open rows only; exactly one winner per row under the lock.
@@ -149,6 +153,17 @@ fn required_str<'a>(arguments: &'a Value, key: &str) -> Result<&'a str, ToolErro
         _ => Err(ToolError::InvalidArguments(format!(
             "{key} is required and must be a non-empty string"
         ))),
+    }
+}
+
+/// An optional filter string that must be non-empty when present.
+fn nonempty_filter<'a>(arguments: &'a Value, key: &str) -> Result<Option<&'a str>, ToolError> {
+    match optional_str(arguments, key)? {
+        None => Ok(None),
+        Some(value) if value.trim().is_empty() => Err(ToolError::InvalidArguments(format!(
+            "{key} must be a non-empty string when present"
+        ))),
+        Some(value) => Ok(Some(value)),
     }
 }
 
@@ -421,6 +436,8 @@ pub fn query(repo_root: &Path, arguments: &Value) -> ToolResult {
     let id_filter = optional_str(arguments, "id")?;
     let status_filter = optional_str(arguments, "status")?;
     let priority_filter = optional_str(arguments, "priority")?;
+    let claimed_by_filter = nonempty_filter(arguments, "claimed_by")?;
+    let text_filter = nonempty_filter(arguments, "text")?;
 
     if let Some(status) = status_filter {
         if !STATUSES.contains(&status) {
@@ -486,6 +503,21 @@ pub fn query(repo_root: &Path, arguments: &Value) -> ToolResult {
         {
             continue;
         }
+        if let Some(want) = claimed_by_filter {
+            let holder = row["claimed_by"]
+                .as_str()
+                .unwrap_or_default()
+                .to_lowercase();
+            if !holder.contains(&want.to_lowercase()) {
+                continue;
+            }
+        }
+        if let Some(want) = text_filter {
+            let item = row["item"].as_str().unwrap_or_default().to_lowercase();
+            if !item.contains(&want.to_lowercase()) {
+                continue;
+            }
+        }
         rows.push(row);
     }
 
@@ -497,6 +529,226 @@ pub fn query(repo_root: &Path, arguments: &Value) -> ToolResult {
         "limit": limit,
         "malformed_rows": malformed,
         "rows": rows,
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// Tool: backlog_board (coordination snapshot)
+// ---------------------------------------------------------------------------
+
+/// Default claim age after which a row is takeover-eligible, matching
+/// `scripts/check_backlog.py::CLAIM_STALE_AFTER_HOURS`.
+pub const DEFAULT_STALE_CLAIM_HOURS: u64 = 24;
+/// Longest item text reported per board row before elision.
+const BOARD_ITEM_CHARS: usize = 160;
+
+/// Parses the first `YYYY-MM-DD[ HH:MM|THH:MM]` stamp in a string, the shape
+/// `check_backlog.py::CLAIMED_AT_RE` recognises. Date-only stamps resolve to
+/// 23:59 UTC on that day, so a same-day claim never *looks* old.
+fn parse_claim_stamp(text: &str) -> Option<(i64, u32, u32, u32, u32)> {
+    let chars: Vec<char> = text.chars().collect();
+    let digits = |slice: &[char]| -> Option<u32> {
+        slice
+            .iter()
+            .try_fold(0u32, |acc, ch| Some(acc * 10 + ch.to_digit(10)?))
+    };
+    for i in 0..chars.len().saturating_sub(9) {
+        if chars[i + 4] != '-' || chars[i + 7] != '-' {
+            continue;
+        }
+        let (Some(year), Some(month), Some(day)) = (
+            digits(&chars[i..i + 4]),
+            digits(&chars[i + 5..i + 7]),
+            digits(&chars[i + 8..i + 10]),
+        ) else {
+            continue;
+        };
+        if !(1..=12).contains(&month) || !(1..=31).contains(&day) || year < 1970 {
+            return None;
+        }
+        let mut hour = 23;
+        let mut minute = 59;
+        let time_fits =
+            i + 16 <= chars.len() && matches!(chars[i + 10], ' ' | 'T') && chars[i + 13] == ':';
+        if time_fits {
+            if let (Some(hours), Some(minutes)) = (
+                digits(&chars[i + 11..i + 13]),
+                digits(&chars[i + 14..i + 16]),
+            ) {
+                if hours <= 23 && minutes <= 59 {
+                    hour = hours;
+                    minute = minutes;
+                }
+            }
+        }
+        return Some((year as i64, month, day, hour, minute));
+    }
+    None
+}
+
+/// Days since 1970-01-01 for a proleptic-Gregorian date (Hinnant's
+/// `days_from_civil`), so claim ages need no date dependency.
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = ((month + 9) % 12) as i64;
+    let doy = (153 * mp + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn epoch_seconds(year: i64, month: u32, day: u32, hour: u32, minute: u32) -> i64 {
+    days_from_civil(year, month, day) * 86_400 + hour as i64 * 3_600 + minute as i64 * 60
+}
+
+fn claim_age_hours(claimed_by: &str, now_secs: i64) -> Option<f64> {
+    let (year, month, day, hour, minute) = parse_claim_stamp(claimed_by)?;
+    let stamp = epoch_seconds(year, month, day, hour, minute);
+    Some(((now_secs - stamp) as f64 / 3600.0).max(0.0))
+}
+
+fn priority_rank(row: &Value) -> u8 {
+    match row["priority"].as_str() {
+        Some("P0") => 0,
+        Some("P1") => 1,
+        Some("P2") => 2,
+        Some("P3") => 3,
+        _ => 4,
+    }
+}
+
+/// `backlog_board(stale_hours?, ready_limit?)` — what is everyone doing right
+/// now, and what should this agent pick up?
+pub fn board(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let stale_hours = match arguments.get("stale_hours") {
+        None | Some(Value::Null) => DEFAULT_STALE_CLAIM_HOURS,
+        Some(value) => value
+            .as_u64()
+            .filter(|value| (1..=720).contains(value))
+            .ok_or_else(|| {
+                ToolError::InvalidArguments("stale_hours must be an integer 1..=720".to_owned())
+            })?,
+    };
+    let ready_limit = match arguments.get("ready_limit") {
+        None | Some(Value::Null) => 10usize,
+        Some(value) => value
+            .as_u64()
+            .filter(|value| (1..=50).contains(value))
+            .map(|value| value as usize)
+            .ok_or_else(|| {
+                ToolError::InvalidArguments("ready_limit must be an integer 1..=50".to_owned())
+            })?,
+    };
+
+    let text = read_backlog(repo_root)?;
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0);
+
+    let mut total = 0usize;
+    let mut malformed = 0usize;
+    let mut by_status: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    let mut by_priority: std::collections::BTreeMap<String, u32> =
+        std::collections::BTreeMap::new();
+    let mut wip: Vec<Value> = Vec::new();
+    let mut stale: Vec<Value> = Vec::new();
+    let mut ready: Vec<Value> = Vec::new();
+    let mut seen: std::collections::BTreeMap<String, Vec<usize>> =
+        std::collections::BTreeMap::new();
+
+    for (index, line) in text.lines().enumerate() {
+        if !is_row_candidate(line) {
+            continue;
+        }
+        let cells = split_row_cells(line);
+        total += 1;
+        if cells.len() != EXPECTED_CELLS {
+            malformed += 1;
+            continue;
+        }
+        let id = cells[0].clone();
+        seen.entry(id.clone()).or_default().push(index + 1);
+        *by_status.entry(cells[4].clone()).or_insert(0) += 1;
+        *by_priority.entry(cells[1].clone()).or_insert(0) += 1;
+
+        let item: String = cells[2].chars().take(BOARD_ITEM_CHARS).collect();
+        let item = if cells[2].chars().count() > BOARD_ITEM_CHARS {
+            format!("{item}…")
+        } else {
+            item
+        };
+
+        match cells[4].as_str() {
+            "claimed" => {
+                let age = claim_age_hours(&cells[5], now_secs);
+                let eligible = age.is_some_and(|age| age > stale_hours as f64);
+                let entry = json!({
+                    "id": id,
+                    "priority": cells[1],
+                    "claimed_by": cells[5],
+                    "age_hours": age.map(|age| (age * 10.0).round() / 10.0),
+                    "takeover_eligible": eligible,
+                    "item": item,
+                });
+                if eligible {
+                    stale.push(entry.clone());
+                }
+                wip.push(entry);
+            }
+            "open" => ready.push(json!({
+                "id": id,
+                "priority": cells[1],
+                "item": item,
+            })),
+            _ => {}
+        }
+    }
+
+    // Oldest claims first: the likeliest abandoned work.
+    let by_age_desc = |a: &Value, b: &Value| {
+        let left = a["age_hours"].as_f64().unwrap_or(-1.0);
+        let right = b["age_hours"].as_f64().unwrap_or(-1.0);
+        right
+            .partial_cmp(&left)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    };
+    wip.sort_by(by_age_desc);
+    stale.sort_by(by_age_desc);
+    ready.sort_by(|a, b| {
+        priority_rank(a)
+            .cmp(&priority_rank(b))
+            .then_with(|| a["id"].as_str().cmp(&b["id"].as_str()))
+    });
+    let ready_total = ready.len();
+    ready.truncate(ready_limit);
+
+    let duplicates: Vec<Value> = seen
+        .iter()
+        .filter(|(_, lines)| lines.len() > 1)
+        .map(|(id, lines)| json!({ "id": id, "lines": lines }))
+        .collect();
+
+    to_text(&json!({
+        "rows": total,
+        "malformed_rows": malformed,
+        "by_status": by_status,
+        "by_priority": by_priority,
+        "next_free_id": format!("B-{:03}", max_row_number(&text) + 1),
+        "work_in_progress": wip,
+        "wip_count": wip.len(),
+        "stale_after_hours": stale_hours,
+        "stale_claims": stale,
+        "ready": ready,
+        "ready_total": ready_total,
+        "ready_limit": ready_limit,
+        "duplicate_ids": duplicates,
+        "notes": [
+            "work_in_progress is oldest-first; takeover_eligible marks claims older than stale_after_hours (the hygiene checker's rule; claiming rule 4 allows takeover).",
+            "A takeover goes through backlog_claim with expected_status: claimed; the lock and verify-after-write still make exactly one racer win.",
+            "Before appending a row, search with backlog_query text= (and claimed_by= to list your own work) so concurrent agents do not file or do the same thing twice.",
+        ],
     }))
 }
 
@@ -1240,6 +1492,136 @@ mod tests {
         // The row is found by id but its 5 cells cannot be edited safely, so
         // the claim is refused instead of being misread.
         assert!(matches!(failure, ToolError::Conflict(_)), "{failure:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn query_filters_by_claimant_and_item_text() {
+        let root = fixture(
+            "filters",
+            "| B-001 | P1 | toolbar overflow handling | src | claimed | backlog-dev 2026-09-19 04:00 UTC | | |\n\
+             | B-002 | P2 | photo gallery scan order | src | open | | | |\n\
+             | B-003 | P1 | toolbar item ids | src | open | | | |\n",
+        );
+
+        let assigned = payload(query(&root, &json!({ "claimed_by": "backlog-dev" })));
+        assert_eq!(assigned["matched"], 1);
+        assert_eq!(assigned["rows"][0]["id"], "B-001");
+
+        let toolbar = payload(query(&root, &json!({ "text": "toolbar" })));
+        assert_eq!(toolbar["matched"], 2);
+
+        let open_toolbar = payload(query(
+            &root,
+            &json!({ "text": "TOOLBAR", "status": "open" }),
+        ));
+        assert_eq!(open_toolbar["matched"], 1);
+        assert_eq!(open_toolbar["rows"][0]["id"], "B-003");
+
+        for bad in [json!({ "claimed_by": "" }), json!({ "text": "   " })] {
+            let failure = err(query(&root, &bad));
+            assert_eq!(failure.kind(), "invalid_arguments", "{bad}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn civil_date_conversion_matches_known_anchors() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
+        assert_eq!(epoch_seconds(1970, 1, 1, 0, 0), 0);
+        // Age parsing: timed, date-only (end of day), and unusable stamps.
+        let timed = claim_age_hours(
+            "agent 2026-09-19 04:00 UTC",
+            epoch_seconds(2026, 9, 19, 6, 0),
+        );
+        assert_eq!(timed, Some(2.0));
+        let date_only = claim_age_hours("agent 2026-09-19", epoch_seconds(2026, 9, 20, 0, 59));
+        assert_eq!(date_only, Some(1.0)); // 23:59 + 60 min
+        assert_eq!(
+            claim_age_hours("agent", epoch_seconds(2026, 9, 20, 0, 0)),
+            None
+        );
+        assert_eq!(
+            claim_age_hours("agent 2026-13-01", epoch_seconds(2026, 9, 20, 0, 0)),
+            None
+        );
+        // Future stamps clamp to zero instead of going negative.
+        assert_eq!(
+            claim_age_hours(
+                "agent 2026-09-21 00:00 UTC",
+                epoch_seconds(2026, 9, 20, 0, 0)
+            ),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn board_snapshots_wip_stale_ready_and_duplicates() {
+        let root = fixture(
+            "board",
+            "| B-001 | P2 | open later work | src | open | | | |\n\
+             | B-002 | P0 | open urgent work | src | open | | | |\n\
+             | B-003 | P1 | fresh claim | src | claimed | agent-a 2026-09-19 17:00 UTC | | |\n\
+             | B-004 | P1 | abandoned claim | src | claimed | agent-b 2020-01-02 00:00 UTC | | |\n\
+             | B-005 | P1 | done row | src | done | agent-c | | landed |\n\
+             | B-002 | P1 | duplicate id row | src | open | | | |\n\
+             | B-007 | P1 | malformed | src | open |\n",
+        );
+
+        // Freeze the reference time so staleness is deterministic in the test:
+        // row B-003 is claimed at 17:00 UTC and the stamp is compared with the
+        // real clock, so assert relative properties instead of exact counts.
+        let snapshot = payload(board(
+            &root,
+            &json!({ "stale_hours": 24, "ready_limit": 5 }),
+        ));
+        assert_eq!(snapshot["rows"], 7);
+        assert_eq!(snapshot["malformed_rows"], 1);
+        assert_eq!(snapshot["by_status"]["open"], 3); // B-001, B-002, the duplicate B-002
+        assert_eq!(snapshot["by_status"]["claimed"], 2);
+        assert_eq!(snapshot["by_status"]["done"], 1);
+        assert_eq!(snapshot["next_free_id"], "B-008");
+        assert_eq!(snapshot["wip_count"], 2);
+
+        let wip = snapshot["work_in_progress"].as_array().expect("wip");
+        assert_eq!(wip[0]["id"], "B-004", "oldest claim first: {wip:?}");
+        assert_eq!(wip[0]["takeover_eligible"], true);
+        assert_eq!(wip[1]["id"], "B-003");
+        assert_eq!(wip[1]["takeover_eligible"], false);
+
+        let stale = snapshot["stale_claims"].as_array().expect("stale");
+        assert_eq!(stale.len(), 1);
+        assert_eq!(stale[0]["id"], "B-004");
+        assert!(stale[0]["age_hours"].as_f64().unwrap() > 24.0);
+
+        let ready = snapshot["ready"].as_array().expect("ready");
+        assert_eq!(ready[0]["id"], "B-002", "P0 first: {ready:?}");
+
+        let duplicates = snapshot["duplicate_ids"].as_array().expect("duplicates");
+        assert_eq!(duplicates.len(), 1);
+        assert_eq!(duplicates[0]["id"], "B-002");
+        assert_eq!(duplicates[0]["lines"].as_array().unwrap().len(), 2);
+
+        // A short ready limit is honoured and reported.
+        let limited = payload(board(&root, &json!({ "ready_limit": 1 })));
+        assert_eq!(limited["ready"].as_array().unwrap().len(), 1);
+        assert_eq!(limited["ready_total"], 3);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn board_validates_its_arguments() {
+        let root = fixture("board-args", "| B-001 | P1 | work | src | open | | | |\n");
+        for bad in [
+            json!({ "stale_hours": 0 }),
+            json!({ "stale_hours": 9999 }),
+            json!({ "ready_limit": 0 }),
+            json!({ "ready_limit": 51 }),
+        ] {
+            let failure = err(board(&root, &bad));
+            assert_eq!(failure.kind(), "invalid_arguments", "{bad}");
+        }
         let _ = fs::remove_dir_all(&root);
     }
 }

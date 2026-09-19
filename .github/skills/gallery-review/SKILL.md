@@ -26,6 +26,8 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 
 Never hand-edit a generated file — run the generator.
 
+Executable form: the `gallery_verify` MCP tool wraps `scripts/update_screenshot_gallery.py --verify` and returns status, duration, the failing excerpt, and the log path.
+
 ## Step 1 — Mechanical verification
 
 ```powershell

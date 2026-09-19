@@ -27,6 +27,9 @@ Runs every macOS verification lane that is possible without a Mac, states honest
 
 Never report "works on macOS" from a compile check — say "type-checks for `aarch64-apple-darwin`; runtime unverified".
 
+Executable form: `run_lane cocoa_cross_check` runs the cross-target library check from any host,
+and `verification_plan` lists it for `src/backend/macos_cocoa.rs` changes automatically.
+
 ## Step 1 — Ensure the cross target exists
 
 ```powershell

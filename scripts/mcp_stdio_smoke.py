@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""End-to-end stdio smoke test for the ngrs-mcp server (MCP-001/MCP-002).
+"""End-to-end stdio smoke test for the ngrs-mcp server (MCP-001/MCP-002/MCP-004/MCP-005).
 
 Spawns the server binary, runs a scripted MCP session over newline-delimited
 JSON-RPC 2.0 on stdio, and asserts the responses:
 
-    initialize -> notifications/initialized -> ping -> tools/list
--> tools/call widget_catalog -> tools/call verification_plan
+    initialize -> notifications/initialized -> ping -> tools/list (with
+annotations) -> tools/call widget_catalog -> tools/call verification_plan
 -> exec-class refusals (example_run gui_*, run_lane unknown)
+-> resources/list, resources/read (incl. a traversal refusal),
+   resources/templates/list -> prompts/list, prompts/get (incl. an unknown
+   prompt) -> tools/call widget_props, ui_snippet
 -> EOF shutdown
 
-A second phase drives the serialized backlog tools against a scratch
-repository (validate, claim, competing claim, update) so the write path is
+A second phase drives the serialized backlog tools plus backlog_board and
+new_example_pair against a scratch repository (validate, claim, competing
+claim, update, board snapshot, scaffolding conflict) so the write path is
 exercised end to end without touching the real `docs/backlog.md`.
 
 Exit code 0 means every check passed. Output is one line per check.
@@ -251,6 +255,71 @@ def run_backlog_round_trip(smoke: Smoke, binary: str | None) -> None:
                 "| claimed | smoke-agent 2026-09-13 04:00 UTC |" in table,
                 table[:200],
             )
+
+            board = call_tool(
+                smoke, process, lines, 25, "backlog_board", {}, "backlog_board responds"
+            )
+            if board is not None:
+                payload = board["payload"] or {}
+                smoke.check(
+                    "backlog_board counts the scratch statuses",
+                    board["is_error"] is False
+                    and payload.get("by_status", {}).get("claimed") == 1
+                    and payload.get("by_status", {}).get("open") == 1,
+                    f"{payload.get('by_status')!r}",
+                )
+                smoke.check(
+                    "backlog_board flags the old claim as takeover-eligible",
+                    payload.get("wip_count") == 1
+                    and len(payload.get("stale_claims", [])) == 1
+                    and payload["stale_claims"][0].get("takeover_eligible") is True,
+                    f"stale: {payload.get('stale_claims')!r}",
+                )
+                smoke.check(
+                    "backlog_board reports the next free id",
+                    payload.get("next_free_id") == "B-003",
+                    f"next: {payload.get('next_free_id')!r}",
+                )
+
+            pair = call_tool(
+                smoke,
+                process,
+                lines,
+                26,
+                "new_example_pair",
+                {"name": "smoke_pair"},
+                "new_example_pair responds",
+            )
+            if pair is not None:
+                payload = pair["payload"] or {}
+                created = payload.get("created", [])
+                smoke.check(
+                    "new_example_pair writes the core and both entries",
+                    pair["is_error"] is False
+                    and created
+                    and all(
+                        os.path.isfile(os.path.join(root, path)) for path in created
+                    ),
+                    f"created: {created!r}",
+                )
+
+            rival_pair = call_tool(
+                smoke,
+                process,
+                lines,
+                27,
+                "new_example_pair",
+                {"name": "smoke_pair"},
+                "second pair write responds",
+            )
+            if rival_pair is not None:
+                payload = rival_pair["payload"] or {}
+                smoke.check(
+                    "a second example pair write is a typed conflict",
+                    rival_pair["is_error"] is True
+                    and payload.get("error", {}).get("kind") == "conflict",
+                    f"{rival_pair}",
+                )
         finally:
             if process.stdin is not None:
                 try:
@@ -340,6 +409,7 @@ def main() -> int:
                 "example_parity",
                 "backlog_query",
                 "backlog_validate",
+                "backlog_board",
                 "backlog_claim",
                 "backlog_update",
                 "backlog_append",
@@ -347,11 +417,27 @@ def main() -> int:
                 "run_lane",
                 "gallery_verify",
                 "example_run",
+                "widget_props",
+                "ui_snippet",
+                "new_widget_scaffold",
+                "new_example_pair",
+                "docs_lookup",
             ):
                 smoke.check(f"tools/list includes {expected}", expected in names, f"got {names!r}")
             smoke.check(
                 "every tool carries a schema",
                 all(tool.get("inputSchema", {}).get("type") == "object" for tool in tools),
+            )
+            smoke.check(
+                "every tool carries a title and behavior hints",
+                all(
+                    isinstance(tool.get("title"), str)
+                    and tool["title"]
+                    and isinstance(tool.get("annotations"), dict)
+                    and isinstance(tool["annotations"].get("readOnlyHint"), bool)
+                    and isinstance(tool["annotations"].get("idempotentHint"), bool)
+                    for tool in tools
+                ),
             )
 
         # 4. tools/call widget_catalog -> valid JSON payload with the catalog.
@@ -486,10 +572,180 @@ def main() -> int:
                 f"{refused}",
             )
 
-        # 7. Serialized backlog tools against a scratch repository.
+        # 7. Resources: curated list, template read, and traversal refusal.
+        send(process, {"jsonrpc": "2.0", "id": 70, "method": "resources/list"})
+        response = receive(smoke, lines, "resources/list responds")
+        if response is not None:
+            resources = response.get("result", {}).get("resources", [])
+            uris = [entry.get("uri") for entry in resources]
+            smoke.check(
+                "resources/list exposes the backlog and the skills",
+                "ngrs://repo/docs/backlog.md" in uris
+                and any(uri and uri.startswith("ngrs://skill/") for uri in uris),
+                f"uris: {uris!r}",
+            )
+            smoke.check(
+                "every resource carries a mime type",
+                all(isinstance(entry.get("mimeType"), str) for entry in resources),
+            )
+
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 71,
+                "method": "resources/read",
+                "params": {"uri": "ngrs://repo/Cargo.toml"},
+            },
+        )
+        response = receive(smoke, lines, "resources/read responds")
+        if response is not None:
+            contents = response.get("result", {}).get("contents", [{}])
+            smoke.check(
+                "resources/read returns the requested file text",
+                "native-gui-rs" in contents[0].get("text", ""),
+                f"contents: {str(contents)[:160]!r}",
+            )
+
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 72,
+                "method": "resources/read",
+                "params": {"uri": "ngrs://repo/../escape"},
+            },
+        )
+        response = receive(smoke, lines, "traversal read responds")
+        if response is not None:
+            smoke.check(
+                "resources/read refuses paths outside the checkout",
+                response.get("error", {}).get("code") == -32002,
+                f"{response}",
+            )
+
+        send(process, {"jsonrpc": "2.0", "id": 73, "method": "resources/templates/list"})
+        response = receive(smoke, lines, "resources/templates/list responds")
+        if response is not None:
+            templates = response.get("result", {}).get("resourceTemplates", [])
+            smoke.check(
+                "resources/templates/list publishes ngrs://repo/{path}",
+                any(entry.get("uriTemplate") == "ngrs://repo/{path}" for entry in templates),
+                f"templates: {templates!r}",
+            )
+
+        # 8. Prompts: the skills are invokable, and unknown names are typed.
+        send(process, {"jsonrpc": "2.0", "id": 80, "method": "prompts/list"})
+        response = receive(smoke, lines, "prompts/list responds")
+        if response is not None:
+            prompts = response.get("result", {}).get("prompts", [])
+            names = [entry.get("name") for entry in prompts]
+            smoke.check(
+                "prompts/list mirrors the repository skills",
+                all(
+                    name in names
+                    for name in (
+                        "add-widget",
+                        "test-matrix",
+                        "gallery-review",
+                        "book-update",
+                        "macos-verify",
+                        "cocoa-backend",
+                        "verify-changes",
+                        "claim-backlog-item",
+                    )
+                ),
+                f"names: {names!r}",
+            )
+
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 81,
+                "method": "prompts/get",
+                "params": {"name": "add-widget", "arguments": {"task": "Timeline kind"}},
+            },
+        )
+        response = receive(smoke, lines, "prompts/get responds")
+        if response is not None:
+            messages = response.get("result", {}).get("messages", [])
+            text = messages[0].get("content", {}).get("text", "") if messages else ""
+            smoke.check(
+                "prompts/get serves the skill with the task attached",
+                "Timeline kind" in text and "WidgetKind" in text,
+                f"text: {text[:160]!r}",
+            )
+
+        send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 82,
+                "method": "prompts/get",
+                "params": {"name": "no-such-prompt"},
+            },
+        )
+        response = receive(smoke, lines, "unknown prompt responds")
+        if response is not None:
+            smoke.check(
+                "unknown prompts are invalid-params errors",
+                response.get("error", {}).get("code") == -32602,
+                f"{response}",
+            )
+
+        # 9. Authoring tools: properties and snippet generation.
+        properties = call_tool(
+            smoke,
+            process,
+            lines,
+            90,
+            "widget_props",
+            {"kind": "Checkbox"},
+            "widget_props responds",
+        )
+        if properties is not None:
+            payload = properties["payload"] or {}
+            setters = [entry.get("setter") for entry in payload.get("properties", [])]
+            smoke.check(
+                "widget_props reports the library's setter table",
+                properties["is_error"] is False and "set_checked" in setters,
+                f"setters: {setters!r}",
+            )
+
+        snippet = call_tool(
+            smoke,
+            process,
+            lines,
+            91,
+            "ui_snippet",
+            {
+                "spec": {
+                    "title": "Smoke",
+                    "children": [
+                        {"kind": "Label", "name": "greeting", "text": "hi"},
+                        {"kind": "Slider", "name": "zoom", "value": 3},
+                    ],
+                }
+            },
+            "ui_snippet responds",
+        )
+        if snippet is not None:
+            payload = snippet["payload"] or {}
+            code = payload.get("code", "")
+            smoke.check(
+                "ui_snippet renders a ui! block with the requested nodes",
+                snippet["is_error"] is False
+                and "native_gui_rs::ui!" in code
+                and 'label greeting: "hi"' in code
+                and "slider zoom (value: 3)" in code,
+                f"code: {code[:200]!r}",
+            )
+
+        # 10. Serialized backlog tools against a scratch repository.
         run_backlog_round_trip(smoke, args.binary)
 
-        # 8. EOF shutdown: closing stdin must end the server cleanly.
+        # 11. EOF shutdown: closing stdin must end the server cleanly.
         assert process.stdin is not None
         process.stdin.close()
         try:

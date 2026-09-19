@@ -162,6 +162,7 @@ python scripts/update_screenshot_gallery.py
 | [macOS (Cocoa) Backend](macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
 | [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
+| [MCP Guide](mcp.md) | Guides | The `ngrs-mcp` server: tools, resources, prompts, backlog coordination, security model, editor and adopter setup |
 | [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
