@@ -74,6 +74,9 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - **Descriptive alt text.** Always provide concise, screen-reader-friendly alt text.
 - **Caption line.** Every screenshot must be immediately followed by an italicized caption
   line starting with `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
+- **Front matter and part intros.** Front-matter figures number as `*Figure F.<n>*`
+  and part-intro figures as `*Figure P<part>.<n>*` (for example `*Figure P3.1: …*`);
+  chapters keep `*Figure <chapter>.<n>*`.
 - **Honesty.** State the platform (e.g., Windows Win32, Linux GTK4) explicitly in the caption.
   Never present mockups as shipped implementations or overstate backend maturity.
 
