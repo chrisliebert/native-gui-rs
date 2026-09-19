@@ -57,12 +57,10 @@ impl ShowcasePrefs {
         let schema = field_value(json, "schema")
             .and_then(|value| value.parse::<u32>().ok())
             .ok_or_else(|| "missing schema field".to_owned())?;
-        let page = field_value(json, "page")
-            .ok_or_else(|| "missing page field".to_owned())?;
-        let theme = field_value(json, "theme")
-            .ok_or_else(|| "missing theme field".to_owned())?;
-        let density = field_value(json, "density")
-            .ok_or_else(|| "missing density field".to_owned())?;
+        let page = field_value(json, "page").ok_or_else(|| "missing page field".to_owned())?;
+        let theme = field_value(json, "theme").ok_or_else(|| "missing theme field".to_owned())?;
+        let density =
+            field_value(json, "density").ok_or_else(|| "missing density field".to_owned())?;
         let log_visible = field_value(json, "log_visible")
             .map(|value| value == "true")
             .unwrap_or(true);
@@ -97,8 +95,8 @@ impl ShowcasePrefs {
             }
             Err(error) => return Err(error),
         };
-        let (version, prefs) =
-            Self::from_json(&json).map_err(|error| io::Error::new(ErrorKind::InvalidData, error))?;
+        let (version, prefs) = Self::from_json(&json)
+            .map_err(|error| io::Error::new(ErrorKind::InvalidData, error))?;
         if version != SCHEMA_VERSION {
             return Ok(LoadOutcome::ForeignVersion { found: version });
         }

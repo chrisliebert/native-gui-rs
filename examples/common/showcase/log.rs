@@ -125,7 +125,10 @@ pub fn describe(event: &UiEvent) -> String {
         UiEvent::ProgressChanged { widget_id, value } => {
             format!("ProgressChanged {} = {:.2}", tag(*widget_id), value)
         }
-        UiEvent::DateChanged { widget_id, iso_date } => {
+        UiEvent::DateChanged {
+            widget_id,
+            iso_date,
+        } => {
             format!("DateChanged {} = {}", tag(*widget_id), iso_date)
         }
         UiEvent::LinkActivated { url, .. } => format!("LinkActivated {url}"),
@@ -134,7 +137,11 @@ pub fn describe(event: &UiEvent) -> String {
             selected,
             index,
         } => match (selected, index) {
-            (Some(label), _) => format!("SelectionChanged {} = \"{}\"", tag(*widget_id), snippet(label)),
+            (Some(label), _) => format!(
+                "SelectionChanged {} = \"{}\"",
+                tag(*widget_id),
+                snippet(label)
+            ),
             (None, Some(index)) => format!("SelectionChanged {} = #{}", tag(*widget_id), index),
             (None, None) => format!("SelectionChanged {} = (cleared)", tag(*widget_id)),
         },
@@ -164,7 +171,10 @@ pub fn describe(event: &UiEvent) -> String {
             ),
             None => "ColorSelected (cancelled)".to_owned(),
         },
-        UiEvent::FontChanged { widget_id, descriptor } => format!(
+        UiEvent::FontChanged {
+            widget_id,
+            descriptor,
+        } => format!(
             "FontChanged {} = {} {:.1}pt",
             tag(*widget_id),
             descriptor.family,

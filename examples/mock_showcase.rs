@@ -13,7 +13,7 @@ use native_gui_rs::{FontDescriptor, FontEffects, MenuId, Rgba, Ui, UiEvent, Widg
 
 use showcase::log::LOG_CAPACITY;
 use showcase::{
-    LoadOutcome, PageId, ShowcaseConfig, ShowcasePrefs, ShowcaseState, ShellFlow, ThemeChoice,
+    LoadOutcome, PageId, ShellFlow, ShowcaseConfig, ShowcasePrefs, ShowcaseState, ThemeChoice,
 };
 
 struct Harness {
@@ -85,7 +85,8 @@ fn main() {
     );
 
     // 3. Preferences round trip.
-    let prefs_dir = std::env::temp_dir().join(format!("showcase-walkthrough-{}", std::process::id()));
+    let prefs_dir =
+        std::env::temp_dir().join(format!("showcase-walkthrough-{}", std::process::id()));
     let prefs_path = prefs_dir.join("showcase.json");
     state.page = PageId::Dialogs;
     state.log_visible = false;
@@ -109,7 +110,10 @@ fn main() {
             shell
         }
         Err(error) => {
-            harness.check(false, &format!("shell builds on the mock backend ({error})"));
+            harness.check(
+                false,
+                &format!("shell builds on the mock backend ({error})"),
+            );
             report(harness);
             return;
         }
@@ -176,7 +180,10 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(state.page == PageId::Overview, "Go > Overview selects the page");
+    harness.check(
+        state.page == PageId::Overview,
+        "Go > Overview selects the page",
+    );
 
     // 7. Toolbar navigation, density radios, and the follow-events pause.
     let _ = showcase::handle(
@@ -189,7 +196,10 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(state.page == PageId::Controls, "forward tool advances the page");
+    harness.check(
+        state.page == PageId::Controls,
+        "forward tool advances the page",
+    );
     let _ = showcase::handle(
         &mut ui,
         &shell,
@@ -339,7 +349,10 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(state.slider == 15 && state.spin == 15, "spin box mirrors the slider");
+    harness.check(
+        state.slider == 15 && state.spin == 15,
+        "spin box mirrors the slider",
+    );
     let _ = showcase::handle(
         &mut ui,
         &shell,
@@ -402,7 +415,10 @@ fn main() {
         },
     )
     .expect("handle");
-    harness.check(state.alert_level == 2, "alert severity follows the combo box");
+    harness.check(
+        state.alert_level == 2,
+        "alert severity follows the combo box",
+    );
     let _ = showcase::handle(
         &mut ui,
         &shell,
@@ -539,9 +555,7 @@ fn main() {
     )
     .expect("handle");
     harness.check(
-        copy_note.contains("copied 2 rows")
-            && full_rows == 6
-            && state.data_note.contains("pasted"),
+        copy_note.contains("copied 2 rows") && full_rows == 6 && state.data_note.contains("pasted"),
         "copy/paste round-trips the filtered rows through the clipboard",
     );
 
@@ -714,11 +728,7 @@ fn main() {
     }
     harness.check(finished, "threaded job finishes after cancel");
     harness.check(
-        state
-            .jobs
-            .log
-            .iter()
-            .any(|line| line.contains("cancelled")),
+        state.jobs.log.iter().any(|line| line.contains("cancelled")),
         "cancel is recorded in the job log",
     );
 
