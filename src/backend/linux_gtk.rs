@@ -16,7 +16,7 @@ use gtk4 as gtk;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use crate::toolbar::{self, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
@@ -3874,6 +3874,7 @@ impl Backend for GtkBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toolbar::ToolSpec;
     use crate::Backend;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -3981,6 +3982,115 @@ mod tests {
             backend.draw_demo_cube(label),
             Err(GuiError::UnsupportedWidget("draw_demo_cube"))
         ));
+    }
+
+    /// B-468/B-224 GTK evidence: programmatic focus lands on the native
+    /// widget and is reported as `UiEvent::FocusChanged`, and moving focus to
+    /// a sibling reports the loss before the gain - mirroring the Win32
+    /// `focus_moves_between_standard_controls_and_reports_events` smoke.
+    #[test]
+    fn focus_moves_between_standard_controls_and_reports_events() {
+        use gtk::prelude::*;
+
+        /// Pumps the main context until the condition holds (or a deadline
+        /// passes). `present()` and focus changes settle asynchronously under
+        /// Xvfb, so the smoke waits for state instead of racing it.
+        fn pump_until(
+            backend: &mut GtkBackend,
+            mut condition: impl FnMut(&GtkBackend) -> bool,
+        ) -> bool {
+            let context = gtk::glib::MainContext::default();
+            for _ in 0..400 {
+                while context.pending() {
+                    context.iteration(false);
+                }
+                if condition(backend) {
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            false
+        }
+
+        fn is_focused(backend: &GtkBackend, id: WidgetId) -> bool {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().is_focus())
+                .unwrap_or(false)
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 46, WidgetKind::Window, Some("Focus"));
+        let first = create(&mut backend, 47, WidgetKind::Button, Some("First"));
+        let second = create(&mut backend, 48, WidgetKind::Button, Some("Second"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&window),
+                    Some(NativeWidget::Window(window)) if window.is_mapped()
+                )
+            }),
+            "the window maps under Xvfb"
+        );
+
+        // Presenting may auto-focus a child (or none); park focus on the
+        // second button and drain so the transitions asserted below are real
+        // changes, not the initial focus settling.
+        backend.set_focus(second).expect("focus second");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, second)),
+            "the second button takes GTK focus"
+        );
+        let _ = events(&mut backend);
+
+        backend.set_focus(first).expect("focus first");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, first)),
+            "the first button owns GTK focus after set_focus"
+        );
+        let seen = events(&mut backend);
+        let gained_first = seen.iter().any(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == first
+            )
+        });
+        assert!(gained_first, "focus-in must be reported: {seen:?}");
+
+        backend.set_focus(second).expect("focus second");
+        assert!(
+            pump_until(&mut backend, |backend| is_focused(backend, second)),
+            "the second button owns GTK focus again"
+        );
+        let seen = events(&mut backend);
+        let lost = seen.iter().position(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: false
+                } if *widget_id == first
+            )
+        });
+        let gained = seen.iter().position(|event| {
+            matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == second
+            )
+        });
+        assert!(lost.is_some(), "focus loss must be reported: {seen:?}");
+        assert!(gained.is_some(), "focus gain must be reported: {seen:?}");
+        assert!(lost < gained, "loss precedes gain: {seen:?}");
     }
 
     #[test]
