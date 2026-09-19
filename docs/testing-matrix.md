@@ -22,7 +22,7 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo check --examples --features cocoa-backend` | junit | Live (compile-only) |
+| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L1 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend --lib backend::macos_cocoa::tests`; `cargo check --examples --features cocoa-backend` | junit | Live (compile + unit tests) |
 
 ### Canvas paint evidence
 

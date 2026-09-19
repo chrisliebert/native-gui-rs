@@ -4254,4 +4254,367 @@ mod tests {
             );
         }
     }
+
+    /// The Cocoa control catalog defaults are pinned per kind; a stray
+    /// `default_size` regression would reshape every declarative layout.
+    #[test]
+    fn default_sizes_cover_the_control_catalog() {
+        assert_eq!(default_size(WidgetKind::Window), (800, 600));
+        assert_eq!(default_size(WidgetKind::Button), (100, 32));
+        assert_eq!(default_size(WidgetKind::Label), (200, 20));
+        assert_eq!(default_size(WidgetKind::Separator), (200, 1));
+        assert_eq!(default_size(WidgetKind::DataGrid), (400, 200));
+        assert_eq!(default_size(WidgetKind::Canvas), (320, 240));
+        assert_eq!(default_size(WidgetKind::Tabs), (400, 240));
+        // Unmapped kinds (Toolbar, ColorDialog, ...) share the catch-all size.
+        assert_eq!(default_size(WidgetKind::Toolbar), (200, 24));
+        assert_eq!(default_size(WidgetKind::ColorDialog), (200, 24));
+    }
+
+    /// Frames prefer explicit spec metrics and fall back to the per-kind
+    /// defaults; windows are the only kind with a non-origin default position.
+    #[test]
+    fn frame_for_spec_prefers_explicit_metrics_over_defaults() {
+        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Button);
+        assert_eq!(
+            Frame::for_spec(&spec),
+            Frame {
+                x: 20,
+                y: 20,
+                width: 100,
+                height: 32
+            }
+        );
+
+        let window = WidgetSpec::new(WidgetId(2), WidgetKind::Window);
+        assert_eq!(
+            Frame::for_spec(&window),
+            Frame {
+                x: 100,
+                y: 100,
+                width: 800,
+                height: 600
+            }
+        );
+
+        let mut positioned = WidgetSpec::new(WidgetId(3), WidgetKind::Window);
+        positioned.size = Some((1024, 768));
+        positioned.position = Some((40, 50));
+        assert_eq!(
+            Frame::for_spec(&positioned),
+            Frame {
+                x: 40,
+                y: 50,
+                width: 1024,
+                height: 768
+            }
+        );
+    }
+
+    /// `set_enabled`/`set_focusable` only touch the AppKit `NSControl`s the
+    /// lane can enable directly; unmapped kinds must keep their typed refusal.
+    #[test]
+    fn is_control_scopes_enable_and_focus_to_appkit_controls() {
+        for kind in [
+            WidgetKind::Button,
+            WidgetKind::Checkbox,
+            WidgetKind::RadioButton,
+            WidgetKind::Label,
+            WidgetKind::TextInput,
+            WidgetKind::Slider,
+            WidgetKind::SpinBox,
+            WidgetKind::ComboBox,
+            WidgetKind::DatePicker,
+            WidgetKind::Image,
+            WidgetKind::FileChooserDialog,
+            WidgetKind::AlertDialog,
+        ] {
+            assert!(is_control(kind), "{kind:?} should be an AppKit control");
+        }
+        for kind in [
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::GroupBox,
+            WidgetKind::Tabs,
+            WidgetKind::TextArea,
+            WidgetKind::Separator,
+            WidgetKind::ProgressBar,
+            WidgetKind::SplitPane,
+            WidgetKind::Canvas,
+            WidgetKind::DataGrid,
+            WidgetKind::Toolbar,
+            WidgetKind::VulkanCanvas,
+            WidgetKind::ColorDialog,
+            WidgetKind::FontDialog,
+        ] {
+            assert!(!is_control(kind), "{kind:?} is not an AppKit control");
+        }
+    }
+
+    /// The shared `WidgetProperty` applicability rows gate every Cocoa setter;
+    /// an out-of-row kind must fail with the setter's own operation name.
+    #[test]
+    fn ensure_property_enforces_the_shared_applicability_rows() {
+        let cases = [
+            (WidgetKind::Checkbox, WidgetProperty::Checked, true),
+            (WidgetKind::Button, WidgetProperty::Checked, false),
+            (WidgetKind::Slider, WidgetProperty::Value, true),
+            (WidgetKind::Label, WidgetProperty::Value, false),
+            (
+                WidgetKind::DataGrid,
+                WidgetProperty::DataGridSelection,
+                true,
+            ),
+            (WidgetKind::Button, WidgetProperty::DataGridSelection, false),
+            (
+                WidgetKind::DataGrid,
+                WidgetProperty::DataGridFrozenPanes,
+                true,
+            ),
+            (WidgetKind::Image, WidgetProperty::ImageFit, true),
+            (WidgetKind::Button, WidgetProperty::ImageFit, false),
+            (WidgetKind::VulkanCanvas, WidgetProperty::DrawDemoCube, true),
+            (WidgetKind::Button, WidgetProperty::DrawDemoCube, false),
+            (
+                WidgetKind::VulkanCanvas,
+                WidgetProperty::VulkanCanvasHandle,
+                true,
+            ),
+            (
+                WidgetKind::Button,
+                WidgetProperty::VulkanCanvasHandle,
+                false,
+            ),
+            (
+                WidgetKind::ColorDialog,
+                WidgetProperty::ColorDialogData,
+                true,
+            ),
+            (WidgetKind::Button, WidgetProperty::ColorDialogData, false),
+            (WidgetKind::FontDialog, WidgetProperty::FontDialogData, true),
+            (WidgetKind::Button, WidgetProperty::FontDialogData, false),
+            (WidgetKind::Toolbar, WidgetProperty::ToolbarItems, true),
+            (WidgetKind::Button, WidgetProperty::ToolbarItems, false),
+            (
+                WidgetKind::Toolbar,
+                WidgetProperty::ToolbarOrientation,
+                true,
+            ),
+            (
+                WidgetKind::Button,
+                WidgetProperty::ToolbarOrientation,
+                false,
+            ),
+        ];
+        for (kind, property, supported) in cases {
+            let result = ensure_property(kind, property);
+            if supported {
+                assert_eq!(result, Ok(()), "{kind:?} should support {property:?}");
+            } else {
+                assert_eq!(
+                    result,
+                    Err(GuiError::UnsupportedWidget(property.operation())),
+                    "{kind:?} must reject {property:?} with the setter's operation"
+                );
+            }
+        }
+    }
+
+    /// The create-path refusals are kind-scoped: the four unmapped widget
+    /// kinds (`vulkan_canvas`, `color_dialog`, `font_dialog`, `toolbar`) are
+    /// rejected at creation and are neither controls nor table-backed rows.
+    #[test]
+    fn create_path_refusals_keep_unmapped_kinds_out_of_appkit() {
+        for kind in [
+            WidgetKind::VulkanCanvas,
+            WidgetKind::ColorDialog,
+            WidgetKind::FontDialog,
+            WidgetKind::Toolbar,
+        ] {
+            assert!(!is_control(kind), "{kind:?} has no AppKit control mapping");
+            assert!(
+                !WidgetProperty::RowDrag.supports(kind),
+                "{kind:?} is not table-backed"
+            );
+        }
+    }
+
+    /// The `not_implemented` helper formats every deferred Cocoa operation as
+    /// a structured `Backend` error (`attach_context_menu`, `draw_demo_cube`,
+    /// `get_vulkan_canvas_handle`).
+    #[test]
+    fn not_implemented_returns_a_structured_backend_error() {
+        for operation in [
+            "attach_context_menu",
+            "draw_demo_cube",
+            "get_vulkan_canvas_handle",
+        ] {
+            assert_eq!(
+                MacosBackend::not_implemented(operation),
+                GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))
+            );
+        }
+    }
+
+    /// Theme foreground/font overrides only reach the text-rendering AppKit
+    /// views (CAP-004b); every other kind keeps the typed refusal.
+    #[test]
+    fn theme_text_kind_scopes_foreground_and_font_size() {
+        for kind in [
+            WidgetKind::Label,
+            WidgetKind::TextInput,
+            WidgetKind::TextArea,
+            WidgetKind::ComboBox,
+        ] {
+            assert!(
+                theme_text_kind(kind),
+                "{kind:?} should accept text-colour/font overrides"
+            );
+        }
+        for kind in [
+            WidgetKind::Button,
+            WidgetKind::Checkbox,
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::GroupBox,
+            WidgetKind::Canvas,
+        ] {
+            assert!(
+                !theme_text_kind(kind),
+                "{kind:?} must refuse foreground/font overrides"
+            );
+        }
+    }
+
+    /// `ImageFit` maps to the AppKit `NSImageScaling` codes, and `Cover`
+    /// reports the typed capability refusal instead of silently letterboxing.
+    #[test]
+    fn image_fit_scaling_maps_fit_modes_and_refuses_cover() {
+        // NSImageScaleProportionallyUpOrDown.
+        assert_eq!(ns_image_scaling(ImageFit::Contain), Some(3));
+        // NSImageScaleAxesIndependently.
+        assert_eq!(ns_image_scaling(ImageFit::Fill), Some(1));
+        // NSImageScaleNone.
+        assert_eq!(ns_image_scaling(ImageFit::None), Some(2));
+        // `None` drives `set_image_fit`'s UnsupportedCapability("image_fit_cover").
+        assert_eq!(ns_image_scaling(ImageFit::Cover), None);
+    }
+
+    /// The shared shortcut vocabulary maps the platform-primary modifier to
+    /// the AppKit Command mask and lowercases the key.
+    #[test]
+    fn shortcut_parts_maps_the_shared_modifier_vocabulary_to_appkit() {
+        let (key, modifiers) = shortcut_parts("Ctrl+Shift+H");
+        assert_eq!(key, "h");
+        assert!(modifiers.contains(NSEventModifierFlags::NSCommandKeyMask));
+        assert!(modifiers.contains(NSEventModifierFlags::NSShiftKeyMask));
+        assert!(!modifiers.contains(NSEventModifierFlags::NSAlternateKeyMask));
+
+        for command in ["Cmd+Q", "Meta+A", "Command+B"] {
+            let (key, modifiers) = shortcut_parts(command);
+            let expected = command.rsplit('+').next().expect("has a key part");
+            assert_eq!(key, expected.to_ascii_lowercase(), "{command}");
+            assert!(modifiers.contains(NSEventModifierFlags::NSCommandKeyMask));
+            assert!(!modifiers.contains(NSEventModifierFlags::NSShiftKeyMask));
+            assert!(!modifiers.contains(NSEventModifierFlags::NSAlternateKeyMask));
+        }
+
+        let (key, modifiers) = shortcut_parts("Alt+F4");
+        assert_eq!(key, "f4");
+        assert!(modifiers.contains(NSEventModifierFlags::NSAlternateKeyMask));
+        assert!(!modifiers.contains(NSEventModifierFlags::NSCommandKeyMask));
+
+        let (key, modifiers) = shortcut_parts("F5");
+        assert_eq!(key, "f5");
+        assert!(modifiers.is_empty());
+    }
+
+    /// Only the four roles AppKit ships `NSImageName*` art for resolve; the
+    /// rest fall back to the portable renderer (CAP-004d).
+    #[test]
+    fn cocoa_image_name_maps_only_the_roles_appkit_ships() {
+        assert_eq!(
+            cocoa_image_name(IconRole::Application),
+            Some("NSApplicationIcon")
+        );
+        assert_eq!(cocoa_image_name(IconRole::Folder), Some("NSFolder"));
+        assert_eq!(cocoa_image_name(IconRole::Information), Some("NSInfo"));
+        assert_eq!(cocoa_image_name(IconRole::Warning), Some("NSCaution"));
+        for role in [
+            IconRole::New,
+            IconRole::Open,
+            IconRole::Save,
+            IconRole::Home,
+            IconRole::Error,
+            IconRole::Help,
+        ] {
+            assert_eq!(cocoa_image_name(role), None, "{role:?} must not resolve");
+        }
+    }
+
+    /// The ObjC-to-Rust event bridge queue is FIFO and is fully drained by
+    /// the pump (the source of `Clicked`/`Toggled`/... translation).
+    #[test]
+    fn bridged_event_queue_preserves_fifo_order() {
+        push_bridged_event(UiEvent::Clicked {
+            widget_id: WidgetId(1),
+        });
+        push_bridged_event(UiEvent::Toggled {
+            widget_id: WidgetId(2),
+            checked: true,
+        });
+        push_bridged_event(UiEvent::TextChanged {
+            widget_id: WidgetId(3),
+            text: "hello".to_owned(),
+        });
+        assert_eq!(
+            drain_bridged_events(),
+            vec![
+                UiEvent::Clicked {
+                    widget_id: WidgetId(1)
+                },
+                UiEvent::Toggled {
+                    widget_id: WidgetId(2),
+                    checked: true
+                },
+                UiEvent::TextChanged {
+                    widget_id: WidgetId(3),
+                    text: "hello".to_owned()
+                },
+            ]
+        );
+        assert!(drain_bridged_events().is_empty(), "drain empties the queue");
+    }
+
+    /// The flipped canvas view draws in top-left coordinates, so the shared
+    /// rectangle maps 1:1 into AppKit geometry (no origin translation).
+    #[test]
+    fn canvas_rect_converts_logical_units_to_appkit_geometry() {
+        let rect = canvas_rect(CanvasRect {
+            x: 10,
+            y: 20,
+            width: 30,
+            height: 40,
+        });
+        assert_eq!(rect.origin.x, 10.0);
+        assert_eq!(rect.origin.y, 20.0);
+        assert_eq!(rect.size.width, 30.0);
+        assert_eq!(rect.size.height, 40.0);
+    }
+
+    /// Column identifiers round-trip through the shared `colN` scheme, and
+    /// the nil table column reads as index zero.
+    #[test]
+    fn column_helpers_round_trip_identifiers_and_treat_nil_as_zero() {
+        assert_eq!(column_identifier(0), "col0");
+        assert_eq!(column_identifier(17), "col17");
+        assert_eq!(column_index(nil), 0);
+    }
+
+    /// The outline data source treats a nil item as the root (no parent
+    /// index), which is how `NSOutlineView` asks for top-level children.
+    #[test]
+    fn nsnumber_index_returns_none_for_nil() {
+        assert_eq!(nsnumber_index(nil), None);
+    }
 }
