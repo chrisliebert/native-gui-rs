@@ -14,7 +14,8 @@
   words (Part III 45.2).
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` 252.7 pp; GTK
   lane `cargo nextest run --features gtk-backend --lib` 259/259.
-- Trigger: B-499 landed (typed capability reporting for GTK drawing areas).
+- Trigger: B-499 landed (typed capability reporting for GTK drawing areas), with
+  the B-500 application-name plumbing folded into the same chapter section.
 
 ## Pass 58 — Golden-baseline visual regression checks (B-429/B-329, 2026-09-19)
 

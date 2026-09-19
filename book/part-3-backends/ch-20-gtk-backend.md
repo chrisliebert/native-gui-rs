@@ -148,7 +148,10 @@ are captured in `docs/accessibility/gtk-atspi-2026-09-19.txt`.
 
 > **Platform note.** The property mapping is compile-verified and the AT-SPI tree
 > artifact for the accessibility demo now exists (B-205); the drawing-area limit
-> above is tracked as B-499.
+> above is tracked as B-499. The application node itself announces the name
+> derived from the application id (B-500) — the backend pumps the GLib main
+> context directly, so it sets the program name that `g_application_run` would
+> otherwise have initialized.
 
 ## Focus, clipboard, dialogs
 

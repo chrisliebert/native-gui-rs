@@ -18,7 +18,11 @@
 #   swatches) announce Black/White/... instead of staying unnamed.
 # - Known limit (B-499): GtkDrawingArea cannot be named or described this way;
 #   the Canvas node reports as an unnamed focusable panel.
-# - Application name shows as "Unnamed" for these apps on the bus (B-500).
+# - Application name (B-500 fix, same day): the backend sets the GLib program
+#   name from the application id, so the bus announces com.example.nativeguirsaccess
+#   and com.example.nativeguirspaint instead of "Unnamed". A raw GtkApplication
+#   only reports a name because g_application_run initializes the program name;
+#   this backend pumps the main context itself and must set it explicitly.
 #
 # Raw-GTK 4.14.5 ground truth (C reproducer against system gtk4, same session;
 # confirms the button and drawing-area behaviour is upstream GTK, not a
@@ -30,7 +34,7 @@
 #   GtkEntry + Label property                   -> name honoured
 #
 # === gui_access (CAP-001 demo form: names + descriptions on every control) ===
-# AT-SPI tree: Unnamed / Accessibility inspector — accessible names, roles, state (CAP-001) (pid ?)
+# AT-SPI tree: com.example.nativeguirsaccess / Accessibility inspector — accessible names, roles, state (CAP-001) (pid ?)
 [frame] Accessibility inspector — accessible names, roles, state (CAP-001) [showing,visible]
   [panel] (unnamed) [showing,visible]
     [scroll pane] (unnamed) [focusable,showing,visible]
@@ -84,7 +88,7 @@
           [label] 9 controls labelled · 5 with actions · 1 unavailable · state rows follow the live widgets [showing,visible]
 
 # === gui_paint (palette swatches named via the child-label fix; canvas unnamed per B-499) ===
-# AT-SPI tree: Unnamed / Paint — Untitled (pid ?)
+# AT-SPI tree: com.example.nativeguirspaint / Paint — Untitled (pid ?)
 [frame] Paint — Untitled [showing,visible]
   [panel] (unnamed) [showing,visible]
     [menu bar] (unnamed) [showing,visible]
@@ -101,60 +105,36 @@
             [panel] (unnamed) [showing,visible]
               [panel] (unnamed) [showing,visible]
                 [push button] Pencil — desc: Pencil tool [focusable,focused,showing,visible]
-                  [label] Pencil [showing,visible]
                 [push button] Eraser — desc: Eraser tool [focusable,showing,visible]
-                  [label] Eraser [showing,visible]
                 [push button] Line — desc: Line tool [focusable,showing,visible]
-                  [label] Line [showing,visible]
                 [push button] Rectangle — desc: Rectangle tool [focusable,showing,visible]
-                  [label] Rectangle [showing,visible]
                 [push button] Ellipse — desc: Ellipse tool [focusable,showing,visible]
-                  [label] Ellipse [showing,visible]
                 [push button] Fill — desc: Fill tool [focusable,showing,visible]
-                  [label] Fill [showing,visible]
                 [push button] Picker — desc: Picker tool [focusable,showing,visible]
-                  [label] Picker [showing,visible]
                 [label] Size [showing,visible]
                 [spin button] (unnamed) [focusable,showing,visible]
                 [push button] Open Image… [focusable,showing,visible]
-                  [label] Open Image… [showing,visible]
           [scroll pane] (unnamed) [focusable,showing,visible]
             [panel] (unnamed) [showing,visible]
               [panel] (unnamed) [showing,visible]
                 [push button] Black [focusable,showing,visible]
-                  [label] Black [showing,visible]
                 [push button] White [focusable,showing,visible]
-                  [label] White [showing,visible]
                 [push button] Gray [focusable,showing,visible]
-                  [label] Gray [showing,visible]
                 [push button] Dark red [focusable,showing,visible]
-                  [label] Dark red [showing,visible]
                 [push button] Red [focusable,showing,visible]
-                  [label] Red [showing,visible]
                 [push button] Orange [focusable,showing,visible]
-                  [label] Orange [showing,visible]
                 [push button] Yellow [focusable,showing,visible]
-                  [label] Yellow [showing,visible]
                 [push button] Green [focusable,showing,visible]
-                  [label] Green [showing,visible]
                 [push button] Teal [focusable,showing,visible]
-                  [label] Teal [showing,visible]
                 [push button] Light blue [focusable,showing,visible]
-                  [label] Light blue [showing,visible]
                 [push button] Blue [focusable,showing,visible]
-                  [label] Blue [showing,visible]
                 [push button] Dark blue [focusable,showing,visible]
-                  [label] Dark blue [showing,visible]
                 [push button] Purple [focusable,showing,visible]
-                  [label] Purple [showing,visible]
                 [push button] Pink [focusable,showing,visible]
-                  [label] Pink [showing,visible]
                 [push button] Brown [focusable,showing,visible]
-                  [label] Brown [showing,visible]
                 [push button] Light green [focusable,showing,visible]
-                  [label] Light green [showing,visible]
           [scroll pane] (unnamed) [focusable,showing,visible]
             [panel] (unnamed) [showing,visible]
               [panel] (unnamed) [showing,visible]
                 [panel] (unnamed) [focusable,showing,visible]
-          [label] 800×600 · Pencil · Untitled · saved · pos 1114,570 [showing,visible]
+          [label] 800×600 · Pencil · Untitled · saved [showing,visible]

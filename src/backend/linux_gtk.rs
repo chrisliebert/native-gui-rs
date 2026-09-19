@@ -217,6 +217,27 @@ fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
     }
 }
 
+/// Human-readable application name derived from the `GApplication` id (B-500).
+///
+/// AT-SPI announces the application node from `GApplication:application-name`;
+/// when it is unset the node reports as "Unnamed" (`docs/accessibility/`
+/// `gtk-atspi-2026-09-19.txt`). The id is the only name the backend receives,
+/// so split camel-case boundaries and keep the result stable:
+/// `NativeGuiRsAccess` becomes `Native Gui Rs Access`; ids that are already
+/// words (reverse-DNS, lowercase) pass through unchanged.
+fn application_display_name(app_id: &str) -> String {
+    let mut out = String::with_capacity(app_id.len() + 4);
+    let mut previous_was_lower = false;
+    for ch in app_id.chars() {
+        if ch.is_uppercase() && previous_was_lower {
+            out.push(' ');
+        }
+        out.push(ch);
+        previous_was_lower = ch.is_lowercase() || ch.is_ascii_digit();
+    }
+    out
+}
+
 /// True when the widget is a bare drawing area (Canvas / VulkanCanvas).
 ///
 /// Upstream GTK gives `GtkDrawingArea` no accessible implementation, so
@@ -1085,6 +1106,15 @@ impl DefaultContextWaker {
 impl GtkBackend {
     pub fn new(app_id: &str) -> Self {
         let app = gtk::Application::builder().application_id(app_id).build();
+        // AT-SPI announces the application node from the GLib program name
+        // (`g_get_prgname`); the backend never runs `g_application_run`, so
+        // GLib leaves it unset and the bus reports the app as "Unnamed"
+        // (B-500). The app id is the only name the backend receives, so
+        // humanize it into a stable announcement. `application_name` is set
+        // too, for GLib consumers that read that property instead.
+        let display_name = application_display_name(app_id);
+        gtk::glib::set_prgname(Some(&display_name));
+        gtk::glib::set_application_name(&display_name);
         app.connect_activate(|_| {});
         let _ = app.register(None::<&gtk::gio::Cancellable>);
         let events = Rc::new(RefCell::new(VecDeque::new()));
@@ -5589,6 +5619,41 @@ mod tests {
             backend.set_checked(id, true),
             Err(GuiError::UnsupportedWidget("set_checked"))
         ));
+    }
+
+    /// B-500: AT-SPI announces the application node from the `GApplication`
+    /// application-name; an unset name reports as "Unnamed".
+    #[test]
+    fn application_name_humanizes_the_app_id() {
+        assert_eq!(
+            application_display_name("NativeGuiRsAccess"),
+            "Native Gui Rs Access"
+        );
+        assert_eq!(application_display_name("ngrs"), "ngrs");
+        assert_eq!(
+            application_display_name("com.native_gui_rs.app"),
+            "com.native_gui_rs.app"
+        );
+    }
+
+    /// B-500: AT-SPI announces the application node from the GLib program
+    /// name; the backend never runs `g_application_run`, so it must set the
+    /// name explicitly or the bus reports the app as "Unnamed".
+    #[test]
+    fn application_name_is_registered_for_at_spi() {
+        let _backend = backend();
+        let name = gtk::glib::prgname()
+            .map(|name| name.to_string())
+            .unwrap_or_default();
+        assert!(
+            !name.is_empty() && name != "Unnamed",
+            "the accessibility bus must announce a real application name, got {name:?}"
+        );
+        assert_eq!(
+            gtk::glib::application_name().map(|name| name.to_string()),
+            Some(name),
+            "both GLib name surfaces carry the same display name"
+        );
     }
 
     /// B-499: GTK drawing areas (Canvas / VulkanCanvas) have no accessible
