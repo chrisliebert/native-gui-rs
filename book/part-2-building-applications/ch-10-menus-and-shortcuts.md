@@ -74,11 +74,14 @@ the same ordering space as ordinary items, but assigns them distinct ids, so ins
 before a submenu or removing it never aliases a selectable command. Removing an item
 also discards its callback; removing a submenu recursively clears its descendants.
 
-The Mock backend records labels and ordering for tests, and Win32 maps the operations
-to the native menu APIs. Other lanes currently return the typed
-`UnsupportedCapability("dynamic_menu_items")` rather than pretending a dynamic list
-updated. `gui_notepad` uses this for its `Recent Files` submenu when available and
-keeps its picker as the honest fallback (MENU-002, B-395).
+The Mock backend records labels and ordering for tests; Win32 maps the operations
+to `ModifyMenuW`/`InsertMenuW`/`DeleteMenu`; GTK rebuilds its `gio::Menu` model
+from an ordered backend mirror (relabel, insert-at-index, remove, subtree
+detach); Cocoa mutates `NSMenu` directly (B-395/B-466). A lane that cannot
+rebuild a real bar still answers the typed
+`UnsupportedCapability("dynamic_menu_items")` rather than pretending a dynamic
+list updated. `gui_notepad` uses this for its `Recent Files` submenu when
+available and keeps its picker as the honest fallback (MENU-002, B-395).
 
 ### Shortcut syntax
 

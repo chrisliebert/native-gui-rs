@@ -1,5 +1,19 @@
 # Polish Log
 
+## Pass 56 — Dynamic menu rows on GTK and Cocoa (B-466, 2026-09-19)
+
+- Scope: `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/meta/OUTLINE.md`, `book/README.md`.
+- Changes: Chapter 10's MENU-002 paragraph now names the per-lane mappings
+  (Win32 `ModifyMenuW`/`InsertMenuW`/`DeleteMenu`, GTK's `gio::Menu` rebuild
+  from an ordered mirror, Cocoa `NSMenu` mutation) and Chapter 6 no longer says
+  the notepad picker is the only fallback beyond Win32/Mock - with B-466 both
+  GTK and Cocoa serve the mutable-row contract, so the picker appears only on a
+  lane that refuses the capability. Ledger resynced to 252.1 pp / 75,625 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 252.1 pp.
+- Trigger: B-466 GTK arm landed (B-395's deferred lanes).
+
 ## Pass 55 — GTK 4.10 deprecation migration (B-469/B-439, 2026-09-19)
 
 - Scope: `book/part-3-backends/ch-20-gtk-backend.md`,

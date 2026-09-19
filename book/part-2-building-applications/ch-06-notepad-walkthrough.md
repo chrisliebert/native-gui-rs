@@ -405,8 +405,9 @@ the shell projects its MRU into the `Recent Files` submenu after load, save, rem
 or clear; selecting a row reuses the same dirty-guarded load path as Open. The
 create-once picker window (`DataList` plus `Open` / `Remove` / `Clear List`) remains
 reachable through `Open Recent...` where a backend returns the typed
-`dynamic_menu_items` capability refusal. This keeps the model and fallback honest
-while Win32 and Mock exercise the mutable-row contract (B-395).
+`dynamic_menu_items` capability refusal. All four native lanes and Mock now
+serve the mutable-row contract (B-395/B-466), so the picker only appears on a
+lane that actually refuses the capability.
 
 ## The headless twin: `mock_notepad`
 
