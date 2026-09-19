@@ -6,8 +6,8 @@
 //! must build headlessly on the Mock backend.
 
 use native_gui_rs::{
-    Backend, Color, ColorDialogData, ContainerDirection, FileChooserMode, FontDialogData,
-    GuiResult, Ui, WidgetId, WidgetKind,
+    Backend, Color, ColorDialogData, ContainerDirection, ContainerScroll, FileChooserMode,
+    FontDialogData, GuiResult, Ui, WidgetId, WidgetKind,
 };
 
 use super::{PageId, ShowcaseState};
@@ -63,11 +63,68 @@ pub struct DialogsIds {
     pub font_label: WidgetId,
 }
 
+/// Data page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct DataIds {
+    pub container: WidgetId,
+    pub filter: WidgetId,
+    pub entries: WidgetId,
+    pub copy_button: WidgetId,
+    pub paste_button: WidgetId,
+    pub grid: WidgetId,
+    pub list_view: WidgetId,
+    pub tree: WidgetId,
+    pub note: WidgetId,
+}
+
+/// Layout page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct LayoutIds {
+    pub container: WidgetId,
+    pub vertical_box: WidgetId,
+    pub horizontal_box: WidgetId,
+    pub scroll_box: WidgetId,
+    pub split: WidgetId,
+    pub toggle_button: WidgetId,
+    pub split_status: WidgetId,
+}
+
+/// Canvas page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct CanvasIds {
+    pub container: WidgetId,
+    pub canvas: WidgetId,
+    pub ink_button: WidgetId,
+    pub blue_button: WidgetId,
+    pub red_button: WidgetId,
+    pub erase_button: WidgetId,
+    pub undo_button: WidgetId,
+    pub redo_button: WidgetId,
+    pub clear_button: WidgetId,
+    pub status: WidgetId,
+}
+
+/// Async page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct AsyncIds {
+    pub container: WidgetId,
+    pub jobs_list: WidgetId,
+    pub start_button: WidgetId,
+    pub cancel_button: WidgetId,
+    pub status: WidgetId,
+    pub progress: WidgetId,
+    pub log_list: WidgetId,
+}
+
 /// All page ids, in [`PageId::ALL`] order.
 #[derive(Debug, Clone, Copy)]
 pub struct PageIds {
     pub overview: OverviewIds,
     pub controls: ControlsIds,
+    pub data: DataIds,
+    pub layout: LayoutIds,
+    pub canvas: CanvasIds,
+    pub async_page: AsyncIds,
     pub dialogs: DialogsIds,
 }
 
@@ -77,6 +134,10 @@ impl PageIds {
         match page {
             PageId::Overview => self.overview.container,
             PageId::Controls => self.controls.container,
+            PageId::Data => self.data.container,
+            PageId::Layout => self.layout.container,
+            PageId::Canvas => self.canvas.container,
+            PageId::Async => self.async_page.container,
             PageId::Dialogs => self.dialogs.container,
         }
     }
@@ -91,6 +152,10 @@ pub fn build_all<B: Backend>(
     Ok(PageIds {
         overview: build_overview(ui, content)?,
         controls: build_controls(ui, content, state)?,
+        data: build_data(ui, content, state)?,
+        layout: build_layout(ui, content, state)?,
+        canvas: build_canvas(ui, content, state)?,
+        async_page: build_async(ui, content, state)?,
         dialogs: build_dialogs(ui, content, state)?,
     })
 }
@@ -341,6 +406,295 @@ fn build_controls<B: Backend>(
         values,
         progress,
         last_event,
+    })
+}
+
+fn build_data<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<DataIds> {
+    let container = page_container(ui, content)?;
+
+    let filter = ui.create(WidgetKind::TextInput, Some(&state.data_filter))?;
+    ui.attach(container, filter)?;
+    ui.set_position(filter, 10, 10)?;
+    ui.set_size(filter, 300, 28)?;
+    ui.set_tooltip(filter, "Filter rows by name, owner, or status")?;
+
+    let entries = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(container, entries)?;
+    ui.set_position(entries, 10, 48)?;
+    ui.set_size(entries, 300, 200)?;
+    ui.set_data_list_items(entries, &state.data_list_rows())?;
+
+    let copy_button = button(ui, container, "Copy rows", 10, 258, 140, 32)?;
+    let paste_button = button(ui, container, "Paste rows", 158, 258, 140, 32)?;
+
+    let note = label(ui, container, &state.data_note, 10, 300, 300, 22)?;
+    label(
+        ui,
+        container,
+        "The DataList filters live; copy/paste round-trips the rows through the shared clipboard API.",
+        10,
+        330,
+        300,
+        44,
+    )?;
+
+    let grid = ui.create(WidgetKind::DataGrid, None)?;
+    ui.attach(container, grid)?;
+    ui.set_position(grid, 330, 10)?;
+    ui.set_size(grid, 560, 190)?;
+    ui.set_data_grid_rows(grid, &state.data_grid_rows())?;
+    ui.set_tooltip(grid, "Double-click a cell to edit; commits are logged")?;
+
+    let list_view = ui.create(WidgetKind::ListView, None)?;
+    ui.attach(container, list_view)?;
+    ui.set_position(list_view, 330, 210)?;
+    ui.set_size(list_view, 270, 190)?;
+    ui.set_data_list_items(list_view, &state.data_list_rows())?;
+
+    let tree = ui.create(WidgetKind::TreeView, None)?;
+    ui.attach(container, tree)?;
+    ui.set_position(tree, 610, 210)?;
+    ui.set_size(tree, 280, 190)?;
+    ui.set_tree_items(tree, &state.tree_items())?;
+
+    label(
+        ui,
+        container,
+        "DataGrid inline edits increment the counter; ListView shares the row API with DataList; TreeView carries the hierarchy.",
+        330,
+        410,
+        560,
+        22,
+    )?;
+
+    Ok(DataIds {
+        container,
+        filter,
+        entries,
+        copy_button,
+        paste_button,
+        grid,
+        list_view,
+        tree,
+        note,
+    })
+}
+
+fn build_layout<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<LayoutIds> {
+    let container = page_container(ui, content)?;
+
+    let vertical_box = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(vertical_box, ContainerDirection::Vertical)?;
+    ui.attach(container, vertical_box)?;
+    ui.set_position(vertical_box, 10, 10)?;
+    ui.set_size(vertical_box, 280, 280)?;
+    ui.set_background_color(vertical_box, Color::rgb(0xf1, 0xf5, 0xf9))?;
+    for (index, text) in ["vertical", "stack", "of labels"].iter().enumerate() {
+        let child = label(ui, vertical_box, text, 10, 10 + index as i32 * 30, 240, 22)?;
+        let _ = child;
+    }
+
+    let horizontal_box = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(horizontal_box, ContainerDirection::Horizontal)?;
+    ui.attach(container, horizontal_box)?;
+    ui.set_position(horizontal_box, 10, 310)?;
+    ui.set_size(horizontal_box, 280, 120)?;
+    ui.set_background_color(horizontal_box, Color::rgb(0xf1, 0xf5, 0xf9))?;
+    for (index, text) in ["one", "two", "three"].iter().enumerate() {
+        let child = label(ui, horizontal_box, text, 10 + index as i32 * 90, 10, 80, 22)?;
+        let _ = child;
+    }
+
+    let scroll_box = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(scroll_box, ContainerDirection::Vertical)?;
+    ui.set_container_scroll(scroll_box, ContainerScroll::Vertical)?;
+    ui.attach(container, scroll_box)?;
+    ui.set_position(scroll_box, 310, 10)?;
+    ui.set_size(scroll_box, 280, 200)?;
+    for index in 0..12 {
+        let child = label(
+            ui,
+            scroll_box,
+            &format!("scroll row {index}"),
+            10,
+            10 + index * 28,
+            240,
+            22,
+        )?;
+        let _ = child;
+    }
+
+    let split = ui.create(WidgetKind::SplitPane, None)?;
+    let direction = if state.split_horizontal {
+        ContainerDirection::Horizontal
+    } else {
+        ContainerDirection::Vertical
+    };
+    ui.set_container_direction(split, direction)?;
+    ui.attach(container, split)?;
+    ui.set_position(split, 610, 10)?;
+    ui.set_size(split, 280, 300)?;
+    let left = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(left, ContainerDirection::Vertical)?;
+    ui.attach(split, left)?;
+    label(ui, left, "left pane", 10, 10, 120, 22)?;
+    let right = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(right, ContainerDirection::Vertical)?;
+    ui.attach(split, right)?;
+    label(ui, right, "right pane", 10, 10, 120, 22)?;
+
+    let toggle_button = button(ui, container, "Toggle split direction", 610, 330, 200, 32)?;
+    let split_status = label(
+        ui,
+        container,
+        &format!(
+            "split: {}",
+            if state.split_horizontal {
+                "horizontal"
+            } else {
+                "vertical"
+            }
+        ),
+        610,
+        370,
+        280,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "Containers carry direction and scroll contracts; the split pane reports its orientation instead of assuming one.",
+        310,
+        440,
+        580,
+        22,
+    )?;
+
+    Ok(LayoutIds {
+        container,
+        vertical_box,
+        horizontal_box,
+        scroll_box,
+        split,
+        toggle_button,
+        split_status,
+    })
+}
+
+fn build_canvas<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<CanvasIds> {
+    let container = page_container(ui, content)?;
+
+    let canvas = ui.create(WidgetKind::Canvas, None)?;
+    ui.attach(container, canvas)?;
+    ui.set_position(canvas, 10, 10)?;
+    ui.set_size(canvas, 420, 240)?;
+    ui.set_canvas_surface(canvas, &state.sketch.surface())?;
+
+    let ink_button = button(ui, container, "Ink", 450, 10, 90, 28)?;
+    let blue_button = button(ui, container, "Blue", 548, 10, 90, 28)?;
+    let red_button = button(ui, container, "Red", 646, 10, 90, 28)?;
+    let erase_button = button(ui, container, "Erase", 744, 10, 90, 28)?;
+    let undo_button = button(ui, container, "Undo", 450, 50, 90, 28)?;
+    let redo_button = button(ui, container, "Redo", 548, 50, 90, 28)?;
+    let clear_button = button(ui, container, "Clear", 646, 50, 90, 28)?;
+
+    let status = label(ui, container, &state.canvas_summary(), 450, 90, 440, 22)?;
+    label(
+        ui,
+        container,
+        "Drag on the surface to draw; strokes hit the retained surface through PointerDown/Move/Up and the history is bounded.",
+        450,
+        124,
+        440,
+        44,
+    )?;
+    label(
+        ui,
+        container,
+        "Erase paints background white; undo/redo step the retained frames.",
+        450,
+        176,
+        440,
+        22,
+    )?;
+
+    Ok(CanvasIds {
+        container,
+        canvas,
+        ink_button,
+        blue_button,
+        red_button,
+        erase_button,
+        undo_button,
+        redo_button,
+        clear_button,
+        status,
+    })
+}
+
+fn build_async<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<AsyncIds> {
+    let container = page_container(ui, content)?;
+
+    let jobs = super::background_jobs::default_jobs();
+    let job_names: Vec<String> = jobs.iter().map(|job| job.name.clone()).collect();
+    let jobs_list = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(container, jobs_list)?;
+    ui.set_position(jobs_list, 10, 10)?;
+    ui.set_size(jobs_list, 300, 120)?;
+    ui.set_data_list_items(jobs_list, &job_names)?;
+
+    let start_button = button(ui, container, "Start job", 10, 140, 140, 32)?;
+    let cancel_button = button(ui, container, "Cancel", 158, 140, 140, 32)?;
+    ui.set_enabled(cancel_button, state.jobs.active)?;
+    ui.set_enabled(start_button, !state.jobs.active)?;
+
+    let status = label(ui, container, "idle", 10, 182, 400, 22)?;
+    let progress = ui.create(WidgetKind::ProgressBar, Some("Job progress"))?;
+    ui.attach(container, progress)?;
+    ui.set_position(progress, 10, 210)?;
+    ui.set_size(progress, 400, 20)?;
+    ui.set_value(progress, 0)?;
+
+    let log_list = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(container, log_list)?;
+    ui.set_position(log_list, 430, 10)?;
+    ui.set_size(log_list, 470, 220)?;
+    ui.set_data_list_items(log_list, &state.jobs.log)?;
+
+    label(
+        ui,
+        container,
+        "The worker only touches the UiProxy; the UI thread stays responsive and cancels cooperatively.",
+        10,
+        250,
+        880,
+        22,
+    )?;
+
+    Ok(AsyncIds {
+        container,
+        jobs_list,
+        start_button,
+        cancel_button,
+        status,
+        progress,
+        log_list,
     })
 }
 
