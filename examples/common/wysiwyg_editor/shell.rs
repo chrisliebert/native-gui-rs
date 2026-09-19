@@ -549,4 +549,43 @@ mod tests {
         assert!(!shell.undo(), "load resets the history");
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn checked_toggle_flows_through_history() {
+        let mut shell = EditorShell::new("Checked");
+        let root = shell.doc.window_node().map(|window| window.id).unwrap();
+        let checkbox =
+            shell
+                .doc
+                .add_node(DesignNode::new(NodeId(0), WidgetKind::Checkbox, Some(root)));
+        assert!(shell.set_checked(checkbox, true), "checked flips on");
+        assert_eq!(
+            shell.doc.find_node(checkbox).unwrap().props.checked,
+            Some(true)
+        );
+        assert!(
+            !shell.set_checked(checkbox, true),
+            "a repeat toggle records nothing"
+        );
+        assert!(shell.undo(), "the toggle is undoable");
+        assert_eq!(shell.doc.find_node(checkbox).unwrap().props.checked, None);
+        assert!(shell.redo(), "the toggle is redoable");
+        assert_eq!(
+            shell.doc.find_node(checkbox).unwrap().props.checked,
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn tree_rows_map_to_document_order() {
+        let (mut shell, button) = shell_with_button();
+        let root = shell.doc.window_node().map(|window| window.id).unwrap();
+        assert_eq!(shell.node_at_row(0), Some(root));
+        assert_eq!(shell.node_at_row(1), Some(button));
+        assert_eq!(shell.node_at_row(2), None);
+        shell.select(shell.node_at_row(1));
+        assert_eq!(shell.selected, Some(button));
+        shell.select(Some(NodeId(404)));
+        assert_eq!(shell.selected, Some(button), "missing ids are refused");
+    }
 }
