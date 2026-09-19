@@ -45,7 +45,7 @@ fn main() {
     };
 
     // 1. Page registry and the environment contract.
-    harness.check(PageId::ALL.len() == 3, "three pages are registered");
+    harness.check(PageId::ALL.len() == 7, "seven pages are registered");
     for page in PageId::ALL {
         harness.check(
             PageId::from_slug(page.slug()) == Some(page) && !page.label().is_empty(),
@@ -458,7 +458,259 @@ fn main() {
         "font selection updates the font label",
     );
 
-    // 10. Event log stays bounded under sustained traffic.
+    // 10. Wave-2 pages: data, layout, canvas, async.
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::TextChanged {
+            widget_id: shell.ids.pages.data.filter,
+            text: "doc".to_owned(),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        ui.widget(shell.ids.pages.data.entries)
+            .is_some_and(|spec| spec.data_list_items.len() == 2),
+        "data filter narrows the list to the two doc rows",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.data.entries,
+            selected: Some("Design doc · chris · doc".to_owned()),
+            index: Some(0),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.data_note.contains("selected: Design doc"),
+        "list selection is reported on the Data page",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::GridCellEditingFinished {
+            widget_id: shell.ids.pages.data.grid,
+            row: 0,
+            col: 1,
+            new_value: "Design doc v2".to_owned(),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.grid_edits == 1 && state.data_note.contains("Design doc v2"),
+        "grid edits are counted and reported",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.data.copy_button,
+        },
+    )
+    .expect("handle");
+    let copy_note = state.data_note.clone();
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::TextChanged {
+            widget_id: shell.ids.pages.data.filter,
+            text: String::new(),
+        },
+    )
+    .expect("handle");
+    let full_rows = ui
+        .widget(shell.ids.pages.data.entries)
+        .map(|spec| spec.data_list_items.len())
+        .unwrap_or(0);
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.data.paste_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        copy_note.contains("copied 2 rows")
+            && full_rows == 6
+            && state.data_note.contains("pasted"),
+        "copy/paste round-trips the filtered rows through the clipboard",
+    );
+
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.layout.toggle_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        !state.split_horizontal
+            && widget_text(&ui, shell.ids.pages.layout.split_status).as_deref()
+                == Some("split: vertical"),
+        "split direction toggles and is reported",
+    );
+
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.canvas.blue_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.pen_color == Rgba::rgb(0x25, 0x63, 0xeb),
+        "palette buttons switch the pen colour",
+    );
+    for event in [
+        UiEvent::PointerDown {
+            widget_id: shell.ids.pages.canvas.canvas,
+            x: 20.0,
+            y: 20.0,
+            button: 1,
+        },
+        UiEvent::PointerMove {
+            widget_id: shell.ids.pages.canvas.canvas,
+            x: 120.0,
+            y: 80.0,
+        },
+        UiEvent::PointerUp {
+            widget_id: shell.ids.pages.canvas.canvas,
+            x: 200.0,
+            y: 80.0,
+            button: 1,
+        },
+    ] {
+        let _ = showcase::handle(&mut ui, &shell, &mut state, event).expect("handle");
+    }
+    let inked = state.sketch.inked_pixels();
+    harness.check(
+        inked > 0 && state.canvas_summary().contains("undo: yes"),
+        "pointer strokes ink the retained surface",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.canvas.undo_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.sketch.inked_pixels() == 0,
+        "undo restores the previous frame",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.canvas.redo_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.sketch.inked_pixels() == inked,
+        "redo re-applies the stroke",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.canvas.clear_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.sketch.inked_pixels() == 0,
+        "clear empties the surface",
+    );
+
+    let proxy = ui.task_proxy();
+    let token = proxy.start_task();
+    let targets = showcase::background_jobs::JobTargets {
+        status: shell.ids.pages.async_page.status,
+        progress: shell.ids.pages.async_page.progress,
+    };
+    showcase::background_jobs::run_job(
+        &proxy,
+        &token,
+        targets,
+        &showcase::background_jobs::JobSpec::new("Walkthrough job", 3, 0),
+    );
+    let drain_report = ui.drain_task_commands();
+    harness.check(
+        drain_report.total() >= 2,
+        "worker commands drain into the page widgets",
+    );
+    harness.check(
+        widget_text(&ui, shell.ids.pages.async_page.status)
+            .as_deref()
+            .is_some_and(|text| text.ends_with("done")),
+        "deterministic job reports done",
+    );
+    harness.check(
+        ui.widget(shell.ids.pages.async_page.progress)
+            .and_then(|spec| spec.value)
+            == Some(100),
+        "job progress reaches the bar",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.async_page.start_button,
+        },
+    )
+    .expect("handle");
+    harness.check(state.jobs.active, "start button launches the worker");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.async_page.cancel_button,
+        },
+    )
+    .expect("handle");
+    let mut finished = false;
+    for _ in 0..500 {
+        while let Ok(Some(event)) = ui.poll_event() {
+            let _ = showcase::handle(&mut ui, &shell, &mut state, event).expect("handle");
+        }
+        let _ = ui.drain_task_commands();
+        if !state.jobs.active {
+            finished = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    harness.check(finished, "threaded job finishes after cancel");
+    harness.check(
+        state
+            .jobs
+            .log
+            .iter()
+            .any(|line| line.contains("cancelled")),
+        "cancel is recorded in the job log",
+    );
+
+    // 11. Event log stays bounded under sustained traffic.
     for _ in 0..(LOG_CAPACITY + 10) {
         let _ = showcase::handle(
             &mut ui,
@@ -479,7 +731,7 @@ fn main() {
         "log rows handed to the list stay bounded",
     );
 
-    // 11. Exit paths.
+    // 12. Exit paths.
     let quit = showcase::handle(
         &mut ui,
         &shell,
@@ -502,7 +754,7 @@ fn main() {
     .expect("handle");
     harness.check(closed == ShellFlow::Exit, "window close exits the loop");
 
-    // 12. Saved preferences reflect the final state.
+    // 13. Saved preferences reflect the final state.
     harness.check(
         state.prefs().page == state.page.slug(),
         "preferences snapshot the current page",

@@ -88,12 +88,21 @@ fn main() {
                 }
             }
         }
+        // Apply worker commands on the UI thread (UiProxy posts wake the
+        // queue; the drain is what turns them into widget updates).
+        let _ = ui.drain_task_commands();
         if let Some(limit) = autoclose_ms {
             if started.elapsed() >= Duration::from_millis(limit) {
                 running = false;
             }
         }
         std::thread::sleep(Duration::from_millis(8));
+    }
+
+    // Never leave a worker running past the window.
+    if let Some(job) = state.jobs.running.take() {
+        job.request_cancel();
+        job.join();
     }
 
     if let Some(path) = prefs_path.as_deref() {

@@ -7,10 +7,11 @@
 //! native entry point and the Mock walkthrough drive the same code.
 
 use native_gui_rs::{
-    Backend, Color, ContainerDirection, GuiResult, MenuItemId, Routes, ToolId, ToolSpec,
-    ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, GuiResult, MenuItemId, Routes, Rgba, TaskEvent, ToolId,
+    ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
+use super::background_jobs::{self, JobSpec, JobTargets};
 use super::pages::{self, PageIds};
 use super::{PageId, ShowcaseState};
 
@@ -391,6 +392,205 @@ pub fn handle<B: Backend>(
             state.last_event = "FontSelected (cancelled)".to_owned();
         }
 
+        // Data page.
+        UiEvent::TextChanged { widget_id, text } if widget_id == ids.pages.data.filter => {
+            state.data_filter = text;
+            ui.set_data_list_items(ids.pages.data.entries, &state.data_list_rows())?;
+            ui.set_data_list_items(ids.pages.data.list_view, &state.data_list_rows())?;
+        }
+        UiEvent::SelectionChanged {
+            widget_id, selected, ..
+        } if widget_id == ids.pages.data.entries
+            || widget_id == ids.pages.data.list_view
+            || widget_id == ids.pages.data.tree =>
+        {
+            state.data_note = match selected {
+                Some(label) => format!("selected: {label}"),
+                None => "selection cleared".to_owned(),
+            };
+            ui.set_text(ids.pages.data.note, &state.data_note)?;
+        }
+        UiEvent::GridSelectionChanged { widget_id, .. } if widget_id == ids.pages.data.grid => {
+            state.data_note = "grid selection changed".to_owned();
+            ui.set_text(ids.pages.data.note, &state.data_note)?;
+        }
+        UiEvent::GridCellEditingFinished {
+            widget_id,
+            new_value,
+            ..
+        } if widget_id == ids.pages.data.grid => {
+            state.grid_edits += 1;
+            state.data_note = format!("grid edit #{} -> \"{}\"", state.grid_edits, new_value);
+            ui.set_text(ids.pages.data.note, &state.data_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.data.copy_button => {
+            state.data_note = match ui.copy_to_clipboard(ids.pages.data.entries) {
+                Ok(()) => format!("copied {} rows to the clipboard", state.data_list_rows().len()),
+                Err(error) => format!("copy failed: {error}"),
+            };
+            ui.set_text(ids.pages.data.note, &state.data_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.data.paste_button => {
+            state.data_note = match ui.paste_from_clipboard(ids.pages.data.entries) {
+                Ok(()) => {
+                    let rows = ui
+                        .widget(ids.pages.data.entries)
+                        .map(|spec| spec.data_list_items.len())
+                        .unwrap_or(0);
+                    format!("pasted; list now has {rows} rows")
+                }
+                Err(error) => format!("paste failed: {error}"),
+            };
+            ui.set_text(ids.pages.data.note, &state.data_note)?;
+        }
+
+        // Layout page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.layout.toggle_button => {
+            state.split_horizontal = !state.split_horizontal;
+            let direction = if state.split_horizontal {
+                ContainerDirection::Horizontal
+            } else {
+                ContainerDirection::Vertical
+            };
+            ui.set_container_direction(ids.pages.layout.split, direction)?;
+            ui.set_text(
+                ids.pages.layout.split_status,
+                &format!(
+                    "split: {}",
+                    if state.split_horizontal {
+                        "horizontal"
+                    } else {
+                        "vertical"
+                    }
+                ),
+            )?;
+        }
+
+        // Canvas page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.ink_button => {
+            state.pen_color = Rgba::rgb(0x1f, 0x2d, 0x3d);
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.blue_button => {
+            state.pen_color = Rgba::rgb(0x25, 0x63, 0xeb);
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.red_button => {
+            state.pen_color = Rgba::rgb(0xd9, 0x53, 0x4f);
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.erase_button => {
+            state.pen_color = Rgba::rgb(0xff, 0xff, 0xff);
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.undo_button => {
+            state.sketch.undo();
+            apply_canvas(ui, ids, state)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.redo_button => {
+            state.sketch.redo();
+            apply_canvas(ui, ids, state)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.canvas.clear_button => {
+            state.sketch.clear();
+            apply_canvas(ui, ids, state)?;
+        }
+        UiEvent::PointerDown {
+            widget_id, x, y, ..
+        } if widget_id == ids.pages.canvas.canvas => {
+            state.canvas_drawing = true;
+            state.canvas_last = Some((x, y));
+        }
+        UiEvent::PointerMove { widget_id, x, y }
+            if widget_id == ids.pages.canvas.canvas && state.canvas_drawing =>
+        {
+            if let Some((last_x, last_y)) = state.canvas_last {
+                state.sketch.stroke(last_x, last_y, x, y, state.pen_color);
+            }
+            state.canvas_last = Some((x, y));
+            apply_canvas(ui, ids, state)?;
+        }
+        UiEvent::PointerUp {
+            widget_id, x, y, ..
+        } if widget_id == ids.pages.canvas.canvas && state.canvas_drawing => {
+            if let Some((last_x, last_y)) = state.canvas_last {
+                state.sketch.stroke(last_x, last_y, x, y, state.pen_color);
+            }
+            state.canvas_drawing = false;
+            state.canvas_last = Some((x, y));
+            apply_canvas(ui, ids, state)?;
+        }
+
+        // Async page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.async_page.start_button => {
+            if state.jobs.running.is_none() {
+                let proxy = ui.task_proxy();
+                let token = proxy.start_task();
+                let spec = JobSpec::new("Showcase job", 12, 8);
+                let targets = JobTargets {
+                    status: ids.pages.async_page.status,
+                    progress: ids.pages.async_page.progress,
+                };
+                let _ = ui.set_text(
+                    ids.pages.async_page.status,
+                    &background_jobs::status_line(&spec.name, 0, spec.steps),
+                );
+                let _ = ui.set_enabled(ids.pages.async_page.start_button, false);
+                let _ = ui.set_enabled(ids.pages.async_page.cancel_button, true);
+                state.jobs.log.push(format!("start {}", spec.name));
+                let handle =
+                    background_jobs::spawn_job(proxy.clone(), token.clone(), targets, spec.clone());
+                state.jobs.running = Some(background_jobs::RunningJob {
+                    spec,
+                    token,
+                    handle,
+                });
+                state.jobs.active = true;
+                refresh_jobs_log(ui, ids, state)?;
+            }
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.async_page.cancel_button => {
+            if let Some(job) = &state.jobs.running {
+                job.request_cancel();
+                state
+                    .jobs
+                    .log
+                    .push(format!("cancel requested for {}", job.spec.name));
+                refresh_jobs_log(ui, ids, state)?;
+            }
+        }
+        UiEvent::Task(TaskEvent::Finished { task }) => {
+            if let Some(job) = state.jobs.running.take() {
+                if job.token.id() == task {
+                    let cancelled = job.is_cancelled();
+                    state
+                        .jobs
+                        .log
+                        .push(background_jobs::final_line(&job.spec.name, cancelled));
+                    job.join();
+                    state.jobs.active = false;
+                    let _ = ui.set_enabled(ids.pages.async_page.start_button, true);
+                    let _ = ui.set_enabled(ids.pages.async_page.cancel_button, false);
+                    refresh_jobs_log(ui, ids, state)?;
+                } else {
+                    state.jobs.running = Some(job);
+                }
+            }
+        }
+        UiEvent::Task(TaskEvent::Failed { task, message }) => {
+            if let Some(job) = state.jobs.running.take() {
+                if job.token.id() == task {
+                    state
+                        .jobs
+                        .log
+                        .push(format!("failed {}: {message}", job.spec.name));
+                    job.join();
+                    state.jobs.active = false;
+                    let _ = ui.set_enabled(ids.pages.async_page.start_button, true);
+                    let _ = ui.set_enabled(ids.pages.async_page.cancel_button, false);
+                    refresh_jobs_log(ui, ids, state)?;
+                } else {
+                    state.jobs.running = Some(job);
+                }
+            }
+        }
+
         // Toolbar.
         UiEvent::ToolActivated { tool_id, .. } if tool_id == ids.tools.back => {
             switch_page(ui, shell, state, state.page.prev())?;
@@ -539,6 +739,25 @@ fn refresh_controls<B: Backend>(
         ids.pages.controls.last_event,
         &format!("last event: {}", state.last_event),
     )?;
+    Ok(())
+}
+
+fn apply_canvas<B: Backend>(
+    ui: &mut Ui<B>,
+    ids: &ShellIds,
+    state: &ShowcaseState,
+) -> GuiResult<()> {
+    ui.set_canvas_surface(ids.pages.canvas.canvas, &state.sketch.surface())?;
+    ui.set_text(ids.pages.canvas.status, &state.canvas_summary())?;
+    Ok(())
+}
+
+fn refresh_jobs_log<B: Backend>(
+    ui: &mut Ui<B>,
+    ids: &ShellIds,
+    state: &ShowcaseState,
+) -> GuiResult<()> {
+    ui.set_data_list_items(ids.pages.async_page.log_list, &state.jobs.log)?;
     Ok(())
 }
 
