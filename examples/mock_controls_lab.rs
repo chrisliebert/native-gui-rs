@@ -68,10 +68,17 @@ fn main() {
         lab.visible_entries().len() == 4,
         "Data category shows the four data widgets",
     );
+    // Derive the Layout expectation from the catalog instead of hardcoding a
+    // number: the catalog grows (Toolbar was the seventh Layout entry) and the
+    // filter contract is "show every Layout entry", not "show N entries".
+    let layout_widgets = CATALOG
+        .iter()
+        .filter(|entry| entry.category == Category::Layout)
+        .count();
     lab.set_category(Some(Category::Layout));
     harness.check(
-        lab.visible_entries().len() == 6,
-        "Layout category shows the six layout widgets",
+        lab.visible_entries().len() == layout_widgets,
+        &format!("Layout category shows all {layout_widgets} layout widgets"),
     );
 
     // 3. Search combines with the category filter.

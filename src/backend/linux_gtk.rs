@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
@@ -255,6 +257,12 @@ fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
     }
 
     0.0
+}
+
+/// Action name behind a menu row (MENU-002b, B-466); kept in one place so the
+/// rebuild path and the action registry cannot drift.
+fn menu_action_id(menu_id: MenuId, item_id: MenuItemId) -> String {
+    format!("menu_{}_{}", menu_id.0, item_id.0)
 }
 
 fn combo_box_options(spec: &WidgetSpec) -> Vec<String> {
@@ -862,6 +870,15 @@ enum NativeWidget {
     Toolbar(NativeToolbar),
 }
 
+/// One row in the backend's ordered mirror of a menu (MENU-002b, B-466).
+/// `gio::Menu` exposes no item-object accessor, so relabel/insert/remove
+/// rebuild the model from these rows instead of mutating rows in place.
+#[derive(Clone)]
+enum MenuEntry {
+    Item { item_id: MenuItemId, text: String },
+    Submenu { submenu_id: MenuId, text: String },
+}
+
 struct NativeMenu {
     items: gtk::gio::Menu,
     bar: gtk::PopoverMenuBar,
@@ -948,6 +965,13 @@ pub struct GtkBackend {
     app: gtk::Application,
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: HashMap<MenuId, NativeMenu>,
+    /// Backend-side ordered rows per menu (MENU-002b, B-466); the model is
+    /// rebuilt from these after a dynamic insert/remove.
+    menu_entries: HashMap<MenuId, Vec<MenuEntry>>,
+    /// Owning menu per leaf item, so relabel/removal can find its model.
+    menu_item_menus: HashMap<MenuItemId, MenuId>,
+    /// Parent menu per submenu, so `remove_submenu` can detach a subtree.
+    submenu_parents: HashMap<MenuId, MenuId>,
     context_menus: HashMap<WidgetId, MenuId>,
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
@@ -976,6 +1000,36 @@ pub struct GtkBackend {
     /// `UiEvent::CloseRequested` and stops the default close while the id
     /// is present (B-493).
     close_guards: Rc<RefCell<HashSet<WidgetId>>>,
+    /// Set by the thread-safe wake handle (ASYNC-002 / B-199); `poll_event`
+    /// and `wait_event` swap it and report `UiEvent::TasksPending` once, so a
+    /// `UiProxy` post drains promptly instead of waiting for an organic event.
+    wake_flag: Arc<AtomicBool>,
+}
+
+/// A `Send + Sync` wake for the process-global default `GMainContext`.
+///
+/// `MainContext` itself is not `Send`, but `g_main_context_wakeup` is
+/// documented as callable from any thread and the default context lives for
+/// the whole process, so the raw handle is safe to move into the wake closure
+/// (B-199).
+struct DefaultContextWaker(*mut gtk::glib::ffi::GMainContext);
+
+// SAFETY: the pointer is the default main context's, which outlives every
+// backend, and GLib documents `g_main_context_wakeup` as thread-safe.
+unsafe impl Send for DefaultContextWaker {}
+unsafe impl Sync for DefaultContextWaker {}
+
+impl DefaultContextWaker {
+    fn new() -> Self {
+        let context = gtk::glib::MainContext::default();
+        Self(context.to_glib_none().0)
+    }
+
+    fn wake(&self) {
+        if !self.0.is_null() {
+            unsafe { gtk::glib::ffi::g_main_context_wakeup(self.0) }
+        }
+    }
 }
 
 impl GtkBackend {
@@ -1013,6 +1067,9 @@ impl GtkBackend {
             app,
             widgets: HashMap::new(),
             menus: HashMap::new(),
+            menu_entries: HashMap::new(),
+            menu_item_menus: HashMap::new(),
+            submenu_parents: HashMap::new(),
             context_menus: HashMap::new(),
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
@@ -1028,6 +1085,73 @@ impl GtkBackend {
             theme_provider: None,
             window_hosts: HashMap::new(),
             close_guards: Rc::new(RefCell::new(HashSet::new())),
+            wake_flag: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Registers the `SimpleAction` (and optional accelerator) behind a menu
+    /// row; `create_menu_item` and the dynamic `insert_menu_item` share this
+    /// so a rebuilt row behaves exactly like a creation-time one (MENU-002b,
+    /// B-466).
+    fn add_menu_action(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        let action_name = menu_action_id(menu_id, item_id);
+        let detailed = format!("app.{action_name}");
+        let action = gtk::gio::SimpleAction::new(&action_name, None);
+        let events = Rc::clone(&self.events);
+        action.connect_activate(move |_, _| {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
+        });
+        self.app.add_action(&action);
+
+        if let Some(value) = shortcut {
+            let Some(accel) = to_gtk_accelerator(value) else {
+                return Err(GuiError::Backend(format!(
+                    "Invalid shortcut format: {value}"
+                )));
+            };
+            self.app.set_accels_for_action(&detailed, &[accel.as_str()]);
+        }
+        Ok(())
+    }
+
+    /// Drops a removed row's action and accelerator (MENU-002b, B-466).
+    fn drop_menu_action(&self, menu_id: MenuId, item_id: MenuItemId) {
+        let action_name = menu_action_id(menu_id, item_id);
+        let detailed = format!("app.{action_name}");
+        self.app.set_accels_for_action(&detailed, &[]);
+        self.app.remove_action(&action_name);
+    }
+
+    /// Rebuilds one menu's `gio::Menu` model from the backend's ordered rows
+    /// (MENU-002b, B-466): `gio::Menu` cannot remove a row by handle, so the
+    /// model is emptied and re-appended after a structural change. The rows'
+    /// actions live on the application and are unaffected.
+    fn rebuild_menu_model(&self, menu_id: MenuId) {
+        let (Some(entries), Some(native)) =
+            (self.menu_entries.get(&menu_id), self.menus.get(&menu_id))
+        else {
+            return;
+        };
+        native.items.remove_all();
+        for entry in entries {
+            match entry {
+                MenuEntry::Item { item_id, text } => {
+                    let detailed = format!("app.{}", menu_action_id(menu_id, *item_id));
+                    native.items.append(Some(text), Some(&detailed));
+                }
+                MenuEntry::Submenu { submenu_id, text } => {
+                    if let Some(child) = self.menus.get(submenu_id) {
+                        native.items.append_submenu(Some(text), &child.items);
+                    }
+                }
+            }
         }
     }
 
@@ -2471,6 +2595,7 @@ impl Backend for GtkBackend {
         // bar rendered as nothing on both GTK lanes.
         let items = gtk::gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&items));
+        self.menu_entries.insert(menu_id, Vec::new());
         self.menus.insert(menu_id, NativeMenu { items, bar });
         Ok(())
     }
@@ -2493,6 +2618,14 @@ impl Backend for GtkBackend {
         let items = gtk::gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&items));
         parent.items.append_submenu(Some(text), &items);
+        self.menu_entries
+            .entry(parent_id)
+            .or_default()
+            .push(MenuEntry::Submenu {
+                submenu_id,
+                text: text.to_owned(),
+            });
+        self.submenu_parents.insert(submenu_id, parent_id);
         self.menus.insert(submenu_id, NativeMenu { items, bar });
         Ok(())
     }
@@ -2504,32 +2637,21 @@ impl Backend for GtkBackend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
-        let Some(menu) = self.menus.get_mut(&menu_id) else {
+        let Some(model) = self.menus.get(&menu_id).map(|menu| menu.items.clone()) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
-        let action_name = format!("menu_{}_{}", menu_id.0, item_id.0);
-        let detailed = format!("app.{action_name}");
-        menu.items.append(Some(text), Some(&detailed));
-
-        let action = gtk::gio::SimpleAction::new(&action_name, None);
-        let events = Rc::clone(&self.events);
-        action.connect_activate(move |_, _| {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
-        });
-        self.app.add_action(&action);
-
-        if let Some(value) = shortcut {
-            let Some(accel) = to_gtk_accelerator(value) else {
-                return Err(GuiError::Backend(format!(
-                    "Invalid shortcut format: {value}"
-                )));
-            };
-            self.app.set_accels_for_action(&detailed, &[accel.as_str()]);
-        }
-
+        let detailed = format!("app.{}", menu_action_id(menu_id, item_id));
+        model.append(Some(text), Some(&detailed));
+        self.add_menu_action(menu_id, item_id, shortcut)?;
+        self.menu_entries
+            .entry(menu_id)
+            .or_default()
+            .push(MenuEntry::Item {
+                item_id,
+                text: text.to_owned(),
+            });
+        self.menu_item_menus.insert(item_id, menu_id);
         Ok(())
     }
 
@@ -2551,6 +2673,138 @@ impl Backend for GtkBackend {
             "Menu item not found: {}",
             item_id.0
         )))
+    }
+
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_menus.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(entries) = self.menu_entries.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let label = entries.iter_mut().find_map(|entry| match entry {
+            MenuEntry::Item {
+                item_id: id,
+                text: label,
+            } if *id == item_id => Some(label),
+            _ => None,
+        });
+        let Some(label) = label else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        *label = text.to_owned();
+        self.rebuild_menu_model(menu_id);
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        if !self.menus.contains_key(&menu_id) {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        }
+        let entries = self.menu_entries.entry(menu_id).or_default();
+        let position = index.min(entries.len());
+        entries.insert(
+            position,
+            MenuEntry::Item {
+                item_id,
+                text: text.to_owned(),
+            },
+        );
+        self.add_menu_action(menu_id, item_id, shortcut)?;
+        self.menu_item_menus.insert(item_id, menu_id);
+        self.rebuild_menu_model(menu_id);
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_menus.remove(&item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        if let Some(entries) = self.menu_entries.get_mut(&menu_id) {
+            entries.retain(|entry| {
+                !matches!(entry, MenuEntry::Item { item_id: id, .. } if *id == item_id)
+            });
+        }
+        self.drop_menu_action(menu_id, item_id);
+        self.rebuild_menu_model(menu_id);
+        Ok(())
+    }
+
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        if !self.menus.contains_key(&submenu_id) {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        }
+
+        // The subtree is this submenu plus every nested submenu (MENU-002b).
+        let mut subtree = vec![submenu_id];
+        let mut index = 0;
+        while index < subtree.len() {
+            let current = subtree[index];
+            index += 1;
+            for (child, parent) in &self.submenu_parents {
+                if *parent == current && !subtree.contains(child) {
+                    subtree.push(*child);
+                }
+            }
+        }
+
+        let parent_id = self.submenu_parents.remove(&submenu_id);
+        if let Some(parent_id) = parent_id {
+            if let Some(entries) = self.menu_entries.get_mut(&parent_id) {
+                entries.retain(|entry| {
+                    !matches!(entry, MenuEntry::Submenu { submenu_id: id, .. } if *id == submenu_id)
+                });
+            }
+        }
+
+        for menu_id in &subtree {
+            let item_ids: Vec<MenuItemId> = self
+                .menu_entries
+                .get(menu_id)
+                .map(|entries| {
+                    entries
+                        .iter()
+                        .filter_map(|entry| match entry {
+                            MenuEntry::Item { item_id, .. } => Some(*item_id),
+                            MenuEntry::Submenu { .. } => None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            for item_id in item_ids {
+                self.menu_item_menus.remove(&item_id);
+                self.drop_menu_action(*menu_id, item_id);
+            }
+            self.menu_entries.remove(menu_id);
+            self.menus.remove(menu_id);
+            self.submenu_parents.remove(menu_id);
+        }
+        self.context_menus
+            .retain(|_, menu_id| !subtree.contains(menu_id));
+
+        if let Some(parent_id) = parent_id {
+            self.rebuild_menu_model(parent_id);
+        }
+        Ok(())
     }
 
     fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
@@ -3927,6 +4181,9 @@ impl Backend for GtkBackend {
         while context.pending() {
             context.iteration(false);
         }
+        if self.wake_flag.swap(false, Ordering::SeqCst) {
+            return Ok(Some(UiEvent::TasksPending));
+        }
         Ok(self.events.borrow_mut().pop_front())
     }
 
@@ -3936,15 +4193,28 @@ impl Backend for GtkBackend {
             while context.pending() {
                 context.iteration(false);
             }
+            if self.wake_flag.swap(false, Ordering::SeqCst) {
+                return Ok(UiEvent::TasksPending);
+            }
             if let Some(event) = self.events.borrow_mut().pop_front() {
                 return Ok(event);
             }
-            // Block until the next GTK source is ready (no busy wait).
+            // Block until the next GTK source is ready (no busy wait); the
+            // wake handle interrupts this for proxy posts (B-199).
             if !context.iteration(true) {
                 // No sources left (e.g. the last window is gone): don't spin.
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
         }
+    }
+
+    fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        let flag = Arc::clone(&self.wake_flag);
+        let waker = DefaultContextWaker::new();
+        Some(Arc::new(move || {
+            flag.store(true, Ordering::SeqCst);
+            waker.wake();
+        }))
     }
 }
 
@@ -4074,6 +4344,96 @@ mod tests {
             .set_close_guard(label, true)
             .expect_err("label cannot be guarded");
         assert_eq!(error, GuiError::UnsupportedWidget("set_close_guard"));
+    }
+
+    /// ASYNC-002 / B-199 runtime evidence: a proxy post must interrupt a
+    /// blocked `wait_event` instead of waiting for an organic GTK event. A
+    /// long-lived timeout source keeps the context otherwise idle, so a
+    /// prompt return can only come from the wake handle.
+    #[test]
+    fn wake_handle_interrupts_a_blocked_wait_event() {
+        let mut backend = backend();
+        let _window = create(&mut backend, 1, WidgetKind::Window, Some("Wake"));
+        let handle = backend.wake_handle().expect("GTK exposes a wake handle");
+
+        // Hold the context open for the next minute: `iteration(true)` would
+        // otherwise block until a source fires - exactly the state a proxy
+        // post has to interrupt.
+        gtk::glib::timeout_add_seconds_once(60, || {});
+        let context = gtk::glib::MainContext::default();
+        while context.pending() {
+            context.iteration(false);
+        }
+
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            handle();
+        });
+        let started = std::time::Instant::now();
+        let event = backend.wait_event().expect("wait_event returns");
+        let elapsed = started.elapsed();
+        worker.join().expect("waker thread");
+
+        assert_eq!(event, UiEvent::TasksPending);
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "the wake handle must cut the blocking iteration short, took {elapsed:?}"
+        );
+    }
+
+    /// MENU-002b (B-466): GTK serves the shared dynamic-menu contract, so a
+    /// state-driven menu (the notepad recent-files list) can relabel, insert,
+    /// and remove rows without rebuilding the bar by hand.
+    #[test]
+    fn dynamic_menu_items_rebuild_the_gtk_model() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let menu = MenuId(1);
+        let recent = MenuId(2);
+        backend.create_menu(menu).unwrap();
+        backend
+            .add_submenu(menu, recent, MenuItemId(90), "Open Recent")
+            .unwrap();
+        backend
+            .create_menu_item(recent, MenuItemId(3), "notes.txt", None)
+            .unwrap();
+
+        let labels = |backend: &GtkBackend, id: MenuId| {
+            let model = backend.menus.get(&id).unwrap().items.clone();
+            (0..model.n_items())
+                .map(|position| {
+                    model
+                        .item_attribute_value(position, "label", None)
+                        .and_then(|value| value.get::<String>())
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(labels(&backend, recent), vec!["notes.txt"]);
+
+        // Insert at an index and relabel in place; order is preserved.
+        backend
+            .insert_menu_item(recent, MenuItemId(4), 0, "draft.txt", Some("Ctrl+O"))
+            .unwrap();
+        assert_eq!(labels(&backend, recent), vec!["draft.txt", "notes.txt"]);
+        backend
+            .set_menu_item_text(MenuItemId(3), "renamed.txt")
+            .unwrap();
+        assert_eq!(labels(&backend, recent), vec!["draft.txt", "renamed.txt"]);
+
+        // Removal drops the row, its action, and its accelerator.
+        assert!(backend.app.lookup_action("menu_2_4").is_some());
+        backend.remove_menu_item(MenuItemId(4)).unwrap();
+        assert_eq!(labels(&backend, recent), vec!["renamed.txt"]);
+        assert!(backend.app.lookup_action("menu_2_4").is_none());
+        assert!(backend.app.accels_for_action("app.menu_2_4").is_empty());
+
+        // Detaching the submenu removes the parent's row and the child model.
+        backend.remove_submenu(recent).unwrap();
+        assert!(labels(&backend, menu).is_empty());
+        assert!(!backend.menus.contains_key(&recent));
+        assert!(backend.app.lookup_action("menu_2_3").is_none());
     }
 
     /// Drains events, pumping until at least one shows up (or a deadline

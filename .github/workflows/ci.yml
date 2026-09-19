@@ -88,6 +88,22 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo test --examples
 
+      # Backlog B-501 / CI-TEST-001: every headless `mock_*` example is a
+      # self-checking walkthrough that exits non-zero on a failed scenario.
+      # Run all 52 of them to completion — the Mock functional peer of the GTK
+      # lane's scripts/run_widget_examples_headless.sh.
+      - name: Run mock example walkthroughs (Mock)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        timeout-minutes: 30
+        run: bash scripts/run_mock_widget_examples.sh
+
+      # Backlog B-501 / CI-TEST-001: the optional advanced-control families are
+      # never compiled by the default-feature lanes; `property-grid` carries
+      # unit tests that only exist with the feature enabled (B-359).
+      - name: Run advanced-controls unit tests (Mock)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo test --features advanced-controls --lib
+
       - name: Run tests (native feature)
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
@@ -240,6 +256,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # `check_book_samples.py --compile` shells out to rustc for opt-in
+      # standalone book samples (B-501).
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
       - name: Check backlog table hygiene
         run: python3 scripts/check_backlog.py
       - name: Check backlog checker self-tests
@@ -250,6 +270,10 @@ jobs:
         run: python3 scripts/check_book.py
       - name: Check book checker self-tests
         run: python3 scripts/check_book.py --self-test
+      - name: Check book sample fences
+        run: python3 scripts/check_book_samples.py --compile
+      - name: Check book-sample checker self-tests
+        run: python3 scripts/check_book_samples_test.py
       - name: Check documentation encoding (mojibake)
         run: python3 scripts/check_mojibake.py
       - name: Check mojibake checker self-tests
@@ -262,6 +286,10 @@ jobs:
         run: python3 scripts/check_secrets.py
       - name: Check secret-scan self-tests
         run: python3 scripts/check_secrets.py --self-test
+      - name: Check audiobook generator self-tests
+        run: python3 scripts/generate_audiobook_test.py
+      - name: Check audiobook analyzer self-tests
+        run: python3 scripts/analyze_audiobook_test.py
       - name: Check shell script syntax
         run: |
           for script in scripts/*.sh; do

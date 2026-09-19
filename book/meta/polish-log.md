@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 55 — GTK 4.10 deprecation migration (B-469/B-439, 2026-09-19)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`,
+  `book/part-2-building-applications/ch-11-dialogs-and-modals.md`,
+  `book/part-2-building-applications/ch-09-events-and-input.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`,
+  `book/README.md`.
+- Changes: Chapter 20's mapping/event tables and dialog notes now name the GTK
+  4.10 replacements - `gtk::DropDown` (ComboBox, `notify::selected`), the confirm
+  flow's `gtk::AlertDialog` (`choose` - `DialogResponse`), and `gtk::FileDialog`
+  for file choosers - with Chapter 9, Chapter 11, and Appendix A corrected the
+  same way. The alert display keeps `GtkMessageDialog` for its severity channel
+  (scoped allowance, B-481). Ledger resynced to 251.9 pp / 75,575 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 251.9 pp.
+- Trigger: B-469 (clippy gate green) and B-439 (0 GTK deprecation warnings) on
+  the Linux lane.
+
 ## Pass 54 — Architecture documentation section with visuals (B-496, 2026-09-19)
 
 - Scope: `book/part-1-foundations/ch-04-architecture.md`, `book/meta/SOURCES.md`.

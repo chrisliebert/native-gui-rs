@@ -141,6 +141,7 @@ python scripts/update_screenshot_gallery.py
 
 | Document | Category | Summary |
 |---|---|---|
+| [Accessibility Evidence](accessibility/README.md) | Testing | Runtime AT-SPI evidence artifacts for the CAP-001 accessibility claims |
 | [ADR-001: WidgetSpec Typing](architecture/ADR-001-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
 | [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) | Spikes / RFC | Contract specification for PropertyGrid, StyledText, and WebView |
 | [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
