@@ -210,9 +210,13 @@ including the creation-time-only orientation rule: a vertical spec becomes a `CC
 toolbar, while a switch after creation reports the typed `toolbar_vertical` capability
 instead of approximating. The `gui_widget_toolbar`/`mock_widget_toolbar` pair (B-393)
 is the executable walkthrough for that contract: the same `ToolbarItem` list drives a
-native composition and the deterministic Mock reference. GTK4 and Cocoa still refuse
-the kind with `UnsupportedWidget("toolbar")` until their compositions land, rather than
-faking a tool strip.
+native composition and the deterministic Mock reference. Win32 composes the native
+control (NPC-008a, B-390) and GTK4 composes a `gtk::Box` of native buttons with
+separator gaps (NPC-008b, B-435/B-391) — activation, check and radio state, hover,
+and right-click all report through the shared events, and the box restyles for a
+real vertical switch; Cocoa still refuses the kind with
+`UnsupportedWidget("toolbar")` until its `NSToolbar` composition lands (NPC-008c,
+B-392) rather than faking a tool strip.
 
 Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
 in `src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its

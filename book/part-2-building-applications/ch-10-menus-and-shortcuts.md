@@ -154,8 +154,10 @@ instead of a bare `Clicked` — so the deferred-action pattern keeps one impleme
 while the model owns radio exclusivity and tool state. Win32 composes the real control
 (NPC-008a, B-390) and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk the model
 end to end — including the lane's answer for a runtime orientation switch — while GTK4
-and Cocoa still refuse the kind with the typed `UnsupportedWidget("toolbar")` error
-until their compositions land (Chapter 5).
+now composes the same contract from a `gtk::Box` of native buttons with hover,
+right-click, and dropdown reporting (NPC-008b, B-435/B-391) and Cocoa still refuses the
+kind with the typed `UnsupportedWidget("toolbar")` error until its `NSToolbar`
+composition lands (NPC-008c, B-392; Chapter 5).
 
 ![Native Toolbar control with icon tools](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
 *Figure 10.2: Native toolbar strip composed on Windows Win32 with checkable, radio, and push tools (gui_widget_toolbar).*

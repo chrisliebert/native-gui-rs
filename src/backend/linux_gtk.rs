@@ -18,7 +18,7 @@ use gtk4 as gtk;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolId, ToolbarItem, ToolbarOrientation};
+use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
@@ -192,6 +192,92 @@ fn emit_tool_click(
         }
         Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => {}
     }
+}
+
+/// Queues a toolbar hover transition (`None` reports leaving the strip),
+/// mirroring the Win32 hot-item reporting (`NPC-008b`).
+fn push_tool_hover(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: Option<ToolId>,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolHovered { widget_id, tool_id });
+}
+
+/// Queues a right-click on one tool. The app composes the menu itself, exactly
+/// like the Win32 `WM_CONTEXTMENU` path.
+fn push_tool_context(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: ToolId,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolContext { widget_id, tool_id });
+}
+
+/// Builds the native control for one toolbar row (NPC-008b, B-391).
+///
+/// Plain tools become a `gtk::Button`, checkable tools a `gtk::ToggleButton`
+/// (radio exclusivity is applied by rewriting every toggle from the shared
+/// model after a click). Dropdown tools keep the proven button click path and
+/// add a chevron affordance: GTK 4.14's `GtkMenuButton` never emits `activate`
+/// for a model-less or empty-model button (probe-verified against 4.14.5), and
+/// the backend has no per-tool menu model to bind, so the app composes the
+/// menu after `ToolDropdown` exactly as it does on Win32 with
+/// `BTNS_DROPDOWN`.
+///
+/// Display modes pick the presentation: `TextOnly` never shows an icon,
+/// `IconOnly` hides the label when the tool's stock-art role resolves through
+/// the GTK icon theme, and every mode falls back to the label so a tool is
+/// never an empty button. The label always stays the accessible name.
+fn build_tool_button(tool: &toolbar::ToolSpec) -> gtk::Button {
+    use gtk::prelude::*;
+
+    let icon = match tool.display {
+        ToolDisplay::TextOnly => None,
+        ToolDisplay::IconAndText | ToolDisplay::IconOnly => {
+            tool.icon.map(|role| role.xdg_name().to_owned())
+        }
+    };
+    let show_label = match tool.display {
+        ToolDisplay::TextOnly | ToolDisplay::IconAndText => true,
+        ToolDisplay::IconOnly => icon.is_none(),
+    };
+    let show_icon = icon.is_some() && tool.display != ToolDisplay::TextOnly;
+
+    let button: gtk::Button = if tool.checkable {
+        gtk::ToggleButton::new().upcast()
+    } else {
+        gtk::Button::new().upcast()
+    };
+    if let Some(toggle) = button.downcast_ref::<gtk::ToggleButton>() {
+        toggle.set_active(tool.checked);
+    }
+
+    // A tool that is just text keeps the native label property (so the
+    // accessible name and `Button::label()` stay meaningful); icon and
+    // chevron presentations compose a child row instead.
+    if !show_icon && !tool.dropdown {
+        button.set_label(&tool.label);
+        return button;
+    }
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    if show_icon {
+        if let Some(icon) = &icon {
+            row.append(&gtk::Image::from_icon_name(icon));
+        }
+    }
+    if show_label {
+        row.append(&gtk::Label::new(Some(&tool.label)));
+    }
+    if tool.dropdown {
+        row.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
+    }
+    button.set_child(Some(&row));
+    button
 }
 
 fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
@@ -1287,22 +1373,46 @@ impl GtkBackend {
                     root.append(&gtk::Separator::new(gtk_toolbar_separator(orientation)));
                 }
                 ToolbarItem::Tool(tool) => {
-                    let button = gtk::ToggleButton::with_label(&tool.label);
+                    let button = build_tool_button(tool);
                     if let Some(tooltip) = &tool.tooltip {
                         button.set_tooltip_text(Some(tooltip));
                     }
                     button.set_sensitive(tool.enabled);
                     button.set_visible(tool.visible);
-                    button.set_active(tool.checked);
                     button.update_property(&[gtk::accessible::Property::Label(&tool.label)]);
                     let tool_id = tool.id;
                     let checkable = tool.checkable;
+
+                    // Hover and right-click report through the same event
+                    // shapes as the Win32 hot-item and WM_CONTEXTMENU paths
+                    // (NPC-008a/B-390).
+                    let motion = gtk::EventControllerMotion::new();
+                    {
+                        let events = Rc::clone(&events);
+                        motion.connect_enter(move |_, _, _| {
+                            push_tool_hover(&events, widget_id, Some(tool_id));
+                        });
+                    }
+                    {
+                        let events = Rc::clone(&events);
+                        motion.connect_leave(move |_| push_tool_hover(&events, widget_id, None));
+                    }
+                    button.add_controller(motion);
+                    let context = gtk::GestureClick::new();
+                    context.set_button(3);
+                    {
+                        let events = Rc::clone(&events);
+                        context.connect_pressed(move |_, _, _, _| {
+                            push_tool_context(&events, widget_id, tool_id);
+                        });
+                    }
+                    button.add_controller(context);
+
                     {
                         let state = Rc::clone(&state);
                         let toggles = Rc::clone(&toggles);
                         let syncing = Rc::clone(&syncing);
                         let events = Rc::clone(&events);
-                        let reset = button.clone();
                         button.connect_clicked(move |_| {
                             if syncing.get() {
                                 return;
@@ -1320,14 +1430,13 @@ impl GtkBackend {
                                 }
                                 drop(model);
                                 syncing.set(false);
-                            } else {
-                                // Plain buttons must not stay depressed.
-                                reset.set_active(false);
                             }
                         });
                     }
                     if checkable {
-                        toggles.borrow_mut().push((tool.id, button.clone()));
+                        if let Some(toggle) = button.downcast_ref::<gtk::ToggleButton>() {
+                            toggles.borrow_mut().push((tool.id, toggle.clone()));
+                        }
                     }
                     root.append(&button);
                 }
@@ -5437,10 +5546,14 @@ mod tests {
         assert_eq!(children.len(), 3);
         assert_eq!(
             children[0]
-                .downcast_ref::<gtk::ToggleButton>()
+                .downcast_ref::<gtk::Button>()
                 .and_then(|button| button.label())
                 .as_deref(),
             Some("New")
+        );
+        assert!(
+            children[0].downcast_ref::<gtk::ToggleButton>().is_none(),
+            "plain tools are not toggles"
         );
         let separator = children[1]
             .downcast_ref::<gtk::Separator>()
@@ -5466,9 +5579,9 @@ mod tests {
             panic!()
         };
         let children = toolbar_children(toolbar);
-        let buttons: Vec<&gtk::ToggleButton> = children
+        let buttons: Vec<&gtk::Button> = children
             .iter()
-            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .filter_map(|widget| widget.downcast_ref::<gtk::Button>())
             .collect();
         assert_eq!(buttons.len(), 3);
 
@@ -5531,7 +5644,7 @@ mod tests {
         let children = toolbar_children(toolbar);
         let labels: Vec<String> = children
             .iter()
-            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .filter_map(|widget| widget.downcast_ref::<gtk::Button>())
             .map(|button| button.label().map(|l| l.to_string()).unwrap_or_default())
             .collect();
         assert_eq!(labels, vec!["Two"]);
@@ -5545,6 +5658,117 @@ mod tests {
             backend.set_toolbar_items(label, &[]),
             Err(GuiError::UnsupportedWidget("set_toolbar_items"))
         ));
+    }
+
+    #[test]
+    /// B-391: hover and right-click queue the shared event shapes; the GTK
+    /// motion and click-gesture controllers cannot be emitted in-process, so
+    /// the composition wires the same helpers the test drives here.
+    #[test]
+    fn toolbar_hover_and_context_queue_shared_events() {
+        let mut backend = backend();
+        let id = create_toolbar(
+            &mut backend,
+            54,
+            vec![ToolbarItem::tool(ToolId(1), "New")],
+            ToolbarOrientation::Horizontal,
+        );
+        backend.events.borrow_mut().clear();
+        push_tool_hover(&backend.events, id, Some(ToolId(1)));
+        push_tool_hover(&backend.events, id, None);
+        push_tool_context(&backend.events, id, ToolId(1));
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.first(),
+            Some(UiEvent::ToolHovered {
+                widget_id,
+                tool_id: Some(tool_id),
+            }) if *widget_id == id && tool_id.0 == 1
+        ));
+        assert!(matches!(
+            queue.get(1),
+            Some(UiEvent::ToolHovered { tool_id: None, .. })
+        ));
+        assert!(matches!(
+            queue.get(2),
+            Some(UiEvent::ToolContext {
+                widget_id,
+                tool_id,
+            }) if *widget_id == id && tool_id.0 == 1
+        ));
+    }
+
+    /// B-391: display modes pick the icon/text presentation (with a text
+    /// fallback when no icon is available), dropdown tools carry the chevron
+    /// affordance, and the shared item state reaches the native controls.
+    #[test]
+    fn toolbar_display_modes_and_state_reach_the_controls() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::Tool(ToolSpec::new(ToolId(1), "Save").with_icon(IconRole::Save)),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(2), "Copy")
+                    .with_icon(IconRole::Copy)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(3), "Paste")
+                    .with_icon(IconRole::Paste)
+                    .with_display(ToolDisplay::TextOnly),
+            ),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(4), "Layout").with_dropdown()),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(5), "Off").with_enabled(false)),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(6), "Hidden").with_visible(false)),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(7), "Bold")
+                    .with_checkable()
+                    .with_checked(true),
+            ),
+        ];
+        let id = create_toolbar(&mut backend, 55, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        assert_eq!(children.len(), 7);
+
+        // IconAndText and IconOnly compose a child row (icon, optionally a
+        // label); TextOnly ignores the icon and keeps the native label.
+        let save = children[0].downcast_ref::<gtk::Button>().expect("button");
+        assert!(save.label().is_none(), "icon+text composes a child row");
+        assert!(save.child().is_some());
+        let copy = children[1].downcast_ref::<gtk::Button>().expect("button");
+        assert!(
+            copy.label().is_none(),
+            "icon-only keeps the label accessible"
+        );
+        assert!(copy.child().is_some());
+        let paste = children[2].downcast_ref::<gtk::Button>().expect("button");
+        assert_eq!(paste.label().as_deref(), Some("Paste"));
+        assert!(
+            paste
+                .child()
+                .and_then(|child| child.downcast::<gtk::Image>().ok())
+                .is_none(),
+            "text-only carries no icon"
+        );
+
+        // Dropdown tools keep the button click path and add the chevron.
+        let layout = children[3].downcast_ref::<gtk::Button>().expect("button");
+        assert!(
+            layout.child().is_some(),
+            "dropdown tools compose a chevron row"
+        );
+
+        // State: disabled, hidden, and checked reach the controls.
+        assert!(!children[4].is_sensitive());
+        assert!(!children[5].is_visible());
+        let bold = children[6]
+            .downcast_ref::<gtk::ToggleButton>()
+            .expect("checkable tool is a toggle");
+        assert!(bold.is_active());
     }
 
     #[test]

@@ -1,5 +1,21 @@
 # Polish Log
 
+## Pass 60 — GTK toolbar interactions (B-391, 2026-09-19)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`.
+- Changes: Chapters 5 and 10 no longer say GTK4 refuses `WidgetKind::Toolbar`;
+  both describe the landed `gtk::Box` composition — plain tools as buttons,
+  checkable tools as toggles with model-driven radio exclusivity, per-tool hover
+  and right-click reporting, `ToolDisplay` presentation, and the dropdown
+  chevron on the proven click path — while Cocoa keeps its typed refusal until
+  the `NSToolbar` composition lands (B-392). Ledger resynced to 253.0 pp /
+  75,911 words (Part I 34.7, Part II 82.6).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 253.0 pp; GTK
+  lane `cargo nextest run --features gtk-backend --lib` 263/263.
+- Trigger: B-391 landed (GTK toolbar interactions plus the re-captured Linux
+  cell for `gui_widget_toolbar`).
+
 ## Pass 59 — GTK drawing-area accessibility limit (B-499, 2026-09-19)
 
 - Scope: `book/part-3-backends/ch-20-gtk-backend.md`, `book/meta/OUTLINE.md`,
