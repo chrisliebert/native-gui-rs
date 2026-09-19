@@ -1213,6 +1213,23 @@ fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
     Ok(())
 }
 
+/// Loads a source image synchronously into a GTK picture (B-459).
+///
+/// `GtkPicture::set_filename` loads asynchronously, and the default
+/// `can-shrink` reports a zero minimum height - combined with the
+/// `GtkScrolledWindow` container (whose request is its child's *minimum*),
+/// the picture collapsed to 0x0 and every Linux image capture rendered
+/// blank. A synchronous `GdkTexture` load plus `set_can_shrink(false)` pins
+/// the natural size before the first allocation and surfaces unreadable
+/// files as a typed error instead of a silent empty widget.
+fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
+    let texture = gtk::gdk::Texture::from_filename(source)
+        .map_err(|error| GuiError::Backend(format!("failed to load image {source}: {error}")))?;
+    picture.set_paintable(Some(&texture));
+    picture.set_can_shrink(false);
+    Ok(())
+}
+
 impl Backend for GtkBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
@@ -1390,11 +1407,13 @@ impl Backend for GtkBackend {
                 NativeWidget::Tabs(notebook)
             }
             WidgetKind::Image => {
-                let picture = if let Some(source) = &spec.image_source {
-                    gtk::Picture::for_filename(source)
-                } else {
-                    gtk::Picture::new()
-                };
+                let picture = gtk::Picture::new();
+                if let Some(source) = &spec.image_source {
+                    // Best-effort at creation like `image_fit`: a missing
+                    // asset keeps the empty picture and `set_image_source`
+                    // reports the typed error when called explicitly.
+                    let _ = load_image_texture(&picture, source);
+                }
 
                 // Creation is best-effort like `image_source`: an unsupported
                 // mode is reported by `set_image_fit` rather than blocking
@@ -3298,7 +3317,7 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::ImageSource)?;
 
         if let NativeWidget::Image(image) = widget {
-            image.set_filename(Some(source));
+            load_image_texture(image, source)?;
             return Ok(());
         }
 
@@ -4258,6 +4277,50 @@ mod tests {
             pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
             "clearing the override restores the theme token"
         );
+    }
+
+    /// B-459 regression: a sourced picture pins its natural size (minimum ==
+    /// natural), so the `gtk::ScrolledWindow` container - whose size request
+    /// is its child's *minimum* - cannot collapse the image to 0x0, the
+    /// failure that rendered the Linux image captures blank. Unreadable
+    /// sources surface as typed errors instead of an empty widget.
+    #[test]
+    fn image_source_pins_the_natural_size() {
+        let mut backend = backend();
+        let image = create(&mut backend, 60, WidgetKind::Image, None);
+        {
+            let NativeWidget::Image(picture) = backend.widgets.get(&image).unwrap() else {
+                panic!()
+            };
+            assert!(picture.can_shrink(), "an empty picture stays shrinkable");
+        }
+
+        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        backend.set_image_source(image, &source).unwrap();
+        {
+            let NativeWidget::Image(picture) = backend.widgets.get(&image).unwrap() else {
+                panic!()
+            };
+            assert!(
+                !picture.can_shrink(),
+                "a sourced picture pins its natural size"
+            );
+            let measure = picture.measure(gtk::Orientation::Vertical, 640);
+            assert!(
+                measure.0 > 0,
+                "a sourced picture has a nonzero minimum so the container cannot collapse it to 0x0"
+            );
+            assert!(
+                measure.1 >= measure.0,
+                "natural covers the minimum ({measure:?})"
+            );
+            assert!(measure.1 > 0, "the loaded asset sets a real size request");
+        }
+
+        let err = backend
+            .set_image_source(image, "/nonexistent/ngrs-missing.png")
+            .expect_err("unreadable sources report a typed error");
+        assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
     }
 
     #[test]
