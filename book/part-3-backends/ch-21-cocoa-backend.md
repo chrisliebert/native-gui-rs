@@ -107,6 +107,13 @@ Points to keep straight when you run it:
   `cocoa-macos` CI job (build, tests, and the deprecation-noise policy). Screenshot
   capture for macOS exists as a script (`capture_macos_screenshots.sh`); its outputs
   enter the same manifest system as the other lanes (Chapter 25).
+- **If you do have a Mac**, the on-host counterpart is the *Mac Session Protocol* in
+  `docs/macos.md`: gated phases (hygiene → baselines → window close-test → runtime
+  smokes → validated captures), separate compile/unit/runtime/screenshot evidence
+  tiers, and a privacy sweep on every capture. The lane's history explains the
+  strictness: sessions without it produced compile-only "done" claims, unusable
+  desktop grabs, and an event-pump defect that left windows unclosable until the
+  close-test caught it (B-478/B-479/B-480).
 
 ## How to contribute without a Mac
 

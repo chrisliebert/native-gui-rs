@@ -740,10 +740,8 @@ fn main() {
                         actions.push(Action::DropToPlaces(source_indices));
                     }
                 }
-                UiEvent::WindowClosed { widget_id } => {
-                    if widget_id == window {
-                        should_exit.set(true);
-                    }
+                UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                    should_exit.set(true);
                 }
                 _ => {}
             }

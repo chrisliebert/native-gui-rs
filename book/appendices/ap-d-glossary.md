@@ -49,8 +49,8 @@ file a backlog row (AGENTS.md, Chapter 34).
 **Layout root** — The window registered with `Ui::set_layout_root` whose layout the
 runner recomputes automatically on resize (Chapter 8).
 
-**Manifest** — `docs/screenshots/widgets/manifest.json`: per-example capture status
-consumed by galleries and verification (Chapter 25).
+**Manifest** — `docs/screenshots/widgets/manifest.json` (generated capture output):
+per-example capture status consumed by galleries and verification (Chapter 25).
 
 **MATRIX cell** — A named test lane/activity in
 `plan/infrastructure-testing-matrix-1.md` (`MATRIX-001`…`MATRIX-007`) (Chapter 24).

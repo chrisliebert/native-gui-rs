@@ -696,7 +696,7 @@ impl TodoBoard {
         }
 
         let (done, total) = self.state.progress();
-        let percent = if total == 0 { 0 } else { (done * 100) / total };
+        let percent = (done * 100).checked_div(total).unwrap_or(0);
         self.bindings
             .value(ui, self.widgets.progress, percent as i32)?;
         self.bindings

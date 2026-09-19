@@ -27,7 +27,8 @@ Usage: scripts/capture_gui_widget_screenshots.sh [options]
 Runs each gui_widget_* native example, captures a screenshot, and closes the app.
 
 Options:
-  --output-dir <path>     Output directory (default: docs/screenshots/widgets)
+  --output-dir <path>     Output directory (default: docs/screenshots/widgets;
+                          generated capture output, not committed)
   --delay <seconds>       Settle delay after the example window appears (default: 2.0)
   --feature <feature>     Explicit backend feature (only gtk-backend is supported here)
   --xvfb-args <args>      Args passed to xvfb-run when re-executing headless

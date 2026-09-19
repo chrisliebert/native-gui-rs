@@ -499,7 +499,6 @@ foreach ($ex in $TargetExamples) {
 
         $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
         $destPath = Join-Path $subfolder "$ex.png"
-        $rootDestPath = Join-Path $BaseOutDir "$ex.png"
         $captured = $false
 
         if (-not $FullScreen) {
@@ -574,7 +573,6 @@ foreach ($ex in $TargetExamples) {
                 }
 
                 $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
-                $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
                 $bmp.Dispose()
                 $captured = $true
                 Write-Host "  [OK] Saved window capture -> $destPath" -ForegroundColor Green
@@ -587,7 +585,6 @@ foreach ($ex in $TargetExamples) {
             $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
             $graphics.Dispose()
             $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            $bmp.Save($rootDestPath, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
             $captured = $true
             Write-Host "  [OK] Saved full screen capture (-FullScreen) -> $destPath" -ForegroundColor Green

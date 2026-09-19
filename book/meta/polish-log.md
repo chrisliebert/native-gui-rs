@@ -1,5 +1,32 @@
 # Polish Log
 
+## Pass 51 — macOS lane review: session protocol, pump fix, capture quarantine (B-478/B-479/B-480, 2026-09-19)
+
+- Scope: `book/part-3-backends/ch-21-cocoa-backend.md`, `book/meta/OUTLINE.md`,
+  `book/README.md`.
+- Changes: Chapter 21's verify-from-any-host section gains the on-Mac
+  counterpart — a pointer to the **Mac Session Protocol** in `docs/macos.md`
+  (gated phases, evidence tiers, capture privacy sweep) and the reason it is
+  strict (compile-only "done" claims, unusable desktop grabs, and the event-pump
+  defect that left windows unclosable, B-478/B-479/B-480). Ledger resynced to
+  249.9 pp / 74,983 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 249.9 pp.
+- Trigger: critical review of the 2026-09-17/19 on-Mac sessions (protocol added,
+  pump fetched events with `dequeue:NO`, 18 invalid captures removed).
+
+## Pass 50 — Screenshot asset tree deduplicated (B-445/B-475/B-476, 2026-09-19)
+
+- Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/appendices/ap-d-glossary.md`.
+- Changes: Chapter 25's capture-pipeline step 3 now marks
+  `docs/screenshots/widgets/` as the widget-manifest lane's generated,
+  git-ignored output while the canonical per-lane assets stay under
+  `docs/screenshots/<lane>/`; Appendix D's Manifest entry notes the generated
+  status. Trigger: the legacy GTK mirror, the `_000` pre-crop alternates, and
+  the flat Windows mirror were retired in the same session (B-445/B-475/B-476).
+  Ledger unchanged (word delta well under 0.1 pp).
+- Verification: `python scripts/check_book.py` 0 issues.
+
 ## Pass 49 — GTK Vulkan canvas fallback restored (B-436, 2026-09-18)
 
 - Scope: `book/part-2-building-applications/ch-14-canvas-and-painting.md`,

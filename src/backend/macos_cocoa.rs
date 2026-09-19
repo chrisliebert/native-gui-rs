@@ -666,7 +666,10 @@ unsafe fn draw_canvas_surface(surface: &crate::CanvasSurface) {
     }
     let data: *mut u8 = msg_send![rep, bitmapData];
     if !data.is_null() {
-        for (index, pixel) in surface.pixels().chunks_exact(4).enumerate() {
+        // `as_chunks::<4>()` instead of `chunks_exact(4)` (clippy 1.98:
+        // `chunks_exact_to_as_chunks`); the trailing remainder is unused,
+        // exactly like `chunks_exact`.
+        for (index, pixel) in surface.pixels().as_chunks::<4>().0.iter().enumerate() {
             let alpha = u32::from(pixel[3]);
             let blend = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
             let offset = index * 4;
@@ -2481,7 +2484,15 @@ impl MacosBackend {
     }
 
     /// Pumps the AppKit event queue so the application stays responsive.
-    /// Translating native events into `UiEvent`s is the B-155 milestone.
+    ///
+    /// `dequeue:` **must** be `YES`: `sendEvent:` dispatches the event but
+    /// does not remove it from the queue, so fetching with `dequeue: NO`
+    /// would return the same event forever and spin the pump on the first
+    /// queued event — the app freezes and its window can no longer be closed
+    /// (found on 2026-09-19; see the Mac session protocol in `docs/macos.md`).
+    /// With `YES` the queue drains, `nextEventMatchingMask_untilDate_` with
+    /// `distantPast` returns `nil` when it is empty, and the caller's sleep
+    /// loop starts again.
     fn pump_native_events(&mut self) {
         unsafe {
             loop {
@@ -2489,7 +2500,7 @@ impl MacosBackend {
                     u64::MAX, // NSEventMaskAny
                     NSDate::distantPast(nil),
                     self.run_loop_mode,
-                    NO,
+                    YES,
                 );
                 if event == nil {
                     break;

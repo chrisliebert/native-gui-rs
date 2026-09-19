@@ -123,7 +123,7 @@ python scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` is a legacy GTK mirror retained only for the legacy widget-manifest contract.)
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. The `screenshots/widgets/` directory holds generated widget-manifest capture output for the GTK L4 lane (git-ignored, not committed).
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/android/` — Planned Android View host captures.
 - `screenshots/ios/` — Planned iOS UIKit scene host captures.
@@ -201,6 +201,6 @@ python scripts/update_screenshot_gallery.py
 5. Runnable examples and their headless twins are indexed in `example-gallery.md` (generated tables, no images).
 6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
-8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
+8. Generated screenshot logs and scratch re-captures are evidence from a run, not normative documentation.
 
 When two documents disagree, update the narrower derived page to match the applicable source of truth and record a follow-up in `backlog.md` when the disagreement affects implementation or release criteria.

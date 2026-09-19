@@ -1,4 +1,3 @@
-// filepath: /Users/chris/Documents/native-gui-rs/examples/common/platform_backend.rs
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui_rs::GuiError;
 use native_gui_rs::{GuiResult, Ui};

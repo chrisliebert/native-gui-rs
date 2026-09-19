@@ -95,11 +95,9 @@ pub fn row_index(
 
 /// Copy progress as a whole-number percentage (0–100).
 pub fn progress_percent(done: u64, total: u64) -> u8 {
-    if total == 0 {
-        100
-    } else {
-        ((done * 100) / total).min(100) as u8
-    }
+    (done * 100)
+        .checked_div(total)
+        .map_or(100, |percent| percent.min(100) as u8)
 }
 
 /// File-type glyph for the file grid (first-cut icon substitute; native

@@ -30,8 +30,9 @@ The capture script's job, in order:
 1. Build each `gui_widget_*` example (the suite the gallery covers).
 2. Run it on a virtual display (Xvfb), let it render, capture the window with the
    screenshot tool, and move the process on.
-3. Write the PNGs into `docs/screenshots/widgets/` (plus lane directories such as
-   `docs/screenshots/linux/`), and generated logs into their own folder — the docs
+3. Write the PNGs into `docs/screenshots/widgets/` — the widget-manifest lane's
+   generated, git-ignored output — and the canonical lane assets into
+   `docs/screenshots/linux/`; generated logs go into their own folder — the docs
    reorganization (`B-065`) separated *evidence logs* from *canonical assets*
    deliberately.
 4. Emit **`docs/screenshots/widgets/manifest.json`**: for each example, its feature,
