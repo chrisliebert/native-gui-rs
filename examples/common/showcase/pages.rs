@@ -6,8 +6,8 @@
 //! must build headlessly on the Mock backend.
 
 use native_gui_rs::{
-    Backend, Color, ColorDialogData, ContainerDirection, ContainerScroll, FileChooserMode,
-    FontDialogData, GuiResult, Ui, WidgetId, WidgetKind,
+    Backend, Color, ColorDialogData, ContainerDirection, FileChooserMode, FontDialogData,
+    GuiResult, Ui, WidgetId, WidgetKind,
 };
 
 use super::{PageId, ShowcaseState};
@@ -515,7 +515,7 @@ fn build_layout<B: Backend>(
 
     let scroll_box = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(scroll_box, ContainerDirection::Vertical)?;
-    ui.set_container_scroll(scroll_box, ContainerScroll::Vertical)?;
+    ui.set_container_scroll(scroll_box, true, false)?;
     ui.attach(container, scroll_box)?;
     ui.set_position(scroll_box, 310, 10)?;
     ui.set_size(scroll_box, 280, 200)?;
