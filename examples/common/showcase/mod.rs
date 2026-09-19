@@ -17,20 +17,23 @@
 
 #[path = "../background_jobs.rs"]
 pub mod background_jobs;
+pub mod i18n;
 pub mod log;
 pub mod pages;
 pub mod persist;
 pub mod shell;
 pub mod sketch;
 
+use native_gui_rs::state::Signal;
 use native_gui_rs::{AlertLevel, Backend, FontDescriptor, GuiResult, Rgba, ThemeMode, TreeItem, Ui};
 
 pub use log::EventLog;
 pub use pages::PageIds;
 pub use persist::{LoadOutcome, ShowcasePrefs, SCHEMA_VERSION};
-pub use shell::{build, handle, Shell, ShellFlow};
+pub use shell::{build, handle, switch_page, Shell, ShellFlow};
 
-/// Page registry (first cut plus the data/layout/canvas/async wave).
+/// Page registry (three waves: first cut, data/layout/canvas/async,
+/// input/look/a11y/declarative/gpu/evidence).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageId {
     Overview,
@@ -39,18 +42,30 @@ pub enum PageId {
     Layout,
     Canvas,
     Async,
+    Input,
+    Look,
+    A11y,
+    Declarative,
+    Gpu,
+    Evidence,
     Dialogs,
 }
 
 impl PageId {
     /// Pages in navigation order.
-    pub const ALL: [PageId; 7] = [
+    pub const ALL: [PageId; 13] = [
         PageId::Overview,
         PageId::Controls,
         PageId::Data,
         PageId::Layout,
         PageId::Canvas,
         PageId::Async,
+        PageId::Input,
+        PageId::Look,
+        PageId::A11y,
+        PageId::Declarative,
+        PageId::Gpu,
+        PageId::Evidence,
         PageId::Dialogs,
     ];
 
@@ -62,6 +77,12 @@ impl PageId {
             PageId::Layout => "Layout",
             PageId::Canvas => "Canvas",
             PageId::Async => "Async",
+            PageId::Input => "Input",
+            PageId::Look => "Look & Feel",
+            PageId::A11y => "A11y & i18n",
+            PageId::Declarative => "Declarative",
+            PageId::Gpu => "GPU",
+            PageId::Evidence => "Evidence",
             PageId::Dialogs => "Dialogs",
         }
     }
@@ -74,6 +95,12 @@ impl PageId {
             PageId::Layout => "layout",
             PageId::Canvas => "canvas",
             PageId::Async => "async",
+            PageId::Input => "input",
+            PageId::Look => "look",
+            PageId::A11y => "a11y",
+            PageId::Declarative => "declarative",
+            PageId::Gpu => "gpu",
+            PageId::Evidence => "evidence",
             PageId::Dialogs => "dialogs",
         }
     }
@@ -249,6 +276,13 @@ pub struct ShowcaseState {
     pub canvas_last: Option<(f32, f32)>,
     pub canvas_drawing: bool,
     pub jobs: JobsState,
+    pub locale_index: usize,
+    pub input_focus: String,
+    pub input_key: String,
+    pub input_preedit: String,
+    pub look_note: String,
+    pub gpu_note: String,
+    pub signal: Signal<i32>,
 }
 
 impl ShowcaseState {
@@ -287,6 +321,13 @@ impl ShowcaseState {
             canvas_last: None,
             canvas_drawing: false,
             jobs: JobsState::default(),
+            locale_index: 0,
+            input_focus: "focus: (none)".to_owned(),
+            input_key: "key: (none)".to_owned(),
+            input_preedit: "preedit: (none)".to_owned(),
+            look_note: "theme: light default".to_owned(),
+            gpu_note: "GPU: not queried yet".to_owned(),
+            signal: Signal::new(0),
         };
         if let Some(demo) = config.self_demo {
             state.apply_self_demo(&demo);
@@ -485,7 +526,7 @@ mod tests {
 
     #[test]
     fn page_registry_is_consistent() {
-        assert_eq!(PageId::ALL.len(), 7);
+        assert_eq!(PageId::ALL.len(), 13);
         for (index, page) in PageId::ALL.iter().enumerate() {
             assert_eq!(page.index(), index);
             assert_eq!(PageId::from_slug(page.slug()), Some(*page));

@@ -7,8 +7,10 @@
 
 use native_gui_rs::{
     Backend, Color, ColorDialogData, ContainerDirection, FileChooserMode, FontDialogData,
-    GuiResult, Ui, WidgetId, WidgetKind,
+    GuiResult, IconRole, IconSize, ThemeMode, Ui, WidgetId, WidgetKind,
 };
+
+use native_gui_rs::artprov::render_stock_icon;
 
 use super::{PageId, ShowcaseState};
 
@@ -116,6 +118,69 @@ pub struct AsyncIds {
     pub log_list: WidgetId,
 }
 
+/// Input & Focus page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct InputIds {
+    pub container: WidgetId,
+    pub name: WidgetId,
+    pub email: WidgetId,
+    pub notes: WidgetId,
+    pub disabled: WidgetId,
+    pub non_focusable: WidgetId,
+    pub focus_label: WidgetId,
+    pub key_label: WidgetId,
+    pub preedit_label: WidgetId,
+}
+
+/// Look & Feel page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct LookIds {
+    pub container: WidgetId,
+    pub light_button: WidgetId,
+    pub dark_button: WidgetId,
+    pub note: WidgetId,
+    pub swatch: WidgetId,
+    pub slate_button: WidgetId,
+    pub amber_button: WidgetId,
+    pub rose_button: WidgetId,
+}
+
+/// A11y & i18n page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct A11yIds {
+    pub container: WidgetId,
+    pub sample_button: WidgetId,
+    pub locales: WidgetId,
+    pub samples: [WidgetId; 5],
+    pub displays: WidgetId,
+}
+
+/// Declarative page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct DeclarativeIds {
+    pub container: WidgetId,
+    pub value_label: WidgetId,
+    pub minus_button: WidgetId,
+    pub plus_button: WidgetId,
+    pub reset_button: WidgetId,
+}
+
+/// GPU page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct GpuIds {
+    pub container: WidgetId,
+    pub canvas: WidgetId,
+    pub draw_button: WidgetId,
+    pub handle: WidgetId,
+    pub status: WidgetId,
+}
+
+/// Evidence page widget ids.
+#[derive(Debug, Clone, Copy)]
+pub struct EvidenceIds {
+    pub container: WidgetId,
+}
+
 /// All page ids, in [`PageId::ALL`] order.
 #[derive(Debug, Clone, Copy)]
 pub struct PageIds {
@@ -125,6 +190,12 @@ pub struct PageIds {
     pub layout: LayoutIds,
     pub canvas: CanvasIds,
     pub async_page: AsyncIds,
+    pub input: InputIds,
+    pub look: LookIds,
+    pub a11y: A11yIds,
+    pub declarative: DeclarativeIds,
+    pub gpu: GpuIds,
+    pub evidence: EvidenceIds,
     pub dialogs: DialogsIds,
 }
 
@@ -138,6 +209,12 @@ impl PageIds {
             PageId::Layout => self.layout.container,
             PageId::Canvas => self.canvas.container,
             PageId::Async => self.async_page.container,
+            PageId::Input => self.input.container,
+            PageId::Look => self.look.container,
+            PageId::A11y => self.a11y.container,
+            PageId::Declarative => self.declarative.container,
+            PageId::Gpu => self.gpu.container,
+            PageId::Evidence => self.evidence.container,
             PageId::Dialogs => self.dialogs.container,
         }
     }
@@ -156,6 +233,12 @@ pub fn build_all<B: Backend>(
         layout: build_layout(ui, content, state)?,
         canvas: build_canvas(ui, content, state)?,
         async_page: build_async(ui, content, state)?,
+        input: build_input(ui, content, state)?,
+        look: build_look(ui, content, state)?,
+        a11y: build_a11y(ui, content, state)?,
+        declarative: build_declarative(ui, content, state)?,
+        gpu: build_gpu(ui, content, state)?,
+        evidence: build_evidence(ui, content)?,
         dialogs: build_dialogs(ui, content, state)?,
     })
 }
@@ -696,6 +779,345 @@ fn build_async<B: Backend>(
         progress,
         log_list,
     })
+}
+
+fn build_input<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<InputIds> {
+    let container = page_container(ui, content)?;
+
+    let name = ui.create(WidgetKind::TextInput, Some("name (tab 1)"))?;
+    let email = ui.create(WidgetKind::TextInput, Some("email (tab 2)"))?;
+    let notes = ui.create(WidgetKind::TextInput, Some("notes (tab 3)"))?;
+    let disabled = ui.create(WidgetKind::TextInput, Some("disabled (skipped)"))?;
+    let non_focusable = ui.create(WidgetKind::TextInput, Some("non-focusable (skipped)"))?;
+    for (index, widget) in [name, email, notes, disabled, non_focusable]
+        .into_iter()
+        .enumerate()
+    {
+        ui.attach(container, widget)?;
+        ui.set_position(widget, 10, 10 + index as i32 * 38)?;
+        ui.set_size(widget, 280, 28)?;
+    }
+    ui.set_enabled(disabled, false)?;
+    ui.set_focusable(non_focusable, false)?;
+
+    let focus_label = label(ui, container, &state.input_focus, 310, 10, 590, 22)?;
+    let key_label = label(ui, container, &state.input_key, 310, 40, 590, 22)?;
+    let preedit_label = label(ui, container, &state.input_preedit, 310, 70, 590, 22)?;
+    label(
+        ui,
+        container,
+        "Tab traversal follows creation order and skips the disabled and non-focusable fields; focus changes and",
+        310,
+        110,
+        590,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "the KeyDown -> Char -> KeyUp stream (plus IME composition) are reported live above.",
+        310,
+        136,
+        590,
+        22,
+    )?;
+
+    Ok(InputIds {
+        container,
+        name,
+        email,
+        notes,
+        disabled,
+        non_focusable,
+        focus_label,
+        key_label,
+        preedit_label,
+    })
+}
+
+fn build_look<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<LookIds> {
+    let container = page_container(ui, content)?;
+
+    let light_button = button(ui, container, "Light theme", 10, 10, 130, 32)?;
+    let dark_button = button(ui, container, "Dark theme", 150, 10, 130, 32)?;
+    let note = label(ui, container, &state.look_note, 10, 52, 500, 22)?;
+
+    let swatch = label(ui, container, "background colour sample", 10, 92, 300, 48)?;
+    let slate_button = button(ui, container, "Slate", 320, 92, 100, 28)?;
+    let amber_button = button(ui, container, "Amber", 428, 92, 100, 28)?;
+    let rose_button = button(ui, container, "Rose", 536, 92, 100, 28)?;
+
+    // Stock art: the provider renders into an RGBA buffer; the Image widget
+    // consumes a BMP written beside the app's scratch space.
+    let icon_base = std::env::temp_dir().join("showcase-artprov");
+    let mut icons: [Option<WidgetId>; 2] = [None, None];
+    if std::fs::create_dir_all(&icon_base).is_ok() {
+        for (index, role) in [IconRole::New, IconRole::Open].into_iter().enumerate() {
+            let icon = render_stock_icon(role, IconSize::Small, ThemeMode::Light, 1);
+            let path = icon_base.join(format!("{}.bmp", role.as_str()));
+            if std::fs::write(&path, icon.to_bmp(Color::rgb(0xff, 0xff, 0xff))).is_err() {
+                continue;
+            }
+            if let Ok(image) = ui.create(WidgetKind::Image, None) {
+                ui.attach(container, image)?;
+                ui.set_position(image, 10 + index as i32 * 80, 170)?;
+                ui.set_size(image, 64, 64)?;
+                if ui
+                    .set_image_source(image, &path.to_string_lossy())
+                    .is_ok()
+                {
+                    icons[index] = Some(image);
+                }
+            }
+        }
+    }
+
+    label(
+        ui,
+        container,
+        if icons.iter().all(Option::is_some) {
+            "Stock icons: New and Open rendered by the art provider at the small size (light mode)."
+        } else {
+            "Stock icons could not be written to the scratch directory on this lane."
+        },
+        10,
+        250,
+        700,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "Theme mode is applied through Ui::set_theme_mode and the lane's real answer is reported above; background colours are per-widget.",
+        10,
+        280,
+        880,
+        22,
+    )?;
+
+    Ok(LookIds {
+        container,
+        light_button,
+        dark_button,
+        note,
+        swatch,
+        slate_button,
+        amber_button,
+        rose_button,
+    })
+}
+
+fn build_a11y<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<A11yIds> {
+    let container = page_container(ui, content)?;
+
+    let sample_button = button(ui, container, "Accessible action", 10, 10, 200, 34)?;
+    ui.set_accessible_name(sample_button, "Showcase accessible action")?;
+    ui.set_accessible_description(
+        sample_button,
+        "Demonstrates accessible name and description on a real control",
+    )?;
+
+    let locale_rows: Vec<String> = super::i18n::LOCALES
+        .iter()
+        .map(|(_, label)| (*label).to_owned())
+        .collect();
+    let locales = ui.create(WidgetKind::DataList, None)?;
+    ui.attach(container, locales)?;
+    ui.set_position(locales, 10, 60)?;
+    ui.set_size(locales, 220, 110)?;
+    ui.set_data_list_items(locales, &locale_rows)?;
+    ui.set_selected_index(locales, state.locale_index)?;
+
+    let texts = super::i18n::samples(state.locale_index);
+    let mut samples = [sample_button; 5];
+    for (index, (key, text)) in texts.iter().enumerate() {
+        let row = label(
+            ui,
+            container,
+            &format!("{key}: {text}"),
+            250,
+            10 + index as i32 * 26,
+            640,
+            22,
+        )?;
+        samples[index] = row;
+    }
+
+    let displays_text = match ui.displays() {
+        Ok(displays) => {
+            let summary: Vec<String> = displays
+                .iter()
+                .map(|display| {
+                    format!(
+                        "{} {}x{} @ {:.2}x{}",
+                        display.name,
+                        display.bounds.right(),
+                        display.bounds.bottom(),
+                        display.scale_factor,
+                        if display.primary { " (primary)" } else { "" }
+                    )
+                })
+                .collect();
+            format!("displays: {}", summary.join(" | "))
+        }
+        Err(error) => format!("displays: not reported here ({error})"),
+    };
+    let displays = label(ui, container, &displays_text, 250, 150, 640, 22)?;
+
+    label(
+        ui,
+        container,
+        "The locale list switches the catalog live (plural + number formatting + RTL answer);",
+        10,
+        190,
+        220,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "the accessibility samples carry names and descriptions on the real controls.",
+        10,
+        212,
+        220,
+        22,
+    )?;
+
+    Ok(A11yIds {
+        container,
+        sample_button,
+        locales,
+        samples,
+        displays,
+    })
+}
+
+fn build_declarative<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<DeclarativeIds> {
+    let container = page_container(ui, content)?;
+
+    let value_label = label(
+        ui,
+        container,
+        &format!("signal value: {}", state.signal.get()),
+        10,
+        10,
+        300,
+        30,
+    )?;
+    let minus_button = button(ui, container, "-", 10, 60, 60, 32)?;
+    let plus_button = button(ui, container, "+", 80, 60, 60, 32)?;
+    let reset_button = button(ui, container, "Reset", 150, 60, 90, 32)?;
+    label(
+        ui,
+        container,
+        "The label reads a shared Signal<i32>; every button mutates the signal and re-reads it.",
+        10,
+        110,
+        880,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "The full ui!/Signal declarative tree (reactive bindings and layout root) is the deep example gui_declarative_demo.",
+        10,
+        136,
+        880,
+        22,
+    )?;
+
+    Ok(DeclarativeIds {
+        container,
+        value_label,
+        minus_button,
+        plus_button,
+        reset_button,
+    })
+}
+
+fn build_gpu<B: Backend>(
+    ui: &mut Ui<B>,
+    content: WidgetId,
+    state: &ShowcaseState,
+) -> GuiResult<GpuIds> {
+    let container = page_container(ui, content)?;
+
+    let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
+    ui.attach(container, canvas)?;
+    ui.set_position(canvas, 10, 10)?;
+    ui.set_size(canvas, 420, 240)?;
+
+    let handle_text = match ui.vulkan_canvas_handle(canvas) {
+        Ok(native_gui_rs::VulkanCanvasHandle::Win32 { .. }) => "handle: Win32 (HWND + HINSTANCE)".to_owned(),
+        Ok(native_gui_rs::VulkanCanvasHandle::Wayland { .. }) => "handle: Wayland (wl_surface + display)".to_owned(),
+        Ok(native_gui_rs::VulkanCanvasHandle::X11 { .. }) => "handle: X11 (Window + Display)".to_owned(),
+        Ok(native_gui_rs::VulkanCanvasHandle::Mock { .. }) => "handle: Mock (no native surface)".to_owned(),
+        Err(error) => format!("handle: not reported here ({error})"),
+    };
+    let handle = label(ui, container, &handle_text, 450, 10, 440, 22)?;
+    let draw_button = button(ui, container, "Draw demo cube", 450, 48, 180, 32)?;
+    let status = label(ui, container, &state.gpu_note, 450, 92, 440, 22)?;
+    label(
+        ui,
+        container,
+        "The animated Vulkan cube is the vulkan-demo feature lane (gui_widget_vulkan_canvas); this page reports the host handle and",
+        450,
+        124,
+        440,
+        22,
+    )?;
+    label(
+        ui,
+        container,
+        "the lane's real answer for Ui::draw_demo_cube instead of assuming GPU support.",
+        450,
+        150,
+        440,
+        22,
+    )?;
+
+    Ok(GpuIds {
+        container,
+        canvas,
+        draw_button,
+        handle,
+        status,
+    })
+}
+
+fn build_evidence<B: Backend>(ui: &mut Ui<B>, content: WidgetId) -> GuiResult<EvidenceIds> {
+    let container = page_container(ui, content)?;
+    label(ui, container, "Evidence for this application", 10, 10, 880, 26)?;
+    for (index, line) in [
+        "mock_showcase — headless walkthrough over this same tree (PASS/FAIL summary; run: cargo run --example mock_showcase).",
+        "cargo check --examples (default features) and --features gtk-backend — the compile contract for every lane.",
+        "Native smoke: NGRS_SHOWCASE_AUTOCLOSE_MS=2500 NGRS_SHOWCASE_PAGE=<slug> on a display lane.",
+        "docs/testing-matrix.md — the canonical app row and focused checks; docs/claim-evidence-ledger.md for claim rows.",
+        "Screenshots live in docs/screenshot-gallery.md once the capture lanes run (B-506).",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let row = label(ui, container, line, 10, 50 + index as i32 * 26, 880, 22)?;
+        let _ = row;
+    }
+    Ok(EvidenceIds { container })
 }
 
 fn build_dialogs<B: Backend>(

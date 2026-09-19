@@ -31,6 +31,27 @@ Android and iOS are not supported backends today. A future host-driven mobile ar
 cargo add native-gui-rs
 ```
 
+### See it all: the Showcase app
+
+One binary demonstrates the whole portable surface in a single window: a menu
+bar with shortcuts, a toolbar, a navigation rail, a bounded event log, and
+thirteen live pages — controls, data widgets, layout, a drawing canvas,
+background jobs, input/IME, theming and stock art, accessibility and i18n, a
+declarative `Signal`, a GPU canvas, an evidence page, and the dialogs — all on
+the shared `Ui` API, with a headless twin that walks the same tree.
+
+![native-gui-rs Showcase - the composed shell with the Overview page (Linux XFCE4 lane)](docs/screenshots/linux-xfce4/apps/gui_showcase.png)
+
+```bash
+cargo run --features gtk-backend --example gui_showcase     # Linux
+cargo run --features windows-backend --example gui_showcase # Windows
+cargo run --example mock_showcase                           # headless walkthrough
+```
+
+- one composition, not a widget pile: menus route through `Routes`, the toolbar carries radio/checkable/dropdown/disabled states, and every page feeds the shared event log
+- `NGRS_SHOWCASE_PAGE`, `THEME`, `SELF_DEMO`, `AUTOCLOSE_MS`, and `TOUR_MS` make captures deterministic (see [the design doc](docs/showcase-app-design.md))
+- the capture above is the committed Linux/XFCE4 cell; every other lane lives in the [Screenshot Gallery](docs/screenshot-gallery.md)
+
 ## What you get
 
 - Shared widget model (`Window`, `Container`, `Label`, `Button`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
@@ -388,7 +409,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 - `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
-- `gui_showcase` — the composed showcase application: one window with a menu bar (shortcuts), a toolbar (navigation, density radios, a checkable tool, a disabled-state tool), a navigation rail, an event log, and seven live pages (Overview, Controls, Data with filter/grid/list/tree + clipboard, Layout with scroll and split panes, a Canvas sketch surface with undo/redo, Async jobs through `UiProxy`, Dialogs), plus versioned preferences under `Ui::app_data_dir()` and the `NGRS_SHOWCASE_*` capture contract. Headless twin: `mock_showcase`; design: `docs/showcase-app-design.md`.
+- `gui_showcase` — the composed showcase application: one window with a menu bar (shortcuts), a toolbar (navigation, density radios, a checkable tool, a disabled-state tool), a navigation rail, an event log, and thirteen live pages (Overview, Controls, Data with filter/grid/list/tree + clipboard, Layout with scroll and split panes, a Canvas sketch surface with undo/redo, Async jobs through `UiProxy`, Input/focus with the key/IME stream, Look & Feel with theme + background colours + stock art, A11y & i18n with live locale switching and display info, a Declarative `Signal`, GPU handle/draw capability, an Evidence page, and Dialogs), plus versioned preferences under `Ui::app_data_dir()` and the `NGRS_SHOWCASE_*` capture contract. Headless twin: `mock_showcase`; design: `docs/showcase-app-design.md`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
 - `gui_wizard` — composition-only setup wizard (no `WidgetKind::Wizard`): per-page validation, blocked forward navigation, conditional routing that skips billing for a free plan, Back mirroring the same route, and a review page whose commit finishes the flow with a masked summary. Headless twin: `mock_wizard`.
 - `gui_calendar_planner` — DatePicker-driven appointment planner with validated add/edit flows, stable duplicate-title selection, and versioned atomic persistence. Headless twin: `mock_calendar_planner`.

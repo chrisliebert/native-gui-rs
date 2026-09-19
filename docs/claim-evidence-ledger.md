@@ -53,6 +53,7 @@ the manual step.
 | CL-016 | VulkanCanvas provides a native GPU host surface beside ordinary controls | `README.md` | native-smoke | `src/widgets.rs`, `examples/gui_vulkan_paint.rs` | partial | `B-436` |
 | CL-017 | App-style example pairs ship for file manager, paint, photo gallery, and WYSIWYG | `README.md`, `docs/example-gallery.md` | screenshot | `examples/gui_file_manager.rs`, `docs/screenshots/windows/apps/gui_file_manager.png` | partial | `B-338`, `B-448` |
 | CL-018 | *The Native Contract* documents the shared contract and its maintenance | `book/README.md`, `docs/README.md` | measured | `book/SUMMARY.md`, `scripts/check_book.py` | partial | `B-377` |
+| CL-019 | The composed showcase application demonstrates the portable surface in one window (thirteen pages) | `README.md` example table, `docs/testing-matrix.md`, `docs/showcase-app-design.md` | screenshot | `examples/gui_showcase.rs`, `examples/mock_showcase.rs`, `docs/screenshots/linux-xfce4/apps/gui_showcase.png` | partial | `B-507`, `B-508` |
 
 ## Maintenance
 

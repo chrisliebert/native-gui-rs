@@ -13,7 +13,7 @@ use native_gui_rs::{
 
 use super::background_jobs::{self, JobSpec, JobTargets};
 use super::pages::{self, PageIds};
-use super::{PageId, ShowcaseState};
+use super::{PageId, ShowcaseState, ThemeChoice};
 
 /// Menu item ids the shell drives.
 #[derive(Debug, Clone)]
@@ -591,6 +591,120 @@ pub fn handle<B: Backend>(
             }
         }
 
+        // Input & Focus page.
+        UiEvent::FocusChanged { widget_id, focused }
+            if widget_id == ids.pages.input.name
+                || widget_id == ids.pages.input.email
+                || widget_id == ids.pages.input.notes =>
+        {
+            state.input_focus = format!(
+                "focus: field #{} {}",
+                widget_id.0,
+                if focused { "gained" } else { "lost" }
+            );
+            ui.set_text(ids.pages.input.focus_label, &state.input_focus)?;
+        }
+        UiEvent::KeyDown { widget_id, .. }
+            if widget_id == ids.pages.input.name
+                || widget_id == ids.pages.input.email
+                || widget_id == ids.pages.input.notes =>
+        {
+            state.input_key = "key: down".to_owned();
+            ui.set_text(ids.pages.input.key_label, &state.input_key)?;
+        }
+        UiEvent::Char { widget_id, .. }
+            if widget_id == ids.pages.input.name
+                || widget_id == ids.pages.input.email
+                || widget_id == ids.pages.input.notes =>
+        {
+            state.input_key = "key: char".to_owned();
+            ui.set_text(ids.pages.input.key_label, &state.input_key)?;
+        }
+        UiEvent::KeyUp { widget_id, .. }
+            if widget_id == ids.pages.input.name
+                || widget_id == ids.pages.input.email
+                || widget_id == ids.pages.input.notes =>
+        {
+            state.input_key = "key: up".to_owned();
+            ui.set_text(ids.pages.input.key_label, &state.input_key)?;
+        }
+        UiEvent::CompositionChanged { widget_id, text }
+            if widget_id == ids.pages.input.name
+                || widget_id == ids.pages.input.email
+                || widget_id == ids.pages.input.notes =>
+        {
+            state.input_preedit = match text {
+                Some(preedit) if !preedit.is_empty() => format!("preedit: {preedit}"),
+                _ => "preedit: (cleared)".to_owned(),
+            };
+            ui.set_text(ids.pages.input.preedit_label, &state.input_preedit)?;
+        }
+
+        // Look & Feel page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.look.light_button => {
+            state.theme = ThemeChoice::Light;
+            state.apply_theme(ui);
+            state.look_note = state.theme_note.clone();
+            ui.set_text(ids.pages.look.note, &state.look_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.look.dark_button => {
+            state.theme = ThemeChoice::Dark;
+            state.apply_theme(ui);
+            state.look_note = state.theme_note.clone();
+            ui.set_text(ids.pages.look.note, &state.look_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.look.slate_button => {
+            ui.set_background_color(ids.pages.look.swatch, Color::rgb(0x64, 0x74, 0x8b))?;
+            state.look_note = "swatch: slate".to_owned();
+            ui.set_text(ids.pages.look.note, &state.look_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.look.amber_button => {
+            ui.set_background_color(ids.pages.look.swatch, Color::rgb(0xd9, 0x8a, 0x04))?;
+            state.look_note = "swatch: amber".to_owned();
+            ui.set_text(ids.pages.look.note, &state.look_note)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.look.rose_button => {
+            ui.set_background_color(ids.pages.look.swatch, Color::rgb(0xe1, 0x1d, 0x48))?;
+            state.look_note = "swatch: rose".to_owned();
+            ui.set_text(ids.pages.look.note, &state.look_note)?;
+        }
+
+        // A11y & i18n page.
+        UiEvent::SelectionChanged {
+            widget_id,
+            index: Some(index),
+            ..
+        } if widget_id == ids.pages.a11y.locales => {
+            state.locale_index = index.min(super::i18n::LOCALES.len().saturating_sub(1));
+            let texts = super::i18n::samples(state.locale_index);
+            for (slot, (key, text)) in texts.iter().enumerate() {
+                ui.set_text(ids.pages.a11y.samples[slot], &format!("{key}: {text}"))?;
+            }
+        }
+
+        // Declarative page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.declarative.minus_button => {
+            state.signal.update(|value| *value -= 1);
+            refresh_signal(ui, ids, state)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.declarative.plus_button => {
+            state.signal.update(|value| *value += 1);
+            refresh_signal(ui, ids, state)?;
+        }
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.declarative.reset_button => {
+            state.signal.set(0);
+            refresh_signal(ui, ids, state)?;
+        }
+
+        // GPU page.
+        UiEvent::Clicked { widget_id } if widget_id == ids.pages.gpu.draw_button => {
+            state.gpu_note = match ui.draw_demo_cube(ids.pages.gpu.canvas) {
+                Ok(()) => "draw_demo_cube: accepted by this lane".to_owned(),
+                Err(error) => format!("draw_demo_cube: not supported here ({error})"),
+            };
+            ui.set_text(ids.pages.gpu.status, &state.gpu_note)?;
+        }
+
         // Toolbar.
         UiEvent::ToolActivated { tool_id, .. } if tool_id == ids.tools.back => {
             switch_page(ui, shell, state, state.page.prev())?;
@@ -749,6 +863,18 @@ fn apply_canvas<B: Backend>(
 ) -> GuiResult<()> {
     ui.set_canvas_surface(ids.pages.canvas.canvas, &state.sketch.surface())?;
     ui.set_text(ids.pages.canvas.status, &state.canvas_summary())?;
+    Ok(())
+}
+
+fn refresh_signal<B: Backend>(
+    ui: &mut Ui<B>,
+    ids: &ShellIds,
+    state: &ShowcaseState,
+) -> GuiResult<()> {
+    ui.set_text(
+        ids.pages.declarative.value_label,
+        &format!("signal value: {}", state.signal.get()),
+    )?;
     Ok(())
 }
 

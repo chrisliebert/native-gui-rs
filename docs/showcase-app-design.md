@@ -295,6 +295,16 @@ Layout: containers, scroll regions, split pane); per-page capture recipes are
 documented here and exercised by the smoke runs, with the capture-lane wiring
 landing in B-506.
 
+Wave-3 deltas (B-505, 2026-09-19): the design's "Declarative" page ships the
+`Signal<i32>` half of the story (live signal -> label/driver buttons) and links
+`gui_declarative_demo` for the full `ui!` tree; the walkthrough asserts focus
+and IME composition on the Input page but not raw key events, whose stream
+coverage lives in `mock_keyboard` (the handler arms are the same pattern); the
+stock-art images render through the provider into BMPs under the temp dir; the
+GPU page reports `vulkan_canvas_handle` and the lane's real `draw_demo_cube`
+answer instead of embedding the feature-gated cube renderer; `NGRS_SHOWCASE_TOUR_MS`
+auto-advances one page per interval in the native loop.
+
 ## 11. Open decisions
 
 - **Name**: `gui_showcase` / title "Showcase" - decided here; the row texts

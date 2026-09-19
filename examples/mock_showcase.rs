@@ -45,7 +45,7 @@ fn main() {
     };
 
     // 1. Page registry and the environment contract.
-    harness.check(PageId::ALL.len() == 7, "seven pages are registered");
+    harness.check(PageId::ALL.len() == 13, "thirteen pages are registered");
     for page in PageId::ALL {
         harness.check(
             PageId::from_slug(page.slug()) == Some(page) && !page.label().is_empty(),
@@ -722,7 +722,151 @@ fn main() {
         "cancel is recorded in the job log",
     );
 
-    // 11. Event log stays bounded under sustained traffic.
+    // 12. Wave-3 pages: input, look, a11y, declarative, GPU, evidence.
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::FocusChanged {
+            widget_id: shell.ids.pages.input.email,
+            focused: true,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.input_focus.contains("gained")
+            && widget_text(&ui, shell.ids.pages.input.focus_label)
+                .is_some_and(|text| text.contains("gained")),
+        "focus changes are reported on the Input page",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::CompositionChanged {
+            widget_id: shell.ids.pages.input.email,
+            text: Some("ni hao".to_owned()),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.input_preedit.contains("ni hao"),
+        "IME preedit is reported",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::CompositionChanged {
+            widget_id: shell.ids.pages.input.email,
+            text: None,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.input_preedit.contains("cleared"),
+        "IME composition clear is reported",
+    );
+
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.look.dark_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.theme == ThemeChoice::Dark && state.look_note.contains("dark"),
+        "dark theme request records the lane's answer",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.look.amber_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.look_note == "swatch: amber",
+        "background swatches update the sample",
+    );
+
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.a11y.locales,
+            selected: Some("Arabic (ar, RTL)".to_owned()),
+            index: Some(2),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.locale_index == 2
+            && widget_text(&ui, shell.ids.pages.a11y.samples[3])
+                .is_some_and(|text| text.contains("RTL: yes")),
+        "locale switch flips the RTL answer",
+    );
+    harness.check(
+        widget_text(&ui, shell.ids.pages.gpu.handle)
+            .is_some_and(|text| text.starts_with("handle:")),
+        "GPU page reports the native handle answer at build time",
+    );
+
+    for _ in 0..2 {
+        let _ = showcase::handle(
+            &mut ui,
+            &shell,
+            &mut state,
+            UiEvent::Clicked {
+                widget_id: shell.ids.pages.declarative.plus_button,
+            },
+        )
+        .expect("handle");
+    }
+    harness.check(
+        state.signal.get() == 2
+            && widget_text(&ui, shell.ids.pages.declarative.value_label)
+                .is_some_and(|text| text.contains("signal value: 2")),
+        "Signal updates drive the declarative label",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.declarative.reset_button,
+        },
+    )
+    .expect("handle");
+    harness.check(state.signal.get() == 0, "reset restores the signal");
+
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.gpu.draw_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.gpu_note.contains("draw_demo_cube:")
+            && widget_text(&ui, shell.ids.pages.gpu.status).as_deref()
+                == Some(state.gpu_note.as_str()),
+        "draw_demo_cube reports the lane's real capability",
+    );
+    harness.check(
+        ui.widget(shell.ids.pages.evidence.container).is_some(),
+        "evidence page is part of the tree",
+    );
+
+    // 13. Event log stays bounded under sustained traffic.
     for _ in 0..(LOG_CAPACITY + 10) {
         let _ = showcase::handle(
             &mut ui,
@@ -743,7 +887,7 @@ fn main() {
         "log rows handed to the list stay bounded",
     );
 
-    // 12. Exit paths.
+    // 14. Exit paths.
     let quit = showcase::handle(
         &mut ui,
         &shell,
@@ -766,7 +910,7 @@ fn main() {
     .expect("handle");
     harness.check(closed == ShellFlow::Exit, "window close exits the loop");
 
-    // 13. Saved preferences reflect the final state.
+    // 15. Saved preferences reflect the final state.
     harness.check(
         state.prefs().page == state.page.slug(),
         "preferences snapshot the current page",
@@ -778,7 +922,7 @@ fn main() {
 fn report(harness: Harness) {
     if harness.failures == 0 {
         println!(
-            "mock_showcase PASS — {} scenarios, seven pages",
+            "mock_showcase PASS — {} scenarios, thirteen pages",
             harness.scenarios
         );
     } else {

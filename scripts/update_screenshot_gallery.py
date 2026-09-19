@@ -151,7 +151,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
     "gui_showcase": {
         "title": "Showcase",
         "category": "application",
-        "description": "Composed showcase application: one shell (menu bar, toolbar, navigation, event log, status bar) with seven live pages (Overview, Controls, Data, Layout, Canvas, Async, Dialogs), versioned preferences, and the NGRS_SHOWCASE_* capture contract.",
+        "description": "Composed showcase application: one shell (menu bar, toolbar, navigation, event log, status bar) with thirteen live pages (Overview, Controls, Data, Layout, Canvas, Async, Input, Look & Feel, A11y & i18n, Declarative, GPU, Evidence, Dialogs), versioned preferences, and the NGRS_SHOWCASE_* capture contract.",
         "widget_doc": "showcase-app-design.md",
     },
     "gui_preferences": {
