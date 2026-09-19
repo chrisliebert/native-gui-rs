@@ -1417,15 +1417,11 @@ impl PropertyModel {
     fn hidden_hint(&self, id: PropertyId) -> Option<PropertyId> {
         let mut current = Some(id);
         while let Some(node_id) = current {
-            match self.get(node_id) {
-                Some(node) => {
-                    if node.hidden {
-                        return Some(node_id);
-                    }
-                    current = node.parent;
-                }
-                None => return None,
+            let node = self.get(node_id)?;
+            if node.hidden {
+                return Some(node_id);
             }
+            current = node.parent;
         }
         None
     }

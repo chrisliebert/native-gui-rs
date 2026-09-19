@@ -3,6 +3,5 @@
         "cargo run": true,
         "uniq": true,
         "cargo check": true
-    },
-    "deepseek.apiKey": "sk-ca1e0249fe824d428f2d869506d575e9"
+    }
 }

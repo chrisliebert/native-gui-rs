@@ -3,7 +3,8 @@
 
 Maintains:
   - docs/screenshots/manifest.json (comprehensive cross-platform manifest)
-  - docs/screenshots/widgets/manifest.json (legacy GTK widget manifest)
+  - docs/screenshots/widgets/manifest.json (generated widget-manifest capture
+    output for the L4 lane; not committed)
   - docs/screenshot-gallery.md (the single screenshot gallery: one
     5-platform visual matrix for every app, demo, and core widget)
   - docs/example-gallery.md (text-only runnable-example index tables, generated
@@ -420,17 +421,12 @@ def find_screenshot(platform_id: str, example_id: str, category: str) -> Optiona
     Returns relative doc link path and absolute Path if found.
     """
     subfolder = "apps" if category == "application" else ("demos" if category == "demo" else "widgets")
-    
+
     candidates = [
         SCREENSHOTS_DIR / platform_id / subfolder / f"{example_id}.png",
         SCREENSHOTS_DIR / platform_id / "widgets" / f"{example_id}.png",
         SCREENSHOTS_DIR / platform_id / "apps" / f"{example_id}.png",
-        SCREENSHOTS_DIR / platform_id / f"{example_id}.png",
     ]
-
-    # Linux legacy fallback
-    if platform_id == "linux":
-        candidates.append(SCREENSHOTS_DIR / "widgets" / f"{example_id}.png")
 
     for candidate in candidates:
         if candidate.is_file() and candidate.stat().st_size > 100:
@@ -710,7 +706,7 @@ def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
             path = linux_rec.get("path")
             features.append({
                 "feature": entry["id"],
-                "screenshot": path if path else f"screenshots/widgets/{entry['id']}.png",
+                "screenshot": path or "",
                 "status": "captured" if (status == "captured" and path) else "pending",
             })
     return {"features": features}

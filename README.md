@@ -496,7 +496,7 @@ This runs the Mock-backend unit and functional tests that cover every widget kin
 
 ### Automated screenshots for docs
 
-Generate screenshots for every native `gui_widget_*` example and save them under `docs/screenshots/widgets`:
+Generate screenshots for every native `gui_widget_*` example into `docs/screenshots/widgets` (generated capture output, git-ignored; the committed visual assets live in the per-lane directories under `docs/screenshots/`):
 
 ```bash
 ./scripts/capture_gui_widget_screenshots.sh

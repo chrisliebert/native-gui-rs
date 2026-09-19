@@ -8,6 +8,12 @@ argument-hint: '(none — runs the macOS verification lanes)'
 
 Runs every macOS verification lane that is possible without a Mac, states honestly what remains unverified, and names the CI cell that will cover the rest. **Do not ask the user questions — run, report, and flag gaps.**
 
+> **Operational contract:** any on-Mac session follows `docs/macos.md`
+> § *Mac Session Protocol (agent playbook)* — hygiene gate, baseline lanes, the
+> Phase 2 close-test (B-479), capture rules (B-448/B-480), evidence format.
+> Compile checks cannot see runtime behavior: the pump hang (B-479) shipped
+> through every green off-Mac lane.
+
 ## What is and is not verifiable off-Mac
 
 | Lane | Off-Mac (Windows/Linux) | macOS host | CI (`macos-latest`) |
@@ -72,7 +78,7 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-**Verified 2026-09-18 (B-177 + B-452):** the lane exits 0 with no extra flags (B-452 restored it on non-Mac hosts by removing the criterion/`alloca` transitive). `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
+**Verified 2026-09-18 (B-177 + B-452):** the lane exits 0 with no extra flags (B-452 restored it on non-Mac hosts by removing the criterion/`alloca` transitive). **Re-verified 2026-09-19 (rustc 1.98.0, Linux host):** the lane is green again after repairing clippy-1.98 drift denials (`chunks_exact_to_as_chunks` in `src/artprov.rs`, `src/backend/macos_cocoa.rs` and the examples; `question_mark`/`collapsible_if` in `src/properties.rs` and the macOS-gated example arms). `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
 
 When reading cross-target output, separate noise from signal:
 - Known noise: residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file). The `sel_impl` `unexpected_cfgs` noise is suppressed by the `Cargo.toml` check-cfg entry — if it reappears, the lints table was probably removed.

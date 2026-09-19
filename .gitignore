@@ -1,5 +1,7 @@
 target
 docs/screenshots/logs
+# Generated capture output for the widget-manifest lane (not committed).
+docs/screenshots/widgets
 *.log
 scripts/__pycache__
 __pycache__/

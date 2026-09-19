@@ -13,7 +13,7 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 | Artifact | Role |
 |---|---|
 | `docs/screenshots/manifest.json` | Machine manifest: per-example × per-platform status, path, size. **Generated** |
-| `docs/screenshots/widgets/manifest.json` | Legacy GTK widget manifest for `verify_screenshot_manifest.sh`. **Generated** |
+| `docs/screenshots/widgets/manifest.json` | Widget manifest for `verify_screenshot_manifest.sh`. **Generated, not committed** |
 | `docs/screenshot-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
 | `docs/example-gallery.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
 | `docs/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |

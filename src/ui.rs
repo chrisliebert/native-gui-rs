@@ -2529,7 +2529,7 @@ mod tests {
             .expect("button should be created");
 
         let mut pixels = vec![0u8; 4 * 4 * 4];
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel[3] = 255;
         }
         let surface = crate::CanvasSurface::from_rgba(4, 4, pixels).expect("valid surface");

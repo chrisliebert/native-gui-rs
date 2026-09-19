@@ -8,6 +8,13 @@ argument-hint: '[widget or slice, e.g. "Window+Button+TextInput core slice" or "
 
 Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. Mock first, then native parity (see `add-widget` skill for the shared widget workflow); this skill covers everything macOS-specific.
 
+> **Before any on-Mac session: read `docs/macos.md` § *Mac Session Protocol
+> (agent playbook)* and run its phases in order.** It is the operational
+> contract (hygiene gate, baselines, the Phase 2 close-test, capture rules,
+> evidence format). Sessions run without it produced committed credentials,
+> repo-root scratch scripts, `done` rows without runtime evidence, and
+> desktop-grab captures — do not repeat that.
+
 ## Source of truth
 
 - `docs/macos.md` — the single macOS/Cocoa document: requirements (GH-005),
@@ -20,7 +27,7 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 
 | Item | State |
 |---|---|
-| `src/backend/macos_cocoa.rs` | **`MacosBackend` implements `Backend`** (B-178/B-179/B-190/B-191/B-200, 2026-09-12): real `NSWindow`/`NSButton`/`NSTextField` mapping for Window/Container/Button/Label/TextInput/Checkbox/RadioButton, the basic-control catalog (Slider/SpinBox/Separator/GroupBox/ProgressBar/TextArea/ComboBox/Tabs/Image/DatePicker/LinkLabel), the dialog/canvas catalog (SplitPane → `NSSplitView` with `set_container_direction`; FileChooserDialog → `NSOpenPanel` → `SelectionChanged`; AlertDialog → `NSAlert` by level; Canvas → `NGRSCanvasView` `drawRect:` replaying `CanvasScene` with `isFlipped`; layer-backed `set_background_color`; VulkanCanvas → structured `UnsupportedWidget`), the collection bridge (ListView/DataList/DataGrid → `NSTableView`, TreeView → `NSOutlineView`; item/rows/model/tree setters, selection and activation events, row drag/drop; frozen grid columns and cell-range selection are typed `UnsupportedCapability` — B-200, awaiting the live macOS smoke), lifecycle, coordinates, `data_dir`, the AppKit event pump, native event translation (runtime-declared ObjC target/delegate classes + main-thread event queue), the `NSMenu` app menu bar with shortcut parsing, `NSAlert` confirm dialogs, and the `NSPasteboard` clipboard. Context menus remain B-189, and `Toolbar` returns a structured `UnsupportedWidget("toolbar")` until B-392. Module-scoped `#![allow(deprecated)]`; clippy lane green (B-177). |
+| `src/backend/macos_cocoa.rs` | **`MacosBackend` implements `Backend`** (B-178/B-179/B-190/B-191/B-200, 2026-09-12): real `NSWindow`/`NSButton`/`NSTextField` mapping for Window/Container/Button/Label/TextInput/Checkbox/RadioButton, the basic-control catalog (Slider/SpinBox/Separator/GroupBox/ProgressBar/TextArea/ComboBox/Tabs/Image/DatePicker/LinkLabel), the dialog/canvas catalog (SplitPane → `NSSplitView` with `set_container_direction`; FileChooserDialog → `NSOpenPanel` → `SelectionChanged`; AlertDialog → `NSAlert` by level; Canvas → `NGRSCanvasView` `drawRect:` replaying `CanvasScene` with `isFlipped`; layer-backed `set_background_color`; VulkanCanvas → structured `UnsupportedWidget`), the collection bridge (ListView/DataList/DataGrid → `NSTableView`, TreeView → `NSOutlineView`; item/rows/model/tree setters, selection and activation events, row drag/drop; frozen grid columns and cell-range selection are typed `UnsupportedCapability` — B-200, awaiting the live macOS smoke), lifecycle, coordinates, `data_dir`, the AppKit event pump, native event translation (runtime-declared ObjC target/delegate classes + main-thread event queue), the `NSMenu` app menu bar with shortcut parsing, `NSAlert` confirm dialogs, and the `NSPasteboard` clipboard. Context menus (`attach_context_menu`, B-189) landed 2026-09-19 and await the runtime smoke; `Toolbar` returns a structured `UnsupportedWidget("toolbar")` until B-392. Module-scoped `#![allow(deprecated)]`; clippy lane green (B-177). |
 | `Cargo.toml` | `cocoa = "0.26.1"` + `objc = "0.2"` under `[target.'cfg(target_os = "macos")'.dependencies]`, **both optional and enabled by `cocoa-backend = ["dep:cocoa", "dep:objc"]`** — both crates are deprecated upstream ("use the objc2-app-kit crate instead"); migration decision tracked as B-177. |
 | `src/backend/mod.rs` | `#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]` — aligned with the GTK/Win32 gating. |
 | `examples/common/platform_backend.rs` | **macOS arm present (B-440, 2026-09-17)**: `NativeBackend = MacosBackend`, `make_backend`, and the `Ui::run_until_closed` AppKit pump; 54 example/bin files carry the macOS guard and `gui_paint` has a macOS `main`. Verified on a real Mac: `cargo build --features cocoa-backend --examples` exit 0. |
@@ -107,32 +114,52 @@ resolved 2026-09-18: Criterion lives behind the optional `bench` feature, so the
 target graphs no longer pull `alloca`/`cc`). Runtime behavior and screenshots
 are Mac-only regardless (MATRIX-007 is compile-only today).
 
-## Next macOS session (prepared 2026-09-18)
+## Next macOS session (updated 2026-09-19)
 
 Everything the next Mac session needs is pre-staged; run it from Terminal.app
-(VS Code on macOS has been unreliable). Order:
+(VS Code on macOS has been unreliable) and follow the **Mac Session Protocol in
+`docs/macos.md`** phase by phase rather than working this list out of order.
+Order:
 
-1. **Baseline + verification (B-443/B-150):** `git status --short`,
-   `python scripts/check_backlog.py`, `cargo test`,
-   `cargo build --features cocoa-backend --examples`, full
-   `cargo test --features cocoa-backend`, and the clippy lane from `docs/macos.md`
-   section 3; record versions and exit codes.
-2. **Table-bridge smoke (B-200):** follow the checklist in `docs/macos.md`
+1. **Phases 0–1 (hygiene + baseline):** protocol commands verbatim; a red
+   baseline stops the session.
+2. **Phase 2 close-test (B-479):** `gui_widget_button` — click, close with the
+   red button and ⌘W, and require process exit ≤5 s. This must pass before
+   anything else; attach `sample` output to B-479 if it hangs.
+3. **Table-bridge smoke (B-200):** follow the checklist in `docs/macos.md`
    section 5 for ListView/DataList/TreeView/DataGrid.
-3. **Screenshot re-captures (B-441/B-446/B-447/B-448):** re-capture the 18
-   defective assets and verify the gallery — exact loop in `docs/macos.md`
-   section 6.
-4. **Optional:** B-392 (Cocoa `Toolbar` still returns `UnsupportedWidget`),
-   B-442 (autoclose hooks), B-189 (context menus).
+4. **Context-menu smoke (B-189):** `attach_context_menu` landed 2026-09-19;
+   verify right-click hit-testing reaches `MenuItemSelected` (including inside
+   table rows) and record it.
+5. **Dynamic-menu smoke (B-466):** `set_menu_item_text`/`insert_menu_item`/
+   `remove_menu_item`/`remove_submenu` landed 2026-09-19; verify a rebuilt
+   recent-files submenu on a live window.
+6. **Screenshot re-captures (B-447/B-448/B-480):** the 18 invalid cells were
+   deleted 2026-09-19; capture them fresh, privacy-sweep, and verify — exact
+   loop in `docs/macos.md` section 6.
+7. **Optional:** B-392 (Cocoa `Toolbar` still returns `UnsupportedWidget`),
+   B-442 (autoclose hooks).
 
 Do not re-derive the capture or crop logic:
 `scripts/capture_macos_screenshots.sh` already validates window-scoped PNGs
-(B-448) and `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`) handles
-legacy assets only.
+(B-448); `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`) exists
+only for legacy history — the tree no longer holds any pre-hardening grabs.
 
 ## Known pitfalls
 
-- **Deprecation wall:** the legacy `cocoa`/`objc` stack emits deprecation diagnostics that become errors in `-D warnings` lanes. `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) and `Cargo.toml` declares the upstream `cargo-clippy` cfg value via `[lints.rust.unexpected_cfgs]` (B-177), so `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` passes as of 2026-09-12. Re-run that lane after adding/removing dependencies or lints.
+- **Event-pump dequeue (B-479):** `nextEventMatchingMask_untilDate_inMode_dequeue_`
+  must be called with `dequeue: YES`. `sendEvent:` dispatches an event but does
+  not remove it from the queue, so `dequeue: NO` re-serves the same event
+  forever — the pump spins on the first queued event, the app freezes, and its
+  window cannot be closed. This exact defect was live in the tree until
+  2026-09-19; when touching the pump, keep the close-test (Mac Session Protocol
+  Phase 2) as the evidence.
+- **Repository hygiene is part of the lane's contract:** never commit
+  credentials, `target/`, logs, editor/tool config, or scratch scripts; use
+  conventional commit messages with the row id (`fix(cocoa): … (B-nnn)`). A
+  personal API key was committed to `.vscode/settings.json` in 26243bb (B-478)
+  — do not let a repeat happen.
+- **Deprecation wall:** the legacy `cocoa`/`objc` stack emits deprecation diagnostics that become errors in `-D warnings` lanes. `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) and `Cargo.toml` declares the upstream `cargo-clippy` cfg value via `[lints.rust.unexpected_cfgs]` (B-177), so the clippy lane stays green — **re-verified 2026-09-19 (rustc 1.98.0)** after repairing clippy-1.98 drift denials in `src/artprov.rs`, `src/backend/macos_cocoa.rs`, `src/properties.rs`, and the macOS-gated example arms. Re-run that lane after adding/removing dependencies or lints.
 - **Event bridge:** button/menu callbacks go through runtime-declared ObjC classes (`NGRSActionTarget`, `NGRSWindowDelegate`) whose ivars carry `WidgetId`/`MenuId` values; they push `UiEvent`s into a `thread_local` queue drained by `pump_native_events`. AppKit stores targets/delegates weakly — retain them in `NativeWidget::event_object`/`menu_item_targets` and release on `remove`/drop. Keep callbacks on the main thread.
 - Module gating changed in B-178: it now requires `cocoa-backend`, so default-feature macOS builds no longer compile it (matching GTK/Win32 and AGENTS.md's "no backend enabled by default" rule). The `mock-macos` cell still passes; use `--features cocoa-backend` for the `cocoa-macos` target lanes.
 - `sel_impl` import in the stub is an `objc` 0.2 macro workaround; unnecessary after objc2 migration.

@@ -122,7 +122,7 @@ proves the data-source selector wiring), B-181 (parity evidence,
 menus). B-177 resolved the clippy lane; the legacy `cocoa`/`objc` stack stays
 with a module-scoped `#![allow(deprecated)]`.
 
-### Session status (2026-09-17/18)
+### Session status (2026-09-17/19)
 
 The examples lane is live and the screenshot lane is being repaired:
 
@@ -137,30 +137,53 @@ The examples lane is live and the screenshot lane is being repaired:
   `scripts/capture_macos_screenshots.sh` now resolves the real `CGWindowID`
   (JXA), captures `-l<cgid>` with a validated region fallback, and rejects any
   PNG whose size does not match the window bounds (B-448).
-- **Remaining re-captures**: 18 assets - the 6 window-missing files (B-447) and
-  the 12 wrong/leftover-window files (B-448); re-run the capture script on a Mac
-  and finish with `python scripts/update_screenshot_gallery.py --verify`.
+- **Invalid captures quarantined (2026-09-19, B-480)**: the 18 cells that were
+  still whole-desktop grabs or the wrong/leftover window - including one frame
+  that exposed the operator's desktop, editor, and agent chat - were deleted
+  from `docs/screenshots/macos/` after review; the manifest/gallery regenerated
+  to 31/56. The cropped, window-scoped 31 remain. B-447/B-448 own the
+  re-captures; restore cells only through a validated, privacy-swept capture.
+- **Event-pump hang fixed (2026-09-19, B-479)**: `pump_native_events` fetched
+  events with `dequeue: NO`, so the pump re-served the first queued event
+  forever and the app froze on its first interaction - the reported "window
+  cannot be closed". Now `dequeue: YES`; needs the Phase 2 close smoke on a Mac
+  to confirm and close the row.
+- **Clippy-1.98 drift repaired (2026-09-19)**: the Cocoa cross lane
+  (`cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings`)
+  was red on rustc 1.98.0 with `chunks_exact_to_as_chunks`, `question_mark`,
+  `manual_checked_division`, and `collapsible_if` denials in shared code and the
+  macOS-gated example arms; all were fixed mechanically and **the host and Cocoa
+  clippy lanes both exit 0 again** (re-verified on this host). The GTK-feature
+  denials tracked by B-469 remain.
 - **Open runtime rows**: B-200 (table-bridge smoke), B-392 (Cocoa `Toolbar` -
   still a structured `UnsupportedWidget("toolbar")` until it lands), B-189
-  (context menus), B-442 (autoclose hooks), B-443 (verification evidence),
-  B-444 (CI lane).
+  (context menu: `attach_context_menu` is implemented as of 2026-09-19, awaiting
+  the runtime smoke), B-442 (autoclose hooks), B-443 (verification evidence),
+  B-444 (CI lane), B-466 (Cocoa dynamic-menu half landed 2026-09-19, GTK half +
+  runtime evidence pending), B-479 (close smoke).
 - **Off-Mac verification (B-452 resolved 2026-09-18)**: the `--lib`, `--examples`,
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
   Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.
 - **B-463/B-336 (DONE 2026-09-19)**: the Cocoa headless unit suite is now
-  CI-runnable. `src/backend/macos_cocoa.rs` carries 20 `#[cfg(test)]` tests
-  (6 pre-existing + 14 new) exercising AppKit-free logic paths - kind guards
-  (`ensure_property`, including the `VulkanCanvas`/`ColorDialog`/`FontDialog`/
-  `Toolbar` create-path refusals), the `not_implemented` seams
-  (`attach_context_menu`, `draw_demo_cube`, `get_vulkan_canvas_handle`), the
-  capability-error drivers (`ImageFit::Cover`, data-grid frozen panes and cell
-  selection), shortcut/event mapping, role/theme/art/image mappings, and
-  geometry helpers - with no `NSApplication`, display, or run loop. A dedicated
-  `cocoa-l2` job in `.github/workflows/ci.yml` runs
+  CI-runnable. `src/backend/macos_cocoa.rs` carries 22 `#[cfg(test)]` tests
+  (6 pre-existing + 16 added across B-463 and B-466) exercising AppKit-free
+  logic paths - kind guards (`ensure_property`, including the
+  `VulkanCanvas`/`ColorDialog`/`FontDialog`/`Toolbar` create-path refusals),
+  the `not_implemented` seams (`draw_demo_cube`,
+  `get_vulkan_canvas_handle`; `attach_context_menu` left this list when it was
+  implemented in B-189), the capability-error drivers (`ImageFit::Cover`,
+  data-grid frozen panes and cell selection), shortcut/event mapping,
+  role/theme/art/image mappings, and geometry helpers - with no
+  `NSApplication`, display, or run loop. A dedicated `cocoa-l2` job in
+  `.github/workflows/ci.yml` runs
   `cargo test --features cocoa-backend --lib backend::macos_cocoa::tests` on
   `macos-latest`. Verified on this Mac (rustc 1.94): 243 lib tests pass, the
   Cocoa clippy lane exits 0, and MATRIX-007 moves from L0 to L0-L1.
+- **Session discipline**: the [Mac Session Protocol](#mac-session-protocol-agent-playbook)
+  above was added after this review - the failures it prevents (committed
+  credentials, repo-root scratch scripts, `done` rows without runtime evidence,
+  desktop-grab captures) all trace to sessions run without it.
 
 ## Test Plan
 
@@ -178,9 +201,181 @@ This test plan outlines the verification strategy for the `native-gui-rs` macOS 
 - **Dialogs:** Trigger `FileChooserDialog` and `AlertDialog` and verify they present natively and return correct results.
 - **Clipboard:** Verify copy/paste interoperability between the native macOS clipboard and the application's data grids.
 
+## Mac Session Protocol (agent playbook)
+
+> Added 2026-09-19 after reviewing the first full on-Mac sessions. **Follow it
+> verbatim; it replaces ad-hoc judgment calls.** The [Contributor
+> Runbook](#contributor-runbook) below stays the reference detail for any step
+> named here.
+
+### Why this exists
+
+Failures the protocol is designed to prevent, all observed in 2026-09-17..19
+sessions:
+
+- a committed API key (`.vscode/settings.json`), one-off `fix_*.py` /
+  `cleanup.py` scripts at the repo root, a temp probe under `scripts/`, and a
+  commit whose only job was deleting build artifacts committed under a mangled
+  Windows path;
+- commit messages `mac`, `zoo`, `cleanup` with no scope, evidence, or row id;
+- backlog rows moved to `done` on compile-only evidence while the acceptance
+  smoke that proves them had never run;
+- 49 whole-display captures committed as "screenshots" — one exposing the
+  operator's desktop, editor, and agent chat — still counted as *captured* in
+  the manifest until this review (18 invalid cells were removed 2026-09-19,
+  B-480);
+- a window that could not be closed: the AppKit pump fetched events with
+  `dequeue: NO`, so `pump_native_events` re-served the first queued event
+  forever and the app froze on its first interaction (fixed 2026-09-19, B-479;
+  verification is Phase 2 below).
+
+### Prime directives (no exceptions)
+
+1. **No secrets, ever.** Credentials live in the OS keychain or untracked local
+   config. If one is ever committed: stop, report it, rotate the credential,
+   and file a row for history cleanup — never bury it in a later commit.
+2. **No junk.** Never commit `target/`, build artifacts, `*.log`, editor/tool
+   config, one-off scripts, or temp probes. Scratch work lives under the
+   git-ignored `target/` and dies with the session.
+3. **Conventional commits only.** `feat(cocoa): …`, `fix(cocoa): …`,
+   `test(cocoa): …`, `docs(macos): …`; one logical change per commit; name the
+   backlog row (`B-nnn`). "mac", "zoo", "cleanup", "wip" are not commit
+   messages.
+4. **Evidence or it didn't happen.** Every row you claim gets the exact
+   command, exit status, artifact path, and environment (`sw_vers`,
+   `rustc -vV`, display scale). Compile-only, unit, runtime, and screenshot
+   evidence are separate tiers — never promote one to another.
+5. **A row moves to `done` only when the native smoke in its acceptance
+   criteria ran and passed on the Mac.** Missing the smoke? Keep the row open
+   and state exactly what remains.
+6. **Captures are window-scoped and privacy-swept.** If a capture shows the
+   desktop, Dock, menu bar, another app, or any tool window, delete it and fix
+   the run — do not commit it, do not "crop it later".
+7. **Shared code stays green.** Host `cargo test` and `cargo check --examples`
+   pass before every commit; never change shared semantics from the macOS lane.
+8. **One example process at a time.** Quit or kill each example before
+   launching the next; never leave a previous window in a new capture.
+9. **When blocked, file and stop.** Reproduce once, capture the failure
+   evidence (log, `sample`, screenshot), annotate the row, and stop — do not
+   loop blindly.
+
+### Phase 0 — Hygiene gate (start of every session)
+
+```bash
+git pull --ff-only
+git status --short      # expect only files you intend to touch
+sw_vers && rustc -vV
+git log --oneline -5
+```
+
+Stop and investigate if `git status` shows changes you did not create (another
+session may be active — the repository is explicitly multi-agent). Never
+`git add -A`; stage files explicitly.
+
+### Phase 1 — Baseline lanes (must pass before any Mac-only claim)
+
+```bash
+cargo test
+cargo check --examples
+cargo test --features cocoa-backend
+cargo check --target aarch64-apple-darwin --lib --features cocoa-backend
+python3 scripts/check_backlog.py
+```
+
+Record every exit code. A red lane stops the session until it is understood or
+filed as its own row; do not stack new work on a red baseline.
+
+### Phase 2 — Window lifecycle smoke (the close test; B-479)
+
+The gate that proves the event pump and close path — run it **first**, before
+any widget or capture work:
+
+1. `cargo run --features cocoa-backend --example gui_widget_button`
+2. Wait for the window, click `Press`; the shared handler/log must show the
+   `Clicked` event.
+3. Click the red close button (and separately test ⌘W). **Acceptance: the
+   window closes and the process exits within 5 seconds.**
+4. If it does not exit: `sample <pid> 5 -file target/pump-hang.txt`, attach the
+   sample path to B-479, and stop — that is a pump/lifecycle defect, not a
+   widget defect.
+5. Repeat once with ⌘Q, and once with the window behind another app.
+
+If window #1 cannot be closed, nothing later in the session is trustworthy.
+
+### Phase 3 — Control and collection smokes
+
+Run one process at a time; record one line per scenario as
+`kind, action, expected event, observed event, pass/fail`.
+
+- **Core controls** (runbook §4): labels, checked/enabled state, text edit and
+  Return; note the exact `UiEvent` sequence.
+- **Collections** (runbook §5 table-bridge checklist): populated rows,
+  selection, activation, multi-selection, row drag/drop; a blank table or a
+  missing delegate callback is a failure even if the process stays alive.
+- **Dialogs, menus, clipboard**: success *and* cancel paths.
+- **Canvas/image**: paint after resize and replacement — a stored scene is not
+  paint evidence.
+
+### Phase 4 — Capture lane (only after Phases 1–3 pass)
+
+```bash
+bash scripts/capture_macos_screenshots.sh --category widgets
+python3 scripts/update_screenshot_gallery.py --verify
+```
+
+- The script validates every PNG against the window bounds; a `[fail]` line is
+  a defect to file — never crop or accept the file.
+- Before committing, sweep every new PNG for desktop/Dock/editor
+  contamination, wrong or leftover windows, personal paths, clipped text, blank
+  panes, and missing native affordances.
+- The 18 invalid cells removed on 2026-09-19 are owned by B-447/B-448/B-480;
+  restore them only through a validated capture.
+- Never commit a capture whose PNG failed validation or whose frame you have
+  not looked at.
+
+### Phase 5 — Evidence, closure, handoff
+
+Append this to each touched row's `Notes / Result` and to the session log:
+
+```text
+On-Mac evidence (<date>, macOS <ver>, rustc <ver>, <display> @ <scale>x):
+- Baseline: PASS (`cargo test`, `cargo check --examples`, cocoa unit suite)
+- Runtime: PASS/FAIL; scenario names; exact events observed; close/exit behavior
+- Screenshots: PASS/FAIL; artifact paths; gallery verify result
+- Unverified: <exact remaining lanes>
+```
+
+Finish with `python3 scripts/check_backlog.py`, `python3 scripts/check_claims.py`,
+conventional commit(s) that stage only your files, and an update of the session
+status block in this document if the lane state changed.
+
+### Forbidden actions (scan before every commit)
+
+- `git add -A` / `git add .`
+- committing `target/`, `*.log`, `.DS_Store`, editor/tool config, scratch
+  scripts, or temp probes
+- commit messages without a type, scope, and row id
+- marking a macOS row `done` without a runtime smoke; describing a compile
+  check as "verified on macOS"
+- committing whole-display or wrong-window captures, or any image with personal
+  content
+- leaving example processes running at the end of a session
+  (`pgrep -fl target/debug/examples` must be empty)
+- storing credentials anywhere inside the repository
+
+### Failure triage (first command per symptom)
+
+| Symptom | First move |
+|---|---|
+| Window will not close / app unresponsive after first interaction | `sample <pid> 5 -file target/pump-hang.txt`; check the pump's `dequeue:` argument (B-479) |
+| Process hangs after the last window closes | runbook §8; inspect delegate teardown and retained targets |
+| Capture is a desktop grab | check the script is the hardened revision; never crop a new capture (B-448) |
+| Example never raises its window | read its log under `docs/screenshots/logs/`; apply/verify the B-442 autoclose hooks |
+| A row looks "done" but has only compile evidence | re-run Phase 2/3 for that row; reopen it |
+
 ## Contributor Runbook
 
-This is the execution plan for a contributor with access to a real macOS host. It is intentionally operational: run the lanes in order, capture evidence before closing a Cocoa backlog row, and keep compile-only results separate from AppKit runtime results.
+This is the execution plan for a contributor with access to a real macOS host. It is intentionally operational: run the lanes in order, capture evidence before closing a Cocoa backlog row, and keep compile-only results separate from AppKit runtime results. Together with the [Mac Session Protocol](#mac-session-protocol-agent-playbook) above, it forms the complete Mac execution plan.
 
 ### Session kickoff (run from Terminal.app)
 
@@ -322,8 +517,12 @@ bash scripts/capture_macos_screenshots.sh
 python scripts/update_screenshot_gallery.py --verify
 ```
 
-Re-capture the 18 known-defective assets from the 2026-09-17 run (B-447: 6
-window-missing files; B-448: 12 wrong or leftover windows):
+Capture the 18 cells removed from the tree on 2026-09-19 (B-480: the frames
+that were whole-desktop grabs, or the wrong/leftover window, including one that
+exposed the operator's desktop and agent chat). The originals remain in git
+history for comparison; the tree must only ever hold validated, privacy-swept
+window captures. B-447 owned 6 window-missing files; B-448 owned 12 wrong or
+leftover windows:
 
 ```bash
 for ex in \
