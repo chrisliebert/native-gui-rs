@@ -57,6 +57,7 @@ examples=(
   gui_artprov
   gui_photo_gallery
   gui_paint
+  gui_showcase
 )
 
 if [[ "${OSTYPE:-}" == linux* ]]; then

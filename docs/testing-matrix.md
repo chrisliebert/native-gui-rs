@@ -106,6 +106,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Calculator | `gui_calculator` | `mock_calculator` |
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
+| Showcase | `gui_showcase` | `mock_showcase` |
 | Preferences | `gui_preferences` | `mock_preferences` |
 | Wizard | `gui_wizard` | `mock_wizard` |
 | Calendar planner | `gui_calendar_planner` | `mock_calendar_planner` |
@@ -136,6 +137,19 @@ widget lifecycle on the shared API. The focused checks are:
 ```bash
 cargo check --example gui_controls_lab --features gtk-backend
 cargo run --example mock_controls_lab
+```
+
+The showcase pair covers the composed shell (menu bar routed through `Routes`,
+toolbar navigation / density radios / follow-events checkable / disabled tool,
+page switching, the bounded event log, the status bar), the Overview, Controls,
+and Dialogs pages including the capability-gated colour/font placeholders,
+preferences persistence under `Ui::app_data_dir()`, and the `NGRS_SHOWCASE_*`
+determinism contract (`PAGE`, `THEME`, `SELF_DEMO`, `AUTOCLOSE_MS`). The focused
+checks are:
+
+```bash
+cargo check --example gui_showcase --features gtk-backend
+cargo run --example mock_showcase
 ```
 
 The preferences pair covers defaults, per-field validation, reset/revert, dirty

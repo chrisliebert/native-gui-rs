@@ -184,7 +184,7 @@ else
     while IFS= read -r f; do examples+=("$f"); done < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery; do
+    for app in gui_todo_board gui_file_manager gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_showcase; do
       if [[ -f "${ROOT_DIR}/examples/${app}.rs" ]]; then
         examples+=("${app}")
       fi
