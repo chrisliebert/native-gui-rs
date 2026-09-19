@@ -54,6 +54,7 @@ examples=(
   mock_paint
   mock_artprov
   mock_photo_gallery
+  mock_showcase
 )
 
 for example in "${examples[@]}"; do

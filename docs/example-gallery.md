@@ -109,6 +109,7 @@ important enough to test independently of a display server.
 | [Paint](../examples/gui_paint.rs) | `gui_paint` | `mock_paint` |
 | [Photo Gallery](../examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
 | [Preferences](../examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
+| [Showcase](../examples/gui_showcase.rs) | `gui_showcase` | `mock_showcase` |
 | [TODO Board](../examples/gui_todo_board.rs) | `gui_todo_board` | `mock_todo_board` |
 | [Setup Wizard](../examples/gui_wizard.rs) | `gui_wizard` | `mock_wizard` |
 | [WYSIWYG Designer](../examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
