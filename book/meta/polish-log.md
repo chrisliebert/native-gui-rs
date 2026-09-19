@@ -1,5 +1,18 @@
 # Polish Log
 
+## Pass 62 — Spec-based creation (B-400, 2026-09-19)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`.
+- Changes: Chapter 5's spec paragraph and Create section now name
+  `Ui::create_with_spec` as the entry point for creation-time-only state (Win32
+  `CCS_VERT` for a vertical toolbar), with the id-stamping and atomic-failure
+  contract spelled out. Ledger resynced to 253.4 pp / 76,009 words (Part I
+  35.0).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 253.4 pp;
+  GTK lane `cargo nextest run --features gtk-backend --lib` 266/266.
+- Trigger: B-400 landed (spec-based creation API plus the `gui_widget_toolbar`
+  migration to creation-time state).
+
 ## Pass 61 — GTK display-metrics lane (B-383, 2026-09-19)
 
 - Scope: `book/appendices/ap-c-feature-platform-matrix.md`,

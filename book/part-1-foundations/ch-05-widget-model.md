@@ -88,7 +88,11 @@ assert_eq!(spec.data_list_items.len(), 2);
 
 In application code you normally do not build specs by hand at all: `Ui::create` and
 the `set_*` accessors construct and mutate them for you, and `Ui::widget(id)` hands
-you a `&WidgetSpec` when you want to inspect the current state.
+you a `&WidgetSpec` when you want to inspect the current state. The exception is
+creation-time-only state: `Ui::create_with_spec(spec)` (B-400) takes a builder-built
+spec, stamps the registry id, and applies every field through the same path, which
+is how a spec asks for a vertical toolbar on a lane that fixes orientation when the
+control is created (Win32 `CCS_VERT`).
 
 ## Lifecycle
 
@@ -104,6 +108,9 @@ let label  = ui.create(WidgetKind::Label, Some("Ready"))?;
 
 `create` allocates a fresh `WidgetId` (monotonically increasing, never reused),
 builds the spec, stores it, and asks the backend to construct the native control.
+`create_with_spec` shares that path with a caller-built spec (the note above): the
+registry stamps the id, the backend sees the full spec, and a lane that refuses the
+kind reports its typed error without registering anything.
 The control is created *unparented and unshown*; nothing appears on screen yet. On
 Win32 that means a real `HWND` already exists — this is why even "invisible" widgets
 consume native resources and why removing what you no longer need matters.

@@ -22,6 +22,7 @@ Most widgets can use these shared APIs:
 - `Ui::set_text(widget_id, text)`
 
 Widget lifecycle APIs (all widgets, all backends):
+- `Ui::create(kind, text)` — the terse constructor; `Ui::create_with_spec(spec)` (B-400) takes a builder-built `WidgetSpec` and applies every field at creation (toolbar rows and orientation, geometry, colours, accessibility, focusability), which is how creation-time-only state — Win32 `CCS_VERT` for a vertical `Toolbar` — is reachable; the registry stamps the id (`spec.id` is a placeholder) and a refused kind leaves nothing registered
 - `Ui::hide(widget_id)` — hides a widget without removing it (`Ui::show(...)` shows it again)
 - `Ui::remove(widget_id)` — removes a widget and, recursively, its descendants
 - `Ui::set_enabled(widget_id, enabled)` — enables/disables interaction (`WidgetSpec::enabled` records the state)

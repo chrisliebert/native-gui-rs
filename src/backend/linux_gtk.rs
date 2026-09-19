@@ -5951,6 +5951,43 @@ mod tests {
         ));
     }
 
+    /// B-400: `Ui::create_with_spec` applies creation-time state on the native
+    /// lane (a vertical toolbar is a vertical box from the start), and a kind
+    /// the backend refuses reports the typed error without registering
+    /// anything.
+    #[test]
+    fn create_with_spec_applies_creation_time_state_and_fails_atomically() {
+        let mut ui = crate::Ui::new(backend());
+
+        let mut spec = WidgetSpec::new(WidgetId(999), WidgetKind::Toolbar);
+        spec.toolbar_items = vec![
+            ToolbarItem::tool(ToolId(1), "New"),
+            ToolbarItem::separator(),
+        ];
+        spec.toolbar_orientation = ToolbarOrientation::Vertical;
+        let toolbar = ui.create_with_spec(spec).expect("toolbar should create");
+        assert_ne!(toolbar, WidgetId(999), "the registry stamps its own id");
+        assert_eq!(ui.widget_count(), 1);
+        let NativeWidget::Toolbar(native) = ui.backend().widgets.get(&toolbar).unwrap() else {
+            panic!("toolbar widget")
+        };
+        assert_eq!(native.root.orientation(), gtk::Orientation::Vertical);
+        assert_eq!(toolbar_children(native).len(), 2);
+
+        // A refused kind is atomic: typed error, no widget registered.
+        let refused = WidgetSpec::new(WidgetId(0), WidgetKind::FontDialog);
+        assert!(matches!(
+            ui.create_with_spec(refused),
+            Err(GuiError::UnsupportedWidget("font_dialog"))
+        ));
+        assert_eq!(ui.widget_count(), 1);
+        assert_eq!(
+            ui.backend().widgets.len(),
+            1,
+            "the failed creation left no native widget behind"
+        );
+    }
+
     #[test]
     fn split_pane_direction_propagates() {
         let mut backend = backend();
