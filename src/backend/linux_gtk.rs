@@ -3883,7 +3883,16 @@ mod tests {
     fn backend() -> GtkBackend {
         gtk::init().expect("GTK test display must be available");
         let id = NEXT_APP_ID.fetch_add(1, Ordering::Relaxed);
-        GtkBackend::new(&format!("com.native_gui_rs.tests{id}"))
+        // The counter restarts in every process, so include the process id:
+        // parallel test processes (nextest) must never register the same
+        // `GApplication` id at the same time - the losing registration fails
+        // and creating an `ApplicationWindow` for it crashes inside GTK
+        // (B-471, reproduced under parallel load; serial runs exit before
+        // the next process starts and never collide).
+        GtkBackend::new(&format!(
+            "com.native_gui_rs.tests.t{}.n{id}",
+            std::process::id()
+        ))
     }
 
     fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
@@ -3903,6 +3912,47 @@ mod tests {
             result.push(event);
         }
         result
+    }
+
+    /// Pumps the main context until `condition` holds (or a deadline passes).
+    /// GTK settles asynchronously under Xvfb (`present()`, CSS reloads,
+    /// settings notify), so the smokes wait for state instead of racing it.
+    fn pump_until(
+        backend: &mut GtkBackend,
+        mut condition: impl FnMut(&GtkBackend) -> bool,
+    ) -> bool {
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..400 {
+            while context.pending() {
+                context.iteration(false);
+            }
+            if condition(backend) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        false
+    }
+
+    fn is_focused(backend: &GtkBackend, id: WidgetId) -> bool {
+        backend
+            .widgets
+            .get(&id)
+            .map(|widget| widget.widget().is_focus())
+            .unwrap_or(false)
+    }
+
+    /// Drains events, pumping until at least one shows up (or a deadline
+    /// passes): some signals (the settings notify) arrive asynchronously.
+    fn pumped_events(backend: &mut GtkBackend) -> Vec<UiEvent> {
+        for _ in 0..200 {
+            let seen = events(backend);
+            if !seen.is_empty() {
+                return seen;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Vec::new()
     }
 
     #[test]
@@ -3990,36 +4040,6 @@ mod tests {
     /// `focus_moves_between_standard_controls_and_reports_events` smoke.
     #[test]
     fn focus_moves_between_standard_controls_and_reports_events() {
-        use gtk::prelude::*;
-
-        /// Pumps the main context until the condition holds (or a deadline
-        /// passes). `present()` and focus changes settle asynchronously under
-        /// Xvfb, so the smoke waits for state instead of racing it.
-        fn pump_until(
-            backend: &mut GtkBackend,
-            mut condition: impl FnMut(&GtkBackend) -> bool,
-        ) -> bool {
-            let context = gtk::glib::MainContext::default();
-            for _ in 0..400 {
-                while context.pending() {
-                    context.iteration(false);
-                }
-                if condition(backend) {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            false
-        }
-
-        fn is_focused(backend: &GtkBackend, id: WidgetId) -> bool {
-            backend
-                .widgets
-                .get(&id)
-                .map(|widget| widget.widget().is_focus())
-                .unwrap_or(false)
-        }
-
         let mut backend = backend();
         let window = create(&mut backend, 46, WidgetKind::Window, Some("Focus"));
         let first = create(&mut backend, 47, WidgetKind::Button, Some("First"));
@@ -4100,22 +4120,6 @@ mod tests {
     /// wins over the theme name).
     #[test]
     fn system_theme_detection_reports_transitions() {
-        use gtk::prelude::*;
-
-        /// Drains events, pumping the main context until at least one event
-        /// shows up (or a deadline passes): the settings notify reaches the
-        /// handler asynchronously.
-        fn pumped_events(backend: &mut GtkBackend) -> Vec<UiEvent> {
-            for _ in 0..200 {
-                let seen = events(backend);
-                if !seen.is_empty() {
-                    return seen;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            Vec::new()
-        }
-
         let mut backend = backend();
         let capabilities = backend.theme_capabilities();
         assert!(
@@ -4152,6 +4156,108 @@ mod tests {
         // Restore the display-global setting for any other test in the process.
         settings.set_gtk_application_prefer_dark_theme(original);
         let _ = events(&mut backend);
+    }
+
+    /// B-471/B-230 GTK evidence: `set_theme` token colors, typography, and
+    /// spacing actually reach mapped native widgets through the display CSS
+    /// provider (reloaded in place), and per-widget overrides apply and
+    /// clear on top of the theme.
+    #[test]
+    fn theme_tokens_reach_native_widgets() {
+        fn resolved_rgb(backend: &GtkBackend, id: WidgetId) -> (u8, u8, u8) {
+            let rgba = backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().color())
+                .expect("widget exists");
+            (
+                (rgba.red() * 255.0).round() as u8,
+                (rgba.green() * 255.0).round() as u8,
+                (rgba.blue() * 255.0).round() as u8,
+            )
+        }
+
+        fn natural_width(backend: &GtkBackend, id: WidgetId) -> i32 {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().measure(gtk::Orientation::Horizontal, -1).1)
+                .expect("widget exists")
+        }
+
+        fn natural_height(backend: &GtkBackend, id: WidgetId) -> i32 {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| widget.widget().measure(gtk::Orientation::Vertical, -1).1)
+                .expect("widget exists")
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 49, WidgetKind::Window, Some("Theme"));
+        let label = create(&mut backend, 50, WidgetKind::Label, Some("Measure me"));
+        let button = create(&mut backend, 51, WidgetKind::Button, Some("Pad me"));
+        backend.add_child(window, label).unwrap();
+        backend.add_child(window, button).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&window),
+                    Some(NativeWidget::Window(value)) if value.is_mapped()
+                )
+            }),
+            "the window maps under Xvfb"
+        );
+
+        let mut theme = Theme::light();
+        theme.colors.text = Color::rgb(1, 2, 3);
+        theme.typography.body_size = 8.0;
+        theme.spacing.sm = 2;
+        backend.set_theme(&theme).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (1, 2, 3)),
+            "the text token reaches the label color"
+        );
+        let narrow = natural_width(&backend, label);
+        let short = natural_height(&backend, button);
+
+        let mut larger = theme.clone();
+        larger.colors.text = Color::rgb(250, 128, 77);
+        larger.typography.body_size = 24.0;
+        larger.spacing.sm = 20;
+        backend.set_theme(&larger).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            "reloading the provider replaces the previous tokens"
+        );
+        // CSS font metrics land on the next style pass, so wait for the
+        // measures to grow instead of reading them once right after the
+        // provider reload.
+        assert!(
+            pump_until(&mut backend, |backend| natural_width(backend, label) > narrow),
+            "typography grows the measured label width: {narrow} -> {}",
+            natural_width(&backend, label)
+        );
+        assert!(
+            pump_until(&mut backend, |backend| natural_height(backend, button) > short),
+            "spacing grows the measured button height: {short} -> {}",
+            natural_height(&backend, button)
+        );
+
+        // Per-widget overrides apply on top of the theme and clear back to it.
+        backend
+            .set_theme_override(label, ThemeOverride::Foreground(Color::rgb(9, 8, 7)))
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (9, 8, 7)),
+            "the foreground override wins over the theme token"
+        );
+        backend.clear_theme_overrides(label).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            "clearing the override restores the theme token"
+        );
     }
 
     #[test]
