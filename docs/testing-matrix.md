@@ -141,11 +141,13 @@ cargo run --example mock_controls_lab
 
 The showcase pair covers the composed shell (menu bar routed through `Routes`,
 toolbar navigation / density radios / follow-events checkable / disabled tool,
-page switching, the bounded event log, the status bar), the Overview, Controls,
-and Dialogs pages including the capability-gated colour/font placeholders,
-preferences persistence under `Ui::app_data_dir()`, and the `NGRS_SHOWCASE_*`
-determinism contract (`PAGE`, `THEME`, `SELF_DEMO`, `AUTOCLOSE_MS`). The focused
-checks are:
+page switching, the bounded event log, the status bar), seven pages (Overview;
+Controls; Data with live filtering, DataGrid/ListView/TreeView and clipboard
+round-trips; Layout with scroll regions and split panes; Canvas sketch strokes
+with undo/redo; Async jobs through `UiProxy` with cancellation; Dialogs
+including the capability-gated colour/font placeholders), preferences
+persistence under `Ui::app_data_dir()`, and the `NGRS_SHOWCASE_*` determinism
+contract (`PAGE`, `THEME`, `SELF_DEMO`, `AUTOCLOSE_MS`). The focused checks are:
 
 ```bash
 cargo check --example gui_showcase --features gtk-backend

@@ -289,6 +289,12 @@ dialogs render capability placeholders on lanes without native mappings (GTK
 today; B-095/B-097 own the native choosers) - the native smoke surfaced this
 and the page degrades instead of failing the build.
 
+Wave-2 deltas (B-504, 2026-09-19): the design's single "Data & Layout" page
+shipped as two pages (Data: filter, DataGrid, ListView, TreeView, clipboard;
+Layout: containers, scroll regions, split pane); per-page capture recipes are
+documented here and exercised by the smoke runs, with the capture-lane wiring
+landing in B-506.
+
 ## 11. Open decisions
 
 - **Name**: `gui_showcase` / title "Showcase" - decided here; the row texts

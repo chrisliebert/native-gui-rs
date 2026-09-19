@@ -131,9 +131,10 @@ impl Sketch {
 
     /// Pixels that differ from the white background (assertion helper).
     pub fn inked_pixels(&self) -> usize {
-        self.pixels
-            .chunks_exact(4)
-            .filter(|px| px != &[0xff, 0xff, 0xff, 0xff])
+        let (chunks, _rest) = self.pixels.as_chunks::<4>();
+        chunks
+            .iter()
+            .filter(|px| **px != [0xff, 0xff, 0xff, 0xff])
             .count()
     }
 
