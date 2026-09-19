@@ -326,21 +326,18 @@ graceful_stop() {
 failures=0
 
 # GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
-# `NGRS_GALLERY_FOLDER`; seed the same deterministic sample set the Windows
-# lane uses (B-363) so the Linux cell shows the gallery instead of the
-# empty-library state. XDG homes are pinned under target/ so persisted
-# ratings and settings stay out of the real profile.
+# `NGRS_GALLERY_FOLDER`; fill it with the project's own committed captures
+# (scripts/seed_gallery_fixture.py) so the Linux cell shows real native-gui-rs
+# UI instead of synthetic swatches. XDG homes are pinned under target/ so
+# persisted ratings and settings stay out of the real profile.
 GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
   mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
-  local index=0 color
-  for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do
-    index=$((index + 1))
-    convert -size 320x220 "xc:${color}" -gravity center -pointsize 48 -fill white \
-      -annotate 0 "Sample ${index}" "${GALLERY_FIXTURE_DIR}/sample-$(printf '%02d' "${index}").png"
-  done
+  python3 "${ROOT_DIR}/scripts/seed_gallery_fixture.py" \
+    --screenshots "${ROOT_DIR}/docs/screenshots" \
+    --dest "${GALLERY_FIXTURE_DIR}"
 }
 
 for example in "${examples[@]}"; do

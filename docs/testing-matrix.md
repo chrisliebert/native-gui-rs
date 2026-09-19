@@ -87,6 +87,13 @@ bash scripts/verify_screenshot_manifest.sh              # L4 verify
 
 Windows/macOS cells are CI-only on this machine; run their equivalents on the native OS.
 
+Both GTK4 capture lanes are hermetic — each builds into its own
+`CARGO_TARGET_DIR` (`target/capture-lane-xfce4`, `target/capture-lane-xvfb`) so
+a concurrent build cannot swap the example binary mid-capture — and they seed
+the `gui_photo_gallery` fixture from the committed captures via
+`scripts/seed_gallery_fixture.py` (generated-sample fallback on a checkout with
+no captures yet).
+
 ## App-style example coverage
 
 App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` twins run under default features in CI via `scripts/run_mock_widget_examples.sh`; the `gui_*` entries run in L3 via the native run scripts.
@@ -292,6 +299,36 @@ Rules:
 - Every `screenshot` path must resolve to an existing PNG and pass the content probe (`scripts/check_screenshot_content.py`): sparse-but-real windows pass, mostly-uniform frames fail (B-491).
 - Every image reference in the [Screenshot Gallery](screenshot-gallery.md) must resolve to a manifest entry.
 - `scripts/verify_screenshot_manifest.sh` enforces all of these and exits non-zero on any mismatch.
+
+### Golden-baseline regression checks (IRB-003 / B-429)
+
+A fresh capture is compared against a blessed baseline so layout regressions
+(half-size widgets, clipped text, theme drift) surface as diffs instead of
+waiting for a human sweep:
+
+```bash
+python3 scripts/compare_screenshots.py --check --lane linux
+python3 scripts/compare_screenshots.py --bless --lane linux --source docs/screenshots/linux
+python3 scripts/compare_screenshots.py --self-test
+```
+
+- Baselines live in `docs/screenshots/golden/<lane>/` (PNG copies plus a
+  `baselines.json` provenance file: sha256, size, dHash, blessing host/date,
+  thresholds). The first blessed lane is `linux`, taken from the 2026-09-19
+  tree.
+- Two independent signals decide a cell: a 64-bit dHash Hamming distance
+  (default <= 10 bits) and the mean absolute difference of 32x32 grayscale
+  reductions (default <= 12/255), with exact size equality always required.
+  Busier windows can relax a class with `--threshold-class apps=14,20`.
+- Failures write `target/screenshot-diff/<lane>/` - the current, baseline, and
+  a side-by-side diff PNG per cell plus `report.json` - so a CI job can upload
+  the directory as the failure artifact.
+- `scripts/verify_screenshot_manifest.sh` runs the check when
+  `NGRS_BASELINE_LANE=<lane>` is set, and the tool's `--self-test` runs in CI
+  hygiene.
+- Blessing is a review step: run it after inspecting the captures and after
+  routing re-captures land (B-477/B-489), so a known-stale cell does not become
+  the golden reference.
 
 ## How to add a feature screenshot
 

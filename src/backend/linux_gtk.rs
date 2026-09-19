@@ -965,6 +965,28 @@ impl NativeWidget {
     }
 }
 
+/// Shared per-list selection bookkeeping (B-473).
+///
+/// GTK's single-selection `ListBox` reports selections the app never made:
+/// it picks the first row of a populated list once the window is shown, and
+/// it emits `row-selected` for `select_row` calls the backend performs
+/// itself. Mock records the spec only, and Win32's `LB_ADDSTRING`/
+/// `LB_SETCURSEL` never notify, so both boot-time and programmatic
+/// selections must stay silent - otherwise an app that maps a selection to
+/// an action (the photo gallery navigates when a `places` row is picked)
+/// runs it at startup. Only a click or key press on the list arms reporting.
+#[derive(Clone, Default)]
+struct ListSelectionState {
+    /// Held while the backend mutates rows or the selection programmatically.
+    suppress: Rc<Cell<bool>>,
+    /// Armed by the first click or key press on the list.
+    user_input: Rc<Cell<bool>>,
+    /// The boot-time first-row pick is dropped once, silently, per
+    /// population; a programmatic selection also sets this so a later signal
+    /// for it is never mistaken for the boot pick.
+    auto_pick_handled: Rc<Cell<bool>>,
+}
+
 pub struct GtkBackend {
     app: gtk::Application,
     widgets: HashMap<WidgetId, NativeWidget>,
@@ -985,6 +1007,9 @@ pub struct GtkBackend {
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
     row_drop_targets: HashSet<WidgetId>,
+    /// Selection bookkeeping per list widget (B-473), shared with the
+    /// widget's `row-selected` handlers.
+    list_selection: HashMap<WidgetId, ListSelectionState>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -1084,6 +1109,7 @@ impl GtkBackend {
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
+            list_selection: HashMap::new(),
             tab_items: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
@@ -1683,8 +1709,26 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
+                let row_state = ListSelectionState::default();
+                let row_suppress = Rc::clone(&row_state.suppress);
+                let row_user_input = Rc::clone(&row_state.user_input);
+                let row_auto_handled = Rc::clone(&row_state.auto_pick_handled);
                 let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
+                list.connect_row_selected(move |list, row| {
+                    if row_suppress.get() {
+                        return;
+                    }
+                    if !row_user_input.get() {
+                        // No click or key press reached the list yet: this is
+                        // GTK's own first-row pick, not a user choice.
+                        if !row_auto_handled.get() {
+                            row_auto_handled.set(true);
+                            row_suppress.set(true);
+                            list.unselect_all();
+                            row_suppress.set(false);
+                        }
+                        return;
+                    }
                     let selected = row
                         .as_ref()
                         .and_then(|value| value.child())
@@ -1702,8 +1746,12 @@ impl Backend for GtkBackend {
                             index,
                         });
                 });
+                let multi_state = row_state.clone();
                 let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
+                    if multi_state.suppress.get() || !multi_state.user_input.get() {
+                        return;
+                    }
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
                             .selected_rows()
@@ -1723,6 +1771,18 @@ impl Backend for GtkBackend {
                         index: (index >= 0).then_some(index as usize),
                     });
                 });
+                let click_state = Rc::clone(&row_state.user_input);
+                let click = gtk::GestureClick::new();
+                click.connect_pressed(move |_, _, _, _| click_state.set(true));
+                list.add_controller(click);
+                let key_state = Rc::clone(&row_state.user_input);
+                let keys = gtk::EventControllerKey::new();
+                keys.connect_key_pressed(move |_, _, _, _| {
+                    key_state.set(true);
+                    gtk::glib::Propagation::Proceed
+                });
+                list.add_controller(keys);
+                self.list_selection.insert(spec.id, row_state);
                 NativeWidget::ListView(list)
             }
             WidgetKind::TreeView => {
@@ -1732,8 +1792,26 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
+                let row_state = ListSelectionState::default();
+                let row_suppress = Rc::clone(&row_state.suppress);
+                let row_user_input = Rc::clone(&row_state.user_input);
+                let row_auto_handled = Rc::clone(&row_state.auto_pick_handled);
                 let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
+                list.connect_row_selected(move |list, row| {
+                    if row_suppress.get() {
+                        return;
+                    }
+                    if !row_user_input.get() {
+                        // No click or key press reached the list yet: this is
+                        // GTK's own first-row pick, not a user choice.
+                        if !row_auto_handled.get() {
+                            row_auto_handled.set(true);
+                            row_suppress.set(true);
+                            list.unselect_all();
+                            row_suppress.set(false);
+                        }
+                        return;
+                    }
                     let selected = row
                         .and_then(|value| value.child())
                         .and_then(|child| child.downcast::<gtk::Label>().ok())
@@ -1747,8 +1825,12 @@ impl Backend for GtkBackend {
                             index,
                         });
                 });
+                let multi_state = row_state.clone();
                 let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
+                    if multi_state.suppress.get() || !multi_state.user_input.get() {
+                        return;
+                    }
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
                             .selected_rows()
@@ -1768,6 +1850,18 @@ impl Backend for GtkBackend {
                         index: (index >= 0).then_some(index as usize),
                     });
                 });
+                let click_state = Rc::clone(&row_state.user_input);
+                let click = gtk::GestureClick::new();
+                click.connect_pressed(move |_, _, _, _| click_state.set(true));
+                list.add_controller(click);
+                let key_state = Rc::clone(&row_state.user_input);
+                let keys = gtk::EventControllerKey::new();
+                keys.connect_key_pressed(move |_, _, _, _| {
+                    key_state.set(true);
+                    gtk::glib::Propagation::Proceed
+                });
+                list.add_controller(keys);
+                self.list_selection.insert(spec.id, row_state);
                 NativeWidget::TreeView(list)
             }
             WidgetKind::FileChooserDialog => {
@@ -2040,8 +2134,26 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items, drop_config);
 
                 let widget_id = spec.id;
+                let row_state = ListSelectionState::default();
+                let row_suppress = Rc::clone(&row_state.suppress);
+                let row_user_input = Rc::clone(&row_state.user_input);
+                let row_auto_handled = Rc::clone(&row_state.auto_pick_handled);
                 let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
+                list.connect_row_selected(move |list, row| {
+                    if row_suppress.get() {
+                        return;
+                    }
+                    if !row_user_input.get() {
+                        // No click or key press reached the list yet: this is
+                        // GTK's own first-row pick, not a user choice.
+                        if !row_auto_handled.get() {
+                            row_auto_handled.set(true);
+                            row_suppress.set(true);
+                            list.unselect_all();
+                            row_suppress.set(false);
+                        }
+                        return;
+                    }
                     let selected = row
                         .as_ref()
                         .and_then(|value| value.child())
@@ -2060,8 +2172,12 @@ impl Backend for GtkBackend {
                         });
                 });
 
+                let multi_state = row_state.clone();
                 let multi_events = Rc::clone(&events);
                 list.connect_selected_rows_changed(move |list| {
+                    if multi_state.suppress.get() || !multi_state.user_input.get() {
+                        return;
+                    }
                     if list.selection_mode() == gtk::SelectionMode::Multiple {
                         let indices: Vec<usize> = list
                             .selected_rows()
@@ -2082,6 +2198,18 @@ impl Backend for GtkBackend {
                         index: (index >= 0).then_some(index as usize),
                     });
                 });
+                let click_state = Rc::clone(&row_state.user_input);
+                let click = gtk::GestureClick::new();
+                click.connect_pressed(move |_, _, _, _| click_state.set(true));
+                list.add_controller(click);
+                let key_state = Rc::clone(&row_state.user_input);
+                let keys = gtk::EventControllerKey::new();
+                keys.connect_key_pressed(move |_, _, _, _| {
+                    key_state.set(true);
+                    gtk::glib::Propagation::Proceed
+                });
+                list.add_controller(keys);
+                self.list_selection.insert(spec.id, row_state);
 
                 NativeWidget::DataList(list)
             }
@@ -3077,6 +3205,7 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::SelectedIndex)?;
 
+        let list_selection = self.list_selection.get(&widget_id).cloned();
         match widget {
             NativeWidget::Tabs(notebook) => {
                 notebook.set_current_page(Some(index as u32));
@@ -3092,8 +3221,15 @@ impl Backend for GtkBackend {
             NativeWidget::DataList(list)
             | NativeWidget::ListView(list)
             | NativeWidget::TreeView(list) => {
+                if let Some(state) = &list_selection {
+                    state.suppress.set(true);
+                    state.auto_pick_handled.set(true);
+                }
                 if let Some(row) = list.row_at_index(index as i32) {
                     list.select_row(Some(&row));
+                }
+                if let Some(state) = &list_selection {
+                    state.suppress.set(false);
                 }
                 Ok(())
             }
@@ -3133,10 +3269,15 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::SelectedIndices)?;
 
+        let list_selection = self.list_selection.get(&widget_id).cloned();
         match widget {
             NativeWidget::DataList(list)
             | NativeWidget::ListView(list)
             | NativeWidget::TreeView(list) => {
+                if let Some(state) = &list_selection {
+                    state.suppress.set(true);
+                    state.auto_pick_handled.set(true);
+                }
                 if !indices.is_empty() {
                     list.set_selection_mode(gtk::SelectionMode::Multiple);
                 }
@@ -3145,6 +3286,9 @@ impl Backend for GtkBackend {
                     if let Some(row) = list.row_at_index(*index as i32) {
                         list.select_row(Some(&row));
                     }
+                }
+                if let Some(state) = &list_selection {
+                    state.suppress.set(false);
                 }
                 Ok(())
             }
@@ -3306,9 +3450,20 @@ impl Backend for GtkBackend {
             .contains(&widget_id)
             .then(|| (Rc::clone(&self.events), widget_id));
 
+        let list_selection = self.list_selection.get(&widget_id).cloned();
         match widget {
             NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                if let Some(state) = &list_selection {
+                    state.suppress.set(true);
+                    state.auto_pick_handled.set(false);
+                }
                 set_data_list_widget_items(list, items, drop_config);
+                // Replacing the rows drops any selection, like Win32's
+                // `LB_RESETCONTENT`; the clear stays silent (B-473).
+                list.unselect_all();
+                if let Some(state) = &list_selection {
+                    state.suppress.set(false);
+                }
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
@@ -3451,13 +3606,24 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::TreeItems)?;
 
+        let list_selection = self.list_selection.get(&widget_id).cloned();
         if let NativeWidget::TreeView(list) = widget {
             let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
             let drop_config = self
                 .row_drop_targets
                 .contains(&widget_id)
                 .then(|| (Rc::clone(&self.events), widget_id));
+            if let Some(state) = &list_selection {
+                state.suppress.set(true);
+                state.auto_pick_handled.set(false);
+            }
             set_data_list_widget_items(list, &rows, drop_config);
+            // Replacing the rows drops any selection, like Win32's
+            // `LB_RESETCONTENT`; the clear stays silent (B-473).
+            list.unselect_all();
+            if let Some(state) = &list_selection {
+                state.suppress.set(false);
+            }
             return Ok(());
         }
 
@@ -4282,6 +4448,84 @@ mod tests {
             result.push(event);
         }
         result
+    }
+
+    /// Regression guard for B-473: rebuilding a list's rows or selecting a
+    /// row programmatically must stay silent, exactly like Mock (records the
+    /// spec only) and Win32 (`LB_ADDSTRING`/`LB_SETCURSEL` never notify).
+    /// GTK's `ListBox` auto-selects the first row once content arrives in
+    /// single mode, and the photo gallery read that startup event as the
+    /// user picking `places[0]`, then scanned Home/Pictures instead of the
+    /// folder it was configured with.
+    #[test]
+    fn programmatic_list_updates_do_not_report_selection() {
+        let mut backend = backend();
+        let id = create(&mut backend, 9100, WidgetKind::DataList, None);
+        backend
+            .set_data_list_items(
+                id,
+                &["one".to_owned(), "two".to_owned(), "three".to_owned()],
+            )
+            .unwrap();
+        backend.set_selected_index(id, 2).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        let drained = events(&mut backend);
+        assert!(
+            !drained.iter().any(|event| matches!(
+                event,
+                UiEvent::SelectionChanged { widget_id, .. }
+                    | UiEvent::MultiSelectionChanged { widget_id, .. }
+                    if *widget_id == id
+            )),
+            "programmatic list changes must not surface as user selection: {drained:?}"
+        );
+    }
+
+    /// The photo gallery's startup path exactly (B-473): attach a `DataList`,
+    /// fill it, then show the window. Nothing selects a row, yet GTK's
+    /// single-selection `ListBox` reports the first row as selected once the
+    /// window is shown - the gallery read that as the user picking
+    /// `places[0]` and scanned Home/Pictures instead of its configured
+    /// folder.
+    #[test]
+    fn showing_a_populated_data_list_reports_no_selection() {
+        let mut ui = crate::Ui::new(backend());
+        let window = ui.create(WidgetKind::Window, Some("t")).unwrap();
+        let host = ui.create(WidgetKind::Container, None).unwrap();
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        ui.attach(window, host).unwrap();
+        ui.attach(host, list).unwrap();
+        ui.set_data_list_items(
+            list,
+            &["one".to_owned(), "two".to_owned(), "three".to_owned()],
+        )
+        .unwrap();
+        ui.show(window).unwrap();
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..40 {
+            while context.pending() {
+                context.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let mut selection_events = Vec::new();
+        ui.dispatch_events(|event| {
+            if let UiEvent::SelectionChanged {
+                widget_id: event_id,
+                index,
+                ..
+            } = event
+            {
+                if event_id == list {
+                    selection_events.push(index);
+                }
+            }
+        })
+        .unwrap();
+        assert!(
+            selection_events.is_empty(),
+            "showing a populated list must not report a selection: {selection_events:?}"
+        );
     }
 
     /// Pumps the main context until `condition` holds (or a deadline passes).

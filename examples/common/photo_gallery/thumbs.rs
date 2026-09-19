@@ -583,4 +583,49 @@ mod tests {
 
         let _ = fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn fresh_results_survive_when_the_pool_tracks_the_library_generation() {
+        let root = temp_root("generation");
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("a.png");
+        write_fixture_png(&source, 200, 200).expect("fixture");
+        let cache = ThumbnailCache::new(root.join("cache"));
+        let (proxy, cancel) = token_and_proxy();
+        let pool = ThumbnailPool::start(cache, 1, proxy, cancel);
+        let photo = photo_at(&source, fs::metadata(&source).expect("meta").len(), Some(3));
+
+        // The trap gui_photo_gallery hit: the pool starts at generation 0
+        // while the library renders generation 1, and `fresh_results` keeps
+        // `generation == current` only. Until the app syncs the pool, every
+        // finished thumbnail of the first page is consumed and dropped, so
+        // the grid stays hidden (blank captures on every lane, B-473
+        // follow-up).
+        assert!(pool.submit(&photo, 1));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pool.completed() == 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            pool.fresh_results().is_empty(),
+            "results from generation 1 are dropped while the pool sits at 0"
+        );
+
+        // With the pool synced the same job surfaces normally.
+        pool.set_generation(1);
+        assert!(pool.submit(&photo, 1));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut ready = false;
+        while Instant::now() < deadline {
+            if let Some(result) = pool.fresh_results().first() {
+                ready = matches!(result.outcome, ThumbOutcome::Ready(_));
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(ready, "a finished result must survive fresh_results");
+        pool.shutdown();
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

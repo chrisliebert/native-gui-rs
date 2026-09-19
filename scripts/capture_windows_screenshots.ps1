@@ -384,26 +384,41 @@ foreach ($ex in $TargetExamples) {
 
     # GALLERY-013 / B-363: the photo-gallery example documents
     # `NGRS_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
-    # seed a deterministic synthetic sample set and pin APPDATA before
-    # launch. A documented re-capture must never scan (or commit) the
-    # machine's personal Pictures folder, and the frames must stay
-    # reproducible across machines.
+    # seed the fixture and pin APPDATA before launch. A documented re-capture
+    # must never scan (or commit) the machine's personal Pictures folder, and
+    # the frames must stay reproducible across machines. The fixture now
+    # harvests the project's own committed captures
+    # (scripts/seed_gallery_fixture.py) so the cell shows real native-gui-rs
+    # UI; when Python is unavailable it falls back to the generated set.
     $envRestore = @{}
     $extraSettle = 0
     if ($ex -eq 'gui_photo_gallery') {
         $samples = Join-Path $RootDir "target\capture-samples\b243-samples"
         if (Test-Path $samples) { Remove-Item -Path $samples -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $samples | Out-Null
-        for ($i = 1; $i -le 12; $i++) {
-            $sample = New-Object System.Drawing.Bitmap 320, 240
-            $g = [System.Drawing.Graphics]::FromImage($sample)
-            $g.Clear([System.Drawing.Color]::FromArgb(30 + $i * 14, 70 + $i * 6, 150 - $i * 9))
-            $font = New-Object System.Drawing.Font 'Segoe UI', 24
-            $g.DrawString(("Sample {0:d2}" -f $i), $font, [System.Drawing.Brushes]::White, 18.0, 100.0)
-            $g.Dispose()
-            $font.Dispose()
-            $sample.Save((Join-Path $samples ("sample-{0:d2}.png" -f $i)), [System.Drawing.Imaging.ImageFormat]::Png)
-            $sample.Dispose()
+        $seeded = $false
+        $seedScript = Join-Path $RootDir "scripts\seed_gallery_fixture.py"
+        if (Test-Path $seedScript) {
+            foreach ($python in @('python3', 'python')) {
+                if (Get-Command $python -ErrorAction SilentlyContinue) {
+                    & $python $seedScript --screenshots (Join-Path $RootDir 'docs\screenshots') --dest $samples | Out-Host
+                    if ($LASTEXITCODE -eq 0) { $seeded = $true }
+                    break
+                }
+            }
+        }
+        if (-not $seeded) {
+            for ($i = 1; $i -le 12; $i++) {
+                $sample = New-Object System.Drawing.Bitmap 320, 240
+                $g = [System.Drawing.Graphics]::FromImage($sample)
+                $g.Clear([System.Drawing.Color]::FromArgb(30 + $i * 14, 70 + $i * 6, 150 - $i * 9))
+                $font = New-Object System.Drawing.Font 'Segoe UI', 24
+                $g.DrawString(("Sample {0:d2}" -f $i), $font, [System.Drawing.Brushes]::White, 18.0, 100.0)
+                $g.Dispose()
+                $font.Dispose()
+                $sample.Save((Join-Path $samples ("sample-{0:d2}.png" -f $i)), [System.Drawing.Imaging.ImageFormat]::Png)
+                $sample.Dispose()
+            }
         }
         $scratchAppData = Join-Path $RootDir "target\capture-appdata"
         New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
@@ -412,8 +427,8 @@ foreach ($ex in $TargetExamples) {
         $env:NGRS_GALLERY_FOLDER = $samples
         $env:APPDATA = $scratchAppData
         # The gallery fills its grid asynchronously (tiles stay hidden until
-        # their 320x240 thumbnails decode), so give the sample set time to
-        # land; the canonical asset shows all 12 tiles.
+        # their thumbnails decode), so give the fixture time to land; the
+        # canonical asset shows all 12 tiles.
         $extraSettle = 4
     }
     elseif ($ex -eq 'gui_file_manager') {

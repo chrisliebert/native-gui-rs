@@ -413,45 +413,19 @@ graceful_stop() {
   kill -KILL "${pid}" >/dev/null 2>&1 || true
 }
 
-# `gui_photo_gallery` scans a folder pinned through NGRS_GALLERY_FOLDER; seed
-# the same deterministic sample set the other lanes use (B-363/B-450) so the
-# cell shows the gallery instead of the empty-library state.
+# `gui_photo_gallery` scans a folder pinned through NGRS_GALLERY_FOLDER; fill
+# it with the project's own committed captures (scripts/seed_gallery_fixture.py)
+# so the cell shows real native-gui-rs UI instead of synthetic swatches, and a
+# capture run can never scan the machine's personal photo folders. The seeder
+# falls back to generated samples when this checkout has no captures yet.
 GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata-xfce4"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
   mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
-  python3 - "${GALLERY_FIXTURE_DIR}" <<'PY'
-import pathlib
-import sys
-
-from PIL import Image, ImageDraw, ImageFont
-
-colors = [
-    "#c0392b", "#e67e22", "#f1c40f", "#2ecc71", "#1abc9c", "#3498db",
-    "#9b59b6", "#34495e", "#e74c3c", "#16a085", "#8e44ad", "#d35400",
-]
-out = pathlib.Path(sys.argv[1])
-font = None
-for candidate in (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-):
-    if pathlib.Path(candidate).is_file():
-        font = ImageFont.truetype(candidate, 34)
-        break
-
-for index, color in enumerate(colors, start=1):
-    image = Image.new("RGB", (320, 220), color)
-    draw = ImageDraw.Draw(image)
-    text = f"Sample {index}"
-    if font is not None:
-        draw.text((16, 92), text, fill="white", font=font)
-    else:
-        draw.text((16, 100), text, fill="white")
-    image.save(out / f"sample-{index:02d}.png")
-PY
+  python3 "${ROOT_DIR}/scripts/seed_gallery_fixture.py" \
+    --screenshots "${ROOT_DIR}/docs/screenshots" \
+    --dest "${GALLERY_FIXTURE_DIR}"
 }
 
 # `gui_file_manager` opens the user's home directory unless
@@ -552,6 +526,12 @@ for example in "${examples[@]}"; do
   wmctrl -i -R "${hex_wid}" >/dev/null 2>&1 || wmctrl -i -a "${hex_wid}" >/dev/null 2>&1 || true
 
   sleep "${STARTUP_DELAY}"
+  if [[ "${example}" == "gui_photo_gallery" ]]; then
+    # The gallery decodes its 12 captures into the grid asynchronously; the
+    # Windows lane grants the same extra settle (B-363) so every tile is
+    # painted in the canonical asset.
+    sleep 4
+  fi
 
   # Some examples declare a minimum size larger than the screen (e.g.
   # gui_todo_board: 2118x1474 on a 2560x1440 desktop), so they slide under the
