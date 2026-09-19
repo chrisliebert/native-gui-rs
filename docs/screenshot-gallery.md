@@ -162,4 +162,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-19T18:11:45.699332+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-09-19T18:18:05.937841+00:00 UTC.*

@@ -1,5 +1,20 @@
 # Polish Log
 
+## Pass 52 — Linux XFCE4 live-desktop capture lane (B-474, 2026-09-19)
+
+- Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/meta/SOURCES.md`, `book/meta/OUTLINE.md`.
+- Changes: Chapter 25's cross-platform capture list now names the second GTK4
+  lane — `scripts/capture_linux_xfce4_screenshots.sh`, captured on a real
+  XFCE4/X11 session (PID-scoped `wmctrl` window lookup, `xwd` grab converted by
+  `scripts/xwd_to_png.py`, panel-edge crop) — the manifest-contract paragraph
+  now says *four captured desktop lanes* (Windows, two Linux GTK4 variants,
+  macOS), and the gallery table row lists both Linux lanes. SOURCES gains the
+  lane scripts. Ledger resynced to 250.3 pp / 75,086 words (Chapter 25: 6.2 pp).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 250.3 pp.
+- Trigger: LANE-001 (B-474) — the live-desktop lane shipped 55/56 cells and the
+  generated gallery now renders six columns (both GTK4 lanes populated).
+
 ## Pass 51 — macOS lane review: session protocol, pump fix, capture quarantine (B-478/B-479/B-480, 2026-09-19)
 
 - Scope: `book/part-3-backends/ch-21-cocoa-backend.md`, `book/meta/OUTLINE.md`,
