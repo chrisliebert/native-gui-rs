@@ -89,6 +89,7 @@ python scripts/update_screenshot_gallery.py
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
 - [Accessibility Evidence](accessibility/README.md) — Runtime AT-SPI capture artifacts backing the CAP-001 accessibility claims, with the `scripts/atspi_dump.py` regeneration harness.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
+- [Safety Evidence](safety-evidence.md) — Formal Miri / ASan / LSan / TSan lane results for the core, GTK, and async surfaces, reproduced by `scripts/safety_evidence.sh` (RBE-001).
 
 ---
 

@@ -1,0 +1,14 @@
+# LeakSanitizer suppressions for the gtk-backend safety lanes (backlog B-462).
+#
+# The GTK/GLib stack keeps process-lifetime caches that LeakSanitizer reports
+# as leaks when the test process exits: fontconfig configuration caches
+# (libfontconfig/libexpat), Pango font maps, and GTK/GObject type registration.
+# Suppressing those libraries keeps the lane focused on leaks attributable to
+# native-gui-rs code; a leak whose stack contains no system-library frame still
+# fails the lane. Review this list whenever libgtk is upgraded.
+leak:libfontconfig
+leak:libexpat
+leak:libpango
+leak:libpangocairo
+leak:libpangoft2
+leak:libcairo
