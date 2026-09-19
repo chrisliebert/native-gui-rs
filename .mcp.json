@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "native-gui-rs": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "-p", "ngrs-mcp"]
+    }
+  }
+}

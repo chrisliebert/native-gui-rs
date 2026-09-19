@@ -558,11 +558,12 @@ static PATH_RULES: &[PathRule] = &[
         prefixes: &[
             "README.md",
             "AGENTS.md",
+            "CLAUDE.md",
             "CONTRIBUTING.md",
             "CHANGELOG.md",
             "docs/",
             "book/",
-            ".github/skills/",
+            ".github/",
         ],
         suffixes: &[".md"],
         lanes: &["mojibake_check"],
@@ -575,7 +576,11 @@ static PATH_RULES: &[PathRule] = &[
         reason: "MCP server changes need its own test suite and the scripted stdio session",
     },
     PathRule {
-        prefixes: &["scripts/mcp_stdio_smoke.py", ".vscode/mcp.json"],
+        prefixes: &[
+            "scripts/mcp_stdio_smoke.py",
+            ".vscode/mcp.json",
+            ".mcp.json",
+        ],
         suffixes: &[],
         lanes: &["mcp_smoke"],
         reason: "editor wiring and the smoke script must still drive a full protocol session",
