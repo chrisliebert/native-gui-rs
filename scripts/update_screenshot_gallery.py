@@ -6,14 +6,15 @@ Maintains:
   - docs/screenshots/widgets/manifest.json (generated widget-manifest capture
     output for the L4 lane; not committed)
   - docs/screenshot-gallery.md (the single screenshot gallery: one
-    5-platform visual matrix for every app, demo, and core widget)
+    multi-lane visual matrix for every app, demo, and core widget)
   - docs/example-gallery.md (text-only runnable-example index tables, generated
     in place between HTML comment markers; this file embeds no screenshots)
 
 Supported platforms:
   - Windows (Win32)
   - macOS (Cocoa)
-  - Linux (GTK4)
+  - Linux (GTK4, headless Xvfb lane)
+  - Linux (GTK4, live XFCE4/X11 host lane)
   - Android (Android View)
   - iOS (UIKit)
 """
@@ -38,6 +39,8 @@ PLATFORMS = [
         "id": "windows",
         "name": "Windows",
         "backend": "Win32",
+        "column": "Windows (Win32)",
+        "status_label": "Live / In-Progress",
         "default_status": "pending",
         "badge": "Win32",
     },
@@ -45,6 +48,8 @@ PLATFORMS = [
         "id": "macos",
         "name": "macOS",
         "backend": "Cocoa",
+        "column": "macOS (Cocoa)",
+        "status_label": "In Development",
         "default_status": "in-development",
         "badge": "Cocoa",
     },
@@ -52,6 +57,17 @@ PLATFORMS = [
         "id": "linux",
         "name": "Linux",
         "backend": "GTK4",
+        "column": "Linux (GTK4 · Xvfb)",
+        "status_label": "Live Reference",
+        "default_status": "pending",
+        "badge": "GTK4",
+    },
+    {
+        "id": "linux-xfce4",
+        "name": "Linux (XFCE4)",
+        "backend": "GTK4",
+        "column": "Linux (XFCE4 · GTK4)",
+        "status_label": "Live Host Lane",
         "default_status": "pending",
         "badge": "GTK4",
     },
@@ -59,6 +75,8 @@ PLATFORMS = [
         "id": "android",
         "name": "Android",
         "backend": "Android View",
+        "column": "Android (View)",
+        "status_label": "Planned (v2 Mobile)",
         "default_status": "planned",
         "badge": "Android View",
     },
@@ -66,6 +84,8 @@ PLATFORMS = [
         "id": "ios",
         "name": "iOS",
         "backend": "UIKit",
+        "column": "iOS (UIKit)",
+        "status_label": "Planned (v2 Mobile)",
         "default_status": "planned",
         "badge": "UIKit",
     },
@@ -506,19 +526,20 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("# Screenshot Gallery")
     lines.append("")
     lines.append("The single screenshot gallery for `native-gui-rs`: one visual comparison matrix covering")
-    lines.append("every application, demonstration, and core widget, with per-lane cells for the five target")
-    lines.append("platform lanes — captured where evidence exists and marked pending, in development, or")
-    lines.append("planned otherwise.")
+    lines.append("every application, demonstration, and core widget, with per-lane cells for the target")
+    lines.append("desktop lanes — two of them GTK4, the headless CI/Xvfb lane and the live XFCE4 host lane —")
+    lines.append("captured where evidence exists and marked pending, in development, or planned otherwise.")
     lines.append("Runnable-example details live in the [Examples Index](example-gallery.md); CI status and")
     lines.append("capture procedures live in the [Testing Matrix](testing-matrix.md).")
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
     lines.append("")
-    lines.append("Platform backends behind the five target lanes (captured: Windows, Linux; in development:")
-    lines.append("macOS; planned: Android, iOS):")
+    lines.append("Platform backends behind the target lanes (captured: Windows, Linux GTK4 — headless and")
+    lines.append("live-desktop lanes; in development: macOS; planned: Android, iOS):")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
-    lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
+    lines.append("- **Linux (GTK4 · Xvfb)**: GTK4 (`gtk-backend`, reference implementation; headless CI/WSL lane)")
+    lines.append("- **Linux (XFCE4 · GTK4)**: GTK4 on a real XFCE4/X11 desktop session (`scripts/capture_linux_xfce4_screenshots.sh`)")
     lines.append("- **Android**: Android View Hierarchy (`android-backend`, planned in 5-year mobile roadmap)")
     lines.append("- **iOS**: UIKit Scene Hierarchy (`ios-backend`, planned in 5-year mobile roadmap)")
     lines.append("")
@@ -543,7 +564,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         stats = manifest["summary"][pid]
         captured = stats["captured"]
         pct = (captured / total_entries * 100.0) if total_entries > 0 else 0.0
-        status_label = "Live Reference" if pid == "linux" else ("Live / In-Progress" if pid == "windows" else ("In Development" if pid == "macos" else "Planned (v2 Mobile)"))
+        status_label = p.get("status_label", "Planned (v2 Mobile)")
         lines.append(f"| **{p['name']}** | {p['backend']} | {status_label} | {captured} / {total_entries} | {pct:.1f}% |")
     lines.append("")
 
@@ -553,19 +574,19 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         lines.append("")
         lines.append(desc)
         lines.append("")
-        lines.append("| Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |")
-        lines.append("|---|---|---|---|---|---|---|")
+        platform_columns = [p.get("column", p["name"]) for p in manifest["platforms"]]
+        lines.append("| Example / Feature | Description | " + " | ".join(platform_columns) + " |")
+        lines.append("|" + "---|" * (2 + len(platform_columns)))
 
         cat_entries = [e for e in manifest["entries"] if e["category"] == category_name]
         for e in cat_entries:
             doc_link = f"[{e['title']}]({e['widget_doc']})<br/>`{e['id']}`"
             desc_text = e["description"]
-            win_cell = format_matrix_cell(e["platforms"]["windows"], manifest["platforms"][0], e["title"])
-            mac_cell = format_matrix_cell(e["platforms"]["macos"], manifest["platforms"][1], e["title"])
-            lin_cell = format_matrix_cell(e["platforms"]["linux"], manifest["platforms"][2], e["title"])
-            and_cell = format_matrix_cell(e["platforms"]["android"], manifest["platforms"][3], e["title"])
-            ios_cell = format_matrix_cell(e["platforms"]["ios"], manifest["platforms"][4], e["title"])
-            lines.append(f"| {doc_link} | {desc_text} | {win_cell} | {mac_cell} | {lin_cell} | {and_cell} | {ios_cell} |")
+            cells = [
+                format_matrix_cell(e["platforms"][p["id"]], p, e["title"])
+                for p in manifest["platforms"]
+            ]
+            lines.append(f"| {doc_link} | {desc_text} | " + " | ".join(cells) + " |")
         lines.append("")
 
     # Applications
@@ -611,6 +632,12 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("./scripts/capture_gui_widget_screenshots.sh")
     lines.append("# Or capture full suite:")
     lines.append("./scripts/capture_linux_screenshots.sh")
+    lines.append("```")
+    lines.append("")
+    lines.append("#### Linux (XFCE4 · GTK4)")
+    lines.append("To capture the live-desktop lane on a real XFCE4/X11 session (window-scoped by PID, never the root window):")
+    lines.append("```bash")
+    lines.append("./scripts/capture_linux_xfce4_screenshots.sh")
     lines.append("```")
     lines.append("")
     lines.append("#### macOS (Cocoa)")
