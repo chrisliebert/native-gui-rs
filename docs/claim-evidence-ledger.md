@@ -44,7 +44,7 @@ the manual step.
 | CL-007 | Portable ColorDialog: shared RGBA data, events, deterministic Mock injection | `README.md`, `docs/widget-reference.md` | mock-test | `src/pickers.rs`, `docs/widget-reference.md` | partial | `B-095` |
 | CL-008 | Portable FontDialog: shared data, events, deterministic Mock injection | `README.md` | mock-test | `src/pickers.rs` | partial | `B-097` |
 | CL-009 | Portable toolbar with stable ids and the native Win32 composition | `README.md`, `docs/widget-reference.md` | native-smoke | `src/toolbar.rs`, `examples/gui_widget_toolbar.rs` | partial | `B-391`, `B-392` |
-| CL-010 | Desktop accessibility semantics across backends (CAP-001) | `docs/testing-matrix.md`, `docs/cookbook.md` | runtime-at | `src/access.rs`, `docs/testing-matrix.md` | partial | `B-205`, `B-207` |
+| CL-010 | Desktop accessibility semantics across backends (CAP-001) | `docs/testing-matrix.md`, `docs/cookbook.md` | runtime-at | `src/access.rs`, `docs/testing-matrix.md`, `docs/accessibility/gtk-atspi-2026-09-19.txt` | partial | `B-207` |
 | CL-011 | Theming and art provider with native application (CAP-004) | `docs/cookbook.md`, `docs/testing-matrix.md` | screenshot | `src/theme.rs`, `docs/screenshots/windows/widgets/gui_widget_theme.png` | partial | `B-230`, `B-231` |
 | CL-012 | Focus, tab order, and keyboard input contract (CAP-002) | `docs/cookbook.md`, `docs/widget-reference.md` | native-smoke | `src/focus.rs`, `examples/gui_taborder.rs` | partial | `B-224`, `B-225` |
 | CL-013 | Display and monitor metrics (CAP-005) | `docs/widget-reference.md` | native-smoke | `src/displays.rs` | partial | `B-383` |
