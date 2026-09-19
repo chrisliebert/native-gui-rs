@@ -182,6 +182,8 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 
 `native-gui-rs` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
 
+**Deeper reference:** [`docs/architecture/overview.md`](docs/architecture/overview.md) — the module map, seam contract, lifecycle, concurrency, and build topology, with the [architecture hub](docs/architecture/README.md) indexing the decision records.
+
 ### Layered architecture
 
 ```mermaid

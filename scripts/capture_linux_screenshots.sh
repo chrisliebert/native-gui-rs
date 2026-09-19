@@ -115,6 +115,26 @@ mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
 mkdir -p "${LOG_DIR}"
 
+# The lane log appends a dated run header (B-494): a failed run leaves durable
+# evidence instead of overwriting the previous run's record.
+{
+  echo ""
+  echo "=== run $(date -u '+%Y-%m-%d %H:%M:%S UTC') ==="
+  echo "lane: Xvfb (DISPLAY=${DISPLAY:-<xvfb>}) renderer GSK_RENDERER=${GSK_RENDERER:-cairo} GTK_THEME=${GTK_THEME:-Adwaita}"
+} >> "${LOG_DIR}/lane.log"
+
+# Outcome helper (B-494): the console keeps the lane's interface, and every
+# line also lands in the durable lane log and - when an example is in flight -
+# in that example's own log, which previously carried only build and app
+# output, so a failed capture was invisible in the artifact it names.
+outcome() {
+  echo "$*"
+  printf '[%s] %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S')" "$*" >> "${LOG_DIR}/lane.log"
+  if [[ -n "${log_file:-}" ]]; then
+    printf '[lane] %s\n' "$*" >> "${log_file}"
+  fi
+}
+
 export GTK_THEME="${GTK_THEME:-Adwaita}"
 
 # Xvfb has no GPU: without these GTK4 fails EGL/zink driver probing and never
@@ -330,6 +350,7 @@ for example in "${examples[@]}"; do
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"
   fi
   log_file="${LOG_DIR}/${example}.log"
+  printf '=== %s lane run %s ===\n' "${example}" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" > "${log_file}"
 
   auto_open_file_chooser="0"
   if [[ "${example}" == "gui_widget_file_chooser_dialog" ]]; then
@@ -346,16 +367,16 @@ for example in "${examples[@]}"; do
     )
   fi
 
-  echo "[build] cargo build --features ${FEATURE} --example ${example}"
+  outcome "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
-    echo "[fail] ${example}: build failed (see ${log_file})"
+    outcome "[fail] ${example}: build failed (see ${log_file})"
     failures=$((failures + 1))
     continue
   fi
 
   exe="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}/debug/examples/${example}"
   if [[ ! -x "${exe}" ]]; then
-    echo "[fail] ${example}: binary not found at ${exe}"
+    outcome "[fail] ${example}: binary not found at ${exe}"
     failures=$((failures + 1))
     continue
   fi
@@ -363,16 +384,20 @@ for example in "${examples[@]}"; do
   # Launch the binary directly so its PID owns the window we capture. The
   # subshell keeps the working directory at the repo root and 'exec' keeps the
   # PID identical to the example process.
-  echo "[run] ${exe}"
+  outcome "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
     export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+    # GTK4 carries its own input-method handling; a host GTK_IM_MODULE (fcitx
+    # and friends) only produces 'No IM module matching' noise in every
+    # capture log (B-494).
+    unset GTK_IM_MODULE
     exec env "${gallery_env[@]}" "${exe}"
-  ) >"${log_file}" 2>&1 &
+  ) >>"${log_file}" 2>&1 &
   app_pid=$!
 
   if ! wid="$(wait_for_window "${app_pid}")"; then
-    echo "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
+    outcome "[fail] ${example}: no visible example window within ${WINDOW_TIMEOUT}s (see ${log_file})"
     failures=$((failures + 1))
     graceful_stop "${app_pid}"
     wait "${app_pid}" >/dev/null 2>&1 || true
@@ -382,9 +407,9 @@ for example in "${examples[@]}"; do
   sleep "${STARTUP_DELAY}"
 
   if capture_window "${wid}" "${dest_file}"; then
-    echo "[ok] ${dest_file} (window ${wid})"
+    outcome "[ok] ${dest_file} (window ${wid})"
   else
-    echo "[fail] ${example}: capture of window ${wid} failed"
+    outcome "[fail] ${example}: capture of window ${wid} failed"
     failures=$((failures + 1))
   fi
 
@@ -401,5 +426,5 @@ elif command -v python >/dev/null 2>&1; then
   python "${ROOT_DIR}/scripts/update_screenshot_gallery.py"
 fi
 
-echo "Linux capture finished with ${failures} failures."
+outcome "Linux capture finished with ${failures} failures."
 exit "${failures}"

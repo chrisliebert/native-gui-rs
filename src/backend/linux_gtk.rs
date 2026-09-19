@@ -37,7 +37,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         .chunks_exact(surface.width() as usize * 4)
         .enumerate()
     {
-        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
+        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
             let alpha = f64::from(pixel[3]) / 255.0;
             let offset = row * stride as usize + column * 4;
             data[offset] = (f64::from(pixel[2]) * alpha) as u8;
@@ -53,7 +53,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         height,
         stride,
     ) {
-        ctx.set_source_surface(&image, 0.0, 0.0);
+        let _ = ctx.set_source_surface(&image, 0.0, 0.0);
         let _ = ctx.paint();
     }
 }
@@ -203,6 +203,31 @@ fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
     if !properties.is_empty() {
         widget.update_property(&properties);
     }
+    if let Some(name) = spec.accessibility.name.as_deref() {
+        apply_label_to_child_label(widget, name);
+    }
+}
+
+/// Mirrors an accessible name onto a button's child label (B-205 evidence).
+///
+/// GTK computes a button's accessible name from its child label and ignores
+/// the button's own `Label` property, so an empty-text button (colour swatch,
+/// icon button) stays unnamed for AT-SPI even though `update_property` reports
+/// success. Raw-GTK 4.14 reproducers captured in the B-205 evidence run show
+/// the property applied to the child label wins for both empty and non-empty
+/// labels, so setting it here makes the announced name follow
+/// `set_accessible_name` without touching the visible text.
+fn apply_label_to_child_label(widget: &gtk::Widget, name: &str) {
+    let Some(button) = widget.downcast_ref::<gtk::Button>() else {
+        return;
+    };
+    let Some(child) = button.child() else {
+        return;
+    };
+    let Ok(label) = child.downcast::<gtk::Label>() else {
+        return;
+    };
+    label.update_property(&[gtk::accessible::Property::Label(name)]);
 }
 
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
@@ -386,16 +411,10 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
                     _ if other.len() == 1 => other.to_ascii_uppercase(),
                     _ => {
                         let upper = other.to_ascii_uppercase();
-                        if let Some(number) = upper.strip_prefix('F') {
-                            if let Ok(value) = number.parse::<u8>() {
-                                if (1..=24).contains(&value) {
-                                    upper
-                                } else {
-                                    return None;
-                                }
-                            } else {
-                                return None;
-                            }
+                        let number = upper.strip_prefix('F')?;
+                        let value = number.parse::<u8>().ok()?;
+                        if (1..=24).contains(&value) {
+                            upper
                         } else {
                             return None;
                         }
@@ -835,7 +854,7 @@ enum NativeWidget {
     TextArea(gtk::TextView),
     VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
-    ComboBox(gtk::ComboBoxText),
+    ComboBox(gtk::DropDown),
     ProgressBar(gtk::ProgressBar),
     DataList(gtk::ListBox),
     DataGrid(NativeDataGrid),
@@ -952,6 +971,11 @@ pub struct GtkBackend {
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
     window_hosts: HashMap<WidgetId, gtk::Box>,
+    /// Windows whose close request is intercepted (PA-101f); shared with
+    /// each window's `close-request` handler, which reports
+    /// `UiEvent::CloseRequested` and stops the default close while the id
+    /// is present (B-493).
+    close_guards: Rc<RefCell<HashSet<WidgetId>>>,
 }
 
 impl GtkBackend {
@@ -1003,6 +1027,7 @@ impl GtkBackend {
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
+            close_guards: Rc::new(RefCell::new(HashSet::new())),
         }
     }
 
@@ -1245,7 +1270,18 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let close_events = Rc::clone(&events);
+                // Close interception (PA-101f / B-493): a guarded window
+                // reports `CloseRequested` and stays open (the app decides),
+                // mirroring the Win32 `WM_CLOSE` brush-off; an unguarded one
+                // reports `WindowClosed` and proceeds.
+                let close_guards = Rc::clone(&self.close_guards);
                 win.connect_close_request(move |_| {
+                    if close_guards.borrow().contains(&widget_id) {
+                        close_events
+                            .borrow_mut()
+                            .push_back(UiEvent::CloseRequested { widget_id });
+                        return gtk::glib::Propagation::Stop;
+                    }
                     close_events
                         .borrow_mut()
                         .push_back(UiEvent::WindowClosed { widget_id });
@@ -1612,16 +1648,14 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 // The mode is read at click time so `Ui::set_file_chooser_mode`
-                // applies to the next invocation; a cached dialog of a
-                // different mode is dropped and re-created (PG-103).
+                // applies to the next invocation (PG-103). `GtkFileDialog` is
+                // the GTK 4.10 replacement for the retired
+                // `GtkFileChooserNative`: each activation opens a fresh native
+                // dialog and reports the chosen path through its callback.
                 let chooser_modes = Rc::clone(&self.file_chooser_modes);
                 chooser_modes
                     .borrow_mut()
                     .insert(spec.id, spec.file_chooser_mode);
-                let chooser_state = Rc::new(RefCell::new(
-                    None::<(gtk::FileChooserNative, FileChooserMode)>,
-                ));
-                let chooser_state_click = Rc::clone(&chooser_state);
                 button.connect_clicked(move |value| {
                     let owner_window = value
                         .root()
@@ -1632,43 +1666,22 @@ impl Backend for GtkBackend {
                         .copied()
                         .unwrap_or_default();
 
-                    if let Some((chooser, cached_mode)) = chooser_state_click.borrow().as_ref() {
-                        if *cached_mode == mode {
-                            chooser.show();
-                            return;
-                        }
-                    }
-
-                    let (title, action, accept) = match mode {
-                        FileChooserMode::OpenFile => {
-                            ("Select File", gtk::FileChooserAction::Open, "Open")
-                        }
-                        FileChooserMode::PickFolder => (
-                            "Select Folder",
-                            gtk::FileChooserAction::SelectFolder,
-                            "Select Folder",
-                        ),
+                    let (title, accept) = match mode {
+                        FileChooserMode::OpenFile => ("Select File", "Open"),
+                        FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
                     };
-                    let chooser = gtk::FileChooserNative::new(
-                        Some(title),
-                        owner_window.as_ref(),
-                        action,
-                        Some(accept),
-                        Some("Cancel"),
-                    );
+                    let dialog = gtk::FileDialog::builder()
+                        .title(title)
+                        .modal(true)
+                        .accept_label(accept)
+                        .build();
 
                     let response_events = Rc::clone(&events);
-                    let chooser_state_response = Rc::downgrade(&chooser_state_click);
-                    chooser.connect_response(move |dialog, response| {
-                        let selected = if response == gtk::ResponseType::Accept {
-                            dialog
-                                .file()
-                                .and_then(|file| file.path())
-                                .map(|path| path.to_string_lossy().to_string())
-                        } else {
-                            None
-                        };
-
+                    let report = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
+                        let selected = result
+                            .ok()
+                            .and_then(|file| file.path())
+                            .map(|path| path.to_string_lossy().to_string());
                         response_events
                             .borrow_mut()
                             .push_back(UiEvent::SelectionChanged {
@@ -1676,19 +1689,23 @@ impl Backend for GtkBackend {
                                 selected,
                                 index: None,
                             });
-
-                        if let Some(state) = chooser_state_response.upgrade() {
-                            state.borrow_mut().take();
+                    };
+                    match mode {
+                        FileChooserMode::OpenFile => {
+                            dialog.open(
+                                owner_window.as_ref(),
+                                None::<&gtk::gio::Cancellable>,
+                                report,
+                            );
                         }
-                    });
-
-                    *chooser_state_click.borrow_mut() = Some((chooser, mode));
-                    let chooser = chooser_state_click.borrow();
-                    let chooser = chooser
-                        .as_ref()
-                        .map(|(chooser, _)| chooser)
-                        .expect("file chooser should be retained");
-                    chooser.show();
+                        FileChooserMode::PickFolder => {
+                            dialog.select_folder(
+                                owner_window.as_ref(),
+                                None::<&gtk::gio::Cancellable>,
+                                report,
+                            );
+                        }
+                    }
                 });
 
                 let auto_open = std::env::var("NGRS_AUTO_OPEN_FILE_CHOOSER")
@@ -1734,22 +1751,31 @@ impl Backend for GtkBackend {
                         .filter(|text| !text.is_empty())
                         .unwrap_or_else(|| "Alert".to_owned());
 
-                    let dialog = gtk::MessageDialog::builder()
-                        .modal(true)
-                        .message_type(gtk_alert_message_type(level))
-                        .buttons(gtk::ButtonsType::Ok)
-                        .text(message)
-                        .title(gtk_alert_title(level))
-                        .build();
+                    // `GtkMessageDialog` is deprecated in GTK 4.10, but
+                    // `GtkAlertDialog` exposes no severity channel
+                    // (`message_type`/`title`), so migrating this arm now
+                    // would drop the info/warning/error distinction the
+                    // shared model carries. B-481 tracks the GTK severity
+                    // affordance; migrate together with that item.
+                    #[allow(deprecated)]
+                    {
+                        let dialog = gtk::MessageDialog::builder()
+                            .modal(true)
+                            .message_type(gtk_alert_message_type(level))
+                            .buttons(gtk::ButtonsType::Ok)
+                            .text(message)
+                            .title(gtk_alert_title(level))
+                            .build();
 
-                    if let Some(owner) = owner_window.as_ref() {
-                        dialog.set_transient_for(Some(owner));
+                        if let Some(owner) = owner_window.as_ref() {
+                            dialog.set_transient_for(Some(owner));
+                        }
+
+                        dialog.connect_response(|dialog, _| {
+                            dialog.close();
+                        });
+                        dialog.set_visible(true);
                     }
-
-                    dialog.connect_response(|dialog, _| {
-                        dialog.close();
-                    });
-                    dialog.show();
                 });
 
                 NativeWidget::AlertDialog(button)
@@ -1842,18 +1868,27 @@ impl Backend for GtkBackend {
                 NativeWidget::Checkbox(check)
             }
             WidgetKind::ComboBox => {
-                let combo_box = gtk::ComboBoxText::new();
-                for item in combo_box_options(spec) {
-                    combo_box.append_text(&item);
+                // `GtkDropDown` is the GTK 4.10 replacement for the
+                // deprecated `GtkComboBoxText`; the string list is the item
+                // model and the selection index is the dropdown position.
+                let options = combo_box_options(spec);
+                let option_refs: Vec<&str> = options.iter().map(String::as_str).collect();
+                let combo_box = gtk::DropDown::from_strings(&option_refs);
+                if !options.is_empty() {
+                    combo_box.set_selected(0);
                 }
-                combo_box.set_active(Some(0));
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                combo_box.connect_changed(move |value| {
+                combo_box.connect_selected_notify(move |value| {
+                    let selected = value
+                        .selected_item()
+                        .and_then(|item| item.downcast::<gtk::StringObject>().ok())
+                        .map(|item| item.string().to_string());
+                    let index = value.selected();
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
-                        selected: value.active_text().map(|text| text.to_string()),
-                        index: value.active().map(|index| index as usize),
+                        selected,
+                        index: (index != gtk::INVALID_LIST_POSITION).then_some(index as usize),
                     });
                 });
                 NativeWidget::ComboBox(combo_box)
@@ -1976,7 +2011,7 @@ impl Backend for GtkBackend {
 
                         ctx.set_font_size(14.0);
 
-                        let mut draw_cell =
+                        let draw_cell =
                             |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
                                 let y = if is_frozen_r {
                                     (r as f64) * row_height + clip_y1
@@ -2518,6 +2553,22 @@ impl Backend for GtkBackend {
         )))
     }
 
+    fn set_close_guard(&mut self, widget_id: WidgetId, guarded: bool) -> GuiResult<()> {
+        // Repeat the kind guard on the backend side (the Ui::set_close_guard
+        // contract), so a direct Backend caller gets the same typed error.
+        match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Window(_)) => {}
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_close_guard")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
+        if guarded {
+            self.close_guards.borrow_mut().insert(widget_id);
+        } else {
+            self.close_guards.borrow_mut().remove(&widget_id);
+        }
+        Ok(())
+    }
+
     fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
         let Some(NativeWidget::Window(window)) = self.widgets.get(&window_id) else {
             return Err(GuiError::WidgetNotFound(window_id.0));
@@ -2576,26 +2627,26 @@ impl Backend for GtkBackend {
             _ => None,
         });
 
-        let mut builder = gtk::MessageDialog::builder()
+        // `GtkAlertDialog` replaces the deprecated `GtkMessageDialog`
+        // (GTK 4.10); button index 0 is the affirmative choice.
+        let dialog = gtk::AlertDialog::builder()
             .modal(true)
-            .message_type(gtk::MessageType::Question)
-            .buttons(gtk::ButtonsType::YesNo)
-            .text(title)
-            .secondary_text(message);
-        if let Some(window) = &parent {
-            builder = builder.transient_for(window);
-        }
-        let dialog = builder.build();
+            .message(title)
+            .detail(message)
+            .buttons(["Yes", "No"])
+            .build();
 
         let events = Rc::clone(&self.events);
-        dialog.connect_response(move |dialog, response| {
-            events.borrow_mut().push_back(UiEvent::DialogResponse {
-                token,
-                confirmed: response == gtk::ResponseType::Yes,
-            });
-            dialog.destroy();
-        });
-        dialog.show();
+        dialog.choose(
+            parent.as_ref(),
+            None::<&gtk::gio::Cancellable>,
+            move |response| {
+                events.borrow_mut().push_back(UiEvent::DialogResponse {
+                    token,
+                    confirmed: matches!(response, Ok(0)),
+                });
+            },
+        );
         Ok(())
     }
 
@@ -2653,6 +2704,7 @@ impl Backend for GtkBackend {
         widget
             .widget()
             .update_property(&[gtk::accessible::Property::Label(name)]);
+        apply_label_to_child_label(widget.widget(), name);
         Ok(())
     }
 
@@ -2768,7 +2820,10 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ComboBox(combo_box) => {
-                combo_box.set_active(Some(index as u32));
+                let count = combo_box.model().map(|model| model.n_items()).unwrap_or(0);
+                if (index as u32) < count {
+                    combo_box.set_selected(index as u32);
+                }
                 Ok(())
             }
             NativeWidget::DataList(list)
@@ -3962,6 +4017,63 @@ mod tests {
             .get(&id)
             .map(|widget| widget.widget().is_focus())
             .unwrap_or(false)
+    }
+
+    /// PA-101f on GTK (B-493): a guarded window reports `CloseRequested` and
+    /// survives the close attempt; lifting the guard lets the same request
+    /// through as `WindowClosed`.
+    #[test]
+    fn close_guard_intercepts_and_reports_close_requested() {
+        let mut backend = backend();
+        let window = create(&mut backend, 1, WidgetKind::Window, Some("Guarded"));
+        let native = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(window)) => window.clone(),
+            _ => panic!("the created widget must be a window"),
+        };
+        native.present();
+        let _ = events(&mut backend);
+
+        backend
+            .set_close_guard(window, true)
+            .expect("guard registers");
+        native.close();
+        let guarded = events(&mut backend);
+        assert!(
+            guarded
+                .iter()
+                .any(|event| matches!(event, UiEvent::CloseRequested { widget_id } if *widget_id == window)),
+            "guarded close reports CloseRequested: {guarded:?}"
+        );
+        assert!(
+            !guarded
+                .iter()
+                .any(|event| matches!(event, UiEvent::WindowClosed { .. })),
+            "guarded close must not report WindowClosed: {guarded:?}"
+        );
+
+        // The window survived the intercepted request, so the same close
+        // request now proceeds once the app lifts the guard.
+        backend.set_close_guard(window, false).expect("guard lifts");
+        native.close();
+        let unguarded = events(&mut backend);
+        assert!(
+            unguarded.iter().any(
+                |event| matches!(event, UiEvent::WindowClosed { widget_id } if *widget_id == window)
+            ),
+            "un-guarded close reports WindowClosed: {unguarded:?}"
+        );
+    }
+
+    /// The close guard is a `Window`-only property; other kinds keep the
+    /// shared typed rejection.
+    #[test]
+    fn close_guard_rejects_non_window_kinds() {
+        let mut backend = backend();
+        let label = create(&mut backend, 1, WidgetKind::Label, Some("no"));
+        let error = backend
+            .set_close_guard(label, true)
+            .expect_err("label cannot be guarded");
+        assert_eq!(error, GuiError::UnsupportedWidget("set_close_guard"));
     }
 
     /// Drains events, pumping until at least one shows up (or a deadline

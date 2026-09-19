@@ -55,8 +55,10 @@ flowchart LR
 The verifying script then enforces the manifest's invariants in both directions:
 
 - exactly one manifest entry per `gui_widget_*` example (no gaps, no orphans);
-- every `captured` entry's PNG exists and is non-trivial (> 1 KB — the "blank
-  capture" guard);
+- every `captured` entry's PNG exists and passes the content probe
+  (`scripts/check_screenshot_content.py`): a size floor backstops hosts
+  without Pillow, and a mostly-uniform frame fails while a sparse-but-real
+  window passes (the by-design empty Window cell is exempt);
 - every gallery reference in the docs resolves to a manifest entry, and every
   manifest entry is referenced by the gallery.
 

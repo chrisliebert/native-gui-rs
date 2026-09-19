@@ -226,9 +226,9 @@ flowchart TD
 ```
 
 *Figure 4 — Call anatomy for a single setter. The applicability table in `src/widgets.rs`
-(`WidgetProperty`, B-380) is the single source of truth; the `Ui`, Mock, and Win32 guards
-are derived from it and a table-driven test asserts the guard matrix over every
-property × kind pair.*
+(`WidgetProperty`, B-380) is the single source of truth; the `Ui` guard and every backend
+guard (Mock, Win32, GTK via B-388, Cocoa via B-387) ask the same table, and a
+table-driven test asserts the guard matrix over every property × kind pair.*
 
 The error vocabulary is small and typed, and each variant has a distinct caller action:
 
@@ -360,7 +360,7 @@ always present — which is what makes headless CI meaningful.*
 | `windows-backend` | `windows`, `windows-core` deps, `windows_win32.rs` | Windows target gate; never combine with another native feature |
 | `cocoa-backend` | `cocoa`, `objc` deps, `macos_cocoa.rs` | macOS target gate; in development (compile-verified off-Mac) |
 | `vulkan-demo` | `ash` — the `VulkanCanvas` demo surface | Backend-independent opt-in |
-| `property-grid`, `styled-text`, `webview` | Advanced-control families (ADV-002) | Feature-gated; `host_advanced_control` refuses with a typed error where unimplemented (Mock and Win32 host PropertyGrid today) |
+| `property-grid`, `styled-text`, `webview` | Advanced-control families (ADV-002); `advanced-controls` aggregates all three | Feature-gated; `host_advanced_control` refuses with a typed error where unimplemented (Mock and Win32 host PropertyGrid today) |
 | `bench` | Criterion toolchain for the bench targets | Host-only; keeps the default example/test graph free of it (B-452) |
 
 Consequences worth knowing: `cargo check --examples` must pass on every platform with

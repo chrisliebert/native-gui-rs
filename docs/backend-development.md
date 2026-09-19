@@ -31,6 +31,36 @@ Trait methods are added with default implementations whenever a backend cannot
 support them yet (for example `reparent` delegates to `add_child`, and
 `wake_handle` defaults to `None`). This keeps the contract additive.
 
+### How each lane gets callbacks back to the backend
+
+Native callbacks cannot hold a `&mut Ui` or reach shared state directly, so each
+lane bridges them differently — but always into the same normalized `UiEvent`
+vocabulary. This is the orientation map for sections 2–5:
+
+```mermaid
+flowchart LR
+    subgraph WIN["Win32"]
+        W1["Child control notification"] --> W2["WM_COMMAND / WM_NOTIFY at the parent window"]
+        W2 --> W3["Re-posted as a private WM_BRIDGED_* message"]
+        W3 --> W4["map_message_to_event - UiEvent"]
+    end
+    subgraph GTK["GTK4"]
+        G1["g_signal callback"] --> G2["Rc/RefCell VecDeque of UiEvent"]
+        G2 --> G3["wait_event iterates the glib MainContext"]
+    end
+    subgraph COCOA["Cocoa"]
+        C1["NGRSActionTarget / delegate callback"] --> C2["Thread-local registries plus retained event objects"]
+        C2 --> C3["Pump maps to UiEvent"]
+    end
+    subgraph MOCK["Mock"]
+        M1["push_event in tests"] --> M2["Backend event queue"] --> M3["poll_event / wait_event"]
+    end
+```
+
+*Figure 1 — The four callback bridges. The mechanisms differ per lane (message
+re-posting, refcounted signal queues, thread-local registries, direct injection); the
+output vocabulary is identical, which is what keeps Mock the semantic reference.*
+
 To add a widget kind or an accessor, start with
 `docs/widget-expansion-roadmap.md` (doc-first), then implement **Mock + at
 least one native backend** with a `gui_*` example and Mock tests. The
@@ -59,10 +89,12 @@ dedicated `NgrsDataGrid` class.
 
 **Event bridge.** Child controls don't run `window_proc`, so their
 notifications travel to the parent as `WM_COMMAND`, which re-posts them as
-private messages (`WM_BRIDGED_*`, `0x8001`–`0x8011`). `map_message_to_event`
+private messages (`WM_BRIDGED_*` in the `0x8001`–`0x801C` block). `map_message_to_event`
 then translates them uniformly — this is where pointer, keyboard, grid, drop,
-and dialog events become `UiEvent`s. `WM_TASK_WAKE` (`0x800D`) is the
-`UiProxy` wake hook (`PostThreadMessageW`, with a forced message queue).
+and dialog events become `UiEvent`s. The task wake is `WM_TASK_WAKE` (`0x801D`),
+the `UiProxy` wake hook (`PostThreadMessageW`, with a forced message queue), kept
+outside the bridged block; a compile-time `PRIVATE_MESSAGE_IDS` guard fails the
+build if two private ids ever collide (B-497).
 
 **Focus (B-224).** `set_focusable` toggles `WS_TABSTOP`; `set_focus` calls
 `SetFocus` (hidden or disabled widgets return a typed error) and the

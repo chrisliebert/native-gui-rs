@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 54 — Architecture documentation section with visuals (B-496, 2026-09-19)
+
+- Scope: `book/part-1-foundations/ch-04-architecture.md`, `book/meta/SOURCES.md`.
+- Changes: Chapter 4's layers section now points at the repository's new architecture
+  section — `docs/architecture/overview.md`, whose Mermaid figures cover the module
+  dependency map, the seam's default taxonomy, the guard/typed-error call anatomy, the
+  widget and window lifecycle state machines, the concurrency and publish-order
+  pipeline, and the compile-time build topology (every figure verified against `src/`
+  at this revision), plus the `docs/architecture/` hub with the ADR registry — and the
+  chapter's *Sources* line lists both. SOURCES gains the overview and hub as
+  co-maintained sources of Chapter 4 so the figure set and the chapter stay in step.
+  The founding decision record moved to `docs/architecture/ADR-001-widgetspec-typing.md`
+  with a pointer stub at the old path. Ledger unchanged (word delta well under 0.1 pp).
+- Verification: relative links checked by inspection against the tree; `python
+  scripts/check_book.py` was not run in this session (no terminal available) — run it
+  before release together with `python scripts/check_backlog.py` and
+  `python scripts/check_mojibake.py`.
+- Trigger: user request 2026-09-19 ("make sure architecture is well documented with
+  good visuals"); filed as ARCH-DOC-001 (B-496).
+
 ## Pass 53 — Wave-2 figures: front matter, part heroes, first Cocoa and parity set (B-488, 2026-09-19)
 
 - Scope: `book/front/01-preface.md`, all six `book/part-*/00-part-intro.md`,

@@ -289,9 +289,9 @@ generated capture output (not committed). Schema:
 Rules:
 
 - Every `gui_widget_*.rs` example has exactly one entry with `status == "captured"` after the L4 step runs.
-- Every `screenshot` path must resolve to an existing PNG.
+- Every `screenshot` path must resolve to an existing PNG and pass the content probe (`scripts/check_screenshot_content.py`): sparse-but-real windows pass, mostly-uniform frames fail (B-491).
 - Every image reference in the [Screenshot Gallery](screenshot-gallery.md) must resolve to a manifest entry.
-- `scripts/verify_screenshot_manifest.sh` enforces all three and exits non-zero on any mismatch.
+- `scripts/verify_screenshot_manifest.sh` enforces all of these and exits non-zero on any mismatch.
 
 ## How to add a feature screenshot
 

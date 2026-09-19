@@ -55,7 +55,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `DataGrid` | `gtk::TextView`-based grid | gesture-based cell events (see below) |
 | `TextInput` | `gtk::Entry` | `changed` → `TextChanged`; `activate` → `TextSubmitted` |
 | `TextArea` | `gtk::TextView` in a scrolled window | buffer changes → `TextChanged` |
-| `ComboBox` | `gtk::ComboBoxText` | `changed` → `SelectionChanged` (with index) |
+| `ComboBox` | `gtk::DropDown` (string list) | `notify::selected` → `SelectionChanged` (with index) |
 | `ProgressBar` | `gtk::ProgressBar` | — |
 | `Canvas` | `gtk::DrawingArea` | drawing func replays the scene; controllers emit pointer/key events |
 | `VulkanCanvas` | `gtk::DrawingArea` + native window handle | handle surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
@@ -127,8 +127,8 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
 
-![GTK4 ComboBoxText in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
-*Figure 20.3: A ComboBoxText in the default Adwaita style — CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
+![GTK4 DropDown in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
+*Figure 20.3: A `GtkDropDown` in the default Adwaita style — CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
 
 ## Accessibility metadata
 
@@ -155,11 +155,12 @@ control class, so the shared role table does not replace GTK's native semantics.
   borrowed from the implementation because it matters: clipboard reads are
   asynchronous in GTK4, and the backend resolves them without blocking the loop
   forever.
-- **Dialogs.** The confirm flow builds a modal `gtk::MessageDialog`
-  (`ButtonsType::YesNo`, `MessageType::Question`) transient for the first window,
-  wire `connect_response` into `UiEvent::DialogResponse`, and destroy the dialog.
-  File choosers and alerts use the GTK-native dialogs behind the shared widgets;
-  alert levels map to `MessageType` severities (Chapter 11).
+- **Dialogs.** The confirm flow builds a modal `gtk::AlertDialog`
+  (`buttons(["Yes", "No"])`) parented to the first window and pushes
+  `UiEvent::DialogResponse` from its `choose` callback.
+  File choosers use `gtk::FileDialog` behind the shared widget;
+  alert levels map to `MessageType` severities on the alert display
+  (Chapter 11).
 
 ![GTK4 Entry with focus ring and typed text on Linux](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)
 *Figure 20.2: A gtk::Entry with the Adwaita focus ring; changed/activate signals feed TextChanged and TextSubmitted through the queueing discipline above (gui_widget_text_input).*
@@ -189,7 +190,8 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `clicked` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
 | `toggled` | CheckButton (checkbox/radio) | `Toggled { checked }` |
 | `value-changed` | Scale, SpinButton | `ValueChanged { value }` |
-| `changed` | ComboBoxText, Entry (date form) | `SelectionChanged { selected, index }` / `DateChanged` |
+| `changed` | Entry (date form) | `DateChanged` |
+| `notify::selected` | DropDown | `SelectionChanged { selected, index }` |
 | `changed` (text) | Entry, TextView buffer | `TextChanged { text }` |
 | `activate` | Entry | `TextSubmitted { text }` |
 | `switch-page` | Notebook (Tabs) | `SelectionChanged { index }` |

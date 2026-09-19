@@ -13,7 +13,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 1 Why Native | DOC `docs/the-webview-tax.md`, DOC `README.md` (positioning), DOC `docs/benchmarks/comparison.md` |
 | 2 Landscape | DOC `docs/benchmarks/comparison.md`, DOC `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`, SRC `Cargo.toml` |
 | 3 Hello, Window | EX `starter-template/src/main.rs`, SRC `src/app.rs`, SRC `src/prelude.rs`, SRC `src/backend/mod.rs` |
-| 4 Architecture | SRC `src/lib.rs`, `src/ui.rs` (`Backend`), `src/widgets.rs`, `src/events.rs`, DOC `docs/backend-development.md` |
+| 4 | Architecture | SRC `src/lib.rs`, `src/ui.rs` (`Backend`), `src/widgets.rs`, `src/events.rs`, DOC `docs/backend-development.md`, DOC `docs/architecture/overview.md` (figures + module map), DOC `docs/architecture/README.md` (ADR registry) |
 | 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), SRC `src/toolbar.rs`, DOC `docs/widget-reference.md` |
 | 6 Notepad | EX `examples/gui_notepad.rs`, `examples/mock_notepad.rs`, `examples/common/notepad_core.rs` |
 | 7 Bootstrap & Routing | SRC `src/app.rs`, `src/routes.rs`, `src/bindings.rs`, `src/prelude.rs`, EX `examples/first_app.rs`, `examples/dx_api_prototype.rs` |

@@ -1,0 +1,160 @@
+# GTK AT-SPI accessibility evidence (B-205 / CAP-001b)
+#
+# Captured 2026-09-19 on the XFCE4/X11 session: GTK 4.14.5, at-spi2-core
+# 2.52.0, python3-pyatspi 2.46.1, harness scripts/atspi_dump.py.
+#
+# Regenerate:
+#   cargo build --features gtk-backend --example gui_access --example gui_paint
+#   GDK_BACKEND=x11 ./target/debug/examples/gui_access &
+#   python3 scripts/atspi_dump.py --window "Accessibility inspector" --out tree.txt
+#
+# Proven by this artifact:
+# - Accessible names and descriptions set through Ui::set_accessible_name /
+#   set_accessible_description reach AT-SPI for text inputs, lists, sliders,
+#   progress bars, and buttons, through the live setter path.
+# - GTK computes a button's accessible name from its child label and ignores
+#   the button's own Label property; the 2026-09-19 backend fix mirrors the
+#   name onto the child label, so empty-text buttons (gui_paint's palette
+#   swatches) announce Black/White/... instead of staying unnamed.
+# - Known limit (B-499): GtkDrawingArea cannot be named or described this way;
+#   the Canvas node reports as an unnamed focusable panel.
+# - Application name shows as "Unnamed" for these apps on the bus (B-500).
+#
+# Raw-GTK 4.14.5 ground truth (C reproducer against system gtk4, same session;
+# confirms the button and drawing-area behaviour is upstream GTK, not a
+# native-gui-rs defect):
+#   empty-label button + Label property         -> unnamed
+#   texted button + Label property on button    -> visible text wins
+#   texted button + Label property on child     -> child property wins
+#   GtkDrawingArea + Label property             -> unnamed focusable panel
+#   GtkEntry + Label property                   -> name honoured
+#
+# === gui_access (CAP-001 demo form: names + descriptions on every control) ===
+# AT-SPI tree: Unnamed / Accessibility inspector — accessible names, roles, state (CAP-001) (pid ?)
+[frame] Accessibility inspector — accessible names, roles, state (CAP-001) [showing,visible]
+  [panel] (unnamed) [showing,visible]
+    [scroll pane] (unnamed) [focusable,showing,visible]
+      [panel] (unnamed) [showing,visible]
+        [panel] (unnamed) [showing,visible]
+          [label] Every control below carries an accessible name; the inspector reads the shared role/state model. [showing,visible]
+          [label] User name [showing,visible]
+          [text] User name — desc: Name of the account owner; typed edits announce as text changes. [focusable,focused,showing,visible]
+          [check box] Send release notes — desc: Checked while release notes should be emailed; the state row reports the toggle. [focusable,showing,visible]
+            [panel] (unnamed) [showing,visible]
+            [label] Send release notes [showing,visible]
+          [label] Volume [showing,visible]
+          [slider] Volume — desc: Preview volume; assistive technology steps it with the increment and decrement actions. [focusable,showing,visible]
+          [label] Import progress [showing,visible]
+          [progress bar] Import progress — desc: Read-only progress of the running import. [showing,visible]
+          [label] Plan [showing,visible]
+          [list] Plan — desc: Selects the account plan; the state row reports whether a row is selected. [focusable,showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Starter [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Team [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Enterprise [showing,visible]
+          [push button] Save document — desc: Writes the document to disk (press action). [focusable,showing,visible]
+            [label] Save document [showing,visible]
+          [push button] Delete document — desc: Disabled until the document has been saved; announces as unavailable. [focusable,showing,visible]
+            [label] Delete document [showing,visible]
+          [check box] Disable Delete button — desc: Toggles the Delete button so the state projection is visible live. [focusable,showing,visible]
+            [panel] (unnamed) [showing,visible]
+            [label] Disable Delete button [showing,visible]
+          [label] Accessibility inspector (live) [showing,visible]
+          [list] Inspector readout [focusable,showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Window: role=window name="(control text)" state={enabled:true, checked:n/a, selected:false} actions=[] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Form root: role=container name="(control text)" state={enabled:true, checked:n/a, selected:false} actions=[] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] User name field: role=textinput name="User name" state={enabled:true, checked:n/a, selected:false} actions=[] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Subscribe: role=checkbox name="Send release notes" state={enabled:true, checked:yes, selected:false} actions=[toggle,press] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Volume slider: role=slider name="Volume" state={enabled:true, checked:n/a, selected:false} actions=[increment,decrement] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Import progress: role=progressbar name="Import progress" state={enabled:true, checked:n/a, selected:false} actions=[] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Plan list: role=list name="Plan" state={enabled:true, checked:n/a, selected:true} actions=[select] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Save button: role=button name="Save document" state={enabled:true, checked:n/a, selected:false} actions=[press] [showing,visible]
+            [list item] (unnamed) [focusable,showing,visible]
+              [label] Delete button: role=button name="Delete document" state={enabled:false, checked:n/a, selected:false} actions=[press] [showing,visible]
+          [label] 9 controls labelled · 5 with actions · 1 unavailable · state rows follow the live widgets [showing,visible]
+
+# === gui_paint (palette swatches named via the child-label fix; canvas unnamed per B-499) ===
+# AT-SPI tree: Unnamed / Paint — Untitled (pid ?)
+[frame] Paint — Untitled [showing,visible]
+  [panel] (unnamed) [showing,visible]
+    [menu bar] (unnamed) [showing,visible]
+      [menu item] File [focusable,showing,visible]
+        [label] File [showing,visible]
+      [menu item] Edit [focusable,showing,visible]
+        [label] Edit [showing,visible]
+      [menu item] Help [focusable,showing,visible]
+        [label] Help [showing,visible]
+    [scroll pane] (unnamed) [focusable,showing,visible]
+      [panel] (unnamed) [showing,visible]
+        [panel] (unnamed) [showing,visible]
+          [scroll pane] (unnamed) [focusable,showing,visible]
+            [panel] (unnamed) [showing,visible]
+              [panel] (unnamed) [showing,visible]
+                [push button] Pencil — desc: Pencil tool [focusable,focused,showing,visible]
+                  [label] Pencil [showing,visible]
+                [push button] Eraser — desc: Eraser tool [focusable,showing,visible]
+                  [label] Eraser [showing,visible]
+                [push button] Line — desc: Line tool [focusable,showing,visible]
+                  [label] Line [showing,visible]
+                [push button] Rectangle — desc: Rectangle tool [focusable,showing,visible]
+                  [label] Rectangle [showing,visible]
+                [push button] Ellipse — desc: Ellipse tool [focusable,showing,visible]
+                  [label] Ellipse [showing,visible]
+                [push button] Fill — desc: Fill tool [focusable,showing,visible]
+                  [label] Fill [showing,visible]
+                [push button] Picker — desc: Picker tool [focusable,showing,visible]
+                  [label] Picker [showing,visible]
+                [label] Size [showing,visible]
+                [spin button] (unnamed) [focusable,showing,visible]
+                [push button] Open Image… [focusable,showing,visible]
+                  [label] Open Image… [showing,visible]
+          [scroll pane] (unnamed) [focusable,showing,visible]
+            [panel] (unnamed) [showing,visible]
+              [panel] (unnamed) [showing,visible]
+                [push button] Black [focusable,showing,visible]
+                  [label] Black [showing,visible]
+                [push button] White [focusable,showing,visible]
+                  [label] White [showing,visible]
+                [push button] Gray [focusable,showing,visible]
+                  [label] Gray [showing,visible]
+                [push button] Dark red [focusable,showing,visible]
+                  [label] Dark red [showing,visible]
+                [push button] Red [focusable,showing,visible]
+                  [label] Red [showing,visible]
+                [push button] Orange [focusable,showing,visible]
+                  [label] Orange [showing,visible]
+                [push button] Yellow [focusable,showing,visible]
+                  [label] Yellow [showing,visible]
+                [push button] Green [focusable,showing,visible]
+                  [label] Green [showing,visible]
+                [push button] Teal [focusable,showing,visible]
+                  [label] Teal [showing,visible]
+                [push button] Light blue [focusable,showing,visible]
+                  [label] Light blue [showing,visible]
+                [push button] Blue [focusable,showing,visible]
+                  [label] Blue [showing,visible]
+                [push button] Dark blue [focusable,showing,visible]
+                  [label] Dark blue [showing,visible]
+                [push button] Purple [focusable,showing,visible]
+                  [label] Purple [showing,visible]
+                [push button] Pink [focusable,showing,visible]
+                  [label] Pink [showing,visible]
+                [push button] Brown [focusable,showing,visible]
+                  [label] Brown [showing,visible]
+                [push button] Light green [focusable,showing,visible]
+                  [label] Light green [showing,visible]
+          [scroll pane] (unnamed) [focusable,showing,visible]
+            [panel] (unnamed) [showing,visible]
+              [panel] (unnamed) [showing,visible]
+                [panel] (unnamed) [focusable,showing,visible]
+          [label] 800×600 · Pencil · Untitled · saved · pos 1114,570 [showing,visible]

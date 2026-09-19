@@ -117,6 +117,7 @@ checkout. CI runs `cargo test -p ngrs-mcp` plus `python3 scripts/mcp_stdio_smoke
 - `docs/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/mcp.md` — the `ngrs-mcp` guide: editor/CLI/adopter setup, the tool, resource, and prompt surfaces, the backlog coordination protocol, and the security/consent model.
 - `docs/widget-reference.md` — per-widget API reference.
+- `docs/architecture/` — the architecture documentation home: `README.md` (reading paths, architecture-doc index, ADR registry) and `overview.md` (the figure-backed deep reference — module map, seam defaults, lifecycle, concurrency, build topology). Keep it in sync with `README.md` § Architecture and book Chapter 4.
 - `docs/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
 - `docs/testing-matrix.md` — canonical live matrix and capture workflow (no images; every screenshot lives in `docs/screenshot-gallery.md`, the single generated visual gallery).

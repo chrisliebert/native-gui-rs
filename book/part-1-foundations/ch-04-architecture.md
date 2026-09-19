@@ -75,6 +75,11 @@ flowchart TB
 
 *Figure 4.1: The layered architecture. Your application depends only on the middle layers; the seam is the only place platform code exists.*
 
+The repository keeps a reference version of this map with the module-level dependency
+rules, the seam's default taxonomy, the lifecycle state machines, the concurrency and
+publish-order pipeline, and the compile-time build topology — each drawn as a figure
+verified against `src/` — in `docs/architecture/overview.md`.
+
 Three properties of this picture do most of the work:
 
 1. **Your application code sits above the shared model and never below it.** An app
@@ -270,6 +275,6 @@ the library, and it is worth adopting in your own applications.
 
 *Sources:* `src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`,
 `src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
-`docs/backend-development.md`.
+`docs/backend-development.md`, `docs/architecture/overview.md`.
 
 **Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →
