@@ -356,16 +356,25 @@ pub trait Backend {
     }
     /// Applies a resolved theme so native controls can restyle (CAP-004).
     ///
-    /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
+    /// Method group: theming. Default: returns
+    /// [`GuiError::UnsupportedCapability`] with key `"theme"`; a backend
     /// without a native theming mapping must not silently ignore the request.
-    /// GTK/Win32/Cocoa application lands in B-230.
+    /// Mock: stores the theme (reference behavior; capabilities are
+    /// injectable for tests). Native parity: GTK reloads one display CSS
+    /// provider in place, Win32 re-applies brushes/colors to existing widgets,
+    /// Cocoa switches the app appearance and re-styles views (owner B-230;
+    /// GTK runtime evidence B-471).
     fn set_theme(&mut self, _theme: &Theme) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme".to_owned()))
     }
     /// Applies a per-widget theme override (CAP-004).
     ///
-    /// Default: returns [`GuiError::UnsupportedCapability`] (see
-    /// [`Backend::set_theme`]).
+    /// Method group: theming. Default: returns
+    /// [`GuiError::UnsupportedCapability`] with key `"theme override"` (see
+    /// [`Backend::set_theme`]). Mock: records the override per widget and
+    /// answers [`GuiError::WidgetNotFound`] for unknown ids. Native parity:
+    /// unsupported combinations return [`GuiError::UnsupportedWidget`], and
+    /// Win32/Cocoa report padding as key `"theme override padding"`.
     fn set_theme_override(
         &mut self,
         _widget_id: WidgetId,
@@ -375,22 +384,32 @@ pub trait Backend {
     }
     /// Clears the per-widget theme overrides (CAP-004).
     ///
-    /// Default: returns [`GuiError::UnsupportedCapability`] (see
-    /// [`Backend::set_theme`]).
+    /// Method group: theming. Default: returns
+    /// [`GuiError::UnsupportedCapability`] with key `"theme override"` (see
+    /// [`Backend::set_theme_override`]). Mock: drops the recorded overrides
+    /// for the widget. Native parity: GTK removes the override CSS classes,
+    /// Win32/Cocoa restore the previous background/font state.
     fn clear_theme_overrides(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme override".to_owned()))
     }
     /// Reports the backend's system light/dark detection support (CAP-004c).
     ///
-    /// Default: [`ThemeCapabilities::none`] — a capability query, so an
-    /// honest default instead of the typed error used by setters.
+    /// Method group: theming (capability query). Default:
+    /// [`ThemeCapabilities::none`] — a capability query, so an honest default
+    /// instead of the typed error used by setters. Mock: reports its
+    /// injectable reference set. Native parity: GTK reports the full set,
+    /// Win32/Cocoa report their lane flags (owner B-231).
     fn theme_capabilities(&self) -> ThemeCapabilities {
         ThemeCapabilities::none()
     }
     /// Returns the OS light/dark preference when the backend can detect it
     /// (CAP-004c); `None` means unknown or unsupported.
     ///
-    /// Change notifications arrive as [`UiEvent::ThemeChanged`].
+    /// Method group: theming (capability query). Default: `None` — an honest
+    /// "unknown" instead of a guess. Mock: returns its injectable
+    /// `system_theme`. Native parity: GTK reads the settings theme; Win32 and
+    /// Cocoa per B-231. Change notifications arrive as
+    /// [`UiEvent::ThemeChanged`].
     fn system_theme_mode(&self) -> Option<ThemeMode> {
         None
     }
@@ -4689,9 +4708,11 @@ mod tests {
         let token = proxy.start_task();
         proxy.set_text(label, "first").expect("post");
         proxy.set_value(progress, 25).expect("post");
-        proxy.set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
+        proxy
+            .set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
             .expect("post");
-        proxy.set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
+        proxy
+            .set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
             .expect("post");
         proxy.set_text(label, "second").expect("post");
         proxy.progress(&token, 25.0).expect("post");
@@ -4702,8 +4723,16 @@ mod tests {
             Some("start")
         );
         assert_eq!(ui.widget(progress).and_then(|spec| spec.value), None);
-        assert!(ui.widget(data_list).map(|spec| spec.data_list_items.clone()).unwrap_or_default().is_empty());
-        assert!(ui.widget(grid).map(|spec| spec.data_grid_rows.clone()).unwrap_or_default().is_empty());
+        assert!(ui
+            .widget(data_list)
+            .map(|spec| spec.data_list_items.clone())
+            .unwrap_or_default()
+            .is_empty());
+        assert!(ui
+            .widget(grid)
+            .map(|spec| spec.data_grid_rows.clone())
+            .unwrap_or_default()
+            .is_empty());
 
         let report = ui.drain_task_commands();
         assert_eq!(

@@ -168,14 +168,16 @@ fn emit_tool_click(
 ) {
     match toolbar::click_tool(&mut items.borrow_mut(), tool_id) {
         Ok(toolbar::ToolInteraction::Activated(id)) => {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::ToolActivated { widget_id, tool_id: id });
+            events.borrow_mut().push_back(UiEvent::ToolActivated {
+                widget_id,
+                tool_id: id,
+            });
         }
         Ok(toolbar::ToolInteraction::Dropdown(id)) => {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::ToolDropdown { widget_id, tool_id: id });
+            events.borrow_mut().push_back(UiEvent::ToolDropdown {
+                widget_id,
+                tool_id: id,
+            });
         }
         Ok(toolbar::ToolInteraction::Toggled(changes)) => {
             for (id, checked) in changes {
@@ -2428,9 +2430,12 @@ impl Backend for GtkBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // One model drives the bar (B-492): `items` is the GMenuModel the bar
+        // renders, so submenus appended later show up live. Building the bar
+        // from a separate empty root left the top level unwired and the menu
+        // bar rendered as nothing on both GTK lanes.
         let items = gtk::gio::Menu::new();
-        let root = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
+        let bar = gtk::PopoverMenuBar::from_model(Some(&items));
         self.menus.insert(menu_id, NativeMenu { items, bar });
         Ok(())
     }
@@ -2448,9 +2453,10 @@ impl Backend for GtkBackend {
                 parent_id.0
             )));
         };
+        // The submenu's own model receives its children; its bar widget is
+        // never attached (the parent's model references it as a submenu).
         let items = gtk::gio::Menu::new();
-        let root = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
+        let bar = gtk::PopoverMenuBar::from_model(Some(&items));
         parent.items.append_submenu(Some(text), &items);
         self.menus.insert(submenu_id, NativeMenu { items, bar });
         Ok(())
@@ -2945,10 +2951,7 @@ impl Backend for GtkBackend {
         widget_id: WidgetId,
         orientation: ToolbarOrientation,
     ) -> GuiResult<()> {
-        if !matches!(
-            self.widgets.get(&widget_id),
-            Some(NativeWidget::Toolbar(_))
-        ) {
+        if !matches!(self.widgets.get(&widget_id), Some(NativeWidget::Toolbar(_))) {
             return Err(match self.widgets.get(&widget_id) {
                 None => GuiError::WidgetNotFound(widget_id.0),
                 Some(_) => GuiError::UnsupportedWidget("toolbar"),
@@ -4024,7 +4027,10 @@ mod tests {
             assert!(widget.parent().is_some(), "hosted children stay parented");
         }
         assert_eq!(
-            hosted[2].downcast_ref::<gtk::Button>().and_then(|b| b.label()).as_deref(),
+            hosted[2]
+                .downcast_ref::<gtk::Button>()
+                .and_then(|b| b.label())
+                .as_deref(),
             Some("Third"),
             "children keep their attach order"
         );
@@ -4037,7 +4043,9 @@ mod tests {
     fn draw_demo_cube_flags_the_gtk_canvas() {
         let mut backend = backend();
         let canvas = create(&mut backend, 44, WidgetKind::VulkanCanvas, None);
-        backend.draw_demo_cube(canvas).expect("the fallback cube draws");
+        backend
+            .draw_demo_cube(canvas)
+            .expect("the fallback cube draws");
         let NativeWidget::VulkanCanvas(native) = backend.widgets.get(&canvas).unwrap() else {
             panic!()
         };
@@ -4157,8 +4165,12 @@ mod tests {
         );
         let seen = pumped_events(&mut backend);
         assert!(
-            seen.iter()
-                .any(|event| matches!(event, UiEvent::ThemeChanged { mode: ThemeMode::Dark })),
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::ThemeChanged {
+                    mode: ThemeMode::Dark
+                }
+            )),
             "the dark transition is reported: {seen:?}"
         );
 
@@ -4235,7 +4247,8 @@ mod tests {
         theme.spacing.sm = 2;
         backend.set_theme(&theme).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (1, 2, 3)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (1, 2, 3)),
             "the text token reaches the label color"
         );
         let narrow = natural_width(&backend, label);
@@ -4247,19 +4260,22 @@ mod tests {
         larger.spacing.sm = 20;
         backend.set_theme(&larger).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
             "reloading the provider replaces the previous tokens"
         );
         // CSS font metrics land on the next style pass, so wait for the
         // measures to grow instead of reading them once right after the
         // provider reload.
         assert!(
-            pump_until(&mut backend, |backend| natural_width(backend, label) > narrow),
+            pump_until(&mut backend, |backend| natural_width(backend, label)
+                > narrow),
             "typography grows the measured label width: {narrow} -> {}",
             natural_width(&backend, label)
         );
         assert!(
-            pump_until(&mut backend, |backend| natural_height(backend, button) > short),
+            pump_until(&mut backend, |backend| natural_height(backend, button)
+                > short),
             "spacing grows the measured button height: {short} -> {}",
             natural_height(&backend, button)
         );
@@ -4269,12 +4285,14 @@ mod tests {
             .set_theme_override(label, ThemeOverride::Foreground(Color::rgb(9, 8, 7)))
             .unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (9, 8, 7)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (9, 8, 7)),
             "the foreground override wins over the theme token"
         );
         backend.clear_theme_overrides(label).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
             "clearing the override restores the theme token"
         );
     }

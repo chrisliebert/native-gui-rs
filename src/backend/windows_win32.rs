@@ -459,9 +459,65 @@ const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
 const WM_DPICHANGED: u32 = 0x02E0;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
-const WM_TASK_WAKE: u32 = 0x800D;
+///
+/// This is a **thread** message (`PostThreadMessageW`), so it arrives with a
+/// null `hwnd`. It must not share a numeric id with the bridged *window*
+/// messages above: until B-497 it reused `WM_BRIDGED_HSCROLL`'s `0x800D`, and
+/// the pump's early return swallowed every trackbar scroll as
+/// `UiEvent::TasksPending` before the slider arm could run.
+const WM_TASK_WAKE: u32 = 0x801D;
 const VK_RETURN: usize = 0x0D;
 const VK_SPACE: usize = 0x20;
+
+/// Every private message id this backend posts, bridged window messages and
+/// the thread wakeup alike. The compile-time check below keeps them unique, so
+/// a copy-pasted literal fails the build (in every lane that compiles this
+/// file, desktop or not) instead of silently re-mapping a control's input.
+const PRIVATE_MESSAGE_IDS: &[u32] = &[
+    WM_BRIDGED_COMMAND,
+    WM_BRIDGED_TEXT_SUBMIT,
+    WM_BRIDGED_DROP,
+    WM_BRIDGED_GRID_SELECT,
+    WM_BRIDGED_GRID_ACTIVATE,
+    WM_BRIDGED_POINTER_DOWN,
+    WM_BRIDGED_POINTER_MOVE,
+    WM_BRIDGED_POINTER_UP,
+    WM_BRIDGED_KEY_DOWN,
+    WM_BRIDGED_KEY_UP,
+    WM_BRIDGED_GRID_EDIT_FINISHED,
+    WM_BRIDGED_GRID_EDIT_CANCELED,
+    WM_BRIDGED_HSCROLL,
+    WM_BRIDGED_TAB_SELECT,
+    WM_BRIDGED_DATE_CHANGE,
+    WM_BRIDGED_FOCUS_IN,
+    WM_BRIDGED_FOCUS_OUT,
+    WM_BRIDGED_CHAR,
+    WM_BRIDGED_IME_START,
+    WM_BRIDGED_IME_UPDATE,
+    WM_BRIDGED_IME_END,
+    WM_BRIDGED_IME_COMMIT,
+    WM_BRIDGED_CLOSE_REQUEST,
+    WM_BRIDGED_RESIZE,
+    WM_BRIDGED_DPI_CHANGE,
+    WM_BRIDGED_TOOLBAR_DROPDOWN,
+    WM_BRIDGED_TOOLBAR_HOVER,
+    WM_BRIDGED_TOOLBAR_CONTEXT,
+    WM_TASK_WAKE,
+];
+
+/// Compile-time guard (B-497): no two private message ids may collide.
+const _: () = {
+    let ids = PRIVATE_MESSAGE_IDS;
+    let mut i = 0;
+    while i < ids.len() {
+        let mut j = i + 1;
+        while j < ids.len() {
+            assert!(ids[i] != ids[j], "duplicate private message id");
+            j += 1;
+        }
+        i += 1;
+    }
+};
 
 #[derive(Clone, Copy)]
 struct NativeWidget {
@@ -1372,11 +1428,20 @@ impl Win32Backend {
             // Flexible panes consume unused main-axis space. A split pane is
             // the primary flexible child in vertical shells; a one-child
             // container also stretches its only child, matching GTK boxes.
-            let flow_count = planned.iter().filter(|child| child.anchored.is_none()).count();
+            let flow_count = planned
+                .iter()
+                .filter(|child| child.anchored.is_none())
+                .count();
             let total: i32 = planned
                 .iter()
                 .filter(|child| child.anchored.is_none())
-                .map(|child| if horizontal { child.width } else { child.height })
+                .map(|child| {
+                    if horizontal {
+                        child.width
+                    } else {
+                        child.height
+                    }
+                })
                 .sum::<i32>()
                 + AUTO_LAYOUT_GAP * (flow_count.saturating_sub(1) as i32);
             if total < main_available {
@@ -1398,9 +1463,9 @@ impl Win32Backend {
                     if flow_count == 1
                         && planned.len() == 1
                         && planned.first().is_some_and(|child| {
-                            self.widgets.get(&child.id).is_some_and(|widget| {
-                                Self::is_layout_container(widget.kind)
-                            })
+                            self.widgets
+                                .get(&child.id)
+                                .is_some_and(|widget| Self::is_layout_container(widget.kind))
                         })
                     {
                         planned.iter().position(|child| child.anchored.is_none())
@@ -3841,7 +3906,8 @@ impl Backend for Win32Backend {
         }
         self.menu_commands.remove(&command_id);
         self.menu_item_shortcuts.remove(&item_id);
-        self.menu_shortcuts.retain(|_, (_, stored)| *stored != item_id);
+        self.menu_shortcuts
+            .retain(|_, (_, stored)| *stored != item_id);
         self.redraw_menus_for(menu);
         Ok(())
     }
@@ -3871,12 +3937,14 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
-            RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(|e| {
-                GuiError::Backend(format!(
-                    "RemoveMenu failed for submenu {}: {e}",
-                    submenu_id.0
-                ))
-            })?;
+            RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(
+                |e| {
+                    GuiError::Backend(format!(
+                        "RemoveMenu failed for submenu {}: {e}",
+                        submenu_id.0
+                    ))
+                },
+            )?;
             let _ = DestroyMenu(submenu);
         }
 
@@ -4779,7 +4847,11 @@ impl Backend for Win32Backend {
             // canvas class background (B-457). The value is a presence marker
             // only (both checks test `GetPropW(..).0.is_null()`), so store the
             // real handle instead of a fabricated pointer (B-347 pattern).
-            let _ = SetPropW(widget.hwnd, w!("NGRS_DEMO_CUBE"), Some(HANDLE(widget.hwnd.0)));
+            let _ = SetPropW(
+                widget.hwnd,
+                w!("NGRS_DEMO_CUBE"),
+                Some(HANDLE(widget.hwnd.0)),
+            );
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
             let _ = InvalidateRect(Some(widget.hwnd), None, false);
         }
@@ -6957,7 +7029,10 @@ impl Win32Backend {
         const LBN_DBLCLK: u16 = 3;
         const EN_CHANGE: u16 = 0x0300;
 
-        if msg.message == WM_TASK_WAKE {
+        if msg.message == WM_TASK_WAKE && msg.hwnd.0.is_null() {
+            // Thread messages carry no window; a *window* message with this id
+            // (none exists) must fall through to the bridged arms instead of
+            // being misread as the background-task wakeup (B-497).
             return Some(UiEvent::TasksPending);
         }
 
@@ -9447,6 +9522,85 @@ mod tests {
         assert_eq!(after, new_width, "column follows the resized client width");
     }
 
+    /// B-497 runtime evidence: a trackbar `WM_HSCROLL` reaches the pump as
+    /// `ValueChanged`. The bridge re-posts it as a private window message; the
+    /// pre-fix id collided with the thread wakeup, so the pump's first early
+    /// return mis-mapped every drag to `TasksPending` and the slider arm was
+    /// unreachable.
+    #[test]
+    fn bridged_hscroll_maps_to_value_changed() {
+        const WM_HSCROLL: u32 = 0x0114;
+        const TBM_SETPOS: u32 = 0x0405;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsSliderBridge").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Slider bridge"))
+            .expect("window");
+        let slider = ui.create(WidgetKind::Slider, None).expect("slider");
+        ui.attach(window, slider).expect("attach slider");
+        ui.set_range(slider, 0, 100).expect("range");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let slider_hwnd = ui.backend().widgets.get(&slider).expect("slider").hwnd;
+
+        // Drain any bridges queued while the control was created.
+        loop {
+            let mut probe = MSG::default();
+            let got = unsafe {
+                PeekMessageW(
+                    &mut probe,
+                    Some(window_hwnd),
+                    WM_BRIDGED_HSCROLL,
+                    WM_BRIDGED_HSCROLL,
+                    PM_REMOVE,
+                )
+            }
+            .as_bool();
+            if !got {
+                break;
+            }
+        }
+
+        // Move the trackbar, then hand the parent the WM_HSCROLL the control
+        // would send: lParam carries the trackbar handle.
+        unsafe {
+            SendMessageW(slider_hwnd, TBM_SETPOS, Some(WPARAM(1)), Some(LPARAM(42)));
+            SendMessageW(
+                window_hwnd,
+                WM_HSCROLL,
+                Some(WPARAM(0)),
+                Some(LPARAM(slider_hwnd.0 as isize)),
+            );
+        }
+
+        let mut msg = MSG::default();
+        let bridged = unsafe {
+            PeekMessageW(
+                &mut msg,
+                Some(window_hwnd),
+                WM_BRIDGED_HSCROLL,
+                WM_BRIDGED_HSCROLL,
+                PM_REMOVE,
+            )
+        }
+        .as_bool();
+        assert!(bridged, "a trackbar WM_HSCROLL is bridged for the pump");
+
+        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        assert_eq!(
+            event,
+            Some(UiEvent::ValueChanged {
+                widget_id: slider,
+                value: 42,
+            }),
+            "the slider bridge must not be swallowed as TasksPending"
+        );
+    }
+
     /// PA-101f runtime evidence: a guarded window survives `WM_CLOSE` and
     /// reports `CloseRequested`; once the guard is lifted the same message
     /// destroys the window and reports `WindowClosed`.
@@ -11505,8 +11659,7 @@ mod tests {
         let count = |menu| unsafe { GetMenuItemCount(Some(menu)) };
         let read = |menu, position| {
             let mut buffer = [0u16; 128];
-            let len =
-                unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
+            let len = unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
             String::from_utf16_lossy(&buffer[..len.max(0) as usize])
         };
 
@@ -11948,9 +12101,7 @@ mod tests {
             .create(WidgetKind::Window, Some("Demo cube"))
             .expect("window");
         ui.set_size(window, 420, 320).expect("size");
-        let canvas = ui
-            .create(WidgetKind::VulkanCanvas, None)
-            .expect("canvas");
+        let canvas = ui.create(WidgetKind::VulkanCanvas, None).expect("canvas");
         ui.attach(window, canvas).expect("attach");
         ui.show(window).expect("show");
         ui.draw_demo_cube(canvas).expect("draw demo cube");
@@ -11958,7 +12109,10 @@ mod tests {
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
         unsafe {
             let prop = GetPropW(canvas_hwnd, w!("NGRS_DEMO_CUBE"));
-            assert!(!prop.0.is_null(), "draw_demo_cube registers the repaint flag");
+            assert!(
+                !prop.0.is_null(),
+                "draw_demo_cube registers the repaint flag"
+            );
 
             // The app keeps laying out after the draw (and window resizes
             // repaint every child); the cube must survive that repaint

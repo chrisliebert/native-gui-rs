@@ -2221,10 +2221,7 @@ fn menu_item_key_for_id(
     items: &HashMap<(MenuId, MenuItemId), id>,
     item_id: MenuItemId,
 ) -> Option<(MenuId, MenuItemId)> {
-    items
-        .keys()
-        .find(|(_, stored)| *stored == item_id)
-        .copied()
+    items.keys().find(|(_, stored)| *stored == item_id).copied()
 }
 
 struct NativeWidget {
@@ -3196,8 +3193,7 @@ impl Backend for MacosBackend {
             }
             // Release leaf items and their action targets that lived inside
             // the removed menus.
-            let leaf_keys: Vec<(MenuId, MenuItemId)> =
-                self.menu_items.keys().copied().collect();
+            let leaf_keys: Vec<(MenuId, MenuItemId)> = self.menu_items.keys().copied().collect();
             for key in leaf_keys {
                 if subtree.contains(&key.0) {
                     if let Some(item) = self.menu_items.remove(&key) {

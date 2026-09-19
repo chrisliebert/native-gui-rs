@@ -739,7 +739,14 @@ impl PaintDocument {
     /// Clears the canvas to white as one undoable operation; `None` when the
     /// canvas is already white.
     pub fn clear(&mut self) -> Option<DirtyRect> {
-        if self.image.pixels().as_chunks::<4>().0.iter().all(|px| *px == WHITE) {
+        if self
+            .image
+            .pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|px| *px == WHITE)
+        {
             return None;
         }
         let before = self.image.pixels().to_vec();

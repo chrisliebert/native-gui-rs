@@ -2,7 +2,7 @@
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
-Related material is grouped into subfolders: `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `architecture/` (the architecture hub, deep reference, and ADR registry), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
 ---
 
@@ -36,9 +36,11 @@ python scripts/update_screenshot_gallery.py
 
 ## 📐 Architecture, RFCs & Design Specifications
 
+- [Architecture (hub)](architecture/README.md) — The architecture documentation home: reading paths, the architecture-docs index, and the decision-record (ADR) registry.
+- [Architecture Overview](architecture/overview.md) — The canonical deep reference with figures: layers, module rules, the `Backend` seam and its default flavors, guard anatomy, lifecycle, concurrency and event ordering, and compile-time build topology.
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
-- [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
+- [ADR-001: WidgetSpec Typing](architecture/ADR-001-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
@@ -138,11 +140,13 @@ python scripts/update_screenshot_gallery.py
 
 | Document | Category | Summary |
 |---|---|---|
-| [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
+| [ADR-001: WidgetSpec Typing](architecture/ADR-001-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
 | [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) | Spikes / RFC | Contract specification for PropertyGrid, StyledText, and WebView |
 | [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
 | [Advanced Controls Test Plan](advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
+| [Architecture (hub)](architecture/README.md) | Architecture | Architecture documentation home: reading paths, doc index, and the ADR registry |
+| [Architecture Overview](architecture/overview.md) | Architecture | Canonical deep reference: layers, module rules, seam, lifecycle, concurrency, build topology |
 | [Backend Development Guide](backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
