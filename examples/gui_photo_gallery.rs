@@ -12,6 +12,8 @@
 //! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
 //! and `NGRS_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
 //! never scan (or leak) the machine's personal `Pictures` folder.
+//! `NGRS_GALLERY_TRACE=1` mirrors the thumbnail drain to stderr (fresh result
+//! counts and per-tile source/show outcomes) for capture debugging.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -767,6 +769,12 @@ fn main() {
     );
     let thumb_signal = pool.signal().id();
     let mut generation: u64 = 1;
+    // The pool starts at generation 0 while the library renders generation 1;
+    // `fresh_results` keeps only the current generation, so without this the
+    // first page's finished thumbnails were dropped as stale and the grid
+    // never left its hidden state - the canonical photo-gallery captures
+    // showed an empty grid on every lane (B-473 follow-up).
+    pool.set_generation(generation);
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
     let mut viewed_photo: Option<PhotoId> = None;
@@ -1088,6 +1096,9 @@ fn main() {
                     }
                 }
                 UiEvent::Task(TaskEvent::Progress { task, .. }) if task == thumb_signal => {
+                    if std::env::var_os("NGRS_GALLERY_TRACE").is_some() {
+                        eprintln!("[trace] thumbnail progress received");
+                    }
                     actions.push(Action::DrainThumbnails);
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
@@ -1265,18 +1276,29 @@ fn main() {
                     }
                 }
                 Action::DrainThumbnails => {
-                    for result in pool.fresh_results() {
+                    let results = pool.fresh_results();
+                    if std::env::var_os("NGRS_GALLERY_TRACE").is_some() {
+                        eprintln!("[trace] drain: {} fresh result(s)", results.len());
+                    }
+                    for result in results {
                         match result.outcome {
                             ThumbOutcome::Ready(path) => {
                                 if let Some(index) = tile_ids
                                     .iter()
                                     .position(|id| id.as_ref() == Some(&result.id))
                                 {
-                                    let _ = ui.set_image_source(
+                                    let sourced = ui.set_image_source(
                                         tiles[index],
                                         &path.display().to_string(),
                                     );
-                                    let _ = ui.show(tiles[index]);
+                                    let shown = ui.show(tiles[index]);
+                                    if std::env::var_os("NGRS_GALLERY_TRACE").is_some() {
+                                        eprintln!(
+                                            "[trace] tile {index} set_image_source={:?} show={:?}",
+                                            sourced.err(),
+                                            shown.err()
+                                        );
+                                    }
                                 }
                                 if state.model.selection.as_ref() == Some(&result.id) {
                                     let _ = ui.set_image_source(

@@ -1,5 +1,16 @@
 # Polish Log
 
+## Pass 58 — Golden-baseline visual regression checks (B-429/B-329, 2026-09-19)
+
+- Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/meta/OUTLINE.md`, `book/README.md`.
+- Changes: Chapter 25's human-review loop gains its automation coda — the
+  golden-baseline check (`scripts/compare_screenshots.py`, dHash + 32×32 mean
+  difference, explicit thresholds, side-by-side diff artifacts, blessing as a
+  review step). Ledger resynced to 252.4 pp / 75,708 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 252.4 pp.
+- Trigger: B-429 landed and closed B-329 (DEFENSE-004).
+
 ## Pass 57 — GTK radio indicator via per-parent groups (B-339, 2026-09-19)
 
 - Scope: `book/part-3-backends/ch-20-gtk-backend.md`.
@@ -1038,3 +1049,17 @@ change), the files updated, and the verification done.
   chapter skeleton (Summary/Try it/Sources) present on every chapter.
 - Continuation: per-chapter expansion toward the outline targets proceeds via
   `book-update` maintenance cycles as the library evolves.
+
+## Pass 48 — capture-lane fixture and GTK selection parity (B-473/B-450)
+
+- Chapters touched: 25 (screenshots / visual QA).
+- Source changes: GTK list widgets no longer report boot-time or programmatic
+  selections (Mock/Win32 parity), the photo gallery's thumbnail drain was
+  fixed so tiles surface, and both GTK capture lanes are hermetic with a
+  fixture seeded from the committed captures themselves
+  (`scripts/seed_gallery_fixture.py`).
+- Docs synced: `docs/testing-matrix.md` (lane notes), the example header
+  (`NGRS_GALLERY_TRACE`), and `CHANGELOG.md`.
+- Evidence: the recaptured XFCE4 `gui_photo_gallery` cell (56/56), GTK tests
+  process-isolated, `mock_photo_gallery` generation regression test, and the
+  live lane probes recorded in `docs/backlog.md` B-473/B-450.

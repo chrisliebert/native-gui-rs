@@ -148,7 +148,12 @@ Each lane has its own capture script because each OS has its own automation real
   crops at the panel's top edge when an example's minimum size exceeds the
   screen. The lane exists because Xvfb renders GTK without a window manager: a
   live session is where real themes, panel overlap, and window sizing actually
-  show up.
+  show up. Both GTK4 lanes build into their own `CARGO_TARGET_DIR`
+  (`target/capture-lane-*`), so a concurrent `cargo build` can never swap the
+  example binary between build and capture, and the `gui_photo_gallery` fixture
+  is seeded from the committed captures themselves
+  (`scripts/seed_gallery_fixture.py`), falling back to generated samples when a
+  checkout has no captures yet.
 - **macOS**: `scripts/capture_macos_screenshots.sh` — belongs to the Cocoa lane's
   evidence (`MATRIX-007`, Chapter 21). It resolves the example's window through
   the CoreGraphics window list (System Events returns AX ids, which
@@ -179,6 +184,14 @@ products:
 4. **File evidence-backed rows** in `docs/backlog.md` for each finding — with the
    screenshot path, the lane, and the suspicion. No finding without evidence; no
    evidence without a row.
+5. **Automate what the eye keeps re-checking.** A golden-baseline check
+   (`scripts/compare_screenshots.py`, B-429) remembers each blessed cell's
+   dHash and a 32×32 mean-difference grid under
+   `docs/screenshots/golden/<lane>/`, so a fresh capture that shifts a widget,
+   clips text, or drifts a theme colour fails with a side-by-side diff artifact
+   instead of waiting for the next human sweep. Thresholds are explicit — the
+   hash distance and mean difference, with per-class overrides for busier
+   windows — and blessing a baseline is itself a review step.
 
 ## Honesty in visual claims
 
