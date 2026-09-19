@@ -374,17 +374,20 @@ loop {
 ```
 
 - `UiProxy::post` / `set_text` / `set_value` / `set_checked` / `set_enabled` /
-  `set_visible` / `progress` / `finish` / `fail` report
+  `set_visible` / `set_data_list_items` / `set_data_grid_rows` / `progress` /
+  `finish` / `fail` report
   `TaskSendError::Full` or `TaskSendError::Closed` — a full queue or a dead UI
   means "stop or drop this update", never a panic or a block.
 - Cancellation is cooperative: keep a `TaskToken` clone on the UI thread, call
   `cancel()`, and let the worker post its final `Finished`.
 - Results posted after teardown are rejected deterministically, so a slow
   worker cannot write into a gone window.
-- On GTK and Cocoa the wake hook is still pending (B-199): a blocked
-  `wait_event` drains at the next organic event. Windows and Mock wake
-  immediately. If prompt drain matters on those lanes today, poll with
-  `dispatch_events` on a timer as `gui_photo_gallery` does for thumbnails.
+- Every lane has a wake hook now (B-199): Windows posts through
+  `PostThreadMessageW`, GTK calls `g_main_context_wakeup` on the default
+  context, Cocoa sets a flag its 5 ms pump reads (compile-verified; the live
+  macOS smoke is tracked on the Mac lanes), and the Mock wake flag is checked
+  by `poll_event`/`wait_event` — a blocked `wait_event` drains a `UiProxy`
+  post instead of waiting for the next organic event.
 
 The `gui_background_tasks` / `mock_background_tasks` pair is the runnable
 reference, and `photo_gallery/thumbs.rs` shows a two-worker pool with
