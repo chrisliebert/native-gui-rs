@@ -1,0 +1,514 @@
+//! Headless walkthrough for the showcase core (default features, CI-runnable).
+//!
+//! Drives `examples/common/showcase/` through the shell, page, dialog, log,
+//! persistence, and determinism-contract scenarios that `gui_showcase` serves
+//! interactively: the native entry point runs the same `build` / `handle`
+//! functions over this exact tree.
+
+#[path = "common/showcase/mod.rs"]
+mod showcase;
+
+use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::{FontDescriptor, FontEffects, MenuId, Rgba, Ui, UiEvent, WidgetId};
+
+use showcase::log::LOG_CAPACITY;
+use showcase::{
+    LoadOutcome, PageId, ShowcaseConfig, ShowcasePrefs, ShowcaseState, ShellFlow, ThemeChoice,
+};
+
+struct Harness {
+    scenarios: usize,
+    failures: usize,
+}
+
+impl Harness {
+    fn check(&mut self, condition: bool, label: &str) {
+        self.scenarios += 1;
+        if condition {
+            println!("  [pass] {label}");
+        } else {
+            println!("  [fail] {label}");
+            self.failures += 1;
+        }
+    }
+}
+
+/// Reads back a widget's text from the shared tree.
+fn widget_text(ui: &Ui<MockBackend>, id: WidgetId) -> Option<String> {
+    ui.widget(id).and_then(|spec| spec.text.clone())
+}
+
+fn main() {
+    let mut harness = Harness {
+        scenarios: 0,
+        failures: 0,
+    };
+
+    // 1. Page registry and the environment contract.
+    harness.check(PageId::ALL.len() == 3, "three pages are registered");
+    for page in PageId::ALL {
+        harness.check(
+            PageId::from_slug(page.slug()) == Some(page) && !page.label().is_empty(),
+            &format!("slug round-trips for {}", page.label()),
+        );
+    }
+    let config = ShowcaseConfig::from_sources(
+        Some("controls"),
+        Some("dark"),
+        Some("1500"),
+        Some("controls"),
+        Some("0"),
+    );
+    harness.check(
+        config.page == Some(PageId::Controls)
+            && config.theme == Some(ThemeChoice::Dark)
+            && config.autoclose_ms == Some(1500)
+            && config.self_demo.as_deref() == Some("controls"),
+        "environment contract parses page/theme/autoclose/self-demo",
+    );
+    let bad = ShowcaseConfig::from_sources(Some("nope"), Some("neon"), Some("soon"), None, None);
+    harness.check(
+        bad.page.is_none() && bad.theme.is_none() && bad.autoclose_ms.is_none(),
+        "unknown or malformed values are ignored, never fatal",
+    );
+
+    // 2. State seeding and summary lines.
+    let mut state = ShowcaseState::new(config);
+    harness.check(
+        state.slider == 80 && state.spin == 80 && !state.checked,
+        "self-demo seed applies deterministic control values",
+    );
+    harness.check(
+        state.status_line().contains("page: Controls")
+            && state.status_line().contains("backend: mock"),
+        "status line reports the page and the mock backend",
+    );
+
+    // 3. Preferences round trip.
+    let prefs_dir = std::env::temp_dir().join(format!("showcase-walkthrough-{}", std::process::id()));
+    let prefs_path = prefs_dir.join("showcase.json");
+    state.page = PageId::Dialogs;
+    state.log_visible = false;
+    state.density_compact = true;
+    harness.check(
+        state.prefs().save_to(&prefs_path).is_ok(),
+        "preferences save atomically",
+    );
+    let loaded = ShowcasePrefs::load_from(&prefs_path).expect("load");
+    harness.check(
+        loaded == LoadOutcome::Loaded(state.prefs()),
+        "preferences round trip preserves page/theme/density/log",
+    );
+    let _ = std::fs::remove_dir_all(&prefs_dir);
+
+    // 4. Build the composed shell on the Mock backend.
+    let mut ui = Ui::new(MockBackend::default());
+    let shell = match showcase::build(&mut ui, &mut state) {
+        Ok(shell) => {
+            harness.check(true, "shell builds on the mock backend");
+            shell
+        }
+        Err(error) => {
+            harness.check(false, &format!("shell builds on the mock backend ({error})"));
+            report(harness);
+            return;
+        }
+    };
+    harness.check(
+        ui.backend().shown.contains(&shell.ids.window),
+        "window is shown",
+    );
+    harness.check(ui.widget_count() > 40, "composed tree carries all pages");
+    harness.check(
+        ui.widget(shell.ids.pages.dialogs.open_chooser).is_some()
+            && ui.widget(shell.ids.pages.controls.slider).is_some(),
+        "controls and dialogs page widgets exist",
+    );
+
+    // 5. Navigation via a backend-queued event (queue -> poll -> handle).
+    ui.backend_mut().push_event(UiEvent::SelectionChanged {
+        widget_id: shell.ids.nav,
+        selected: Some("Controls".to_owned()),
+        index: Some(1),
+    });
+    let event = ui
+        .poll_event()
+        .expect("poll succeeds")
+        .expect("queued event");
+    let flow = showcase::handle(&mut ui, &shell, &mut state, event).expect("handle");
+    harness.check(
+        flow == ShellFlow::Continue && state.page == PageId::Controls,
+        "nav selection switches the page",
+    );
+
+    // 6. Menu routing through the Routes table.
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::MenuItemSelected {
+            menu_id: MenuId(0),
+            item_id: shell.ids.menus.next,
+        },
+    )
+    .expect("handle");
+    harness.check(state.page == PageId::Dialogs, "View > Next page routes");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::MenuItemSelected {
+            menu_id: MenuId(0),
+            item_id: shell.ids.menus.go[0],
+        },
+    )
+    .expect("handle");
+    harness.check(state.page == PageId::Overview, "Go > Overview selects the page");
+
+    // 7. Toolbar navigation, density radios, and the follow-events pause.
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ToolActivated {
+            widget_id: shell.ids.toolbar,
+            tool_id: shell.ids.tools.forward,
+        },
+    )
+    .expect("handle");
+    harness.check(state.page == PageId::Controls, "forward tool advances the page");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ToolToggled {
+            widget_id: shell.ids.toolbar,
+            tool_id: shell.ids.tools.compact,
+            checked: true,
+        },
+    )
+    .expect("handle");
+    harness.check(state.density_compact, "compact density records the state");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ToolToggled {
+            widget_id: shell.ids.toolbar,
+            tool_id: shell.ids.tools.follow,
+            checked: false,
+        },
+    )
+    .expect("handle");
+    let before_pause = state.log.total();
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Clicked {
+            widget_id: shell.ids.pages.controls.counter_button,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.log.total() == before_pause,
+        "follow-events off pauses the log",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ToolToggled {
+            widget_id: shell.ids.toolbar,
+            tool_id: shell.ids.tools.follow,
+            checked: true,
+        },
+    )
+    .expect("handle");
+    harness.check(!state.log.is_paused(), "follow-events on resumes the log");
+
+    // 8. Controls page flow.
+    let counter_base = state.counter;
+    for _ in 0..2 {
+        let _ = showcase::handle(
+            &mut ui,
+            &shell,
+            &mut state,
+            UiEvent::Clicked {
+                widget_id: shell.ids.pages.controls.counter_button,
+            },
+        )
+        .expect("handle");
+    }
+    harness.check(
+        state.counter == counter_base + 2
+            && widget_text(&ui, shell.ids.pages.controls.counter_button)
+                .is_some_and(|text| text.contains(&format!("Clicked {} times", counter_base + 2))),
+        "counter clicks update state and the button label",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Toggled {
+            widget_id: shell.ids.pages.controls.checkbox,
+            checked: true,
+        },
+    )
+    .expect("handle");
+    harness.check(state.checked, "checkbox toggle reaches the state");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Toggled {
+            widget_id: shell.ids.pages.controls.radio_b,
+            checked: true,
+        },
+    )
+    .expect("handle");
+    let radio_b_state = state.radio_b;
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::Toggled {
+            widget_id: shell.ids.pages.controls.radio_a,
+            checked: true,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        radio_b_state && !state.radio_b,
+        "radio group tracks the selected option",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.controls.combo,
+            selected: Some("Option C".to_owned()),
+            index: Some(2),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.combo_index == 2
+            && widget_text(&ui, shell.ids.pages.controls.summary)
+                .is_some_and(|text| text.contains("Option C")),
+        "combo selection updates the summary label",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ValueChanged {
+            widget_id: shell.ids.pages.controls.slider,
+            value: 95,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.slider == 95
+            && state.spin == 95
+            && widget_text(&ui, shell.ids.pages.controls.values)
+                .is_some_and(|text| text.contains("slider: 95")),
+        "slider drives the shared value and the progress bar",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ValueChanged {
+            widget_id: shell.ids.pages.controls.spin,
+            value: 15,
+        },
+    )
+    .expect("handle");
+    harness.check(state.slider == 15 && state.spin == 15, "spin box mirrors the slider");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::DateChanged {
+            widget_id: shell.ids.pages.controls.date,
+            iso_date: "2026-12-24".to_owned(),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.date_iso == "2026-12-24"
+            && widget_text(&ui, shell.ids.pages.controls.values)
+                .is_some_and(|text| text.contains("2026-12-24")),
+        "date picker updates the value summary",
+    );
+
+    // 9. Dialogs page flow.
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.dialogs.open_chooser,
+            selected: Some("/tmp/showcase-demo.txt".to_owned()),
+            index: None,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.last_selection.as_deref() == Some("/tmp/showcase-demo.txt")
+            && widget_text(&ui, shell.ids.pages.dialogs.open_label)
+                .is_some_and(|text| text.contains("Selected:")),
+        "file chooser selection reaches the state and the label",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.dialogs.folder_chooser,
+            selected: None,
+            index: None,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        widget_text(&ui, shell.ids.pages.dialogs.folder_label).as_deref()
+            == Some("Folder cancelled"),
+        "folder chooser cancel is reported",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::SelectionChanged {
+            widget_id: shell.ids.pages.dialogs.alert_level,
+            selected: Some("Error".to_owned()),
+            index: Some(2),
+        },
+    )
+    .expect("handle");
+    harness.check(state.alert_level == 2, "alert severity follows the combo box");
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ColorChanged {
+            widget_id: shell.ids.pages.dialogs.color_dialog,
+            color: Rgba::rgb(0x01, 0x02, 0x03),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.color == Rgba::rgb(0x01, 0x02, 0x03)
+            && widget_text(&ui, shell.ids.pages.dialogs.color_label)
+                .is_some_and(|text| text.contains("#010203")),
+        "colour preview updates the swatch label",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::ColorSelected {
+            widget_id: shell.ids.pages.dialogs.color_dialog,
+            color: None,
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.last_event.contains("cancelled"),
+        "colour cancel is reported",
+    );
+    let _ = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::FontSelected {
+            widget_id: shell.ids.pages.dialogs.font_dialog,
+            selection: Some((
+                FontDescriptor {
+                    family: "Ahem".to_owned(),
+                    size_pt: 18.0,
+                    weight: Default::default(),
+                    italic: false,
+                },
+                FontEffects::default(),
+            )),
+        },
+    )
+    .expect("handle");
+    harness.check(
+        state.font.family == "Ahem"
+            && widget_text(&ui, shell.ids.pages.dialogs.font_label)
+                .is_some_and(|text| text.contains("Ahem")),
+        "font selection updates the font label",
+    );
+
+    // 10. Event log stays bounded under sustained traffic.
+    for _ in 0..(LOG_CAPACITY + 10) {
+        let _ = showcase::handle(
+            &mut ui,
+            &shell,
+            &mut state,
+            UiEvent::Clicked {
+                widget_id: shell.ids.pages.overview.ping_button,
+            },
+        )
+        .expect("handle");
+    }
+    harness.check(
+        state.log.len() == LOG_CAPACITY,
+        "event log keeps the newest 200 entries",
+    );
+    harness.check(
+        state.log.rows().len() <= showcase::log::LOG_ROWS,
+        "log rows handed to the list stay bounded",
+    );
+
+    // 11. Exit paths.
+    let quit = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::MenuItemSelected {
+            menu_id: MenuId(0),
+            item_id: shell.ids.menus.quit,
+        },
+    )
+    .expect("handle");
+    harness.check(quit == ShellFlow::Exit, "File > Quit exits the loop");
+    let closed = showcase::handle(
+        &mut ui,
+        &shell,
+        &mut state,
+        UiEvent::WindowClosed {
+            widget_id: shell.ids.window,
+        },
+    )
+    .expect("handle");
+    harness.check(closed == ShellFlow::Exit, "window close exits the loop");
+
+    // 12. Saved preferences reflect the final state.
+    harness.check(
+        state.prefs().page == state.page.slug(),
+        "preferences snapshot the current page",
+    );
+
+    report(harness);
+}
+
+fn report(harness: Harness) {
+    if harness.failures == 0 {
+        println!(
+            "mock_showcase PASS — {} scenarios, first wave (overview/controls/dialogs)",
+            harness.scenarios
+        );
+    } else {
+        eprintln!(
+            "mock_showcase FAIL — {} of {} scenarios failed",
+            harness.failures, harness.scenarios
+        );
+        std::process::exit(1);
+    }
+}

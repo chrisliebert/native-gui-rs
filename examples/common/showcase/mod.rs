@@ -11,8 +11,9 @@
 //! shell + Overview / Controls / Dialogs pages.
 
 // Both entry points compile this module but each uses a different subset of
-// the API, so per-target dead-code warnings are expected and not meaningful.
-#![allow(dead_code)]
+// the API, so per-target dead-code and unused-import warnings are expected
+// and not meaningful.
+#![allow(dead_code, unused_imports)]
 
 pub mod log;
 pub mod pages;
