@@ -61,7 +61,7 @@ fn main() {
         Ok(shell) => shell,
         Err(error) => {
             eprintln!("[gui_showcase] build failed: {error}");
-            return;
+            std::process::exit(1);
         }
     };
 

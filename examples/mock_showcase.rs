@@ -124,6 +124,19 @@ fn main() {
             && ui.widget(shell.ids.pages.controls.slider).is_some(),
         "controls and dialogs page widgets exist",
     );
+    let color_dialog = shell
+        .ids
+        .pages
+        .dialogs
+        .color_dialog
+        .expect("mock creates the colour dialog");
+    let font_dialog = shell
+        .ids
+        .pages
+        .dialogs
+        .font_dialog
+        .expect("mock creates the font dialog");
+    harness.check(true, "mock lanes create the colour and font dialogs");
 
     // 5. Navigation via a backend-queued event (queue -> poll -> handle).
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
@@ -395,7 +408,7 @@ fn main() {
         &shell,
         &mut state,
         UiEvent::ColorChanged {
-            widget_id: shell.ids.pages.dialogs.color_dialog,
+            widget_id: color_dialog,
             color: Rgba::rgb(0x01, 0x02, 0x03),
         },
     )
@@ -411,7 +424,7 @@ fn main() {
         &shell,
         &mut state,
         UiEvent::ColorSelected {
-            widget_id: shell.ids.pages.dialogs.color_dialog,
+            widget_id: color_dialog,
             color: None,
         },
     )
@@ -425,7 +438,7 @@ fn main() {
         &shell,
         &mut state,
         UiEvent::FontSelected {
-            widget_id: shell.ids.pages.dialogs.font_dialog,
+            widget_id: font_dialog,
             selection: Some((
                 FontDescriptor {
                     family: "Ahem".to_owned(),

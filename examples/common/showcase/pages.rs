@@ -44,6 +44,10 @@ pub struct ControlsIds {
 }
 
 /// Dialogs page widget ids.
+///
+/// `color_dialog` / `font_dialog` are `Option` because the native chooser
+/// mappings are still pending (B-095 / B-097): lanes without them get a
+/// placeholder label instead of a failed build.
 #[derive(Debug, Clone, Copy)]
 pub struct DialogsIds {
     pub container: WidgetId,
@@ -53,9 +57,9 @@ pub struct DialogsIds {
     pub folder_label: WidgetId,
     pub alert: WidgetId,
     pub alert_level: WidgetId,
-    pub color_dialog: WidgetId,
+    pub color_dialog: Option<WidgetId>,
     pub color_label: WidgetId,
-    pub font_dialog: WidgetId,
+    pub font_dialog: Option<WidgetId>,
     pub font_label: WidgetId,
 }
 
@@ -130,6 +134,26 @@ fn button<B: Backend>(
     ui.set_position(widget, x, y)?;
     ui.set_size(widget, width, height)?;
     Ok(widget)
+}
+
+/// Creates a widget whose kind may not exist on every lane (the native
+/// colour/font chooser mappings are pending), returning `None` when the
+/// backend refuses the kind so the caller can show an honest placeholder.
+fn optional_widget(
+    ui: &mut Ui<impl Backend>,
+    parent: WidgetId,
+    kind: WidgetKind,
+    text: &str,
+    rect: (i32, i32, i32, i32),
+) -> GuiResult<Option<WidgetId>> {
+    let widget = match ui.create(kind, Some(text)) {
+        Ok(widget) => widget,
+        Err(_) => return Ok(None),
+    };
+    ui.attach(parent, widget)?;
+    ui.set_position(widget, rect.0, rect.1)?;
+    ui.set_size(widget, rect.2, rect.3)?;
+    Ok(Some(widget))
 }
 
 fn build_overview<B: Backend>(ui: &mut Ui<B>, content: WidgetId) -> GuiResult<OverviewIds> {
@@ -354,23 +378,45 @@ fn build_dialogs<B: Backend>(
     ui.set_alert_level(alert, state.alert_level())?;
     ui.set_tooltip(alert, "Severity follows the combo box")?;
 
-    let color_dialog = ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))?;
-    ui.attach(container, color_dialog)?;
-    ui.set_position(color_dialog, 10, 146)?;
-    ui.set_size(color_dialog, 220, 34)?;
-    ui.set_color_dialog_data(color_dialog, ColorDialogData::new(state.color))?;
-    let color_label = label(ui, container, &state.dialogs_color_text(), 250, 152, 300, 22)?;
-    ui.set_background_color(
-        color_label,
-        Color::rgb(state.color.r, state.color.g, state.color.b),
+    let color_dialog = optional_widget(
+        ui,
+        container,
+        WidgetKind::ColorDialog,
+        "Pick colour…",
+        (10, 146, 220, 34),
     )?;
+    if let Some(color_dialog) = color_dialog {
+        ui.set_color_dialog_data(color_dialog, ColorDialogData::new(state.color))?;
+    }
+    let color_text = if color_dialog.is_some() {
+        state.dialogs_color_text()
+    } else {
+        "colour picker: not available on this backend yet (B-095)".to_owned()
+    };
+    let color_label = label(ui, container, &color_text, 250, 152, 640, 22)?;
+    if color_dialog.is_some() {
+        ui.set_background_color(
+            color_label,
+            Color::rgb(state.color.r, state.color.g, state.color.b),
+        )?;
+    }
 
-    let font_dialog = ui.create(WidgetKind::FontDialog, Some("Pick font…"))?;
-    ui.attach(container, font_dialog)?;
-    ui.set_position(font_dialog, 10, 190)?;
-    ui.set_size(font_dialog, 220, 34)?;
-    ui.set_font_dialog_data(font_dialog, FontDialogData::new(state.font.clone()))?;
-    let font_label = label(ui, container, &state.dialogs_font_text(), 250, 196, 640, 22)?;
+    let font_dialog = optional_widget(
+        ui,
+        container,
+        WidgetKind::FontDialog,
+        "Pick font…",
+        (10, 190, 220, 34),
+    )?;
+    if let Some(font_dialog) = font_dialog {
+        ui.set_font_dialog_data(font_dialog, FontDialogData::new(state.font.clone()))?;
+    }
+    let font_text = if font_dialog.is_some() {
+        state.dialogs_font_text()
+    } else {
+        "font picker: not available on this backend yet (B-097)".to_owned()
+    };
+    let font_label = label(ui, container, &font_text, 250, 196, 640, 22)?;
 
     label(
         ui,

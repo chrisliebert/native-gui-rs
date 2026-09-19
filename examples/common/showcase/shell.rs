@@ -352,7 +352,7 @@ pub fn handle<B: Backend>(
             refresh_controls(ui, ids, state)?;
         }
         UiEvent::ColorChanged { widget_id, color }
-            if widget_id == ids.pages.dialogs.color_dialog =>
+            if Some(widget_id) == ids.pages.dialogs.color_dialog =>
         {
             state.color = color;
             apply_color_label(ui, ids, state)?;
@@ -360,34 +360,34 @@ pub fn handle<B: Backend>(
         UiEvent::ColorSelected {
             widget_id,
             color: Some(color),
-        } if widget_id == ids.pages.dialogs.color_dialog => {
+        } if Some(widget_id) == ids.pages.dialogs.color_dialog => {
             state.color = color;
             apply_color_label(ui, ids, state)?;
         }
         UiEvent::ColorSelected {
             widget_id,
             color: None,
-        } if widget_id == ids.pages.dialogs.color_dialog => {
+        } if Some(widget_id) == ids.pages.dialogs.color_dialog => {
             state.last_event = "ColorSelected (cancelled)".to_owned();
         }
         UiEvent::FontChanged {
             widget_id,
             descriptor,
-        } if widget_id == ids.pages.dialogs.font_dialog => {
+        } if Some(widget_id) == ids.pages.dialogs.font_dialog => {
             state.font = descriptor;
             apply_font_label(ui, ids, state)?;
         }
         UiEvent::FontSelected {
             widget_id,
             selection: Some((descriptor, _)),
-        } if widget_id == ids.pages.dialogs.font_dialog => {
+        } if Some(widget_id) == ids.pages.dialogs.font_dialog => {
             state.font = descriptor;
             apply_font_label(ui, ids, state)?;
         }
         UiEvent::FontSelected {
             widget_id,
             selection: None,
-        } if widget_id == ids.pages.dialogs.font_dialog => {
+        } if Some(widget_id) == ids.pages.dialogs.font_dialog => {
             state.last_event = "FontSelected (cancelled)".to_owned();
         }
 
