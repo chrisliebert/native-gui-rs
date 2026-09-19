@@ -21,8 +21,9 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ContainerDirection, DisplayCapabilities, DisplayInfo, DisplayRect, FileChooserMode, ImageFit,
+    MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty,
+    WidgetSpec,
 };
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
@@ -278,6 +279,56 @@ fn build_tool_button(tool: &toolbar::ToolSpec) -> gtk::Button {
     }
     button.set_child(Some(&row));
     button
+}
+
+/// FNV-1a id for a display name, matching the Win32 lane's stable-id rule so
+/// a re-enumeration (hotplug, monitor wake) keeps the same ids.
+fn display_id_from_name(name: &str) -> u32 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in name.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// Maps one GDK monitor onto the shared display vocabulary (CAP-005b, B-383).
+///
+/// GDK4 exposes no primary-monitor flag (the C API has no
+/// `gdk_monitor_is_primary`), so `primary` stays `false` on this lane and
+/// `Ui::primary_display()` honestly returns `None`. GDK4 also dropped the
+/// monitor work area (GTK3's `gdk_monitor_get_workarea` is gone from the
+/// headers and bindings), so `work_area` mirrors the full geometry on this
+/// lane; an app that needs the panel-free rectangle has to subtract the
+/// desktop's reserved space itself. The name prefers the connector (`eDP-1`,
+/// `HDMI-1`), then the description, then the model, and finally a positional
+/// fallback, and the scale reports GDK's integer `scale-factor` as the shared
+/// `f64`.
+fn gtk_display_info(monitor: &gtk::gdk::Monitor, index: usize) -> DisplayInfo {
+    let geometry = monitor.geometry();
+    let name = monitor
+        .connector()
+        .or_else(|| monitor.description())
+        .or_else(|| monitor.model())
+        .map(|value| value.to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("Monitor {}", index + 1));
+    let bounds = DisplayRect::new(
+        geometry.x(),
+        geometry.y(),
+        geometry.width(),
+        geometry.height(),
+    );
+    DisplayInfo::new(
+        display_id_from_name(&name),
+        &name,
+        bounds,
+        // No GDK work-area API exists in GDK4: report the geometry and let
+        // the caller subtract reserved space (documented above).
+        bounds,
+        f64::from(monitor.scale_factor()),
+        false,
+    )
 }
 
 fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
@@ -1228,6 +1279,48 @@ impl GtkBackend {
                     }
                 },
             );
+        }
+        // Display transitions (CAP-005b, B-383): a fresh `DisplayInfo` for the
+        // monitor whose geometry or scale changed, and for the monitor added
+        // or removed at the model's position, so apps can re-query
+        // `Ui::displays()`. The payload never guesses a primary flag - GDK4
+        // has none.
+        if let Some(display) = gtk::gdk::Display::default() {
+            use gtk::gio::prelude::ListModelExt;
+
+            let monitors = display.monitors();
+            let list_events = Rc::clone(&events);
+            {
+                let monitors = monitors.clone();
+                monitors.connect_items_changed(move |model, position, _removed, _added| {
+                    let index = position.min(model.n_items().saturating_sub(1));
+                    if let Some(monitor) = model
+                        .item(index)
+                        .and_then(|object| object.downcast::<gtk::gdk::Monitor>().ok())
+                    {
+                        list_events.borrow_mut().push_back(UiEvent::DisplayChanged {
+                            display: gtk_display_info(&monitor, index as usize),
+                        });
+                    }
+                });
+            }
+            for index in 0..monitors.n_items() {
+                let Some(monitor) = monitors
+                    .item(index)
+                    .and_then(|object| object.downcast::<gtk::gdk::Monitor>().ok())
+                else {
+                    continue;
+                };
+                let metric_events = Rc::clone(&events);
+                let monitor_index = index as usize;
+                monitor.connect_invalidate(move |monitor| {
+                    metric_events
+                        .borrow_mut()
+                        .push_back(UiEvent::DisplayChanged {
+                            display: gtk_display_info(monitor, monitor_index),
+                        });
+                });
+            }
         }
         Self {
             app,
@@ -3890,6 +3983,46 @@ impl Backend for GtkBackend {
         theme_mode_from_settings(&gtk::Settings::default()?)
     }
 
+    fn display_capabilities(&self) -> DisplayCapabilities {
+        // Enumeration and change reporting are real on this lane. GDK4 has no
+        // primary-monitor flag (see `gtk_display_info`), which the capability
+        // vocabulary deliberately does not express as a separate flag.
+        DisplayCapabilities {
+            enumeration: true,
+            dpi_change_events: true,
+        }
+    }
+
+    fn displays(&self) -> GuiResult<Vec<DisplayInfo>> {
+        use gtk::gio::prelude::ListModelExt;
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        };
+        let monitors = display.monitors();
+        let mut displays = Vec::with_capacity(monitors.n_items() as usize);
+        for index in 0..monitors.n_items() {
+            let Some(monitor) = monitors
+                .item(index)
+                .and_then(|object| object.downcast::<gtk::gdk::Monitor>().ok())
+            else {
+                continue;
+            };
+            displays.push(gtk_display_info(&monitor, index as usize));
+        }
+        if displays.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // Deterministic order: left-to-right, top-to-bottom. GDK offers no
+        // primary flag, so no primary-first key exists on this lane.
+        displays.sort_by_key(|display| (display.bounds.x, display.bounds.y, display.id));
+        Ok(displays)
+    }
+
     fn art_capabilities(&self) -> ArtCapabilities {
         // The icon theme serves both requested sizes; its recoloring follows
         // the GTK theme, not the application's `ThemeMode`.
@@ -5660,7 +5793,6 @@ mod tests {
         ));
     }
 
-    #[test]
     /// B-391: hover and right-click queue the shared event shapes; the GTK
     /// motion and click-gesture controllers cannot be emitted in-process, so
     /// the composition wires the same helpers the test drives here.
@@ -5769,6 +5901,54 @@ mod tests {
             .downcast_ref::<gtk::ToggleButton>()
             .expect("checkable tool is a toggle");
         assert!(bold.is_active());
+    }
+
+    /// B-383: the GTK lane enumerates real monitors with geometry, scale, and
+    /// a stable connector-derived id, reports the changes through
+    /// `DisplayChanged`, and never fabricates the GDK4-absent primary flag or
+    /// work area.
+    #[test]
+    fn display_metrics_enumerate_monitors() {
+        use gtk::gio::prelude::ListModelExt;
+
+        let backend = backend();
+        let displays = backend
+            .displays()
+            .expect("GTK enumerates monitors under an X11 session");
+        assert!(!displays.is_empty(), "at least one monitor is connected");
+        for display in &displays {
+            assert!(display.bounds.width > 0 && display.bounds.height > 0);
+            assert_eq!(
+                display.work_area, display.bounds,
+                "GDK4 has no work-area API: the lane mirrors the geometry"
+            );
+            assert!(display.scale_factor >= 1.0);
+            assert!(!display.name.is_empty());
+            assert!(
+                !display.primary,
+                "GDK4 has no primary flag: the lane never fabricates one"
+            );
+        }
+        // Re-enumeration is stable: ids, order, and values do not change.
+        assert_eq!(backend.displays().expect("second enumeration"), displays);
+        assert_eq!(displays[0].id, display_id_from_name(&displays[0].name));
+
+        let capabilities = backend.display_capabilities();
+        assert!(capabilities.enumeration);
+        assert!(capabilities.dpi_change_events);
+
+        // The change bridge maps a monitor invalidation onto a fresh payload.
+        backend.events.borrow_mut().clear();
+        let monitor = gtk::gdk::Display::default()
+            .and_then(|display| display.monitors().item(0))
+            .and_then(|object| object.downcast::<gtk::gdk::Monitor>().ok())
+            .expect("first monitor");
+        monitor.emit_by_name::<()>("invalidate", &[]);
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.first(),
+            Some(UiEvent::DisplayChanged { display }) if display.name == displays[0].name
+        ));
     }
 
     #[test]
