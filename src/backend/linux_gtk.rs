@@ -4093,6 +4093,67 @@ mod tests {
         assert!(lost < gained, "loss precedes gain: {seen:?}");
     }
 
+    /// B-470/B-231 GTK evidence: the lane reports the system light/dark
+    /// preference through `system_theme_mode`, advertises detection and
+    /// change events in `ThemeCapabilities`, and pushes
+    /// `UiEvent::ThemeChanged` when the GTK settings flip (the dark flag
+    /// wins over the theme name).
+    #[test]
+    fn system_theme_detection_reports_transitions() {
+        use gtk::prelude::*;
+
+        /// Drains events, pumping the main context until at least one event
+        /// shows up (or a deadline passes): the settings notify reaches the
+        /// handler asynchronously.
+        fn pumped_events(backend: &mut GtkBackend) -> Vec<UiEvent> {
+            for _ in 0..200 {
+                let seen = events(backend);
+                if !seen.is_empty() {
+                    return seen;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            Vec::new()
+        }
+
+        let mut backend = backend();
+        let capabilities = backend.theme_capabilities();
+        assert!(
+            capabilities.system_detection && capabilities.change_events,
+            "the GTK lane advertises detection and change events"
+        );
+
+        let settings = gtk::Settings::default().expect("GTK test display settings");
+        let original = settings.is_gtk_application_prefer_dark_theme();
+
+        settings.set_gtk_application_prefer_dark_theme(true);
+        assert_eq!(
+            backend.system_theme_mode(),
+            Some(ThemeMode::Dark),
+            "the explicit dark flag wins over the theme name"
+        );
+        let seen = pumped_events(&mut backend);
+        assert!(
+            seen.iter()
+                .any(|event| matches!(event, UiEvent::ThemeChanged { mode: ThemeMode::Dark })),
+            "the dark transition is reported: {seen:?}"
+        );
+
+        settings.set_gtk_application_prefer_dark_theme(false);
+        let seen = pumped_events(&mut backend);
+        if let Some(mode) = theme_mode_from_settings(&settings) {
+            assert!(
+                seen.iter()
+                    .any(|event| matches!(event, UiEvent::ThemeChanged { mode: m } if *m == mode)),
+                "the transition to {mode:?} is reported: {seen:?}"
+            );
+        }
+
+        // Restore the display-global setting for any other test in the process.
+        settings.set_gtk_application_prefer_dark_theme(original);
+        let _ = events(&mut backend);
+    }
+
     #[test]
     fn label_text_propagates() {
         let mut backend = backend();
