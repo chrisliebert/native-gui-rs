@@ -17,6 +17,17 @@
 //! - `backlog_claim` / `backlog_update` / `backlog_append` — serialized
 //!   mutations (advisory lock, atomic write, re-read and verify) that keep
 //!   markdown the source of truth; see [`backlog`].
+//! - `widget_props` / `ui_snippet` / `new_example_pair` / `new_widget_scaffold`
+//!   / `docs_lookup` — authoring knowledge and path-confined scaffolding; see
+//!   [`authoring`].
+//!
+//! Beyond tools, the server publishes repository files as MCP **resources**
+//! ([`resources`]) and the repository's skills and workflows as MCP
+//! **prompts** ([`prompts`]), so a host can attach docs and expose the skills
+//! as slash commands without an agent re-reading files by hand. `initialize`
+//! negotiates the protocol revision (see [`SUPPORTED_PROTOCOL_VERSIONS`]) and
+//! carries [`SERVER_INSTRUCTIONS`], the short "how to work here" guide hosts
+//! inject into agent context.
 //!
 //! Every tool answers from an explicit repository root ([`Server::new`]);
 //! the binary defaults to the checkout that contains this crate and accepts
@@ -38,7 +49,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+mod authoring;
 mod backlog;
+mod prompts;
+mod resources;
 mod verify;
 
 /// Pinned MCP protocol revision reported by `initialize`.
@@ -49,6 +63,42 @@ pub const SERVER_NAME: &str = "ngrs-mcp";
 pub const DEFAULT_QUERY_LIMIT: usize = 50;
 /// Maximum row cap the `backlog_query` schema accepts.
 pub const MAX_QUERY_LIMIT: usize = 200;
+
+/// Protocol revisions this server understands, newest first. `initialize`
+/// echoes the client's revision when it is one of these and otherwise answers
+/// with [`PROTOCOL_VERSION`], per the MCP negotiation rules.
+pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Server-level guidance returned by `initialize`.
+///
+/// Hosts commonly inject this into agent context, so it names the workflows
+/// and the exact tools instead of describing the protocol.
+pub const SERVER_INSTRUCTIONS: &str = "\
+This server serves the native-gui-rs repository (shared Rust GUI library; \
+Mock, GTK4, and Win32 backends, Cocoa in development).
+
+Verification: call `verification_plan` with your repository-relative changed paths before \
+running anything, then run the lanes it returns with `run_lane` (`example_run` for mock_* \
+walkthroughs, `gallery_verify` for screenshots). Lanes that need another host report \
+`available_on_this_host: false` instead of failing at spawn time; a `timeout` status is not a pass.
+
+Backlog: `docs/backlog.md` is the shared work table. `backlog_query` finds work, `backlog_claim` \
+takes a row before you start (agent = name + UTC timestamp; exactly one claimant wins), and \
+`backlog_update` keeps Plan/Notes truthful and closes rows with the evidence you ran.
+
+Widgets and authoring: `widget_catalog` (kinds), `widget_props` (one kind's setters, defaults, \
+and docs), `ui_snippet` (a JSON widget tree rendered as `ui!` code), `new_example_pair` and \
+`new_widget_scaffold` (scaffolding plus the repository's runner and docs checklist).
+
+Docs and workflows: `resources/list` exposes the curated docs and skills, `resources/read` \
+(`ngrs://repo/{path}`) reads any text file in the checkout, and `docs_lookup` finds the \
+canonical section for a term. Prompts mirror the repository skills: add-widget, test-matrix, \
+gallery-review, book-update, macos-verify, cocoa-backend, plus verify-changes and \
+claim-backlog-item.
+
+Safety: exec tools run allowlisted commands only, never open interactive windows, pin the \
+repository root as cwd, and log under `target/mcp-exec/`; mutate tools are lock-guarded and \
+confined to the checkout.";
 
 /// A structured tool failure.
 ///
@@ -160,10 +210,15 @@ impl Server {
             .and_then(Value::as_str)
             .unwrap_or_default();
         match method {
-            "initialize" => Some(success(id, self.initialize_result())),
+            "initialize" => Some(success(id, self.initialize_result(request.get("params")))),
             "ping" => Some(success(id, json!({}))),
             "tools/list" => Some(success(id, json!({ "tools": self.tool_descriptors() }))),
             "tools/call" => Some(self.handle_tool_call(id, request.get("params"))),
+            "resources/list" => Some(success(id, resources::list(&self.repo_root))),
+            "resources/read" => Some(self.handle_resource_read(id, request.get("params"))),
+            "resources/templates/list" => Some(success(id, resources::templates())),
+            "prompts/list" => Some(success(id, prompts::list(&self.repo_root))),
+            "prompts/get" => Some(self.handle_prompt_get(id, request.get("params"))),
             other => Some(error_response(
                 id,
                 -32601,
@@ -172,31 +227,76 @@ impl Server {
         }
     }
 
-    fn initialize_result(&self) -> Value {
+    /// Negotiates the protocol revision: echo the client's when it is one this
+    /// server understands, else answer with the newest supported revision.
+    fn initialize_result(&self, params: Option<&Value>) -> Value {
+        let requested = params
+            .and_then(|params| params.get("protocolVersion"))
+            .and_then(Value::as_str);
+        let negotiated = requested
+            .filter(|version| SUPPORTED_PROTOCOL_VERSIONS.contains(version))
+            .unwrap_or(PROTOCOL_VERSION);
         json!({
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": { "tools": { "listChanged": false } },
+            "protocolVersion": negotiated,
+            "capabilities": {
+                "tools": { "listChanged": false },
+                "resources": { "subscribe": false, "listChanged": false },
+                "prompts": { "listChanged": false },
+            },
             "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
+            "instructions": SERVER_INSTRUCTIONS,
         })
+    }
+
+    /// `resources/read`: protocol-level `-32002` for unknown or refused URIs.
+    fn handle_resource_read(&self, id: Value, params: Option<&Value>) -> String {
+        let params = params.cloned().unwrap_or(Value::Null);
+        let uri = params.get("uri").and_then(Value::as_str).unwrap_or_default();
+        if uri.is_empty() {
+            return error_response(id, -32602, "resources/read requires a uri");
+        }
+        match resources::read(&self.repo_root, uri) {
+            Ok(payload) => success(id, payload),
+            Err(err) => error_response(id, -32002, &format!("{}: {}", err.kind(), err.message())),
+        }
+    }
+
+    /// `prompts/get`: protocol-level `-32602` for unknown prompts or arguments.
+    fn handle_prompt_get(&self, id: Value, params: Option<&Value>) -> String {
+        let params = params.cloned().unwrap_or(Value::Null);
+        let name = params.get("name").and_then(Value::as_str).unwrap_or_default();
+        if name.is_empty() {
+            return error_response(id, -32602, "prompts/get requires a name");
+        }
+        let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        match prompts::get(&self.repo_root, name, &arguments) {
+            Ok(payload) => success(id, payload),
+            Err(err) => error_response(id, -32602, &format!("{}: {}", err.kind(), err.message())),
+        }
     }
 
     /// Tool registry: names, descriptions, and JSON schemas.
     pub fn tool_descriptors(&self) -> Value {
         json!([
-            {
-                "name": "widget_catalog",
-                "description": "Lists the portable widget kinds this build supports, read from the library's own metadata.",
-                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-            },
-            {
-                "name": "example_parity",
-                "description": "Reports gui_* versus mock_* example pairs and the gaps between them, read from examples/.",
-                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-            },
-            {
-                "name": "backlog_query",
-                "description": "Queries docs/backlog.md rows by id, status, and priority. Read-only.",
-                "inputSchema": {
+            tool(
+                "widget_catalog",
+                "Widget catalog",
+                "Lists the portable widget kinds this build supports, read from the library's own metadata.",
+                json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+                &READ_HINTS,
+            ),
+            tool(
+                "example_parity",
+                "Example parity",
+                "Reports gui_* versus mock_* example pairs and the gaps between them, read from examples/.",
+                json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+                &READ_HINTS,
+            ),
+            tool(
+                "backlog_query",
+                "Backlog query",
+                "Queries docs/backlog.md rows by id, status, and priority. Read-only.",
+                json!({
                     "type": "object",
                     "properties": {
                         "id": { "type": "string", "description": "Exact row id, for example B-280." },
@@ -205,17 +305,21 @@ impl Server {
                         "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
                     },
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "backlog_validate",
-                "description": "Structural checks over docs/backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, and claimants on claimed rows. Read-only.",
-                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-            },
-            {
-                "name": "backlog_claim",
-                "description": "Claims an open backlog row as its single winner: advisory lock, re-read, verify open, write, verify after write. The agent string should be name plus UTC timestamp.",
-                "inputSchema": {
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "backlog_validate",
+                "Backlog validation",
+                "Structural checks over docs/backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, and claimants on claimed rows. Read-only.",
+                json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+                &READ_HINTS,
+            ),
+            tool(
+                "backlog_claim",
+                "Backlog claim",
+                "Claims an open backlog row as its single winner: advisory lock, re-read, verify open, write, verify after write. The agent string should be name plus UTC timestamp.",
+                json!({
                     "type": "object",
                     "properties": {
                         "id": { "type": "string", "description": "Row id to claim, for example B-282." },
@@ -225,12 +329,14 @@ impl Server {
                     },
                     "required": ["id", "agent"],
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "backlog_update",
-                "description": "Updates status, claimant, plan, or notes on one row with the same lock and verify-after-write protocol.",
-                "inputSchema": {
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "backlog_update",
+                "Backlog update",
+                "Updates status, claimant, plan, or notes on one row with the same lock and verify-after-write protocol.",
+                json!({
                     "type": "object",
                     "properties": {
                         "id": { "type": "string" },
@@ -242,12 +348,14 @@ impl Server {
                     },
                     "required": ["id"],
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "backlog_append",
-                "description": "Appends a new row with the next free B-nnn id, allocated under the same lock. Cell text must avoid raw pipes (escape as backslash-pipe) and line breaks.",
-                "inputSchema": {
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "backlog_append",
+                "Backlog append",
+                "Appends a new row with the next free B-nnn id, allocated under the same lock. Cell text must avoid raw pipes (escape as backslash-pipe) and line breaks.",
+                json!({
                     "type": "object",
                     "properties": {
                         "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
@@ -260,12 +368,14 @@ impl Server {
                     },
                     "required": ["priority", "item", "source"],
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "verification_plan",
-                "description": "Maps changed paths to the test-matrix lanes that apply, with each lane's exact command, exit criteria, and whether this host can run it. Pure: no side effects.",
-                "inputSchema": {
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "verification_plan",
+                "Verification plan",
+                "Maps changed paths to the test-matrix lanes that apply, with each lane's exact command, exit criteria, and whether this host can run it. Pure: no side effects.",
+                json!({
                     "type": "object",
                     "properties": {
                         "changed_paths": {
@@ -278,12 +388,14 @@ impl Server {
                     },
                     "required": ["changed_paths"],
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "run_lane",
-                "description": "Runs one allowlisted verification lane (see verification_plan) with a pinned repository-root cwd, timeout with kill, and capped output; returns status, failing tests, and the first error block. Exec class.",
-                "inputSchema": {
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "run_lane",
+                "Run verification lane",
+                "Runs one allowlisted verification lane (see verification_plan) with a pinned repository-root cwd, timeout with kill, and capped output; returns status, failing tests, and the first error block. Exec class.",
+                json!({
                     "type": "object",
                     "properties": {
                         "lane": { "type": "string", "description": "Lane id from verification_plan, for example mock_tests or example_run:mock_notepad." },
@@ -292,24 +404,28 @@ impl Server {
                     },
                     "required": ["lane"],
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "gallery_verify",
-                "description": "Verifies the screenshot manifest and generated galleries (wraps python scripts/update_screenshot_gallery.py --verify). Exec class, read-only.",
-                "inputSchema": {
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "gallery_verify",
+                "Gallery verify",
+                "Verifies the screenshot manifest and generated galleries (wraps python scripts/update_screenshot_gallery.py --verify). Exec class, read-only.",
+                json!({
                     "type": "object",
                     "properties": {
                         "timeout": { "type": "integer", "minimum": 1, "maximum": 1800 },
                         "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400 },
                     },
                     "additionalProperties": false,
-                },
-            },
-            {
-                "name": "example_run",
-                "description": "Runs a mock_* walkthrough headlessly and returns its PASS/FAIL summary. Refuses gui_* names: this tier never opens interactive windows unattended. Exec class.",
-                "inputSchema": {
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "example_run",
+                "Run mock example",
+                "Runs a mock_* walkthrough headlessly and returns its PASS/FAIL summary. Refuses gui_* names: this tier never opens interactive windows unattended. Exec class.",
+                json!({
                     "type": "object",
                     "properties": {
                         "name": { "type": "string", "description": "Example name, for example mock_notepad." },
@@ -324,8 +440,92 @@ impl Server {
                     },
                     "required": ["name"],
                     "additionalProperties": false,
-                },
-            },
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "widget_props",
+                "Widget properties",
+                "One widget kind's settable properties (from the library's WidgetProperty table), the universal setters, per-kind defaults, and doc pointers. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "description": "WidgetKind variant name, for example Checkbox (case-insensitive)." },
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "ui_snippet",
+                "UI snippet generator",
+                "Renders a JSON widget tree as a ui! macro block (with follow-up calls where the macro has no form for an attribute), validated against the library's property guards. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "spec": {
+                            "type": "object",
+                            "description": "Widget tree: { title, window_name?, window_size?, children: [{ kind, name?, text?, tooltip?, size?, enabled?, checked?, value?, direction?, bg?, children? }] }.",
+                            "properties": {
+                                "title": { "type": "string" },
+                                "window_name": { "type": "string" },
+                                "window_size": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 },
+                                "children": { "type": "array", "items": { "type": "object" } },
+                            },
+                            "required": ["title", "children"],
+                            "additionalProperties": false,
+                        },
+                    },
+                    "required": ["spec"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "new_widget_scaffold",
+                "Widget scaffold",
+                "The add-widget skill as data: the ordered file checklist with ready-to-paste stubs for a new WidgetKind, plus the validation commands. Writes nothing. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "description": "New CamelCase WidgetKind name, for example Timeline." },
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "new_example_pair",
+                "Example pair scaffold",
+                "Creates examples/common/<name>_core.rs plus gui_<name>.rs and mock_<name>.rs (refuses to overwrite) and returns the runner/doc checklist the coverage checker enforces.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Bare lowercase name, for example inspector (the tool adds the gui_/mock_ prefixes)." },
+                        "title": { "type": "string", "description": "Window title; defaults to the name with words capitalized." },
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false,
+                }),
+                &EFFECT_HINTS,
+            ),
+            tool(
+                "docs_lookup",
+                "Docs lookup",
+                "Heading-first search over docs/, book/, and the skills: returns file, line, enclosing heading, and an excerpt, so answers cite a section instead of re-grepping. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "topic": { "type": "string", "description": "Case-insensitive substring matched against headings and body lines." },
+                        "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum matches returned; defaults to 20." },
+                    },
+                    "required": ["topic"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
         ])
     }
 
@@ -333,6 +533,11 @@ impl Server {
     pub fn call_tool(&self, name: &str, arguments: &Value) -> ToolResult {
         match name {
             "widget_catalog" => self.tool_widget_catalog(),
+            "widget_props" => authoring::widget_props(&self.repo_root, arguments),
+            "ui_snippet" => authoring::ui_snippet(&self.repo_root, arguments),
+            "new_widget_scaffold" => authoring::new_widget_scaffold(&self.repo_root, arguments),
+            "new_example_pair" => authoring::new_example_pair(&self.repo_root, arguments),
+            "docs_lookup" => authoring::docs_lookup(&self.repo_root, arguments),
             "example_parity" => self.tool_example_parity(),
             "backlog_query" => backlog::query(&self.repo_root, arguments),
             "backlog_validate" => backlog::validate(&self.repo_root),
@@ -463,6 +668,45 @@ pub(crate) fn optional_str<'a>(
 
 pub(crate) fn to_text(payload: &Value) -> ToolResult {
     serde_json::to_string_pretty(payload).map_err(|err| ToolError::Io(err.to_string()))
+}
+
+/// Tool behavior hints (MCP tool annotations).
+struct Hints {
+    read_only: bool,
+    destructive: bool,
+    idempotent: bool,
+}
+
+/// Pure knowledge and query tools: no side effects, same answer every call.
+const READ_HINTS: Hints = Hints {
+    read_only: true,
+    destructive: false,
+    idempotent: true,
+};
+
+/// Exec and mutate tools: no side effects until called, never destructive, and
+/// not idempotent (a second claim loses, a second append allocates a new id).
+const EFFECT_HINTS: Hints = Hints {
+    read_only: false,
+    destructive: false,
+    idempotent: false,
+};
+
+/// One tool descriptor: name, human title, description, schema, annotations.
+fn tool(name: &str, title: &str, description: &str, schema: Value, hints: &Hints) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "description": description,
+        "inputSchema": schema,
+        "annotations": {
+            "title": title,
+            "readOnlyHint": hints.read_only,
+            "destructiveHint": hints.destructive,
+            "idempotentHint": hints.idempotent,
+            "openWorldHint": false,
+        },
+    })
 }
 
 fn success(id: Value, result: Value) -> String {

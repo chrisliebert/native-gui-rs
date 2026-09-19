@@ -14,12 +14,13 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 |---|---|
 | `docs/screenshots/manifest.json` | Machine manifest: per-example × per-platform status, path, size. **Generated** |
 | `docs/screenshots/widgets/manifest.json` | Widget manifest for `verify_screenshot_manifest.sh`. **Generated, not committed** |
-| `docs/screenshot-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
+| `docs/screenshot-gallery.md` | The single screenshot gallery: canonical multi-lane matrix (two GTK4 lanes). **Generated** |
 | `docs/example-gallery.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
 | `docs/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |
 | `scripts/update_screenshot_gallery.py` | Generator/verifier (`--verify`, `--stats`) |
 | `scripts/capture_windows_screenshots.ps1` | Win32 lane capture (window-scoped, never desktop) |
 | `scripts/capture_linux_screenshots.sh`, `scripts/capture_gui_widget_screenshots.sh` | GTK lane (Xvfb) |
+| `scripts/capture_linux_xfce4_screenshots.sh`, `scripts/xwd_to_png.py` | GTK live-desktop lane (XFCE4/X11 host) |
 | `scripts/capture_macos_screenshots.sh`, `scripts/capture_mobile_screenshots.sh` | macOS/mobile lanes (host-dependent); the macOS script validates window-scoped PNGs (B-448) |
 | `scripts/crop_macos_screenshots.py` | macOS crop/audit utility for legacy full-desktop PNGs (dry-run, then `--write`) |
 
@@ -46,7 +47,8 @@ git restore -- docs/screenshots/manifest.json docs/screenshot-gallery.md docs/sc
 Read the manifest `summary` (or run `--stats`). Lane rules:
 
 - **windows (Win32)** — fully verifiable on a Windows host (build + capture + visual).
-- **linux (GTK4)** — needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
+- **linux (GTK4)** — headless reference lane; needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
+- **linux-xfce4 (GTK4)** — live-desktop host lane captured on a real XFCE4/X11 session (55/56; `gui_photo_gallery` excluded pending B-473 because its unpainted grid area lets the screen behind show through). Re-capture on that host with `bash scripts/capture_linux_xfce4_screenshots.sh --example <name>` (needs wmctrl + xwd + Pillow); captures are PID-scoped and cropped clear of the panel, so a whole-desktop grab is impossible by construction.
 - **macos (Cocoa)** — captured (49 assets): 31 frames were re-cropped in place (B-446) and 18 are known defective pending an on-Mac re-capture (B-447/B-448). `scripts/capture_macos_screenshots.sh` is window-scoped and size-validated (a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Compile/test claims belong to the `macos-verify` skill.
 - **android / ios** — `planned`; no captures expected. Do not file defects against empty lanes.
 
