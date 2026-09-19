@@ -49,6 +49,7 @@ python scripts/update_screenshot_gallery.py
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
 - [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
+- [WYSIWYG MCP Integration Research](spikes/wysiwyg-mcp-integration.md) — How MCP capabilities fit the visual designer: value tiers, architecture options, tool sketch, gates, and phased plan (MCP-007).
 - [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) — DEFENSE-009 Phase 2 evaluation comparing Fluent localization catalogs against the dependency-free Rust catalog.
 
 ---
@@ -190,6 +191,7 @@ python scripts/update_screenshot_gallery.py
 | [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
 | [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
+| [WYSIWYG MCP Integration Research](spikes/wysiwyg-mcp-integration.md) | Spikes / RFC | Agent-facing value tiers, architecture options, and phased plan for driving the visual designer over MCP |
 
 ---
 

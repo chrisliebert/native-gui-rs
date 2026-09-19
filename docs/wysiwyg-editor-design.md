@@ -3,6 +3,8 @@
 Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions described here must land doc-first in `docs/widget-expansion-roadmap.md` with Mock + GTK + Win32 parity before example code consumes them.
 
 > **Long-range planning:** this file remains the v1 design baseline. The 2026-2031 improvement strategy (feature ingestion, UI/UX quality program, code export, templates, capacity) lives in [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md).
+>
+> **Agent integration:** how MCP-capable agents compose, validate, audit, and (later) live-drive designs is researched in [WYSIWYG MCP Integration](spikes/wysiwyg-mcp-integration.md) (MCP-007); its gates keep code generation behind the builder plan's Bet 4 gate.
 
 ## Design revisions
 
