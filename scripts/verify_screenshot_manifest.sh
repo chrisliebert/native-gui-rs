@@ -117,3 +117,12 @@ if errors:
 
 print(f"Screenshot manifest OK: {len(examples)} features captured, gallery consistent.")
 PY
+
+# Optional golden-baseline regression check (IRB-003 / B-429). Off by default
+# so hosts without a blessed store keep the previous behavior; set
+# NGRS_BASELINE_LANE=<lane> (for example "linux") to compare the lane's
+# captures against docs/screenshots/golden/<lane>/ (failures write artifacts
+# under target/screenshot-diff/<lane>/).
+if [[ -n "${NGRS_BASELINE_LANE:-}" ]]; then
+  python3 "${ROOT_DIR}/scripts/compare_screenshots.py" --check --lane "${NGRS_BASELINE_LANE}"
+fi
