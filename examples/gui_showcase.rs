@@ -66,6 +66,8 @@ fn main() {
     };
 
     let started = Instant::now();
+    let tour_ms = state.config.tour_ms;
+    let mut tour_mark = Instant::now();
     let mut running = true;
     while running {
         loop {
@@ -91,6 +93,16 @@ fn main() {
         // Apply worker commands on the UI thread (UiProxy posts wake the
         // queue; the drain is what turns them into widget updates).
         let _ = ui.drain_task_commands();
+        // Tour mode: advance one page per interval for capture recordings.
+        if let Some(tour_ms) = tour_ms {
+            if tour_mark.elapsed() >= Duration::from_millis(tour_ms) {
+                let next = state.page.next();
+                if let Err(error) = showcase::switch_page(&mut ui, &shell, &mut state, next) {
+                    eprintln!("[gui_showcase] tour switch failed: {error}");
+                }
+                tour_mark = Instant::now();
+            }
+        }
         if let Some(limit) = autoclose_ms {
             if started.elapsed() >= Duration::from_millis(limit) {
                 running = false;
