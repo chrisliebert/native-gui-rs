@@ -642,13 +642,32 @@ impl<B: Backend> Ui<B> {
     ///
     /// `text` is optional and interpreted by each widget/backend.
     pub fn create(&mut self, kind: WidgetKind, text: Option<&str>) -> GuiResult<WidgetId> {
-        let id = WidgetId(self.next_id);
-        self.next_id += 1;
-
-        let mut spec = WidgetSpec::new(id, kind);
+        let mut spec = WidgetSpec::new(WidgetId(0), kind);
         if let Some(value) = text {
             spec.text = Some(value.to_owned());
         }
+        self.create_with_spec(spec)
+    }
+
+    /// Creates a widget from a caller-built [`WidgetSpec`] (B-400).
+    ///
+    /// The registry stamps the id — any value in `spec.id` is ignored, so a
+    /// placeholder spec can be prepared before creation. Every other field is
+    /// applied as given, which is how creation-time-only capabilities are
+    /// reachable: a vertical `Toolbar` on Win32 (`CCS_VERT` is fixed when the
+    /// control is created and cannot be restyled afterwards), pre-set
+    /// geometry/colours, declarative toolbar rows, and accessibility metadata.
+    ///
+    /// The `set_*` setters remain the live-update route; this entry point and
+    /// [`Ui::create`] share one path (backend `create_widget`, the spec
+    /// registry, and the layout node), so the two cannot drift. A backend that
+    /// refuses the kind reports its typed error and nothing is registered.
+    pub fn create_with_spec(&mut self, spec: WidgetSpec) -> GuiResult<WidgetId> {
+        let id = WidgetId(self.next_id);
+        self.next_id += 1;
+
+        let mut spec = spec;
+        spec.id = id;
 
         self.backend.create_widget(&spec)?;
         self.widgets.insert(id, spec);
@@ -4024,6 +4043,62 @@ mod tests {
             ui.update_tool(label, ToolId(1), ToolUpdate::new()),
             Err(GuiError::UnsupportedWidget("set_toolbar_items"))
         );
+    }
+
+    /// B-400: a caller-built `WidgetSpec` reaches creation-time-only state
+    /// (toolbar orientation, declarative rows, geometry, colours,
+    /// accessibility, focusability), the registry stamps the id, and `create`
+    /// shares the same path so the two cannot drift.
+    #[test]
+    fn create_with_spec_applies_creation_time_state() {
+        use crate::toolbar::ToolSpec;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let items = vec![
+            ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New")),
+            ToolbarItem::Separator,
+        ];
+        let mut spec = WidgetSpec::new(WidgetId(999), WidgetKind::Toolbar);
+        spec.text = Some("Main".to_owned());
+        spec.toolbar_items = items.clone();
+        spec.toolbar_orientation = ToolbarOrientation::Vertical;
+        spec.position = Some((24, 32));
+        spec.size = Some((320, 40));
+        spec.background_color = Some(Color::rgb(10, 20, 30));
+        spec.accessibility.name = Some("Main toolbar".to_owned());
+        spec.focusable = Some(true);
+
+        let toolbar = ui
+            .create_with_spec(spec)
+            .expect("toolbar should be created from the spec");
+        assert_ne!(toolbar, WidgetId(999), "the registry stamps its own id");
+        let stored = ui.widget(toolbar).expect("registered");
+        assert_eq!(stored.id, toolbar);
+        assert_eq!(stored.kind, WidgetKind::Toolbar);
+        assert_eq!(stored.text.as_deref(), Some("Main"));
+        assert_eq!(stored.toolbar_items, items);
+        assert_eq!(stored.toolbar_orientation, ToolbarOrientation::Vertical);
+        assert_eq!(stored.position, Some((24, 32)));
+        assert_eq!(stored.size, Some((320, 40)));
+        assert_eq!(stored.background_color, Some(Color::rgb(10, 20, 30)));
+        assert_eq!(stored.accessibility.name.as_deref(), Some("Main toolbar"));
+        assert_eq!(stored.focusable, Some(true));
+        assert_eq!(ui.widget_count(), 1);
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&toolbar)
+                .map(|spec| spec.toolbar_orientation),
+            Some(ToolbarOrientation::Vertical),
+            "the backend sees the creation-time orientation"
+        );
+
+        // `create` and `create_with_spec` share the registry: ids keep counting.
+        let label = ui.create(WidgetKind::Label, Some("Label")).expect("label");
+        assert_eq!(label.0, toolbar.0 + 1);
+        assert_eq!(ui.widget_count(), 2);
     }
 
     #[test]

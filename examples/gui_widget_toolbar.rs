@@ -22,7 +22,7 @@ mod platform_backend;
 ))]
 use native_gui_rs::{
     ContainerDirection, GuiResult, LoopFlow, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
-    ToolbarOrientation, Ui, UiEvent, WidgetKind,
+    ToolbarOrientation, Ui, UiEvent, WidgetId, WidgetKind, WidgetSpec,
 };
 
 #[cfg(any(
@@ -64,9 +64,17 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("container should be vertical");
+    // B-400: the strip is created from a full `WidgetSpec`, so
+    // creation-time-only state is reachable — Win32 applies `CCS_VERT` when
+    // the control is created and cannot restyle it afterwards. The runtime
+    // switch below still reports the lane's answer for a later restyle.
+    let mut toolbar_spec = WidgetSpec::new(WidgetId(0), WidgetKind::Toolbar);
+    toolbar_spec.text = Some("Main".to_owned());
+    toolbar_spec.toolbar_items = toolbar_items();
+    toolbar_spec.toolbar_orientation = ToolbarOrientation::Vertical;
     let toolbar = ui
-        .create(WidgetKind::Toolbar, Some("Main"))
-        .expect("toolbar should be created");
+        .create_with_spec(toolbar_spec)
+        .expect("toolbar should be created from the spec");
     let status = ui
         .create(WidgetKind::Label, Some("Click a tool"))
         .expect("status label should be created");
@@ -96,14 +104,13 @@ fn main() {
         ui.attach(row, button).expect("attach button");
     }
 
-    ui.set_toolbar_items(toolbar, toolbar_items())
-        .expect("toolbar items should be applied");
-
-    // Orientation is creation-time knowledge on Win32: report the lane's
-    // answer instead of assuming the request was honoured everywhere.
+    // Orientation is creation-time knowledge on Win32: the spec above asked
+    // for a vertical strip (applied as `CCS_VERT` there), and a later runtime
+    // switch reports the lane's answer instead of assuming every lane can
+    // restyle the control.
     let orientation = match ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical) {
         Ok(()) => "vertical toolbar applied".to_owned(),
-        Err(error) => format!("vertical toolbar not applied here: {error}"),
+        Err(error) => format!("created vertical; runtime restyle not honoured: {error}"),
     };
     ui.set_text(status, &orientation)
         .expect("status should describe the orientation result");

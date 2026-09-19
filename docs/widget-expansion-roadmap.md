@@ -82,6 +82,15 @@ Prefer incremental additions per widget family, not all at once.
 
 Define only APIs needed by the widget being implemented in the current milestone.
 
+### Spec-based creation (`Ui::create_with_spec`) — design note (B-400)
+
+`Ui::create(kind, text)` plus setters cannot reach capabilities that are fixed at creation: Win32 applies `CCS_VERT` to a toolbar when the control is created and cannot restyle it afterwards, and pre-first-paint geometry/style is the same kind of creation-time state on every lane. `WidgetSpec` already carries all of it and every backend's `create_widget` already consumes a full spec, so the gap is one additive registry entry point:
+
+- `Ui::create_with_spec(spec: WidgetSpec) -> GuiResult<WidgetId>` stamps the registry id (any placeholder in `spec.id` is ignored), applies the spec as given — kind, text, geometry, colours, toolbar rows and orientation, accessibility metadata, focusability — through the same path `create` uses (backend `create_widget`, the `WidgetSpec` registry entry, and the taffy node), and returns the real id.
+- Failure is atomic: a backend that refuses the kind reports its typed error and nothing is registered or laid out.
+- The `set_*` setters stay the live-update route; `create` remains the terse path and delegates to `create_with_spec`, so the two cannot drift.
+- Coverage: a Mock round trip (spec in equals spec out with only the id stamped, taffy node present) plus one native lane (GTK: a vertical toolbar created from a spec is a vertical box), and `gui_widget_toolbar` seeds its strip from a spec so the creation-time path is exercised by an example.
+
 ---
 
 ## Event model candidates (`UiEvent`)
