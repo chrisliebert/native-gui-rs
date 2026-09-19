@@ -976,6 +976,11 @@ pub struct GtkBackend {
     menu_item_menus: HashMap<MenuItemId, MenuId>,
     /// Parent menu per submenu, so `remove_submenu` can detach a subtree.
     submenu_parents: HashMap<MenuId, MenuId>,
+    /// Invisible group anchor per parent for `RadioButton` widgets (B-339):
+    /// `GtkCheckButton` only renders a radio indicator when it belongs to a
+    /// group, and GTK forbids a button from being its own group, so each
+    /// parent keeps one never-parented anchor that its radios join.
+    radio_anchors: HashMap<WidgetId, gtk::CheckButton>,
     context_menus: HashMap<WidgetId, MenuId>,
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
@@ -1074,6 +1079,7 @@ impl GtkBackend {
             menu_entries: HashMap::new(),
             menu_item_menus: HashMap::new(),
             submenu_parents: HashMap::new(),
+            radio_anchors: HashMap::new(),
             context_menus: HashMap::new(),
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
@@ -4018,6 +4024,20 @@ impl Backend for GtkBackend {
                 }
             }
         }
+
+        // Radios only render with a radio indicator when they belong to a
+        // group (`GtkCheckButton` switches its indicator to "radio" on
+        // joining one). Group every radio of a parent with that parent's
+        // invisible anchor so single radios work too, and siblings become
+        // mutually exclusive the way Win32 auto-radios behave (B-339).
+        let radio = match self.widgets.get(&child) {
+            Some(NativeWidget::RadioButton(radio)) => Some(radio.clone()),
+            _ => None,
+        };
+        if let Some(radio) = radio {
+            let anchor = self.radio_anchors.entry(parent).or_default();
+            radio.set_group(Some(anchor));
+        }
         Ok(())
     }
 
@@ -4382,6 +4402,58 @@ mod tests {
             elapsed < std::time::Duration::from_secs(2),
             "the wake handle must cut the blocking iteration short, took {elapsed:?}"
         );
+    }
+
+    /// B-339: radios must render with a radio indicator. `GtkCheckButton`
+    /// only switches its indicator when it belongs to a group, so the backend
+    /// groups every radio of a parent (single radios included) and siblings
+    /// become mutually exclusive like Win32 auto-radios.
+    #[test]
+    fn radio_buttons_share_a_group_per_parent() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 1, WidgetKind::Window, Some("Radios"));
+        let left = create(&mut backend, 2, WidgetKind::Container, None);
+        let right = create(&mut backend, 3, WidgetKind::Container, None);
+        let first = create(&mut backend, 4, WidgetKind::RadioButton, Some("A"));
+        let second = create(&mut backend, 5, WidgetKind::RadioButton, Some("B"));
+        let other = create(&mut backend, 6, WidgetKind::RadioButton, Some("C"));
+        backend.add_child(window, left).unwrap();
+        backend.add_child(window, right).unwrap();
+        backend.add_child(left, first).unwrap();
+        backend.add_child(left, second).unwrap();
+        backend.add_child(right, other).unwrap();
+
+        let radio = |backend: &GtkBackend, id: WidgetId| match backend.widgets.get(&id) {
+            Some(NativeWidget::RadioButton(radio)) => radio.clone(),
+            _ => panic!("radio expected"),
+        };
+        let (a, b, c) = (
+            radio(&backend, first),
+            radio(&backend, second),
+            radio(&backend, other),
+        );
+        assert!(
+            backend.radio_anchors.contains_key(&left),
+            "each parent gets a group anchor for its radios"
+        );
+        assert!(
+            backend.radio_anchors.contains_key(&right),
+            "each parent keeps its own anchor"
+        );
+        assert_ne!(
+            backend.radio_anchors.get(&left),
+            backend.radio_anchors.get(&right),
+            "separate parents hold separate groups"
+        );
+
+        // Siblings share one group; another parent's radio stays independent.
+        a.set_active(true);
+        b.set_active(true);
+        assert!(!a.is_active() && b.is_active(), "siblings are exclusive");
+        c.set_active(true);
+        assert!(b.is_active() && c.is_active(), "parents hold separate groups");
     }
 
     /// MENU-002b (B-466): GTK serves the shared dynamic-menu contract, so a

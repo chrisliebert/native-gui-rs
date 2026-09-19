@@ -1,5 +1,16 @@
 # Polish Log
 
+## Pass 57 — GTK radio indicator via per-parent groups (B-339, 2026-09-19)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`.
+- Changes: Chapter 20's RadioButton mapping row now names the per-parent
+  radio group the backend installs (an invisible anchor so single radios work
+  too) instead of the vague "radio styling" note. Ledger unchanged at
+  252.1 pp / 75,629 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 252.1 pp.
+- Trigger: B-339 landed (GTK radios now render the circular indicator and
+  siblings are exclusive like Win32 auto-radios).
+
 ## Pass 56 — Dynamic menu rows on GTK and Cocoa (B-466, 2026-09-19)
 
 - Scope: `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,

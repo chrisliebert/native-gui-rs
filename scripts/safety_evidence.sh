@@ -57,7 +57,7 @@ run() {
   local log="$OUT/$lane.log"
   echo "== lane: $lane =="
   local rc=0
-  "$@" > "$log" 2>&1 || rc=$?
+  "$@" < /dev/null > "$log" 2>&1 || rc=$?
   case "$rc" in
     0) results+=("$lane: PASS"); echo "   PASS (log: $log)" ;;
     125) results+=("$lane: SKIPPED"); echo "   SKIPPED (log: $log)" ;;
@@ -66,6 +66,9 @@ run() {
 }
 
 miri_lib() {
+  # cargo-miri needs `rust-src`; install it up front so it never prompts
+  # interactively (stdin is /dev/null inside `run`).
+  rustup +nightly component add rust-src
   CARGO_TARGET_DIR="$MIRI_TARGET_DIR" cargo +nightly miri test --lib
 }
 

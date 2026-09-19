@@ -40,7 +40,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `SplitPane` | `gtk::Paned` | — |
 | `Label` | `gtk::Label` | — |
 | `Button` | `gtk::Button` | `clicked` → `Clicked` |
-| `RadioButton` | `gtk::CheckButton` (radio styling) | `toggled` → `Toggled` |
+| `RadioButton` | `gtk::CheckButton` in a per-parent radio group (B-339) | `toggled` → `Toggled` |
 | `Checkbox` | `gtk::CheckButton` | `toggled` → `Toggled` |
 | `Slider` | `gtk::Scale` | `value-changed` → `ValueChanged` |
 | `SpinBox` | `gtk::SpinButton` | `value-changed` → `ValueChanged` |
