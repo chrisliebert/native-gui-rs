@@ -279,6 +279,16 @@ capture exists. `gui_showcase` joins the "App-style demo" list and
 | B-505 | Input & Focus, Look & Feel, A11y & i18n, Declarative, GPU, Evidence pages; tour mode | Same lanes; first native surfaces for i18n and display info |
 | B-506 | Capture lanes (Linux Xvfb + XFCE4 first, Windows/macOS lists), README hero, gallery regen + verify, ledger row, testing-matrix/CHANGELOG/book sync | `--verify` PASS, README images show real captures |
 
+First-cut deltas (B-503, 2026-09-19): the shell shipped without the Edit menu
+(undo/redo has no subject until the Canvas page lands in B-504) and without
+checkable menu items (the shared menu API offers enable/disable and the B-466
+relabel path, not a checked state); the next/previous items demonstrate the
+relabel path instead. The density radios, checkable follow-events tool,
+dropdown tool, and disabled tool shipped as specified. The colour and font
+dialogs render capability placeholders on lanes without native mappings (GTK
+today; B-095/B-097 own the native choosers) - the native smoke surfaced this
+and the page degrades instead of failing the build.
+
 ## 11. Open decisions
 
 - **Name**: `gui_showcase` / title "Showcase" - decided here; the row texts

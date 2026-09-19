@@ -15,34 +15,53 @@
 // and not meaningful.
 #![allow(dead_code, unused_imports)]
 
+#[path = "../background_jobs.rs"]
+pub mod background_jobs;
 pub mod log;
 pub mod pages;
 pub mod persist;
 pub mod shell;
+pub mod sketch;
 
-use native_gui_rs::{AlertLevel, Backend, FontDescriptor, GuiResult, Rgba, ThemeMode, Ui};
+use native_gui_rs::{AlertLevel, Backend, FontDescriptor, GuiResult, Rgba, ThemeMode, TreeItem, Ui};
 
 pub use log::EventLog;
 pub use pages::PageIds;
 pub use persist::{LoadOutcome, ShowcasePrefs, SCHEMA_VERSION};
 pub use shell::{build, handle, Shell, ShellFlow};
 
-/// Page registry for the first cut.
+/// Page registry (first cut plus the data/layout/canvas/async wave).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageId {
     Overview,
     Controls,
+    Data,
+    Layout,
+    Canvas,
+    Async,
     Dialogs,
 }
 
 impl PageId {
     /// Pages in navigation order.
-    pub const ALL: [PageId; 3] = [PageId::Overview, PageId::Controls, PageId::Dialogs];
+    pub const ALL: [PageId; 7] = [
+        PageId::Overview,
+        PageId::Controls,
+        PageId::Data,
+        PageId::Layout,
+        PageId::Canvas,
+        PageId::Async,
+        PageId::Dialogs,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             PageId::Overview => "Overview",
             PageId::Controls => "Controls",
+            PageId::Data => "Data",
+            PageId::Layout => "Layout",
+            PageId::Canvas => "Canvas",
+            PageId::Async => "Async",
             PageId::Dialogs => "Dialogs",
         }
     }
@@ -51,6 +70,10 @@ impl PageId {
         match self {
             PageId::Overview => "overview",
             PageId::Controls => "controls",
+            PageId::Data => "data",
+            PageId::Layout => "layout",
+            PageId::Canvas => "canvas",
+            PageId::Async => "async",
             PageId::Dialogs => "dialogs",
         }
     }
@@ -165,8 +188,38 @@ pub fn parse_ms(value: &str) -> Option<u64> {
     }
 }
 
+/// Demo rows behind the Data page (name, owner, status).
+pub const DATA_ROWS: [(&str, &str, &str); 6] = [
+    ("Design doc", "chris", "doc"),
+    ("Release notes", "chris", "draft"),
+    ("Widget matrix", "ana", "review"),
+    ("Capture lanes", "sam", "blocked"),
+    ("Book figures", "ana", "doc"),
+    ("Backlog claims", "sam", "open"),
+];
+
+/// UI-side bookkeeping for the Async page (the worker itself only touches the
+/// `UiProxy`; see [`background_jobs`]).
+pub struct JobsState {
+    /// The running job, when one is active.
+    pub running: Option<background_jobs::RunningJob>,
+    /// Human-readable job log shown on the page.
+    pub log: Vec<String>,
+    /// Whether a job is active (drives the Start/Cancel enablement).
+    pub active: bool,
+}
+
+impl Default for JobsState {
+    fn default() -> Self {
+        Self {
+            running: None,
+            log: vec!["Press Start job to run a cancellable worker.".to_owned()],
+            active: false,
+        }
+    }
+}
+
 /// Shared application state driven by the shell.
-#[derive(Debug, Clone)]
 pub struct ShowcaseState {
     pub config: ShowcaseConfig,
     pub page: PageId,
@@ -187,6 +240,15 @@ pub struct ShowcaseState {
     pub font: FontDescriptor,
     pub last_selection: Option<String>,
     pub last_event: String,
+    pub data_filter: String,
+    pub data_note: String,
+    pub grid_edits: u32,
+    pub split_horizontal: bool,
+    pub pen_color: Rgba,
+    pub sketch: sketch::Sketch,
+    pub canvas_last: Option<(f32, f32)>,
+    pub canvas_drawing: bool,
+    pub jobs: JobsState,
 }
 
 impl ShowcaseState {
@@ -216,6 +278,15 @@ impl ShowcaseState {
             },
             last_selection: None,
             last_event: "(none)".to_owned(),
+            data_filter: String::new(),
+            data_note: "select rows, copy, or paste to exercise the data widgets".to_owned(),
+            grid_edits: 0,
+            split_horizontal: true,
+            pen_color: Rgba::rgb(0x1f, 0x2d, 0x3d),
+            sketch: sketch::Sketch::new(),
+            canvas_last: None,
+            canvas_drawing: false,
+            jobs: JobsState::default(),
         };
         if let Some(demo) = config.self_demo {
             state.apply_self_demo(&demo);
@@ -233,6 +304,16 @@ impl ShowcaseState {
                 self.combo_index = 1;
                 self.slider = 80;
                 self.spin = 80;
+            }
+            "data" => {
+                self.data_filter = "doc".to_owned();
+            }
+            "layout" => {
+                self.split_horizontal = false;
+            }
+            "canvas" => {
+                self.sketch.stroke(24.0, 24.0, 220.0, 120.0, self.pen_color);
+                self.sketch.stroke(24.0, 120.0, 220.0, 24.0, self.pen_color);
             }
             "dialogs" => {
                 self.alert_level = 1;
@@ -308,6 +389,62 @@ impl ShowcaseState {
         )
     }
 
+    /// Filtered rows for the Data page list (name matches name/owner/status).
+    pub fn data_list_rows(&self) -> Vec<String> {
+        let needle = self.data_filter.trim().to_ascii_lowercase();
+        DATA_ROWS
+            .iter()
+            .filter(|(name, owner, status)| {
+                needle.is_empty()
+                    || name.to_ascii_lowercase().contains(&needle)
+                    || owner.to_ascii_lowercase().contains(&needle)
+                    || status.to_ascii_lowercase().contains(&needle)
+            })
+            .map(|(name, owner, status)| format!("{name} · {owner} · {status}"))
+            .collect()
+    }
+
+    /// Grid rows for the Data page (row number + the three columns).
+    pub fn data_grid_rows(&self) -> Vec<Vec<String>> {
+        DATA_ROWS
+            .iter()
+            .enumerate()
+            .map(|(index, (name, owner, status))| {
+                vec![(index + 1).to_string(), (*name).to_owned(), (*owner).to_owned(), (*status).to_owned()]
+            })
+            .collect()
+    }
+
+    /// Tree nodes for the Data page.
+    pub fn tree_items(&self) -> Vec<TreeItem> {
+        fn node(label: &str, children: Vec<TreeItem>) -> TreeItem {
+            TreeItem {
+                label: label.to_owned(),
+                children,
+            }
+        }
+        vec![node(
+            "Showcase",
+            vec![
+                node(
+                    "Pages",
+                    vec![node("Controls", vec![]), node("Data", vec![])],
+                ),
+                node("Evidence", vec![node("mock_showcase", vec![])]),
+            ],
+        )]
+    }
+
+    /// Canvas page status line.
+    pub fn canvas_summary(&self) -> String {
+        format!(
+            "inked pixels: {} · undo: {} · redo: {}",
+            self.sketch.inked_pixels(),
+            if self.sketch.can_undo() { "yes" } else { "no" },
+            if self.sketch.can_redo() { "yes" } else { "no" }
+        )
+    }
+
     /// Dialogs page colour line.
     pub fn dialogs_color_text(&self) -> String {
         format!(
@@ -348,7 +485,7 @@ mod tests {
 
     #[test]
     fn page_registry_is_consistent() {
-        assert_eq!(PageId::ALL.len(), 3);
+        assert_eq!(PageId::ALL.len(), 7);
         for (index, page) in PageId::ALL.iter().enumerate() {
             assert_eq!(page.index(), index);
             assert_eq!(PageId::from_slug(page.slug()), Some(*page));
@@ -439,5 +576,22 @@ mod tests {
         assert!(state.dialogs_color_text().starts_with("colour: #"));
         assert!(state.dialogs_font_text().contains("Inter"));
         assert_eq!(state.alert_level(), AlertLevel::Info);
+    }
+
+    #[test]
+    fn data_helpers_filter_and_shape_rows() {
+        let mut state = ShowcaseState::new(ShowcaseConfig::default());
+        assert_eq!(state.data_list_rows().len(), DATA_ROWS.len());
+        assert_eq!(state.data_grid_rows().len(), DATA_ROWS.len());
+        assert!(!state.tree_items().is_empty());
+        assert!(state.canvas_summary().contains("inked pixels: 0"));
+
+        state.data_filter = "doc".to_owned();
+        assert_eq!(state.data_list_rows().len(), 2);
+        state.data_filter = "DOC".to_owned();
+        assert_eq!(state.data_list_rows().len(), 2, "filter is case-insensitive");
+
+        state.sketch.stroke(10.0, 10.0, 40.0, 10.0, state.pen_color);
+        assert!(state.canvas_summary().contains("undo: yes"));
     }
 }
