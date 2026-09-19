@@ -11,6 +11,10 @@
 # Lanes that need another OS report a skip note and are expected to run in
 # per-OS CI jobs (win32-asan); see docs/safety-evidence.md.
 #
+# Lanes use cargo-nextest when it is installed (process-per-test isolation and
+# parallelism; the CI runner has it) and fall back to serial cargo invocations
+# otherwise. LANE_TIMEOUT (default 3600 s) caps every lane.
+#
 # Usage: scripts/safety_evidence.sh [lane ...]   # default: all host lanes
 # Evidence is written to target/safety-evidence/ (git-ignored) and published
 # in docs/safety-evidence.md.
@@ -18,6 +22,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# rustup/cargo tools can live outside the interactive PATH (AGENTS.md gotcha);
+# make the cargo home bin directory visible for `cargo nextest` discovery.
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 
 OUT="target/safety-evidence"
 mkdir -p "$OUT"
@@ -69,7 +77,15 @@ miri_lib() {
   # cargo-miri needs `rust-src`; install it up front so it never prompts
   # interactively (stdin is /dev/null inside `run`).
   rustup +nightly component add rust-src
-  CARGO_TARGET_DIR="$MIRI_TARGET_DIR" cargo +nightly miri test --lib
+  if cargo nextest --version >/dev/null 2>&1; then
+    # Process-per-test and in parallel; raster-heavy tests dominate the lane,
+    # so LANE_TIMEOUT is the practical bound.
+    CARGO_TARGET_DIR="$MIRI_TARGET_DIR" timeout "${LANE_TIMEOUT:-3600}" \
+      cargo +nightly miri nextest run --lib --no-fail-fast
+  else
+    CARGO_TARGET_DIR="$MIRI_TARGET_DIR" timeout "${LANE_TIMEOUT:-3600}" \
+      cargo +nightly miri test --lib
+  fi
 }
 
 # GTK lanes: gtk4-rs forbids initializing GTK from two different threads, and
@@ -79,6 +95,15 @@ miri_lib() {
 # tests one process each.
 gtk_suite() { # $1 = sanitizer
   local san="$1" rc=0
+
+  if cargo nextest --version >/dev/null 2>&1; then
+    # nextest gives every test its own process (the isolation gtk4-rs
+    # requires) and runs them in parallel.
+    RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
+      "${DISPLAY_CMD[@]}" timeout "${LANE_TIMEOUT:-3600}" \
+      cargo +nightly nextest run --target "$HOST_TRIPLE" --features gtk-backend --lib --no-fail-fast
+    return $?
+  fi
 
   RUSTFLAGS="-Zsanitizer=$san" CARGO_TARGET_DIR="$SAN_TARGET_DIR" \
     "${DISPLAY_CMD[@]}" cargo +nightly test --target "$HOST_TRIPLE" --features gtk-backend --lib \

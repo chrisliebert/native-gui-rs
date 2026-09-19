@@ -1,0 +1,55 @@
+name: Safety evidence (RBE-001)
+
+# Formal safety lanes (backlog B-462): Miri over the core + Mock tests,
+# Address/Undefined/Leak sanitizers over the gtk-backend tests, and
+# ThreadSanitizer over the async_ui/UiProxy tests. Runs weekly and on demand —
+# the lanes are slow (Miri interprets the whole test suite), so they stay off
+# the push/PR path. Evidence is published in docs/safety-evidence.md.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 6"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  safety-evidence:
+    name: safety-evidence (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (nightly + Miri)
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install Linux GTK + Xvfb dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgtk-4-dev libx11-dev xvfb
+
+      - name: Run safety evidence lanes
+        run: bash scripts/safety_evidence.sh
+
+      - name: Upload lane logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safety-evidence-logs
+          path: |
+            target/safety-evidence/*.log
+            target/safety-evidence/summary.txt
+            target/safety-evidence/toolchain.txt
+          if-no-files-found: ignore

@@ -42,6 +42,7 @@ python scripts/update_screenshot_gallery.py
 - [Canvas API RFC](canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [ADR-001: WidgetSpec Typing](architecture/ADR-001-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
+- [Showcase App Design](showcase-app-design.md) — The flagship combined example (`gui_showcase` + `mock_showcase`): shell specification, page map, page-by-page capability inventory, capture contract, and evidence plan (SHOWCASE-001).
 - [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, advanced controls, and mobile.
@@ -132,6 +133,7 @@ python scripts/update_screenshot_gallery.py
 - `screenshots/android/` — Planned Android View host captures.
 - `screenshots/ios/` — Planned iOS UIKit scene host captures.
 - `screenshots/manifest.json` — Machine-readable cross-platform screenshot metadata manifest.
+- `screenshots/golden/` — Blessed visual-regression baselines per lane (PNG + `baselines.json` provenance), checked by `scripts/compare_screenshots.py` (B-429).
 - `screenshots/blog/` — Curated, cropped, and annotated cards for marketing and blog posts.
 - `screenshots/brand/` — Vector and raster brand marks and logos.
 
@@ -186,6 +188,7 @@ python scripts/update_screenshot_gallery.py
 | [Qt Sample Audit](qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
+| [Showcase App Design](showcase-app-design.md) | Architecture | Flagship combined example design: shell, page map, capture contract, evidence plan |
 | [Test Plan](test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
