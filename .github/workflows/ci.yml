@@ -202,6 +202,27 @@ jobs:
           path: target/nextest/ci/junit.xml
           reporter: java-junit
 
+  # Backlog B-463 / RBE-002: a dedicated macOS runtime lane for the Cocoa
+  # backend's headless L2 unit suite. The tests exercise AppKit-free logic
+  # paths in src/backend/macos_cocoa.rs (kind guards, event/shortcut mapping,
+  # image/theme/role mapping tables, geometry helpers) and never open a window
+  # or drive a run loop, so no display session is required.
+  cocoa-l2:
+    name: Cocoa L2 unit tests (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Cocoa backend unit tests
+        run: cargo test --features cocoa-backend --lib backend::macos_cocoa::tests
+
   fmt:
     name: fmt
     runs-on: ubuntu-latest

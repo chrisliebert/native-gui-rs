@@ -148,6 +148,19 @@ The examples lane is live and the screenshot lane is being repaired:
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
   Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.
+- **B-463/B-336 (DONE 2026-09-19)**: the Cocoa headless unit suite is now
+  CI-runnable. `src/backend/macos_cocoa.rs` carries 20 `#[cfg(test)]` tests
+  (6 pre-existing + 14 new) exercising AppKit-free logic paths - kind guards
+  (`ensure_property`, including the `VulkanCanvas`/`ColorDialog`/`FontDialog`/
+  `Toolbar` create-path refusals), the `not_implemented` seams
+  (`attach_context_menu`, `draw_demo_cube`, `get_vulkan_canvas_handle`), the
+  capability-error drivers (`ImageFit::Cover`, data-grid frozen panes and cell
+  selection), shortcut/event mapping, role/theme/art/image mappings, and
+  geometry helpers - with no `NSApplication`, display, or run loop. A dedicated
+  `cocoa-l2` job in `.github/workflows/ci.yml` runs
+  `cargo test --features cocoa-backend --lib backend::macos_cocoa::tests` on
+  `macos-latest`. Verified on this Mac (rustc 1.94): 243 lib tests pass, the
+  Cocoa clippy lane exits 0, and MATRIX-007 moves from L0 to L0-L1.
 
 ## Test Plan
 
