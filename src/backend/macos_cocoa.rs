@@ -3030,8 +3030,31 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn attach_context_menu(&mut self, _widget_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
-        Err(Self::not_implemented("attach_context_menu"))
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        unsafe {
+            let target_view = if entry.kind == WidgetKind::Window {
+                NSWindow::contentView(entry.view)
+            } else {
+                entry.view
+            };
+            if target_view == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: widget has no native view for a context menu".to_owned(),
+                ));
+            }
+            // `NSView.menu` is popped automatically on right-click/control-click:
+            // AppKit hit-tests down to the deepest view and walks up the
+            // superview chain to find the first menu, so a per-widget
+            // attachment also covers child rows (NSTableView) inside a wrapper.
+            // Menu items already carry `ngrsHandleAction:` targets, so choosing
+            // one emits the same `UiEvent::MenuItemSelected` as the menu bar.
+            let _: () = msg_send![target_view, setMenu: menu];
+        }
+        Ok(())
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -4440,15 +4463,10 @@ mod tests {
     }
 
     /// The `not_implemented` helper formats every deferred Cocoa operation as
-    /// a structured `Backend` error (`attach_context_menu`, `draw_demo_cube`,
-    /// `get_vulkan_canvas_handle`).
+    /// a structured `Backend` error (`draw_demo_cube`, `get_vulkan_canvas_handle`).
     #[test]
     fn not_implemented_returns_a_structured_backend_error() {
-        for operation in [
-            "attach_context_menu",
-            "draw_demo_cube",
-            "get_vulkan_canvas_handle",
-        ] {
+        for operation in ["draw_demo_cube", "get_vulkan_canvas_handle"] {
             assert_eq!(
                 MacosBackend::not_implemented(operation),
                 GuiError::Backend(format!("macOS backend: {operation} is not implemented yet"))
