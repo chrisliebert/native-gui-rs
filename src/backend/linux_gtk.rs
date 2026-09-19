@@ -879,9 +879,13 @@ enum MenuEntry {
     Submenu { submenu_id: MenuId, text: String },
 }
 
+/// A menu's live `gio::Menu` model (MENU-002b, B-466). The bar widget is
+/// built only when a top-level menu is attached to a window: a submenu is
+/// referenced by its parent row, and a bar built from a submenu's plain rows
+/// logs "Don't know how to handle this item" (GTK expects only submenu rows
+/// at bar level).
 struct NativeMenu {
     items: gtk::gio::Menu,
-    bar: gtk::PopoverMenuBar,
 }
 
 impl NativeWidget {
@@ -2589,14 +2593,12 @@ impl Backend for GtkBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
-        // One model drives the bar (B-492): `items` is the GMenuModel the bar
-        // renders, so submenus appended later show up live. Building the bar
-        // from a separate empty root left the top level unwired and the menu
-        // bar rendered as nothing on both GTK lanes.
+        // `items` is the live GMenuModel the window bar renders (B-492), so
+        // submenus appended later show up without a rebuild; the bar widget
+        // itself is built in `attach_menu_to_window`.
         let items = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&items));
         self.menu_entries.insert(menu_id, Vec::new());
-        self.menus.insert(menu_id, NativeMenu { items, bar });
+        self.menus.insert(menu_id, NativeMenu { items });
         Ok(())
     }
 
@@ -2613,10 +2615,9 @@ impl Backend for GtkBackend {
                 parent_id.0
             )));
         };
-        // The submenu's own model receives its children; its bar widget is
-        // never attached (the parent's model references it as a submenu).
+        // The submenu's own model receives its children; no bar widget is
+        // built for it (only a window-attached top-level menu gets one).
         let items = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&items));
         parent.items.append_submenu(Some(text), &items);
         self.menu_entries
             .entry(parent_id)
@@ -2626,7 +2627,7 @@ impl Backend for GtkBackend {
                 text: text.to_owned(),
             });
         self.submenu_parents.insert(submenu_id, parent_id);
-        self.menus.insert(submenu_id, NativeMenu { items, bar });
+        self.menus.insert(submenu_id, NativeMenu { items });
         Ok(())
     }
 
@@ -2835,7 +2836,9 @@ impl Backend for GtkBackend {
         // (B-449); prepending keeps the bar above every existing child and
         // leaves the host as the window's single child.
         let window = window.clone();
-        let menu_bar = menu.bar.clone();
+        let items = menu.items.clone();
+        // A bar tracks the live model, so rows appended later appear (B-492).
+        let menu_bar = gtk::PopoverMenuBar::from_model(Some(&items));
         let host = self.ensure_window_host(window_id, &window);
         host.prepend(&menu_bar);
         Ok(())
