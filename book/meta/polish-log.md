@@ -1,5 +1,29 @@
 # Polish Log
 
+## Pass 49 — GTK Vulkan canvas fallback restored (B-436, 2026-09-18)
+
+- Scope: `book/part-2-building-applications/ch-14-canvas-and-painting.md`,
+  `book/part-3-backends/ch-20-gtk-backend.md`.
+- Changes: the GTK backend's `VulkanCanvas` row now documents the cairo fallback
+  cube (`draw_demo_cube`) and the host-child-window hand-off; Chapter 14's
+  `draw_demo_cube` paragraph states that Win32 and GTK paint the fallback cube when
+  `vulkan-demo` is off, with the flag replaying on repaint. Trigger: B-436 — the two
+  GTK canvas examples aborted at startup, the cairo fallback plus the X11 host-window
+  unmap landed, and the previously missing Linux cells were captured.
+- Verification: `python scripts/check_book.py` 0 issues.
+
+## Pass 48 — Off-Mac Cocoa example/test cross-checks (B-452, 2026-09-18)
+
+- Scope: `book/part-4-quality/ch-26-performance.md`,
+  `book/appendices/ap-e-further-reading.md`, `book/meta/OUTLINE.md`.
+- Changes: benchmark commands now pass `--features bench`; Criterion moved
+  behind the optional `bench` feature (B-452) so the default example/test
+  dependency graph no longer pulls `alloca`/a Darwin `cc`, unblocking the
+  cross-target Cocoa `--examples`/`--tests` checks on Windows/Linux hosts.
+  Ledger resynced to 249.4 pp / 74,817 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 249.4 pp.
+- Trigger: B-452 execution.
+
 ## Pass 47 — Appendix completeness, headless menu sample, typo fixes (2026-09-18)
 
 - Scope: `book/appendices/ap-a-widget-quick-reference.md`,

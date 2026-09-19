@@ -120,11 +120,13 @@ jobs:
 
       - name: Clippy (default features)
         if: matrix.backend == 'mock'
-        run: cargo clippy --all-targets -- -D warnings
+        # `bench` keeps the Criterion bench targets in the lint graph (B-452).
+        run: cargo clippy --all-targets --features bench -- -D warnings
 
       - name: Clippy (native feature)
         if: matrix.backend != 'mock'
-        run: cargo clippy --all-targets --features ${{ matrix.features }} -- -D warnings
+        # `bench` keeps the Criterion bench targets in the lint graph (B-452).
+        run: cargo clippy --all-targets --features bench,${{ matrix.features }} -- -D warnings
 
       - name: Run doctests
         if: matrix.backend == 'mock' && runner.os == 'Linux'
@@ -136,10 +138,11 @@ jobs:
 
       # Backlog B-326 / DEFENSE-001: run every Criterion benchmark once
       # (test mode) so the suite cannot regress into a non-building state and
-      # the PRD section 8.3 budgets keep a CI-visible execution path.
+      # the PRD section 8.3 budgets keep a CI-visible execution path. The
+      # Criterion targets live behind the `bench` feature since B-452.
       - name: Benchmark smoke (criterion test mode)
         if: matrix.backend == 'mock' && runner.os == 'Linux'
-        run: cargo bench --benches -- --test
+        run: cargo bench --features bench --benches -- --test
 
       - name: Run GTK widget examples headless
         if: matrix.backend == 'gtk'
