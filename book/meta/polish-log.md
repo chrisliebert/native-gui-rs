@@ -1,5 +1,17 @@
 # Polish Log
 
+## Pass 61 — GTK display-metrics lane (B-383, 2026-09-19)
+
+- Scope: `book/appendices/ap-c-feature-platform-matrix.md`,
+  `book/part-3-backends/ch-22-parity-and-capabilities.md`.
+- Changes: both capability tables record the landed GTK monitor enumeration and
+  change events and point the remaining Cocoa lane at B-516 (split from B-383
+  when the GTK half landed). Ledger resynced to 253.1 pp / 75,927 words
+  (formatting-only moves elsewhere).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 253.1 pp; GTK
+  lane `cargo nextest run --features gtk-backend --lib` 264/264.
+- Trigger: B-383 GTK half landed (gdk monitor enumeration + change bridge).
+
 ## Pass 60 — GTK toolbar interactions (B-391, 2026-09-19)
 
 - Scope: `book/part-1-foundations/ch-05-widget-model.md`,

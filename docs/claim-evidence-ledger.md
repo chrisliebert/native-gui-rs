@@ -47,7 +47,7 @@ the manual step.
 | CL-010 | Desktop accessibility semantics across backends (CAP-001) | `docs/testing-matrix.md`, `docs/cookbook.md` | runtime-at | `src/access.rs`, `docs/testing-matrix.md`, `docs/accessibility/gtk-atspi-2026-09-19.txt` | partial | `B-207` |
 | CL-011 | Theming and art provider with native application (CAP-004) | `docs/cookbook.md`, `docs/testing-matrix.md` | screenshot | `src/theme.rs`, `docs/screenshots/windows/widgets/gui_widget_theme.png` | partial | `B-230`, `B-231` |
 | CL-012 | Focus, tab order, and keyboard input contract (CAP-002) | `docs/cookbook.md`, `docs/widget-reference.md` | native-smoke | `src/focus.rs`, `examples/gui_taborder.rs` | partial | `B-224`, `B-225` |
-| CL-013 | Display and monitor metrics (CAP-005) | `docs/widget-reference.md` | native-smoke | `src/displays.rs` | partial | `B-383` |
+| CL-013 | Display and monitor metrics (CAP-005) | `docs/widget-reference.md` | native-smoke | `src/displays.rs` | partial | `B-516` |
 | CL-014 | Advanced controls program (PropertyGrid, StyledText, optional WebView) | `docs/advanced-controls-five-year-plan.md` | planned | `src/advanced.rs`, `docs/advanced-controls-five-year-plan.md` | planned | `B-071`, `B-077`, `B-084` |
 | CL-015 | Footprint measured at 0.7 MB binary / 16 MB RSS, no browser runtime | `README.md` | measured | `docs/benchmark-results.md` | partial | `B-343` |
 | CL-016 | VulkanCanvas provides a native GPU host surface beside ordinary controls | `README.md` | native-smoke | `src/widgets.rs`, `examples/gui_vulkan_paint.rs` | partial | `B-436` |

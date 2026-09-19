@@ -175,6 +175,15 @@ Role-based icon lookup with DPI variants and theme-aware resolution:
 
 Example pair: `gui_artprov` / `mock_artprov` show eight roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and a native-tier probe per severity role that renders the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
 
+## Display and monitor metrics (CAP-005)
+
+- `Ui::display_capabilities() -> DisplayCapabilities { enumeration, dpi_change_events }` — honest capability query; a lane that cannot enumerate reports `enumeration: false` instead of an error.
+- `Ui::displays() -> GuiResult<Vec<DisplayInfo>>` — connected displays with `id` (a stable hash of the device/connector name), `name`, `bounds`/`work_area` (`DisplayRect`), `scale_factor` (`1.0` = 96 dpi), and `primary`. A lane that cannot enumerate returns the typed `GuiError::UnsupportedCapability("display_metrics")` rather than fabricated geometry.
+- `Ui::primary_display() -> GuiResult<Option<DisplayInfo>>` — the primary display, or `None` when a lane enumerates but reports no primary.
+- `UiEvent::DisplayChanged { display }` — a fresh `DisplayInfo` reported when the backend advertises `dpi_change_events`; informational, so apps decide whether to re-layout or re-query `Ui::displays()`.
+- Lane status: Win32 enumerates `EnumDisplayMonitors` (device names, FNV ids, primary first) and bridges `WM_DPICHANGED` (B-158); GTK enumerates `gdk::Display::monitors()` with connector-derived names and GDK's integer scale factor, sorts left-to-right/top-to-bottom, and bridges monitor `invalidate` plus the monitor-list `items-changed` signal (B-383). GDK4 dropped the work-area getter and has no primary-monitor API, so the GTK lane mirrors `work_area` onto `bounds` and reports `primary: false` for every monitor instead of guessing (documented, not silent). The Cocoa lane is tracked as B-516, and the deterministic Mock fixture (`set_displays`/`set_display_capabilities`/`inject_display_change`) is the CI oracle.
+- Example: the showcase's A11y & i18n page prints the lane's real enumeration answer (names, geometry, scale, and the capability pair).
+
 ## Category index
 
 Use this quick index to jump directly to a widget section.
