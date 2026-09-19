@@ -99,9 +99,10 @@ The manifest is deliberately small and boring — a machine-readable claim list:
   by omission.
 
 Everything downstream (galleries, review tooling, release assets) reads the manifest,
-not the filesystem. That indirection is why the system scales across lanes — three
-captured desktop lanes today (Windows, Linux, macOS), two planned mobile lanes
-tomorrow — each lane producing the same artifact shape.
+not the filesystem. That indirection is why the system scales across lanes — four
+captured desktop lanes today (Windows, two Linux GTK4 variants — headless Xvfb and
+live XFCE4 — and macOS), two planned mobile lanes tomorrow — each lane producing the
+same artifact shape.
 
 ## The gallery
 
@@ -109,7 +110,7 @@ One gallery plus two text companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
+| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, both Linux GTK4 lanes (headless Xvfb and live XFCE4), macOS, and the planned mobile columns |
 | `docs/example-gallery.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `docs/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
@@ -137,7 +138,15 @@ Each lane has its own capture script because each OS has its own automation real
 - **Windows**: `scripts/capture_windows_screenshots.ps1` — PowerShell; finds app
   windows (the stable `NativeGuiRsApp` class name from Chapter 19 exists partly for
   this), captures, writes into the shared manifest schema.
-- **Linux**: the shell script above (Xvfb + imagemagick).
+- **Linux (headless reference lane)**: the shell script above (Xvfb + imagemagick).
+- **Linux (live-desktop lane)**: `scripts/capture_linux_xfce4_screenshots.sh` —
+  the second GTK4 lane, captured on a real XFCE4/X11 session. It finds the
+  example's own window by PID with `wmctrl`, grabs that window with `xwd`
+  (converted by `scripts/xwd_to_png.py`, so the host needs no ImageMagick), and
+  crops at the panel's top edge when an example's minimum size exceeds the
+  screen. The lane exists because Xvfb renders GTK without a window manager: a
+  live session is where real themes, panel overlap, and window sizing actually
+  show up.
 - **macOS**: `scripts/capture_macos_screenshots.sh` — belongs to the Cocoa lane's
   evidence (`MATRIX-007`, Chapter 21). It resolves the example's window through
   the CoreGraphics window list (System Events returns AX ids, which

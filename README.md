@@ -17,7 +17,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
 
-📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such (Android and iOS appear as planned lanes only).
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, two Linux GTK4 lanes (headless Xvfb and a live XFCE4 desktop), and macOS lanes, with pending or in-progress cells marked as such (Android and iOS appear as planned lanes only).
 
 ### Why native-gui-rs?
 
@@ -328,7 +328,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 
 ## Visual gallery and examples
 
-- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked; the Android and iOS lanes are planned, not captured.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), two Linux GTK4 lanes (headless CI/Xvfb and a live XFCE4 desktop), and macOS (Cocoa) captures where they exist with pending cells marked; the Android and iOS lanes are planned, not captured.
 - **[Examples Index](docs/example-gallery.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
