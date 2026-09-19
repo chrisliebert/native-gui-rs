@@ -139,9 +139,16 @@ and repeats the same operation when `Ui::set_accessible_name` or
 `Ui::set_accessible_description` is called. GTK supplies the role from the native
 control class, so the shared role table does not replace GTK's native semantics.
 
-> **Platform note.** The property mapping is compile-verified on the GTK lane, but
-> the repository still requires an AT-SPI tree artifact for the canvas and button
-> example before CAP-001 is marked complete. Track that runtime evidence in B-205.
+Drawing areas are the honest exception. `GtkDrawingArea` has no accessible
+implementation upstream, so a `Canvas` or `VulkanCanvas` cannot be named: the
+creation path skips the property write (it would be a silent no-op) and the live
+setters report the typed `GuiError::UnsupportedCapability` instead of pretending
+the name reached the tree. The raw-GTK reproducers and the resulting AT-SPI tree
+are captured in `docs/accessibility/gtk-atspi-2026-09-19.txt`.
+
+> **Platform note.** The property mapping is compile-verified and the AT-SPI tree
+> artifact for the accessibility demo now exists (B-205); the drawing-area limit
+> above is tracked as B-499.
 
 ## Focus, clipboard, dialogs
 

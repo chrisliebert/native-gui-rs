@@ -195,6 +195,13 @@ fn emit_tool_click(
 }
 
 fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
+    // GTK drawing areas have no accessible implementation at all (B-499): a
+    // `Label`/`Description` property write never surfaces in AT-SPI, so
+    // creation skips the silent no-op. The live setters report the typed
+    // capability error instead of pretending the name was applied.
+    if is_drawing_area(widget) {
+        return;
+    }
     let mut properties = Vec::with_capacity(2);
     if let Some(name) = spec.accessibility.name.as_deref() {
         properties.push(gtk::accessible::Property::Label(name));
@@ -208,6 +215,15 @@ fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
     if let Some(name) = spec.accessibility.name.as_deref() {
         apply_label_to_child_label(widget, name);
     }
+}
+
+/// True when the widget is a bare drawing area (Canvas / VulkanCanvas).
+///
+/// Upstream GTK gives `GtkDrawingArea` no accessible implementation, so
+/// accessible names and descriptions set on it never reach AT-SPI (raw-GTK
+/// 4.14 reproducers in `docs/accessibility/gtk-atspi-2026-09-19.txt`; B-499).
+fn is_drawing_area(widget: &gtk::Widget) -> bool {
+    widget.downcast_ref::<gtk::DrawingArea>().is_some()
 }
 
 /// Mirrors an accessible name onto a button's child label (B-205 evidence).
@@ -2872,9 +2888,9 @@ impl Backend for GtkBackend {
             )));
         };
         if let Some(entries) = self.menu_entries.get_mut(&menu_id) {
-            entries.retain(|entry| {
-                !matches!(entry, MenuEntry::Item { item_id: id, .. } if *id == item_id)
-            });
+            entries.retain(
+                |entry| !matches!(entry, MenuEntry::Item { item_id: id, .. } if *id == item_id),
+            );
         }
         self.drop_menu_action(menu_id, item_id);
         self.rebuild_menu_model(menu_id);
@@ -3091,6 +3107,11 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        if is_drawing_area(widget.widget()) {
+            return Err(GuiError::UnsupportedCapability(
+                "accessible name on GTK drawing areas (Canvas/VulkanCanvas)".to_owned(),
+            ));
+        }
 
         widget
             .widget()
@@ -3107,6 +3128,11 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        if is_drawing_area(widget.widget()) {
+            return Err(GuiError::UnsupportedCapability(
+                "accessible description on GTK drawing areas (Canvas/VulkanCanvas)".to_owned(),
+            ));
+        }
 
         widget
             .widget()
@@ -4697,7 +4723,10 @@ mod tests {
         b.set_active(true);
         assert!(!a.is_active() && b.is_active(), "siblings are exclusive");
         c.set_active(true);
-        assert!(b.is_active() && c.is_active(), "parents hold separate groups");
+        assert!(
+            b.is_active() && c.is_active(),
+            "parents hold separate groups"
+        );
     }
 
     /// MENU-002b (B-466): GTK serves the shared dynamic-menu contract, so a
@@ -5560,6 +5589,37 @@ mod tests {
             backend.set_checked(id, true),
             Err(GuiError::UnsupportedWidget("set_checked"))
         ));
+    }
+
+    /// B-499: GTK drawing areas (Canvas / VulkanCanvas) have no accessible
+    /// implementation upstream, so the live setters report the typed
+    /// capability error instead of silently no-op'ing - while every other
+    /// kind keeps the working `Label`/`Description` path.
+    #[test]
+    fn canvas_accessibility_reports_typed_unsupported() {
+        let mut backend = backend();
+        let canvas = create(&mut backend, 90, WidgetKind::Canvas, None);
+        let vulkan = create(&mut backend, 91, WidgetKind::VulkanCanvas, None);
+        let label = create(&mut backend, 92, WidgetKind::Label, Some("Label"));
+
+        assert!(matches!(
+            backend.set_accessible_name(canvas, "Drawing canvas"),
+            Err(GuiError::UnsupportedCapability(_))
+        ));
+        assert!(matches!(
+            backend.set_accessible_description(canvas, "Sketch here"),
+            Err(GuiError::UnsupportedCapability(_))
+        ));
+        assert!(matches!(
+            backend.set_accessible_name(vulkan, "GPU canvas"),
+            Err(GuiError::UnsupportedCapability(_))
+        ));
+        backend
+            .set_accessible_name(label, "Greeting")
+            .expect("labels are nameable");
+        backend
+            .set_accessible_description(label, "Says hello")
+            .expect("labels carry descriptions");
     }
 }
 

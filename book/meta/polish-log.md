@@ -1,5 +1,21 @@
 # Polish Log
 
+## Pass 59 — GTK drawing-area accessibility limit (B-499, 2026-09-19)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`, `book/meta/OUTLINE.md`,
+  `book/README.md`.
+- Changes: Chapter 20's accessibility section now documents the `GtkDrawingArea`
+  limit — `Canvas`/`VulkanCanvas` cannot be named or described because upstream
+  GTK gives them no accessible implementation, so creation skips the silent
+  no-op property write and the live setters return the typed
+  `GuiError::UnsupportedCapability` instead of pretending the name reached the
+  tree. The stale "runtime evidence still required" platform note now points at
+  the captured AT-SPI artifact (B-205). Ledger resynced to 252.7 pp / 75,807
+  words (Part III 45.2).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 252.7 pp; GTK
+  lane `cargo nextest run --features gtk-backend --lib` 259/259.
+- Trigger: B-499 landed (typed capability reporting for GTK drawing areas).
+
 ## Pass 58 — Golden-baseline visual regression checks (B-429/B-329, 2026-09-19)
 
 - Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
