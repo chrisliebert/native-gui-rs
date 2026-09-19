@@ -566,6 +566,43 @@ mod tests {
     }
 
     #[test]
+    fn builder_ingests_every_palette_kind_end_to_end() {
+        // The ledger's "Builder: yes" column means the shell ingests the kind
+        // end to end: arm + place through `EditorShell`, serialize, reload,
+        // and preview the placed document on the Mock backend (B-510).
+        use crate::wysiwyg_editor::commands::EditorCommand;
+        use crate::wysiwyg_editor::shell::EditorShell;
+        use native_gui_rs::backend::mock::MockBackend;
+        use native_gui_rs::Ui;
+
+        for kind in palette_kinds() {
+            let mut shell = EditorShell::new("coverage");
+            shell.arm(kind);
+            let placed = match shell.pointer_down((40, 40)).expect("armed click places") {
+                EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+                other => panic!("{kind:?} placement emitted {other:?}"),
+            };
+            assert_eq!(shell.doc.find_node(placed).unwrap().kind, kind);
+
+            let saved = json::save(&shell.doc)
+                .unwrap_or_else(|errors| panic!("{kind:?} must serialize: {errors:?}"));
+            let reloaded = json::load(&saved)
+                .unwrap_or_else(|errors| panic!("{kind:?} must load again: {errors:?}"));
+            assert_eq!(reloaded.nodes.len(), shell.doc.nodes.len());
+
+            let mut ui = Ui::new(MockBackend::default());
+            let ids = preview::apply_preview(&mut ui, &shell.doc)
+                .unwrap_or_else(|error| panic!("{kind:?} must preview: {error}"));
+            assert_eq!(
+                ids.len(),
+                shell.doc.nodes.len(),
+                "{kind:?} previews every document node"
+            );
+            assert_eq!(ui.widget_count(), shell.doc.nodes.len());
+        }
+    }
+
+    #[test]
     fn checked_in_ledger_matches_the_generator() {
         assert_eq!(
             include_str!("../../../docs/wysiwyg-coverage.md"),

@@ -354,6 +354,24 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 
 L0 unit tests additionally prove `apply` then `invert` is the identity for every command, and that hit-testing respects `z` order then tree depth.
 
+### 6.2 Verified workflow checks (B-510)
+
+The workflow claims in the README, the example gallery, and this design are each tied to an executable check. `mock_wysiwyg_editor` drives the same `EditorShell` reducer as `gui_wysiwyg_editor`, so the walkthrough exercises the shipped interaction, inspector, and history code rather than a parallel test path.
+
+| Claimed workflow | Executable check |
+|------------------|------------------|
+| Click-to-place from the palette | Walkthrough scenarios 10 and 12; `shell::tests::placement_snaps_and_records_history` |
+| Hit-test selection and drag/resize through the state machine | Walkthrough scenario 13; `shell::tests::{drag_moves_once_per_gesture_and_snaps, resize_uses_the_selected_nodes_handle}`; the `interaction.rs` unit scenarios |
+| Inspector text edits (`Apply Text`) | Walkthrough scenario 14; `shell::tests::inspector_edits_are_undoable_and_silent_on_noops` |
+| Inspector checked toggle (`Toggle Checked`) | Walkthrough scenario 17; `shell::tests::checked_toggle_flows_through_history` |
+| Widget-tree selection | Walkthrough scenario 18; `shell::tests::tree_rows_map_to_document_order` |
+| Preview field application | `preview.rs` tests (`window_props_project_title_size_and_background`, `tab_items_project_to_the_tabs_widget`, `apply_preview_builds_the_widget_graph_on_mock`); `coverage::tests::builder_ingests_every_palette_kind_end_to_end` places every palette kind through the shell, save/load round-trips it, and applies the preview on Mock |
+| Save / open round-trip | Walkthrough scenarios 11 and 15; `shell::tests::save_and_load_round_trip_a_design` |
+| Retained canvas scene (grid, frames, labels, handles) | Walkthrough scenario 16 |
+| Coverage ledger (`Builder` column) | The `coverage.rs` drift, palette, and JSON tests, plus the end-to-end placement test above |
+
+Native-only paths that cannot run headlessly keep compile-level and smoke evidence instead: the File > Open chooser (`activate` + `SelectionChanged`), native menu items, and window close are exercised by the GTK headless smoke in `scripts/run_widget_examples_headless.sh` (which starts `gui_wysiwyg_editor` under Xvfb) and by the native compile lanes.
+
 ## 7. Sequencing (refines PRD Phase 3)
 
 - M16.1 library foundations (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives), about 3 weeks.

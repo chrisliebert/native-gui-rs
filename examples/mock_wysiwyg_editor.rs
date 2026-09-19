@@ -210,7 +210,7 @@ fn main() {
     // 12. Shell-level placement (B-411): the same `EditorShell` the native
     // editor runs places a palette kind at the snapped click point, selects
     // it, and records an undoable command.
-    use wysiwyg_editor::shell::EditorShell;
+    use wysiwyg_editor::shell::{EditorShell, ShellNotice, SCENE_HEIGHT, SCENE_WIDTH};
     let mut editor = EditorShell::new("Shell walkthrough");
     let editor_root = editor.doc.window_node().map(|window| window.id).unwrap();
     editor.arm(WidgetKind::Button);
@@ -328,9 +328,91 @@ fn main() {
             >= 2,
         "node frame plus handle squares"
     );
+    assert_eq!(
+        shell_scene
+            .primitives
+            .iter()
+            .filter(|primitive| matches!(primitive, CanvasPrimitive::Line { .. }))
+            .count(),
+        ((SCENE_WIDTH / 8 - 1) + (SCENE_HEIGHT / 8 - 1)) as usize,
+        "the retained canvas paints the full 8 px grid"
+    );
+
+    // 17. Inspector checked toggle (the native "Toggle Checked" button): the
+    // checked state flows through the same undoable `SetProp` command, and a
+    // repeat toggle records no history entry.
+    let mut check_shell = EditorShell::new("Checked");
+    let check_root = check_shell
+        .doc
+        .window_node()
+        .map(|window| window.id)
+        .unwrap();
+    let checkbox = check_shell.doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Checkbox,
+        Some(check_root),
+    ));
+    assert!(check_shell.set_checked(checkbox, true), "checked flips on");
+    assert_eq!(
+        check_shell.doc.find_node(checkbox).unwrap().props.checked,
+        Some(true)
+    );
+    assert!(
+        matches!(check_shell.notice(), Some(ShellNotice::PropEdited(id)) if *id == checkbox),
+        "the inspector notice names the edited node"
+    );
+    assert!(
+        !check_shell.set_checked(checkbox, true),
+        "a repeat toggle records nothing"
+    );
+    assert!(check_shell.undo(), "the toggle is undoable");
+    assert_eq!(
+        check_shell.doc.find_node(checkbox).unwrap().props.checked,
+        None
+    );
+    assert!(check_shell.redo(), "the toggle is redoable");
+    assert_eq!(
+        check_shell.doc.find_node(checkbox).unwrap().props.checked,
+        Some(true)
+    );
+
+    // 18. Widget-tree rows (the native tree list): a row index maps to the
+    // node in document order, out-of-range rows are refused, and selecting a
+    // missing id keeps the previous selection instead of clearing it.
+    let mut tree_shell = EditorShell::new("Tree");
+    let tree_root = tree_shell
+        .doc
+        .window_node()
+        .map(|window| window.id)
+        .unwrap();
+    tree_shell.arm(WidgetKind::Label);
+    let tree_label = match tree_shell.pointer_down((32, 32)).expect("placement") {
+        EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+        _ => panic!("placement emits AddNode"),
+    };
+    assert_eq!(
+        tree_shell.node_at_row(0),
+        Some(tree_root),
+        "row 0 is the window"
+    );
+    assert_eq!(
+        tree_shell.node_at_row(1),
+        Some(tree_label),
+        "row 1 is the node"
+    );
+    assert_eq!(tree_shell.node_at_row(2), None, "there are no phantom rows");
+    tree_shell.select(None);
+    tree_shell.select(tree_shell.node_at_row(1));
+    assert_eq!(tree_shell.selected, Some(tree_label));
+    tree_shell.select(Some(NodeId(4096)));
+    assert_eq!(
+        tree_shell.selected,
+        Some(tree_label),
+        "selecting a missing node keeps the previous selection"
+    );
 
     println!(
-        "mock_wysiwyg_editor PASS — 16 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 18 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()
