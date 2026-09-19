@@ -234,6 +234,47 @@ headless, while `nextest_ci` and platform lanes are heavier. Gate
 `new_example_pair` and the `backlog_*` mutations per your trust model — they
 are confined and reversible (git), but they do write.
 
+## Making agents use it
+
+Availability is step one; the rest is making the tool path the path of least
+resistance, then gating it. What this repository commits:
+
+| Lever | Where | What it does |
+| --- | --- | --- |
+| Editor/CLI config | `.vscode/mcp.json`, `.mcp.json` | The server starts for VS Code/Copilot and Claude Code-compatible clients with no per-session setup. |
+| Always-loaded instructions | `.github/copilot-instructions.md`, `CLAUDE.md`, `AGENTS.md` | Every session starts with "claim first, plan verification first" in context instead of buried in a doc. |
+| Server instructions | `initialize.instructions` | Hosts that surface server instructions get the same workflow block without reading any file. |
+| Skills as prompts | `prompts/list` | `add-widget`, `test-matrix`, … are invokable (for example `/mcp.nativeGuiRs.add-widget`) instead of remembered. |
+| Visibility | `backlog_board` | WIP, claim ages, and stale claims are one call away, so claiming is visibly the norm rather than a rule to remember. |
+| CI gates | the `mcp` job (`cargo test -p ngrs-mcp`, `scripts/mcp_stdio_smoke.py`, `backlog_validate`) plus the hygiene job's `check_backlog.py` | A malformed table or a broken protocol surface fails the push, whoever caused it. |
+| Review gate | `.github/pull_request_template.md` | The PR records the claimed row, the lanes run, and the evidence tier. |
+
+**Approvals.** VS Code asks the first time each tool runs — choose "Always allow"
+for the read-class tools so planning calls never stall on a prompt. Server-level
+gating lives in the `chat.mcp.*` settings (and managed policies);
+`chat.tools.global.autoApprove` auto-approves *every* tool, so treat it as a
+deliberate opt-in, not a default.
+
+None of this can force an agent that ignores its instructions. The realistic
+enforcement chain is: instructions make the right path cheap, the board makes
+who-is-doing-what visible, CI catches protocol damage, and the PR checklist makes a
+reviewer notice when a row was never claimed or a lane was never run.
+
+### When the server is not available
+
+Keep working — follow the same protocol by hand, and say so:
+
+- **Backlog:** edit `docs/backlog.md` only around `scripts/check_backlog.py` (run it
+  before and after), keep one claimant per row with a `name YYYY-MM-DD HH:MM UTC`
+  stamp, and record the evidence in Notes.
+- **Verification:** read `.github/skills/test-matrix/SKILL.md` and run the cargo and
+  script commands it names.
+- **Skills:** read `.github/skills/<name>/SKILL.md` directly — the prompts serve the
+  same text.
+
+Record "ngrs-mcp unavailable" in the row's Notes so the fallback is visible to the
+next agent.
+
 ## Troubleshooting
 
 | Symptom | First check |

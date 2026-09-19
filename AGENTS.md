@@ -57,7 +57,30 @@ Full CI matrix: `.github/workflows/ci.yml`.
 
 `.vscode/mcp.json` runs two MCP servers: `rust-analyzer-mcp` (symbol intelligence) and
 `ngrs-mcp` (this repository's own tools — `cargo run --quiet -p ngrs-mcp`, source in
-`tools/mcp/`, guide in `docs/mcp.md`). Prefer them over re-deriving project knowledge:
+`tools/mcp/`, guide in `docs/mcp.md`). The same server is declared for other hosts in
+`.mcp.json` (Claude Code and compatible clients); `.github/copilot-instructions.md` and
+`CLAUDE.md` are the always-loaded entry points that route agents here.
+
+**Working agreement (not suggestions):**
+
+1. **Claim before you work.** If the change belongs to a backlog row, run
+   `backlog_board` → `backlog_query` → `backlog_claim` before touching code; a row has
+   exactly one claimant, and the row's Plan/Notes stay truthful until it closes with
+   the evidence you ran. Never hand-edit `docs/backlog.md` — the tools keep the table
+   well-formed and the claims honest, and the `mcp` CI job validates it on every push.
+2. **Plan verification before running it.** `verification_plan` with your changed paths,
+   then `run_lane` (or `example_run` for `mock_*` walkthroughs). An unavailable lane is
+   reported with its reason — never silently skipped, and a `timeout` is not a pass.
+3. **Look up facts instead of guessing.** Widget model: `widget_catalog`,
+   `widget_props`. Code shape: `ui_snippet`, `new_example_pair`, `new_widget_scaffold`.
+   Canonical docs: `docs_lookup`, `resources/read`. Workflows: the skills, also served
+   as prompts (`add-widget`, `test-matrix`, `gallery-review`, `book-update`,
+   `macos-verify`, `cocoa-backend`).
+4. **When the server is unavailable**, follow the same protocol with the raw commands
+   (`python scripts/check_backlog.py`, the cargo lanes, `.github/skills/`) and record
+   that fact in the row's Notes. Never invent a shortcut around the table.
+
+Capabilities exposed today:
 
 - **Verification** — `verification_plan` turns changed paths into the applicable test-matrix
   lanes (exact commands, exit criteria, host availability); `run_lane` executes one with a
