@@ -1,0 +1,31 @@
+{
+  "title": "Widget playground",
+  "window_name": "root",
+  "children": [
+    {
+      "kind": "Container",
+      "name": "form",
+      "direction": "horizontal",
+      "children": [
+        { "kind": "Label", "name": "greeting", "text": "Hello from ui_snippet" },
+        { "kind": "TextInput", "name": "name", "text": "Ada" },
+        {
+          "kind": "Checkbox",
+          "name": "newsletter",
+          "text": "Send me release notes",
+          "checked": true
+        }
+      ]
+    },
+    {
+      "kind": "Container",
+      "name": "actions",
+      "children": [
+        { "kind": "Button", "name": "go", "text": "Run" },
+        { "kind": "Slider", "name": "zoom", "value": 7 },
+        { "kind": "ProgressBar", "name": "progress" }
+      ]
+    },
+    { "kind": "DataGrid", "name": "grid" }
+  ]
+}

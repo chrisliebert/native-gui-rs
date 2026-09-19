@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- Linux XFCE4 live-desktop capture lane (LANE-001, B-474): a second GTK4 screenshot lane captured on a real XFCE4/X11 session — `docs/screenshots/linux-xfce4/` (55/56 cells) — committed alongside the headless WSL/Xvfb lane and shown as its own gallery column. `scripts/capture_linux_xfce4_screenshots.sh` refuses to run headless or without a window manager, locates each example's own window by PID via `wmctrl`, moves it to a deterministic spot, raises it, grabs the window's pixels with `xwd -id` (converted by the new `scripts/xwd_to_png.py`, since this host has no ImageMagick/scrot), and crops at the panel's top edge when an example's minimum size exceeds the screen (e.g. `gui_todo_board` asks for 2118x1474 on a 2560x1440 desktop); a missing window is a hard failure, never a whole-desktop fallback. `gui_file_manager` runs against the same synthetic fixture tree the Windows lane seeds (no personal file names reach the gallery) and the photo-gallery fixture is seeded with Python/Pillow. `scripts/update_screenshot_gallery.py` gains the `linux-xfce4` platform and now renders the matrix columns from the platform table, so the gallery lists six lanes with both GTK4 captures populated; verified with `--verify` PASS and `--stats` showing Linux 55/56 and Linux (XFCE4) 55/56.
+
+### Fixed
+- `gui_widget_data_grid` no longer aborts on the GTK lane (B-474, the B-437 pattern): the example soft-degrades when `set_data_grid_col_width` answers the typed `UnsupportedCapability("data_grid_metrics")` — the status line reads "column widths not applied (uniform metrics on this backend)" — instead of panicking before its window opens, so the widget is capturable again on GTK4 lanes.
+
 ### Security
 - Committed API key removed (B-478): `.vscode/settings.json` carried a personal `deepseek.apiKey` value committed in `26243bb` ("mac") and present in HEAD until 2026-09-19; the value was deleted from the tracked file (the auto-approve entries stay). The credential must be treated as compromised: rotation by the owner, a history-purge decision, and a CI secret scan remain open on B-478. The new Mac Session Protocol makes "no credentials in tracked files" prime directive 1.
 

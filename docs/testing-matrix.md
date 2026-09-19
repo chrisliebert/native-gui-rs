@@ -81,6 +81,7 @@ cargo check --examples --features gtk-backend           # L0 GTK
 cargo nextest run --profile ci --no-default-features --features gtk-backend  # L2 under the GTK feature
 bash scripts/run_widget_examples_headless.sh            # L3 (needs xvfb)
 bash scripts/capture_gui_widget_screenshots.sh          # L4 (needs xvfb + ImageMagick + xdotool/wmctrl)
+bash scripts/capture_linux_xfce4_screenshots.sh         # L4 host lane (live XFCE4/X11; wmctrl + xwd + Pillow, never Xvfb)
 bash scripts/verify_screenshot_manifest.sh              # L4 verify
 ```
 
@@ -251,10 +252,22 @@ deletes it after the capture.
 ## Screenshots
 
 Per-widget captures are not embedded here. Every `gui_widget_*` capture — with
-its per-lane status and the rest of the five-platform matrix — lives in the
+its per-lane status and the rest of the multi-lane matrix — lives in the
 single [Screenshot Gallery](screenshot-gallery.md#core-widget-matrix),
 generated from `docs/screenshots/manifest.json`. To add or re-capture one, see
 [How to add a feature screenshot](#how-to-add-a-feature-screenshot).
+
+The gallery carries two GTK4 capture lanes. `docs/screenshots/linux/` is the
+headless reference lane (`scripts/capture_linux_screenshots.sh` under Xvfb,
+reproduced on WSL Ubuntu 24.04 / GTK 4.14.5 and in CI). `docs/screenshots/linux-xfce4/`
+is the live-desktop lane (`scripts/capture_linux_xfce4_screenshots.sh`) captured
+on a real XFCE4/X11 session: it refuses to run headless or without a window
+manager, locates the example's own window by PID with `wmctrl`, grabs that
+window's pixels with `xwd -id` (converted by `scripts/xwd_to_png.py`), and crops
+at the panel's top edge when an example's minimum size exceeds the screen. It is
+a host lane (like the macOS captures), not a CI cell; the fixture hooks the
+other lanes need (the synthetic file-manager tree and the photo-gallery sample
+set) are seeded by the script itself, with the XDG homes pinned to `target/`.
 
 ## Screenshot manifest
 
