@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-74,778 words ≈ **249.3 pages** (`python scripts/check_book.py --pages` is
+74,817 words ≈ **249.4 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`

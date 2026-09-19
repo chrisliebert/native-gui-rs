@@ -144,10 +144,10 @@ The examples lane is live and the screenshot lane is being repaired:
   still a structured `UnsupportedWidget("toolbar")` until it lands), B-189
   (context menus), B-442 (autoclose hooks), B-443 (verification evidence),
   B-444 (CI lane).
-- **Off-Mac caveat**: `cargo check --target aarch64-apple-darwin --lib` works
-  from Windows/Linux, but the `--examples` cross-check is blocked off-Mac
-  (criterion -> alloca needs a Darwin `cc`; exits 101) - run it on the Mac
-  (backlog B-452).
+- **Off-Mac verification (B-452 resolved 2026-09-18)**: the `--lib`, `--examples`,
+  and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
+  behind the optional `bench` feature, so example/test graphs no longer need a
+  Darwin `cc`. Linking, AppKit runtime behavior, and screenshots still need a Mac.
 
 ## Test Plan
 
@@ -242,11 +242,11 @@ cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
 cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-> **Off-Mac caveat:** only the `--lib` check runs from Windows/Linux hosts. The
-> `--examples` check (and any target pulling dev-dependencies) currently fails
-> off-Mac with `failed to find tool "cc"` from `alloca` (a criterion
-> dev-dependency) - that is a toolchain limitation, not a code regression; run
-> it on the Mac (backlog B-452).
+> **Off-Mac note (B-452 resolved 2026-09-18):** the `--lib`, `--examples`, and
+> `--tests` checks all run from Windows/Linux hosts. Criterion is now behind the
+> optional `bench` feature, so example/test graphs no longer pull `alloca` or
+> need a Darwin `cc`. Only linking, AppKit runtime behavior, and screenshots
+> need the Mac.
 
 These checks catch Rust type errors, feature-gate mistakes, missing trait methods, and invalid AppKit binding calls. They do not prove linking, selector behavior, event delivery, layout, accessibility, or visual output.
 

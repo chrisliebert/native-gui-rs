@@ -1,6 +1,6 @@
 ---
 name: macos-verify
-description: 'Verify macOS/Cocoa changes in native-gui-rs from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin`, interpreting deprecation-warning noise, knowing the off-Mac limits (the `--examples` cross-check is blocked by criterion/alloca needing a Darwin `cc`; B-452), which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
+description: 'Verify macOS/Cocoa changes in native-gui-rs from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin` (lib, examples, and tests all run off-Mac since B-452), interpreting deprecation-warning noise, which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
 argument-hint: '(none — runs the macOS verification lanes)'
 ---
 
@@ -13,7 +13,7 @@ Runs every macOS verification lane that is possible without a Mac, states honest
 | Lane | Off-Mac (Windows/Linux) | macOS host | CI (`macos-latest`) |
 |---|---|---|---|
 | Type-check Cocoa lib | ✅ cross-target `cargo check` | ✅ | ✅ |
-| Type-check examples | ⚠️ blocked off-Mac: criterion → alloca needs a Darwin `cc` (exit 101); run on Mac/CI | ✅ | ✅ |
+| Type-check examples/tests | ✅ cross-target `cargo check` (B-452) | ✅ | ✅ |
 | Mock test suite | ✅ host | ✅ | ✅ (`mock-macos`) |
 | Linking/frameworks | ❌ | ✅ | ✅ |
 | Runtime behavior/events/layout | ❌ | ✅ | ⚠️ compile-only today |
@@ -42,21 +42,20 @@ cargo check --target aarch64-apple-darwin --lib           # default features
 
 **PowerShell exit-code tip (verified):** piping cargo output through `Select-Object` can mask the real exit code in tool wrappers — append `; Write-Host "EXIT=$LASTEXITCODE"` to read cargo's true result, and remember `2>$null` hides errors (never use it when diagnosing).
 
-## Step 3 — Cross-check the examples (Mac/CI only as of 2026-09-18)
+## Step 3 — Cross-check the examples and tests (works off-Mac; B-452 resolved)
 
 ```powershell
 cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
+cargo check --target aarch64-apple-darwin --tests --features cocoa-backend
 ```
 
-**Off-Mac this currently fails, and that is expected:** the dev-dependency chain
-(criterion → `alloca`) compiles a C shim and needs a Darwin `cc`, so every
-`--examples`/`--example` cross-check exits 101 with
-`failed to find tool "cc" ... error occurred in cc-rs`. This is a toolchain
-limitation, not a code regression — do not debug it as one; unblocking it is
-backlog B-452. Run this lane on the Mac or rely on the CI `cocoa-macos` job.
-If the `platform_backend.rs` macOS arm is missing, examples fall back to
-non-native `main()`s and the check still passes — inspect the change rather
-than trusting it alone.
+**Fixed by B-452 (2026-09-18):** Criterion moved behind the optional `bench`
+feature, so the `--examples`/`--tests` dependency graphs no longer pull `alloca`
+(its build script compiled a C shim and needed a Darwin `cc`, exit 101 off-Mac).
+Both lanes now run on Windows/Linux hosts; linking and runtime stay Mac/CI
+(`cocoa-macos`) concerns. If the `platform_backend.rs` macOS arm is missing,
+examples fall back to non-native `main()`s and the check still passes — inspect
+the change rather than trusting it alone.
 
 ## Step 4 — Host regression suite (always)
 
@@ -73,7 +72,7 @@ Mock behavior is the shared contract; a Cocoa change must never alter it. Follow
 cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings
 ```
 
-**Verified 2026-09-12 (B-177 resolved):** the lane exits 0 with no extra flags. `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
+**Verified 2026-09-18 (B-177 + B-452):** the lane exits 0 with no extra flags (B-452 restored it on non-Mac hosts by removing the criterion/`alloca` transitive). `macos_cocoa.rs` scopes `#![allow(deprecated)]` (B-178) for the legacy `cocoa`/`objc` deprecations, and `Cargo.toml` declares the upstream `cargo-clippy` cfg value (`[lints.rust.unexpected_cfgs] check-cfg = ['cfg(feature, values("cargo-clippy"))']`) so `objc` 0.2's `sel_impl!` expansion no longer trips `unexpected_cfgs`. The legacy stack stays until an objc2 migration is decided on its own merits; re-verify this lane after any `Cargo.toml` lints edits.
 
 When reading cross-target output, separate noise from signal:
 - Known noise: residual `cocoa`/`objc` deprecation warnings outside `macos_cocoa.rs` (its module-scoped allow covers only that file). The `sel_impl` `unexpected_cfgs` noise is suppressed by the `Cargo.toml` check-cfg entry — if it reappears, the lints table was probably removed.
@@ -93,7 +92,8 @@ End with a table plus explicit unverified items:
 | Lane | Command | Result |
 |---|---|---|
 | Cross-target lib | `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` | pass/fail |
-| Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | Mac/CI only (B-452) |
+| Cross-target examples | `cargo check --target aarch64-apple-darwin --examples --features cocoa-backend` | pass off-Mac (B-452) |
+| Cross-target tests | `cargo check --target aarch64-apple-darwin --tests --features cocoa-backend` | pass off-Mac (B-452) |
 | Host tests | `cargo test` | pass/fail |
 | Host examples | `cargo check --examples` | pass/fail |
 | Cross clippy (-D warnings) | `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backend -- -D warnings` | pass (B-177) |

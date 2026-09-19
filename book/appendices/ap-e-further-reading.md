@@ -86,7 +86,7 @@ bash scripts/run_mock_widget_examples.sh            # headless walkthroughs
 bash scripts/run_widget_examples_headless.sh        # GTK smoke (Xvfb)
 bash scripts/capture_gui_widget_screenshots.sh && \
 bash scripts/verify_screenshot_manifest.sh          # captures + manifest check
-cargo bench                                         # Criterion suites
+cargo bench --features bench                            # Criterion suites
 powershell -File scripts/benchmarks/run_comparison.ps1   # framework comparison
 cargo check --target aarch64-apple-darwin --lib --features cocoa-backend  # Cocoa L0
 ```
