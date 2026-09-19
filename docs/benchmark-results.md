@@ -16,10 +16,10 @@ in this document is estimated.
 
 ```bash
 # All Criterion benchmarks (quick profile for a smoke run)
-cargo bench -- --warm-up-time 0.3 --measurement-time 0.6 --sample-size 10
+cargo bench --features bench -- --warm-up-time 0.3 --measurement-time 0.6 --sample-size 10
 
 # CI smoke: run every benchmark once (no timing, catches build/regression breakage)
-cargo bench --benches -- --test
+cargo bench --features bench --benches -- --test
 
 # Library-side widget-graph memory (counting allocator, deterministic)
 cargo bench --bench memory_footprint
@@ -28,6 +28,10 @@ cargo bench --bench memory_footprint
 bash scripts/measure_memory.sh
 bash scripts/measure_binary_size.sh
 ```
+
+The three Criterion suites live behind the optional `bench` feature (B-452) so
+the default example/test dependency graph stays free of `alloca`/`cc`;
+`memory_footprint` is a plain counting-allocator harness and needs no feature.
 
 ## Budget verdicts
 
@@ -152,7 +156,7 @@ the GTK/Cocoa lanes.
   under concurrent load; criterion's change report flagged some of these as
   statistically significant. Use the default criterion profile (100 samples,
   3 s measurement) on a quiesced runner for publishable figures.
-- `cargo bench --benches -- --test` is wired into the CI `test` job
+- `cargo bench --features bench --benches -- --test` is wired into the CI `test` job
   (`mock-ubuntu` cell) so the suite always builds and runs; timing enforcement
   against the budgets runs locally or on the benchmark lane.
 

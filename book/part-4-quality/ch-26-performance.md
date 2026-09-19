@@ -31,11 +31,14 @@ CI-able:
 
 They deliberately measure **the framework's costs**, not a platform's — Mock removes
 toolkit variance, so a regression is yours. The repo's `Cargo.toml` registers all
-four with `harness = false`; run them with:
+four with `harness = false`; the three Criterion suites sit behind the optional
+`bench` feature (which keeps their C-compiling transitive off the example/test
+graphs), so run them with:
 
 ```bash
-cargo bench                       # all suites (Criterion)
-cargo bench --bench event_dispatch
+cargo bench --features bench          # all Criterion suites
+cargo bench --features bench --bench event_dispatch
+cargo bench --bench memory_footprint  # no criterion surface, no feature needed
 ```
 
 `docs/benchmark-results.md` records measured runs with their budgets and verdicts —
@@ -200,7 +203,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
 
 ## Try it
 
-1. Run `cargo bench --bench event_dispatch` and `--bench layout_computation`, then
+1. Run `cargo bench --features bench --bench event_dispatch` and `--bench layout_computation`, then
    read `docs/benchmark-results.md` and compare your machine's numbers (with a note
    that the host differs — that is the discipline).
 2. Run the memory and binary-size scripts on your platform for a bare example and

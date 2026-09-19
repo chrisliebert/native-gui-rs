@@ -4776,8 +4776,10 @@ impl Backend for Win32Backend {
         unsafe {
             // Remember the cube as a window property so `WM_PAINT` replays
             // it; the immediate draw below is wiped by the next paint of the
-            // canvas class background (B-457).
-            let _ = SetPropW(widget.hwnd, w!("NGRS_DEMO_CUBE"), Some(HANDLE(1 as *mut _)));
+            // canvas class background (B-457). The value is a presence marker
+            // only (both checks test `GetPropW(..).0.is_null()`), so store the
+            // real handle instead of a fabricated pointer (B-347 pattern).
+            let _ = SetPropW(widget.hwnd, w!("NGRS_DEMO_CUBE"), Some(HANDLE(widget.hwnd.0)));
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
             let _ = InvalidateRect(Some(widget.hwnd), None, false);
         }

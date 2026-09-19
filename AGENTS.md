@@ -56,7 +56,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) resolves the `rust-analyzer-mcp` binary from `PATH` (install with `cargo install rust-analyzer-mcp`) and passes the host's backend feature — `windows-backend` on Windows, `gtk-backend` on Linux; pass the matching one so backend code is analyzed instead of silently skipped.
 - `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
-- **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` (works off-Mac); the `--examples` cross-check needs a Mac or CI (criterion → alloca → Darwin `cc`; B-452). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/macos.md` section 6 and the `macos-verify` skill.
+- **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa-backend` (all work off-Mac since B-452 moved Criterion behind the optional `bench` feature; run benchmarks with `cargo bench --features bench`). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/macos.md` section 6 and the `macos-verify` skill.
 
 ## Key docs
 
