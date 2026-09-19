@@ -120,6 +120,53 @@ system proxy for child controls reports a degraded parent).
 Modal dialogs (message boxes, file choosers) pump messages — treat them as
 reentrancy points.
 
+### 3.1 Modularization readiness (B-415; plan only — do not execute yet)
+
+`windows_win32.rs` measured 12,325 lines at the 2026-09-16 review, and the
+2026-09-19 audit line map shows why: two `#[cfg(test)]` blocks start near
+lines 2,451 and 8,846 (the test surface alone is roughly a third of the file),
+with `Win32Backend` (~683), `window_proc` (~1,623), `control_subclass_proc`
+(~2,252), `NgrsAccessible` (~2,538), `draw_colored_cube_gdi` /
+`paint_canvas_scene` (~6,253 / ~6,672), `apply_widget_theme` (~6,783), and
+`data_grid_window_proc` (~8,243) as the main anchors. GTK (3,789) and Cocoa
+(4,243) are well below this.
+
+**Trigger.** Re-measure (`wc -l`) at each quarterly review; execute the split
+when the file crosses **14,000 lines** — or earlier if two or more
+contributors touch it in one month. Do not start before the trigger: the
+single file is not a defect today.
+
+**Target layout** (one lane, submodule tree; no new crates or features):
+
+```text
+src/backend/windows_win32/
+  mod.rs            Win32Backend fields + `impl Backend` glue + re-exports
+  class.rs          window-class registration and per-instance classes
+  events.rs         WM_BRIDGED_* constants and map_message_to_event
+  controls.rs       widget creation, styles, subclassing
+  layout.rs         auto-layout and DPI math
+  painting.rs       canvas replay, demo cube, background brushes
+  grid.rs           NgrsDataGrid painter, editor, row serialization
+  menus.rs          menus, context menus, toolbar helpers
+  dialogs.rs        message boxes, native choosers, clipboard
+  accessibility.rs  NgrsAccessible and WM_GETOBJECT serving
+  text.rs           to_wide/measure_text/multiline helpers
+  tests/            the current #[cfg(test)] modules, split per area
+```
+
+**Move order** (one module per change; every move is mechanical): pure text
+and geometry helpers → layout/DPI → painting → grid → menus/toolbar → dialogs
+and clipboard → accessibility → controls/class registration → event bridge and
+message procedures → leave `mod.rs` as the facade (`pub use` keeps
+`crate::backend::windows_win32::Win32Backend` valid).
+
+**Guard rails.** No public API change; each move must compile and pass the
+Windows lanes before the next (`cargo check --all-targets --features
+windows-backend`, `cargo test --features windows-backend --lib`, clippy with
+`-D warnings`); Mock/GTK lanes stay untouched (feature-gated); tests move with
+their target modules; file per-module follow-up rows when the trigger fires
+instead of pre-splitting B-415.
+
 ## 4. GTK4 (`src/backend/linux_gtk.rs`)
 
 **Structure.** A `NativeWidget` enum maps each kind to its native widget:
@@ -242,3 +289,38 @@ intact.
 - **Backlog-driven coordination.** Claim exactly one item in
   `docs/backlog.md`, plan it in the row, verify, and record evidence before
   claiming the next.
+
+## 10. Introducing a `Backend` method (governance)
+
+IRB-005 (B-431) makes the growing trait auditable: every new `Backend` method
+must declare its contract in the trait doc comment and in its owning backlog
+row before the first implementation lands. Five declarations are required:
+
+1. **Method group** — the subsystem the method extends (`theming`, `focus`,
+   `canvas`, `data`, `menus`, …); the trait method-group index keeps the groups
+   navigable (B-414).
+2. **Default semantics** — a typed `GuiError::UnsupportedCapability("<key>")`
+   refusal, or a documented honest default (capability queries answer
+   `none()`/`None`; additive helpers may delegate). Never a silent no-op.
+3. **UnsupportedCapability key** — the exact key string callers match on and
+   the docs quote.
+4. **Mock expectation** — what the semantic oracle records or answers, plus
+   the test that pins it.
+5. **Native parity plan** — the per-lane mapping, the backlog row that owns
+   each lane's evidence, and the minimum evidence level that lane must reach
+   (Mock test → native smoke → runtime test → screenshot cell → macOS smoke).
+
+Doc-comment template:
+
+```rust
+/// <What the method does> (<method group>: <task id>).
+///
+/// Method group: <subsystem>. Default: returns
+/// [`GuiError::UnsupportedCapability`] with key `"<key>"` (or: the documented
+/// honest default). Mock: <recorded or answered state, and the test>.
+/// Native parity: <per-lane mapping; owner row; evidence level>.
+```
+
+Worked example: the theming family in `src/ui.rs` — `set_theme`,
+`set_theme_override`, `clear_theme_overrides`, `theme_capabilities`,
+`system_theme_mode` — is annotated this way (CAP-004; owners B-230/B-231).

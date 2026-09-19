@@ -97,7 +97,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
 /// `WidgetSpec` is a flat struct, so a property that only makes sense for some
 /// kinds (say `range` on a `Slider`) is rejected at runtime with
 /// [`GuiError::UnsupportedWidget`]. This enum single-sources those rejections —
-/// ADR decision 1-2 in `docs/adr-widgetspec-typing.md`: every `Ui::set_*` guard
+/// ADR decision 1-2 in `docs/architecture/ADR-001-widgetspec-typing.md`: every `Ui::set_*` guard
 /// and backend kind guard asks [`WidgetProperty::supports`] (through
 /// [`WidgetSpec::ensure_property`]) instead of repeating `matches!` lists, and
 /// the table-driven guard-matrix test asserts that every setter rejects every

@@ -964,7 +964,12 @@ mod tests {
     }
 
     fn alpha_channel(icon: &StockIcon) -> Vec<u8> {
-        icon.pixels.as_chunks::<4>().0.iter().map(|px| px[3]).collect()
+        icon.pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|px| px[3])
+            .collect()
     }
 
     #[test]

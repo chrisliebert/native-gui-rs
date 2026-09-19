@@ -72,7 +72,11 @@ pub fn is_rtl_locale(locale: &Locale) -> bool {
 
 /// Wraps text in a directional isolate for mixed-direction UI strings.
 pub fn isolate_text(locale: &Locale, text: &str) -> String {
-    let opener = if is_rtl_locale(locale) { '\u{2067}' } else { '\u{2066}' };
+    let opener = if is_rtl_locale(locale) {
+        '\u{2067}'
+    } else {
+        '\u{2066}'
+    };
     format!("{opener}{text}\u{2069}")
 }
 
@@ -519,8 +523,14 @@ mod tests {
         let english = Locale::parse("en-US");
         assert!(is_rtl_locale(&arabic));
         assert!(!is_rtl_locale(&english));
-        assert_eq!(isolate_text(&arabic, "42 files"), "\u{2067}42 files\u{2069}");
-        assert_eq!(isolate_text(&english, "42 ملفات"), "\u{2066}42 ملفات\u{2069}");
+        assert_eq!(
+            isolate_text(&arabic, "42 files"),
+            "\u{2067}42 files\u{2069}"
+        );
+        assert_eq!(
+            isolate_text(&english, "42 ملفات"),
+            "\u{2066}42 ملفات\u{2069}"
+        );
     }
 
     fn english() -> MessageCatalog {

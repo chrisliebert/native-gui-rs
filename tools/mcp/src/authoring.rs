@@ -167,7 +167,7 @@ pub fn widget_props(_repo_root: &Path, arguments: &Value) -> ToolResult {
         ],
         "notes": [
             "Property rows come from WidgetProperty, the same table every Ui::set_* guard consults; a kind outside a row gets the typed UnsupportedWidget error.",
-            "Widening a row is an ADR-level change (docs/adr-widgetspec-typing.md); do not add per-backend arms for model-inapplicable properties.",
+            "Widening a row is an ADR-level change (docs/architecture/ADR-001-widgetspec-typing.md); do not add per-backend arms for model-inapplicable properties.",
             "Event wiring is documented per kind in docs/widget-reference.md; UiEvent variants (Clicked, Toggled, TextChanged, …) are shared across kinds.",
         ],
     }))
