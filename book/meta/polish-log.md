@@ -1,5 +1,19 @@
 # Polish Log
 
+## Pass 67 — Backend trait method-group index (B-414, 2026-09-20)
+
+- Scope: `book/part-3-backends/ch-17-backend-contract.md`, `book/meta/OUTLINE.md`;
+  the trait's doc comment in `src/ui.rs` (outside the book).
+- Changes: the trait doc comment now opens with the 13 functional subsystems
+  (82 methods, exact coverage asserted while writing the index) and the honest
+  default rule per group; Chapter 17's method-groups section gained the matching
+  index table mapping each subsystem to its walkthrough subsection, so a new
+  backend contributor can read and implement one group at a time. Ledger resynced
+  to 258.6 pp / 77,591 words (Part III 46.0, Chapter 17 8.8).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50 files /
+  77,591 words / 258.6 pp; `cargo check --lib`; rustfmt clean on `src/ui.rs`.
+- Trigger: B-414 (DEFENSE2-001).
+
 ## Pass 66 — Keyed collection updates (B-523, 2026-09-20)
 
 - Scope: `book/part-2-building-applications/ch-13-data-widgets.md`,
@@ -72,6 +86,20 @@
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` 254.4 pp;
   `python scripts/check_backlog.py`; Chapter 29–33 image-target sweep.
 - Trigger: B-424 (BOOK-IMG-008, GH-069).
+
+## Pass 63 — GTK DatePicker calendar affordance (B-351, 2026-09-20)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`.
+- Changes: the GTK mapping row for `DatePicker` records the calendar-icon
+  popover added in B-351 and the settled-date `DateChanged` contract (partial
+  keystrokes no longer report), so the backend tables match the re-captured
+  live cell.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` resynced the
+  ledger to 258.7 pp / 77,603 words (50 content files); the GTK lane
+  `cargo nextest run --profile ci --no-default-features --features gtk-backend`
+  carries the three new `date_picker_*` tests.
+- Trigger: B-351 landed (GTK DatePicker affordance plus validation gate).
 
 ## Pass 62 — Spec-based creation (B-400, 2026-09-19)
 

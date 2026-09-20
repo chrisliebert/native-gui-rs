@@ -48,7 +48,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.2 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.8 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.9 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.4 | polished* |
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,422 words ≈ **258.1 pages** (`python scripts/check_book.py --pages` is
+77,603 words ≈ **258.7 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -116,7 +116,9 @@ note (B-400). The 2026-09-20 reading added the Chapter 33 footprint figures
 (B-424), then the Part VI and Appendix A visual grounding (B-425): the Chapter 34
 contributor-pipeline figure, the Chapter 35 horizon figure, and Appendix A's
 visual atlas (one committed capture per `WidgetKind`), and finally the
-Chapter 13 keyed-updates section for the DX-009 landing (B-523).
+Chapter 13 keyed-updates section for the DX-009 landing (B-523). The 2026-09-20
+maintenance also added the Chapter 17 method-group index (B-414): the trait's 13
+functional subsystems mapped onto the chapter's walkthrough.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -127,12 +129,12 @@ above.
 | Front matter | 10 | 7.3 |
 | Part I | 68 | 34.9 |
 | Part II | 138 | 83.4 |
-| Part III | 104 | 45.4 |
+| Part III | 104 | 46.0 |
 | Part IV | 68 | 33.4 |
 | Part V | 74 | 27.2 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 15.3 |
-| **Total** | **523** | **258.1** |
+| **Total** | **523** | **258.7** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

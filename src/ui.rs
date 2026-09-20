@@ -48,6 +48,53 @@ pub enum LoopFlow {
 }
 
 /// Backend contract implemented by platform-specific renderers.
+///
+/// The trait is large — 82 methods at the tracked version — but it is 13
+/// functional subsystems (B-414). A lane only has to honor the groups its
+/// platform supports: every setter group refuses with a typed
+/// [`GuiError::UnsupportedCapability`] or [`GuiError::UnsupportedWidget`] where
+/// it has no honest native answer, while capability queries answer truthfully
+/// (`*Capabilities::none()`, `Ok(None)`) instead of guessing. Read, implement,
+/// and test it one group at a time:
+///
+/// - **Construction & hosting** — `create_widget`, `host_advanced_control`
+/// - **Lifecycle & tree** — `add_child`, `reparent`, `show`, `hide`, `remove`,
+///   `set_enabled`, `activate`
+/// - **Geometry** — `set_size`, `natural_size`, `set_position`
+/// - **Text, values & state** — `set_text`, `set_checked`, `set_value`,
+///   `set_range`, `set_step`, `set_date_value`, `set_link_url`, `set_tab_items`
+/// - **Selection** — `set_selected_index`, `set_selected_indices`,
+///   `clear_selection`, `visible_anchor`
+/// - **Row data, models & drag** — `set_data_list_items`, `set_data_grid_rows`,
+///   `set_data_grid_model`, `set_data_grid_row_height`,
+///   `set_data_grid_col_width`, `set_data_grid_frozen_panes`,
+///   `set_data_grid_selection`, `set_tree_items`, `set_row_drag`,
+///   `set_file_drop_target`
+/// - **Menus** — `create_menu`, `add_submenu`, `create_menu_item`,
+///   `attach_menu_to_window`, `attach_context_menu`, `set_menu_item_enabled`,
+///   `set_menu_item_text`, `insert_menu_item`, `remove_menu_item`,
+///   `remove_submenu`
+/// - **Toolbars** — `set_toolbar_items`, `set_toolbar_orientation`
+/// - **Dialogs & pickers** — `show_confirm_dialog`, `set_alert_level`,
+///   `set_file_chooser_mode`, `set_color_dialog_data`, `set_font_dialog_data`,
+///   `set_close_guard`
+/// - **Content & surfaces** — `set_image_source`, `set_image_fit`,
+///   `set_canvas_scene`, `set_canvas_surface`, `draw_demo_cube`,
+///   `get_vulkan_canvas_handle`
+/// - **Containers & layout** — `set_container_direction`,
+///   `set_container_scroll`
+/// - **Styling, theme, art & accessibility** — `set_background_color`,
+///   `set_tooltip`, `set_theme`, `set_theme_override`, `clear_theme_overrides`,
+///   `theme_capabilities`, `system_theme_mode`, `art_capabilities`,
+///   `native_stock_icon`, `set_accessible_name`, `set_accessible_description`,
+///   `set_focus`, `set_focusable`
+/// - **Platform services & event loop** — `set_clipboard_text`,
+///   `clipboard_text`, `data_dir`, `display_capabilities`, `displays`,
+///   `primary_display`, `poll_event`, `wait_event`, `wake_handle`
+///
+/// Chapter 17 of the book walks the same groups with the rules that govern
+/// their evolution; `docs/backend-development.md` covers the per-lane
+/// internals behind them.
 pub trait Backend {
     /// Creates a native widget from a shared specification.
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
@@ -1091,7 +1138,8 @@ impl<B: Backend> Ui<B> {
 
     /// Applies a keyed row set to a row-based widget (DX-009, B-523).
     ///
-    /// Unlike the whole-set setters, identity here is the [`RowKey`]: the
+    /// Unlike the whole-set setters, identity here is the
+    /// [`RowKey`](crate::rows::RowKey): the
     /// submitted vector defines display order, cells replace verbatim, and the
     /// call classifies what changed into a [`RowDelta`]. Semantics:
     ///

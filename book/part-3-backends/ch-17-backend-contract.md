@@ -51,6 +51,26 @@ documentation.
 Below, each group with its purpose and the guarantees that matter. Signatures are
 abbreviated; `src/ui.rs` is the reference for the exact list at the tracked version.
 
+The trait carries 82 methods, but they are 13 functional subsystems — the trait's
+own doc comment carries this index too (B-414), so a new backend can read and
+implement one group at a time:
+
+| Subsystem group | Covered by |
+|---|---|
+| Construction & hosting | §1 (the advanced-control hosting hook is Chapter 28) |
+| Lifecycle & tree | §1 |
+| Geometry | §1 (`natural_size`) with Chapter 8 |
+| Text, values & state | §2 |
+| Selection | §2 (`set_selected_index`; DX-009 added `clear_selection`/`visible_anchor`) |
+| Row data, models & drag | §3 with Chapter 13 |
+| Menus | §4 |
+| Toolbars | §4 (`set_toolbar_items`, `set_toolbar_orientation`) |
+| Dialogs & pickers | §5 with Chapter 11 |
+| Content & surfaces | §7 |
+| Containers & layout | §2 (`set_container_*`) with Chapter 8 |
+| Styling, theme, art & accessibility | §6 with Chapter 12 |
+| Platform services & event loop | §5 (`data_dir`), §6 (`displays`), §8 (event loop) |
+
 ### 1. Construction and composition
 
 ```rust
