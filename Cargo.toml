@@ -17,8 +17,8 @@ keywords = ["gui", "gtk4", "win32", "cocoa", "cross-platform"]
 categories = ["gui", "development-tools"]
 # First-release tarball allowlist (B-518): code plus the package docs, so the
 # crates.io download stays small. The screenshot gallery, `book/`, `blog/`,
-# `plan/`, the rest of `docs/`, repo tooling (`.vscode/`, `.mcp.json`,
-# `.roomodes`), and the `tests/zz_scratch_taffy_probe.rs` diagnostic stay out.
+# `plan/`, the rest of `docs/`, and repo tooling (`.vscode/`, `.mcp.json`)
+# stay out.
 # `docs/wysiwyg-coverage.md` is a compile-time input of
 # `examples/common/wysiwyg_editor/coverage.rs` (`include_str!`), so it must
 # travel with `examples/**`.

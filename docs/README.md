@@ -78,6 +78,7 @@ python scripts/update_screenshot_gallery.py
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui-rs` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
 - [The Webview Tax](the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
 - [wxWidgets Sample Audit](wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
+- [wxWidgets Upstream Samples Catalog Research](research/20260912-wxwidgets-upstream-samples-catalog-research.md) — The research note behind the sample audit: the full upstream sample catalog, portability ranking, and implementation guidance.
 - [Qt Sample Audit](qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
 - [GTK Sample Audit](gtk-sample-audit.md) — gtk4-demo, gtk-rs, and GNOME application sample audit and disposition analysis.
 
@@ -200,6 +201,7 @@ python scripts/update_screenshot_gallery.py
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
 | [wxWidgets Sample Audit](wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
+| [wxWidgets Upstream Samples Catalog Research](research/20260912-wxwidgets-upstream-samples-catalog-research.md) | Audits | Raw upstream catalog research behind the sample audit |
 | [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
 | [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
 | [WYSIWYG Editor Design](wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |

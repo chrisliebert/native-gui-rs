@@ -6,3 +6,5 @@ docs/screenshots/widgets
 scripts/__pycache__
 __pycache__/
 dist/
+# Local editor/agent mode preference (untracked per B-521; not project tooling).
+.roomodes
