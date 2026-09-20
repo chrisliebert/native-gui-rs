@@ -91,7 +91,11 @@ No sanitizer findings were reported on the exercised paths in this pass.
 
 ## Related
 
+- [unsafe-audit.md](unsafe-audit.md) — the code-level companion: inventory of
+  every `unsafe` block and the ownership invariants behind the FFI boundaries
+  these lanes cannot execute (B-335, DEFENSE-010).
 - [test-plan.md](test-plan.md) — the L0–L4 taxonomy this evidence extends.
 - [claim-evidence-ledger.md](claim-evidence-ledger.md) — evidence-level
   vocabulary used for public claims.
-- Backlog: B-462 (this item), B-335 (superseded Mock-only scope).
+- Backlog: B-462 (this item), B-335 (the audit half; its tool scope was
+  superseded by this item), B-539 (platform runtime audits).
