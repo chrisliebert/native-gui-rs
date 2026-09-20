@@ -28,6 +28,9 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `python scripts/check_book.py` — validate *The Native Contract* (`book/`): SUMMARY↔files parity, chapter skeletons, relative links, and `meta/OUTLINE.md` references; `--pages` prints word/page totals, `--self-test` runs the checker's fixtures.
 - `python scripts/generate_audiobook.py --dry-run` — convert `book/` to narration text (add `kokoro-onnx` plus `lameenc` or `ffmpeg` and drop `--dry-run` to synthesize MP3s into `dist/audiobook/`; `--jobs N` renders chapters in parallel); `python scripts/analyze_audiobook.py` audits the output; both scripts have fixture-test suites (`*_test.py`).
 - `cargo check --features gtk-backend --lib` — check the Linux backend.
+- `cargo nextest run --profile ci --no-default-features --features gtk-backend --lib` —
+  GTK runtime lane (needs a display or Xvfb); its keyboard smoke injects real X key
+  events, so the test binary links `libXtst` (`libxtst-dev` on Debian/Ubuntu).
 - `cargo check --examples --features gtk-backend` — type-check native examples against GTK.
 - `cargo run --features gtk-backend --example gui_widget_button` — native example (needs GTK4 dev libs + a display).
 - `cargo run --features windows-backend --example gui_widget_button` — Windows only.

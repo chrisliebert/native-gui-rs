@@ -122,6 +122,11 @@ pub struct ToolSpec {
     /// Whether activating the tool requests its dropdown menu (the app
     /// composes the menu with the existing menu API after `ToolDropdown`).
     pub dropdown: bool,
+    /// Optional accessible-name override (DEFENSE2-003): the lane announces
+    /// this instead of the visible `label`, which is what icon-only
+    /// presentations need. `None` announces the visible label, so a tool
+    /// that already reads well to a screen reader never needs this field.
+    pub accessible_label: Option<String>,
 }
 
 impl ToolSpec {
@@ -139,7 +144,24 @@ impl ToolSpec {
             checked: false,
             radio_group: None,
             dropdown: false,
+            accessible_label: None,
         }
+    }
+
+    /// The name the lane announces for this tool: the explicit
+    /// `accessible_label` when set, the visible label otherwise.
+    pub fn accessible_name(&self) -> &str {
+        self.accessible_label
+            .as_deref()
+            .unwrap_or(self.label.as_str())
+    }
+
+    /// Sets an explicit accessible name for presentations whose visible label
+    /// does not read well to a screen reader (icon-only strips, glyph
+    /// buttons).
+    pub fn with_accessible_label(mut self, label: impl Into<String>) -> Self {
+        self.accessible_label = Some(label.into());
+        self
     }
 
     /// Sets the tooltip/short help text.
@@ -557,6 +579,22 @@ mod tests {
             ToolbarOrientation::default(),
             ToolbarOrientation::Horizontal
         );
+    }
+
+    /// DEFENSE2-003 (B-412): the announced name follows the explicit
+    /// `accessible_label` when set and the visible label otherwise.
+    #[test]
+    fn accessible_name_prefers_the_override_and_falls_back_to_the_label() {
+        let plain = ToolSpec::new(ToolId(8), "Bold");
+        assert_eq!(plain.accessible_label, None);
+        assert_eq!(plain.accessible_name(), "Bold");
+
+        let overridden = ToolSpec::new(ToolId(9), "B")
+            .with_display(ToolDisplay::IconOnly)
+            .with_accessible_label("Toggle bold");
+        assert_eq!(overridden.accessible_name(), "Toggle bold");
+        // The visible label is untouched by the override.
+        assert_eq!(overridden.label, "B");
     }
 
     #[test]

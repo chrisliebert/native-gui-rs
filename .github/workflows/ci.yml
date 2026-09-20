@@ -68,10 +68,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
+          # The GTK keyboard smoke injects real X key events (B-526), so the
+          # GTK test binary links libXtst.
           sudo apt-get install -y \
             pkg-config \
             libgtk-4-dev \
             libx11-dev \
+            libxtst-dev \
             xvfb \
             xdotool \
             imagemagick

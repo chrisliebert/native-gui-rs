@@ -4472,6 +4472,50 @@ mod tests {
         );
     }
 
+    /// DEFENSE2-003 (B-412): a tool's explicit accessible name round-trips
+    /// through the shared model (and the Mock spec record) while the visible
+    /// label stays untouched, so an icon-only strip can announce a name that
+    /// differs from the text it would otherwise fall back to.
+    #[test]
+    fn toolbar_accessible_labels_round_trip_through_the_spec() {
+        use crate::toolbar::{ToolDisplay, ToolSpec};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let toolbar = ui
+            .create(WidgetKind::Toolbar, Some("Main"))
+            .expect("toolbar should be created");
+        let items = vec![
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(1), "B")
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_accessible_label("Toggle bold"),
+            ),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Italic")),
+        ];
+        ui.set_toolbar_items(toolbar, items)
+            .expect("set_toolbar_items should succeed");
+
+        let stored = ui
+            .backend()
+            .created
+            .get(&toolbar)
+            .map(|spec| spec.toolbar_items.clone())
+            .expect("the backend records the rows");
+        let ToolbarItem::Tool(bold) = &stored[0] else {
+            panic!("the first row is a tool");
+        };
+        assert_eq!(bold.accessible_label.as_deref(), Some("Toggle bold"));
+        assert_eq!(bold.accessible_name(), "Toggle bold");
+        assert_eq!(bold.label, "B", "the visible label is untouched");
+        let ToolbarItem::Tool(italic) = &stored[1] else {
+            panic!("the second row is a tool");
+        };
+        assert_eq!(italic.accessible_label, None);
+        assert_eq!(italic.accessible_name(), "Italic");
+    }
+
     #[test]
     fn toolbar_setters_round_trip_and_reject_other_kinds() {
         use crate::toolbar::ToolSpec;
