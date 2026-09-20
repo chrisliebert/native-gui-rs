@@ -31,16 +31,9 @@ include = [
   "docs/widget-reference.md",
   "docs/wysiwyg-coverage.md",
 ]
-# Cargo auto-adds every `README.md` it finds; keep the ones from the excluded
-# trees and doc subdirectories out of the tarball (exclude wins over include).
-exclude = [
-  "blog/**",
-  "book/**",
-  "scripts/**",
-  "docs/README.md",
-  "docs/accessibility/**",
-  "docs/architecture/**",
-]
+# Note: cargo always adds every `README.md` it finds (so `book/README.md`,
+# `blog/README.md`, `docs/README.md` and friends still travel along, a few KB);
+# `exclude` cannot override those automatic inclusions.
 
 [lib]
 name = "native_gui_rs"
