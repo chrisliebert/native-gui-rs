@@ -25,7 +25,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `GroupBox` | Labeled frame | `set_text` | — | `BUTTON (BS_GROUPBOX)` / `Frame` / `NSBox` |
 | `Tabs` | Page switcher | `set_tab_items`, `set_selected_index` | `SelectionChanged` | `SysTabControl32` / `Notebook` / `NSTabView` |
 | `Image` | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
-| `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
+| `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` + calendar popover / `NSDatePicker` |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |

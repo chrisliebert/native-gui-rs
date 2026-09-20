@@ -348,7 +348,13 @@ Use this quick index to jump directly to a widget section.
 - Purpose: date input (shared API uses ISO date string).
 - Key options: `date_value` (`YYYY-MM-DD`).
 - Common APIs: `Ui::set_date_value(...)`.
-- Events: `UiEvent::DateChanged`.
+- Events: `UiEvent::DateChanged` — reported for committed values only: GTK
+  reports once typed text becomes a complete, real `YYYY-MM-DD` date (or a
+  calendar day is picked) and stays silent on half-typed text, the same
+  settled-value semantics the Win32 and Cocoa pickers have (B-351).
+- Backend mapping: GTK is a formatted `gtk::Entry` with a calendar-icon popover
+  calendar (B-351); Win32 is `DATETIMEPICK_CLASSW` (B-214); Cocoa is
+  `NSDatePicker` (B-190).
 - Example: `examples/gui_widget_date_picker.rs`
 
 ### LinkLabel

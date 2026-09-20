@@ -1,5 +1,18 @@
 # Polish Log
 
+## Pass 68 — Design model moves into the library (B-484, 2026-09-20)
+
+- Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`.
+- Changes: Chapter 32's package-layout block now shows the design model living
+  in the library (`src/design/` as `native_gui_rs::design`, B-484) with the
+  example keeping re-export shims, so the chapter's layering story matches the
+  new module boundary.
+- Verification: `cargo test --lib` 247 passed (incl. the 8 moved `design::`
+  tests), `cargo test --example mock_wysiwyg_editor` 44 passed,
+  `cargo check --examples` and `cargo check --example gui_wysiwyg_editor
+  --features gtk-backend` pass; `python scripts/check_book.py` 0 issues.
+- Trigger: B-484 (MCP-006 move; the tools half split to B-526).
+
 ## Pass 67 — Backend trait method-group index (B-414, 2026-09-20)
 
 - Scope: `book/part-3-backends/ch-17-backend-contract.md`, `book/meta/OUTLINE.md`;

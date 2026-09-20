@@ -47,7 +47,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `Separator` | `gtk::Separator` | — |
 | `Tabs` | `gtk::Notebook` | `switch-page` → `SelectionChanged` |
 | `Image` | `gtk::Picture` | — |
-| `DatePicker` | `gtk::Entry` (formatted) | `changed` → `DateChanged` |
+| `DatePicker` | `gtk::Entry` (formatted) with a calendar-icon popover calendar (B-351) | `changed` on settled, real dates → `DateChanged` |
 | `LinkLabel` | `gtk::LinkButton` | `clicked`/activation → `LinkActivated` |
 | `ListView` | `gtk::ListBox` | `row-selected` → `SelectionChanged` |
 | `TreeView` | `gtk::ListBox` with indented rows | `row-selected` → `SelectionChanged` |
