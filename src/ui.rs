@@ -12,6 +12,7 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
+use crate::rows::{self, RowDelta, RowSet};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
@@ -98,6 +99,27 @@ pub trait Backend {
     fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
     /// Sets multiple selected indices for multi-select list/tree widgets.
     fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()>;
+    /// Clears the native selection for a selection-capable widget (DX-009).
+    ///
+    /// Used by `Ui::clear_selection` and by `Ui::set_rows_keyed` when the
+    /// selected key is removed from the set. A lane without a native clear
+    /// reports the typed [`GuiError::UnsupportedCapability`]: the shared model
+    /// and the emitted `UiEvent::SelectionChanged { selected: None, index: None }`
+    /// stay authoritative, and the native keyed apply lands in B-524.
+    fn clear_selection(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "clear_selection".to_owned(),
+        ))
+    }
+    /// Reports the index of the topmost visible row (the scroll anchor) when
+    /// the lane can observe it (DX-009; capability id `scroll_anchor`).
+    ///
+    /// `Ok(None)` means "no anchor to preserve" (an unscrollable or empty
+    /// list); the typed capability error means the lane cannot report one and
+    /// callers must not guess.
+    fn visible_anchor(&self, _widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
     /// Enables/disables row drag-source and drop-target behavior on a row widget.
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()>;
     /// Enables/disables accepting external file drops from the OS shell.
@@ -1065,6 +1087,131 @@ impl<B: Backend> Ui<B> {
         let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
         spec.data_grid_rows = rows.to_vec();
         self.backend.set_data_grid_rows(widget_id, rows)
+    }
+
+    /// Applies a keyed row set to a row-based widget (DX-009, B-523).
+    ///
+    /// Unlike the whole-set setters, identity here is the [`RowKey`]: the
+    /// submitted vector defines display order, cells replace verbatim, and the
+    /// call classifies what changed into a [`RowDelta`]. Semantics:
+    ///
+    /// - Duplicate keys are rejected with `GuiError::Backend("duplicate row
+    ///   key <n>")`; the previous rows and selection stay untouched.
+    /// - An equal key/order/cell set is a free no-op: an all-zero delta and no
+    ///   backend write at all (the DX-005 contract extended to diff emptiness).
+    /// - The widget keeps the *selected key*, not the index: a surviving key
+    ///   follows its row through inserts, removals, and reorders — one
+    ///   `SelectionChanged` is emitted when its index changed — and a removed
+    ///   key clears the selection with one
+    ///   `SelectionChanged { selected: None, index: None }`.
+    /// - Multi-select membership follows keys the same way; a
+    ///   `MultiSelectionChanged` is emitted only when the index set changed.
+    ///
+    /// Applies to `DataList`, `ListView`, and `DataGrid`; other kinds are
+    /// rejected with the typed `UnsupportedWidget` error.
+    pub fn set_rows_keyed(&mut self, widget_id: WidgetId, rows: &[RowSet]) -> GuiResult<RowDelta> {
+        let Some(spec) = self.widget(widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let kind = spec.kind;
+        match kind {
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::DataGrid => {}
+            _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
+        }
+
+        let delta = rows::diff(&spec.keyed_rows, rows)
+            .map_err(|err| GuiError::Backend(format!("duplicate row key {}", err.key().0)))?;
+        if delta.is_noop() {
+            return Ok(delta);
+        }
+
+        let old_selected_key = rows::selected_key(&spec.keyed_rows, spec.selected_index);
+        let old_selected_indices = spec.selected_indices.clone();
+        let old_keys = spec.keyed_rows.clone();
+
+        // Apply the cells through the existing whole-set setters so every lane
+        // shares one semantic path; per-lane keyed patching is B-524.
+        match kind {
+            WidgetKind::DataList | WidgetKind::ListView => {
+                let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                self.set_data_list_items(widget_id, &items)?;
+            }
+            WidgetKind::DataGrid => {
+                let grid: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
+                self.set_data_grid_rows(widget_id, &grid)?;
+            }
+            _ => unreachable!(),
+        }
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.keyed_rows = rows.to_vec();
+        }
+
+        if let Some(key) = old_selected_key {
+            match rows::index_of(rows, key) {
+                Some(new_index) => {
+                    if self.widget(widget_id).and_then(|spec| spec.selected_index)
+                        != Some(new_index)
+                    {
+                        self.set_selected_index(widget_id, new_index)?;
+                        let selected = rows.get(new_index).map(RowSet::text);
+                        self.pending_events.push_back(UiEvent::SelectionChanged {
+                            widget_id,
+                            selected,
+                            index: Some(new_index),
+                        });
+                    }
+                }
+                None => {
+                    match self.clear_selection(widget_id) {
+                        Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                        Err(err) => return Err(err),
+                    }
+                    self.pending_events.push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: None,
+                        index: None,
+                    });
+                }
+            }
+        }
+
+        if !old_selected_indices.is_empty() {
+            let new_indices = rows::remap_indices(&old_keys, rows, &old_selected_indices);
+            let current = self
+                .widget(widget_id)
+                .map(|spec| spec.selected_indices.clone())
+                .unwrap_or_default();
+            if current != new_indices {
+                self.set_selected_indices(widget_id, &new_indices)?;
+                self.pending_events
+                    .push_back(UiEvent::MultiSelectionChanged {
+                        widget_id,
+                        indices: new_indices,
+                    });
+            }
+        }
+
+        Ok(delta)
+    }
+
+    /// Clears the selection on a selection-capable list/tree widget (DX-009).
+    ///
+    /// The shared state clears unconditionally; the native selection moves
+    /// where the lane implements [`Backend::clear_selection`] and reports the
+    /// typed capability elsewhere (Mock implements it; native lanes land in
+    /// B-524).
+    pub fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
+        spec.selected_index = None;
+        self.backend.clear_selection(widget_id)
+    }
+
+    /// Reports the index of the topmost visible row (the scroll anchor) for a
+    /// row widget, when the lane can observe it (DX-009, capability id
+    /// `scroll_anchor`).
+    pub fn visible_anchor(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        self.widget_spec(widget_id)?;
+        self.backend.visible_anchor(widget_id)
     }
 
     /// Sets a virtual data model for a data grid widget.
@@ -3056,6 +3203,230 @@ mod tests {
             .set_selected_indices(button, &[0])
             .expect_err("button rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_selected_indices"));
+    }
+
+    #[test]
+    fn keyed_rows_apply_and_noop_is_free() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+
+        let rows = vec![
+            RowSet::new(1, &["Backlog item", "todo"]),
+            RowSet::new(2, &["In progress", "doing"]),
+            RowSet::new(3, &["Done", "done"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &rows).expect("keyed apply");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 3,
+                updated: 0,
+                removed: 0,
+                moved: 0,
+                unchanged: 0
+            }
+        );
+        assert_eq!(
+            ui.widget(list).unwrap().data_list_items,
+            vec!["Backlog item", "In progress", "Done"]
+        );
+        assert_eq!(ui.widget(list).unwrap().keyed_rows, rows);
+
+        let writes = ui.backend().row_writes;
+        let delta = ui.set_rows_keyed(list, &rows).expect("keyed no-op");
+        assert!(delta.is_noop());
+        assert_eq!(ui.backend().row_writes, writes, "no-op must not write");
+    }
+
+    #[test]
+    fn keyed_rows_follow_selection_and_emit_one_event() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+        let first = vec![
+            RowSet::new(1, &["Backlog item", "todo"]),
+            RowSet::new(2, &["In progress", "doing"]),
+            RowSet::new(3, &["Done", "done"]),
+        ];
+        ui.set_rows_keyed(list, &first).expect("initial rows");
+        ui.set_selected_index(list, 1).expect("select row two");
+
+        let second = vec![
+            RowSet::new(2, &["In progress", "doing (edited)"]),
+            RowSet::new(4, &["Review", "todo"]),
+            RowSet::new(1, &["Backlog item", "todo"]),
+            RowSet::new(3, &["Done", "done"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &second).expect("keyed update");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 1,
+                updated: 1,
+                removed: 0,
+                moved: 2,
+                unchanged: 0
+            }
+        );
+        assert_eq!(ui.widget(list).unwrap().selected_index, Some(0));
+        assert_eq!(
+            ui.widget(list).unwrap().data_list_items,
+            vec!["In progress", "Review", "Backlog item", "Done"]
+        );
+
+        match ui.poll_event().expect("poll").expect("event") {
+            UiEvent::SelectionChanged {
+                selected, index, ..
+            } => {
+                assert_eq!(selected.as_deref(), Some("In progress"));
+                assert_eq!(index, Some(0));
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn keyed_rows_clear_a_removed_selection_with_event() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+        let first = vec![
+            RowSet::new(1, &["a"]),
+            RowSet::new(2, &["b"]),
+            RowSet::new(3, &["c"]),
+        ];
+        ui.set_rows_keyed(list, &first).expect("initial rows");
+        ui.set_selected_index(list, 1).expect("select row two");
+
+        let second = vec![RowSet::new(1, &["a"]), RowSet::new(3, &["c"])];
+        let delta = ui.set_rows_keyed(list, &second).expect("remove selected");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 0,
+                updated: 0,
+                removed: 1,
+                moved: 1,
+                unchanged: 1
+            }
+        );
+        assert_eq!(ui.widget(list).unwrap().selected_index, None);
+
+        match ui.poll_event().expect("poll").expect("event") {
+            UiEvent::SelectionChanged {
+                selected, index, ..
+            } => {
+                assert_eq!(selected, None);
+                assert_eq!(index, None);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn keyed_rows_reject_duplicate_keys_non_destructively() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+        let rows = vec![RowSet::new(1, &["a"]), RowSet::new(2, &["b"])];
+        ui.set_rows_keyed(list, &rows).expect("initial rows");
+        let writes = ui.backend().row_writes;
+
+        let err = ui
+            .set_rows_keyed(list, &[RowSet::new(7, &["A"]), RowSet::new(7, &["B"])])
+            .expect_err("duplicate keys rejected");
+        assert_eq!(err, GuiError::Backend("duplicate row key 7".to_owned()));
+        assert_eq!(ui.widget(list).unwrap().keyed_rows, rows);
+        assert_eq!(ui.widget(list).unwrap().data_list_items, vec!["a", "b"]);
+        assert_eq!(ui.backend().row_writes, writes);
+    }
+
+    #[test]
+    fn keyed_rows_filter_multi_selection_by_key() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::ListView, None).expect("list created");
+        let first = vec![
+            RowSet::new(1, &["a"]),
+            RowSet::new(2, &["b"]),
+            RowSet::new(3, &["c"]),
+            RowSet::new(4, &["d"]),
+        ];
+        ui.set_rows_keyed(list, &first).expect("initial rows");
+        ui.set_selected_indices(list, &[0, 2, 3])
+            .expect("multi select");
+
+        // Key 2 is removed and key 4 moves to the front: survivors keep membership.
+        let second = vec![
+            RowSet::new(4, &["d"]),
+            RowSet::new(1, &["a"]),
+            RowSet::new(3, &["c"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &second).expect("keyed update");
+        assert_eq!(delta.removed, 1);
+        assert_eq!(ui.widget(list).unwrap().selected_indices, vec![0, 1, 2]);
+
+        match ui.poll_event().expect("poll").expect("event") {
+            UiEvent::MultiSelectionChanged { indices, .. } => {
+                assert_eq!(indices, vec![0, 1, 2]);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn keyed_rows_update_data_grid_cells() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid created");
+        let rows = vec![
+            RowSet::new(1, &["Task", "Owner"]),
+            RowSet::new(2, &["Ship", "Ada"]),
+        ];
+        ui.set_rows_keyed(grid, &rows).expect("keyed apply");
+        assert_eq!(
+            ui.widget(grid).unwrap().data_grid_rows,
+            vec![vec!["Task", "Owner"], vec!["Ship", "Ada"]]
+        );
+
+        let edited = vec![
+            RowSet::new(1, &["Task", "Owner"]),
+            RowSet::new(2, &["Ship", "Grace"]),
+        ];
+        let delta = ui.set_rows_keyed(grid, &edited).expect("keyed edit");
+        assert_eq!(delta.updated, 1);
+        assert_eq!(
+            ui.widget(grid).unwrap().data_grid_rows,
+            vec![vec!["Task", "Owner"], vec!["Ship", "Grace"]]
+        );
+    }
+
+    #[test]
+    fn keyed_rows_reject_unsupported_kinds_and_clear_selection_works() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button");
+        let err = ui
+            .set_rows_keyed(button, &[RowSet::new(1, &["x"])])
+            .expect_err("button rejected");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_rows_keyed"));
+
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+        ui.set_rows_keyed(list, &[RowSet::new(1, &["a"]), RowSet::new(2, &["b"])])
+            .expect("rows");
+        ui.set_selected_index(list, 1).expect("select");
+        ui.clear_selection(list).expect("clear selection");
+        assert_eq!(ui.widget(list).unwrap().selected_index, None);
+        assert_eq!(
+            ui.widget(list).unwrap().selected_indices,
+            Vec::<usize>::new()
+        );
+
+        assert_eq!(ui.visible_anchor(list).expect("anchor query"), None);
+        let missing = crate::widgets::WidgetId(9_999);
+        let err = ui.visible_anchor(missing).expect_err("unknown widget");
+        assert!(matches!(err, GuiError::WidgetNotFound(_)));
     }
 
     #[test]

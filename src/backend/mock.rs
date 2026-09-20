@@ -64,6 +64,11 @@ pub struct MockBackend {
     pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
     /// Per-column width overrides recorded by `set_data_grid_col_width`.
     pub data_grid_col_widths: HashMap<(WidgetId, usize), i32>,
+    /// Count of row/selection writes applied through the keyed-row path
+    /// (DX-009 evidence, B-523): incremented by the data setters and the
+    /// selection setters so tests can prove a no-op `set_rows_keyed` wrote
+    /// nothing.
+    pub row_writes: usize,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
@@ -503,6 +508,7 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::SelectedIndex)?;
 
         spec.selected_index = Some(index);
+        self.row_writes += 1;
         Ok(())
     }
 
@@ -513,7 +519,31 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::SelectedIndices)?;
 
         spec.selected_indices = indices.to_vec();
+        self.row_writes += 1;
         Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::SelectedIndex)?;
+
+        let had_selection = spec.selected_index.is_some() || !spec.selected_indices.is_empty();
+        spec.selected_index = None;
+        spec.selected_indices.clear();
+        if had_selection {
+            self.row_writes += 1;
+        }
+        Ok(())
+    }
+
+    fn visible_anchor(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        // Mock lists do not scroll, so there is never an anchor to preserve.
+        Ok(None)
     }
 
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
@@ -550,6 +580,7 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::DataListItems)?;
 
         spec.data_list_items = items.to_vec();
+        self.row_writes += 1;
         Ok(())
     }
 
@@ -570,6 +601,7 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::DataGridRows)?;
 
         spec.data_grid_rows = rows.to_vec();
+        self.row_writes += 1;
         Ok(())
     }
 

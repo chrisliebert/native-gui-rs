@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::access::AccessibilitySpec;
 use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDialogData};
+use crate::rows::RowSet;
 use crate::toolbar::{ToolbarItem, ToolbarOrientation};
 
 /// Opaque identifier for a widget instance managed by [`crate::Ui`].
@@ -740,6 +741,11 @@ pub struct WidgetSpec {
     pub selected_index: Option<usize>,
     /// Optional multi-selection indices metadata (list/tree widgets).
     pub selected_indices: Vec<usize>,
+    /// Last keyed row set applied through `Ui::set_rows_keyed` (DX-009).
+    ///
+    /// Empty until the first keyed apply; cleared when the app replaces the
+    /// rows through the whole-set setters, which carry no keys.
+    pub keyed_rows: Vec<RowSet>,
     /// Row drag source metadata: rows of this list/tree can be dragged out.
     pub row_drag_source: bool,
     /// Row drop target metadata: rows can be dropped onto this list/tree.
@@ -819,6 +825,7 @@ impl WidgetSpec {
             tab_items: Vec::new(),
             selected_index: None,
             selected_indices: Vec::new(),
+            keyed_rows: Vec::new(),
             row_drag_source: false,
             row_drop_target: false,
             file_drop_target: false,
