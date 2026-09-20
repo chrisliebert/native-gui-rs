@@ -15,7 +15,9 @@ the same backlog.
 - Audited on 2026-09-12 against wxWidgets `master` commit
   [`f854225f`](https://github.com/wxWidgets/wxWidgets/commit/f854225f8c6709669b9a26f1d169fea76861fe67).
 - Inventory source: all 89 top-level directories in
-  [`samples/`](https://github.com/wxWidgets/wxWidgets/tree/master/samples).
+  [`samples/`](https://github.com/wxWidgets/wxWidgets/tree/master/samples);
+  the raw catalog research note behind this audit lives in
+  [`research/20260912-wxwidgets-upstream-samples-catalog-research.md`](research/20260912-wxwidgets-upstream-samples-catalog-research.md).
 - Descriptions were checked against the upstream
   [Samples Overview](https://github.com/wxWidgets/wxWidgets/blob/master/docs/doxygen/mainpages/samples.h)
   and [CMake sample targets](https://github.com/wxWidgets/wxWidgets/blob/master/build/cmake/samples/CMakeLists.txt).

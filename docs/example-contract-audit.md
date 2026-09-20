@@ -47,7 +47,8 @@ Evidence snapshot (2026-09-19, Linux host, this audit):
 
 - `bash scripts/run_mock_widget_examples.sh` — all 52 walkthroughs pass
   (`mock_showcase PASS — 77 scenarios` last, `All mock widget examples completed.`).
-- `cargo test` — 223 lib + 26 functional + 1 probe + 9 doc tests pass.
+- `cargo test` — 223 lib + 26 functional + 9 doc tests pass (the scratch
+  `zz_scratch_taffy_probe` target was removed under B-521).
 - `cargo check --examples` — default features and `gtk-backend` pass.
 - `python3 scripts/check_example_coverage.py` — clean (warnings are the
   documented exclusions).
