@@ -367,8 +367,8 @@ Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
 ```rust
-//! `examples/common/wysiwyg_editor` is an example module; in an app, copy the
-//! module (or the needed files) and declare it the same way.
+//! The design model now lives in the library (`native_gui_rs::design`, B-484);
+//! examples keep a re-export shim at this module path.
 #[path = "common/wysiwyg_editor/mod.rs"]
 mod wysiwyg_editor;
 

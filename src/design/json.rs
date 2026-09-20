@@ -12,7 +12,7 @@ use super::document::{
     validate_node, validate_structure, DesignDocument, DesignNode, LayoutProps, NodeId, NodeProps,
     ValidationError, WindowProps, MAX_NODES, SCHEMA_NAME, SCHEMA_VERSION,
 };
-use native_gui_rs::WidgetKind;
+use crate::WidgetKind;
 
 /// Exact `WidgetKind` variant name, e.g. `"TextInput"` or `"VulkanCanvas"`.
 pub fn kind_name(kind: WidgetKind) -> &'static str {
