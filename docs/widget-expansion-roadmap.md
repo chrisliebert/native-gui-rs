@@ -281,7 +281,10 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 ## 8) `DatePicker`
 
 **GTK4 mapping**
-- Date chooser/calendar control.
+- Date chooser/calendar control: a formatted `gtk::Entry` plus a secondary
+  calendar icon opening a `gtk::Calendar` popover (B-351); a day pick writes the
+  ISO text back, and typed text reports `DateChanged` only once it is a settled,
+  real date.
 
 **Win32 mapping**
 - Date-time picker control.

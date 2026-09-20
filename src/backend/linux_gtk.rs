@@ -1161,6 +1161,38 @@ struct ListSelectionState {
     auto_pick_handled: Rc<Cell<bool>>,
 }
 
+/// Strict `YYYY-MM-DD` parse for the `DatePicker` value (B-351).
+///
+/// Accepts only complete dates with a real calendar day, so the entry can
+/// report `DateChanged` on settled values instead of every keystroke: month
+/// 1-12 and day 1..month length, leap years included. `None` covers partial
+/// keystrokes ("2026-0"), impossible days ("2026-02-30") and any other text.
+fn parse_iso_date_strict(text: &str) -> Option<(i32, u32, u32)> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    for (index, byte) in bytes.iter().enumerate() {
+        if index != 4 && index != 7 && !byte.is_ascii_digit() {
+            return None;
+        }
+    }
+    let year = text[0..4].parse::<i32>().ok()?;
+    let month = text[5..7].parse::<u32>().ok()?;
+    let day = text[8..10].parse::<u32>().ok()?;
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        _ => 28,
+    };
+    (1..=max_day).contains(&day).then_some((year, month, day))
+}
+
 pub struct GtkBackend {
     app: gtk::Application,
     widgets: HashMap<WidgetId, NativeWidget>,
@@ -1189,6 +1221,9 @@ pub struct GtkBackend {
     tab_items: HashMap<WidgetId, Vec<String>>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
+    /// Calendar affordance per `DatePicker` (B-351): the popover is
+    /// parented to its entry and owns the calendar as its child.
+    date_picker_popovers: HashMap<WidgetId, gtk::Popover>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
@@ -1338,6 +1373,7 @@ impl GtkBackend {
             tab_items: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
+            date_picker_popovers: HashMap::new(),
             events,
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
@@ -1923,14 +1959,89 @@ impl Backend for GtkBackend {
                 if let Some(text) = &spec.date_value {
                     entry.set_text(text);
                 }
+                // Calendar affordance (B-351): the entry stays the single
+                // native handle and keeps owning the value, while a
+                // secondary icon opens a popover calendar - matching the
+                // roadmap's "date chooser/calendar control" the way Win32
+                // (`DATETIMEPICK_CLASSW`, B-214) and Cocoa (`NSDatePicker`,
+                // B-190) already do. Hosts without an icon theme simply
+                // render no icon; the entry keeps working either way.
+                entry.set_icon_from_icon_name(
+                    gtk::EntryIconPosition::Secondary,
+                    Some("x-office-calendar"),
+                );
+                entry.set_icon_tooltip_text(gtk::EntryIconPosition::Secondary, Some("Pick a date"));
+                let calendar = gtk::Calendar::new();
+                let popover = gtk::Popover::new();
+                popover.set_child(Some(&calendar));
+                popover.set_parent(&entry);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 entry.connect_changed(move |value| {
-                    events.borrow_mut().push_back(UiEvent::DateChanged {
-                        widget_id,
-                        iso_date: value.text().to_string(),
-                    });
+                    let text = value.text();
+                    // Partial keystrokes ("2026-0", "2026-02-3") are not a
+                    // date yet, so only complete, real `YYYY-MM-DD` text
+                    // reports `DateChanged` - the same settled-value
+                    // semantics as the native pickers (Win32 reports on
+                    // `DTN_DATETIMECHANGE`, never mid-typing).
+                    if parse_iso_date_strict(&text).is_some() {
+                        events.borrow_mut().push_back(UiEvent::DateChanged {
+                            widget_id,
+                            iso_date: text.to_string(),
+                        });
+                    }
                 });
+                // Seeding the calendar from the entry also emits
+                // `day-selected`; this flag keeps that programmatic set from
+                // being read as a user pick.
+                let seeding = Rc::new(Cell::new(false));
+                {
+                    let entry = entry.clone();
+                    let calendar = calendar.clone();
+                    let popover = popover.clone();
+                    let seeding = Rc::clone(&seeding);
+                    entry.connect_icon_press(move |value, position| {
+                        if position != gtk::EntryIconPosition::Secondary {
+                            return;
+                        }
+                        if let Some((year, month, day)) = parse_iso_date_strict(&value.text()) {
+                            if let Ok(date) = gtk::glib::DateTime::new(
+                                &gtk::glib::TimeZone::utc(),
+                                year,
+                                month as i32,
+                                day as i32,
+                                0,
+                                0,
+                                0.0,
+                            ) {
+                                seeding.set(true);
+                                calendar.select_day(&date);
+                                seeding.set(false);
+                            }
+                        }
+                        popover.popup();
+                    });
+                }
+                {
+                    let entry = entry.clone();
+                    let popover = popover.clone();
+                    calendar.connect_day_selected(move |calendar| {
+                        if seeding.get() {
+                            return;
+                        }
+                        let date = calendar.date();
+                        // Writing through the entry keeps one `DateChanged`
+                        // source; the popover closes once the day is applied.
+                        entry.set_text(&format!(
+                            "{:04}-{:02}-{:02}",
+                            date.year(),
+                            date.month(),
+                            date.day_of_month()
+                        ));
+                        popover.popdown();
+                    });
+                }
+                self.date_picker_popovers.insert(spec.id, popover);
                 NativeWidget::DatePicker(entry)
             }
             WidgetKind::LinkLabel => {
@@ -4553,6 +4664,12 @@ impl Backend for GtkBackend {
 
         self.widgets.remove(&widget_id);
         self.window_hosts.remove(&widget_id);
+        // A DatePicker's popover is parented to its entry (B-351), so it is
+        // unparented before the entry drops - GTK warns about a popover that
+        // still has a parent when the window tears down.
+        if let Some(popover) = self.date_picker_popovers.remove(&widget_id) {
+            popover.unparent();
+        }
         Ok(())
     }
 
@@ -6126,6 +6243,101 @@ mod tests {
         backend
             .set_accessible_description(label, "Says hello")
             .expect("labels carry descriptions");
+    }
+
+    /// B-351: the GTK `DatePicker` is a text entry with a calendar
+    /// affordance (secondary icon plus a popover calendar), not a bare
+    /// field - matching the roadmap mapping and the Win32/Cocoa pickers.
+    #[test]
+    fn date_picker_exposes_a_calendar_affordance() {
+        let mut backend = backend();
+        let id = create(&mut backend, 93, WidgetKind::DatePicker, None);
+        let entry = match backend.widgets.get(&id) {
+            Some(NativeWidget::DatePicker(entry)) => entry.clone(),
+            _ => panic!("expected a DatePicker entry"),
+        };
+
+        assert_eq!(
+            entry
+                .icon_name(gtk::EntryIconPosition::Secondary)
+                .as_deref(),
+            Some("x-office-calendar"),
+            "the entry must carry the calendar icon"
+        );
+        let popover = backend
+            .date_picker_popovers
+            .get(&id)
+            .expect("the popover must be registered")
+            .clone();
+        assert!(
+            popover.child().and_downcast::<gtk::Calendar>().is_some(),
+            "the popover hosts the calendar"
+        );
+    }
+
+    /// B-351: partial or impossible text never reports `DateChanged`; a
+    /// complete, real date reports exactly once - the settled-value contract
+    /// the native pickers follow.
+    #[test]
+    fn date_picker_reports_only_settled_valid_dates() {
+        let mut backend = backend();
+        let id = create(&mut backend, 94, WidgetKind::DatePicker, None);
+        let entry = match backend.widgets.get(&id) {
+            Some(NativeWidget::DatePicker(entry)) => entry.clone(),
+            _ => panic!("expected a DatePicker entry"),
+        };
+
+        entry.set_text("2026-0");
+        assert!(
+            events(&mut backend).is_empty(),
+            "partial keystrokes stay silent"
+        );
+        entry.set_text("2026-02-30");
+        assert!(
+            events(&mut backend).is_empty(),
+            "impossible days stay silent"
+        );
+        entry.set_text("2024-02-29");
+        assert_eq!(
+            events(&mut backend),
+            vec![UiEvent::DateChanged {
+                widget_id: id,
+                iso_date: "2024-02-29".to_owned(),
+            }],
+            "a real date reports once"
+        );
+    }
+
+    /// B-351: picking a day in the popover calendar writes the ISO text into
+    /// the entry and reports one `DateChanged` through the entry handler.
+    #[test]
+    fn date_picker_calendar_selection_writes_the_iso_value() {
+        let mut backend = backend();
+        let id = create(&mut backend, 95, WidgetKind::DatePicker, None);
+        let entry = match backend.widgets.get(&id) {
+            Some(NativeWidget::DatePicker(entry)) => entry.clone(),
+            _ => panic!("expected a DatePicker entry"),
+        };
+        let calendar = backend
+            .date_picker_popovers
+            .get(&id)
+            .expect("the popover must be registered")
+            .child()
+            .and_downcast::<gtk::Calendar>()
+            .expect("the popover hosts the calendar");
+
+        let date =
+            gtk::glib::DateTime::new(&gtk::glib::TimeZone::utc(), 2026, 5, 4, 0, 0, 0.0).unwrap();
+        calendar.select_day(&date);
+
+        assert_eq!(entry.text(), "2026-05-04");
+        assert_eq!(
+            events(&mut backend),
+            vec![UiEvent::DateChanged {
+                widget_id: id,
+                iso_date: "2026-05-04".to_owned(),
+            }]
+        );
     }
 }
 
