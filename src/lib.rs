@@ -48,6 +48,7 @@ pub mod async_ui;
 pub mod backend;
 pub mod bindings;
 pub mod declarative;
+pub mod design;
 pub mod displays;
 pub mod error;
 pub mod events;

@@ -26,9 +26,11 @@ coverage ledger) defines the editor in four layers, and the implementation follo
 them exactly:
 
 ```text
-examples/common/wysiwyg_editor/
+src/design/         the model, now in the library (native_gui_rs::design, B-484)
     document.rs     DesignDocument, DesignNode, props, invariants
     json.rs         versioned .ngrs-design.json load/save with validation
+examples/common/wysiwyg_editor/
+    mod.rs          re-export shims for the moved model
     commands.rs     Command enum, apply/invert, history
     interaction.rs  the pointer/keyboard state machine
 examples/gui_wysiwyg_editor.rs     the native shell (palette, canvas, tree, inspector, preview)

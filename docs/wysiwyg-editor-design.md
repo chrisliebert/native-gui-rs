@@ -104,7 +104,8 @@ Files use the `.ngrs-design.json` extension with the versioned schema in section
 
 - `examples/gui_wysiwyg_editor.rs` — thin native entry point.
 - `examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
-- `examples/common/wysiwyg_editor/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
+- `src/design/` — the design model, now part of the library as `native_gui_rs::design` (B-484): `document.rs` (`DesignDocument`, structural invariants), `json.rs` (versioned `.ngrs-design.json` round-trip).
+- `examples/common/wysiwyg_editor/` — the example-side editor core: `mod.rs` (re-export shims for the moved model), `commands.rs`, `interaction.rs`, `preview.rs`, `shell.rs`, `coverage.rs`.
 
 The core never touches native handles or the UI thread; it transforms `DesignDocument` into `CanvasScene` primitives and preview operation lists, and is fully testable headlessly.
 
