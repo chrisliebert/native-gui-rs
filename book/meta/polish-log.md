@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 63 — Part V footprint case study (B-424, 2026-09-20)
+
+- Scope: `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,
+  `book/meta/OUTLINE.md` (Chapters 29–32 application captures re-verified present
+  with conforming captions — untouched).
+- Changes: added the two measured footprint figures GH-069 asked for — Figure 33.2
+  (idle working-set medians: native-gui-rs 16.84 MiB, Tauri 29.64 MiB, egui
+  65.58 MiB, iced 129.71 MiB) and Figure 33.3 (release executable size:
+  native-gui-rs 0.67 MiB, egui 3.67 MiB, Tauri 6.68 MiB, iced 8.88 MiB) — both
+  charted from the measured rows in `docs/benchmarks/comparison.md` (2026-09-14
+  Windows 11 ARM64 reference host), with the exclusion caveats (WebView2 runtime
+  for Tauri, GTK4 for the Linux native lane) and the Electron not-measured note
+  (B-357) kept in the captions. Ledger resynced to 254.4 pp / 76,335 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 254.4 pp;
+  `python scripts/check_backlog.py`; Chapter 29–33 image-target sweep.
+- Trigger: B-424 (BOOK-IMG-008, GH-069).
+
 ## Pass 62 — Spec-based creation (B-400, 2026-09-19)
 
 - Scope: `book/part-1-foundations/ch-05-widget-model.md`.

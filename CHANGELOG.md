@@ -73,6 +73,7 @@ The format is based on Keep a Changelog.
 - macOS event pump could never process an event (B-479): `pump_native_events` called `nextEventMatchingMask:untilDate:inMode:dequeue:` with `dequeue: NO`; `AppKit`'s `sendEvent:` dispatches an event without removing it from the queue, so the pump re-served the first queued event forever — the app froze on its first interaction and its window could not be closed (the on-Mac failure report). The pump now dequeues (`YES`), with the trap documented at the call site. Off-Mac lanes pass (`cargo check --target aarch64-apple-darwin --lib --features cocoa-backend`, host `cargo test`); the open row carries the Mac close-test that must run before it closes. Why every green lane missed it: MATRIX-007 is compile-only and the B-200 runtime smoke had never run.
 
 ### Changed
+- PRD maintenance sync (docs): `prd.md` moves to revision 1.2 (2026-09-19) - the story map resyncs to the roadmap's milestone table (M4/M6/M8/M9/M13/M16 shipped; M2/M3/M5/M7/M10/M11/M15 in progress; M1 in development), the widget list grows to all 30 `WidgetKind` kinds, the example and test baselines are refreshed (117 example binaries; 223 library + 26 functional tests at 2026-09-19), the feature-level PRD ranges extend through GH-072 (new stories continue from GH-073), and public claims now cross-reference `docs/claim-evidence-ledger.md`.
 - Capture lanes are hermetic and seed real project captures (B-473/B-450):
   `scripts/capture_linux_xfce4_screenshots.sh` and
   `scripts/capture_gui_widget_screenshots.sh` now build into their own

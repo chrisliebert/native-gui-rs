@@ -67,6 +67,46 @@ flowchart TB
 
 *Figure 33.1: Webview shell versus native controls — the engine process, JS runtime, and IPC bridge disappear when the UI is the platform's own controls (architecture from docs/the-webview-tax.md; the footprint rows this chapter quotes live there and in docs/benchmarks/comparison.md).*
 
+The migration's headline numbers are two measured columns rather than one: what the
+process costs while it sits idle, and what you actually ship. Both charts below come
+from the same measurement protocol (`docs/benchmarks/comparison.md`, regenerate with
+`scripts/benchmarks/run_comparison.ps1`), so they can be quoted together with a
+single caveat set.
+
+```mermaid
+gantt
+    title Idle working set (MiB): bare-window apps, 2026-09-14 Windows 11 ARM64 host
+    dateFormat X
+    axisFormat %s
+    section Working set
+    native-gui-rs 16.84 : a1, 0, 17
+    Tauri 29.64 (excludes WebView2 runtime) : a2, 0, 30
+    egui 65.58 : a3, 0, 66
+    iced 129.71 : a4, 0, 130
+```
+
+*Figure 33.2: Idle working-set medians for bare-window applications (native-gui-rs 16.84 MiB, Tauri 29.64 MiB, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md — measured 2026-09-14 on the Windows 11 ARM64 reference host, one host and one run; the Tauri row excludes the WebView2 runtime (an OS prerequisite, not part of the app) and still carries the engine process, and Electron's cells are not measured here (tracked in B-357).*
+
+```mermaid
+gantt
+    title Release executable size (KiB): bare-window apps, 2026-09-14 Windows 11 ARM64 host
+    dateFormat X
+    axisFormat %s
+    section Binary size
+    native-gui-rs 686 : a1, 0, 686
+    egui 3757 : a2, 0, 3757
+    Tauri 6840 : a3, 0, 6840
+    iced 9093 : a4, 0, 9093
+```
+
+*Figure 33.3: Release executable size (native-gui-rs 0.67 MiB, egui 3.67 MiB, Tauri 6.68 MiB, iced 8.88 MiB) from docs/benchmarks/comparison.md — same host and run as Figure 33.2; every row excludes runtime prerequisites (WebView2 for Tauri, GTK4 for the Linux native-gui-rs lane), and a size number without its exclusions is marketing.*
+
+For a migration decision the pairing matters more than either chart: Tauri's shell
+window appears *before* WebView2 finishes loading, so its time-to-window is not
+"page ready" (Chapter 26 carries that chart and its sub-200 ms honesty rule), while
+its working set already includes the engine process the native lane never spawns.
+Quote the two columns with their caveats or regenerate them — never from memory.
+
 ## The audits as migration maps
 
 The repository scanned the wxWidgets, Qt, and GTK sample suites and classified every

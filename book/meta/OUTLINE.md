@@ -103,14 +103,17 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-76,009 words ≈ **253.4 pages** (`python scripts/check_book.py --pages` is
+76,335 words ≈ **254.4 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
 the dynamic-menu lane mappings, the Chapter 20 drawing-area accessibility
 limit (B-499), the Chapter 5/10 GTK toolbar lane sync (B-391), the GTK
 display-metrics capability rows (B-383), and the Chapter 5 spec-based creation
-note (B-400).
+note (B-400). The 2026-09-20 reading added the Chapter 33 footprint figures
+33.2/33.3 (idle working set and release executable size, measured rows from
+`docs/benchmarks/comparison.md`) to close the Part V visual-grounding set
+(B-424).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
