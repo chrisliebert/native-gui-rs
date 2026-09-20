@@ -77,6 +77,7 @@ python scripts/update_screenshot_gallery.py
 - [Benchmark Results](benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui-rs` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
 - [The Webview Tax](the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
+- [The WebView Tax Calculator](webview-tax-calculator.html) — Interactive, dependency-free page pricing webview-shell overhead per app and per fleet, with measured vs vendor-estimate rows and the caveats inline (checked by `scripts/check_webview_tax_calculator.py`).
 - [wxWidgets Sample Audit](wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
 - [wxWidgets Upstream Samples Catalog Research](research/20260912-wxwidgets-upstream-samples-catalog-research.md) — The research note behind the sample audit: the full upstream sample catalog, portability ranking, and implementation guidance.
 - [Qt Sample Audit](qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
@@ -198,6 +199,7 @@ python scripts/update_screenshot_gallery.py
 | [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
 | [Tutorial](tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](user-stories.md) | Coordination | Product user stories and personas |
+| [WebView Tax Calculator](webview-tax-calculator.html) | Marketing | Interactive per-app and per-fleet pricing of webview-shell overhead |
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
 | [wxWidgets Sample Audit](wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
