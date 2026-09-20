@@ -5,18 +5,21 @@
 ### 1.1 Document title and version
 
 - PRD: native-gui-rs v1.0
-- Version: 1.1
-- Date: 2026-09-07
-- Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
-- User story IDs continue in feature-level PRDs such as `docs/prd-file-manager.md` (`GH-020`–`GH-034`); new stories in this document continue from `GH-035`.
+- Version: 1.2
+- Date: 2026-09-19
+- Revision 1.2 (2026-09-19, maintenance sync): story-map statuses resynced to `docs/product-improvements-roadmap.md`; widget, example, and test baselines refreshed; feature-level PRD ranges extended; public claims cross-referenced to `docs/claim-evidence-ledger.md`. Revision 1.1 (2026-09-07) applied the defense remediations.
+- Review: `docs/defense/prd-critical-analysis.md` (v1.1 defense review with remediation plan); later independent examinations are recorded in `docs/defense/`.
+- User story IDs continue in the feature-level PRDs: `docs/prd-file-manager.md` (`GH-020`–`GH-034`), `docs/prd-photo-gallery.md` (`GH-036`–`GH-049`), `docs/prd-paint-app.md` (`GH-050`–`GH-061`), and `docs/prd-book-screenshot-integration.md` (`GH-062`–`GH-072`); new stories in this document continue from `GH-073`.
 
 ### 1.2 Product summary
 
 `native-gui-rs` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
 
-The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
+The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs (file, alert, colour, font), menus and toolbars, data grids, clipboard, a retained Canvas, and a Vulkan surface host are all available through the same backend-agnostic API.
 
 This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/product-improvements-roadmap.md` (M1–M16). Android and iOS are a separate v2+ platform program documented in `docs/mobile-platform-five-year-plan.md`; that plan does not change this PRD's v1 scope.
+
+Progress at the 2026-09-19 sync (mirroring the roadmap's milestone table): the async bridge (M4), localization (M6), declarative macro (M8), GUI-builder round-trip (M9), drag and drop (M13), and the M16 v1 WYSIWYG designer have shipped; theming (M2/M3), state binding (M5), accessibility (M7), visual-regression tests (M10), polish APIs (M11), and the threading contract (M15) are in progress; the macOS Cocoa backend (M1) is in development with its compile and unit lanes live; motion (M12) and window-state persistence (M14) remain planned.
 
 ## 2. Goals
 
@@ -83,8 +86,8 @@ Mobile support is scenario-based rather than widget-count-based. Each capability
 ## 4. Functional requirements
 
 - **Shared widget model** (Priority: P0)
-  - `WidgetKind` covers all 26 widgets: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, and `DataGrid`.
-  - `WidgetSpec` carries all widget metadata, plus `Color`, `ContainerDirection` (vertical/horizontal), and `AlertLevel` (info/warning/error). Serde derives land on the metadata enums in M16.1 and JSON round-trip arrives with M9; `WidgetSpec` itself remains non-serde.
+  - `WidgetKind` covers all 30 widget kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, and `Toolbar`.
+  - `WidgetSpec` carries all widget metadata, plus `Color`, `ContainerDirection` (vertical/horizontal), and `AlertLevel` (info/warning/error). The metadata enums (`WidgetKind`, `Color`, `ContainerDirection`, `AlertLevel`, `ImageFit`, `FileChooserMode`, `TextAlignment`) derive serde (M16.1); `WidgetSpec` itself remains non-serde. The WYSIWYG design document round-trips as JSON in the editor example (`examples/common/wysiwyg_editor/`); moving that model into the core library is tracked in the backlog.
 - **Headless mock backend** (Priority: P0)
   - Always compiled with no feature flag; models create, attach, show, property updates, and events so tests and CI run without a display.
 - **Native backends, GTK4 and Win32** (Priority: P0)
@@ -153,7 +156,7 @@ Mobile support is scenario-based rather than widget-count-based. Each capability
 ### 5.4 UI/UX highlights
 
 - Genuine native fidelity: real Win32, GTK4, and AppKit controls, menus, dialogs, and icons.
-- One consistent naming pattern (`create`, `set_*`, `UiEvent`) across all 26 widgets.
+- One consistent naming pattern (`create`, `set_*`, `UiEvent`) across all 30 widget kinds.
 - Paired native and headless examples (indexed in `docs/example-gallery.md`) plus the single screenshot gallery (`docs/screenshot-gallery.md`) demonstrate every widget.
 
 ## 6. Narrative
@@ -165,7 +168,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 ### 7.1 User-centric metrics
 
 - Time from `cargo add native-gui-rs` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/tutorial.md` on a clean machine per OS.
-- All 26 widgets available through the same API on every shipped backend.
+- All 30 widget kinds available through the same API on every shipped backend.
 - Every `gui_*` example has a matching `mock_*` counterpart.
 
 ### 7.2 Business metrics
@@ -177,10 +180,10 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 ### 7.3 Technical metrics
 
 - CI green across the full OS and backend matrix (`MATRIX-001`–`MATRIX-007`, levels L0–L4).
-- `cargo check --examples` passes for every example pair (62 examples today; the ratio of passing examples, not the count, is the gate).
+- `cargo check --examples` passes for every example pair (117 example binaries in `examples/` at the 2026-09-19 sync; the ratio of passing examples, not the count, is the gate).
 - The macOS backend runs at least 10 native examples covering every Tier 1 and Tier 2 widget kind.
-- The test suite grows with every widget from the current baseline of 37 library tests and 3 functional flow scenarios.
-- Parity coverage — the share of (widget x capability) cells marked passing in `docs/testing-matrix.md` across Mock, GTK, Win32, and Cocoa — reaches 100% for P0 cells and at least 90% overall.
+- The test suite grows with every widget from the 2026-09-19 baseline of 223 library tests (228 with the `advanced-controls` family), 26 functional flow scenarios, 1 probe, and 9 doctests.
+- Parity coverage — the share of (widget x capability) cells passing their lanes in `docs/testing-matrix.md`, tracked per capability family in the book's Appendix C matrix and per public claim in `docs/claim-evidence-ledger.md` — reaches 100% for P0 cells and at least 90% overall.
 - Every new unsafe block is isolated in backend modules and documented, with a CI test asserting no panic crosses an FFI boundary.
 
 ### 7.4 Release criteria for v1.0
@@ -191,17 +194,19 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 - The four-backend parity gate passes (GH-018), including the macOS matrix cells.
 - No L0–L3 test fails on any OS in the CI matrix.
 - `ADOPTERS.md` exists and is updated in the release checklist.
+- Every public support or parity claim touched by the release has a row in `docs/claim-evidence-ledger.md` whose evidence backs it, per the claim-evidence review step in `docs/release-checklist.md`.
 
 ## 8. Technical considerations
 
 ### 8.1 Integration points
 
-- Shared model: `src/widgets.rs` (`WidgetKind`, `WidgetSpec`, `Color`, `ContainerDirection`, `AlertLevel`), `src/ui.rs` (`Ui<B>` and the `Backend` trait contract), `src/events.rs` (`UiEvent`), `src/error.rs`, `src/menus.rs`, `src/declarative.rs`, and `src/state.rs`.
+- Shared model: `src/widgets.rs` (`WidgetKind`, `WidgetSpec`, `Color`, `ContainerDirection`, `AlertLevel`), `src/ui.rs` (`Ui<B>` and the `Backend` trait contract), `src/events.rs` (`UiEvent`), `src/error.rs`, `src/menus.rs`, and the capability modules `src/theme.rs`, `src/i18n.rs`, `src/state.rs`/`src/bindings.rs`, `src/declarative.rs`, `src/async_ui.rs`, `src/focus.rs`/`src/access.rs`, `src/artprov.rs`, `src/displays.rs`, `src/routes.rs`, `src/toolbar.rs`, `src/pickers.rs`, and `src/properties.rs`/`src/advanced.rs`.
 - Backends: `src/backend/mock.rs` (always compiled), `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs` (in development).
-- Feature flags in `Cargo.toml`: `default = []`, `gtk-backend`, `windows-backend`, `vulkan-demo`, and `cocoa-backend`, with OS-target gates keeping native backends mutually exclusive.
-- Tooling: `.github/workflows/ci.yml`, `scripts/run_mock_widget_examples.sh`, `scripts/capture_gui_widget_screenshots.sh`, and `plan/infrastructure-testing-matrix-1.md`.
-- Feature-level PRDs: `docs/prd-file-manager.md` (GH-020–GH-034) and `docs/wysiwyg-editor-design.md` (M16, GH-035).
-- macOS dependencies: `cocoa` 0.26.1 and `objc` 0.2, gated to macOS targets.
+- Feature flags in `Cargo.toml`: `default = []`, `gtk-backend`, `windows-backend`, `cocoa-backend`, and `vulkan-demo`, plus the advanced-control families (`property-grid`, `styled-text`, `webview`, aggregate `advanced-controls`) and the host-only `bench` benchmark toolchain, with OS-target gates keeping native backends mutually exclusive.
+- Tooling: `.github/workflows/ci.yml` and `.github/workflows/safety-evidence.yml`, `scripts/run_mock_widget_examples.sh`, the capture lanes (`scripts/capture_gui_widget_screenshots.sh`, `scripts/capture_linux_xfce4_screenshots.sh`, `scripts/capture_windows_screenshots.ps1`, `scripts/capture_macos_screenshots.sh`), `scripts/safety_evidence.sh`, and `plan/infrastructure-testing-matrix-1.md`.
+- Feature-level PRDs: `docs/prd-file-manager.md` (GH-020–GH-034), `docs/prd-photo-gallery.md` (GH-036–GH-049), `docs/prd-paint-app.md` (GH-050–GH-061), `docs/prd-book-screenshot-integration.md` (GH-062–GH-072), and `docs/wysiwyg-editor-design.md` (M16, GH-035).
+- Public claims and their evidence levels are recorded in `docs/claim-evidence-ledger.md`.
+- macOS dependencies: `cocoa` 0.26.1 and `objc` 0.2, gated to macOS targets (`objc2`/`objc2-app-kit` migration planned).
 
 ### 8.2 Data storage & privacy
 
@@ -233,7 +238,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 ### 9.2 Team size & composition
 
 - Core team of one Rust engineer plus a part-time reviewer, with occasional contributors for macOS and accessibility work.
-- Capacity decision (2026-09-07): the primary engineer's epic order is the macOS backend (M1) first, then the WYSIWYG editor (M16). The file-manager example (GH-020–GH-034) is already in flight through contributor workstreams (`docs/backlog.md` B-022–B-028) and continues in parallel because its core is backend-agnostic; its library-gap designs (B-027) feed the same doc-first backlog as M16.1, so canvas and drag-and-drop event work is designed once and shared.
+- Capacity decision (2026-09-07; status synced 2026-09-19): the primary engineer's epic order is the macOS backend (M1) first, then the WYSIWYG editor (M16). The file-manager example (GH-020–GH-034) shipped through contributor workstreams (`docs/backlog.md` B-022–B-028), and the same pattern delivered the photo-gallery, paint, WYSIWYG-shell, and showcase workstreams in parallel because their cores are backend-agnostic; the shared library-gap designs feed the same doc-first backlog as M16.1, so canvas, toolbar, and event work is designed once and shared.
 
 ### 9.3 Suggested phases
 
@@ -248,7 +253,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 
 ## 10. User stories
 
-GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milestones, priorities, and statuses.
+GH-020–GH-034 live in `docs/prd-file-manager.md`, GH-036–GH-049 in `docs/prd-photo-gallery.md`, GH-050–GH-061 in `docs/prd-paint-app.md`, and GH-062–GH-072 in `docs/prd-book-screenshot-integration.md`. The story map assigns milestones, priorities, and statuses, synced 2026-09-19 against `docs/product-improvements-roadmap.md`.
 
 | Story | Milestone | Priority | Status |
 |---|---|---|---|
@@ -256,22 +261,22 @@ GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milest
 | GH-002 Headless mock backend | shipped | P0 | Shipped |
 | GH-003 GTK4 backend | shipped | P0 | Shipped |
 | GH-004 Win32 backend | shipped | P0 | Shipped |
-| GH-005 macOS Cocoa backend | M1 | P0 | Planned |
+| GH-005 macOS Cocoa backend | M1 | P0 | In development (compile + unit lanes live) |
 | GH-006 Events and callbacks | shipped | P0 | Shipped |
 | GH-007 Native dialogs | shipped | P0 | Shipped |
 | GH-008 Data widgets and clipboard | shipped | P0 | Shipped (Cocoa pending GH-005) |
 | GH-009 Containers and layout | shipped | P0 | Shipped |
 | GH-010 Menus and shortcuts | shipped | P0 | Shipped |
 | GH-011 Vulkan canvas | shipped | P0 | Shipped (macOS surface pending GH-005) |
-| GH-012 Declarative and state binding | M5, M8, M9 | P1 | Planned |
-| GH-013 Theming | M2, M3 | P1 | Planned |
-| GH-014 Accessibility | M7 | P1 | Planned |
-| GH-015 Localization | M6 | P1 | Planned |
-| GH-016 Async bridge | M4, M15 | P1 | Planned |
+| GH-012 Declarative and state binding | M5, M8, M9 | P1 | Partially shipped (M8, M9 shipped; M5 in progress) |
+| GH-013 Theming | M2, M3 | P1 | In progress |
+| GH-014 Accessibility | M7 | P1 | In progress (AT runtime lanes pending) |
+| GH-015 Localization | M6 | P1 | Shipped |
+| GH-016 Async bridge | M4, M15 | P1 | Shipped (M4; M15 in progress) |
 | GH-017 Safety and privacy | all milestones | P0 | Ongoing (CI-gated) |
 | GH-018 Docs, examples, parity gates | all milestones | P0 | Ongoing |
-| GH-019 Polish APIs | M11–M14 | P2 | Planned |
-| GH-035 WYSIWYG editor | M16 | P1 | Planned |
+| GH-019 Polish APIs | M11–M14 | P2 | In progress (M11 in progress; M13 shipped; M12, M14 planned) |
+| GH-035 WYSIWYG editor | M16 | P1 | Shipped (v1) |
 
 ### 10.1. Define widgets once and render natively everywhere
 
@@ -279,9 +284,9 @@ GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milest
 - **Description**: As a cross-platform app developer, I want to define UI widgets once through a shared API and render them natively on Linux, Windows, and macOS, so I can maintain one codebase.
 - **Acceptance criteria**:
   - I can create a `Ui` instance with a platform backend.
-  - I can create and compose all 26 `WidgetKind` variants through one API.
+  - I can create and compose all 30 `WidgetKind` variants through one API.
   - The same widget graph compiles on Linux, Windows, and macOS targets without platform-specific code.
-  - The metadata enums (`WidgetKind`, `ContainerDirection`, `AlertLevel`, `Color`) serialize with serde once M16.1 lands, and the WYSIWYG JSON round-trip (GH-035) is lossless.
+  - The metadata enums (`WidgetKind`, `Color`, `ContainerDirection`, `AlertLevel`, `ImageFit`, `FileChooserMode`, `TextAlignment`) serialize with serde (M16.1), and the WYSIWYG design document round-trips as JSON without loss (GH-035).
 
 ### 10.2. Test widget graphs headlessly with the mock backend
 
