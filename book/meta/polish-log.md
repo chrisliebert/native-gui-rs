@@ -943,6 +943,21 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-20 — Per-tool accessible names in the toolbar model (DEFENSE2-003, B-412)
+
+- Files: `book/part-1-foundations/ch-05-widget-model.md` (a fourth model
+  property bullet documents `ToolSpec::accessible_label` /
+  `accessible_name()`), this log; `docs/widget-reference.md` and `CHANGELOG.md`
+  mirror the API outside the book.
+- Trigger: the shared toolbar model gained an optional announced-name override
+  for icon-only tools; GTK applies the resolved name to the composed tool
+  button (label child, the B-205 naming rule), with an empty label holder for
+  icon-only presentations.
+- Changes: one bullet; page counts unchanged; no capability-status change
+  (Win32 and Cocoa keep the visible label until their own per-tool naming).
+- Verification: `python scripts/check_book.py` 0 issues; `cargo test` (277
+  lib/functional) and the GTK lane (302) green including the three new tests.
+
 ### 2026-09-20 — GTK keyboard bridge reports at capture phase (CAP-002c, B-526)
 
 - Files: `book/part-3-backends/ch-20-gtk-backend.md` (the signal-queueing

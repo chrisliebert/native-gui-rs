@@ -407,6 +407,56 @@ fn apply_label_to_child_label(widget: &gtk::Widget, name: &str) {
     label.update_property(&[gtk::accessible::Property::Label(name)]);
 }
 
+/// Applies a tool's accessible name to its composed toolbar button
+/// (DEFENSE2-003, B-412).
+///
+/// GTK derives a button's AT-SPI name from its child label and ignores the
+/// button's own `Label` property (the B-205 reproducers in
+/// `docs/accessibility/gtk-atspi-2026-09-19.txt`), so the name is mirrored
+/// onto the composed label. An icon-only presentation composes no label at
+/// all: an empty one holds the name there - empty text costs no visible
+/// pixels beyond the row's own spacing, while AT-SPI still reads the
+/// property.
+fn apply_tool_accessible_name(button: &gtk::Button, tool: &toolbar::ToolSpec) {
+    use gtk::prelude::*;
+
+    let name = tool.accessible_name();
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    if let Some(label) = tool_button_label(button) {
+        label.update_property(&[gtk::accessible::Property::Label(name)]);
+        return;
+    }
+    let Some(row) = button
+        .child()
+        .and_then(|child| child.downcast::<gtk::Box>().ok())
+    else {
+        return;
+    };
+    let label = gtk::Label::new(None);
+    label.update_property(&[gtk::accessible::Property::Label(name)]);
+    row.append(&label);
+}
+
+/// The label a composed toolbar button presents: its own label for text-only
+/// tools, or the first label inside the composed icon/text row.
+fn tool_button_label(button: &gtk::Button) -> Option<gtk::Label> {
+    use gtk::prelude::*;
+
+    let child = button.child()?;
+    if let Ok(label) = child.clone().downcast::<gtk::Label>() {
+        return Some(label);
+    }
+    let row = child.downcast::<gtk::Box>().ok()?;
+    let mut node = row.first_child();
+    while let Some(current) = node {
+        if let Ok(label) = current.clone().downcast::<gtk::Label>() {
+            return Some(label);
+        }
+        node = current.next_sibling();
+    }
+    None
+}
+
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
     let Some(text) = &spec.text else {
         return 0.0;
@@ -1591,7 +1641,7 @@ impl GtkBackend {
                     }
                     button.set_sensitive(tool.enabled);
                     button.set_visible(tool.visible);
-                    button.update_property(&[gtk::accessible::Property::Label(&tool.label)]);
+                    apply_tool_accessible_name(&button, tool);
                     let tool_id = tool.id;
                     let checkable = tool.checkable;
 
@@ -6057,6 +6107,74 @@ mod tests {
         );
     }
 
+    /// B-412 GTK evidence: an icon-only tool announces its resolved name
+    /// through an empty composed label (the B-205 mechanism - GTK reads a
+    /// button's name from its child label), the empty text keeps the visible
+    /// layout untouched, and a text tool keeps its own label as the name
+    /// source.
+    #[test]
+    fn icon_only_tools_compose_an_accessible_name_holder() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let toolbar = create(&mut backend, 70, WidgetKind::Toolbar, None);
+        backend
+            .set_toolbar_items(
+                toolbar,
+                &[
+                    ToolbarItem::Tool(
+                        toolbar::ToolSpec::new(ToolId(1), "S")
+                            .with_display(ToolDisplay::IconOnly)
+                            .with_icon(IconRole::Save)
+                            .with_accessible_label("Save document"),
+                    ),
+                    ToolbarItem::Tool(
+                        toolbar::ToolSpec::new(ToolId(2), "Save")
+                            .with_display(ToolDisplay::TextOnly),
+                    ),
+                ],
+            )
+            .unwrap();
+
+        let NativeWidget::Toolbar(native) = backend.widgets.get(&toolbar).unwrap() else {
+            panic!("the created widget is a toolbar");
+        };
+        let mut buttons = Vec::new();
+        let mut child = native.root.first_child();
+        while let Some(widget) = child {
+            if let Ok(button) = widget.clone().downcast::<gtk::Button>() {
+                buttons.push(button);
+            }
+            child = widget.next_sibling();
+        }
+        assert_eq!(buttons.len(), 2, "one button per tool");
+
+        // Icon-only: an image row plus the empty name holder; nothing paints
+        // a visible label and no native button label is set.
+        let row = buttons[0]
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("the icon-only tool composes a row");
+        let mut labels = Vec::new();
+        let mut node = row.first_child();
+        while let Some(current) = node {
+            if let Ok(label) = current.clone().downcast::<gtk::Label>() {
+                labels.push(label);
+            }
+            node = current.next_sibling();
+        }
+        assert_eq!(labels.len(), 1, "one name holder joins the icon row");
+        assert_eq!(
+            labels[0].text().as_str(),
+            "",
+            "the holder stays visually empty"
+        );
+        assert_eq!(buttons[0].label().as_deref(), None);
+
+        // Text-only: the visible label is the accessible-name source.
+        assert_eq!(buttons[1].label().as_deref(), Some("Save"));
+    }
+
     /// B-470/B-231 GTK evidence: the lane reports the system light/dark
     /// preference through `system_theme_mode`, advertises detection and
     /// change events in `ThemeCapabilities`, and pushes
@@ -6212,6 +6330,72 @@ mod tests {
                 == (250, 128, 77)),
             "clearing the override restores the theme token"
         );
+    }
+
+    /// B-531/B-232 GTK evidence: the lane advertises native icon-theme art,
+    /// resolves theme icons into the shared RGBA raster contract at the
+    /// requested size, and answers roles the theme cannot resolve with the
+    /// typed capability error instead of fabricated art.
+    #[test]
+    fn native_stock_icons_resolve_theme_art_or_report_typed_capability() {
+        let backend = backend();
+        let capabilities = backend.art_capabilities();
+        assert!(
+            capabilities.native_icons,
+            "the GTK lane serves native icon-theme art"
+        );
+        assert!(
+            capabilities.dpi_variants,
+            "the icon theme serves both requested sizes"
+        );
+        assert!(
+            !capabilities.theme_aware,
+            "the icon theme recolors with the GTK theme, not the app theme mode"
+        );
+
+        let mut resolved = Vec::new();
+        let mut unsupported = Vec::new();
+        for role in IconRole::ALL {
+            match backend.native_stock_icon(role, IconSize::Small) {
+                Ok(icon) => resolved.push(icon),
+                Err(GuiError::UnsupportedCapability(detail)) => unsupported.push(detail),
+                Err(other) => panic!("unexpected error for {}: {other}", role.as_str()),
+            }
+        }
+        assert!(
+            !resolved.is_empty(),
+            "the host icon theme resolves at least one role ({} roles answered with the typed capability error)",
+            unsupported.len()
+        );
+        for icon in &resolved {
+            assert_eq!(icon.size, IconSize::Small);
+            assert_eq!(icon.scale, 1);
+            assert_eq!(icon.source, IconSource::Native);
+            assert_eq!(
+                (icon.width, icon.height),
+                (16, 16),
+                "{} resolves at the requested 16 px size",
+                icon.role.as_str()
+            );
+            assert_eq!(icon.pixels.len(), (icon.width * icon.height * 4) as usize);
+            assert!(
+                icon.pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|pixel| pixel[3] > 0),
+                "{} carries visible art",
+                icon.role.as_str()
+            );
+        }
+
+        // The large variant shares the resolution path at the other size.
+        let first = resolved[0].role;
+        let large = backend
+            .native_stock_icon(first, IconSize::Large)
+            .expect("a resolved role resolves at both sizes");
+        assert_eq!(large.size, IconSize::Large);
+        assert_eq!((large.width, large.height), (32, 32));
     }
 
     /// B-459 regression: a sourced picture pins its natural size (minimum ==

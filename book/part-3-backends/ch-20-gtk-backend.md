@@ -94,6 +94,14 @@ and safe to act on. It also protects against GTK's re-entrancy hazards — a sig
 fired while widgets are mid-mutation becomes a queued event instead of a reentrant
 call stack.
 
+One mapping is deliberately early. The keyboard bridge (Chapter 9's CAP-002c
+contract) runs its `EventControllerKey` in the **capture** phase, so the lane
+reports a raw stroke before the control's own handlers consume it — a `GtkEntry`'s
+input context swallows the press while it commits the text, and a bubble-phase
+controller would only ever see the release. The same handler resolves registered
+application accelerators before reporting, so a stroke a menu claims produces
+`MenuItemSelected` and no `KeyDown`/`Char`, exactly like the Win32 subclass bridge.
+
 ## The event loop
 
 - **Initialization.** Behind `gtk-backend`, `app::run` calls `gtk4::init()` and
@@ -209,6 +217,7 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `close-request` | ApplicationWindow | `WindowClosed` (after teardown) |
 | `notify::default-width` / `notify::default-height` | ApplicationWindow | `WindowResized` |
 | gesture controllers (`GestureClick`, focus controllers) | DrawingArea (Canvas), grid views | `PointerDown/Move/Up`, `KeyDown/KeyUp`, focus transitions |
+| `EventControllerKey` (capture phase) | every focusable widget | `KeyDown`/`KeyUp` on raw strokes; a stroke claimed by a registered accelerator reports `MenuItemSelected` instead |
 | drop/drag controllers | row widgets with `set_row_drag` | `DragStarted` / `Dropped` |
 
 Two habits keep this table honest as the lane grows:

@@ -210,6 +210,12 @@ Three properties of the model are worth internalising before you use it:
   and radio groups whose owner is missing or not checkable *before* recording
   anything, so a rejected list leaves the previous rows untouched — the same
   all-or-nothing rule as the picker preferences in Chapter 11.
+- **Names are part of the model.** A tool's visible label is also its announced
+  name unless `ToolSpec::accessible_label` overrides it; `accessible_name()` resolves
+  the two. Icon-only glyph strips are the reason the field exists: the pixels stay
+  glyph-sized while assistive technology hears "Save document". GTK holds the
+  resolved name on the composed button's label child (the naming rule Chapter 20
+  documents); lanes whose strip always renders the label keep the visible text.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and Win32 composes the real control (NPC-008a, B-390) —

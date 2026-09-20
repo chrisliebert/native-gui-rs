@@ -27,7 +27,7 @@ The strategy has three pillars: (1) a single **testing matrix document** (`docs/
 - **REQ-007**: CI must remain green-verifiable locally via a single documented command sequence.
 - **REQ-008**: The screenshot manifest and gallery must be machine-checkable: every `gui_widget_*` example must have exactly one screenshot entry, and every gallery image reference must resolve to a captured file.
 - **SEC-001**: No secrets or self-hosted runners; use only GitHub-provided hosted runners and public marketplace actions pinned to major versions.
-- **CON-001**: Linux GTK4 requires system packages (`pkg-config`, `libgtk-4-dev`, `libx11-dev`, `xvfb`, `imagemagick`) installed in the job.
+- **CON-001**: Linux GTK4 requires system packages (`pkg-config`, `libgtk-4-dev`, `libx11-dev`, `libxtst-dev` for the real-X keyboard smoke (B-526), `xvfb`, `imagemagick`) installed in the job.
 - **CON-002**: Windows GUI examples cannot be screenshot-verified headlessly without an interactive desktop; Windows native smoke verification is limited to compile + launch-to-completion via PowerShell scripts.
 - **CON-003**: macOS Cocoa is currently feature-gated as an empty `cocoa-backend` feature (`src/backend/macos_cocoa.rs` compiles under `#[cfg(target_os = "macos")]`), so a macOS job verifies compilation and Mock tests only until the backend is implemented.
 - **CON-004**: Default `cargo test` must not require GUI libraries (preserve the portable Mock-backend default).
