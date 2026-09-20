@@ -7,7 +7,7 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
-- WYSIWYG design model in the library (MCP-006 move, B-484): the `.ngrs-design.json` document model and versioned JSON round-trip moved from `examples/common/wysiwyg_editor/` into an always-compiled `native_gui_rs::design` module (`src/design/`) with re-export shims keeping the example entry points and tests unchanged; the deferred MCP `design_validate`/`design_to_rust` tools are split to B-526.
+- WYSIWYG design model in the library (MCP-006 move, B-484): the `.ngrs-design.json` document model and versioned JSON round-trip moved from `examples/common/wysiwyg_editor/` into an always-compiled `native_gui_rs::design` module (`src/design/`) with re-export shims keeping the example entry points and tests unchanged; the deferred MCP `design_validate`/`design_to_rust` tools are split to B-527.
 - GTK `DatePicker` calendar affordance (GALLERY-011, B-351, Linux/GTK): the
   entry now carries a secondary calendar icon that opens a `gtk::Calendar`
   popover — day picks write the ISO value back and close the popover, and

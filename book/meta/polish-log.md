@@ -11,7 +11,7 @@
   tests), `cargo test --example mock_wysiwyg_editor` 44 passed,
   `cargo check --examples` and `cargo check --example gui_wysiwyg_editor
   --features gtk-backend` pass; `python scripts/check_book.py` 0 issues.
-- Trigger: B-484 (MCP-006 move; the tools half split to B-526).
+- Trigger: B-484 (MCP-006 move; the tools half split to B-527).
 
 ## Pass 67 — Backend trait method-group index (B-414, 2026-09-20)
 
