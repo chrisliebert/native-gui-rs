@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 72 — Reference-code glossary (B-409, 2026-09-20)
+
+- Scope: `book/front/02-reading-paths.md`, `book/meta/STYLE.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: the reading-paths guide's "Conventions you will see" bullet list
+  became a **Reference codes** quick-lookup table (prefix → meaning → where it
+  lives) covering `GH`, `B`, `MATRIX`/`L0–L4`, `CAP`, `DX`, `NPC`, `PA`, `PG`,
+  and `RBE`, plus the evidence-level vocabulary with a pointer to the
+  claim-to-evidence ledger. A short density note records the evaluator-path
+  audit: eleven code uses across Chapters 1, 2, 26, 33, and 35 — every one
+  carrying its meaning in the surrounding sentence — against the deep tracker
+  citations in Chapters 22 (23), 24, 28 (21), and 34; no inlining was needed,
+  so the audit's Phase 1 outcome is the measured distribution rather than
+  edits. The style guide's terminology table gained the tracker-code row so
+  maintainers know where the definitions live. Ledger resynced to 261.5 pp /
+  78,443 words (Front matter 8.0).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50
+  files / 78,443 words / 261.5 pp; `check_mojibake.py` clean.
+- Trigger: B-409 (BOOK-008) closed.
+
 ## Pass 71 — Checkable and radio menu items (B-278, 2026-09-20)
 
 - Scope: `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,

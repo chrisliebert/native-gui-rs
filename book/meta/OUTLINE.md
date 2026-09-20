@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-78,248 words ≈ **260.8 pages** (`python scripts/check_book.py --pages` is
+78,443 words ≈ **261.5 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -125,6 +125,11 @@ preview patches its edit batches and keeps the full rebuild as the fallback orac
 The 2026-09-20 CAP-027 reading added the Chapter 10 checkable/radio menu-state
 subsection (B-278): state on the item, the change-list and declaration rules, the
 `MenuItemToggled`/`MenuItemSelected` split, and the per-lane rendering reality.
+The same day's BOOK-008 pass (B-409) upgraded the reading-paths guide's
+conventions list into a "Reference codes" quick-lookup table (adding `NPC-nnn`,
+`RBE-nnn`, and the evidence vocabulary) and recorded the evaluator-path density
+audit: eleven code uses across Chapters 1, 2, 26, 33, and 35, every one with its
+meaning inline.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -132,7 +137,7 @@ above.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 7.3 |
+| Front matter | 10 | 8.0 |
 | Part I | 68 | 35.2 |
 | Part II | 138 | 84.7 |
 | Part III | 104 | 46.3 |
@@ -140,7 +145,7 @@ above.
 | Part V | 74 | 27.4 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 15.3 |
-| **Total** | **523** | **260.8** |
+| **Total** | **523** | **261.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

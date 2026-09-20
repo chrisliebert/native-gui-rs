@@ -90,12 +90,43 @@ is the history.
 
 ## Conventions you will see
 
-- `B-nnn` — a row in the repository's shared backlog (`docs/backlog.md`).
-- `GH-nnn` — a user story in the product requirements (`prd.md`).
-- `MATRIX-nnn` / `L0–L4` — test matrix lanes and test levels
-  ([Chapter 24](../part-4-quality/ch-24-test-matrix.md)).
-- `CAP-nnn`, `DX-nnn`, `PA-nnn`, `PG-nnn` — capability, developer-experience,
-  paint, and property-grid workstream IDs used across `docs/`.
+### Reference codes
+
+The project is tracked in public artifacts, and this book cites them directly so
+that any claim can be chased to its source. These prefixes appear in chapter text:
+
+| Code | Meaning | Where it lives |
+|---|---|---|
+| `GH-nnn` | A v1.0 user story | [`prd.md`](../../prd.md) |
+| `B-nnn` | A row in the shared work table | [`docs/backlog.md`](../../docs/backlog.md) |
+| `MATRIX-nnn`, `L0–L4` | Test-matrix cells and test levels | [`plan/infrastructure-testing-matrix-1.md`](../../plan/infrastructure-testing-matrix-1.md), [Chapter 24](../part-4-quality/ch-24-test-matrix.md) |
+| `CAP-nnn` | A capability workstream (focus, theming, display metrics, …) | The design note or chapter that defines it |
+| `DX-nnn` | A developer-experience workstream | [`docs/widget-expansion-roadmap.md`](../../docs/widget-expansion-roadmap.md) and related notes |
+| `NPC-nnn` | A native-productivity-control workstream (`ColorDialog`, `FontDialog`, `Toolbar`) | [`docs/widget-expansion-roadmap.md`](../../docs/widget-expansion-roadmap.md) |
+| `PA-nnn` | A paint/canvas workstream | [`docs/canvas-api-rfc.md`](../../docs/canvas-api-rfc.md), [Chapter 14](../part-2-building-applications/ch-14-canvas-and-painting.md) |
+| `PG-nnn` | A property-grid workstream | [`docs/advanced-controls-five-year-plan.md`](../../docs/advanced-controls-five-year-plan.md) |
+| `RBE-nnn` | A release-blocking evidence item | [`docs/claim-evidence-ledger.md`](../../docs/claim-evidence-ledger.md), [`docs/safety-evidence.md`](../../docs/safety-evidence.md) |
+
+The evidence vocabulary those notes use (`supported`, `partial`,
+`in-development`, `planned`; `mock-test` … `ga-parity`) is defined in the
+[claim-to-evidence ledger](../../docs/claim-evidence-ledger.md) and quoted
+unchanged here.
+
+**How densely codes are used depends on where you are.** On the evaluator path —
+[Chapter 1](../part-1-foundations/ch-01-why-native.md),
+[2](../part-1-foundations/ch-02-rust-gui-landscape.md),
+[26](../part-4-quality/ch-26-performance.md),
+[33](../part-5-case-studies/ch-33-migrating-from-webviews.md), and
+[35](../part-6-contributing-and-future/ch-35-road-ahead.md) — every code carries
+its meaning in the surrounding sentence; the 2026-09-20 audit counted eleven code
+uses across those five chapters, all with context. Deep tracker citations are
+concentrated in the contributor and quality chapters
+([22](../part-3-backends/ch-22-parity-and-capabilities.md),
+[24](../part-4-quality/ch-24-test-matrix.md),
+[28](../part-4-quality/ch-28-advanced-controls.md),
+[34](../part-6-contributing-and-future/ch-34-working-in-the-repo.md)), where
+chasing the tracker is the point.
+
 - **Platform note** — behavior that differs between backends.
 - **Honesty** — a capability that is partial or in development, with its tracker.
 

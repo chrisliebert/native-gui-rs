@@ -30,6 +30,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 | macOS backend | **Cocoa** | AppKit via `cocoa`/`objc` — "in development" until GA |
 | A property of a backend that may be missing | **capability** | Missing capabilities surface as `GuiError::UnsupportedCapability` |
 | Consistent behavior across lanes | **parity** | A widget is "done" at Mock + GTK4 + Win32 parity |
+| Tracker codes (`B-nnn`, `MATRIX-nnn`, `GH-nnn`, `CAP-nnn`, `NPC-nnn`, …) | as written | Defined for readers in `front/02-reading-paths.md` → "Reference codes". On the evaluator path (Ch 1, 2, 26, 33, 35) give the meaning inline; in contributor/quality chapters (22, 24, 28, 34) cite freely (B-409) |
 
 ## Code samples
 
