@@ -3,7 +3,7 @@ use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
     AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData, ContainerDirection,
     FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError, GuiResult, IconRole,
-    ImageFit, Rgba, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
+    ImageFit, Rgba, RowSet, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
     ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
     WidgetProperty,
 };
@@ -1341,4 +1341,57 @@ fn functional_toolbar_clicks_follow_the_shared_rules() {
         ui.set_tool_state(WidgetId(4242), ToolId(1), true),
         Err(GuiError::WidgetNotFound(4242))
     );
+}
+
+#[test]
+fn functional_keyed_rows_follow_selection_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Keyed rows")).unwrap();
+    let list = ui.create(WidgetKind::DataList, None).unwrap();
+    ui.attach(window, list).unwrap();
+    ui.show(window).unwrap();
+
+    let rows = vec![
+        RowSet::new(1, &["Backlog"]),
+        RowSet::new(2, &["Doing"]),
+        RowSet::new(3, &["Done"]),
+    ];
+    let delta = ui.set_rows_keyed(list, &rows).unwrap();
+    assert_eq!(delta.inserted, 3);
+    assert_eq!(
+        ui.widget(list).unwrap().data_list_items,
+        vec!["Backlog", "Doing", "Done"]
+    );
+
+    // Selecting the last row, then moving its key to the front: the selection
+    // follows the key and reports the new index once.
+    ui.set_selected_index(list, 2).unwrap();
+    let reordered = vec![
+        RowSet::new(3, &["Done"]),
+        RowSet::new(1, &["Backlog"]),
+        RowSet::new(2, &["Doing"]),
+    ];
+    let delta = ui.set_rows_keyed(list, &reordered).unwrap();
+    assert_eq!(
+        (delta.inserted, delta.updated, delta.removed, delta.moved),
+        (0, 0, 0, 3)
+    );
+    assert_eq!(ui.widget(list).unwrap().selected_index, Some(0));
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::SelectionChanged {
+            widget_id: list,
+            selected: Some("Done".to_owned()),
+            index: Some(0),
+        })
+    );
+
+    // Re-applying identical rows is free: no delta, no widget write, no event.
+    let writes = ui.backend().row_writes;
+    let delta = ui.set_rows_keyed(list, &reordered).unwrap();
+    assert!(delta.is_noop());
+    assert_eq!(ui.backend().row_writes, writes);
+    assert_eq!(ui.poll_event().unwrap(), None);
 }

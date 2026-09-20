@@ -58,6 +58,7 @@ pub mod pickers;
 pub mod prelude;
 pub mod properties;
 pub mod routes;
+pub mod rows;
 pub mod state;
 pub mod theme;
 pub mod toolbar;
@@ -93,6 +94,7 @@ pub use properties::{
     PropertyRow, PropertyValue,
 };
 pub use routes::Routes;
+pub use rows::{DiffError, RowDelta, RowKey, RowSet};
 pub use taffy;
 pub use theme::{
     Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,
