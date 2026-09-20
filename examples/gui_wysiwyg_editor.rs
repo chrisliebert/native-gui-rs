@@ -58,6 +58,8 @@ mod wysiwyg_editor;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
+    use std::collections::HashMap;
+
     use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
     use wysiwyg_editor::shell::{EditorShell, ShellNotice};
 
@@ -178,6 +180,10 @@ fn main() {
     // live in `wysiwyg_editor::shell`.
     let mut shell = EditorShell::new("Untitled");
     let mut preview_windows: Vec<WidgetId> = Vec::new();
+    // The live preview's tracked snapshot + widget map (B-295): a refresh after
+    // edits patches only what changed; `None` means no preview is running (or
+    // its window closed), and the next Run rebuilds from scratch.
+    let mut preview_state: Option<(DesignDocument, HashMap<NodeId, WidgetId>)> = None;
     let mut inspector_draft = String::new();
 
     // Palette: the coverage ledger (B-297) is the source of truth for which
@@ -440,6 +446,10 @@ fn main() {
                         should_exit.set(true);
                     } else {
                         preview_windows.retain(|id| *id != widget_id);
+                        // A closed preview window invalidates its tracked graph,
+                        // so the next Run rebuilds instead of patching a widget
+                        // that no longer exists (B-295).
+                        preview_state = None;
                     }
                 }
                 _ => {}
@@ -562,19 +572,52 @@ fn main() {
                 }
                 Action::RunPreview => {
                     // Live preview in the same Ui: the document's window is a
-                    // real native window built from the shared core.
-                    match wysiwyg_editor::preview::apply_preview(&mut ui, &shell.doc) {
-                        Ok(ids) => {
-                            if let Some(preview_window) =
-                                shell.doc.window_node().and_then(|w| ids.get(&w.id))
-                            {
-                                preview_windows.push(*preview_window);
+                    // real native window built from the shared core. A refresh
+                    // after edits diffs the tracked snapshot and patches only
+                    // what changed (B-295); a first Run (or a rebuild after a
+                    // closed window / reset document) uses the full path.
+                    let mut refreshed_ids = None;
+                    if let Some((prev, mut ids)) = preview_state.take() {
+                        match wysiwyg_editor::preview::apply_preview_diff(
+                            &mut ui, &prev, &shell.doc, &mut ids,
+                        ) {
+                            Ok(ops) => {
+                                let summary = if ops.is_empty() {
+                                    "Preview already in sync".to_owned()
+                                } else {
+                                    format!("Preview refreshed ({} op(s))", ops.len())
+                                };
+                                let _ = ui.set_text(status, &summary);
+                                refreshed_ids = Some(ids);
                             }
-                            let _ = ui.set_text(status, "Preview window opened");
+                            Err(err) => {
+                                let _ = ui.set_text(status, &format!("Preview failed: {err}"));
+                            }
                         }
-                        Err(err) => {
-                            let _ = ui.set_text(status, &format!("Preview failed: {err}"));
+                    } else {
+                        match wysiwyg_editor::preview::apply_preview(&mut ui, &shell.doc) {
+                            Ok(ids) => {
+                                let _ = ui.set_text(status, "Preview window opened");
+                                refreshed_ids = Some(ids);
+                            }
+                            Err(err) => {
+                                let _ = ui.set_text(status, &format!("Preview failed: {err}"));
+                            }
                         }
+                    }
+                    if let Some(ids) = refreshed_ids {
+                        if let Some(root_widget) = shell
+                            .doc
+                            .window_node()
+                            .and_then(|w| ids.get(&w.id))
+                            .copied()
+                        {
+                            preview_windows.retain(|id| *id == root_widget);
+                            if !preview_windows.contains(&root_widget) {
+                                preview_windows.push(root_widget);
+                            }
+                        }
+                        preview_state = Some((shell.doc.clone(), ids));
                     }
                 }
             }
