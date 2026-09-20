@@ -757,6 +757,37 @@ fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
     }
 }
 
+/// CSS classes that give the `AlertDialog` placeholder a per-level accent
+/// (B-481): the dialog itself carries the real severity once opened, and these
+/// make the widget surface distinguish info/warning/error before activation.
+const ALERT_SEVERITY_CLASSES: [&str; 3] =
+    ["ngrs-alert-info", "ngrs-alert-warning", "ngrs-alert-error"];
+
+fn alert_severity_class(level: AlertLevel) -> &'static str {
+    match level {
+        AlertLevel::Info => "ngrs-alert-info",
+        AlertLevel::Warning => "ngrs-alert-warning",
+        AlertLevel::Error => "ngrs-alert-error",
+    }
+}
+
+fn apply_alert_severity_classes(button: &gtk::Button, level: AlertLevel) {
+    for class in ALERT_SEVERITY_CLASSES {
+        button.remove_css_class(class);
+    }
+    button.add_css_class(alert_severity_class(level));
+}
+
+/// Always-on provider rules for the alert-severity accents (B-481).
+fn alert_severity_css() -> String {
+    concat!(
+        ".ngrs-alert-info { border-left-width: 4px; border-left-style: solid; border-left-color: #1c6dbb; }\n",
+        ".ngrs-alert-warning { border-left-width: 4px; border-left-style: solid; border-left-color: #c9a227; }\n",
+        ".ngrs-alert-error { border-left-width: 4px; border-left-style: solid; border-left-color: #c0392b; }\n"
+    )
+    .to_owned()
+}
+
 fn gtk_alert_title(level: AlertLevel) -> &'static str {
     match level {
         AlertLevel::Info => "Information",
@@ -1489,7 +1520,7 @@ impl GtkBackend {
                 });
             }
         }
-        Self {
+        let mut backend = Self {
             app,
             widgets: HashMap::new(),
             menus: HashMap::new(),
@@ -1516,7 +1547,23 @@ impl GtkBackend {
             window_hosts: HashMap::new(),
             close_guards: Rc::new(RefCell::new(HashSet::new())),
             wake_flag: Arc::new(AtomicBool::new(false)),
+        };
+
+        // Always-on alert-severity accents (B-481): `AlertDialog` is a
+        // placeholder button on GTK, so the shared `AlertLevel` needs a visible
+        // affordance before the dialog opens.
+        if let Some(display) = gtk::gdk::Display::default() {
+            let provider = gtk::CssProvider::new();
+            provider.load_from_data(&alert_severity_css());
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+            backend.css_providers.push(provider);
         }
+
+        backend
     }
 
     /// Registers the `SimpleAction` (and optional accelerator) behind a menu
@@ -2451,6 +2498,7 @@ impl Backend for GtkBackend {
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((180, 40));
                 button.set_size_request(width, height);
+                apply_alert_severity_classes(&button, spec.alert_level.unwrap_or(AlertLevel::Info));
 
                 let widget_id = spec.id;
                 let alert_levels = Rc::clone(&self.alert_levels);
@@ -4668,6 +4716,9 @@ impl Backend for GtkBackend {
         }
 
         self.alert_levels.borrow_mut().insert(widget_id, level);
+        if let Some(NativeWidget::AlertDialog(button)) = self.widgets.get(&widget_id) {
+            apply_alert_severity_classes(button, level);
+        }
         Ok(())
     }
 
@@ -7435,6 +7486,58 @@ mod tests {
                 clear_selection: false,
                 scroll_anchor: true,
             }
+        );
+    }
+
+    /// B-481: the GTK `AlertDialog` placeholder carries a per-level accent and
+    /// swaps it when the shared level changes.
+    #[test]
+    fn alert_dialog_placeholder_reports_severity_classes() {
+        fn classes(backend: &GtkBackend, id: WidgetId) -> Vec<String> {
+            backend
+                .widgets
+                .get(&id)
+                .map(|widget| {
+                    widget
+                        .widget()
+                        .css_classes()
+                        .into_iter()
+                        .map(|class| class.to_string())
+                        .collect()
+                })
+                .expect("widget exists")
+        }
+
+        let mut backend = backend();
+        let mut info = WidgetSpec::new(WidgetId(1), WidgetKind::AlertDialog);
+        info.text = Some("Info".to_owned());
+        info.alert_level = Some(AlertLevel::Info);
+        backend.create_widget(&info).expect("info alert creates");
+
+        let mut error = WidgetSpec::new(WidgetId(2), WidgetKind::AlertDialog);
+        error.text = Some("Error".to_owned());
+        error.alert_level = Some(AlertLevel::Error);
+        backend.create_widget(&error).expect("error alert creates");
+
+        let info_classes = classes(&backend, WidgetId(1));
+        assert!(
+            info_classes.contains(&"ngrs-alert-info".to_owned()),
+            "creation applies the level class: {info_classes:?}"
+        );
+        assert!(!info_classes.contains(&"ngrs-alert-error".to_owned()));
+        assert!(classes(&backend, WidgetId(2)).contains(&"ngrs-alert-error".to_owned()));
+
+        backend
+            .set_alert_level(WidgetId(1), AlertLevel::Warning)
+            .expect("level switches");
+        let after = classes(&backend, WidgetId(1));
+        assert!(
+            after.contains(&"ngrs-alert-warning".to_owned()),
+            "the new class is applied: {after:?}"
+        );
+        assert!(
+            !after.contains(&"ngrs-alert-info".to_owned()),
+            "the old class is removed: {after:?}"
         );
     }
 }

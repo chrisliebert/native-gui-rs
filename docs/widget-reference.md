@@ -430,6 +430,10 @@ Use this quick index to jump directly to a widget section.
   - `alert_level` (`Info`, `Warning`, `Error`, defaults to `Info`)
 - Common APIs: `Ui::set_alert_level(...)`, `Ui::set_text(...)`.
 - Events: no dedicated alert event; click triggers native dialog.
+- Lane notes: GTK paints the placeholder with a per-level left-border accent
+  (`.ngrs-alert-info` / `.ngrs-alert-warning` / `.ngrs-alert-error` CSS classes
+  from a base provider, applied at creation and swapped by `set_alert_level`,
+  B-481); Win32 and Cocoa still show the shared label without a level accent.
 - Example: `examples/gui_widget_alert_dialog.rs`
 
 ### ColorDialog

@@ -7,6 +7,38 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- GTK `AlertDialog` severity accents (GALLERY-028, B-481, Linux/GTK): the
+  placeholder button no longer renders info/warning/error as three identical
+  flat bars — a base `CssProvider` installed at backend construction defines
+  `.ngrs-alert-info` (blue), `.ngrs-alert-warning` (ochre), and
+  `.ngrs-alert-error` (red) left-border accents, applied at creation from the
+  spec's `AlertLevel` and swapped by `Ui::set_alert_level`. Verified: GTK lane
+  test `alert_dialog_placeholder_reports_severity_classes`,
+  `cargo check --features gtk-backend --lib`,
+  `docs/screenshots/linux-xfce4/widgets/gui_widget_alert_dialog.png`
+  re-captured (`update_screenshot_gallery.py --verify` clean); the Xvfb lane
+  cell folds into B-489.
+- MCP `design_scaffold` and `design_audit` tools (MCP-008, B-486, tooling):
+  `design_scaffold` seeds a valid, empty `.ngrs-design.json` through the
+  library's own serializer (`title`, `width`/`height` 1..=16384 default
+  640×480, optional `#RRGGBB`/`#RGB` background, root rectangle tracking the
+  window size), so the seed passes `design_validate` by construction.
+  `design_audit` runs the deterministic builder rules over one document —
+  out-of-bounds, sibling overlap, 8 px snap drift, minimum sizes (24×24 for
+  interactive kinds per WCAG 2.2 SC 2.5.8, one grid cell otherwise), duplicate
+  sibling z, backgrounds where neither black nor white text reaches 7:1,
+  interactive kinds without a label to derive an accessible name from, and the
+  node budget — and returns path-addressed findings with severities plus the
+  policy that produced them. It never refuses a document: malformed JSON and
+  loader errors come back as data, and the raw-JSON rules (duplicate z, node
+  budget) also cover documents the loader rejects, which `design_validate`
+  alone can only report as load errors. Fixtures
+  `tools/mcp/tests/fixtures/design_audit_{clean,defects,duplicate_z}.json`
+  (clean = zero findings; defects = exactly one seeded violation per loadable
+  rule, asserted by rule/path/severity). Verified: `cargo test -p ngrs-mcp`
+  (75 unit incl. six new tests), `python3 scripts/mcp_stdio_smoke.py`,
+  clippy `-D warnings`, rustfmt clean; `docs/mcp.md` tool table,
+  `tools/mcp/README.md`, and the authoring module header synced.
 - MCP `design_to_rust` tool (MCP-006b-2, B-534, tooling): renders a valid
   `.ngrs-design.json` as a compiling app skeleton — window title/size/background,
   absolute/flow placement, container direction and scroll flags, and the
