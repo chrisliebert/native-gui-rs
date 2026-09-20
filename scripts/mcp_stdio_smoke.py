@@ -422,6 +422,10 @@ def main() -> int:
                 "new_widget_scaffold",
                 "new_example_pair",
                 "docs_lookup",
+                "design_validate",
+                "design_scaffold",
+                "design_audit",
+                "design_to_rust",
             ):
                 smoke.check(f"tools/list includes {expected}", expected in names, f"got {names!r}")
             smoke.check(
