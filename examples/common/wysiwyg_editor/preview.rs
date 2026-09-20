@@ -6,7 +6,7 @@
 //! operation list drives the native live preview and the headless mock
 //! assertions, so the two can never disagree about widget graphs.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use native_gui_rs::{Backend, Color, GuiResult, Ui, WidgetId, WidgetKind};
 
@@ -28,6 +28,8 @@ pub enum PreviewOp {
     },
     /// Attach `node_id` under its document parent.
     Attach { node_id: NodeId, parent: NodeId },
+    /// Remove the widget for a node deleted since the last refresh (B-295).
+    Remove { node_id: NodeId },
     /// Show the window node.
     Show { node_id: NodeId },
 }
@@ -131,6 +133,185 @@ pub fn apply_preview<B: Backend>(
         }
     }
     Ok(ids)
+}
+
+/// Coalesced operation list that turns a preview of `prev` into `next`
+/// (B-295).
+///
+/// This is the diffed counterpart of [`preview_ops`]: instead of rebuilding
+/// every widget, it emits only what a batch of edits changed —
+///
+/// - deleted nodes become [`PreviewOp::Remove`], children before parents;
+/// - new nodes become create/apply/attach (a new root also gets `Show`);
+/// - a node whose applied fields changed emits exactly one
+///   [`PreviewOp::Apply { operation: "props" }`] per batch, no matter how many
+///   edits touched it (kind, props, and absolute layout are the applied
+///   surface, mirroring [`apply_props`]);
+/// - a changed window becomes one `Apply { operation: "window" }`;
+/// - a reparented node emits `Attach` under its new parent; a node whose
+///   applied fields are all unchanged emits nothing.
+///
+/// The editor's command set cannot change a node's kind (property, geometry,
+/// move, add, and remove commands only); should a kind differ anyway, this
+/// emits a remove/create pair, while [`apply_preview_diff`] detects the same
+/// condition and rebuilds from scratch instead of executing it.
+pub fn diff_preview_ops(prev: &DesignDocument, next: &DesignDocument) -> Vec<PreviewOp> {
+    let mut ops = Vec::new();
+    let next_ids: HashSet<NodeId> = next.nodes.iter().map(|node| node.id).collect();
+
+    // Removals run children-first so a parent's cascade never races a removal
+    // that is still queued behind it.
+    for node_id in topo_order(prev).into_iter().rev() {
+        if !next_ids.contains(&node_id) {
+            ops.push(PreviewOp::Remove { node_id });
+        }
+    }
+
+    for node_id in topo_order(next) {
+        let Some(node) = next.find_node(node_id) else {
+            continue;
+        };
+        match prev.find_node(node_id) {
+            None => {
+                ops.push(PreviewOp::Create {
+                    node_id: node.id,
+                    kind: node.kind,
+                    text: node.props.text.clone(),
+                });
+                ops.push(PreviewOp::Apply {
+                    node_id: node.id,
+                    operation: "props",
+                });
+                if let Some(parent) = node.parent {
+                    ops.push(PreviewOp::Attach {
+                        node_id: node.id,
+                        parent,
+                    });
+                } else {
+                    ops.push(PreviewOp::Show { node_id: node.id });
+                }
+                if node.kind == WidgetKind::Window {
+                    ops.push(PreviewOp::Apply {
+                        node_id: node.id,
+                        operation: "window",
+                    });
+                }
+            }
+            Some(old) => {
+                let kind_changed = old.kind != node.kind;
+                if kind_changed {
+                    ops.push(PreviewOp::Remove { node_id: node.id });
+                    ops.push(PreviewOp::Create {
+                        node_id: node.id,
+                        kind: node.kind,
+                        text: node.props.text.clone(),
+                    });
+                }
+                if kind_changed || old.props != node.props || old.layout != node.layout {
+                    ops.push(PreviewOp::Apply {
+                        node_id: node.id,
+                        operation: "props",
+                    });
+                }
+                if node.kind == WidgetKind::Window && prev.window != next.window {
+                    ops.push(PreviewOp::Apply {
+                        node_id: node.id,
+                        operation: "window",
+                    });
+                }
+                if old.parent != node.parent {
+                    if let Some(parent) = node.parent {
+                        ops.push(PreviewOp::Attach {
+                            node_id: node.id,
+                            parent,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    ops
+}
+
+/// Applies a diffed refresh on top of an existing preview (B-295).
+///
+/// `prev` is the snapshot the tracked preview was built from and `ids` the
+/// live `NodeId` → `WidgetId` map (updated in place: created nodes are
+/// inserted, removed nodes dropped). Returns the operation list that actually
+/// executed — empty means the preview was already in sync and no widget was
+/// touched, which is the cheap no-op an edit-free Run should cost.
+///
+/// Falls back to a full [`apply_preview`] rebuild (returning [`preview_ops`])
+/// when the tracked graph cannot be patched safely: the root is missing from
+/// `ids` (a fresh or reset document) or any node changed kind. The full
+/// rebuild therefore stays the oracle and the last resort.
+pub fn apply_preview_diff<B: Backend>(
+    ui: &mut Ui<B>,
+    prev: &DesignDocument,
+    next: &DesignDocument,
+    ids: &mut HashMap<NodeId, WidgetId>,
+) -> GuiResult<Vec<PreviewOp>> {
+    let kind_changed = next.nodes.iter().any(|node| {
+        prev.find_node(node.id)
+            .is_some_and(|old| old.kind != node.kind)
+    });
+    let root_ready = next
+        .window_node()
+        .is_some_and(|window| ids.contains_key(&window.id));
+    if kind_changed || !root_ready {
+        *ids = apply_preview(ui, next)?;
+        return Ok(preview_ops(next));
+    }
+
+    let ops = diff_preview_ops(prev, next);
+    let mut created: HashSet<NodeId> = HashSet::new();
+    for op in &ops {
+        match op {
+            PreviewOp::Remove { node_id } => {
+                if let Some(widget) = ids.remove(node_id) {
+                    ui.remove(widget)?;
+                }
+            }
+            PreviewOp::Create {
+                node_id,
+                kind,
+                text,
+            } => {
+                let widget = ui.create(*kind, text.as_deref())?;
+                ids.insert(*node_id, widget);
+                created.insert(*node_id);
+            }
+            PreviewOp::Apply { node_id, operation } => {
+                let (Some(widget), Some(node)) =
+                    (ids.get(node_id).copied(), next.find_node(*node_id))
+                else {
+                    continue;
+                };
+                match *operation {
+                    "window" => apply_window_props(ui, widget, next)?,
+                    _ => apply_props(ui, widget, node)?,
+                }
+            }
+            PreviewOp::Attach { node_id, parent } => {
+                let (Some(widget), Some(parent_widget)) =
+                    (ids.get(node_id).copied(), ids.get(parent).copied())
+                else {
+                    continue;
+                };
+                if created.contains(node_id) {
+                    ui.attach(parent_widget, widget)?;
+                } else {
+                    ui.reparent(widget, parent_widget)?;
+                }
+            }
+            PreviewOp::Show { node_id } => {
+                if let Some(widget) = ids.get(node_id).copied() {
+                    ui.show(widget)?;
+                }
+            }
+        }
+    }
+    Ok(ops)
 }
 
 /// Projects the document root's [`WindowProps`](super::document::WindowProps)
@@ -354,5 +535,241 @@ mod tests {
         let ids = apply_preview(&mut ui, &doc).expect("preview applies");
         let spec = ui.widget(ids[&tabs]).expect("tabs spec exists");
         assert_eq!(spec.tab_items, vec!["One".to_owned(), "Two".to_owned()]);
+    }
+
+    // ---- B-295: diffed refresh -------------------------------------------------
+
+    #[test]
+    fn diff_of_identical_documents_is_empty() {
+        let doc = sign_in_doc();
+        assert_eq!(diff_preview_ops(&doc, &doc), Vec::new());
+    }
+
+    #[test]
+    fn diff_coalesces_property_edits_into_one_apply() {
+        let mut doc = sign_in_doc();
+        let before = doc.clone();
+        let label = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .map(|node| node.id)
+            .unwrap();
+        {
+            let node = doc.find_node_mut(label).unwrap();
+            node.props.text = Some("Email".to_owned());
+            node.props.range = Some((0, 9));
+            node.props.value = Some(3);
+        }
+        let ops = diff_preview_ops(&before, &doc);
+        assert_eq!(
+            ops,
+            vec![PreviewOp::Apply {
+                node_id: label,
+                operation: "props",
+            }],
+            "three field edits collapse into one per-node apply"
+        );
+    }
+
+    #[test]
+    fn diff_orders_removals_children_first() {
+        use super::super::document::DesignNode;
+
+        let mut doc = sign_in_doc();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let parent = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
+        let child = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(parent)));
+        let mut next = doc.clone();
+        next.remove_subtree(child);
+        next.remove_subtree(parent);
+
+        let ops = diff_preview_ops(&doc, &next);
+        let removals: Vec<NodeId> = ops
+            .iter()
+            .filter_map(|op| match op {
+                PreviewOp::Remove { node_id } => Some(*node_id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            removals,
+            vec![child, parent],
+            "children leave before parents"
+        );
+    }
+
+    #[test]
+    fn diff_creates_appends_and_reparents() {
+        use super::super::document::DesignNode;
+
+        let doc = sign_in_doc();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        let label = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .map(|node| node.id)
+            .unwrap();
+
+        // Add one node under the root and reparent the label to it.
+        let mut next = doc.clone();
+        let container = next.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
+        next.find_node_mut(label).unwrap().parent = Some(container);
+        let new_node = next.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Label,
+            Some(container),
+        ));
+
+        let ops = diff_preview_ops(&doc, &next);
+        assert!(
+            ops.contains(&PreviewOp::Create {
+                node_id: container,
+                kind: WidgetKind::Container,
+                text: None,
+            }),
+            "the new container is created: {ops:?}"
+        );
+        assert!(
+            ops.contains(&PreviewOp::Attach {
+                node_id: new_node,
+                parent: container,
+            }),
+            "the second new node attaches to it"
+        );
+        assert!(
+            ops.contains(&PreviewOp::Attach {
+                node_id: label,
+                parent: container,
+            }),
+            "the reparented label re-attaches under its new parent"
+        );
+        assert!(
+            !ops.iter().any(|op| matches!(op, PreviewOp::Show { .. })),
+            "an existing root is never re-shown"
+        );
+    }
+
+    #[test]
+    fn diff_reports_window_prop_changes_once() {
+        let mut doc = sign_in_doc();
+        let before = doc.clone();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        doc.window.title = "Renamed".to_owned();
+        doc.window.width = 1024;
+
+        let ops = diff_preview_ops(&before, &doc);
+        assert_eq!(
+            ops,
+            vec![PreviewOp::Apply {
+                node_id: root,
+                operation: "window",
+            }]
+        );
+    }
+
+    #[test]
+    fn diffed_refresh_patches_without_recreating() {
+        let mut doc = sign_in_doc();
+        let mut ui = Ui::new(MockBackend::default());
+        let mut ids = apply_preview(&mut ui, &doc).expect("initial preview");
+        let created_before = ui.backend().created.len();
+        let label = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label)
+            .map(|node| node.id)
+            .unwrap();
+
+        let prev = doc.clone();
+        doc.find_node_mut(label).unwrap().props.text = Some("Email".to_owned());
+        let ops = apply_preview_diff(&mut ui, &prev, &doc, &mut ids).expect("diffed refresh");
+        assert_eq!(ops.len(), 1, "one coalesced apply: {ops:?}");
+        assert_eq!(
+            ui.widget(ids[&label]).and_then(|spec| spec.text.clone()),
+            Some("Email".to_owned()),
+            "the live widget was patched in place"
+        );
+        assert_eq!(
+            ui.backend().created.len(),
+            created_before,
+            "no widget was created or removed"
+        );
+    }
+
+    #[test]
+    fn diffed_refresh_matches_the_full_rebuild_oracle() {
+        use super::super::document::DesignNode;
+
+        let mut doc = sign_in_doc();
+        let root = doc.window_node().map(|window| window.id).unwrap();
+        // Seed a node that the batch below deletes, so the diff must remove it.
+        let doomed = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(root)));
+        doc.find_node_mut(doomed).unwrap().props.text = Some("scratch".to_owned());
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut ids = apply_preview(&mut ui, &doc).expect("initial preview");
+
+        // A batch touching every operation kind: edit, add, remove, reparent.
+        let prev = doc.clone();
+        let label = doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Label && node.id != doomed)
+            .map(|node| node.id)
+            .unwrap();
+        doc.find_node_mut(label).unwrap().props.text = Some("Email".to_owned());
+        let survivor_parent = doc.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Container,
+            Some(root),
+        ));
+        let mut staged = doc.clone();
+        staged.remove_subtree(doomed);
+        staged.find_node_mut(label).unwrap().parent = Some(survivor_parent);
+        doc = staged;
+
+        let ops = apply_preview_diff(&mut ui, &prev, &doc, &mut ids).expect("diffed refresh");
+        assert!(
+            ops.contains(&PreviewOp::Remove { node_id: doomed }),
+            "the batch removes the seeded node: {ops:?}"
+        );
+
+        // Oracle: a fresh full rebuild of the same document.
+        let mut oracle_ui = Ui::new(MockBackend::default());
+        let oracle_ids = apply_preview(&mut oracle_ui, &doc).expect("oracle preview");
+        assert_eq!(ids.len(), oracle_ids.len(), "same node count");
+        for (node_id, widget) in &ids {
+            let diffed = ui.widget(*widget).expect("diffed spec exists");
+            let oracle = oracle_ui.widget(oracle_ids[node_id]).expect("oracle spec");
+            assert_eq!(diffed.kind, oracle.kind, "kind matches for {node_id:?}");
+            assert_eq!(diffed.text, oracle.text, "text matches for {node_id:?}");
+            assert_eq!(
+                diffed.background_color, oracle.background_color,
+                "background matches for {node_id:?}"
+            );
+        }
+        assert_eq!(
+            ui.backend().created.len(),
+            ids.len(),
+            "no orphan widgets remain after the removals"
+        );
+        let removed_widget_was_dropped = {
+            let live: HashSet<WidgetId> = ids.values().copied().collect();
+            ui.backend().created.keys().all(|id| live.contains(id))
+        };
+        assert!(
+            removed_widget_was_dropped,
+            "removed nodes left no widget behind"
+        );
     }
 }

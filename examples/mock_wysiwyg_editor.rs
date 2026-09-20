@@ -411,8 +411,111 @@ fn main() {
         "selecting a missing node keeps the previous selection"
     );
 
+    // 19. Diffed preview refresh (B-295): a property edit patches exactly the
+    // affected widget — one coalesced `Apply`, no rebuild, no widget churn.
+    let mut live_doc = DesignDocument::new("Refresh");
+    let live_root = live_doc.window_node().map(|window| window.id).unwrap();
+    let live_label = live_doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Label,
+        Some(live_root),
+    ));
+    live_doc.find_node_mut(live_label).unwrap().props.text = Some("Before".to_owned());
+
+    let mut live_ui = native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let mut live_ids =
+        wysiwyg_editor::preview::apply_preview(&mut live_ui, &live_doc).expect("initial preview");
+    let widgets_before = live_ui.widget_count();
+
+    let snapshot = live_doc.clone();
+    {
+        let node = live_doc.find_node_mut(live_label).unwrap();
+        node.props.text = Some("After".to_owned());
+        node.props.background_color = Some(wysiwyg_editor::document::Rgb {
+            r: 10,
+            g: 20,
+            b: 30,
+        });
+    }
+    let ops = wysiwyg_editor::preview::apply_preview_diff(
+        &mut live_ui,
+        &snapshot,
+        &live_doc,
+        &mut live_ids,
+    )
+    .expect("diffed refresh");
+    assert_eq!(
+        ops.len(),
+        1,
+        "text + colour collapse into one apply: {ops:?}"
+    );
+    assert!(matches!(
+        ops[0],
+        wysiwyg_editor::preview::PreviewOp::Apply { node_id, .. } if node_id == live_label
+    ));
+    assert_eq!(
+        live_ui
+            .widget(live_ids[&live_label])
+            .and_then(|spec| spec.text.clone()),
+        Some("After".to_owned())
+    );
+    assert_eq!(
+        live_ui
+            .widget(live_ids[&live_label])
+            .and_then(|spec| spec.background_color),
+        Some(Color::rgb(10, 20, 30))
+    );
+    assert_eq!(live_ui.widget_count(), widgets_before, "no widget churn");
+
+    // 20. An edit-free refresh is a free no-op: no ops and no widget touched.
+    let ops = wysiwyg_editor::preview::apply_preview_diff(
+        &mut live_ui,
+        &live_doc,
+        &live_doc,
+        &mut live_ids,
+    )
+    .expect("no-op refresh");
+    assert!(ops.is_empty(), "no-op refresh emitted: {ops:?}");
+
+    // 21. A structural batch patches only the delta: the added node is created
+    // and attached, the removed node leaves no widget behind, and the tracked
+    // graph stays exactly the document's size.
+    let base = live_doc.clone();
+    let added = live_doc.add_node(DesignNode::new(
+        NodeId(0),
+        WidgetKind::Container,
+        Some(live_root),
+    ));
+    live_doc.remove_subtree(live_label);
+    let ops =
+        wysiwyg_editor::preview::apply_preview_diff(&mut live_ui, &base, &live_doc, &mut live_ids)
+            .expect("structural refresh");
+    assert!(
+        ops.contains(&wysiwyg_editor::preview::PreviewOp::Create {
+            node_id: added,
+            kind: WidgetKind::Container,
+            text: None,
+        }),
+        "the added node is created: {ops:?}"
+    );
+    assert!(
+        ops.contains(&wysiwyg_editor::preview::PreviewOp::Remove {
+            node_id: live_label
+        }),
+        "the removed node is dropped: {ops:?}"
+    );
+    assert!(
+        !live_ids.contains_key(&live_label),
+        "the removed node leaves the tracked map"
+    );
+    assert_eq!(
+        live_ui.widget_count(),
+        live_ids.len(),
+        "the graph matches the tracked map after the batch"
+    );
+
     println!(
-        "mock_wysiwyg_editor PASS — 18 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 21 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()

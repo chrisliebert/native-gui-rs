@@ -7,6 +7,23 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- MCP `design_to_rust` tool (MCP-006b-2, B-534, tooling): renders a valid
+  `.ngrs-design.json` as a compiling app skeleton — window title/size/background,
+  absolute/flow placement, container direction and scroll flags, and the
+  text/checked/value/range/step/selected-index/tab/list/grid props, one
+  `node_<id>` variable per design node plus a `route` stub for the app's event
+  wiring. Generation is gated on the same library loader `design_validate`
+  reports, so an invalid document comes back with its path-addressed errors
+  instead of broken output, and props outside the covered subset are returned
+  in `unsupported` rather than silently dropped. The committed golden sample
+  `examples/dx_design_skeleton.rs` is generated from
+  `tools/mcp/tests/fixtures/design_to_rust_demo.json`; a unit test asserts byte
+  equality and the default-feature `cargo check --examples` lane proves the
+  generator's output compiles unmodified. Verified: `cargo test -p ngrs-mcp`
+  (69 unit incl. three new tests), `cargo check --examples` (default +
+  `gtk-backend`), `python3 scripts/mcp_stdio_smoke.py`, clippy `-D warnings`,
+  rustfmt clean; `docs/mcp.md` tool table, `tools/mcp/README.md`, and the
+  authoring module header synced.
 - The "WebView Tax" calculator page (BIZ-002, B-193, docs): `docs/webview-tax-calculator.html`
   is a dependency-free, single-file page that prices webview-shell overhead for one
   app or a fleet of thousands — per-instance RAM and release-exe size from the
@@ -130,6 +147,18 @@ The format is based on Keep a Changelog.
 - macOS event pump could never process an event (B-479): `pump_native_events` called `nextEventMatchingMask:untilDate:inMode:dequeue:` with `dequeue: NO`; `AppKit`'s `sendEvent:` dispatches an event without removing it from the queue, so the pump re-served the first queued event forever — the app froze on its first interaction and its window could not be closed (the on-Mac failure report). The pump now dequeues (`YES`), with the trap documented at the call site. Off-Mac lanes pass (`cargo check --target aarch64-apple-darwin --lib --features cocoa-backend`, host `cargo test`); the open row carries the Mac close-test that must run before it closes. Why every green lane missed it: MATRIX-007 is compile-only and the B-200 runtime smoke had never run.
 
 ### Changed
+- The WYSIWYG designer's Run preview is incremental (PLAN-004, B-295, examples):
+  `examples/common/wysiwyg_editor/preview.rs` gains `PreviewOp::Remove` plus
+  `diff_preview_ops`/`apply_preview_diff`, and each Run now patches only the
+  batch's changes — create + attach for added nodes, one coalesced `Apply` per
+  node whose props/layout/window changed, children-first `Remove` for deleted
+  nodes, `Attach` for reparents, and zero operations (zero widget touches) for an
+  edit-free refresh. The native editor tracks the snapshot + `NodeId` →
+  `WidgetId` map and falls back to the full rebuild on a first Run, a reset
+  document, a kind change, or a closed preview window, so the old path stays the
+  oracle. Coverage: 6 new `preview.rs` unit tests including the full-rebuild
+  oracle equivalence, and `mock_wysiwyg_editor` scenarios 19–21 (now 21). Docs:
+  `docs/wysiwyg-editor-design.md` §3.4/§4.7/§4.10 and the verified-workflow table.
 - Release-candidate rehearsal (GO-LIVE-002, B-519, tooling): `docs/release-checklist.md` was executed end to end without tagging, measured on a clean clone of `c35a3e0` — `cargo nextest run --profile ci` 251/251 and the GTK lane 291/291 (nextest 0.9.145), `cargo check --examples` (default and `gtk-backend`), `cargo fmt --all -- --check`, a fully clean `cargo clippy --all-targets`, `cargo package`, `cargo publish --dry-run`, and all 52 mock walkthroughs pass; the version cut was rehearsed in a scratch clone (next release 0.2.0 — the PRD v1.0 story is still gated on in-progress milestones — moving 220 changelog bullets under a dated heading, with repeated subsection headings flagged for merging at the real cut); the live XFCE4 capture lane was probed with six window-scoped captures (0 failures) and `update_screenshot_gallery.py --verify` plus `verify_screenshot_manifest.sh` pass (Windows 53/57, macOS 31/57, Linux Xvfb 55/57, XFCE4 57/57; mobile lanes planned). The rehearsal also repaired the MSRV lane: the `msrv` CI job pinned Rust 1.81, which could never pass (see the packaging bullet above). Named blockers before a real tag: the Windows native lanes (need a Windows host), the Mac-only runtime smokes and re-captures (B-479/B-447/B-448/B-480), the Xvfb capture tooling missing on the recording host, the crates.io publish token and name registration (owner-only), and the concurrent DX-009 work landing green.
 - First-publish packaging hygiene (GO-LIVE-001, B-518, packaging): `Cargo.toml` gains the crates.io metadata it was missing — `repository`, `homepage`, `documentation`, `readme`, `keywords`, `categories`, an accurate cross-platform description, and a true `rust-version = "1.88"` floor (the B-519 rehearsal showed the old 1.81 CI pin could never pass — the lib uses `slice::as_chunks` (stable 1.88) and `usize::is_multiple_of` (stable 1.87) — so the `msrv` job pin moved to 1.88 with it) — plus an `include` allowlist so the tarball is code (`build.rs`, `src/`, `examples/`, `benches/`, `tests/functional_flow.rs`), `README.md`/`LICENSE`/`CHANGELOG.md`, and two docs (`docs/widget-reference.md`; `docs/wysiwyg-coverage.md` is embedded by `examples/common/wysiwyg_editor/coverage.rs` at compile time, so it must travel with the examples). The package drops from 676 files / 11.8 MiB (5.4 MiB compressed) — which shipped the screenshot gallery, `book/`, `blog/`, `plan/`, repo tooling, and the `zz_scratch_taffy_probe` diagnostic — to 217 files / 3.7 MiB (901 KiB compressed); `cargo package` now warns on nothing, the extracted package's examples check clean (117 units), and `cargo publish --dry-run` exits 0. The README's crates.io badge is removed until the first publish (the crate name is unregistered), and `docs/release-checklist.md` records both a `cargo package` gate and the badge re-add step.
 - PRD maintenance sync (docs): `prd.md` moves to revision 1.2 (2026-09-19) - the story map resyncs to the roadmap's milestone table (M4/M6/M8/M9/M13/M16 shipped; M2/M3/M5/M7/M10/M11/M15 in progress; M1 in development), the widget list grows to all 30 `WidgetKind` kinds, the example and test baselines are refreshed (117 example binaries; 223 library + 26 functional tests at 2026-09-19), the feature-level PRD ranges extend through GH-072 (new stories continue from GH-073), and public claims now cross-reference `docs/claim-evidence-ledger.md`.

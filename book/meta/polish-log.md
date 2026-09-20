@@ -1,5 +1,20 @@
 # Polish Log
 
+## Pass 70 — Incremental WYSIWYG preview (B-295, 2026-09-20)
+
+- Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`,
+  `book/meta/OUTLINE.md`; the code change lives in
+  `examples/common/wysiwyg_editor/preview.rs` (outside the book).
+- Changes: Chapter 32's Preview bullet now describes the diffed Run refresh —
+  `apply_preview` on the first Run, `apply_preview_diff` afterwards, one
+  coalesced operation per changed node, children-first removals, zero operations
+  for an edit-free refresh, and the full rebuild as the fallback oracle. Ledger
+  resynced to 259.8 pp / 77,933 words (Chapter 32 5.2, Part V 27.4); the measured
+  section totals were re-read from `--pages` after concurrent chapter edits.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50 files /
+  77,933 words / 259.8 pp.
+- Trigger: B-295 (PLAN-004).
+
 ## Pass 69 — GTK keyed-row lane (B-528, 2026-09-20)
 
 - Scope: `book/part-2-building-applications/ch-13-data-widgets.md`,

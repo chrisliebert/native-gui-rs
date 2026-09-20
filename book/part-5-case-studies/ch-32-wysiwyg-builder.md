@@ -127,9 +127,13 @@ them by name; fixing them was part of the row).
   private back door.
 - **Tree** — the node hierarchy as an indented `TreeView` (Chapter 13's first cut,
   used exactly as designed), selection synced bidirectionally with canvas selection.
-- **Preview** — a live window rendered from the document via
-  `preview::apply_preview`, so what you design is what the runtime builds — the
-  editor's own acceptance test, sitting in the UI.
+- **Preview** — a live window rendered from the document through
+  `preview::apply_preview` on the first Run and `preview::apply_preview_diff`
+  afterwards: each Run patches only the batch's changes (one coalesced op per
+  changed node, create/attach for additions, children-first removals, and no
+  operations at all for an edit-free refresh), with the full rebuild kept as the
+  fallback oracle — what you design is what the runtime builds, updated like a
+  runtime instead of reloaded like a page.
 
 ## Coverage as a generated artifact
 

@@ -92,7 +92,7 @@ For multi-select, the inspector shows only fields common to all selected nodes, 
 
 ### 3.4 Live preview
 
-Run preview builds a real `Ui<B>` with the editor's own backend type (GTK on Linux, Win32 on Windows), applies the design model through `create`, `set_*`, and `attach`, and shows the window. The preview stays in sync with the model on demand; auto-refresh on every edit is v2. Closing the preview window returns control to the editor via the existing `WindowClosed` event.
+Run preview builds a real `Ui<B>` with the editor's own backend type (GTK on Linux, Win32 on Windows), applies the design model through `create`, `set_*`, and `attach`, and shows the window. The preview stays in sync on demand: each Run applies the edit batch since the last refresh as a diff (B-295 — see §4.7), and auto-refresh on every edit remains v2. Closing the preview window returns control to the editor via the existing `WindowClosed` event.
 
 ### 3.5 Save, open, and export
 
@@ -264,6 +264,8 @@ Migrations run sequentially from the file's version to the current one; files wi
 
 `preview.rs` lowers a `DesignDocument` into an ordered operation list (`create` windows and widgets, apply `set_*` properties, `attach` children, `show` the window) applied to a `Ui<B>`. The editor owns a preview `Ui` with the same backend type it runs on; on the headless mock example, the same operation list is applied to `Ui<MockBackend>` and asserted instead of shown.
 
+Since B-295 the Run refresh is incremental. The editor keeps the snapshot the preview was built from plus the `NodeId` → `WidgetId` map, and `diff_preview_ops`/`apply_preview_diff` emit only the batch's changes: create + attach for added nodes, one coalesced `Apply` per node whose props, absolute layout, or window changed (however many edits touched it), children-first `Remove` for deleted nodes, `Attach` for reparented nodes, and nothing at all for an edit-free refresh. The full `preview_ops`/`apply_preview` rebuild remains the oracle and the fallback — a first Run, a reset document, a node whose kind changed (the command set cannot produce that, but the guard exists), or a preview window the user closed.
+
 ### 4.8 Editor event wiring
 
 The editor shell owns two `Ui` instances of the same backend type: the editor `Ui` (chrome) and the preview `Ui` (design). One `poll_event` loop dispatches events to either instance by `WidgetId`.
@@ -283,7 +285,7 @@ The editor shell owns two `Ui` instances of the same backend type: the editor `U
 
 - Documents cap at 10,000 nodes; scene rebuilds run at most 60 Hz behind the dirty flag; `PointerMove` events are coalesced per frame tick.
 - Text primitives use a single font cache; above 5,000 primitives the grid-dot overlay switches off automatically.
-- Preview refresh is a full rebuild on Run; per-edit diffing (only `set_*` for changed nodes) is v2.
+- Preview refresh diffs the tracked snapshot (B-295) and patches only the batch's changes; an edit-free Run emits no operations at all, and the full rebuild remains the fallback oracle.
 
 ## 5. Library additions (doc-first, Mock + GTK + Win32 parity)
 
@@ -352,6 +354,7 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 7. JSON round-trip: serialize, parse, and compare documents; the golden file `mock_wysiwyg_editor.golden.json` matches byte-for-byte.
 8. Preview pipeline on `Ui<MockBackend>`: `widget_count()` and parent-child specs match the design model.
 9. Schema error case: a file setting `props.range` on a `Label` yields `SchemaError { path: "nodes[1].props.range", message }`.
+10. Diffed refresh (B-295): after the preview is built, a text + colour batch patches exactly the edited node with a single `Apply` and no widget churn; an edit-free refresh emits no operations; a structural batch creates/attaches the added node and removes the deleted one, leaving the tracked map equal to the widget graph.
 
 L0 unit tests additionally prove `apply` then `invert` is the identity for every command, and that hit-testing respects `z` order then tree depth.
 
@@ -367,6 +370,7 @@ The workflow claims in the README, the example gallery, and this design are each
 | Inspector checked toggle (`Toggle Checked`) | Walkthrough scenario 17; `shell::tests::checked_toggle_flows_through_history` |
 | Widget-tree selection | Walkthrough scenario 18; `shell::tests::tree_rows_map_to_document_order` |
 | Preview field application | `preview.rs` tests (`window_props_project_title_size_and_background`, `tab_items_project_to_the_tabs_widget`, `apply_preview_builds_the_widget_graph_on_mock`); `coverage::tests::builder_ingests_every_palette_kind_end_to_end` places every palette kind through the shell, save/load round-trips it, and applies the preview on Mock |
+| Diffed preview refresh (B-295) | `preview.rs` tests (`diff_coalesces_property_edits_into_one_apply`, `diff_orders_removals_children_first`, `diff_creates_appends_and_reparents`, `diff_reports_window_prop_changes_once`, `diffed_refresh_patches_without_recreating`, `diffed_refresh_matches_the_full_rebuild_oracle`); `mock_wysiwyg_editor` scenarios 19–21 (one opaque apply with no churn, free no-op, structural delta with the map equal to the graph) |
 | Save / open round-trip | Walkthrough scenarios 11 and 15; `shell::tests::save_and_load_round_trip_a_design` |
 | Retained canvas scene (grid, frames, labels, handles) | Walkthrough scenario 16 |
 | Coverage ledger (`Builder` column) | The `coverage.rs` drift, palette, and JSON tests, plus the end-to-end placement test above |

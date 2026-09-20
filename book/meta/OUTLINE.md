@@ -73,7 +73,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 5.8 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 4.3 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
-| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.0 | polished* |
+| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.2 | polished* |
 | 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 5.4 | polished* |
 
 ## Part VI — Contributing and the Future
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,819 words ≈ **259.4 pages** (`python scripts/check_book.py --pages` is
+77,933 words ≈ **259.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -119,7 +119,9 @@ visual atlas (one committed capture per `WidgetKind`), and finally the
 Chapter 13 keyed-updates section for the DX-009 landing (B-523). The 2026-09-20
 maintenance also added the Chapter 17 method-group index (B-414): the trait's 13
 functional subsystems mapped onto the chapter's walkthrough, and the Chapter 13
-keyed-updates status refresh for the GTK lane landing (B-528).
+keyed-updates status refresh for the GTK lane landing (B-528). The same reading's
+DX-009 follow-up describes the Chapter 32 incremental Run preview (B-295): the
+preview patches its edit batches and keeps the full rebuild as the fallback oracle.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -128,14 +130,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.3 |
-| Part I | 68 | 34.9 |
-| Part II | 138 | 83.8 |
-| Part III | 104 | 46.0 |
+| Part I | 68 | 35.2 |
+| Part II | 138 | 83.7 |
+| Part III | 104 | 46.3 |
 | Part IV | 68 | 33.4 |
-| Part V | 74 | 27.2 |
+| Part V | 74 | 27.4 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 15.3 |
-| **Total** | **523** | **259.4** |
+| **Total** | **523** | **259.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
