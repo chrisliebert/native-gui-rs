@@ -2,8 +2,11 @@
 name = "native-gui-rs"
 version = "0.1.1"
 edition = "2021"
-# CI enforces this floor (`dtolnay/rust-toolchain@1.81` + `cargo check --lib`).
-rust-version = "1.81"
+# True floor: the lib uses `slice::as_chunks` (stable 1.88, `src/artprov.rs`)
+# and `usize::is_multiple_of` (stable 1.87, `src/i18n.rs`), and the dev graph
+# pulls `image` 0.25 (rust-version 1.88). CI checks this value with
+# `dtolnay/rust-toolchain@1.88` + `cargo check --lib` (B-519).
+rust-version = "1.88"
 description = "Cross-platform native GUI abstraction: one shared widget API over Win32 (windows-rs), GTK4 (gtk4-rs), and in-development Cocoa controls, plus a headless Mock backend for tests and CI."
 license = "MIT"
 repository = "https://github.com/chrisliebert/native-gui-rs"
