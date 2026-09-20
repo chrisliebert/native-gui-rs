@@ -325,6 +325,32 @@ graceful_stop() {
 
 failures=0
 
+# GALLERY-038/B-513: example categories come from
+# scripts/update_screenshot_gallery.py (the gallery's source of truth) so a new
+# application example lands in `apps/` without a second, drifting list here.
+declare -A EXAMPLE_CATEGORY=()
+while IFS=' ' read -r name category; do
+  if [[ -n "${name}" ]]; then
+    EXAMPLE_CATEGORY["${name}"]="${category}"
+  fi
+done < <(python3 - "${ROOT_DIR}" <<'PY'
+import importlib.util
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location(
+    "update_screenshot_gallery", root / "scripts" / "update_screenshot_gallery.py"
+)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+for example in module.discover_examples():
+    meta = module.EXAMPLE_METADATA.get(example, {})
+    default = "widget" if example.startswith("gui_widget_") else "demo"
+    print(example, meta.get("category", default))
+PY
+)
+
 # GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
 # `NGRS_GALLERY_FOLDER`; fill it with the project's own committed captures
 # (scripts/seed_gallery_fixture.py) so the Linux cell shows real native-gui-rs
@@ -341,7 +367,7 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
+  if [[ "${EXAMPLE_CATEGORY[${example}]:-widget}" == "application" ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"
