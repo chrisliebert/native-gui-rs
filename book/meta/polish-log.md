@@ -1,5 +1,27 @@
 # Polish Log
 
+## Pass 64 — Part VI and Appendix A visual grounding (B-425, 2026-09-20)
+
+- Scope: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`,
+  `ch-35-road-ahead.md`, `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`.
+- Changes: added Figure 34.1 (the contributor tooling pipeline — claim, doc-first,
+  Mock-first implementation, lane verification, automated checkers, same-change
+  docs, PR with the stated evidence rung) and Figure 35.1 (the roadmap stack as
+  three horizons: desktop v1 with named gaps, the gated 2026-2031 programs,
+  research-only mobile). Completed Appendix A's visual atlas: one committed capture
+  per `WidgetKind` (26 Windows Win32 cells from the `gui_widget_*` example lane,
+  plus the current Linux GTK4/XFCE4 `Toolbar` cell because the Windows cell predates
+  the creation-time migration, `B-517`), with the three capture-less kinds
+  (`Canvas`, `ColorDialog`, `FontDialog`) carrying explicit status text instead of a
+  stand-in. Source map row for Appendix A gained the gallery and widget examples.
+  Ledger resynced to 257.2 pp / 77,157 words (Part V 27.2, Part VI 11.2,
+  Appendices 15.3).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 257.2 pp;
+  atlas image-target sweep (all 27 paths resolve); `python scripts/check_backlog.py`;
+  `python scripts/check_mojibake.py`.
+- Trigger: B-425 (BOOK-IMG-009, GH-070).
+
 ## Pass 63 — Part V footprint case study (B-424, 2026-09-20)
 
 - Scope: `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,

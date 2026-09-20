@@ -80,14 +80,14 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 5.0 | polished* |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 4.4 | polished* |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 5.5 | polished* |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 5.0 | polished* |
 
 ## Appendices
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 2.6 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 2.2 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.0 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-76,335 words ≈ **254.4 pages** (`python scripts/check_book.py --pages` is
+77,157 words ≈ **257.2 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -113,7 +113,9 @@ display-metrics capability rows (B-383), and the Chapter 5 spec-based creation
 note (B-400). The 2026-09-20 reading added the Chapter 33 footprint figures
 33.2/33.3 (idle working set and release executable size, measured rows from
 `docs/benchmarks/comparison.md`) to close the Part V visual-grounding set
-(B-424).
+(B-424), then the Part VI and Appendix A visual grounding (B-425): the Chapter 34
+contributor-pipeline figure, the Chapter 35 horizon figure, and Appendix A's
+visual atlas (one committed capture per `WidgetKind`).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -122,14 +124,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.3 |
-| Part I | 68 | 35.0 |
-| Part II | 138 | 82.6 |
-| Part III | 104 | 45.3 |
-| Part IV | 68 | 33.3 |
-| Part V | 74 | 26.1 |
-| Part VI | 26 | 10.2 |
-| Appendices | 35 | 13.6 |
-| **Total** | **523** | **253.4** |
+| Part I | 68 | 34.9 |
+| Part II | 138 | 82.5 |
+| Part III | 104 | 45.4 |
+| Part IV | 68 | 33.4 |
+| Part V | 74 | 27.2 |
+| Part VI | 26 | 11.2 |
+| Appendices | 35 | 15.3 |
+| **Total** | **523** | **257.2** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

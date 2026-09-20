@@ -45,7 +45,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 33 Migration | DOC `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`, DOC `docs/the-webview-tax.md`, DOC `docs/benchmarks/comparison.md` |
 | 34 Working in the Repo | DOC `AGENTS.md`, `CONTRIBUTING.md`, DOC `docs/backlog.md` (protocol), SCRIPT `scripts/check_backlog.py`, `scripts/check_example_coverage.py` |
 | 35 Road Ahead | DOC `docs/product-improvements-roadmap.md`, `docs/mobile-platform-five-year-plan.md`, `docs/five-year-concurrent-execution-plan.md`, `docs/advanced-controls-five-year-plan.md`, `docs/wysiwyg-builder-five-year-plan.md`, `prd.md`, `CHANGELOG.md` |
-| A Widget Quick Reference | SRC `src/widgets.rs`, DOC `docs/widget-reference.md` |
+| A Widget Quick Reference | SRC `src/widgets.rs`, DOC `docs/widget-reference.md`, DOC `docs/screenshot-gallery.md` (atlas captures), EX `examples/gui_widget_*.rs` |
 | B Event Catalog | SRC `src/events.rs`, DOC `docs/widget-reference.md` |
 | C Feature/Platform Matrix | SRC `Cargo.toml`, DOC `docs/testing-matrix.md`, `README.md` widget rows |
 | D Glossary | SRC public exports (`src/lib.rs`), DOC `docs/README.md` |
