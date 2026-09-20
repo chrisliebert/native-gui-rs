@@ -33,6 +33,27 @@ The plans share a discipline worth noting even if you never read them: each has
 **capacity models** — strategy with exit conditions, not wish lists. When this book
 says "planned," it means "has a row, a design, and a gate in one of these."
 
+Read as horizons, the stack looks like this:
+
+```mermaid
+flowchart TB
+  subgraph H1["Horizon 1 - desktop v1 (current release)"]
+    CORE["Shared model + Mock / GTK4 / Win32 lanes - shipped, matrix-evidenced"]
+    COCOA["Cocoa lane M1 - in development: compile and unit lanes live in CI, live runtime smoke pending"]
+    GAPS["Named in-progress gaps: non-Win32 accessibility bridges, DataGrid richness, tree expansion, advanced-controls GTK hosting"]
+  end
+  subgraph H2["Horizon 2 - 2026-2031 programs (quarterly gates, kill criteria)"]
+    ADV["Advanced controls: PropertyGrid committed - StyledText beta - WebView deferred to its entry gate"]
+    BUILD["Builder program: designer round-trip shipped - ingestion, UX, and code export gated"]
+  end
+  subgraph H3["Horizon 3 - v2+ (research-only)"]
+    MOB["Mobile hosts (Android / iOS): architecture and dual-host spikes only - no committed dates"]
+  end
+  H1 --> H2 --> H3
+```
+
+*Figure 35.1: The roadmap stack as horizons — the desktop v1 lane set with its named gaps, the four gated 2026-2031 programs in their documented sequence, and the research-only mobile horizon; statuses mirror the documents in the table above and the maturity ledger below, and anything without a sourced backlog row is imagination.*
+
 ## Mobile: different semantics, not a checkbox
 
 The mobile plan is explicit that Android and iOS are **not** "the desktop library

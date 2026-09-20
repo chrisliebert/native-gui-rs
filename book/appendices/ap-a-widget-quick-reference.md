@@ -59,6 +59,50 @@ lifecycle (`show`, `hide`, `remove`, `set_enabled`, `activate`, `reparent`).
 **Canary contract:** `tests/functional_flow.rs` enumerates every kind above; adding
 a variant without updating it fails the suite (Chapter 23).
 
+## Visual atlas
+
+One committed capture per kind, from the `gui_widget_*` example named in the middle
+column (the Windows Win32 lane the generated `docs/screenshot-gallery.md`
+publishes; the `Toolbar` row shows its current Linux GTK4 (XFCE4) cell because
+the Windows cell predates the creation-time migration, tracked as `B-517`).
+Three kinds have no per-kind capture yet and say so, with their status — the atlas
+never substitutes a mockup (Chapter 25).
+
+| Kind | Example binary | Rendered control (capture lane) |
+|---|---|---|
+| `Window` | `gui_widget_window` | ![Window rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png) |
+| `Container` | `gui_widget_container` | ![Container rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container.png) |
+| `SplitPane` | `gui_widget_split_pane` | ![SplitPane rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png) |
+| `Label` | `gui_widget_label` | ![Label rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_label.png) |
+| `Button` | `gui_widget_button` | ![Button rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png) |
+| `Checkbox` | `gui_widget_checkbox` | ![Checkbox rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png) |
+| `RadioButton` | `gui_widget_radio_button` | ![RadioButton rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png) |
+| `Slider` | `gui_widget_slider` | ![Slider rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png) |
+| `SpinBox` | `gui_widget_spin_box` | ![SpinBox rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png) |
+| `ProgressBar` | `gui_widget_progress_bar` | ![ProgressBar rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png) |
+| `Separator` | `gui_widget_separator` | ![Separator rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_separator.png) |
+| `GroupBox` | `gui_widget_group_box` | ![GroupBox rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_group_box.png) |
+| `Tabs` | `gui_widget_tabs` | ![Tabs rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tabs.png) |
+| `Image` | `gui_widget_image` | ![Image rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_image.png) |
+| `DatePicker` | `gui_widget_date_picker` | ![DatePicker rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png) |
+| `LinkLabel` | `gui_widget_link_label` | ![LinkLabel rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_link_label.png) |
+| `TextInput` | `gui_widget_text_input` | ![TextInput rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png) |
+| `TextArea` | `gui_widget_text_area` | ![TextArea rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_text_area.png) |
+| `ComboBox` | `gui_widget_combo_box` | ![ComboBox rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png) |
+| `DataList` | `gui_widget_data_list` | ![DataList rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_list.png) |
+| `ListView` | `gui_widget_list_view` | ![ListView rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_list_view.png) |
+| `TreeView` | `gui_widget_tree_view` | ![TreeView rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png) |
+| `DataGrid` | `gui_widget_data_grid` | ![DataGrid rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png) |
+| `Canvas` | ``gui_paint`, `gui_wysiwyg_editor`` | *No per-kind capture yet — Canvas renders inside the application case studies (Chapters 30 and 32)* |
+| `VulkanCanvas` | `gui_widget_vulkan_canvas` | ![VulkanCanvas rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png) |
+| `FileChooserDialog` | `gui_widget_file_chooser_dialog` | ![FileChooserDialog rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) |
+| `AlertDialog` | `gui_widget_alert_dialog` | ![AlertDialog rendered on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png) |
+| `ColorDialog` | `— (Mock reference)` | *No native capture yet — the GTK4/Win32/Cocoa mappings are tracked as B-095* |
+| `FontDialog` | `— (Mock reference)` | *No native capture yet — the GTK4/Win32/Cocoa mappings are tracked as B-097* |
+| `Toolbar` | `gui_widget_toolbar` | ![Toolbar rendered on Linux GTK4 (XFCE4)](../../docs/screenshots/linux-xfce4/widgets/gui_widget_toolbar.png) |
+
+*Figure A.1: The widget vocabulary, rendered — one committed capture per `WidgetKind`, named by its `gui_widget_*` example (Windows Win32 lane unless the caption says otherwise); the three kinds without a per-kind capture carry their status instead of a stand-in, and every cell re-captures through the pipeline of Chapter 25 when its lane is re-baselined.*
+
 *Sources:* `src/widgets.rs`, `src/ui.rs`, `docs/widget-reference.md`,
 `.github/skills/add-widget/SKILL.md`.
 

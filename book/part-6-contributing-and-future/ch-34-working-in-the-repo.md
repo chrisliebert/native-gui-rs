@@ -104,6 +104,23 @@ The shape of a mergeable change:
 - [ ] PR text states the evidence rung you actually ran (Chapter 22's grammar).
 - [ ] CI green; the PR names anything CI covers that you could not run locally.
 
+Drawn in order, the checklist is a pipeline rather than a wall of boxes:
+
+```mermaid
+flowchart LR
+  A["Change idea"] --> B["Backlog row: claim with a plan (B-nnn)"]
+  B --> C["Doc-first when user-visible: roadmap and reference"]
+  C --> D["Implement Mock first, then lane parity (add-widget skill)"]
+  D --> E["Verify the applicable lanes (test-matrix skill)"]
+  E --> F["Automated checkers: backlog, example coverage, DX, book"]
+  F --> G["Docs and book sync in the same change (book-update skill)"]
+  G --> H["PR: conventional commit naming the row; state the evidence rung"]
+  H --> I["CI matrix (Chapter 24): a lane that did not run is named, never skipped"]
+  I --> J["Row closed with the recorded evidence"]
+```
+
+*Figure 34.1: The contributor tooling pipeline — claim, doc-first, Mock-first implementation, lane verification, automated checkers, same-change documentation, and a PR whose stated evidence closes the backlog row; the `add-widget`, `test-matrix`, and `book-update` skills are the encoded steps.*
+
 Reviewers in this project look for five things, in order: *guards* (can this call
 silently do nothing?), *tests* (does the negative path exist?), *parity* (which lanes
 are claimed, with what evidence?), *examples* (does the claimed capability have a
