@@ -74,8 +74,8 @@ Point an MCP-capable host at the binary and the library checkout:
 }
 ```
 
-`widget_catalog`, `widget_props`, `ui_snippet`, `new_widget_scaffold`, and
-`design_validate` work against the library build itself; the backlog, docs, and
+`widget_catalog`, `widget_props`, `ui_snippet`, `new_widget_scaffold`,
+`design_validate`, `design_scaffold`, `design_audit`, and `design_to_rust` work against the library build itself; the backlog, docs, and
 verification tools need a native-gui-rs checkout (they read `docs/backlog.md`, `docs/`,
 `book/`,
 and the repository scripts). Distribution decision (MCP-005): path-install
@@ -98,6 +98,9 @@ so hosts can auto-approve reads and gate the rest.
 | `example_parity` | read | `gui_*`/`mock_*` twin coverage and the gaps. |
 | `docs_lookup` | read | Heading-first search over `docs/`, `book/`, and the skills: file, line, heading, excerpt. |
 | `design_validate` | read | One `.ngrs-design.json` validated through the library design model: `valid` plus path-addressed errors, or a summary (schema, version, title, node count, kind histogram). |
+| `design_scaffold` | read | A valid, empty `.ngrs-design.json` as text, seeded through the library serializer so it passes `design_validate` by construction; `title`, `width`/`height` (1..=16384, default 640×480), and `background` (`#RRGGBB`/`#RGB`) parameterize it. |
+| `design_audit` | read | The deterministic builder rules over one `.ngrs-design.json`: out-of-bounds, sibling overlap, 8 px snap drift, minimum sizes (24×24 for interactive kinds per WCAG 2.2 SC 2.5.8, one grid cell otherwise), duplicate sibling z, backgrounds where neither black nor white text reaches 7:1, interactive kinds without a label, and the node budget. Findings are path-addressed with severities; the tool never refuses a document (malformed JSON and loader errors come back as data), and the raw-JSON rules also cover documents the loader rejects. Seeded in `tools/mcp/tests/fixtures/design_audit_{clean,defects,duplicate_z}.json`. |
+| `design_to_rust` | read | A valid `.ngrs-design.json` rendered as a compiling app skeleton (window, layout containers, widget calls, id variables, event-route stub); invalid documents are refused with `design_validate`'s path-addressed errors, and props outside the covered subset are reported instead of dropped. The golden sample is `examples/dx_design_skeleton.rs`. |
 | `ui_snippet` | read | A JSON widget tree rendered as a `ui!` block, validated against the library's property guards. |
 | `new_widget_scaffold` | read | The `add-widget` checklist as data: ordered files with ready-to-paste stubs. Writes nothing. |
 | `new_example_pair` | mutate | Creates `examples/common/<name>_core.rs` + `gui_<name>.rs` + `mock_<name>.rs` (never overwrites) and returns the runner/docs checklist. |

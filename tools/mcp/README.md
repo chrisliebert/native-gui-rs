@@ -61,6 +61,14 @@ cargo run -p ngrs-mcp -- --tool ui_snippet --args-file spec.json
 cargo run -p ngrs-mcp -- --tool new_widget_scaffold '{"kind":"Timeline"}'
 cargo run -p ngrs-mcp -- --tool docs_lookup '{"topic":"backlog","limit":5}'
 
+# Design authoring: validate a document, then render its app skeleton. The
+# arguments carry the `.ngrs-design.json` text in the `json` field, so the
+# args file looks like {"json": "{...document text...}"}.
+cargo run -p ngrs-mcp -- --tool design_validate --args-file design.json
+cargo run -p ngrs-mcp -- --tool design_scaffold --args-file scaffold.json
+cargo run -p ngrs-mcp -- --tool design_audit --args-file design.json
+cargo run -p ngrs-mcp -- --tool design_to_rust --args-file design.json
+
 # CI-style structural check of the table.
 cargo run -p ngrs-mcp -- --tool backlog_validate
 

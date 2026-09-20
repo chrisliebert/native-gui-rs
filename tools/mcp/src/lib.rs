@@ -568,6 +568,50 @@ impl Server {
                 }),
                 &READ_HINTS,
             ),
+            tool(
+                "design_scaffold",
+                "Design document scaffold",
+                "Seeds a valid, empty `.ngrs-design.json` document (title, window size, optional background) as text; the seed comes from the library's own serializer, so design_validate accepts it by construction. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "title": { "type": "string", "description": "Window title; defaults to Untitled." },
+                        "width": { "type": "integer", "minimum": 1, "maximum": 16384, "description": "Window width in logical pixels; defaults to 640." },
+                        "height": { "type": "integer", "minimum": 1, "maximum": 16384, "description": "Window height in logical pixels; defaults to 480." },
+                        "background": { "type": "string", "description": "Window background as #RRGGBB or #RGB; omitted by default." },
+                    },
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "design_audit",
+                "Design document audit",
+                "Runs the deterministic WYSIWYG audit rules over one `.ngrs-design.json` (out-of-bounds, sibling overlap, 8 px snap drift, minimum sizes, duplicate sibling z, unusable background contrast, missing accessible labels, node budget) and returns path-addressed findings plus load errors; never refuses a document. Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "json": { "type": "string", "description": "The full `.ngrs-design.json` document text (at most 2 MB)." },
+                    },
+                    "required": ["json"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
+            tool(
+                "design_to_rust",
+                "Design to Rust skeleton",
+                "Renders a compiling app skeleton (window, layout containers, widget calls, id variables, event-route stub) from a valid `.ngrs-design.json`; documents that fail validation are refused with the same path-addressed errors as design_validate, and props outside the covered subset are reported instead of dropped. Read-only (returns code as text).",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "json": { "type": "string", "description": "The full `.ngrs-design.json` document text (at most 2 MB)." },
+                    },
+                    "required": ["json"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
         ])
     }
 
@@ -581,6 +625,9 @@ impl Server {
             "new_example_pair" => authoring::new_example_pair(&self.repo_root, arguments),
             "docs_lookup" => authoring::docs_lookup(&self.repo_root, arguments),
             "design_validate" => authoring::design_validate(&self.repo_root, arguments),
+            "design_scaffold" => authoring::design_scaffold(&self.repo_root, arguments),
+            "design_audit" => authoring::design_audit(&self.repo_root, arguments),
+            "design_to_rust" => authoring::design_to_rust(&self.repo_root, arguments),
             "example_parity" => self.tool_example_parity(),
             "backlog_query" => backlog::query(&self.repo_root, arguments),
             "backlog_validate" => backlog::validate(&self.repo_root),
@@ -1003,6 +1050,9 @@ mod tests {
                 "new_example_pair",
                 "docs_lookup",
                 "design_validate",
+                "design_scaffold",
+                "design_audit",
+                "design_to_rust",
             ]
         );
         for entry in tools {

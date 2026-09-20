@@ -1,0 +1,409 @@
+{
+  "schema": "ngrs-design",
+  "version": 1,
+  "window": {
+    "title": "Design to Rust demo",
+    "width": 640,
+    "height": 480,
+    "background": {
+      "r": 244,
+      "g": 246,
+      "b": 250
+    }
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "kind": "Window",
+      "parent": null,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 0,
+          "y": 0,
+          "width": 640,
+          "height": 480
+        }
+      },
+      "z": 0
+    },
+    {
+      "id": 2,
+      "kind": "Container",
+      "parent": 1,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": "vertical",
+        "containerScrollVertical": true,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 12,
+          "y": 12,
+          "width": 616,
+          "height": 456
+        }
+      },
+      "z": 0
+    },
+    {
+      "id": 3,
+      "kind": "Label",
+      "parent": 2,
+      "props": {
+        "text": "Name",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 12,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 0
+    },
+    {
+      "id": 4,
+      "kind": "TextInput",
+      "parent": 2,
+      "props": {
+        "text": "Ada",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 56,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 1
+    },
+    {
+      "id": 5,
+      "kind": "Checkbox",
+      "parent": 2,
+      "props": {
+        "text": "Send me release notes",
+        "checked": true,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 100,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 2
+    },
+    {
+      "id": 6,
+      "kind": "Slider",
+      "parent": 2,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": [
+          0,
+          100
+        ],
+        "step": null,
+        "value": 35,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 144,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 3
+    },
+    {
+      "id": 7,
+      "kind": "ProgressBar",
+      "parent": 2,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": 60,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 188,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 4
+    },
+    {
+      "id": 8,
+      "kind": "Tabs",
+      "parent": 2,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [
+          "Overview",
+          "Details"
+        ],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 232,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 5
+    },
+    {
+      "id": 9,
+      "kind": "DataList",
+      "parent": 2,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": 1,
+        "dataListItems": [
+          "One",
+          "Two",
+          "Three"
+        ],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 276,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 6
+    },
+    {
+      "id": 10,
+      "kind": "DataGrid",
+      "parent": 2,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "d"
+          ]
+        ],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 320,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 7
+    },
+    {
+      "id": 11,
+      "kind": "Button",
+      "parent": 2,
+      "props": {
+        "text": "Run",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 24,
+          "y": 364,
+          "width": 320,
+          "height": 32
+        }
+      },
+      "z": 8
+    }
+  ]
+}

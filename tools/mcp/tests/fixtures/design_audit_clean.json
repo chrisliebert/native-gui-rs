@@ -1,0 +1,148 @@
+{
+  "schema": "ngrs-design",
+  "version": 1,
+  "window": {
+    "title": "Audit clean",
+    "width": 640,
+    "height": 480,
+    "background": null
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "kind": "Window",
+      "parent": null,
+      "props": {
+        "text": null,
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 0,
+          "y": 0,
+          "width": 640,
+          "height": 480
+        }
+      },
+      "z": 0
+    },
+    {
+      "id": 2,
+      "kind": "Button",
+      "parent": 1,
+      "props": {
+        "text": "Save",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 16,
+          "y": 16,
+          "width": 120,
+          "height": 32
+        }
+      },
+      "z": 0
+    },
+    {
+      "id": 3,
+      "kind": "TextInput",
+      "parent": 1,
+      "props": {
+        "text": "Name",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 16,
+          "y": 64,
+          "width": 224,
+          "height": 32
+        }
+      },
+      "z": 1
+    },
+    {
+      "id": 4,
+      "kind": "Label",
+      "parent": 1,
+      "props": {
+        "text": "Status",
+        "checked": null,
+        "range": null,
+        "step": null,
+        "value": null,
+        "groupName": null,
+        "tabItems": [],
+        "selectedIndex": null,
+        "dataListItems": [],
+        "dataGridRows": [],
+        "imageSource": null,
+        "dateValue": null,
+        "linkUrl": null,
+        "splitRatio": null,
+        "backgroundColor": null,
+        "containerDirection": null,
+        "containerScrollVertical": false,
+        "containerScrollHorizontal": false
+      },
+      "layout": {
+        "absolute": {
+          "x": 16,
+          "y": 112,
+          "width": 224,
+          "height": 24
+        }
+      },
+      "z": 2
+    }
+  ]
+}
