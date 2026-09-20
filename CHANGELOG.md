@@ -7,6 +7,19 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Unsafe FFI audit (DEFENSE-010, B-335, docs): `docs/unsafe-audit.md`
+  inventories the crate's whole `unsafe` surface — 531 occurrences, 422 blocks,
+  105 `unsafe fn`/`unsafe extern` items, all confined to the Win32 and Cocoa
+  backends plus the GTK XTEST test helper — and documents the ownership
+  invariant behind each area: the Win32 widget table as the only HWND owner
+  (props and raw-pointer boxes reclaimed before `DestroyWindow`, bridged
+  messages resolved to `WidgetId`s so no closure captures a handle), zero
+  manual COM refcounting (windows-rs RAII), and the Cocoa `+1` discipline
+  (`event_object`, retained identities, menus and observer released in
+  `remove`/`Drop`; thread-local registries cleaned per widget). The tool half
+  of the item is B-462's lane set; the fresh `miri-lib` run on `e498a82`
+  passed 259/259. The platform runtime audits that Miri cannot execute are
+  filed as B-539 and linked from `docs/README.md` and `docs/safety-evidence.md`.
 - Checkable and radio menu items (CAP-027, B-278, library): menu state now
   lives on the item (`Ui::set_menu_item_checked`, `declare_menu_radio_group`,
   `menu_item_checked`) with the radio-exclusive rule in the shared model —

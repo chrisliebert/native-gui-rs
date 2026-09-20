@@ -93,6 +93,7 @@ python scripts/update_screenshot_gallery.py
 - [Accessibility Evidence](accessibility/README.md) — Runtime AT-SPI capture artifacts backing the CAP-001 accessibility claims, with the `scripts/atspi_dump.py` regeneration harness.
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 - [Safety Evidence](safety-evidence.md) — Formal Miri / ASan / LSan / TSan lane results for the core, GTK, and async surfaces, reproduced by `scripts/safety_evidence.sh` (RBE-001).
+- [Unsafe FFI Audit](unsafe-audit.md) — Inventory of every `unsafe` block in the two native backends with the ownership invariants behind them (HWND lifetime, Cocoa retain/release, COM RAII) and the platform runtime-audit residue (DEFENSE-010, B-335).
 
 ---
 
