@@ -92,10 +92,19 @@ adopting:
 `Ui::clear_selection` clears selection state explicitly, and `Ui::visible_anchor`
 reports the scroll anchor where a lane can observe it (capability id
 `scroll_anchor`; `Ok(None)` means no anchor to preserve, the typed capability error
-means the lane cannot report one). The shared model and Mock reference landed as the
-design's first phase; per-lane keyed patching is the second, so native lanes apply
-keyed sets through the whole-set setters with the same classification and selection
-rules.
+means the lane cannot report one). `Ui::keyed_row_capabilities` reports what the
+lane underneath does natively — in-place patching, a native selection clear, and a
+scroll re-anchor — so an application can tell where the shared semantics still ride
+on a whole-set reload.
+
+The shared model and Mock reference landed first (B-523). The GTK lane then landed
+the native half (B-528): `DataList`/`ListView` reuse their row widgets (only
+inserted rows are created and removed rows dropped), the native selection follows
+the surviving key, the scroll anchor is captured before an apply and pinned back
+onto the anchor key's new row afterwards, and `DataGrid` patches its model in
+place. Win32 item patching and the Cocoa update-batch lane land separately (B-529,
+B-530); until then those lanes apply keyed sets through the whole-set setters with
+the same classification and selection rules.
 
 ### Trees
 

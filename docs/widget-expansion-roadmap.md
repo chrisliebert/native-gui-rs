@@ -622,11 +622,11 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Non-goals.** A CSS-like styling language; per-state (hover/pressed) theming beyond what native backends expose; pixel-identical cross-platform rendering.
 
-**Keyboard, char, IME, and accelerator contract (delivered by B-225, 2026-09-12; standard-control IME commits added by B-228, 2026-09-13; GTK/macOS evidence pending).**
+**Keyboard, char, IME, and accelerator contract (delivered by B-225, 2026-09-12; standard-control IME commits added by B-228, 2026-09-13; GTK runtime evidence landed 2026-09-20 with the focus, theme, IME-commit, and real-X key/accelerator smokes; macOS evidence pending).**
 
 - **Events.** `UiEvent::KeyDown`/`KeyUp` carry the raw stroke (backend key name plus ctrl/shift/alt) for every widget the backend owns, generalizing the Canvas-only B-058 path. `UiEvent::Char` carries committed text — direct typing and IME results alike, one event per commit, possibly several scalars — and `UiEvent::CompositionChanged` carries the IME preedit (`Some(preedit)` while composing, one `None` when the composition ends).
 - **Ordering.** A text-producing stroke reports `KeyDown`, then its `Char`, then `KeyUp`; the commit is never interleaved with an active composition. An IME commit may arrive without a preceding `KeyDown` (candidate picked with the pointer), and the relative order of the commit `Char` and the ending `CompositionChanged(None)` is platform-defined (Win32 commits before the end marker; GTK clears the preedit first), so apps treat them as independent signals. Control characters (`Tab`, `Enter`, accelerator control codes) are keys, not text, and never surface as `Char`.
-- **Accelerators.** A registered menu accelerator claims its stroke: the backend reports `MenuItemSelected` and no `KeyDown`/`Char` for it (the would-be character is dropped), while the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget. Win32 resolves this in the pump from its `menu_shortcuts` table; GTK registers application accelerators and Cocoa menu key equivalents are claimed by AppKit before `keyDown:`. The GTK precedence order relative to the widget key controller still needs the Linux smoke confirmation.
+- **Accelerators.** A registered menu accelerator claims its stroke: the backend reports `MenuItemSelected` and no `KeyDown`/`Char` for it (the would-be character is dropped), while the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget. Win32 resolves this in the pump from its `menu_shortcuts` table; GTK resolves the same precedence in its capture-phase key controller before a stroke is reported (confirmed by the B-526 real-X-events smoke, 2026-09-20); Cocoa menu key equivalents are claimed by AppKit before `keyDown:`.
 - **Backends.** Win32 bridges `WM_KEYDOWN`/`WM_KEYUP`/`WM_SYSKEYDOWN`/`WM_SYSKEYUP`, `WM_CHAR` (surrogate pairs joined into one `Char`), and `WM_IME_STARTCOMPOSITION`/`WM_IME_COMPOSITION` preedits/`WM_IME_ENDCOMPOSITION` (read at pump time through `ImmGetCompositionStringW`) from `window_proc` and the standard-control subclass; the runtime tests `keyboard_text_input_follows_the_ordering_contract`, `menu_accelerators_take_precedence_over_widget_keys`, and `ime_composition_lifecycle_reports_preedit_and_end` are the Windows artifact. GTK attaches an `EventControllerKey` to focusable widgets (guarded by focus state so bubbled child events are not re-reported) and bridges the canvas `IMMulticontext` commit/preedit signals. Cocoa reports `keyDown:`/`keyUp:` and the committed characters from the canvas view; IME on Cocoa needs the `NSTextInputClient` bridge (B-155). Standard text controls now report commits through `Char` as well (B-228): Win32 snapshots the IME result string (`GCS_RESULTSTR`) in the standard-control subclass — where `Edit`/`TextArea` handle compositions internally and never emit `WM_CHAR` for them, while direct typing keeps its single `WM_CHAR` path — and GTK observes the widget's own `IMMulticontext` (located through the internal `EventControllerKey` that `GtkText`/`GtkTextView` register, so no second context is installed) for commits and preedits alike; `TextChanged` remains the value-level signal. B-228 runtime artifacts on Win32: `ime_commit_result_reports_char_before_composition_end` and `ime_commit_bridge_keeps_direct_typing_to_one_char`; the GTK commit smoke is an outstanding CI step.
 - **Mock.** `tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract` is the Mock oracle for the event stream (the IME commit sample uses "日本").
 - **Caret contract (documentation only).** The keyboard events are the input half of a custom editor; caret geometry is owned by the text/Canvas work: `Canvas` text layout (B-126) and `StyledText` (B-079) provide the caret position and metrics (line height, advance) through their text APIs, and the editor maps them itself — this contract adds no caret engine and no caret events. Until B-126/B-079 land, apps placing a caret in `Canvas` content position it with their own metrics from the `Char`/`CompositionChanged` preedit they receive.
@@ -923,9 +923,12 @@ impl<B: Backend> Ui<B> {
 **Per-lane mapping.**
 - **Mock.** Reference implementation: rows plus the selected key live on the spec, and the diff
   is computed by shared code so every lane agrees on semantics.
-- **GTK4.** A keyed `ListStore::splice` per contiguous run for `ListView`/`DataList`/`DataGrid`;
-  `ListBox` row widgets are reused for `updated`/`moved` rows and created/dropped only for
-  `inserted`/`removed`. Re-anchor with `scroll_to` using the anchor row's `index()`.
+- **GTK4.** The lane's lists are `ListBox`es, so row *widgets* are reused for `updated`/`moved`
+  rows and created/dropped only for `inserted`/`removed` rows, and `DataGrid` (which renders
+  from its model) is patched in place; the content is never fully detached, so an apply cannot
+  transiently clamp the scroller's value. The re-anchor pins the enclosing `ScrolledWindow`'s
+  adjustment onto the anchor row with an idle-and-frame correction once GTK has laid the new
+  order out (delivered as B-528).
 - **Win32.** A list box has no per-item patch: `inserted`/`removed` rebuild `LB_*` items, while
   `updated` rows rewrite their item text in place (`LB_DELETESTRING` + `LB_INSERTSTRING`) so
   `updated` and `moved` never reflow. `LB_SETCURSEL` restores the selected key's index and
@@ -965,7 +968,21 @@ remapping), `WidgetSpec.keyed_rows`, `Ui::set_rows_keyed` (duplicate-key rejecti
 change, removal clearing the selection with one `SelectionChanged { selected: None, index: None }`,
 and multi-select filtering with one `MultiSelectionChanged` when the index set changed),
 `Ui::clear_selection` + `Backend::clear_selection` (Mock implemented; native lanes report the typed
-`UnsupportedCapability` until B-524), and the frozen anchor query `Ui::visible_anchor` +
+`UnsupportedCapability` until their lane lands), and the frozen anchor query `Ui::visible_anchor` +
 `Backend::visible_anchor` (capability id `scroll_anchor`; Mock answers `Ok(None)`). Native keyed
 apply (GTK `ListStore` splice/row reuse, Win32 item patching, Cocoa `beginUpdates`) plus native
 `clear_selection` and scroll re-anchoring are B-524.
+
+**Delivered (B-528, 2026-09-20).** The shared seam and the GTK lane landed: `Backend::
+update_rows_keyed(widget_id, kind, rows, delta)` with a portable whole-set default (so every lane
+keeps its behavior until it overrides it), `Backend::scroll_to_row`, and `Backend::
+keyed_row_capabilities` + `Ui::keyed_row_capabilities` reporting `KeyedRowCapabilities`
+(`keyed_apply`/`clear_selection`/`scroll_anchor`); `Ui::set_rows_keyed` captures the anchor key via
+`visible_anchor` before an apply and re-anchors it afterwards, skipping lanes that report the
+typed capability. GTK reuses `ListBoxRow` widgets for surviving keys (create/remove only for
+inserted/removed rows; the content never fully detaches, so the scroller value cannot transiently
+clamp), rewrites edited cells in place, restores the native selection by key, patches the
+`DataGrid` model in place, clears the selection silently, and reports/restores the anchor through
+the enclosing `ScrolledWindow` (an idle-and-frame correction repins the value once the new row
+order has been laid out). Win32 item patching and the Cocoa `beginUpdates`/`endUpdates` lane
+remain B-529/B-530.

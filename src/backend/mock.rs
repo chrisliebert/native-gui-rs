@@ -5,6 +5,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
+use crate::rows::KeyedRowCapabilities;
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId,
@@ -544,6 +545,20 @@ impl Backend for MockBackend {
         }
         // Mock lists do not scroll, so there is never an anchor to preserve.
         Ok(None)
+    }
+
+    fn keyed_row_capabilities(&self, widget_id: WidgetId) -> KeyedRowCapabilities {
+        if !self.created.contains_key(&widget_id) {
+            return KeyedRowCapabilities::none();
+        }
+        // Mock owns the shared keyed semantics on the spec: there is no
+        // native patch surface and lists do not scroll, but the selection
+        // clear is real (it is what the whole-set setters rely on).
+        KeyedRowCapabilities {
+            keyed_apply: false,
+            clear_selection: true,
+            scroll_anchor: false,
+        }
     }
 
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {

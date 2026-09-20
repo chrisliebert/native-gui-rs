@@ -17,6 +17,7 @@ use gtk4 as gtk;
 
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
+use crate::rows::{KeyedRowCapabilities, RowDelta, RowKey, RowSet};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
@@ -505,39 +506,75 @@ fn set_data_list_widget_items(
     }
 
     for item in items {
-        let label = gtk::Label::new(Some(item));
-        label.set_xalign(0.0);
-        if let Some((events, target_widget)) = drop.as_ref() {
-            // Each row is its own drop target, so the hit-tested target index
-            // is simply this row's position in the list box.
-            let drop_events = Rc::clone(events);
-            let target_widget = *target_widget;
-            let drop_target =
-                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
-            drop_target.connect_drop(move |target, value, _x, _y| {
-                let Ok(text) = value.get::<String>() else {
-                    return false;
-                };
-                let Some(source_indices) = deserialize_row_indices(&text) else {
-                    return false;
-                };
-                let target_index = target
-                    .widget()
-                    .and_then(|row_label| row_label.parent())
-                    .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
-                    .map(|row| row.index() as usize)
-                    .unwrap_or(0);
-                drop_events.borrow_mut().push_back(UiEvent::Dropped {
-                    widget_id: target_widget,
-                    target_index,
-                    source_indices,
-                });
-                true
-            });
-            label.add_controller(drop_target);
-        }
-        list.append(&label);
+        list.append(&new_list_row(item, drop.as_ref()));
     }
+}
+
+/// Builds one list-box row in the shape the whole-set path produces: a
+/// left-aligned label, an optional row drop target, and an explicit
+/// `ListBoxRow` wrapper. Appending the row (not the bare label) keeps the
+/// wrapper identity stable across a keyed apply, so a surviving key keeps its
+/// row widget instead of GTK wrapping the label again (B-528).
+fn new_list_row(
+    item: &str,
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) -> gtk::ListBoxRow {
+    let label = gtk::Label::new(Some(item));
+    label.set_xalign(0.0);
+    if let Some((events, target_widget)) = drop {
+        // Each row is its own drop target, so the hit-tested target index
+        // is simply this row's position in the list box.
+        let drop_events = Rc::clone(events);
+        let target_widget = *target_widget;
+        let drop_target = gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+        drop_target.connect_drop(move |target, value, _x, _y| {
+            let Ok(text) = value.get::<String>() else {
+                return false;
+            };
+            let Some(source_indices) = deserialize_row_indices(&text) else {
+                return false;
+            };
+            let target_index = target
+                .widget()
+                .and_then(|row_label| row_label.parent())
+                .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
+                .map(|row| row.index() as usize)
+                .unwrap_or(0);
+            drop_events.borrow_mut().push_back(UiEvent::Dropped {
+                widget_id: target_widget,
+                target_index,
+                source_indices,
+            });
+            true
+        });
+        label.add_controller(drop_target);
+    }
+    let row = gtk::ListBoxRow::new();
+    row.set_child(Some(&label));
+    row
+}
+
+/// The label a list row renders, when the row has the expected shape.
+fn list_row_label(row: &gtk::ListBoxRow) -> Option<gtk::Label> {
+    row.child()
+        .and_then(|child| child.downcast::<gtk::Label>().ok())
+}
+
+/// Number of rows a `ListBox` currently materializes.
+fn list_box_row_count(list: &gtk::ListBox) -> usize {
+    let mut count = 0;
+    while list.row_at_index(count as i32).is_some() {
+        count += 1;
+    }
+    count
+}
+
+/// The scroll region a row widget lives in, when it is inside one (a
+/// container `ScrolledWindow`); the substrate of the DX-009 scroll anchor.
+fn enclosing_scroller(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    widget
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_then(|ancestor| ancestor.downcast::<gtk::ScrolledWindow>().ok())
 }
 
 fn serialize_row_indices(indices: &[usize]) -> String {
@@ -620,6 +657,46 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     }
     accel.push_str(&key);
     Some(accel)
+}
+
+/// Whether a key stroke is claimed by a registered menu accelerator.
+///
+/// The CAP-002c precedence contract resolves accelerators before the widget
+/// sees the press: a claimed stroke reports `MenuItemSelected` and produces
+/// no `KeyDown`/`Char`. GTK resolves application accelerators late (in the
+/// window's shortcut pass, after the focused widget had the event), so the
+/// lane resolves the stroke against the registered accelerators itself -
+/// the same early resolution the Win32 class-proc bridge performs
+/// (`accelerator_consumed_char`), so both lanes report the same contract.
+fn stroke_claims_accelerator(
+    app: &gtk::Application,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+) -> bool {
+    use gtk::gio::prelude::*;
+    use gtk::prelude::*;
+
+    let relevant = gtk::gdk::ModifierType::CONTROL_MASK
+        | gtk::gdk::ModifierType::SHIFT_MASK
+        | gtk::gdk::ModifierType::ALT_MASK
+        | gtk::gdk::ModifierType::SUPER_MASK;
+    for action_name in app.list_actions() {
+        let Some(action) = app.lookup_action(&action_name) else {
+            continue;
+        };
+        if !action.is_enabled() {
+            continue;
+        }
+        for accel in app.accels_for_action(&format!("app.{action_name}")) {
+            let Some((accel_key, accel_state)) = gtk::accelerator_parse(accel.as_str()) else {
+                continue;
+            };
+            if accel_key == key && (accel_state & relevant) == (state & relevant) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
@@ -1216,6 +1293,11 @@ pub struct GtkBackend {
     /// Selection bookkeeping per list widget (B-473), shared with the
     /// widget's `row-selected` handlers.
     list_selection: HashMap<WidgetId, ListSelectionState>,
+    /// Key order materialized by the keyed-row path (DX-009, B-528), aligned
+    /// with the widget's current rows. A whole-set write removes the entry so
+    /// the next keyed apply rebuilds and re-records it instead of guessing
+    /// which row belongs to which key.
+    keyed_row_order: HashMap<WidgetId, Vec<RowKey>>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -1370,6 +1452,7 @@ impl GtkBackend {
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             list_selection: HashMap::new(),
+            keyed_row_order: HashMap::new(),
             tab_items: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
@@ -3003,14 +3086,23 @@ impl Backend for GtkBackend {
         }
 
         // CAP-002c keyboard bridge: focusable widgets report raw key
-        // transitions. Committed text and the IME composition lifecycle are
-        // observed from an input context: the canvas owns a dedicated one,
-        // while standard text controls use GTK's own context (B-228), so
-        // direct typing and IME commits both report `Char` and `TextChanged`
-        // stays the value-level signal.
+        // transitions; a stroke claimed by a registered menu accelerator is
+        // left to GTK's accelerator pass (which reports `MenuItemSelected`),
+        // the same precedence the Win32 lane resolves explicitly. Committed
+        // text and the IME composition lifecycle are observed from an input
+        // context: the canvas owns a dedicated one, while standard text
+        // controls use GTK's own context (B-228), so direct typing and IME
+        // commits both report `Char` and `TextChanged` stays the value-level
+        // signal.
         if crate::focus::is_focusable(spec) {
             use gtk::prelude::*;
             let keys = gtk::EventControllerKey::new();
+            // Report before the control's own handlers run (B-526): a text
+            // control's input context consumes the press while committing
+            // the text, so a bubble-phase controller would never see the
+            // `KeyDown` of a typed stroke (the Win32 lane reports at the
+            // subclass proc for the same reason).
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
             if spec.kind == WidgetKind::Canvas {
                 let im_context = gtk::IMMulticontext::new();
                 im_context.set_client_widget(Some(native.widget()));
@@ -3027,9 +3119,10 @@ impl Backend for GtkBackend {
             }
             let key_events = Rc::clone(&events);
             let has_focus_for_keys = Rc::clone(&has_focus);
+            let key_app = self.app.clone();
             let widget_id = spec.id;
             keys.connect_key_pressed(move |_controller, key, _keycode, state| {
-                if has_focus_for_keys.get() {
+                if has_focus_for_keys.get() && !stroke_claims_accelerator(&key_app, key, state) {
                     key_events.borrow_mut().push_back(UiEvent::KeyDown {
                         widget_id,
                         key: key.name().map(|name| name.to_string()).unwrap_or_default(),
@@ -3665,6 +3758,35 @@ impl Backend for GtkBackend {
         }
     }
 
+    /// Clears the native selection silently (DX-009, B-528): `unselect_all`
+    /// reports through `row-selected`, so the shared suppression holds the
+    /// same way a programmatic `set_selected_index` does.
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::SelectedIndex)?;
+
+        let list = match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => list.clone(),
+            _ => return Err(GuiError::UnsupportedWidget("clear_selection")),
+        };
+
+        let list_selection = self.list_selection.get(&widget_id).cloned();
+        if let Some(state) = &list_selection {
+            state.suppress.set(true);
+            state.auto_pick_handled.set(true);
+        }
+        list.unselect_all();
+        if let Some(state) = &list_selection {
+            state.suppress.set(false);
+        }
+        Ok(())
+    }
+
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3828,8 +3950,10 @@ impl Backend for GtkBackend {
                 }
                 set_data_list_widget_items(list, items, drop_config);
                 // Replacing the rows drops any selection, like Win32's
-                // `LB_RESETCONTENT`; the clear stays silent (B-473).
+                // `LB_RESETCONTENT`; the clear stays silent (B-473). The keyed
+                // row order recorded by B-528 is gone with the old rows.
                 list.unselect_all();
+                self.keyed_row_order.remove(&widget_id);
                 if let Some(state) = &list_selection {
                     state.suppress.set(false);
                 }
@@ -3860,7 +3984,299 @@ impl Backend for GtkBackend {
             rows: rows.to_vec(),
         }));
         grid.area.queue_draw();
+        // A whole-set write breaks the keyed row order recorded by B-528.
+        self.keyed_row_order.remove(&widget_id);
         Ok(())
+    }
+
+    /// Applies a keyed row set in place (DX-009, B-528).
+    ///
+    /// `DataList`/`ListView` reuse their `ListBoxRow`s: surviving keys keep
+    /// their row widget (cells are rewritten), inserted keys get new rows and
+    /// removed keys lose theirs, and every row is placed in caller order. The
+    /// native selection is restored for surviving keys - selection is keyed by
+    /// the shared layer, not by index, so a lane that reset it natively would
+    /// desync from the model. `DataGrid` renders from its model, so patching is
+    /// a model rewrite plus a redraw. A widget last filled through a whole-set
+    /// setter has no recorded key order: the first keyed apply rebuilds and
+    /// records it (restoring the selection by index), and later applies patch.
+    fn update_rows_keyed(
+        &mut self,
+        widget_id: WidgetId,
+        kind: WidgetKind,
+        rows: &[RowSet],
+        _delta: &RowDelta,
+    ) -> GuiResult<()> {
+        if !matches!(
+            kind,
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::DataGrid
+        ) {
+            return Err(GuiError::UnsupportedWidget("update_rows_keyed"));
+        }
+
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+
+        let list = match self.widgets.get(&widget_id) {
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+            Some(widget) => match widget {
+                NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                    widget.ensure_property(WidgetProperty::DataListItems)?;
+                    list.clone()
+                }
+                NativeWidget::DataGrid(_) => {
+                    let grid_rows: Vec<Vec<String>> =
+                        rows.iter().map(|row| row.cells.clone()).collect();
+                    self.set_data_grid_rows(widget_id, &grid_rows)?;
+                    self.keyed_row_order
+                        .insert(widget_id, rows.iter().map(|row| row.key).collect());
+                    return Ok(());
+                }
+                _ => return Err(GuiError::UnsupportedWidget("update_rows_keyed")),
+            },
+        };
+
+        let can_patch = self
+            .keyed_row_order
+            .get(&widget_id)
+            .is_some_and(|keys| keys.len() == list_box_row_count(&list));
+        let list_selection = self.list_selection.get(&widget_id).cloned();
+        if let Some(state) = &list_selection {
+            state.suppress.set(true);
+            state.auto_pick_handled.set(true);
+        }
+
+        if can_patch {
+            let old_keys = self
+                .keyed_row_order
+                .get(&widget_id)
+                .cloned()
+                .expect("checked above");
+            let selected_keys: Vec<RowKey> = list
+                .selected_rows()
+                .iter()
+                .filter_map(|row| old_keys.get(row.index() as usize).copied())
+                .collect();
+
+            let mut rows_by_key: HashMap<u64, gtk::ListBoxRow> = HashMap::new();
+            for (index, key) in old_keys.iter().enumerate() {
+                if let Some(row) = list.row_at_index(index as i32) {
+                    rows_by_key.insert(key.0, row);
+                }
+            }
+
+            // Keep every surviving row where it is and rewrite its cells in
+            // place; drop only the removed rows, then splice the placed
+            // sequence into caller order. The content never collapses to
+            // nothing, so the scroller's value is not transiently clamped.
+            let mut placed: Vec<gtk::ListBoxRow> = Vec::with_capacity(rows.len());
+            for row_set in rows {
+                match rows_by_key.remove(&row_set.key.0) {
+                    Some(row) => {
+                        if let Some(label) = list_row_label(&row) {
+                            let text = row_set.text();
+                            if label.text() != text {
+                                label.set_text(&text);
+                            }
+                        }
+                        placed.push(row);
+                    }
+                    None => placed.push(new_list_row(&row_set.text(), drop_config.as_ref())),
+                }
+            }
+            for row in rows_by_key.values() {
+                list.remove(row);
+            }
+            // Walk the target positions left to right and move the desired
+            // row there when it is not already; detach + `insert` is the
+            // GTK 4.10 reorder primitive, so only misplaced or inserted rows
+            // move (B-528). Positions before `index` stay untouched.
+            for (index, row) in placed.iter().enumerate() {
+                let already_there = list
+                    .row_at_index(index as i32)
+                    .map(|current| {
+                        let current: *mut gtk::ffi::GtkListBoxRow = current.to_glib_none().0;
+                        let desired: *mut gtk::ffi::GtkListBoxRow = row.to_glib_none().0;
+                        current == desired
+                    })
+                    .unwrap_or(false);
+                if !already_there {
+                    if row.parent().is_some() {
+                        list.remove(row);
+                    }
+                    list.insert(row, index as i32);
+                }
+            }
+            for key in &selected_keys {
+                if let Some(index) = rows.iter().position(|row| row.key == *key) {
+                    if let Some(row) = placed.get(index) {
+                        list.select_row(Some(row));
+                    }
+                }
+            }
+        } else {
+            // No recorded key order (first keyed apply, or a whole-set write
+            // happened since): rebuild and restore the old indices, clamped.
+            let selected: Vec<usize> = list
+                .selected_rows()
+                .iter()
+                .map(|row| row.index() as usize)
+                .collect();
+            let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+            set_data_list_widget_items(&list, &items, drop_config);
+            for index in selected {
+                if let Some(row) = list.row_at_index(index as i32) {
+                    list.select_row(Some(&row));
+                }
+            }
+        }
+
+        self.keyed_row_order
+            .insert(widget_id, rows.iter().map(|row| row.key).collect());
+        if let Some(state) = &list_selection {
+            state.suppress.set(false);
+        }
+        Ok(())
+    }
+
+    /// Reports the topmost visible row (DX-009 scroll anchor, B-528).
+    ///
+    /// The anchor is the first row whose bottom edge lies below the enclosing
+    /// scroller's viewport top; an unmapped widget or an unscrollable/empty
+    /// list answers `Ok(None)` ("no anchor to preserve") instead of guessing.
+    /// `DataGrid` draws fixed 24 px rows, so its anchor is the viewport top
+    /// divided by that height.
+    fn visible_anchor(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                if list_box_row_count(list) == 0 || !list.is_mapped() {
+                    return Ok(None);
+                }
+                let Some(scroller) = enclosing_scroller(list.upcast_ref()) else {
+                    return Ok(None);
+                };
+                let top = scroller.vadjustment().value();
+                if top <= 0.0 {
+                    return Ok(Some(0));
+                }
+                for index in 0..list_box_row_count(list) {
+                    if let Some(row) = list.row_at_index(index as i32) {
+                        let allocation = row.allocation();
+                        if f64::from(allocation.y() + allocation.height()) > top {
+                            return Ok(Some(index));
+                        }
+                    }
+                }
+                Ok(Some(list_box_row_count(list) - 1))
+            }
+            NativeWidget::DataGrid(grid) => {
+                if !grid.area.is_mapped() {
+                    return Ok(None);
+                }
+                let Some(scroller) = enclosing_scroller(grid.area.upcast_ref()) else {
+                    return Ok(None);
+                };
+                let top = scroller.vadjustment().value();
+                if top <= 0.0 {
+                    return Ok(Some(0));
+                }
+                Ok(Some((top / 24.0).floor() as usize))
+            }
+            _ => Err(GuiError::UnsupportedWidget("visible_anchor")),
+        }
+    }
+
+    /// Scrolls the enclosing scroller so `index`'s row is at the viewport top
+    /// (DX-009 re-anchor, B-528). An unmapped widget, an unscrollable list, or
+    /// an out-of-range index is a documented no-op.
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                if !list.is_mapped() {
+                    return Ok(());
+                }
+                let Some(scroller) = enclosing_scroller(list.upcast_ref()) else {
+                    return Ok(());
+                };
+                let Some(row) = list.row_at_index(index as i32) else {
+                    return Ok(());
+                };
+                let adjustment = scroller.vadjustment();
+                adjustment.set_value(f64::from(row.allocation().y()));
+                // Rows that were just re-placed are allocated a frame later,
+                // so the immediate set can use a stale position; pin the
+                // value again on the next idle and once more after a frame -
+                // the last correction that observes a fresh allocation wins
+                // (B-528).
+                let row_handle = row.clone();
+                let adjustment_idle = adjustment.clone();
+                gtk::glib::idle_add_local_once(move || {
+                    let target = f64::from(row_handle.allocation().y());
+                    if (adjustment_idle.value() - target).abs() > 0.5 {
+                        adjustment_idle.set_value(target);
+                    }
+                });
+                let row_handle = row.clone();
+                gtk::glib::timeout_add_local_once(
+                    std::time::Duration::from_millis(16),
+                    move || {
+                        let target = f64::from(row_handle.allocation().y());
+                        if (adjustment.value() - target).abs() > 0.5 {
+                            adjustment.set_value(target);
+                        }
+                    },
+                );
+                Ok(())
+            }
+            NativeWidget::DataGrid(grid) => {
+                if !grid.area.is_mapped() {
+                    return Ok(());
+                }
+                let Some(scroller) = enclosing_scroller(grid.area.upcast_ref()) else {
+                    return Ok(());
+                };
+                scroller.vadjustment().set_value(index as f64 * 24.0);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("scroll_to_row")),
+        }
+    }
+
+    fn keyed_row_capabilities(&self, widget_id: WidgetId) -> KeyedRowCapabilities {
+        match self.widgets.get(&widget_id) {
+            Some(NativeWidget::DataList(list)) | Some(NativeWidget::ListView(list)) => {
+                KeyedRowCapabilities {
+                    keyed_apply: true,
+                    clear_selection: true,
+                    scroll_anchor: enclosing_scroller(list.upcast_ref()).is_some(),
+                }
+            }
+            Some(NativeWidget::DataGrid(grid)) => KeyedRowCapabilities {
+                keyed_apply: true,
+                clear_selection: false,
+                scroll_anchor: enclosing_scroller(grid.area.upcast_ref()).is_some(),
+            },
+            Some(NativeWidget::TreeView(list)) => KeyedRowCapabilities {
+                keyed_apply: false,
+                clear_selection: true,
+                scroll_anchor: enclosing_scroller(list.upcast_ref()).is_some(),
+            },
+            _ => KeyedRowCapabilities::none(),
+        }
     }
 
     fn set_data_grid_model(
@@ -5349,6 +5765,298 @@ mod tests {
         assert!(lost < gained, "loss precedes gain: {seen:?}");
     }
 
+    /// X11/XTest entry points for the real-keyboard smoke below (B-526).
+    /// Declared inside the test module so the library keeps no link-time X11
+    /// dependency; the GTK CI cell installs `libxtst-dev` for this test.
+    mod xtest {
+        #![allow(non_camel_case_types, non_snake_case)]
+        use std::ffi::c_void;
+        use std::os::raw::{c_char, c_int, c_uchar, c_uint, c_ulong};
+
+        pub type Display = c_void;
+        pub type XWindow = c_ulong;
+
+        #[link(name = "X11")]
+        extern "C" {
+            pub fn XOpenDisplay(name: *const c_char) -> *mut Display;
+            pub fn XCloseDisplay(display: *mut Display) -> c_int;
+            pub fn XSetInputFocus(
+                display: *mut Display,
+                focus: XWindow,
+                revert_to: c_int,
+                time: c_ulong,
+            ) -> c_int;
+            pub fn XKeysymToKeycode(display: *mut Display, keysym: c_ulong) -> c_uchar;
+            pub fn XFlush(display: *mut Display) -> c_int;
+        }
+
+        #[link(name = "Xtst")]
+        extern "C" {
+            pub fn XTestFakeKeyEvent(
+                display: *mut Display,
+                keycode: c_uint,
+                is_press: c_int,
+                delay: c_ulong,
+            ) -> c_int;
+        }
+    }
+
+    /// Keysym of the left Control key (`keysymdef.h`). ASCII keysyms are the
+    /// character codes, so a stroke's key is just `ch as u64`.
+    const XK_CONTROL_L: u64 = 0xffe3;
+
+    /// The X11 window behind a mapped GTK window, or `None` when GDK runs on
+    /// another backend (Wayland has no XTest): the smoke skips there.
+    fn x11_window(window: &gtk::ApplicationWindow) -> Option<u64> {
+        let surface = window.surface()?;
+        let x11 = surface.downcast::<gdk4_x11::X11Surface>().ok()?;
+        Some(x11.xid())
+    }
+
+    /// Hands the X input focus to the window through XTest's sibling Xlib
+    /// call: a bare X server has no window manager to activate the window,
+    /// and GTK only moves the focus widget inside an active toplevel.
+    fn claim_x_focus(xwindow: u64) {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return;
+            }
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+    }
+
+    /// Sends one key stroke - the held `modifiers` plus `key` - to the X11
+    /// window through XTest, i.e. the same server path a physical keyboard
+    /// (and `xdotool key`) takes. The window claims the input focus first
+    /// because the test's own window is not active on a bare X server
+    /// (Xvfb runs no window manager) and because a sibling test process may
+    /// have taken it. Returns false when the X display cannot be opened.
+    fn inject_x_stroke(xwindow: u64, modifiers: &[u64], key: char) -> bool {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return false;
+            }
+            let keycode = |keysym: u64| xtest::XKeysymToKeycode(display, keysym) as u32;
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            for modifier in modifiers {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 1, NOW);
+            }
+            let code = keycode(key as u64);
+            xtest::XTestFakeKeyEvent(display, code, 1, NOW);
+            xtest::XTestFakeKeyEvent(display, code, 0, NOW);
+            for modifier in modifiers.iter().rev() {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 0, NOW);
+            }
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+        true
+    }
+
+    /// Injects one stroke and pumps the main context until `done` holds,
+    /// re-injecting up to three times: a sibling test process that presents
+    /// its own window can steal the X focus between the focus request and
+    /// the delivery, and each retry re-claims it. The events of the last
+    /// attempt are returned for the assertion messages.
+    fn pump_x_stroke(
+        backend: &mut GtkBackend,
+        xwindow: u64,
+        modifiers: &[u64],
+        key: char,
+        done: impl Fn(&[UiEvent]) -> bool,
+    ) -> Vec<UiEvent> {
+        let mut last = Vec::new();
+        for _ in 0..3 {
+            let mut seen = Vec::new();
+            if !inject_x_stroke(xwindow, modifiers, key) {
+                return seen;
+            }
+            for _ in 0..200 {
+                seen.extend(events(backend));
+                if done(&seen) {
+                    return seen;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            last = seen;
+        }
+        last
+    }
+
+    /// B-526/B-225 GTK runtime evidence: real X key events reach a mapped
+    /// window's focused text input and follow the CAP-002c ordering contract
+    /// (`KeyDown -> Char -> KeyUp`), while a stroke claimed by a menu
+    /// accelerator reports `MenuItemSelected` and no widget `KeyDown`/`Char`
+    /// and its `KeyUp` still arrives so apps can clear pressed-key state. The
+    /// Win32 lane asserts the same contract from synthetic messages; this
+    /// smoke drives the X server itself.
+    #[test]
+    fn real_x_keyboard_strokes_follow_ordering_and_accelerator_precedence() {
+        let mut backend = backend();
+        let window = create(&mut backend, 52, WidgetKind::Window, Some("Keys"));
+        let input = create(&mut backend, 53, WidgetKind::TextInput, None);
+        backend.add_child(window, input).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_mapped()
+            )),
+            "the window maps under X11"
+        );
+
+        let xwindow = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(native)) => x11_window(native),
+            _ => None,
+        };
+        let Some(xwindow) = xwindow else {
+            eprintln!("skipping: GDK is not running on X11, so XTest cannot inject keys");
+            return;
+        };
+
+        // The accelerator row: attaching the menu makes the window serve it
+        // like an application menu bar (the Win32 smoke's shape).
+        let menu = MenuId(7);
+        let item = MenuItemId(71);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, item, "Save", Some("Ctrl+S"))
+            .unwrap();
+
+        // The X input focus is what activates the toplevel (without a window
+        // manager nothing else would); GTK only moves the focus widget
+        // inside an active toplevel, so the test claims it before focusing.
+        claim_x_focus(xwindow);
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_active()
+            )),
+            "the window becomes active under X11"
+        );
+
+        // `GtkEntry.grab_focus` forwards to the control's internal text
+        // widget, so the outer entry is never `is_focus` itself - the lane's
+        // own `FocusChanged` is the readiness signal (and the focus state
+        // the key controller gates on).
+        backend
+            .set_focus(input)
+            .expect("the text input takes focus");
+        let mut focus_events = Vec::new();
+        for _ in 0..200 {
+            focus_events.extend(events(&mut backend));
+            if focus_events.iter().any(|event| {
+                matches!(
+                    event,
+                    UiEvent::FocusChanged {
+                        widget_id,
+                        focused: true
+                    } if *widget_id == input
+                )
+            }) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(
+            focus_events.iter().any(|event| matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == input
+            )),
+            "the focused text input reports FocusChanged: {focus_events:?}"
+        );
+        backend.attach_menu_to_window(window, menu).unwrap();
+        let _ = events(&mut backend);
+
+        // A plain letter: the ordering contract on real delivery.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[], 'a', |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "a"))
+        });
+        let down = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyDown { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        let text = seen.iter().position(|event| {
+            matches!(event, UiEvent::Char { widget_id, text }
+                if *widget_id == input && text.as_str() == "a")
+        });
+        let up = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyUp { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        assert!(
+            down.is_some(),
+            "the real key-down reaches the focused text input: {seen:?}"
+        );
+        assert!(text.is_some(), "the commit reports its Char: {seen:?}");
+        assert!(up.is_some(), "the release is reported: {seen:?}");
+        assert!(
+            down < text && text < up,
+            "KeyDown -> Char -> KeyUp: {seen:?}"
+        );
+
+        // Ctrl+S is a claimed stroke: the menu accelerator wins.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[XK_CONTROL_L], 's', |events| {
+            events.iter().any(|event| {
+                matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == item)
+            }) && events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "s"))
+        });
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::MenuItemSelected { menu_id, item_id }
+                    if *menu_id == menu && *item_id == item
+            )),
+            "the claimed stroke activates the menu row: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyDown { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "a claimed stroke produces no widget KeyDown: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::Char { widget_id, .. } if *widget_id == input
+            )),
+            "a claimed stroke produces no Char: {seen:?}"
+        );
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyUp { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "the claimed stroke still reports its KeyUp: {seen:?}"
+        );
+    }
+
     /// B-470/B-231 GTK evidence: the lane reports the system light/dark
     /// preference through `system_theme_mode`, advertises detection and
     /// change events in `ThemeCapabilities`, and pushes
@@ -6337,6 +7045,212 @@ mod tests {
                 widget_id: id,
                 iso_date: "2026-05-04".to_owned(),
             }]
+        );
+    }
+
+    /// Pumps the default main context for a while, so GTK can settle
+    /// allocations and signals a `Ui`-driven scenario depends on.
+    fn pump_context(iterations: usize) {
+        let context = gtk::glib::MainContext::default();
+        for _ in 0..iterations {
+            while context.pending() {
+                context.iteration(false);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    fn ui_data_list(ui: &crate::Ui<GtkBackend>, list: WidgetId) -> gtk::ListBox {
+        match ui.backend().widgets.get(&list) {
+            Some(NativeWidget::DataList(list)) => list.clone(),
+            _ => panic!("expected a DataList"),
+        }
+    }
+
+    fn row_pointer(list: &gtk::ListBox, index: i32) -> usize {
+        let row = list.row_at_index(index).expect("row exists");
+        let ptr: *mut gtk::ffi::GtkListBoxRow = row.to_glib_none().0;
+        ptr as usize
+    }
+
+    /// DX-009b (B-528): a keyed apply patches GTK rows in place - surviving
+    /// keys keep their `ListBoxRow` widget, edited cells are rewritten, the
+    /// native selection follows the selected key, and the shared classification
+    /// matches Mock.
+    #[test]
+    fn keyed_apply_reuses_rows_and_preserves_selection() {
+        let mut ui = crate::Ui::new(backend());
+        let window = ui.create(WidgetKind::Window, Some("Keyed")).unwrap();
+        let host = ui.create(WidgetKind::Container, None).unwrap();
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        ui.attach(window, host).unwrap();
+        ui.attach(host, list).unwrap();
+
+        let initial = vec![
+            RowSet::new(1, &["one"]),
+            RowSet::new(2, &["two"]),
+            RowSet::new(3, &["three"]),
+        ];
+        let first = ui.set_rows_keyed(list, &initial).unwrap();
+        assert_eq!(first.inserted, 3, "the first apply inserts every row");
+        ui.set_selected_index(list, 1).unwrap();
+
+        let list_box = ui_data_list(&ui, list);
+        let row_one = row_pointer(&list_box, 0);
+        let row_two = row_pointer(&list_box, 1);
+
+        let next = vec![
+            RowSet::new(2, &["two (edited)"]),
+            RowSet::new(1, &["one"]),
+            RowSet::new(4, &["four"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &next).unwrap();
+        assert_eq!(
+            (delta.inserted, delta.updated, delta.removed, delta.moved),
+            (1, 1, 1, 1),
+            "the shared classification is unchanged by the native patch"
+        );
+
+        let list_box = ui_data_list(&ui, list);
+        assert_eq!(
+            row_pointer(&list_box, 0),
+            row_two,
+            "key 2 kept its row widget at its new index"
+        );
+        assert_eq!(
+            row_pointer(&list_box, 1),
+            row_one,
+            "key 1 kept its row widget at its new index"
+        );
+        let label = list_box
+            .row_at_index(0)
+            .and_then(|row| list_row_label(&row))
+            .expect("the reused row keeps a label");
+        assert_eq!(label.text(), "two (edited)");
+        assert_eq!(
+            list_box
+                .selected_rows()
+                .iter()
+                .map(|row| row.index())
+                .collect::<Vec<i32>>(),
+            vec![0],
+            "the native selection followed key 2"
+        );
+    }
+
+    /// DX-009b (B-528): the native clear drops the GTK selection without
+    /// reporting it as a user action (the B-473 suppression contract holds
+    /// for the keyed path too).
+    #[test]
+    fn native_clear_selection_is_silent() {
+        let mut ui = crate::Ui::new(backend());
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        ui.set_data_list_items(list, &["one".to_owned(), "two".to_owned()])
+            .unwrap();
+        ui.set_selected_index(list, 1).unwrap();
+        let list_box = ui_data_list(&ui, list);
+        assert_eq!(list_box.selected_rows().len(), 1);
+
+        ui.clear_selection(list).expect("native clear");
+        assert!(
+            list_box.selected_rows().is_empty(),
+            "the native selection clears"
+        );
+
+        let mut seen = Vec::new();
+        ui.dispatch_events(|event| seen.push(event))
+            .expect("dispatch");
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::SelectionChanged { widget_id, .. } if *widget_id == list
+            )),
+            "the clear stays silent: {seen:?}"
+        );
+    }
+
+    /// DX-009b (B-528): the lane reports the scroll anchor, and a keyed apply
+    /// re-anchors the captured key after rows move (the user's place stays
+    /// under the viewport instead of jumping to the top).
+    #[test]
+    fn keyed_apply_re_anchors_the_scroll_anchor() {
+        let mut ui = crate::Ui::new(backend());
+        let window = ui.create(WidgetKind::Window, Some("Anchor")).unwrap();
+        let host = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_scroll(host, true, false).unwrap();
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        ui.attach(window, host).unwrap();
+        ui.attach(host, list).unwrap();
+
+        let texts: Vec<String> = (0..30).map(|index| format!("row {index}")).collect();
+        let rows: Vec<RowSet> = texts
+            .iter()
+            .enumerate()
+            .map(|(index, text)| RowSet::new(index as u64, &[text.as_str()]))
+            .collect();
+        ui.set_rows_keyed(list, &rows).unwrap();
+        ui.show(window).unwrap();
+        pump_context(80);
+        assert_eq!(
+            ui.visible_anchor(list).unwrap(),
+            Some(0),
+            "the mapped list anchors at the first row"
+        );
+
+        ui.backend_mut().scroll_to_row(list, 5).unwrap();
+        pump_context(10);
+        assert_eq!(
+            ui.visible_anchor(list).unwrap(),
+            Some(5),
+            "scroll_to_row moves the viewport"
+        );
+
+        let mut updated = vec![RowSet::new(100, &["inserted"])];
+        updated.extend(rows.iter().cloned());
+        ui.set_rows_keyed(list, &updated).unwrap();
+        pump_context(10);
+        assert_eq!(
+            ui.visible_anchor(list).unwrap(),
+            Some(6),
+            "the anchor key followed its row through the insert"
+        );
+    }
+
+    /// DX-009b (B-528): the lane reports its keyed-row capabilities.
+    #[test]
+    fn keyed_row_capabilities_report_the_gtk_surface() {
+        let mut ui = crate::Ui::new(backend());
+        let host = ui.create(WidgetKind::Container, None).unwrap();
+        let list = ui.create(WidgetKind::DataList, None).unwrap();
+        let tree = ui.create(WidgetKind::TreeView, None).unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.attach(host, list).unwrap();
+        ui.attach(host, tree).unwrap();
+        ui.attach(host, grid).unwrap();
+
+        assert_eq!(
+            ui.keyed_row_capabilities(list).unwrap(),
+            KeyedRowCapabilities {
+                keyed_apply: true,
+                clear_selection: true,
+                scroll_anchor: true,
+            }
+        );
+        assert_eq!(
+            ui.keyed_row_capabilities(tree).unwrap(),
+            KeyedRowCapabilities {
+                keyed_apply: false,
+                clear_selection: true,
+                scroll_anchor: true,
+            }
+        );
+        assert_eq!(
+            ui.keyed_row_capabilities(grid).unwrap(),
+            KeyedRowCapabilities {
+                keyed_apply: true,
+                clear_selection: false,
+                scroll_anchor: true,
+            }
         );
     }
 }

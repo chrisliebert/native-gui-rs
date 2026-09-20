@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 69 — GTK keyed-row lane (B-528, 2026-09-20)
+
+- Scope: `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/meta/OUTLINE.md`; the widget reference and DX-009 design note outside
+  the book.
+- Changes: Chapter 13's "Keyed updates (identity-first)" subsection now states
+  the delivered split — the shared core plus Mock reference (B-523) and the GTK
+  lane's native half (B-528: row-widget reuse, native selection follow and
+  clear, scroll-anchor capture/re-anchor, in-place DataGrid model patch) — plus
+  `Ui::keyed_row_capabilities` as the per-lane capability report, with Win32 and
+  Cocoa named as the remaining lanes (B-529/B-530). The DX-009 per-lane mapping
+  now describes the `ListBox` reality of the GTK lane instead of a `ListStore`
+  splice, which the design note had assumed.
+- Verification: `cargo test` 248 lib + 27 functional + 9 doc, `cargo check
+  --examples` (default and `gtk-backend`), four new GTK runtime tests plus the
+  list/focus/menu/IME regression set process-isolated, `cargo clippy
+  --all-targets -- -D warnings` and the `gtk-backend` variant clean, Cocoa
+  cross-check pass; `python scripts/check_book.py` 0 issues.
+- Trigger: B-528 (DX-009b-2a; the B-524 split).
+
 ## Pass 68 — Design model moves into the library (B-484, 2026-09-20)
 
 - Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`.
@@ -922,6 +942,23 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-09-20 — GTK keyboard bridge reports at capture phase (CAP-002c, B-526)
+
+- Files: `book/part-3-backends/ch-20-gtk-backend.md` (the signal-queueing
+  section gains the capture-phase keyboard note plus a keyboard row in the
+  signal wiring catalog), this log; `docs/widget-reference.md` and
+  `docs/widget-expansion-roadmap.md` mirror the same status outside the book.
+- Trigger: the new real-X-events smoke proved the GTK lane dropped `KeyDown` on
+  typed strokes — the entry's input context consumes the press while committing
+  the text — and let a claimed accelerator leak `KeyDown`; the lane now reports
+  in the capture phase and resolves registered accelerators itself, matching
+  the Chapter 9/10 contract the book already documents.
+- Changes: one paragraph and one table row; page counts unchanged; no
+  capability status change (the macOS keyboard evidence stays pending).
+- Verification: `python scripts/check_book.py` 0 issues; the GTK lane
+  (`cargo nextest run --profile ci --no-default-features --features gtk-backend
+  --lib`) green including the new smoke.
 
 ### 2026-09-18 — macOS screenshot lane sync (GALLERY-018, B-446/B-448)
 

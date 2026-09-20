@@ -95,7 +95,7 @@ pub use properties::{
     PropertyRow, PropertyValue,
 };
 pub use routes::Routes;
-pub use rows::{DiffError, RowDelta, RowKey, RowSet};
+pub use rows::{DiffError, KeyedRowCapabilities, RowDelta, RowKey, RowSet};
 pub use taffy;
 pub use theme::{
     Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride, ThemeSpacing, ThemeTypography,
