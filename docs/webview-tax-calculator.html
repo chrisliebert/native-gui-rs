@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The WebView Tax Calculator — native-gui-rs</title>
+<meta name="description" content="What a webview shell costs, for one app or ten thousand. Numbers measured by the native-gui-rs benchmark suite, with every caveat printed next to them.">
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f6f7f9;
+    --ink: #16181d;
+    --muted: #5b6472;
+    --line: #d9dee6;
+    --accent: #1f6feb;
+    --good: #1a7f37;
+    --est: #9a6700;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1117;
+      --panel: #161b22;
+      --ink: #e6edf3;
+      --muted: #8b949e;
+      --line: #30363d;
+      --accent: #58a6ff;
+      --good: #3fb950;
+      --est: #d29922;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto;
+    max-width: 60rem;
+    padding: 2rem 1.25rem 4rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .35rem; }
+  h2 { font-size: 1.25rem; margin: 2.4rem 0 .6rem; }
+  p { margin: .5rem 0 1rem; }
+  .sub { color: var(--muted); max-width: 46rem; }
+  a { color: var(--accent); }
+  code, .num { font-family: var(--mono); }
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.1rem 1.15rem;
+    margin: 1.4rem 0;
+  }
+  .controls label { display: block; font-weight: 600; margin-bottom: .3rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1.5rem 2.5rem; align-items: flex-end; }
+  .field { min-width: 16rem; }
+  input[type="range"] { width: 20rem; max-width: 100%; display: block; }
+  input[type="number"] {
+    width: 7.5rem; padding: .35rem .5rem; font: inherit;
+    color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  .check { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+  .hint { color: var(--muted); font-size: .875rem; margin-top: .5rem; }
+  table { width: 100%; border-collapse: collapse; margin: .8rem 0 1.2rem; }
+  th, td { text-align: left; padding: .5rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .badge {
+    display: inline-block; font-size: .72rem; font-weight: 700;
+    padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); vertical-align: .1em;
+  }
+  .badge.measured { color: var(--good); border-color: var(--good); }
+  .badge.estimate { color: var(--est); border-color: var(--est); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .9rem; margin: 1rem 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .85rem 1rem; }
+  .card h3 { margin: 0 0 .35rem; font-size: .95rem; }
+  .card .big { font-size: 1.45rem; font-weight: 700; font-family: var(--mono); }
+  .card .delta { color: var(--good); font-family: var(--mono); font-size: .95rem; }
+  .card .esttag { color: var(--est); font-size: .8rem; }
+  .caveats { border-left: 3px solid var(--line); padding-left: 1rem; color: var(--muted); }
+  .caveats li { margin: .3rem 0; }
+  footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .9rem; }
+  .cta {
+    display: inline-block; margin-top: .6rem; padding: .5rem .9rem;
+    border: 1px solid var(--accent); border-radius: 8px; text-decoration: none; font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>The WebView&nbsp;Tax Calculator</h1>
+  <p class="sub">
+    A webview shell ships an entire browser engine so your UI can be a web page.
+    Here is what that costs — per app, and for a fleet — from this project's own
+    measurements, with every caveat printed next to the numbers rather than in a
+    footnote nobody reads.
+  </p>
+</header>
+
+<section class="controls" aria-labelledby="controls-title">
+  <h2 id="controls-title" style="margin-top:0">Run your own fleet</h2>
+  <div class="row">
+    <div class="field">
+      <label for="instances">App instances</label>
+      <input type="range" id="instances" min="1" max="5000" step="1" value="1"
+             aria-describedby="instances-help">
+      <div class="row" style="gap:.6rem; align-items:center; margin-top:.4rem">
+        <input type="number" id="instances-num" min="1" max="100000" step="1" value="1"
+               aria-label="App instances (exact number)">
+        <span class="hint" id="instances-help">Concurrent copies running — a kiosk fleet, a build farm, or your own dock.</span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="check" for="customs">
+        <input type="checkbox" id="customs">
+        Include custom-renderer frameworks (egui, iced)
+      </label>
+      <p class="hint">They dodge the webview engine but draw their own pixels — a different trade-off, charted here for completeness.</p>
+    </div>
+  </div>
+</section>
+
+<h2 id="comparison">The comparison</h2>
+<p class="sub">
+  Bare-window applications only, so the rows isolate framework + runtime cost, not
+  application work. Click nothing: the table is fixed data from the sources below.
+</p>
+
+<table id="results-table" aria-describedby="table-note">
+  <thead>
+    <tr>
+      <th scope="col">Framework</th>
+      <th scope="col" class="num">Idle RAM / instance</th>
+      <th scope="col" class="num">Release exe</th>
+      <th scope="col" class="num">Time&nbsp;to&nbsp;window</th>
+      <th scope="col" id="fleet-col" class="num">RAM for 1 instance(s)</th>
+    </tr>
+  </thead>
+  <tbody><!-- populated by script; static rows mirrored in <noscript> below --></tbody>
+</table>
+<p class="hint" id="table-note">
+  <span class="badge measured">measured</span> rows come from this project's
+  benchmark suite (2026-09-14, Windows 11 ARM64 reference host, one host and one
+  run). <span class="badge estimate">estimate</span> rows are vendor figures,
+  converted to MiB where needed — they are context, not measurements.
+</p>
+
+<noscript>
+  <p><strong>JavaScript is off, so the calculator is static.</strong> Measured rows:
+  native-gui-rs 16.84&nbsp;MiB RAM / 0.67&nbsp;MiB exe / 415.4&nbsp;ms; Tauri 29.64&nbsp;MiB
+  (excludes the WebView2 runtime) / 6.68&nbsp;MiB / 391.3&nbsp;ms; egui 65.58&nbsp;MiB /
+  3.67&nbsp;MiB / 738.8&nbsp;ms; iced 129.71&nbsp;MiB / 8.88&nbsp;MiB / 1222&nbsp;ms.
+  Vendor estimate: Electron ≈150&nbsp;MB RAM / ≈120&nbsp;MB bundle.</p>
+</noscript>
+
+<h2 id="fleet-total">What it adds up to</h2>
+<p class="sub" id="fleet-summary" role="status">
+  Move the slider to price a fleet.
+</p>
+<div class="cards" id="cards"></div>
+
+<h2 id="caveats">Read this before quoting the numbers</h2>
+<ul class="caveats">
+  <li><strong>One host, one run.</strong> The measured rows were produced on one
+  Windows 11 ARM64 machine under concurrent load. Time-to-window medians moved by
+  hundreds of milliseconds between runs, so treat cross-framework differences
+  under ~200&nbsp;ms as unproven until a quiesced runner reproduces them. Re-run
+  <code>scripts/benchmarks/run_comparison.ps1</code> before quoting publicly.</li>
+  <li><strong>Working set is the whole process</strong>, sampled three seconds
+  after the window appears. Widget graphs are identical (empty windows), so this is
+  the framework floor — not a budget for your application.</li>
+  <li><strong>Runtime prerequisites are excluded.</strong> Tauri's row excludes the
+  WebView2 runtime (a system component); the Linux native lane similarly excludes
+  GTK4. A binary size without its exclusions is marketing.</li>
+  <li><strong>Tauri's time-to-window is not "page ready".</strong> Its shell window
+  appears before WebView2 finishes loading, which is exactly the right column to
+  pair with RAM when judging runtime cost.</li>
+  <li><strong>Electron was not measured here.</strong> Its row is the vendor's
+  estimate for a minimal app, converted from MB to MiB; treat it as context. The
+  measured Tauri row is the strongest webview-shell data point this project has.</li>
+  <li><strong>egui and iced are a different architecture, not a slower webview.</strong>
+  They render their own pixels: lighter than a browser engine, heavier than the
+  platform's controls, and they inherit the accessibility and native-fidelity work
+  that comes with not using those controls.</li>
+</ul>
+
+<footer>
+  <p>
+    Sources: <a href="the-webview-tax.md">The WebView Tax</a> ·
+    <a href="benchmarks/comparison.md">framework comparison</a> ·
+    <a href="benchmark-results.md">benchmark results</a>.
+    Regenerate every measured number with
+    <code>scripts/benchmarks/run_comparison.ps1</code>.
+  </p>
+  <a class="cta" href="https://github.com/chrisliebert/native-gui-rs">native-gui-rs on GitHub</a>
+</footer>
+
+<script>
+"use strict";
+/* Data rows. Sources (do not edit without updating them first):
+ * - measured: docs/benchmarks/comparison.md (2026-09-14, Windows 11 ARM64;
+ *   release exe MiB, time-to-window median ms, working set MiB).
+ * - estimate: docs/the-webview-tax.md vendor figures, MB -> MiB
+ *   (value / 1.048576, rounded to whole MiB, flagged in the UI).
+ */
+var FRAMEWORKS = [
+  { id: "native",   name: "native-gui-rs (Win32)", kind: "measured",
+    ramMib: 16.84, diskMib: 0.67, startupMs: 415.4, custom: false,
+    note: "gui_widget_window example, windows-backend — the platform's own controls." },
+  { id: "tauri",    name: "Tauri 2 (WebView2 shell)", kind: "measured",
+    ramMib: 29.64, diskMib: 6.68, startupMs: 391.3, custom: false,
+    note: "Excludes the WebView2 runtime; time-to-window is shell-window, not page-ready." },
+  { id: "egui",     name: "egui 0.32 (own pixels)", kind: "measured",
+    ramMib: 65.58, diskMib: 3.67, startupMs: 738.8, custom: true,
+    note: "eframe/glow minimal app." },
+  { id: "iced",     name: "iced 0.13 (own pixels)", kind: "measured",
+    ramMib: 129.71, diskMib: 8.88, startupMs: 1222.0, custom: true,
+    note: "wgpu + tiny-skia features." },
+  { id: "electron", name: "Electron (vendor estimate)", kind: "estimate",
+    ramMib: 143, diskMib: 114, startupMs: null, custom: false,
+    note: "Vendor estimate for a comparable minimal app (~150 MB RAM / ~120 MB bundle), converted to MiB. Not measured in this project." }
+];
+
+var BASELINE_ID = "native";
+
+function fmtMib(value) {
+  if (value >= 1024) {
+    return (value / 1024).toFixed(value >= 10240 ? 0 : 2) + " GiB";
+  }
+  if (value >= 100) {
+    return Math.round(value) + " MiB";
+  }
+  return value.toFixed(2) + " MiB";
+}
+
+function fmtMs(value) {
+  return value === null ? "not measured" : value + " ms";
+}
+
+function fmtCount(value) {
+  return value.toLocaleString("en-US");
+}
+
+function baseline() {
+  return FRAMEWORKS.filter(function (f) { return f.id === BASELINE_ID; })[0];
+}
+
+function visible() {
+  var showCustom = document.getElementById("customs").checked;
+  return FRAMEWORKS.filter(function (f) { return showCustom || !f.custom; });
+}
+
+function render() {
+  var count = instanceCount();
+  var rows = visible();
+  var base = baseline();
+
+  document.getElementById("fleet-col").textContent = "RAM for " + fmtCount(count) + " instance(s)";
+
+  var tbody = document.querySelector("#results-table tbody");
+  tbody.textContent = "";
+  rows.forEach(function (f) {
+    var tr = document.createElement("tr");
+
+    var name = document.createElement("td");
+    name.appendChild(document.createTextNode(f.name + " "));
+    var badge = document.createElement("span");
+    badge.className = "badge " + f.kind;
+    badge.textContent = f.kind === "measured" ? "measured" : "estimate";
+    name.appendChild(badge);
+    var note = document.createElement("div");
+    note.className = "hint";
+    note.textContent = f.note;
+    name.appendChild(note);
+    tr.appendChild(name);
+
+    [fmtMib(f.ramMib), fmtMib(f.diskMib), fmtMs(f.startupMs), fmtMib(f.ramMib * count)]
+      .forEach(function (text) {
+        var td = document.createElement("td");
+        td.className = "num";
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+    tbody.appendChild(tr);
+  });
+
+  var cards = document.getElementById("cards");
+  cards.textContent = "";
+  if (count <= 1) {
+    document.getElementById("fleet-summary").textContent =
+      "One instance per framework, side by side. Move the slider to price a fleet.";
+  } else {
+    document.getElementById("fleet-summary").textContent =
+      "Fleet of " + fmtCount(count) + " instances, baseline " + base.name + ". Savings are against the baseline row.";
+  }
+  rows.filter(function (f) { return f.id !== BASELINE_ID; }).forEach(function (f) {
+    var card = document.createElement("div");
+    card.className = "card";
+
+    var h = document.createElement("h3");
+    h.textContent = f.name;
+    card.appendChild(h);
+
+    var big = document.createElement("div");
+    big.className = "big";
+    big.textContent = fmtMib(f.ramMib * count) + " RAM";
+    card.appendChild(big);
+
+    var deltaRam = (f.ramMib - base.ramMib) * count;
+    var deltaDisk = (f.diskMib - base.diskMib) * count;
+    var d1 = document.createElement("div");
+    d1.className = "delta";
+    d1.textContent = "+" + fmtMib(deltaRam) + " vs " + base.name;
+    card.appendChild(d1);
+
+    var d2 = document.createElement("div");
+    d2.className = "delta";
+    d2.textContent = "+" + fmtMib(deltaDisk) + " on disk";
+    card.appendChild(d2);
+
+    if (f.startupMs !== null) {
+      var d3 = document.createElement("div");
+      d3.className = "hint";
+      var ratio = (f.startupMs / base.startupMs).toFixed(2);
+      d3.textContent = "Time-to-window " + ratio + "x the baseline (single launch, one host).";
+      card.appendChild(d3);
+    } else {
+      var na = document.createElement("div");
+      na.className = "hint";
+      na.textContent = "Startup not measured in this project.";
+      card.appendChild(na);
+    }
+
+    if (f.kind === "estimate") {
+      var est = document.createElement("div");
+      est.className = "esttag";
+      est.textContent = "estimate row — see the caveats.";
+      card.appendChild(est);
+    }
+    cards.appendChild(card);
+  });
+}
+
+function instanceCount() {
+  var raw = parseInt(document.getElementById("instances-num").value, 10);
+  if (isNaN(raw) || raw < 1) { raw = 1; }
+  return raw;
+}
+
+function syncFromRange() {
+  document.getElementById("instances-num").value = document.getElementById("instances").value;
+  render();
+}
+
+function syncFromNumber() {
+  var value = instanceCount();
+  var range = document.getElementById("instances");
+  if (value <= parseInt(range.max, 10)) {
+    range.value = value;
+  } else {
+    range.value = range.max;
+  }
+  render();
+}
+
+document.getElementById("instances").addEventListener("input", syncFromRange);
+document.getElementById("instances-num").addEventListener("input", syncFromNumber);
+document.getElementById("customs").addEventListener("change", render);
+render();
+</script>
+</body>
+</html>

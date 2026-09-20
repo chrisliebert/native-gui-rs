@@ -7,6 +7,16 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- The "WebView Tax" calculator page (BIZ-002, B-193, docs): `docs/webview-tax-calculator.html`
+  is a dependency-free, single-file page that prices webview-shell overhead for one
+  app or a fleet of thousands — per-instance RAM and release-exe size from the
+  measured `docs/benchmarks/comparison.md` rows (native-gui-rs 16.84 MiB / 0.67 MiB,
+  Tauri 29.64 MiB / 6.68 MiB excluding the WebView2 runtime, egui 65.58 MiB / 3.67 MiB,
+  iced 129.71 MiB / 8.88 MiB) — with Electron kept as a clearly badged vendor estimate,
+  the one-host/one-run and sub-200 ms caveats printed next to the numbers, and no
+  remote assets or tracking. `scripts/check_webview_tax_calculator.py` re-derives
+  every figure from the source documents and runs a DOM-stub render smoke
+  (`scripts/webview_tax_calculator_smoke.mjs`); `docs/README.md` indexes the page.
 - Per-tool accessible names for toolbars (DEFENSE2-003, B-412, library):
   `ToolSpec` gains `accessible_label` plus `ToolSpec::with_accessible_label`
   and `ToolSpec::accessible_name()` (explicit override, `label` fallback), so
