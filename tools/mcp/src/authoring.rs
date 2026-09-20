@@ -20,15 +20,17 @@
 //!   `src/`: every insertion is reviewed in context.
 //! - [`docs_lookup`] — heading-first search over `docs/`, `book/`, and the
 //!   skills, so answers can cite a file and heading instead of re-grepping.
+//! - [`design_validate`] — validates one `.ngrs-design.json` through the
+//!   library design model (`native_gui_rs::design`, moved there by B-484) and
+//!   returns path-addressed errors plus a document summary (MCP-006b-1,
+//!   B-533). `design_to_rust` generation is the second half (B-534).
 //!
-//! Design decision (MCP-004 scope): `design_validate`/`design_to_rust` are
-//! **deferred**. The `.ngrs-design.json` model lives in
-//! `examples/common/wysiwyg_editor/`, and duplicating its schema here would
-//! create a second source of truth — the spike's kill criterion says to ship
-//! the pure, low-maintenance tools and defer generation until the design model
-//! moves into the library. That move is filed as a follow-up backlog row.
+//! Design decision (MCP-004 scope): the tools stay pure and low-maintenance —
+//! `design_validate` is a thin shell over the library so there is no second
+//! schema to drift, and code generation is gated on the model move (B-484,
+//! landed) plus the builder plan's Bet 4 check.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use native_gui_rs::{abstractable_widget_types, WidgetKind, WidgetProperty, WidgetSpec};
@@ -1189,6 +1191,71 @@ pub fn docs_lookup(repo_root: &Path, arguments: &Value) -> ToolResult {
     }))
 }
 
+// ---------------------------------------------------------------------------
+// design_validate
+// ---------------------------------------------------------------------------
+
+/// Validates one `.ngrs-design.json` document through the library model
+/// (MCP-006b-1, backlog B-533).
+///
+/// `native_gui_rs::design::json::load` runs the version gate, the structural
+/// invariants (schema, ids, parentage, ordering), and the per-kind property
+/// guards, so this tool is a thin shell: a valid document comes back with a
+/// summary (schema/version/title/node count/kind histogram) and an invalid one
+/// with the library's path-addressed errors, both as a normal result so an
+/// agent can iterate on the document text. Only malformed *arguments* are tool
+/// errors.
+pub fn design_validate(repo_root: &Path, arguments: &Value) -> ToolResult {
+    let _ = repo_root;
+    let source = optional_str(arguments, "json")?
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| {
+            ToolError::InvalidArguments(
+                "json is required (the `.ngrs-design.json` document text)".to_owned(),
+            )
+        })?;
+    if source.len() > 2_000_000 {
+        return Err(ToolError::InvalidArguments(
+            "json must be at most 2,000,000 bytes".to_owned(),
+        ));
+    }
+
+    match native_gui_rs::design::json::load(source) {
+        Ok(doc) => {
+            let mut kinds: BTreeMap<&'static str, usize> = BTreeMap::new();
+            for node in &doc.nodes {
+                *kinds
+                    .entry(native_gui_rs::design::json::kind_name(node.kind))
+                    .or_default() += 1;
+            }
+            to_text(&json!({
+                "valid": true,
+                "errors": [],
+                "summary": {
+                    "schema": doc.schema,
+                    "version": doc.version,
+                    "title": doc.window.title,
+                    "width": doc.window.width,
+                    "height": doc.window.height,
+                    "nodes": doc.nodes.len(),
+                    "kinds": kinds,
+                },
+                "notes": [
+                    "Paths in errors are document-relative (schema/version/nodes[i]...).",
+                    "The model lives in native_gui_rs::design (B-484); generation is design_to_rust (B-534).",
+                ],
+            }))
+        }
+        Err(errors) => to_text(&json!({
+            "valid": false,
+            "errors": errors
+                .iter()
+                .map(|error| json!({ "path": error.path, "message": error.message }))
+                .collect::<Vec<_>>(),
+        })),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1399,5 +1466,71 @@ mod tests {
         assert_eq!(err.kind(), "invalid_arguments");
         let err = docs_lookup(&repo, &json!({ "topic": "x", "limit": 0 })).expect_err("limit");
         assert_eq!(err.kind(), "invalid_arguments");
+    }
+
+    /// Round-trips a document built (and saved) by the library itself, so the
+    /// tool's acceptance is exactly the library's: the same model the WYSIWYG
+    /// example and `design_to_rust` consume.
+    fn valid_design_json() -> String {
+        let mut doc = native_gui_rs::design::document::DesignDocument::new("Tool test");
+        let window = doc.window_node().expect("a new document owns a window").id;
+        let mut label = native_gui_rs::design::document::DesignNode::new(
+            native_gui_rs::design::document::NodeId(0),
+            WidgetKind::Label,
+            Some(window),
+        );
+        label.props.text = Some("Hello".to_owned());
+        doc.add_node(label);
+        native_gui_rs::design::json::save(&doc).expect("a valid document serializes")
+    }
+
+    #[test]
+    fn design_validate_round_trips_a_library_document() {
+        let result = design_validate(Path::new("."), &json!({ "json": valid_design_json() }))
+            .expect("tool result");
+        let payload: Value = serde_json::from_str(&result).expect("json");
+        assert_eq!(payload["valid"], true);
+        assert_eq!(payload["errors"], json!([]));
+        assert_eq!(payload["summary"]["title"], "Tool test");
+        assert_eq!(payload["summary"]["nodes"], 2);
+        assert_eq!(payload["summary"]["version"], 1);
+        assert_eq!(payload["summary"]["kinds"]["Window"], 1);
+        assert_eq!(payload["summary"]["kinds"]["Label"], 1);
+    }
+
+    #[test]
+    fn design_validate_reports_path_addressed_errors() {
+        let mut value: Value = serde_json::from_str(&valid_design_json()).expect("json");
+        let duplicate = value["nodes"][1].clone();
+        value["nodes"]
+            .as_array_mut()
+            .expect("nodes array")
+            .push(duplicate);
+        let result = design_validate(Path::new("."), &json!({ "json": value.to_string() }))
+            .expect("tool result");
+        let payload: Value = serde_json::from_str(&result).expect("json");
+        assert_eq!(payload["valid"], false);
+        let errors = payload["errors"].as_array().expect("errors array");
+        assert!(!errors.is_empty(), "a duplicate id is rejected");
+        assert!(
+            errors
+                .iter()
+                .all(|error| error["path"].as_str().is_some_and(|path| !path.is_empty())),
+            "every error is path-addressed: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn design_validate_rejects_missing_and_malformed_input() {
+        let err = design_validate(Path::new("."), &json!({})).expect_err("missing json");
+        assert_eq!(err.kind(), "invalid_arguments");
+        let err = design_validate(Path::new("."), &json!({ "json": "   " })).expect_err("blank");
+        assert_eq!(err.kind(), "invalid_arguments");
+
+        let result =
+            design_validate(Path::new("."), &json!({ "json": "{ not json" })).expect("tool result");
+        let payload: Value = serde_json::from_str(&result).expect("json");
+        assert_eq!(payload["valid"], false);
+        assert_eq!(payload["errors"][0]["path"], "$");
     }
 }

@@ -554,6 +554,20 @@ impl Server {
                 }),
                 &READ_HINTS,
             ),
+            tool(
+                "design_validate",
+                "Design document validation",
+                "Validates one `.ngrs-design.json` document through the library design model: returns valid plus path-addressed errors, or a summary (schema, version, title, node count, kind histogram). Read-only.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "json": { "type": "string", "description": "The full `.ngrs-design.json` document text (at most 2 MB)." },
+                    },
+                    "required": ["json"],
+                    "additionalProperties": false,
+                }),
+                &READ_HINTS,
+            ),
         ])
     }
 
@@ -566,6 +580,7 @@ impl Server {
             "new_widget_scaffold" => authoring::new_widget_scaffold(&self.repo_root, arguments),
             "new_example_pair" => authoring::new_example_pair(&self.repo_root, arguments),
             "docs_lookup" => authoring::docs_lookup(&self.repo_root, arguments),
+            "design_validate" => authoring::design_validate(&self.repo_root, arguments),
             "example_parity" => self.tool_example_parity(),
             "backlog_query" => backlog::query(&self.repo_root, arguments),
             "backlog_validate" => backlog::validate(&self.repo_root),
@@ -986,7 +1001,8 @@ mod tests {
                 "ui_snippet",
                 "new_widget_scaffold",
                 "new_example_pair",
-                "docs_lookup"
+                "docs_lookup",
+                "design_validate",
             ]
         );
         for entry in tools {
