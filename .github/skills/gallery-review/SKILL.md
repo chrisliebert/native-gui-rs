@@ -46,12 +46,14 @@ git restore -- docs/screenshots/manifest.json docs/screenshot-gallery.md docs/sc
 
 ## Step 2 — Lane coverage inventory
 
-Read the manifest `summary` (or run `--stats`). Lane rules:
+Read the manifest `summary` (or run `--stats`). Counts move with every re-capture —
+the numbers below record the 2026-09-20 state of 57 examples, so treat them as the
+shape to expect and let `--stats` decide. Lane rules:
 
-- **windows (Win32)** — fully verifiable on a Windows host (build + capture + visual).
-- **linux (GTK4)** — headless reference lane; needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
-- **linux-xfce4 (GTK4)** — live-desktop host lane captured on a real XFCE4/X11 session (55/56; `gui_photo_gallery` excluded pending B-473 because its unpainted grid area lets the screen behind show through). Re-capture on that host with `bash scripts/capture_linux_xfce4_screenshots.sh --example <name>` (needs wmctrl + xwd + Pillow); captures are PID-scoped and cropped clear of the panel, so a whole-desktop grab is impossible by construction.
-- **macos (Cocoa)** — captured (49 assets): 31 frames were re-cropped in place (B-446) and 18 are known defective pending an on-Mac re-capture (B-447/B-448). `scripts/capture_macos_screenshots.sh` is window-scoped and size-validated (a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Compile/test claims belong to the `macos-verify` skill.
+- **windows (Win32)** — fully verifiable on a Windows host (build + capture + visual). Currently 53/57: the three never-captured cells of B-495 (`gui_calendar_planner`, `gui_folder_watcher`, `gui_spreadsheet`) plus `gui_showcase` (B-513); re-capture in the B-460 re-baseline batch.
+- **linux (GTK4)** — headless reference lane; needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending. Currently 55/57: `gui_preferences` (B-489) and `gui_showcase` (B-513 — the wrong-folder destination bug is fixed; the cell is captured with the B-489 batch).
+- **linux-xfce4 (GTK4)** — live-desktop host lane captured on a real XFCE4/X11 session. Currently 57/57, including the `gui_photo_gallery` cell that B-473 unblocked. Re-capture on that host with `bash scripts/capture_linux_xfce4_screenshots.sh --example <name>` (needs wmctrl + xwd + Pillow); captures are PID-scoped and cropped clear of the panel, so a whole-desktop grab is impossible by construction.
+- **macos (Cocoa)** — currently 31/57 committed assets. The 18 defective cells (one leaked frame included) were quarantined/deleted under B-447/B-448/B-480 and must be re-captured on a Mac through the hardened `scripts/capture_macos_screenshots.sh` (window-scoped, size-validated — a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Count defects from the manifest, never from leftover files. Compile/test claims belong to the `macos-verify` skill.
 - **android / ios** — `planned`; no captures expected. Do not file defects against empty lanes.
 
 ## Step 3 — Visual sweep

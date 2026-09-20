@@ -952,3 +952,17 @@ without writing it. (2) The anchor-query shape (`Ui::visible_anchor(widget_id)`)
 capability identifier (`scroll_anchor`) should be frozen with the implementation row. (3) `RowKey`
 is a `u64` payload because every in-repo consumer can key rows numerically; a generic
 `RowSet<K>` can follow if adopters need string keys.
+
+**Delivered (B-523, 2026-09-20).** The shared core and Mock reference landed: `src/rows.rs`
+(`RowKey`/`RowSet`/`RowDelta`/`diff`, ported from the oracle prototype with unit tests for
+insert/edit/move/no-op classification, duplicate rejection, selection helpers, and multi-select
+remapping), `WidgetSpec.keyed_rows`, `Ui::set_rows_keyed` (duplicate-key rejection via
+`GuiError::Backend("duplicate row key <n>")`, free no-op with zero writes proven against the Mock
+`row_writes` counter, order-from-caller, selection-follow with one `SelectionChanged` on an index
+change, removal clearing the selection with one `SelectionChanged { selected: None, index: None }`,
+and multi-select filtering with one `MultiSelectionChanged` when the index set changed),
+`Ui::clear_selection` + `Backend::clear_selection` (Mock implemented; native lanes report the typed
+`UnsupportedCapability` until B-524), and the frozen anchor query `Ui::visible_anchor` +
+`Backend::visible_anchor` (capability id `scroll_anchor`; Mock answers `Ok(None)`). Native keyed
+apply (GTK `ListStore` splice/row reuse, Win32 item patching, Cocoa `beginUpdates`) plus native
+`clear_selection` and scroll re-anchoring are B-524.

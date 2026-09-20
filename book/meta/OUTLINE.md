@@ -39,7 +39,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.7 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.9 | polished* |
-| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.8 | polished* |
+| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.7 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.7 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 6.9 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.2 | polished* |
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,157 words ≈ **257.2 pages** (`python scripts/check_book.py --pages` is
+77,422 words ≈ **258.1 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -115,7 +115,8 @@ note (B-400). The 2026-09-20 reading added the Chapter 33 footprint figures
 `docs/benchmarks/comparison.md`) to close the Part V visual-grounding set
 (B-424), then the Part VI and Appendix A visual grounding (B-425): the Chapter 34
 contributor-pipeline figure, the Chapter 35 horizon figure, and Appendix A's
-visual atlas (one committed capture per `WidgetKind`).
+visual atlas (one committed capture per `WidgetKind`), and finally the
+Chapter 13 keyed-updates section for the DX-009 landing (B-523).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -125,13 +126,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.3 |
 | Part I | 68 | 34.9 |
-| Part II | 138 | 82.5 |
+| Part II | 138 | 83.4 |
 | Part III | 104 | 45.4 |
 | Part IV | 68 | 33.4 |
 | Part V | 74 | 27.2 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 15.3 |
-| **Total** | **523** | **257.2** |
+| **Total** | **523** | **258.1** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

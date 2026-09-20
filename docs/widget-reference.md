@@ -31,8 +31,8 @@ Widget lifecycle APIs (all widgets, all backends):
 Widget-family-specific APIs:
 - Checkable: `Ui::set_checked(...)`
 - Numeric/range: `Ui::set_value(...)`, `Ui::set_range(...)`, `Ui::set_step(...)`
-- Selection: `Ui::set_selected_index(...)`
-- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`
+- Selection: `Ui::set_selected_index(...)`, `Ui::clear_selection(...)` — `clear_selection` clears the shared state and forwards to lanes that implement `Backend::clear_selection` (Mock today; native lane keyed apply is B-524)
+- Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`, `Ui::set_rows_keyed(...)` — keyed row updates by `RowKey` (DX-009, [Keyed row updates](#keyed-row-updates-dx-009))
 - Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK and Win32 route through the OS clipboard (Win32 `CF_UNICODETEXT` via `OpenClipboard`/`GlobalAlloc`, B-053), with an in-memory `Ui` mirror fallback
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
@@ -542,6 +542,17 @@ Use this quick index to jump directly to a widget section.
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
 - Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending).
 - Example: `examples/gui_widget_data_grid.rs`
+
+### Keyed row updates (DX-009)
+
+`Ui::set_rows_keyed(widget_id, &[RowSet]) -> GuiResult<RowDelta>` applies a row set whose identity is an application-owned `RowKey`, for `DataList`, `ListView`, and `DataGrid`. The submitted vector defines display order; cells replace verbatim; the returned `RowDelta` classifies `inserted`/`updated`/`removed`/`moved`/`unchanged`.
+
+- Duplicate keys are rejected with `GuiError::Backend("duplicate row key <n>")`; the previous rows and selection stay untouched.
+- A no-op call (equal keys, order, and cells) returns an all-zero delta and performs no backend write at all.
+- Selection follows keys: the widget keeps the selected *key*, not the index. A surviving key keeps the user's place across inserts, removals, and reorders (one `UiEvent::SelectionChanged` when its index changed), a removed key clears the selection with one `SelectionChanged { selected: None, index: None }`, and multi-select membership is filtered by key with a `MultiSelectionChanged` only when the index set actually changed.
+- `Ui::clear_selection(widget_id)` clears selection state on selection-capable widgets; `Ui::visible_anchor(widget_id)` reports the scroll anchor when a lane can observe it (capability id `scroll_anchor`; `Ok(None)` means no anchor to preserve, the typed capability error means the lane cannot report one — Mock answers `Ok(None)`).
+
+Shared model: `native_gui_rs::{RowKey, RowSet, RowDelta}` plus the pure `native_gui_rs::rows::diff`. Status: the shared core plus Mock reference landed (B-523); per-lane keyed patching, native `clear_selection`, and scroll re-anchoring are B-524, so native lanes currently apply keyed sets through the whole-set setters with the same classification and selection rules.
 
 ### Canvas
 

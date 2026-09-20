@@ -58,6 +58,45 @@ when the data changed (below).
 ![DataList widget with selection on Windows](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)
 *Figure 13.2: The DataList widget rendering homogeneous list items on Windows Win32 (gui_widget_data_list).*
 
+### Keyed updates (identity-first)
+
+Eager writes reload the whole list: scroll position resets, row widgets rebuild, and
+apps keep parallel index-to-identity vectors by hand. `Ui::set_rows_keyed` is the
+identity-first alternative for `DataList`, `ListView`, and `DataGrid`:
+
+```rust
+use native_gui_rs::{RowDelta, RowSet};
+
+let delta: RowDelta = ui.set_rows_keyed(list, &[
+    RowSet::new(1, &["Backlog"]),
+    RowSet::new(2, &["Doing"]),
+])?;
+```
+
+Identity is an application-owned `RowKey`; the submitted vector defines display
+order, cells replace verbatim, and the returned `RowDelta` classifies what changed
+(`inserted`/`updated`/`removed`/`moved`/`unchanged`). Two properties make it worth
+adopting:
+
+- **A no-op is free.** Equal keys, order, and cells return an all-zero delta and
+  perform no backend write at all — the sync discipline below, extended from "did
+  the data change" to "did the diff change anything".
+- **Selection keeps the key, not the index.** A surviving key follows its row
+  through inserts, removals, and reorders (one `SelectionChanged` when its index
+  moved); a removed key clears the selection with an explicit
+  `SelectionChanged { selected: None, index: None }` instead of a silent reset; and
+  multi-select membership is filtered by key with a `MultiSelectionChanged` only
+  when the index set actually changed. Duplicate keys are rejected before anything
+  is touched, so a rejected call is always non-destructive.
+
+`Ui::clear_selection` clears selection state explicitly, and `Ui::visible_anchor`
+reports the scroll anchor where a lane can observe it (capability id
+`scroll_anchor`; `Ok(None)` means no anchor to preserve, the typed capability error
+means the lane cannot report one). The shared model and Mock reference landed as the
+design's first phase; per-lane keyed patching is the second, so native lanes apply
+keyed sets through the whole-set setters with the same classification and selection
+rules.
+
 ### Trees
 
 `TreeView` content is hierarchical:

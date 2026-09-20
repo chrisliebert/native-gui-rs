@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 66 — Keyed collection updates (B-523, 2026-09-20)
+
+- Scope: `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`.
+- Changes: new Chapter 13 subsection "Keyed updates (identity-first)" documenting
+  `Ui::set_rows_keyed` for `DataList`/`ListView`/`DataGrid` — application-owned
+  `RowKey` identity, order-from-caller, the `RowDelta` classification, the free
+  no-op, selection-follow by key with explicit clear events, multi-select
+  filtering, and the `clear_selection`/`visible_anchor` accessors — with the
+  honest status note that the shared core + Mock reference landed first and
+  per-lane keyed patching follows in B-524. Ledger resynced to 258.1 pp /
+  77,422 words (Part II 83.4, Chapter 13 8.7); Chapter 13's source-map row gained
+  `src/rows.rs`.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50 files /
+  77,422 words / 258.1 pp; image sweep unchanged.
+- Trigger: B-523 landed (`src/rows.rs`, `Ui::set_rows_keyed`, Mock oracle).
+
 ## Pass 65 — Book visual-grounding epic verification (B-426, 2026-09-20)
 
 - Scope: whole book (`book/**`); `book/meta/OUTLINE.md` verified, not changed (the
