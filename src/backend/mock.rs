@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
+use crate::menus::MenuItemStates;
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::rows::KeyedRowCapabilities;
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
@@ -54,6 +55,10 @@ pub struct MockBackend {
     /// Live menu-item labels (MENU-002, B-395): set at creation, replaced by
     /// `set_menu_item_text`, dropped with the item.
     pub menu_item_text: HashMap<MenuItemId, String>,
+    /// Shared checked/radio state recorded by `set_menu_item_checked` and
+    /// `declare_menu_radio_group` (CAP-027, B-278); `toggle_menu_item` reuses
+    /// the same rule to simulate a user.
+    pub(crate) menu_item_states: MenuItemStates,
     /// Row slot minted for each submenu by the shared model, so submenu rows
     /// live in the same ordered list as items without sharing their id space.
     pub menu_submenu_slots: HashMap<MenuId, MenuItemId>,
@@ -101,6 +106,54 @@ impl MockBackend {
         // interval.
         let (_, cvar) = &*self.wake_signal;
         cvar.notify_all();
+    }
+
+    /// Simulates the user toggling a checkable menu item (CAP-027, B-278).
+    ///
+    /// The shared rule runs first — flipping the item and unchecking radio
+    /// peers — and one [`UiEvent::MenuItemToggled`] is pushed per changed item
+    /// (owner first, then peers in declaration order), mirroring
+    /// [`MockBackend::click_tool`]'s one-event-per-changed-tool rule.
+    pub fn toggle_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let menu_id = self
+            .menus
+            .iter()
+            .find_map(|(menu_id, items)| items.contains(&item_id).then_some(*menu_id));
+        let Some(menu_id) = menu_id else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let next = !self.menu_item_states.is_checked(item_id);
+        let changed = self.menu_item_states.set_checked(item_id, next);
+        for changed_id in changed {
+            let owner = self
+                .menus
+                .iter()
+                .find_map(|(menu, items)| items.contains(&changed_id).then_some(*menu))
+                .unwrap_or(menu_id);
+            self.push_event(UiEvent::MenuItemToggled {
+                menu_id: owner,
+                item_id: changed_id,
+                checked: self.menu_item_states.is_checked(changed_id),
+            });
+        }
+        Ok(())
+    }
+
+    /// Checked state recorded for a menu item, or `None` when the id is
+    /// unknown (CAP-027, B-278).
+    pub fn menu_item_checked(&self, item_id: MenuItemId) -> Option<bool> {
+        self.menus
+            .values()
+            .any(|items| items.contains(&item_id))
+            .then(|| self.menu_item_states.is_checked(item_id))
+    }
+
+    /// Whether the item was declared part of a radio group (CAP-027).
+    pub fn menu_item_radio(&self, item_id: MenuItemId) -> bool {
+        self.menu_item_states.is_radio(item_id)
     }
 
     pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
@@ -380,6 +433,29 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_menu_item_checked(
+        &mut self,
+        item_id: MenuItemId,
+        checked: bool,
+        _radio: bool,
+    ) -> GuiResult<()> {
+        let known = self.menus.values().any(|items| items.contains(&item_id));
+        if !known {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        self.menu_item_states.set_checked(item_id, checked);
+        Ok(())
+    }
+
+    fn declare_menu_radio_group(&mut self, item_ids: &[MenuItemId]) -> GuiResult<()> {
+        self.menu_item_states
+            .declare_group(item_ids)
+            .map_err(|error| GuiError::Backend(error.to_string()))
+    }
+
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
         let known = self.menus.values().any(|items| items.contains(&item_id));
         if !known {
@@ -425,6 +501,7 @@ impl Backend for MockBackend {
         }
         self.menu_item_text.remove(&item_id);
         self.menu_item_enabled.remove(&item_id);
+        self.menu_item_states.forget(item_id);
         self.menu_shortcuts.remove(&item_id);
         Ok(())
     }
@@ -450,6 +527,7 @@ impl Backend for MockBackend {
         for item in orphaned {
             self.menu_item_text.remove(&item);
             self.menu_item_enabled.remove(&item);
+            self.menu_item_states.forget(item);
             self.menu_shortcuts.remove(&item);
         }
         Ok(())

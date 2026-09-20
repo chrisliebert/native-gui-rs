@@ -54,6 +54,7 @@ the manual step.
 | CL-017 | App-style example pairs ship for file manager, paint, photo gallery, and WYSIWYG | `README.md`, `docs/example-gallery.md` | screenshot | `examples/gui_file_manager.rs`, `docs/screenshots/windows/apps/gui_file_manager.png` | partial | `B-338`, `B-448` |
 | CL-018 | *The Native Contract* documents the shared contract and its maintenance | `book/README.md`, `docs/README.md` | measured | `book/SUMMARY.md`, `scripts/check_book.py` | partial | `B-377` |
 | CL-019 | The composed showcase application demonstrates the portable surface in one window (thirteen pages) | `README.md` example table, `docs/testing-matrix.md`, `docs/showcase-app-design.md` | screenshot | `examples/gui_showcase.rs`, `examples/mock_showcase.rs`, `docs/screenshots/linux-xfce4/apps/gui_showcase.png` | partial | `B-507`, `B-508` |
+| CL-020 | Checkable and radio menu items with per-lane rendering (CAP-027) | `docs/widget-reference.md`, `docs/widget-expansion-roadmap.md` | native-smoke | `src/menus.rs`, `src/ui.rs`, `tests/functional_flow.rs`, `src/backend/linux_gtk.rs` | partial | `B-538` |
 
 ## Maintenance
 

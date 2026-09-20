@@ -9,7 +9,7 @@ use crate::async_ui::{
 use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
-use crate::menus::{MenuId, MenuItemId};
+use crate::menus::{MenuId, MenuItemId, MenuItemStates};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
 use crate::rows::{self, KeyedRowCapabilities, RowDelta, RowSet};
@@ -617,6 +617,38 @@ pub trait Backend {
         ))
     }
 
+    /// Sets the checked state of a menu item (CAP-027, B-278).
+    ///
+    /// `radio` is the shared model's hint that the item belongs to a radio
+    /// group, so lanes with a separate radio affordance (Win32
+    /// `MF_RADIOCHECK`) can draw it. Default:
+    /// [`GuiError::UnsupportedCapability`] — a lane without a checked-state
+    /// mapping must not pretend the menu moved.
+    fn set_menu_item_checked(
+        &mut self,
+        _item_id: MenuItemId,
+        _checked: bool,
+        _radio: bool,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "menu_item_checked".to_owned(),
+        ))
+    }
+
+    /// Declares menu items as one radio group (CAP-027, B-278).
+    ///
+    /// The shared model owns the exclusivity rule; this call tells the lane
+    /// about the membership so it can render its native radio affordance and
+    /// uncheck peers on a user toggle where it observes one. Lanes whose menus
+    /// have no separate radio glyph accept the declaration and render check
+    /// marks; a lane that cannot represent groups at all answers the typed
+    /// `UnsupportedCapability("menu_radio_group")`.
+    fn declare_menu_radio_group(&mut self, _item_ids: &[MenuItemId]) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "menu_radio_group".to_owned(),
+        ))
+    }
+
     /// Relabels an existing menu item (MENU-002, B-395).
     ///
     /// State-driven menus (recent-file lists, session lists, plugin menus)
@@ -673,6 +705,10 @@ pub struct Ui<B: Backend> {
     /// Row slot minted for each submenu, kept out of the item-id space used
     /// by real items (MENU-002, B-395).
     submenu_slots: HashMap<MenuId, MenuItemId>,
+    /// Shared checked/radio state for menu items (CAP-027, B-278): menus are
+    /// action ids, so the state lives here keyed by item and is mirrored into
+    /// the lane through `Backend::set_menu_item_checked`.
+    menu_item_states: MenuItemStates,
     next_id: u64,
     next_menu_id: u64,
     next_menu_item_id: u64,
@@ -715,6 +751,7 @@ impl<B: Backend> Ui<B> {
             menu_item_to_menu: HashMap::new(),
             menu_parents: HashMap::new(),
             submenu_slots: HashMap::new(),
+            menu_item_states: MenuItemStates::default(),
             next_id: 1,
             next_menu_id: 1,
             next_menu_item_id: 1,
@@ -873,6 +910,101 @@ impl<B: Backend> Ui<B> {
         self.backend.set_menu_item_enabled(item_id, enabled)
     }
 
+    /// Sets the checked state of a menu item (CAP-027, B-278).
+    ///
+    /// Menus are action ids, so state lives on the item; a radio-group member
+    /// also unchecks its peers through the same seam. The call is programmatic
+    /// and silent (no `MenuItemToggled`), and returns every item whose state
+    /// actually changed — the item first, then peers in declaration order — so
+    /// an unchanged set forwards nothing to the lane. A lane that refuses one
+    /// of the changes is rolled back to its previous values, keeping the
+    /// shared model and the native menu in agreement.
+    pub fn set_menu_item_checked(
+        &mut self,
+        item_id: MenuItemId,
+        checked: bool,
+    ) -> GuiResult<Vec<MenuItemId>> {
+        if !self.menu_item_to_menu.contains_key(&item_id) {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        }
+        let previous = self.menu_item_states.clone();
+        let mut next = previous.clone();
+        let changed = next.set_checked(item_id, checked);
+        self.apply_menu_checked_changes(&previous, &next, &changed)?;
+        Ok(changed)
+    }
+
+    /// Declares menu items as one radio group (CAP-027, B-278).
+    ///
+    /// Every id must name a known item and belong to no other group; a
+    /// declaration is rejected — and changes nothing — otherwise. When several
+    /// members are already checked, the first in declaration order keeps its
+    /// check and the rest are cleared through the lane. The lane receives the
+    /// declaration so it can draw its native affordance (Win32
+    /// `MF_RADIOCHECK`); the exclusivity rule itself always stays in the
+    /// shared model.
+    pub fn declare_menu_radio_group(&mut self, item_ids: &[MenuItemId]) -> GuiResult<()> {
+        for item_id in item_ids {
+            if !self.menu_item_to_menu.contains_key(item_id) {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found: {}",
+                    item_id.0
+                )));
+            }
+        }
+        let previous = self.menu_item_states.clone();
+        let mut next = previous.clone();
+        next.declare_group(item_ids)
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+        let cleared = next.enforce_single_checked(item_ids);
+        // Tell the lane first: a refusal changes nothing anywhere. The shared
+        // model commits only once the peer clears applied.
+        self.backend.declare_menu_radio_group(item_ids)?;
+        self.apply_menu_checked_changes(&previous, &next, &cleared)?;
+        Ok(())
+    }
+
+    /// Returns the shared checked state for a menu item, or `None` when the
+    /// id is unknown (CAP-027, B-278).
+    pub fn menu_item_checked(&self, item_id: MenuItemId) -> Option<bool> {
+        self.menu_item_to_menu
+            .contains_key(&item_id)
+            .then(|| self.menu_item_states.is_checked(item_id))
+    }
+
+    /// Pushes a checked-state change list into the lane, rolling back the
+    /// already-applied items when one is refused, and commits the shared
+    /// state only after the lane accepted every change (CAP-027, B-278).
+    fn apply_menu_checked_changes(
+        &mut self,
+        previous: &MenuItemStates,
+        next: &MenuItemStates,
+        changed: &[MenuItemId],
+    ) -> GuiResult<()> {
+        for (index, item_id) in changed.iter().enumerate() {
+            let result = self.backend.set_menu_item_checked(
+                *item_id,
+                next.is_checked(*item_id),
+                next.is_radio(*item_id),
+            );
+            if let Err(error) = result {
+                for applied in changed[..index].iter().rev() {
+                    let _ = self.backend.set_menu_item_checked(
+                        *applied,
+                        previous.is_checked(*applied),
+                        previous.is_radio(*applied),
+                    );
+                }
+                return Err(error);
+            }
+        }
+        self.menu_item_states = next.clone();
+        Ok(())
+    }
+
     /// Relabels a menu item in place (MENU-002, B-395).
     ///
     /// State-driven menus (a recent-files list, session lists, plugin menus)
@@ -950,6 +1082,7 @@ impl<B: Backend> Ui<B> {
             items.retain(|item| *item != item_id);
         }
         self.menu_item_to_menu.remove(&item_id);
+        self.menu_item_states.forget(item_id);
         self.on_menu_item_selected.remove(&item_id);
         Ok(())
     }
@@ -991,6 +1124,7 @@ impl<B: Backend> Ui<B> {
             self.menu_parents.remove(&menu_id);
             for item in self.menus.remove(&menu_id).unwrap_or_default() {
                 self.menu_item_to_menu.remove(&item);
+                self.menu_item_states.forget(item);
                 self.on_menu_item_selected.remove(&item);
             }
         }
@@ -2606,6 +2740,19 @@ impl<B: Backend> Ui<B> {
                         tool.checked = *checked;
                     }
                 }
+            }
+        }
+        if let UiEvent::MenuItemToggled {
+            item_id, checked, ..
+        } = event
+        {
+            // A user toggle already moved the lane's own menu; mirroring the
+            // reported state (radio peers included, so a native group switch
+            // stays consistent here too) means the shared model never fights
+            // the user's last action and a later `set_menu_item_checked` only
+            // reports real differences.
+            if self.menu_item_to_menu.contains_key(item_id) {
+                self.menu_item_states.set_checked(*item_id, *checked);
             }
         }
         self.dispatch_registered_callbacks(event);
@@ -5178,6 +5325,102 @@ mod tests {
         assert!(
             matches!(&err, GuiError::Backend(message) if message.contains("Menu item not found")),
             "{err:?}"
+        );
+    }
+
+    #[test]
+    fn menu_item_checked_state_records_radio_exclusivity_and_validates() {
+        let mut ui = Ui::new(MockBackend::default());
+
+        let menu = ui.create_menu().expect("menu should be created");
+        let grid = ui.add_menu_item(menu, "Show grid").expect("menu item");
+        let rulers = ui.add_menu_item(menu, "Show rulers").expect("menu item");
+        assert_eq!(ui.menu_item_checked(grid), Some(false));
+
+        // Plain check first: only real changes are reported.
+        assert_eq!(
+            ui.set_menu_item_checked(grid, true).expect("check"),
+            vec![grid]
+        );
+        assert_eq!(
+            ui.set_menu_item_checked(grid, true).expect("idempotent"),
+            Vec::<MenuItemId>::new()
+        );
+        assert_eq!(ui.menu_item_checked(grid), Some(true));
+
+        // A radio declaration keeps the first checked member and clears the
+        // rest through the lane; later checks flip the peers.
+        ui.declare_menu_radio_group(&[grid, rulers]).expect("group");
+        assert_eq!(ui.menu_item_checked(grid), Some(true));
+        assert_eq!(ui.menu_item_checked(rulers), Some(false));
+        assert_eq!(
+            ui.set_menu_item_checked(rulers, true)
+                .expect("radio switch"),
+            vec![rulers, grid]
+        );
+        assert_eq!(ui.backend().menu_item_checked(grid), Some(false));
+        assert_eq!(ui.backend().menu_item_checked(rulers), Some(true));
+        assert!(ui.backend().menu_item_radio(rulers));
+
+        // Unknown items and bad declarations are rejected non-destructively.
+        let err = ui
+            .set_menu_item_checked(MenuItemId(9_999), true)
+            .expect_err("unknown items are rejected");
+        assert!(
+            matches!(&err, GuiError::Backend(message) if message.contains("Menu item not found")),
+            "{err:?}"
+        );
+        let err = ui
+            .declare_menu_radio_group(&[grid, grid])
+            .expect_err("duplicates are rejected");
+        assert!(matches!(&err, GuiError::Backend(_)), "{err:?}");
+        assert_eq!(ui.menu_item_checked(rulers), Some(true));
+
+        // Removing the item drops its state, so a reused id starts clean.
+        ui.remove_menu_item(rulers).expect("remove");
+        assert_eq!(ui.menu_item_checked(rulers), None);
+    }
+
+    #[test]
+    fn menu_item_toggle_events_mirror_into_the_shared_state() {
+        let mut ui = Ui::new(MockBackend::default());
+
+        let menu = ui.create_menu().expect("menu should be created");
+        let grid = ui.add_menu_item(menu, "Show grid").expect("menu item");
+        let rulers = ui.add_menu_item(menu, "Show rulers").expect("menu item");
+        ui.declare_menu_radio_group(&[grid, rulers]).expect("group");
+        ui.set_menu_item_checked(grid, true).expect("initial check");
+
+        // The Mock injector flips the item through the shared rule and reports
+        // one event per changed row.
+        ui.backend_mut().toggle_menu_item(rulers).expect("toggle");
+        let mut seen = Vec::new();
+        let dispatched = ui
+            .dispatch_events(|event| seen.push(event))
+            .expect("dispatch");
+        assert_eq!(dispatched, 2);
+        assert_eq!(
+            seen,
+            vec![
+                UiEvent::MenuItemToggled {
+                    menu_id: menu,
+                    item_id: rulers,
+                    checked: true,
+                },
+                UiEvent::MenuItemToggled {
+                    menu_id: menu,
+                    item_id: grid,
+                    checked: false,
+                },
+            ]
+        );
+        // The drain mirrored the toggle into the shared model, so the next
+        // programmatic set reports no difference against the user's choice.
+        assert_eq!(ui.menu_item_checked(rulers), Some(true));
+        assert_eq!(ui.menu_item_checked(grid), Some(false));
+        assert_eq!(
+            ui.set_menu_item_checked(rulers, true).expect("idempotent"),
+            Vec::<MenuItemId>::new()
         );
     }
 

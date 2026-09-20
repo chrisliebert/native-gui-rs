@@ -56,7 +56,7 @@ cargo run --example mock_showcase                           # headless walkthrou
 - Shared widget model (`Window`, `Container`, `Label`, `Button`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
-- Native menu APIs with selection callbacks
+- Native menu APIs with selection callbacks and checkable/radio item state
 - Container direction control (`Vertical` / `Horizontal`)
 - Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
 - Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)

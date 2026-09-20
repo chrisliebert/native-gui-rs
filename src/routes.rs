@@ -182,6 +182,7 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::ToolContext { widget_id, .. }
         | UiEvent::FocusChanged { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
+        | UiEvent::MenuItemToggled { .. }
         | UiEvent::DialogResponse { .. }
         | UiEvent::ThemeChanged { .. }
         | UiEvent::DisplayChanged { .. }

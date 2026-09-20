@@ -36,7 +36,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.2 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.7 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 8.0 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.9 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.7 | polished* |
@@ -103,7 +103,7 @@ single-screenshot-gallery docs reconciliation; the previous 2026-09-16 measureme
 covered the defense revision and the PG-002, NPC-002…NPC-005, WXEX-003/004,
 B-260, B-262, B-397, B-380, and APP-001 syncs):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,933 words ≈ **259.8 pages** (`python scripts/check_book.py --pages` is
+78,248 words ≈ **260.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). The 2026-09-19 measurement added the Chapter 21 session-protocol
 pointer for on-Mac contributors, the Chapter 25 live-desktop (XFCE4) capture-lane
 description, the GTK 4.10 migration corrections (DropDown/AlertDialog/FileDialog),
@@ -122,6 +122,9 @@ functional subsystems mapped onto the chapter's walkthrough, and the Chapter 13
 keyed-updates status refresh for the GTK lane landing (B-528). The same reading's
 DX-009 follow-up describes the Chapter 32 incremental Run preview (B-295): the
 preview patches its edit batches and keeps the full rebuild as the fallback oracle.
+The 2026-09-20 CAP-027 reading added the Chapter 10 checkable/radio menu-state
+subsection (B-278): state on the item, the change-list and declaration rules, the
+`MenuItemToggled`/`MenuItemSelected` split, and the per-lane rendering reality.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -131,13 +134,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.3 |
 | Part I | 68 | 35.2 |
-| Part II | 138 | 83.7 |
+| Part II | 138 | 84.7 |
 | Part III | 104 | 46.3 |
 | Part IV | 68 | 33.4 |
 | Part V | 74 | 27.4 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 15.3 |
-| **Total** | **523** | **259.8** |
+| **Total** | **523** | **260.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

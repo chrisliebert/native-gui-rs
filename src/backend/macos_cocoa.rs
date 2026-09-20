@@ -3088,6 +3088,44 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_menu_item_checked(
+        &mut self,
+        item_id: MenuItemId,
+        checked: bool,
+        _radio: bool,
+    ) -> GuiResult<()> {
+        let Some((menu_id, _)) = menu_item_key_for_id(&self.menu_items, item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let item = self.menu_items[&(menu_id, item_id)];
+        unsafe {
+            // `NSControlStateValueOn` is 1 and `Off` is 0. AppKit draws a
+            // check mark for both plain and radio intent — `NSMenuItem` has
+            // no portable radio glyph — so `_radio` is accepted and the row
+            // is check-marked (CAP-027, B-278).
+            let state: isize = if checked { 1 } else { 0 };
+            let _: () = msg_send![item, setState: state];
+        }
+        Ok(())
+    }
+
+    fn declare_menu_radio_group(&mut self, item_ids: &[MenuItemId]) -> GuiResult<()> {
+        // AppKit has no radio group for `NSMenuItem`s; the shared model owns
+        // exclusivity and the items render check marks (CAP-027, B-278).
+        for item_id in item_ids {
+            if menu_item_key_for_id(&self.menu_items, *item_id).is_none() {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found: {}",
+                    item_id.0
+                )));
+            }
+        }
+        Ok(())
+    }
+
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
         let Some((menu_id, _)) = menu_item_key_for_id(&self.menu_items, item_id) else {
             return Err(GuiError::Backend(format!(

@@ -1,5 +1,24 @@
 # Polish Log
 
+## Pass 71 — Checkable and radio menu items (B-278, 2026-09-20)
+
+- Scope: `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/meta/OUTLINE.md`; `docs/widget-reference.md`,
+  `docs/widget-expansion-roadmap.md` §15, `README.md`, and the claim ledger
+  outside the book.
+- Changes: Chapter 10 gains a "Checkable and radio rows" subsection — state on
+  the item (menus are action ids), the change-list and non-destructive
+  declaration rules, the one-event `MenuItemToggled` vs `MenuItemSelected`
+  contract, and the per-lane rendering reality (check marks on GTK/Cocoa,
+  `MF_RADIOCHECK` on Win32, Mock injection for oracles) — plus a coverage
+  bullet. The widget reference, roadmap section 15, the README capability
+  bullet, and ledger CL-020 were synced. Ledger resynced to 260.8 pp / 78,248
+  words (Chapter 10 8.0, Part II 84.7).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50
+  files / 78,248 words / 260.8 pp; `check_backlog.py` and `check_claims.py` 0
+  issues.
+- Trigger: B-278 (CAP-027) landed.
+
 ## Pass 70 — Incremental WYSIWYG preview (B-295, 2026-09-20)
 
 - Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`,

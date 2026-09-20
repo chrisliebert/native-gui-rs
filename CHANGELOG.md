@@ -7,6 +7,22 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Checkable and radio menu items (CAP-027, B-278, library): menu state now
+  lives on the item (`Ui::set_menu_item_checked`, `declare_menu_radio_group`,
+  `menu_item_checked`) with the radio-exclusive rule in the shared model —
+  `set_menu_item_checked` returns every item that actually changed and forwards
+  only real differences. GTK converts the row's `gio::SimpleAction` to a
+  stateful one on first write (same action name, no model rebuild) and reports
+  a user activation as `UiEvent::MenuItemToggled`; Win32 writes `CheckMenuItem`
+  with `MF_CHECKED`/`MF_RADIOCHECK`; Cocoa sets `NSMenuItem.state`; Mock
+  records the state for oracle tests (`toggle_menu_item`). The calculator's
+  View mode pair is now a radio group and the file manager's Show Hidden /
+  Dual Pane rows carry their state. Verified: `cargo test` (259 lib + 28
+  functional + 9 doc) including new `menus::tests`, `ui::tests`,
+  `functional_menu_item_checked_round_trip`, the GTK runtime test
+  `menu_item_checked_state_converts_actions_and_reports_user_toggles`,
+  `cargo check --examples` (default + gtk), Cocoa cross-lib check, rustfmt
+  clean. Win32/Cocoa runtime smoke folds into B-538.
 - GTK `AlertDialog` severity accents (GALLERY-028, B-481, Linux/GTK): the
   placeholder button no longer renders info/warning/error as three identical
   flat bars — a base `CssProvider` installed at backend construction defines

@@ -14,6 +14,7 @@ keyboard handlers will and will not observe.
 - Shortcut syntax and the accelerator/`KeyDown` contract.
 - Menu wiring patterns, including `Ui::activate` reuse.
 - State-dependent commands: `set_menu_item_enabled`.
+- Checkable and radio rows: `set_menu_item_checked`, `declare_menu_radio_group`.
 - Context menus: `attach_context_menu` and the right-click flow.
 
 ## Menu identity
@@ -178,6 +179,45 @@ ui.set_menu_item_enabled(mi_undo, history.can_undo())?;
 Call it from your render step — it is a `set_*` like any other, and combining it with
 `Bindings` (which does not cache menu items yet; a hand-rolled one-line guard is
 fine) keeps idle frames quiet.
+
+### Checkable and radio rows
+
+Toggles that live in a menu — a View menu's Show Grid, a mode pair like
+Standard/Scientific — keep their state on the **item**: menus are action ids
+(`MenuId`/`MenuItemId`), never widgets, so there is no widget spec to hold a
+checked flag (CAP-027, `B-278`).
+
+```rust
+let grid = ui.add_menu_item(view, "Show Grid")?;
+let rulers = ui.add_menu_item(view, "Show Rulers")?;
+let changed = ui.set_menu_item_checked(grid, true)?;   // -> [grid]
+ui.declare_menu_radio_group(&[grid, rulers])?;         // one member at a time
+ui.set_menu_item_checked(rulers, true)?;               // -> [rulers, grid]
+```
+
+The shared model owns the rule: `set_menu_item_checked` returns every item whose
+state actually changed — the item first, then radio peers in declaration order —
+and forwards only real differences to the lane, exactly like
+`Ui::set_tool_state`. `declare_menu_radio_group` validates before it mutates (an
+empty, duplicated, or already-grouped declaration changes nothing) and keeps the
+first checked member when several are checked as the group forms.
+
+Where a lane can observe a user toggle natively, the click arrives as
+`UiEvent::MenuItemToggled { menu_id, item_id, checked }` — a checkable row
+reports this *instead of* `MenuItemSelected`, so one interaction never produces
+two events. GTK converts the row's `gio::SimpleAction` to a stateful one on the
+first checked write and reports the user's activation from `change-state`; the
+Mock backend injects the same event through `MockBackend::toggle_menu_item`.
+Lanes whose menus cannot observe the toggle (Win32 routes a command; it does not
+own the check) leave the app to call `set_menu_item_checked` from
+`MenuItemSelected`; the model mirrors a reported toggle back into its own state
+so a later programmatic set only reports real differences.
+
+Rendering is the lane's business and is documented per lane: GTK and Cocoa draw
+check marks (neither `gio::Menu` nor a bare `NSMenu` has a portable radio glyph),
+Win32 adds `MF_RADIOCHECK` for group members, and a lane with no checked-state
+mapping answers the typed `UnsupportedCapability("menu_item_checked")` instead
+of pretending the row moved.
 
 ## Context menus
 
