@@ -74,9 +74,10 @@ Point an MCP-capable host at the binary and the library checkout:
 }
 ```
 
-`widget_catalog`, `widget_props`, `ui_snippet`, and `new_widget_scaffold` work
-against the library build itself; the backlog, docs, and verification tools
-need a native-gui-rs checkout (they read `docs/backlog.md`, `docs/`, `book/`,
+`widget_catalog`, `widget_props`, `ui_snippet`, `new_widget_scaffold`, and
+`design_validate` work against the library build itself; the backlog, docs, and
+verification tools need a native-gui-rs checkout (they read `docs/backlog.md`, `docs/`,
+`book/`,
 and the repository scripts). Distribution decision (MCP-005): path-install
 (`cargo install --path`) now, crates.io publication deferred until the
 protocol surface and tool schemas stop moving; `publish = false` stays until
@@ -96,6 +97,7 @@ so hosts can auto-approve reads and gate the rest.
 | `widget_props` | read | One kind's settable properties (the same `WidgetProperty` table every `Ui::set_*` guard consults), universal setters, per-kind defaults, doc pointers. |
 | `example_parity` | read | `gui_*`/`mock_*` twin coverage and the gaps. |
 | `docs_lookup` | read | Heading-first search over `docs/`, `book/`, and the skills: file, line, heading, excerpt. |
+| `design_validate` | read | One `.ngrs-design.json` validated through the library design model: `valid` plus path-addressed errors, or a summary (schema, version, title, node count, kind histogram). |
 | `ui_snippet` | read | A JSON widget tree rendered as a `ui!` block, validated against the library's property guards. |
 | `new_widget_scaffold` | read | The `add-widget` checklist as data: ordered files with ready-to-paste stubs. Writes nothing. |
 | `new_example_pair` | mutate | Creates `examples/common/<name>_core.rs` + `gui_<name>.rs` + `mock_<name>.rs` (never overwrites) and returns the runner/docs checklist. |
