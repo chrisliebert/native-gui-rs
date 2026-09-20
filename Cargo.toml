@@ -2,8 +2,45 @@
 name = "native-gui-rs"
 version = "0.1.1"
 edition = "2021"
-description = "Cross-platform native GUI abstraction for Windows (windows-rs) and Linux (gtk4-rs)."
+# CI enforces this floor (`dtolnay/rust-toolchain@1.81` + `cargo check --lib`).
+rust-version = "1.81"
+description = "Cross-platform native GUI abstraction: one shared widget API over Win32 (windows-rs), GTK4 (gtk4-rs), and in-development Cocoa controls, plus a headless Mock backend for tests and CI."
 license = "MIT"
+repository = "https://github.com/chrisliebert/native-gui-rs"
+homepage = "https://github.com/chrisliebert/native-gui-rs"
+documentation = "https://docs.rs/native-gui-rs"
+readme = "README.md"
+keywords = ["gui", "gtk4", "win32", "cocoa", "cross-platform"]
+categories = ["gui", "development-tools"]
+# First-release tarball allowlist (B-518): code plus the package docs, so the
+# crates.io download stays small. The screenshot gallery, `book/`, `blog/`,
+# `plan/`, the rest of `docs/`, repo tooling (`.vscode/`, `.mcp.json`,
+# `.roomodes`), and the `tests/zz_scratch_taffy_probe.rs` diagnostic stay out.
+# `docs/wysiwyg-coverage.md` is a compile-time input of
+# `examples/common/wysiwyg_editor/coverage.rs` (`include_str!`), so it must
+# travel with `examples/**`.
+include = [
+  "build.rs",
+  "src/**",
+  "examples/**",
+  "benches/**",
+  "tests/functional_flow.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+  "docs/widget-reference.md",
+  "docs/wysiwyg-coverage.md",
+]
+# Cargo auto-adds every `README.md` it finds; keep the ones from the excluded
+# trees and doc subdirectories out of the tarball (exclude wins over include).
+exclude = [
+  "blog/**",
+  "book/**",
+  "scripts/**",
+  "docs/README.md",
+  "docs/accessibility/**",
+  "docs/architecture/**",
+]
 
 [lib]
 name = "native_gui_rs"

@@ -15,6 +15,7 @@ Use this checklist before tagging a release.
 - [ ] `cargo check --examples`
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --all-targets`
+- [ ] `cargo package` (release-clean tarball: metadata warnings, the `include` allowlist, and the verification build of the packaged crate)
 - [ ] `bash scripts/capture_gui_widget_screenshots.sh` (docs screenshot refresh + manifest)
 
 ### Linux native validation
@@ -40,4 +41,5 @@ Use this checklist before tagging a release.
 - [ ] Ensure `git status` is clean except intended release commits.
 - [ ] Tag release (`vX.Y.Z`) and push tag.
 - [ ] Publish crate if applicable (`cargo publish`).
+- [ ] Re-add the crates.io badge to `README.md` once the first publish lands (dropped 2026-09-20 while the crate name was unregistered; B-518/B-519).
 - [ ] Announce release notes using `CHANGELOG.md`.
