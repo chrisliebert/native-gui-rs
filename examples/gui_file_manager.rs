@@ -442,6 +442,10 @@ fn main() {
     let _ = ui.add_menu_item(help, "About").expect("add About");
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
+    // The View toggles carry their state in the menu (CAP-027).
+    let _ = ui.set_menu_item_checked(mi_hidden, false);
+    let _ = ui.set_menu_item_checked(mi_dual_pane, false);
+
     // --- Context menu (same actions as the menu bar, at the pointer) ----
     let ctx = ui.create_menu().expect("create context menu");
     let ctx_open = ui.add_menu_item(ctx, "Open").expect("add ctx Open");
@@ -816,6 +820,7 @@ fn main() {
                 Action::ToggleHidden => {
                     show_hidden = !show_hidden;
                     model.set_show_hidden(show_hidden);
+                    let _ = ui.set_menu_item_checked(mi_hidden, show_hidden);
                     entries_dirty = true;
                 }
                 Action::Open => match model.open_selected() {
@@ -1106,6 +1111,7 @@ fn main() {
                 }
                 Action::ToggleDualPane => {
                     dual_pane = !dual_pane;
+                    let _ = ui.set_menu_item_checked(mi_dual_pane, dual_pane);
                     if dual_pane {
                         let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
                         let _ = fresh.navigate_to(home_dir.clone());

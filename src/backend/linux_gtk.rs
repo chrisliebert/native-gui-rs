@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use gtk::glib::prelude::ToVariant;
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use gtk4 as gtk;
@@ -1360,6 +1361,14 @@ pub struct GtkBackend {
     menu_entries: HashMap<MenuId, Vec<MenuEntry>>,
     /// Owning menu per leaf item, so relabel/removal can find its model.
     menu_item_menus: HashMap<MenuItemId, MenuId>,
+    /// Stateful `SimpleAction` per checkable menu item (CAP-027, B-278).
+    /// Items start stateless; the first `set_menu_item_checked` converts the
+    /// item's action in place (same action name, so the `gio::Menu` model
+    /// needs no rebuild).
+    menu_checkable_actions: Rc<RefCell<HashMap<MenuItemId, gtk::gio::SimpleAction>>>,
+    /// Radio membership recorded by `declare_menu_radio_group`, so a user
+    /// toggle can uncheck peers through their native actions.
+    menu_radio_membership: Rc<RefCell<HashMap<MenuItemId, Vec<MenuItemId>>>>,
     /// Parent menu per submenu, so `remove_submenu` can detach a subtree.
     submenu_parents: HashMap<MenuId, MenuId>,
     /// Invisible group anchor per parent for `RadioButton` widgets (B-339):
@@ -1526,6 +1535,8 @@ impl GtkBackend {
             menus: HashMap::new(),
             menu_entries: HashMap::new(),
             menu_item_menus: HashMap::new(),
+            menu_checkable_actions: Rc::new(RefCell::new(HashMap::new())),
+            menu_radio_membership: Rc::new(RefCell::new(HashMap::new())),
             submenu_parents: HashMap::new(),
             radio_anchors: HashMap::new(),
             context_menus: HashMap::new(),
@@ -1604,6 +1615,59 @@ impl GtkBackend {
         let detailed = format!("app.{action_name}");
         self.app.set_accels_for_action(&detailed, &[]);
         self.app.remove_action(&action_name);
+        // Checkable registries go with the row so a reused id starts clean
+        // (CAP-027, B-278).
+        self.menu_checkable_actions.borrow_mut().remove(&item_id);
+        self.menu_radio_membership.borrow_mut().remove(&item_id);
+    }
+
+    /// Converts an item's stateless action into a stateful boolean action
+    /// under the same action name (CAP-027, B-278). The `gio::Menu` model
+    /// references actions by name, so the rows need no rebuild; a user
+    /// activation arrives as `change-state`, commits the new state, unchecks
+    /// radio peers, and reports one [`UiEvent::MenuItemToggled`].
+    fn convert_menu_action_to_checkable(
+        &self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        checked: bool,
+    ) -> gtk::gio::SimpleAction {
+        let action_name = menu_action_id(menu_id, item_id);
+        self.app.remove_action(&action_name);
+        let action =
+            gtk::gio::SimpleAction::new_stateful(&action_name, None, &checked.to_variant());
+        let events = Rc::clone(&self.events);
+        let membership = Rc::clone(&self.menu_radio_membership);
+        let actions = Rc::clone(&self.menu_checkable_actions);
+        action.connect_change_state(move |action, value| {
+            let checked = value.and_then(|value| value.get::<bool>()).unwrap_or(false);
+            action.set_state(&checked.to_variant());
+            if checked {
+                let peers = membership
+                    .borrow()
+                    .get(&item_id)
+                    .cloned()
+                    .unwrap_or_default();
+                let registry = actions.borrow();
+                for peer in peers {
+                    if peer != item_id {
+                        if let Some(peer_action) = registry.get(&peer) {
+                            peer_action.set_state(&false.to_variant());
+                        }
+                    }
+                }
+            }
+            events.borrow_mut().push_back(UiEvent::MenuItemToggled {
+                menu_id,
+                item_id,
+                checked,
+            });
+        });
+        self.app.add_action(&action);
+        self.menu_checkable_actions
+            .borrow_mut()
+            .insert(item_id, action.clone());
+        action
     }
 
     /// Rebuilds one menu's `gio::Menu` model from the backend's ordered rows
@@ -3358,6 +3422,43 @@ impl Backend for GtkBackend {
             "Menu item not found: {}",
             item_id.0
         )))
+    }
+
+    fn set_menu_item_checked(
+        &mut self,
+        item_id: MenuItemId,
+        checked: bool,
+        _radio: bool,
+    ) -> GuiResult<()> {
+        // GTK4 menu rows are action-backed and have no separate radio glyph:
+        // the shared model owns exclusivity and the lane renders check marks
+        // (CAP-027, B-278). The item's action is converted to a stateful one
+        // on first use so plain rows keep their unmarked appearance.
+        let Some(menu_id) = self.menu_item_menus.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let existing = self.menu_checkable_actions.borrow().get(&item_id).cloned();
+        let action = match existing {
+            Some(action) => action,
+            None => self.convert_menu_action_to_checkable(menu_id, item_id, checked),
+        };
+        action.set_state(&checked.to_variant());
+        Ok(())
+    }
+
+    fn declare_menu_radio_group(&mut self, item_ids: &[MenuItemId]) -> GuiResult<()> {
+        // No native radio indicator for `gio::Menu` rows; membership is
+        // recorded so a user toggle unchecks peers through their actions.
+        let members = item_ids.to_vec();
+        for item_id in item_ids {
+            self.menu_radio_membership
+                .borrow_mut()
+                .insert(*item_id, members.clone());
+        }
+        Ok(())
     }
 
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
@@ -7539,6 +7640,87 @@ mod tests {
             !after.contains(&"ngrs-alert-info".to_owned()),
             "the old class is removed: {after:?}"
         );
+    }
+
+    /// CAP-027 (B-278): checking an item converts its action to a stateful
+    /// one under the same name, swaps state on request, reports a user
+    /// activation as `MenuItemToggled`, and unchecks radio peers.
+    #[test]
+    fn menu_item_checked_state_converts_actions_and_reports_user_toggles() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let menu = MenuId(1);
+        let grid = MenuItemId(1);
+        let rulers = MenuItemId(2);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, grid, "Show grid", None)
+            .unwrap();
+        backend
+            .create_menu_item(menu, rulers, "Show rulers", None)
+            .unwrap();
+
+        fn action_for(
+            backend: &GtkBackend,
+            menu: MenuId,
+            item: MenuItemId,
+        ) -> gtk::gio::SimpleAction {
+            backend
+                .app
+                .lookup_action(&menu_action_id(menu, item))
+                .and_then(|action| action.downcast::<gtk::gio::SimpleAction>().ok())
+                .expect("menu action exists")
+        }
+        fn state_of(backend: &GtkBackend, menu: MenuId, item: MenuItemId) -> Option<bool> {
+            action_for(backend, menu, item)
+                .state()
+                .and_then(|state| state.get::<bool>())
+        }
+
+        // A plain row starts stateless: without a checked write it keeps its
+        // unmarked appearance.
+        assert_eq!(state_of(&backend, menu, grid), None);
+
+        backend.set_menu_item_checked(grid, true, false).unwrap();
+        assert_eq!(state_of(&backend, menu, grid), Some(true));
+        backend.set_menu_item_checked(grid, false, false).unwrap();
+        assert_eq!(state_of(&backend, menu, grid), Some(false));
+        // Programmatic sets are silent.
+        assert!(events(&mut backend).is_empty());
+
+        // A user activation arrives as `change-state` and reports one toggled
+        // event; with radio membership it also unchecks the peers through
+        // their native actions.
+        backend.set_menu_item_checked(grid, true, false).unwrap();
+        backend.declare_menu_radio_group(&[grid, rulers]).unwrap();
+        backend.set_menu_item_checked(rulers, true, true).unwrap();
+        assert_eq!(state_of(&backend, menu, grid), Some(true));
+
+        action_for(&backend, menu, rulers).change_state(&false.to_variant());
+        assert_eq!(
+            events(&mut backend),
+            vec![UiEvent::MenuItemToggled {
+                menu_id: menu,
+                item_id: rulers,
+                checked: false,
+            }]
+        );
+        assert_eq!(state_of(&backend, menu, rulers), Some(false));
+        assert_eq!(state_of(&backend, menu, grid), Some(true));
+
+        // Switching the radio row on clears the peer that held the check.
+        action_for(&backend, menu, rulers).change_state(&true.to_variant());
+        assert_eq!(
+            events(&mut backend),
+            vec![UiEvent::MenuItemToggled {
+                menu_id: menu,
+                item_id: rulers,
+                checked: true,
+            }]
+        );
+        assert_eq!(state_of(&backend, menu, rulers), Some(true));
+        assert_eq!(state_of(&backend, menu, grid), Some(false));
     }
 }
 

@@ -213,6 +213,9 @@ Use this quick index to jump directly to a widget section.
   - `Ui::attach_menu_to_window(window_id, menu_id)`
   - `Ui::attach_context_menu(widget_id, menu_id)` — right-click popup menu on any widget (Mock/GTK/Win32); selections emit `UiEvent::MenuItemSelected`
   - `Ui::set_menu_item_enabled(item_id, enabled)` — enables/disables a menu item so state-dependent commands (Undo/Redo/Clear) grey out; Mock/GTK/Win32/Cocoa mappings, typed `UnsupportedCapability` elsewhere
+  - `Ui::set_menu_item_checked(item_id, checked)` — sets checkable state on the item (CAP-027); a radio-group member also clears its peers, the call returns every item that actually changed (item first, then peers in declaration order), and lanes without a mapping answer the typed `UnsupportedCapability("menu_item_checked")`
+  - `Ui::declare_menu_radio_group(item_ids)` — declares a radio group (non-destructive validation: empty, duplicated, or already-grouped declarations are rejected); the shared model owns exclusivity, GTK/Cocoa render check marks, Win32 draws `MF_RADIOCHECK`
+  - `Ui::menu_item_checked(item_id)` — reads the shared checked state (`None` for an unknown item)
   - `Ui::set_menu_item_text(item_id, text)`, `Ui::insert_menu_item(menu_id, index, text)`, `Ui::insert_menu_item_with_shortcut(...)`, `Ui::remove_menu_item(item_id)`, and `Ui::remove_submenu(menu_id)` — mutable menu rows for session-driven lists; Mock, Win32, GTK (`gio::Menu` model rebuilds from an ordered mirror), and Cocoa (`NSMenu` mutation) implement the full contract (B-395, B-466); a lane that cannot rebuild a real bar answers the typed `UnsupportedCapability("dynamic_menu_items")`
   - `Ui::set_row_drag(widget_id, source, target)` — row drag-source/drop-target on `ListView`/`DataList`/`DataGrid`/`TreeView`; drags emit `UiEvent::DragStarted`, drops emit `UiEvent::Dropped`
   - `Ui::set_file_drop_target(widget_id, enabled)` — enables external file drops from the native OS shell (Explorer, Finder, Nautilus); drops emit `UiEvent::FilesDropped { widget_id, paths }`
@@ -222,6 +225,7 @@ Use this quick index to jump directly to a widget section.
   - `UiEvent::WindowClosed`
   - `UiEvent::WindowResized`
   - `UiEvent::FilesDropped { widget_id, paths }`
+  - `UiEvent::MenuItemSelected { menu_id, item_id }` and `UiEvent::MenuItemToggled { menu_id, item_id, checked }` — a plain row reports the first, a checkable row reports the second (exactly one per interaction; lanes that cannot observe the toggle report selection and the app updates the model)
 - Example: `examples/gui_widget_window.rs`
 
 ### Container

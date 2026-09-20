@@ -151,6 +151,14 @@ pub fn describe(event: &UiEvent) -> String {
         UiEvent::MenuItemSelected { menu_id, item_id } => {
             format!("MenuItemSelected menu={} item={}", menu_id.0, item_id.0)
         }
+        UiEvent::MenuItemToggled {
+            menu_id,
+            item_id,
+            checked,
+        } => format!(
+            "MenuItemToggled menu={} item={} = {checked}",
+            menu_id.0, item_id.0
+        ),
         UiEvent::DialogResponse { confirmed, .. } => {
             format!("DialogResponse confirmed={confirmed}")
         }
@@ -268,6 +276,14 @@ mod tests {
                 item_id: MenuItemId(9),
             }),
             "MenuItemSelected menu=1 item=9"
+        );
+        assert_eq!(
+            describe(&UiEvent::MenuItemToggled {
+                menu_id: MenuId(1),
+                item_id: MenuItemId(9),
+                checked: true,
+            }),
+            "MenuItemToggled menu=1 item=9 = true"
         );
     }
 

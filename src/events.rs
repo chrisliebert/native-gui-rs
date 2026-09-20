@@ -89,6 +89,17 @@ pub enum UiEvent {
         menu_id: MenuId,
         item_id: MenuItemId,
     },
+    /// A user toggled a checkable menu item (CAP-027, B-278), reported by
+    /// lanes whose menus can observe the toggle natively (GTK stateful
+    /// actions; `MockBackend::toggle_menu_item` in tests). `checked` is the
+    /// state after the toggle, with radio peers already unset by the shared
+    /// rule. A plain row still reports [`UiEvent::MenuItemSelected`] instead,
+    /// so one interaction never produces both events.
+    MenuItemToggled {
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        checked: bool,
+    },
     /// A programmatic confirm dialog (`Ui::show_confirm_dialog`) was answered;
     /// `token` matches the value returned when the dialog was shown and
     /// `confirmed` is the Yes/No outcome.

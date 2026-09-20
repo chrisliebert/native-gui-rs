@@ -862,6 +862,66 @@ Events (B-098): `UiEvent::ToolActivated { widget_id, tool_id }`, `ToolToggled { 
 
 **Non-goals.** Docking/ribbon (B-168/B-176), per-tool custom popup rendering beyond menus, drag-to-rearrange in v1 (app-managed through `set_toolbar_items`), and toolbar persistence (app-owned via the model).
 
+### 15) Menu item state: checkable and radio items (CAP-027, B-278)
+
+Menus are action ids (`MenuId`/`MenuItemId` in `src/menus.rs`), not widgets, so
+checked/radio state lives on the **menu item**. Enabled/disabled already landed
+(B-306: `Backend::set_menu_item_enabled`, Win32 `MF_GRAYED`, Cocoa `setEnabled:`);
+checkable and radio state are this section's scope. Design rule: semantics live
+in the shared model, rendering is the lane's business, and a lane that cannot
+observe a native toggle leaves the app to update the model from
+`MenuItemSelected` instead of faking an event.
+
+**Shared API additions (`Ui`)**
+
+- `set_menu_item_checked(item_id, checked) -> GuiResult<Vec<MenuItemId>>` —
+  sets the state and, when the item belongs to a radio group, unchecks the peers
+  through the same backend seam; returns every item whose state changed (the
+  owner first, then peers in declaration order, mirroring
+  `toolbar::set_tool_state`). Programmatic and silent: no event is emitted.
+- `declare_menu_radio_group(item_ids) -> GuiResult<()>` — marks items as one
+  radio group. Validation is non-destructive: every id must exist, the group
+  must not be empty, and no member may already belong to another group. If
+  several members are checked when the group is declared, the first checked
+  member saves face (kept) and the rest are unchecked through the backend.
+- `UiEvent::MenuItemToggled { menu_id, item_id, checked }` — one per user
+  toggle on a checkable item, where the lane can observe the toggle natively
+  (GTK stateful actions; Mock injection). A user click on a checkable item
+  reports exactly one of `MenuItemSelected` (plain row) or `MenuItemToggled`
+  (checkable row), matching the toolbar rule.
+
+**Backend seam.** `Backend::set_menu_item_checked(item_id, checked, radio:
+bool)` with a typed `UnsupportedCapability("menu_item_checked")` default;
+`radio` is the shared model's hint that the item belongs to a radio group so
+Win32 can draw `MF_RADIOCHECK`.
+
+**Per-backend mapping.**
+
+- **GTK4.** Menu rows are `gio::Menu` items backed by per-item
+  `gio::SimpleAction`s. The first `set_menu_item_checked` converts the item's
+  stateless action into `SimpleAction::new_stateful(..., BoolState)` **under the
+  same action name** (the model references actions by name, so no rebuild is
+  needed); `set_menu_item_checked` calls `set_state`, and a user activation
+  arrives as `change-state`, commits the new state, and emits
+  `MenuItemToggled`. Checkable items therefore never emit `MenuItemSelected`.
+- **Win32.** `CheckMenuItem(hmenu, command, MF_BYCOMMAND | MF_CHECKED /
+  MF_UNCHECKED [+ MF_RADIOCHECK])` plus a `DrawMenuBar` on every window sharing
+  the menu (the same refresh rule as `set_menu_item_enabled`). Windows does not
+  auto-toggle on activation, so `MenuItemSelected` stays the trigger for the
+  app's state update.
+- **Cocoa.** `NSMenuItem::setState:` (`1`/`0`). AppKit draws a check mark;
+  radio styling is not portable, so `radio` is accepted and the row is
+  check-marked.
+- **Mock.** Records `menu_item_checked`/`menu_item_radio` and exposes
+  `toggle_menu_item(item_id)` to inject a user toggle (pushing
+  `MenuItemToggled`), mirroring `click_tool`.
+
+**Coverage.** Shared rule tests in `src/menus.rs` (exclusivity, validation,
+change-list order); `Ui` tests for the returned list and non-destructive
+rejections; a Mock functional test for a View-style toggle round-trip; a GTK
+lane test asserting the action conversion, the state swap, and the user-toggle
+event; adoption in the calculator/file-manager/WYSIWYG View menus.
+
 ## Keyed collection updates (DX-009)
 
 **Problem.** `set_data_list_items`, `set_data_grid_rows`, and `set_tree_items` replace whole

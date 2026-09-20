@@ -3,9 +3,9 @@ use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
     AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData, ContainerDirection,
     FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError, GuiResult, IconRole,
-    ImageFit, Rgba, RowSet, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
-    ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty,
+    ImageFit, MenuId, MenuItemId, Rgba, RowSet, Theme, ThemeCapabilities, ThemeMode, ThemeOverride,
+    ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId,
+    WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -1394,4 +1394,61 @@ fn functional_keyed_rows_follow_selection_on_mock() {
     assert!(delta.is_noop());
     assert_eq!(ui.backend().row_writes, writes);
     assert_eq!(ui.poll_event().unwrap(), None);
+}
+
+#[test]
+fn functional_menu_item_checked_round_trip() {
+    let mut ui = Ui::new(MockBackend::default());
+
+    let window = ui.create(WidgetKind::Window, Some("Menu state")).unwrap();
+    let menu = ui.create_menu().unwrap();
+    ui.attach_menu_to_window(window, menu).unwrap();
+    let grid = ui.add_menu_item(menu, "Show grid").unwrap();
+    let rulers = ui.add_menu_item(menu, "Show rulers").unwrap();
+
+    // Programmatic state: the shared model and the lane stay in step.
+    assert_eq!(ui.set_menu_item_checked(grid, true).unwrap(), vec![grid]);
+    assert_eq!(ui.menu_item_checked(grid), Some(true));
+    assert_eq!(ui.backend().menu_item_checked(grid), Some(true));
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    // A radio declaration keeps the checked member; switching reports the
+    // peer that was cleared.
+    ui.declare_menu_radio_group(&[grid, rulers]).unwrap();
+    assert_eq!(
+        ui.set_menu_item_checked(rulers, true).unwrap(),
+        vec![rulers, grid]
+    );
+    assert_eq!(ui.backend().menu_item_checked(grid), Some(false));
+
+    // A simulated user toggle flows through the backend queue; the shared
+    // model mirrors it so the app and the menu agree afterwards.
+    ui.backend_mut().toggle_menu_item(grid).unwrap();
+    let mut events = Vec::new();
+    ui.dispatch_events(|event| events.push(event)).unwrap();
+    assert_eq!(
+        events,
+        vec![
+            UiEvent::MenuItemToggled {
+                menu_id: menu,
+                item_id: grid,
+                checked: true,
+            },
+            UiEvent::MenuItemToggled {
+                menu_id: menu,
+                item_id: rulers,
+                checked: false,
+            },
+        ]
+    );
+    assert_eq!(ui.menu_item_checked(grid), Some(true));
+    assert_eq!(ui.menu_item_checked(rulers), Some(false));
+
+    // Removing the item forgets its state.
+    ui.remove_menu_item(grid).unwrap();
+    assert_eq!(ui.menu_item_checked(grid), None);
+    assert_eq!(
+        ui.set_menu_item_checked(grid, false).unwrap_err(),
+        GuiError::Backend(format!("Menu item not found: {}", grid.0))
+    );
 }

@@ -240,6 +240,12 @@ fn main() {
     ui.attach_menu_to_window(window_id, menu_id)
         .expect("attach menu");
 
+    // The View modes are one radio group (CAP-027): the checked row always
+    // mirrors the active layout.
+    ui.declare_menu_radio_group(&[mi_standard, mi_scientific])
+        .expect("declare View mode group");
+    let _ = ui.set_menu_item_checked(mi_scientific, true);
+
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_close = Rc::clone(&should_exit);
     ui.on_window_close(window_id, move || {
@@ -311,6 +317,14 @@ fn main() {
                     }
                 }
                 let _ = ui.compute_layout(window_id, window_size.0 as f32, window_size.1 as f32);
+                let _ = ui.set_menu_item_checked(
+                    if scientific {
+                        mi_scientific
+                    } else {
+                        mi_standard
+                    },
+                    true,
+                );
             }
             pending_status = Some(if scientific {
                 "Scientific mode".to_owned()

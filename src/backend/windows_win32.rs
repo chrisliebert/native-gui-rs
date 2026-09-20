@@ -741,6 +741,12 @@ pub struct Win32Backend {
     /// text after a tab; menu-bar menus must not carry shortcut text.
     popup_menus: HashSet<MenuId>,
     menu_commands: HashMap<u16, (MenuId, MenuItemId)>,
+    /// Checked state per item (CAP-027, B-278), kept so a radio declaration
+    /// can re-draw an already-checked member with its radio bullet.
+    menu_item_checked: HashMap<MenuItemId, bool>,
+    /// Items declared part of a radio group, so every later state write keeps
+    /// `MF_RADIOCHECK` (CAP-027, B-278).
+    menu_radio_members: HashSet<MenuItemId>,
     menu_shortcuts: HashMap<ShortcutBinding, (MenuId, MenuItemId)>,
     /// Shortcut text per item, kept so a relabel can rebuild the popup
     /// display string with its tab-aligned accelerator (MENU-002, B-395).
@@ -879,6 +885,8 @@ impl Win32Backend {
                 menu_item_shortcuts: HashMap::new(),
                 menu_submenu_parents: HashMap::new(),
                 menu_commands: HashMap::new(),
+                menu_item_checked: HashMap::new(),
+                menu_radio_members: HashSet::new(),
                 menu_shortcuts: HashMap::new(),
                 context_menus: HashMap::new(),
                 row_drag_sources: HashSet::new(),
@@ -3806,6 +3814,82 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_menu_item_checked(
+        &mut self,
+        item_id: MenuItemId,
+        checked: bool,
+        radio: bool,
+    ) -> GuiResult<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CheckMenuItem, DrawMenuBar, GetMenu, MF_BYCOMMAND, MF_CHECKED, MF_UNCHECKED,
+        };
+
+        // WINUSER.H `MF_RADIOCHECK` (0x200): the check mark renders as a radio
+        // bullet. windows-rs 0.62 does not surface the constant, and
+        // `CheckMenuItem` takes the raw flag word, so the documented value is
+        // declared here.
+        const MF_RADIOCHECK: u32 = 0x0000_0200;
+
+        let Some((command_id, menu_id)) = self.resolve_menu_item(item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+
+        let mut flags = (MF_BYCOMMAND | if checked { MF_CHECKED } else { MF_UNCHECKED }).0;
+        if checked && (radio || self.menu_radio_members.contains(&item_id)) {
+            flags |= MF_RADIOCHECK;
+        }
+
+        unsafe {
+            let previous = CheckMenuItem(menu, u32::from(command_id), flags);
+            if previous == u32::MAX {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found in the attached menu: {}",
+                    item_id.0
+                )));
+            }
+            // The bar must be redrawn for the state to show immediately.
+            for widget in self.widgets.values() {
+                let hmenu = GetMenu(widget.hwnd);
+                if !hmenu.0.is_null() && hmenu.0 == menu.0 {
+                    let _ = DrawMenuBar(widget.hwnd);
+                }
+            }
+        }
+        self.menu_item_checked.insert(item_id, checked);
+        Ok(())
+    }
+
+    fn declare_menu_radio_group(&mut self, item_ids: &[MenuItemId]) -> GuiResult<()> {
+        for item_id in item_ids {
+            if self.resolve_menu_item(*item_id).is_none() {
+                return Err(GuiError::Backend(format!(
+                    "Menu item not found: {}",
+                    item_id.0
+                )));
+            }
+        }
+        for item_id in item_ids {
+            self.menu_radio_members.insert(*item_id);
+            // Re-draw a member that is already checked so its plain check
+            // mark becomes a radio bullet.
+            if self
+                .menu_item_checked
+                .get(item_id)
+                .copied()
+                .unwrap_or(false)
+            {
+                let _ = self.set_menu_item_checked(*item_id, true, true);
+            }
+        }
+        Ok(())
+    }
+
     fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
         use windows::Win32::UI::WindowsAndMessaging::{ModifyMenuW, MF_BYCOMMAND, MF_STRING};
 
@@ -3906,6 +3990,8 @@ impl Backend for Win32Backend {
         }
         self.menu_commands.remove(&command_id);
         self.menu_item_shortcuts.remove(&item_id);
+        self.menu_item_checked.remove(&item_id);
+        self.menu_radio_members.remove(&item_id);
         self.menu_shortcuts
             .retain(|_, (_, stored)| *stored != item_id);
         self.redraw_menus_for(menu);
@@ -3974,6 +4060,8 @@ impl Backend for Win32Backend {
             for command in commands {
                 if let Some((_, item)) = self.menu_commands.remove(&command) {
                     self.menu_item_shortcuts.remove(&item);
+                    self.menu_item_checked.remove(&item);
+                    self.menu_radio_members.remove(&item);
                     self.menu_shortcuts.retain(|_, (_, stored)| *stored != item);
                 }
             }
