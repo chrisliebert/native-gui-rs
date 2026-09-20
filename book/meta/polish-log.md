@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 65 — Book visual-grounding epic verification (B-426, 2026-09-20)
+
+- Scope: whole book (`book/**`); `book/meta/OUTLINE.md` verified, not changed (the
+  ledger was reconciled in Passes 63–64).
+- Changes: closing verification for the GH-062–GH-072 epic (`B-416`, children
+  `B-417`–`B-426`): full-book sweep of 95 Markdown image references across 36 files —
+  every target resolves and no linked asset exceeds the GH-072 300 KB budget — plus
+  17 Mermaid figure blocks on the four established diagram types
+  (flowchart/gantt/sequenceDiagram/stateDiagram-v2). Ledger state confirmed at
+  50 content files, 77,157 words ≈ 257.2 pp. No prose changes in this pass.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` TOTAL 50 files /
+  77,157 words / 257.2 pp; image sweep 95/95 resolve, 0 over budget;
+  `python scripts/check_backlog.py` 0 issues. `mdbook` is not installed on this
+  host, so GH-072's `mdbook build book` check stays conditional on a host that has
+  it (the checker covers link and image resolution meanwhile).
+- Trigger: B-426 (BOOK-IMG-010) closing the `B-416` epic.
+
 ## Pass 64 — Part VI and Appendix A visual grounding (B-425, 2026-09-20)
 
 - Scope: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`,
