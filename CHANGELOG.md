@@ -7,6 +7,7 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- GTK keyed-row lane (DX-009b-2a, B-528, library): the shared keyed-row seam gained `Backend::update_rows_keyed(widget_id, kind, rows, delta)` with a portable whole-set default (no lane changes behavior until it overrides) plus `Backend::scroll_to_row` and `Backend::keyed_row_capabilities`, and `Ui::set_rows_keyed` now captures the scroll anchor key before an apply and re-anchors it after — lanes without the `scroll_anchor` capability skip re-anchoring instead of guessing. GTK overrides the seam: `DataList`/`ListView` reuse their `ListBoxRow` widgets (cells rewritten in place; only inserted rows are created and removed rows dropped; the content is never fully detached, so the scroller value cannot transiently clamp), the native selection follows the surviving key, `clear_selection` unselects natively and silently, `visible_anchor` reports the topmost visible row through the enclosing `ScrolledWindow` with an idle-and-frame correction on re-anchor, and `DataGrid` patches its model in place. New `KeyedRowCapabilities` (`native_gui_rs::rows`) reports in-place patching, native clear, and the scroll anchor per lane (`Ui::keyed_row_capabilities`). Verified: `cargo test` (248 lib + 27 functional + 9 doc), `cargo check --examples` (default + `gtk-backend`), four new GTK runtime tests (`keyed_apply_reuses_rows_and_preserves_selection`, `native_clear_selection_is_silent`, `keyed_apply_re_anchors_the_scroll_anchor`, `keyed_row_capabilities_report_the_gtk_surface`) plus the list/focus/menu/IME regression set run process-isolated, both clippy gates `-D warnings` clean, Cocoa cross-check (`--target aarch64-apple-darwin --lib --features cocoa-backend`), rustfmt clean. Win32 and Cocoa native lanes are B-529/B-530.
 - WYSIWYG design model in the library (MCP-006 move, B-484): the `.ngrs-design.json` document model and versioned JSON round-trip moved from `examples/common/wysiwyg_editor/` into an always-compiled `native_gui_rs::design` module (`src/design/`) with re-export shims keeping the example entry points and tests unchanged; the deferred MCP `design_validate`/`design_to_rust` tools are split to B-527.
 - GTK `DatePicker` calendar affordance (GALLERY-011, B-351, Linux/GTK): the
   entry now carries a secondary calendar icon that opens a `gtk::Calendar`
@@ -48,6 +49,21 @@ The format is based on Keep a Changelog.
 - Repository cleanup (REPO-CLEANUP-001, B-521): the `tests/zz_scratch_taffy_probe.rs` diagnostic probe is deleted (the B-209 Win32 layout investigation closed on 2026-09-14 and no test referenced it), `.roomodes` is untracked and gitignored (a local Roo Code mode preference that arrived in an unrelated commit and is referenced by no doc or tool), and the wxWidgets upstream samples catalog research note moved out of the agent-tracker path to `docs/research/20260912-wxwidgets-upstream-samples-catalog-research.md` (indexed in `docs/README.md`, cross-linked from `docs/wxwidgets-sample-audit.md`). No library or example code changed.
 
 ### Fixed
+- The GTK keyboard bridge missed `KeyDown` on typed strokes and leaked it past
+  claimed accelerators (CAP-002c, B-526): `GtkEntry`'s input context consumes
+  the press while committing text, so the lane's bubble-phase
+  `EventControllerKey` only ever saw the release — a real `a` stroke reported
+  `TextChanged`/`Char`/`KeyUp` with no `KeyDown`, breaking the documented
+  `KeyDown → Char → KeyUp` order, and a `Ctrl+S` accelerator reported
+  `KeyDown` alongside `MenuItemSelected` instead of suppressing it. The key
+  controller now runs in the capture phase (reporting ahead of the control's
+  own handlers, the way the Win32 subclass proc reports) and resolves
+  registered application accelerators before reporting a stroke, so a claimed
+  stroke yields `MenuItemSelected` with no `KeyDown`/`Char` and its `KeyUp`
+  still arrives. Verified with the new real-X-events smoke
+  `real_x_keyboard_strokes_follow_ordering_and_accelerator_precedence` (XTest
+  over libXtst; 8/8 stable runs) plus the full GTK lane; `libxtst-dev` joins
+  the CI GTK package set.
 - GTK list widgets reported selections nobody made (B-473): a populated
   single-selection `ListBox` picks its first row when the window is shown, and
   `select_row` emitted `row-selected` for the backend's own programmatic

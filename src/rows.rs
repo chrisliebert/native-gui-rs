@@ -86,6 +86,42 @@ impl RowDelta {
     }
 }
 
+/// Which DX-009 keyed-row capabilities a lane implements natively (B-528).
+///
+/// The shared `Ui::set_rows_keyed` semantic layer (diff, selection-follow,
+/// events) works on every backend; this report says what the *lane underneath*
+/// does natively, so an application can tell an in-place patch from a whole-set
+/// reload, a native selection clear from a shared-model-only one, and a real
+/// scroll re-anchor from a skipped one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct KeyedRowCapabilities {
+    /// The lane overrides `Backend::update_rows_keyed` and patches its rows in
+    /// place instead of reloading the whole set through the portable default.
+    pub keyed_apply: bool,
+    /// The lane implements native `Backend::clear_selection`.
+    pub clear_selection: bool,
+    /// The lane can report and restore the scroll anchor (capability id
+    /// `scroll_anchor`): `Backend::visible_anchor` answers with a real index
+    /// and `Backend::scroll_to_row` moves the viewport.
+    pub scroll_anchor: bool,
+}
+
+impl KeyedRowCapabilities {
+    /// The empty report: the shared semantic layer only.
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// True when every keyed-row capability is available.
+    pub fn all() -> Self {
+        Self {
+            keyed_apply: true,
+            clear_selection: true,
+            scroll_anchor: true,
+        }
+    }
+}
+
 /// Rejection reasons for a keyed apply (typed and non-destructive).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DiffError {

@@ -12,7 +12,7 @@ use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
 use crate::routes::Routes;
-use crate::rows::{self, RowDelta, RowSet};
+use crate::rows::{self, KeyedRowCapabilities, RowDelta, RowSet};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
@@ -152,7 +152,8 @@ pub trait Backend {
     /// selected key is removed from the set. A lane without a native clear
     /// reports the typed [`GuiError::UnsupportedCapability`]: the shared model
     /// and the emitted `UiEvent::SelectionChanged { selected: None, index: None }`
-    /// stay authoritative, and the native keyed apply lands in B-524.
+    /// stay authoritative. Mock and GTK implement it; Win32 and Cocoa land in
+    /// B-529/B-530.
     fn clear_selection(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "clear_selection".to_owned(),
@@ -166,6 +167,50 @@ pub trait Backend {
     /// callers must not guess.
     fn visible_anchor(&self, _widget_id: WidgetId) -> GuiResult<Option<usize>> {
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+    /// Applies a keyed row set through the lane's keyed path (DX-009, B-528).
+    ///
+    /// The portable default reloads the whole set through the per-kind setter
+    /// (`set_data_list_items` for `DataList`/`ListView`, `set_data_grid_rows`
+    /// for `DataGrid`), so every lane keeps its current behavior until it
+    /// overrides this with native patching. A lane that patches in place must
+    /// preserve the native selection for keys that survive and must not rely
+    /// on `set_selected_index` being called again; `Ui::set_rows_keyed` still
+    /// owns the shared selection model and its events.
+    fn update_rows_keyed(
+        &mut self,
+        widget_id: WidgetId,
+        kind: WidgetKind,
+        rows: &[RowSet],
+        _delta: &RowDelta,
+    ) -> GuiResult<()> {
+        match kind {
+            WidgetKind::DataList | WidgetKind::ListView => {
+                let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                self.set_data_list_items(widget_id, &items)
+            }
+            WidgetKind::DataGrid => {
+                let grid: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
+                self.set_data_grid_rows(widget_id, &grid)
+            }
+            _ => Err(GuiError::UnsupportedWidget("update_rows_keyed")),
+        }
+    }
+    /// Scrolls a row widget so the row at `index` becomes the topmost visible
+    /// row (DX-009 re-anchor; capability id `scroll_anchor`, B-528).
+    ///
+    /// Used by `Ui::set_rows_keyed` to put the captured anchor back after an
+    /// in-place keyed apply. The default reports the typed capability error;
+    /// callers then skip re-anchoring instead of guessing, and a lane without
+    /// an allocated viewport is a documented no-op.
+    fn scroll_to_row(&mut self, _widget_id: WidgetId, _index: usize) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+    /// Reports which keyed-row capabilities this lane implements for
+    /// `widget_id` (DX-009, B-528); see
+    /// [`KeyedRowCapabilities`](crate::rows::KeyedRowCapabilities).
+    fn keyed_row_capabilities(&self, _widget_id: WidgetId) -> KeyedRowCapabilities {
+        KeyedRowCapabilities::none()
     }
     /// Enables/disables row drag-source and drop-target behavior on a row widget.
     fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()>;
@@ -1176,21 +1221,33 @@ impl<B: Backend> Ui<B> {
         let old_selected_key = rows::selected_key(&spec.keyed_rows, spec.selected_index);
         let old_selected_indices = spec.selected_indices.clone();
         let old_keys = spec.keyed_rows.clone();
+        // The anchor key is captured before the rows move so the lane can put
+        // the user's place back after the apply (B-528). Lanes that cannot
+        // report the anchor skip re-anchoring instead of guessing, and a lane
+        // whose viewport is not allocated is a documented no-op.
+        let anchor_key = self
+            .visible_anchor(widget_id)
+            .ok()
+            .flatten()
+            .and_then(|index| old_keys.get(index))
+            .map(|row| row.key);
 
-        // Apply the cells through the existing whole-set setters so every lane
-        // shares one semantic path; per-lane keyed patching is B-524.
-        match kind {
-            WidgetKind::DataList | WidgetKind::ListView => {
-                let items: Vec<String> = rows.iter().map(RowSet::text).collect();
-                self.set_data_list_items(widget_id, &items)?;
-            }
-            WidgetKind::DataGrid => {
-                let grid: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
-                self.set_data_grid_rows(widget_id, &grid)?;
-            }
-            _ => unreachable!(),
-        }
+        // Apply through the lane's keyed path: the portable default reloads
+        // the whole set, an overriding lane (GTK, B-528) patches in place.
+        self.backend
+            .update_rows_keyed(widget_id, kind, rows, &delta)?;
         if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            // Keep the shared whole-set projection in sync, the way the
+            // per-kind setters do (their updates are bypassed here).
+            match kind {
+                WidgetKind::DataList | WidgetKind::ListView => {
+                    spec.data_list_items = rows.iter().map(RowSet::text).collect();
+                }
+                WidgetKind::DataGrid => {
+                    spec.data_grid_rows = rows.iter().map(|row| row.cells.clone()).collect();
+                }
+                _ => {}
+            }
             spec.keyed_rows = rows.to_vec();
         }
 
@@ -1239,15 +1296,35 @@ impl<B: Backend> Ui<B> {
             }
         }
 
+        // Put the captured anchor back now that the rows are in their new
+        // order. Best-effort: the lane reports the typed capability when it
+        // cannot scroll, and an unallocated viewport is a documented no-op.
+        if let Some(key) = anchor_key {
+            if let Some(index) = rows::index_of(rows, key) {
+                let _ = self.backend.scroll_to_row(widget_id, index);
+            }
+        }
+
         Ok(delta)
+    }
+
+    /// Reports the lane's native keyed-row capabilities for `widget_id`
+    /// (DX-009, B-528).
+    ///
+    /// The shared keyed semantics work on every backend; this tells an
+    /// application what the lane does natively (in-place patching, native
+    /// selection clear, scroll re-anchor).
+    pub fn keyed_row_capabilities(&self, widget_id: WidgetId) -> GuiResult<KeyedRowCapabilities> {
+        self.widget_spec(widget_id)?;
+        Ok(self.backend.keyed_row_capabilities(widget_id))
     }
 
     /// Clears the selection on a selection-capable list/tree widget (DX-009).
     ///
     /// The shared state clears unconditionally; the native selection moves
-    /// where the lane implements [`Backend::clear_selection`] and reports the
-    /// typed capability elsewhere (Mock implements it; native lanes land in
-    /// B-524).
+    /// where the lane implements [`Backend::clear_selection`] (Mock and GTK)
+    /// and reports the typed capability elsewhere (Win32/Cocoa land in
+    /// B-529/B-530).
     pub fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
         spec.selected_index = None;
@@ -3474,6 +3551,26 @@ mod tests {
         assert_eq!(ui.visible_anchor(list).expect("anchor query"), None);
         let missing = crate::widgets::WidgetId(9_999);
         let err = ui.visible_anchor(missing).expect_err("unknown widget");
+        assert!(matches!(err, GuiError::WidgetNotFound(_)));
+    }
+
+    #[test]
+    fn keyed_row_capabilities_report_the_mock_lane() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, None).expect("list created");
+        assert_eq!(
+            ui.keyed_row_capabilities(list).expect("capabilities"),
+            KeyedRowCapabilities {
+                keyed_apply: false,
+                clear_selection: true,
+                scroll_anchor: false,
+            }
+        );
+        let missing = crate::widgets::WidgetId(9_999);
+        let err = ui
+            .keyed_row_capabilities(missing)
+            .expect_err("unknown widget");
         assert!(matches!(err, GuiError::WidgetNotFound(_)));
     }
 
