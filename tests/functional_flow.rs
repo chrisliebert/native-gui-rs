@@ -1063,6 +1063,87 @@ fn functional_close_guard_confirms_before_closing_on_mock() {
     assert!(*aborted_ok.borrow(), "the No answer left the window open");
 }
 
+/// One canonical setter per [`WidgetProperty`] row (THEOREM-001, B-505).
+///
+/// Shared by the guard matrix, the unknown-id sweep, and the transactional
+/// refusal tests, so those views of the contract cannot drift apart.
+type Setter = fn(&mut Ui<MockBackend>, WidgetId) -> GuiResult<()>;
+
+fn setter_for(property: WidgetProperty) -> Setter {
+    match property {
+        WidgetProperty::Checked => |ui, id| ui.set_checked(id, true),
+        WidgetProperty::Value => |ui, id| ui.set_value(id, 7),
+        WidgetProperty::Range => |ui, id| ui.set_range(id, 0, 10),
+        WidgetProperty::Step => |ui, id| ui.set_step(id, 2),
+        WidgetProperty::SelectedIndex => |ui, id| ui.set_selected_index(id, 0),
+        WidgetProperty::TabItems => |ui, id| ui.set_tab_items(id, &["Page".to_owned()]),
+        WidgetProperty::SelectedIndices => |ui, id| ui.set_selected_indices(id, &[0]),
+        WidgetProperty::RowDrag => |ui, id| ui.set_row_drag(id, true, true),
+        WidgetProperty::DataListItems => {
+            |ui, id| ui.set_data_list_items(id, &["row".to_owned()])
+        }
+        WidgetProperty::DataGridRows => {
+            |ui, id| ui.set_data_grid_rows(id, &[vec!["cell".to_owned()]])
+        }
+        WidgetProperty::DataGridModel => |ui, id| {
+            ui.set_data_grid_model(
+                id,
+                Box::new(SimpleDataGridModel {
+                    rows: vec![vec!["cell".to_owned()]],
+                }),
+            )
+        },
+        WidgetProperty::DataGridRowHeight => |ui, id| ui.set_data_grid_row_height(id, 0, 20),
+        WidgetProperty::DataGridColWidth => |ui, id| ui.set_data_grid_col_width(id, 0, 60),
+        WidgetProperty::DataGridFrozenPanes => |ui, id| ui.set_data_grid_frozen_panes(id, 1, 1),
+        WidgetProperty::DataGridSelection => |ui, id| ui.set_data_grid_selection(id, &[(0, 0)]),
+        WidgetProperty::TreeItems => |ui, id| ui.set_tree_items(id, &[TreeItem::new("node")]),
+        WidgetProperty::AlertLevel => |ui, id| ui.set_alert_level(id, AlertLevel::Info),
+        WidgetProperty::ImageSource => |ui, id| ui.set_image_source(id, "asset.png"),
+        WidgetProperty::ImageFit => |ui, id| ui.set_image_fit(id, ImageFit::Contain),
+        WidgetProperty::FileChooserMode => {
+            |ui, id| ui.set_file_chooser_mode(id, FileChooserMode::OpenFile)
+        }
+        WidgetProperty::ColorDialogData => {
+            |ui, id| ui.set_color_dialog_data(id, ColorDialogData::new(Rgba::new(1, 2, 3, 255)))
+        }
+        WidgetProperty::FontDialogData => |ui, id| {
+            ui.set_font_dialog_data(id, FontDialogData::new(FontDescriptor::new("Inter", 12.0)))
+        },
+        WidgetProperty::ToolbarItems => {
+            |ui, id| ui.set_toolbar_items(id, vec![ToolbarItem::tool(ToolId(1), "Open")])
+        }
+        WidgetProperty::ToolbarOrientation => {
+            |ui, id| ui.set_toolbar_orientation(id, ToolbarOrientation::Vertical)
+        }
+        WidgetProperty::DateValue => |ui, id| ui.set_date_value(id, "2026-01-31"),
+        WidgetProperty::LinkUrl => |ui, id| ui.set_link_url(id, "https://example.com"),
+        WidgetProperty::ContainerDirection => {
+            |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
+        }
+        WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
+        WidgetProperty::ContainerGap => |ui, id| ui.set_container_gap(id, 6),
+        WidgetProperty::ContainerPadding => |ui, id| ui.set_container_padding(id, 10),
+        WidgetProperty::CanvasScene => {
+            |ui, id| ui.set_canvas_scene(id, &CanvasScene::new(120.0, 80.0))
+        }
+        WidgetProperty::CanvasSurface => |ui, id| {
+            let surface = CanvasSurface::from_rgba(1, 1, vec![0, 0, 0, 255]).expect("surface");
+            ui.set_canvas_surface(id, &surface)
+        },
+        WidgetProperty::CloseGuard => |ui, id| ui.set_close_guard(id, true),
+        WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
+        WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
+        WidgetProperty::VulkanCanvasHandle => {
+            |ui, id| ui.vulkan_canvas_handle(id).map(|_handle| ())
+        }
+        WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
+        WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
+        WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
+        WidgetProperty::TextSelection => |ui, id| ui.set_text_selection(id, 0, 0),
+    }
+}
+
 /// B-380: every kind-restricted `Ui::set_*` derives its guard from the shared
 /// [`WidgetProperty`] applicability table.
 ///
@@ -1070,94 +1151,29 @@ fn functional_close_guard_confirms_before_closing_on_mock() {
 /// asserts the exhaustive runtime contract: kinds outside the row fail with
 /// `UnsupportedWidget` naming the setter, and kinds inside the row never fail
 /// with a kind error. A drifted `matches!` list or a stale table row therefore
-/// fails this test instead of shipping.
+/// fails this test instead of shipping. With THEOREM-001 (B-505) the matrix
+/// also asserts the refusal path is transactional (no mutation on either
+/// side) and that the shared spec mirrors the Mock native record exactly.
 #[test]
 fn functional_setter_guard_matrix_follows_applicability_table() {
-    type Setter = fn(&mut Ui<MockBackend>, WidgetId) -> GuiResult<()>;
-
-    fn setter_for(property: WidgetProperty) -> Setter {
-        match property {
-            WidgetProperty::Checked => |ui, id| ui.set_checked(id, true),
-            WidgetProperty::Value => |ui, id| ui.set_value(id, 7),
-            WidgetProperty::Range => |ui, id| ui.set_range(id, 0, 10),
-            WidgetProperty::Step => |ui, id| ui.set_step(id, 2),
-            WidgetProperty::SelectedIndex => |ui, id| ui.set_selected_index(id, 0),
-            WidgetProperty::TabItems => |ui, id| ui.set_tab_items(id, &["Page".to_owned()]),
-            WidgetProperty::SelectedIndices => |ui, id| ui.set_selected_indices(id, &[0]),
-            WidgetProperty::RowDrag => |ui, id| ui.set_row_drag(id, true, true),
-            WidgetProperty::DataListItems => {
-                |ui, id| ui.set_data_list_items(id, &["row".to_owned()])
-            }
-            WidgetProperty::DataGridRows => {
-                |ui, id| ui.set_data_grid_rows(id, &[vec!["cell".to_owned()]])
-            }
-            WidgetProperty::DataGridModel => |ui, id| {
-                ui.set_data_grid_model(
-                    id,
-                    Box::new(SimpleDataGridModel {
-                        rows: vec![vec!["cell".to_owned()]],
-                    }),
-                )
-            },
-            WidgetProperty::DataGridRowHeight => |ui, id| ui.set_data_grid_row_height(id, 0, 20),
-            WidgetProperty::DataGridColWidth => |ui, id| ui.set_data_grid_col_width(id, 0, 60),
-            WidgetProperty::DataGridFrozenPanes => |ui, id| ui.set_data_grid_frozen_panes(id, 1, 1),
-            WidgetProperty::DataGridSelection => |ui, id| ui.set_data_grid_selection(id, &[(0, 0)]),
-            WidgetProperty::TreeItems => |ui, id| ui.set_tree_items(id, &[TreeItem::new("node")]),
-            WidgetProperty::AlertLevel => |ui, id| ui.set_alert_level(id, AlertLevel::Info),
-            WidgetProperty::ImageSource => |ui, id| ui.set_image_source(id, "asset.png"),
-            WidgetProperty::ImageFit => |ui, id| ui.set_image_fit(id, ImageFit::Contain),
-            WidgetProperty::FileChooserMode => {
-                |ui, id| ui.set_file_chooser_mode(id, FileChooserMode::OpenFile)
-            }
-            WidgetProperty::ColorDialogData => {
-                |ui, id| ui.set_color_dialog_data(id, ColorDialogData::new(Rgba::new(1, 2, 3, 255)))
-            }
-            WidgetProperty::FontDialogData => |ui, id| {
-                ui.set_font_dialog_data(id, FontDialogData::new(FontDescriptor::new("Inter", 12.0)))
-            },
-            WidgetProperty::ToolbarItems => {
-                |ui, id| ui.set_toolbar_items(id, vec![ToolbarItem::tool(ToolId(1), "Open")])
-            }
-            WidgetProperty::ToolbarOrientation => {
-                |ui, id| ui.set_toolbar_orientation(id, ToolbarOrientation::Vertical)
-            }
-            WidgetProperty::DateValue => |ui, id| ui.set_date_value(id, "2026-01-31"),
-            WidgetProperty::LinkUrl => |ui, id| ui.set_link_url(id, "https://example.com"),
-            WidgetProperty::ContainerDirection => {
-                |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
-            }
-            WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
-            WidgetProperty::ContainerGap => |ui, id| ui.set_container_gap(id, 6),
-            WidgetProperty::ContainerPadding => |ui, id| ui.set_container_padding(id, 10),
-            WidgetProperty::CanvasScene => {
-                |ui, id| ui.set_canvas_scene(id, &CanvasScene::new(120.0, 80.0))
-            }
-            WidgetProperty::CanvasSurface => |ui, id| {
-                let surface = CanvasSurface::from_rgba(1, 1, vec![0, 0, 0, 255]).expect("surface");
-                ui.set_canvas_surface(id, &surface)
-            },
-            WidgetProperty::CloseGuard => |ui, id| ui.set_close_guard(id, true),
-            WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
-            WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
-            WidgetProperty::VulkanCanvasHandle => {
-                |ui, id| ui.vulkan_canvas_handle(id).map(|_handle| ())
-            }
-            WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
-            WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
-            WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
-            WidgetProperty::TextSelection => |ui, id| ui.set_text_selection(id, 0, 0),
-        }
-    }
-
     for &property in WidgetProperty::ALL {
         let setter = setter_for(property);
         for &kind in ALL_KINDS {
             let backend = MockBackend::default();
             let mut ui = Ui::new(backend);
             let id = ui.create(kind, Some("matrix")).expect("widget created");
+            let before = ui.widget(id).cloned();
 
             let result = setter(&mut ui, id);
+            let after = ui.widget(id).cloned();
+            let native = ui.backend().created.get(&id).cloned();
+
+            assert_eq!(
+                after, native,
+                "{} on {kind:?} left the shared spec and the Mock record out of sync",
+                property.operation()
+            );
+
             if property.supports(kind) {
                 assert!(
                     !matches!(result, Err(GuiError::UnsupportedWidget(_))),
@@ -1169,6 +1185,11 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
                     result,
                     Err(GuiError::UnsupportedWidget(property.operation())),
                     "{} must reject {kind:?}",
+                    property.operation()
+                );
+                assert_eq!(
+                    after, before,
+                    "{} refusal on {kind:?} must not mutate the shared spec",
                     property.operation()
                 );
             }
