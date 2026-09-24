@@ -29,8 +29,8 @@ set, and selection that must feel instant regardless.
 
 If you take one thing from this chapter, take the method: the PRD's stories are
 translated into a *cost budget* (what may happen per frame, per item, per folder
-open) before any code exists. Features that cannot fit the budget are redesigned, not
-lucky.
+open) before any code exists. Features that cannot fit the budget are redesigned,
+not left to luck.
 
 ## Decode off-thread, publish on-thread
 

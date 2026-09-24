@@ -56,9 +56,9 @@ That one sentence encodes an architectural bet with three payoffs:
    same operations the native app performs, so "it works headlessly" is a statement
    about application behavior, not about widget plumbing.
 
-This is the repository's reification of the AGENTS.md convention: *separate
-infrastructure and native concerns from application concerns.* Chapter 23's case
-studies show the same skeleton scaled to five-figure line counts.
+This is the AGENTS.md convention made concrete: *separate infrastructure and native
+concerns from application concerns.* The case studies in Part V show the same
+skeleton scaled to five-figure line counts.
 
 ## The core: `Document`
 
@@ -149,7 +149,7 @@ alternative — diffing or command objects — buys finer granularity at the cos
 much larger surface; an editor that acts on whole documents rarely needs it, and the
 WYSIWYG builder (Chapter 32) shows the command-object design where it *is* needed.
 
-**`open` and `save_as` are transactional enough to matter.** `open` reads first and
+**`open` and `save_as` are transactional where it counts.** `open` reads first and
 only then replaces the document, so a failed read leaves the existing document
 untouched — the kind of guarantee a defense review asked for (`N-05`/`N-06` in
 `docs/defense/notepad-calculator-defense-analysis.md`), and the kind you should write tests

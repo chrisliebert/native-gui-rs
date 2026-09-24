@@ -88,15 +88,29 @@ is the history.
 | V — Case Studies | What does a full application look like? | You want an architectural model to copy |
 | VI — Contributing and the Future | How do I work here, and where is it going? | Before your first PR; before you bet on it |
 
-## Conventions you will see
+## Reference codes at a glance
 
-- `B-nnn` — a row in the repository's shared backlog (`docs/backlog.md`).
-- `GH-nnn` — a user story in the product requirements (`prd.md`).
-- `MATRIX-nnn` / `L0–L4` — test matrix lanes and test levels
-  ([Chapter 24](../part-4-quality/ch-24-test-matrix.md)).
-- `CAP-nnn`, `DX-nnn`, `PA-nnn`, `PG-nnn` — capability, developer-experience,
-  paint, and property-grid workstream IDs used across `docs/`.
-- **Platform note** — behavior that differs between backends.
+The book and the repository share one ID grammar, and this book cites it the way
+its sources do. When a code appears without surrounding context, look it up here:
+
+| Code | Reads as | Lives in |
+|---|---|---|
+| `B-nnn` | A backlog row (one work item) | `docs/backlog.md` |
+| `GH-nnn` | A user story in the product requirements | `prd.md` |
+| `MATRIX-nnn` | A test-matrix cell (lane × activity) | `plan/infrastructure-testing-matrix-1.md`, `docs/testing-matrix.md` |
+| `L0–L4` | Evidence tiers, compile-check to screenshots | [Chapter 24](../part-4-quality/ch-24-test-matrix.md) |
+| `CAP-nnn` | A capability family (accessibility, focus, theming, displays, …) | [Chapter 22](../part-3-backends/ch-22-parity-and-capabilities.md), `docs/` |
+| `DX-nnn` | A developer-experience workstream | `docs/spikes/app-authoring-dx-research.md` |
+| `PA-nnn` | The paint-app program's workstream | `docs/prd-paint-app.md`, the backlog |
+| `PG-nnn` | The PropertyGrid program's workstream | `docs/advanced-controls-five-year-plan.md` |
+| `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/widget-expansion-roadmap.md` |
+| `FS-nnn` | The file-manager program's workstream | `docs/prd-file-manager.md` |
+| `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/advanced-controls-five-year-plan.md` |
+| `IRB-nnn` / `RBE-nnn` | Review-board and safety-evidence items | `docs/defense/`, the backlog |
+
+Two callouts recur inside chapters and mean exactly this:
+
+- **Platform note** — behavior that differs between backends, with the reason.
 - **Honesty** — a capability that is partial or in development, with its tracker.
 
 **Next:** [Chapter 1 — Why Native](../part-1-foundations/ch-01-why-native.md) →

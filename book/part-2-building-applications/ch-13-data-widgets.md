@@ -255,11 +255,11 @@ correctness question, not a style choice. The file manager's listing and the gri
 demo's task table both converge on this shape:
 
 ```text
-walk/scan (I O)  →  Vec<Row> (full data, stable keys)
+walk/scan (I/O)  →  Vec<Row> (full data, stable keys)
                           │  filter(predicate over row fields)
                           ▼
                       Vec<&Row>           (borrowed view, original order kept)
-                          │  sort_by(active sort key, tiestable)
+                          │  sort_by(active sort key, stable tiebreaker)
                           ▼
                       Vec<&Row>           (display order)
                           │  map(display strings) + prefix glyphs
@@ -278,9 +278,11 @@ Why this order, and where each part lives:
 3. **Sort with a stable tiebreaker.** Sort by the active key, then by a stable key
    (name, id) so equal rows do not shuffle between renders — the kind of detail
    users notice as "the list twitches".
-4. **Map to display strings at the boundary.** Formatting (sizes, dates, glyph
-   prefixes) happens in one function — the 300-word rule: one place to fix a format
-   bug; the file manager's `format_row` and `type_glyph` are exactly this seam.
+4. **Map to display strings at the boundary.** Formatting (sizes, dates, type
+   tags) happens in one function — one place to fix a format bug; the file
+   manager's `format_row` and `type_tag` are exactly this seam. The tag set is
+   deliberately plain ASCII: a GDI list box cannot render emoji, so the portable
+   strings are the honest choice (Chapter 19, `B-482`).
 5. **Write once.** The pipeline ends in a single `set_rows`/`set_data_grid_rows`
    call. Per-row writes are how scroll positions die (Chapter 27, #2).
 

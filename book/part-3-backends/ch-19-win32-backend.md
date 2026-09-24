@@ -61,6 +61,36 @@ The window class name for app windows created through `app::run` is
 `NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
 screenshot capture) discovers app windows by class name.
 
+## Visual styles are a manifest contract
+
+Standard controls only look like modern Windows when the process declares a
+Common-Controls v6 dependency in its application manifest. Without it the same
+`BUTTON` and `LISTBOX` render in the pre-XP style — boxy borders, MS Sans Serif
+glyph fallback — and classes such as `SysLink` are not registered at all.
+The repository's `build.rs` embeds that dependency (plus `supportedOS` entries and
+the `asInvoker` execution level that keeps UAC installer detection away from
+examples such as `gui_event_dispatch`) into every example, bench, and bin it links
+on MSVC targets, so the example lane is visual-style-correct by construction
+(`B-482`). Embedding the library in your own application means adding the same
+manifest yourself: visual styles are an activation-context contract, not something
+a library can switch on at runtime.
+
+## Auto-layout: flow children stop at anchored children
+
+The Win32 lane lays out each container itself (`layout_plan`), and two kinds of
+child meet there. *Flow* children are the auto-stacked ones: each is placed one
+`AUTO_LAYOUT_GAP` after the previous flow child and fills the cross axis.
+*Anchored* children carry an explicit position — either set with `set_position` or
+derived by `Ui::compute_layout` from taffy's non-zero locations — and keep it.
+
+The rule that keeps the two apart: a flow child is bounded by the next anchored
+sibling and shrinks to end where that sibling begins (`B-482`). Without it, a
+`SplitPane` that taffy sized for an earlier column height could paint straight over
+a pinned progress/status row. Flexible growth obeys the same boundary — the pane
+never inflates into an anchored sibling's space — and an auto-sized anchored child
+is still clamped to its parent's box, so a pinned widget without an explicit size
+cannot spill into a neighbouring pane.
+
 ![Win32 GroupBox framing a checkbox child control](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)
 *Figure 19.1: A BUTTON-class GroupBox kept exactly as the system made it, framing a child checkbox in the native system font (gui_widget_group_box).*
 
@@ -228,7 +258,7 @@ implementation:
 The last two rows are the kind of documentation this lane keeps in its source
 comments — if you port or extend Win32 widgets, keep the same habit: **every
 platform quirk that could cost a future maintainer an afternoon gets a comment at
-the site and, if user-visible, a note in `docs/widget-reference.md`.
+the site and, if user-visible, a note in `docs/widget-reference.md`.**
 
 ![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)
 *Figure 19.3: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*

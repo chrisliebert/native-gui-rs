@@ -17,7 +17,7 @@ write a line of application code:
 
 If you are an application developer, read all five chapters before Part II. If you
 are evaluating the project, Chapters 1 and 2 stand alone. If you are a contributor,
-you will reread Chapter 4 and 5 constantly — they are the shared vocabulary of every
+you will reread Chapters 4 and 5 constantly — they are the shared vocabulary of every
 design discussion in this project.
 
 **What you will be able to do after this part:** explain why native controls are

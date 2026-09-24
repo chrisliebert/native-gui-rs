@@ -103,9 +103,9 @@ Contract details that matter in real applications:
 - **The return value is a token**, monotonically allocated by `Ui`. Multiple dialogs
   may be in flight; `DialogResponse` carries the token so you can pair answers to
   requests. Store the token with whatever action it guards.
-- **The dialog is modal to the platform**: GTK builds a `gtk::MessageDialog`
-  (`ButtonsType::YesNo`, `MessageType::Question`) transient for the first window,
-  whose response handler pushes the event; Win32 shows a blocking
+- **The dialog is modal to the platform**: GTK builds a `gtk::AlertDialog`
+  (`Yes`/`No` buttons, Yes first) parented to the first window, whose `choose`
+  callback pushes the event; Win32 shows a blocking
   `MessageBoxW(MB_YESNO | MB_ICONQUESTION)` and queues the bridged answer. Same
   contract, platform-native mechanics (and, on Windows, the answer arrives via the
   same queued-event path every other event uses, so your single loop stays the only
@@ -141,7 +141,7 @@ control buttons and validation, and — on some lanes — a top-level dialog win
 exactly how the OS expects an input prompt to be presented. The file manager's
 `file_manager_ops.rs` helper wraps this pattern (places list, row formatting, prompt
 builder, progress math) so several flows share it; Chapter 29 reuses it directly. A
-create-once prompt also avoids a real regressions class: creating and destroying
+create-once prompt also avoids a real regression class: creating and destroying
 top-level windows per keystroke is a leak-shaped habit on lanes where window teardown
 is not synchronous (the helper's comment in this repository says exactly that:
 "create-once, show/hide lifecycle because GTK `remove` does not destroy top-level
@@ -279,7 +279,7 @@ Modal dialogs are one of the areas where "native" genuinely means "different in
 detail". What the shared model guarantees is the *event shape*; what it does not
 promise is pixel-identical presentation:
 
-> **Platform note.** GTK's confirm dialog is a window-modal `MessageDialog` parented
+> **Platform note.** GTK's confirm dialog is a window-modal `gtk::AlertDialog` parented
 > to the first window — it blocks interaction with that window, not your process.
 > Win32's `MessageBoxW` is application-modal and blocking *inside the backend call*,
 > with the answer bridged back as a queued event so `Ui::show_confirm_dialog` still

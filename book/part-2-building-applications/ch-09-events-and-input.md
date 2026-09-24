@@ -219,7 +219,7 @@ Three payload-bearing families from the catalog, with their practical contracts:
 - **`DialogResponse { token, confirmed }`** — `Ui::show_confirm_dialog(title,
   message)?` returns a token; the answer arrives later as an event with that token.
   Multiple dialogs can be in flight; the token is how you know which one was
-  answered. On GTK the dialog is a modal `MessageDialog` transient for the first
+  answered. On GTK the dialog is a modal `gtk::AlertDialog` parented to the first
   window; on Win32 it is a blocking `MessageBoxW` answer queued as an event — same
   contract, different mechanics.
 - **`DragStarted` / `Dropped`** — payloads carry *indices*, never objects. The app

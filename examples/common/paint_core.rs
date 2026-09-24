@@ -174,7 +174,7 @@ impl Rgba8Image {
     /// because JPEG has no alpha channel.
     pub fn save_jpeg(&self, path: &Path, quality: u8) -> Result<(), PaintError> {
         let mut rgb = Vec::with_capacity(self.width as usize * self.height as usize * 3);
-        for pixel in self.pixels.chunks_exact(4) {
+        for pixel in self.pixels.as_chunks::<4>().0 {
             let alpha = u32::from(pixel[3]);
             for channel in &pixel[..3] {
                 let blended = (u32::from(*channel) * alpha + 255 * (255 - alpha)) / 255;
@@ -739,7 +739,14 @@ impl PaintDocument {
     /// Clears the canvas to white as one undoable operation; `None` when the
     /// canvas is already white.
     pub fn clear(&mut self) -> Option<DirtyRect> {
-        if self.image.pixels().chunks_exact(4).all(|px| px == WHITE) {
+        if self
+            .image
+            .pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|px| *px == WHITE)
+        {
             return None;
         }
         let before = self.image.pixels().to_vec();

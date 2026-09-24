@@ -220,7 +220,7 @@ pub const CATALOG: [CatalogEntry; 30] = [
         kind: WidgetKind::Toolbar,
         name: "Toolbar",
         category: Category::Layout,
-        description: "Portable tool strip (shared model; native mappings pending)",
+        description: "Portable tool strip (Win32 and GTK native; Cocoa pending)",
     },
     CatalogEntry {
         kind: WidgetKind::Canvas,

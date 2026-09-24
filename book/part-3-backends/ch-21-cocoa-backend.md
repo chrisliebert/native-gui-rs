@@ -1,10 +1,12 @@
 # Chapter 21 — Cocoa: The Road to macOS
 
 The macOS lane is the newest and the least finished, and this chapter treats that as
-the engineering fact it is. What exists: the `MacosBackend` skeleton behind the
-`cocoa-backend` feature, a requirements document, a detailed design, a test plan, and
-a verification workflow that lets contributors on Windows and Linux cross-compile
-the lane without a Mac. What does not exist yet: the full parity story — and the
+the engineering fact it is. What exists: a working `MacosBackend` behind the
+`cocoa-backend` feature whose core mapping runs on real Mac hardware — the `gui_*`
+examples launch there (B-440) — plus a requirements document, a detailed design, a
+test plan, and a verification workflow that lets contributors on Windows and Linux
+cross-compile the lane without a Mac. What does not exist yet: full widget parity,
+the `objc2` migration, and matrix evidence above the compile-only tier — and the
 book does not pretend otherwise. Read this chapter as a status report and a
 contributor's guide, not a feature tour.
 
@@ -23,8 +25,8 @@ contributor's guide, not a feature tour.
 |---|---|
 | Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `cocoa-backend` |
 | Feature | `cocoa-backend = ["dep:cocoa", "dep:objc"]` (migration to `objc2` is planned, see below) |
-| Widget coverage | Skeleton first: window creation and the foundational path; per-widget parity tracked lane-by-lane in the roadmap and backlog |
-| Evidence level | Compile-verified on macOS CI (`cocoa-macos` cell) and cross-checkable from any host; smoke/screenshot evidence `MATRIX-007` |
+| Widget coverage | The core mapping (window, button, text-field path) builds and runs on real hardware — every `gui_*` example launches (B-440) — with full per-widget parity tracked lane-by-lane in the roadmap and backlog |
+| Evidence level | The matrix still records `MATRIX-007` as compile-only (`cocoa-macos` CI cell, cross-checkable from any host); live smoke and screenshot work on real hardware is landing (B-441/B-446/B-448) and will raise the cell when it is evidenced |
 | Parity gate membership | **Not yet** part of the Mock + GTK4 + Win32 "done" gate (`CONTRIBUTING.md`); macOS is a separate, actively developed lane |
 | Documentation | `docs/macos.md` (requirements, design, test plan, runbook, bounty) |
 
@@ -103,10 +105,12 @@ Points to keep straight when you run it:
   exactly this evidence level, and it appears verbatim in backlog rows for a reason.
 - **Deprecation-warning noise is expected** from the older `cocoa`/`objc` crates;
   the migration above is the fix, and CI distinguishes these from genuine warnings.
-- **CI cells**: the macOS lane appears in the matrix as `MATRIX-007` (smoke) plus the
-  `cocoa-macos` CI job (build, tests, and the deprecation-noise policy). Screenshot
-  capture for macOS exists as a script (`capture_macos_screenshots.sh`); its outputs
-  enter the same manifest system as the other lanes (Chapter 25).
+- **CI cells**: the macOS lane appears in the matrix as `MATRIX-007` (recorded
+  compile-only; smoke and screenshot evidence is being captured and hardened under
+  B-441/B-446/B-448) plus the `cocoa-macos` CI job (build, tests, and the
+  deprecation-noise policy). Screenshot capture for macOS exists as a script
+  (`capture_macos_screenshots.sh`); its outputs enter the same manifest system as the
+  other lanes (Chapter 25).
 
 ## How to contribute without a Mac
 

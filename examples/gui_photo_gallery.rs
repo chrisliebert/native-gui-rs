@@ -1090,10 +1090,8 @@ fn main() {
                 UiEvent::Task(TaskEvent::Progress { task, .. }) if task == thumb_signal => {
                     actions.push(Action::DrainThumbnails);
                 }
-                UiEvent::WindowClosed { widget_id } => {
-                    if widget_id == window {
-                        should_exit.set(true);
-                    }
+                UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                    should_exit.set(true);
                 }
                 _ => {}
             }

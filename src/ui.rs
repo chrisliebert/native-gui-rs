@@ -47,6 +47,30 @@ pub enum LoopFlow {
 }
 
 /// Backend contract implemented by platform-specific renderers.
+///
+/// # Method Groups
+///
+/// The trait's 80 methods fall into thirteen subsystems. The counts are a
+/// snapshot of the tracked version; the groups are stable, and a new method
+/// joins an existing group or argues for a new one (see
+/// `docs/backend-development.md` section 10 for the expansion governance and
+/// Chapter 17 of the book for the narrative walkthrough).
+///
+/// | Group | Methods | Covers |
+/// |---|---|---|
+/// | Lifecycle & composition | 8 | create, attach, show/hide, remove, enable, activate |
+/// | Property setters | 12 | text, checked, value/range/step, selection, tabs, date/link, drag & drop flags |
+/// | Layout & placement | 5 | size, position, natural size, container direction/scroll |
+/// | Collections & models | 8 | list items, grid rows/models/metrics, tree items |
+/// | Presentation & styling | 5 | background, tooltip, alert level, image source/fit |
+/// | Tool strips | 2 | toolbar items and orientation |
+/// | Menus | 10 | menu structure, attachment, enablement, dynamic rows |
+/// | Dialogs & close guards | 5 | confirm dialogs, close guards, chooser mode, picker data |
+/// | Clipboard & data directory | 3 | clipboard text and the app data directory |
+/// | Focus & accessibility | 4 | focus application and accessible name/description |
+/// | Theming & stock art | 7 | theme application, capability queries, native icons |
+/// | Canvas, GPU & displays | 7 | scenes, surfaces, demo cube, Vulkan handle, display metrics |
+/// | Events, tasks & advanced hosting | 4 | event polling/blocking, wake hook, advanced-control hosting |
 pub trait Backend {
     /// Creates a native widget from a shared specification.
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
@@ -619,17 +643,26 @@ impl<B: Backend> Ui<B> {
         self.backend
     }
 
-    /// Creates a widget and returns its identifier.
+    /// Creates a widget from a configured [`WidgetSpec`] (B-400).
     ///
-    /// `text` is optional and interpreted by each widget/backend.
-    pub fn create(&mut self, kind: WidgetKind, text: Option<&str>) -> GuiResult<WidgetId> {
+    /// The `Ui` allocates the identifier and keeps it authoritative: a closure
+    /// that writes `spec.id` cannot break the bookkeeping. `configure` may set
+    /// creation-time-only fields — `toolbar_orientation` (Win32 applies
+    /// `CCS_VERT` when the native control is created), toolbar items, colors,
+    /// size, position, `selected_index`, `parent` — that the `set_*` accessors
+    /// can only update after creation; the `set_*` path stays the live-update
+    /// route.
+    pub fn create_with(
+        &mut self,
+        kind: WidgetKind,
+        configure: impl FnOnce(&mut WidgetSpec),
+    ) -> GuiResult<WidgetId> {
         let id = WidgetId(self.next_id);
         self.next_id += 1;
 
         let mut spec = WidgetSpec::new(id, kind);
-        if let Some(value) = text {
-            spec.text = Some(value.to_owned());
-        }
+        configure(&mut spec);
+        spec.id = id;
 
         self.backend.create_widget(&spec)?;
         self.widgets.insert(id, spec);
@@ -638,6 +671,17 @@ impl<B: Backend> Ui<B> {
         self.taffy_nodes.insert(id, node);
 
         Ok(id)
+    }
+
+    /// Creates a widget and returns its identifier.
+    ///
+    /// `text` is optional and interpreted by each widget/backend.
+    pub fn create(&mut self, kind: WidgetKind, text: Option<&str>) -> GuiResult<WidgetId> {
+        self.create_with(kind, |spec| {
+            if let Some(value) = text {
+                spec.text = Some(value.to_owned());
+            }
+        })
     }
 
     /// Creates a new menu and returns its identifier.
@@ -2529,7 +2573,7 @@ mod tests {
             .expect("button should be created");
 
         let mut pixels = vec![0u8; 4 * 4 * 4];
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel[3] = 255;
         }
         let surface = crate::CanvasSurface::from_rgba(4, 4, pixels).expect("valid surface");
@@ -3413,6 +3457,44 @@ mod tests {
                 .expect("new widget kind should be creatable");
             assert_eq!(ui.widget(id).map(|spec| spec.kind), Some(kind));
         }
+    }
+
+    /// B-400: `create_with` carries a full creation-time spec to the backend
+    /// and keeps the `Ui`-allocated id authoritative.
+    #[test]
+    fn create_with_applies_creation_time_spec_and_keeps_the_allocated_id() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let id = ui
+            .create_with(WidgetKind::Toolbar, |spec| {
+                // The allocated id is authoritative, so a stray write is ignored.
+                spec.id = WidgetId(9_999);
+                spec.text = Some("Strip".to_owned());
+                spec.toolbar_orientation = ToolbarOrientation::Vertical;
+                spec.toolbar_items = vec![ToolbarItem::tool(ToolId(1), "New")];
+                spec.background_color = Some(Color::rgb(10, 20, 30));
+                spec.selected_index = Some(2);
+            })
+            .expect("spec-based creation succeeds on Mock");
+
+        assert_ne!(id, WidgetId(9_999), "the Ui allocates the id");
+        let spec = ui.widget(id).expect("the spec is stored");
+        assert_eq!(spec.text.as_deref(), Some("Strip"));
+        assert_eq!(spec.toolbar_orientation, ToolbarOrientation::Vertical);
+        assert_eq!(spec.toolbar_items.len(), 1);
+        assert_eq!(spec.background_color, Some(Color::rgb(10, 20, 30)));
+        assert_eq!(spec.selected_index, Some(2));
+
+        // The backend receives the same configured spec at creation time.
+        let recorded = ui
+            .backend()
+            .created
+            .get(&id)
+            .expect("the Mock backend records the created spec");
+        assert_eq!(recorded.toolbar_orientation, ToolbarOrientation::Vertical);
+        assert_eq!(recorded.toolbar_items.len(), 1);
+        assert_eq!(recorded.background_color, Some(Color::rgb(10, 20, 30)));
     }
 
     #[test]

@@ -14,7 +14,7 @@ set -euo pipefail
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/widgets"
+OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux/widgets"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE=""
@@ -27,7 +27,7 @@ Usage: scripts/capture_gui_widget_screenshots.sh [options]
 Runs each gui_widget_* native example, captures a screenshot, and closes the app.
 
 Options:
-  --output-dir <path>     Output directory (default: docs/screenshots/widgets)
+  --output-dir <path>     Output directory (default: docs/screenshots/linux/widgets)
   --delay <seconds>       Settle delay after the example window appears (default: 2.0)
   --feature <feature>     Explicit backend feature (only gtk-backend is supported here)
   --xvfb-args <args>      Args passed to xvfb-run when re-executing headless
@@ -40,7 +40,7 @@ for the Windows and macOS lanes.
 
 Examples:
   scripts/capture_gui_widget_screenshots.sh
-  scripts/capture_gui_widget_screenshots.sh --output-dir docs/screenshots/widgets --delay 3
+  scripts/capture_gui_widget_screenshots.sh --output-dir docs/screenshots/linux/widgets --delay 3
 EOF
 }
 
@@ -345,7 +345,7 @@ write_manifest() {
       status="missing"
       manifest_failures=$((manifest_failures + 1))
     fi
-    entries+=("$(printf '    {\n      "feature": "%s",\n      "screenshot": "screenshots/widgets/%s.png",\n      "status": "%s"\n    }' \
+    entries+=("$(printf '    {\n      "feature": "%s",\n      "screenshot": "screenshots/linux/widgets/%s.png",\n      "status": "%s"\n    }' \
       "${example}" "${example}" "${status}")")
   done
   {

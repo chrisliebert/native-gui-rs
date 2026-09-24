@@ -18,6 +18,7 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | `styled-text` | StyledText family | Any | Placeholder until the provider spike lands |
 | `webview` | WebView family | Any | Placeholder; system-engine hosting plan |
 | `advanced-controls` | Aggregate of the three above | Any | Convenience feature |
+| `bench` | Criterion benchmark harness (`dep:criterion`) | Any | `cargo bench --features bench`; keeps the C-toolchain dependency off the default example/test graph (B-452) |
 
 **Rules.** Exactly one native backend feature per build (`gtk` + `windows` together
 is invalid). Default-features builds must always compile and pass tests — that is
@@ -31,7 +32,7 @@ the Mock lane. Application crates mirror the starter template's feature block
 | Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle |
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots |
-| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified + smoke evidence |
+| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified today (`MATRIX-007` is recorded compile-only; live capture evidence is landing via B-441/B-446/B-448) |
 | Android / iOS | mobile | planned captures | v2+ program (`docs/mobile-platform-five-year-plan.md`); not supported today |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·

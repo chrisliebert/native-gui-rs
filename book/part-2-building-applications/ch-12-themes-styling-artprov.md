@@ -6,7 +6,7 @@ unfinished next to the OS; style too much and you fight every platform's design
 language simultaneously. The library's answer is a token system — a small, resolved
 set of colors, spacing, and typography — plus per-widget overrides, plus a stock icon
 provider with a portable tier and an optional native tier. This chapter covers all
-three, and states exactly where native application stands today.
+three, and states exactly where native support stands today.
 
 **In this chapter:**
 
@@ -263,11 +263,11 @@ The families covered today: English-style `one`/`other` (also German, Dutch,
 Spanish, Italian, Portuguese, Swedish), French zero-as-singular, the Slavic
 `one`/`few`/`many` modulo set, Arabic's six categories (`zero`/`one`/`two`/`few`/
 `many`/`other`), and the East Asian languages that draw no plural distinction at
-all; a Fluent (`.ftl`) catalog format and RTL mark-up are tracked as `B-398` and
-`B-399`. The [Fluent evaluation](../../docs/spikes/defense-009-fluent-evaluation.md)
-keeps the dependency-free Rust catalog for v1 and defines the adoption gate. The
-string-level RTL support now exposes `is_rtl_locale` and `isolate_text`; shaping
-and paragraph layout remain native-control responsibilities. The headless
+all. A Fluent (`.ftl`) catalog format was evaluated and deliberately deferred for
+v1 (`B-398`; the [Fluent evaluation](../../docs/spikes/defense-009-fluent-evaluation.md)
+keeps the dependency-free Rust catalog and defines the adoption gate), and
+string-level RTL support shipped (`B-399`): `is_rtl_locale` and `isolate_text` are
+available, while shaping and paragraph layout remain native-control responsibilities. The headless
 walkthrough `mock_i18n` exercises the catalog, fallback,
 plural, and missing-key behaviors with default features, and the shared-core
 pattern applies unchanged: keep message keys and re-render logic in your app core,

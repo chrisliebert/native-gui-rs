@@ -1,5 +1,236 @@
 # Polish Log
 
+## Pass 62 — Toolbar tool icons in the model and both compositions (B-483, 2026-09-24)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-3-backends/ch-20-gtk-backend.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`.
+- Changes: Chapter 5's tool-strip section gains the icon rule — `ToolSpec.icon`
+  resolves through the portable art provider (`IconRole`), `ToolDisplay` picks
+  icon-and-text, icon-only (label as the tooltip source), or text-only, and a
+  tool without art falls back to its label — and the walkthrough sentence names
+  the three display modes. The GTK mapping row and Appendix A name the
+  `gtk::Image` composition and the Win32 `ILC_COLOR32` icon image list. Ledger
+  resynced to the measured 255.4 pp / 76,632 words (the section table's stale
+  Front matter / Part III / Appendices cells corrected against the same run).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 255.4 pp.
+- Trigger: B-483 (ARTPROV-UI-001; `ToolSpec::icon`/`ToolDisplay` rendering on
+  Win32 and GTK).
+
+## Pass 61 — GTK 4.10 dialog/chooser/combo mapping sync (B-469, 2026-09-24)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`,
+  `book/part-2-building-applications/ch-09-events-and-input.md`,
+  `ch-11-dialogs-and-modals.md`, `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: the GTK mapping tables, the signal catalog, and the dialog prose now
+  name the 4.10 replacements the backend actually uses — `gtk::DropDown`
+  (`ComboBox`, `selected` notify), `gtk::FileDialog` (`open`/`select_folder`),
+  and `gtk::AlertDialog` (alert widget: severity title as heading, message as
+  body; confirm: Yes/No buttons with Yes first) — replacing every
+  `ComboBoxText`/`MessageDialog`/`FileChooserAction` mention. Figure 20.2 now
+  names the DropDown. Ledger resynced to the measured 255.1 pp / 76,520 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 255.1 pp.
+- Trigger: B-469 (GTK clippy lane red on rustc 1.98.1; the migration half).
+
+## Pass 63 — Win32 visual styles, anchored layout, and the file-manager shell (B-482, 2026-09-24)
+
+- Scope: `book/part-3-backends/ch-19-win32-backend.md` (new "Visual styles are a
+  manifest contract" and "Auto-layout: flow children stop at anchored children"
+  sections), `book/part-2-building-applications/ch-13-data-widgets.md`
+  (`type_glyph` → `type_tag`, portable-ASCII rationale), and
+  `book/part-5-case-studies/ch-29-file-manager.md` (breadcrumb row, ASCII type
+  tags, bookmark marker, shell-polish bullet).
+- Changes: the Win32 chapter now documents the `build.rs` manifest contract
+  (Common-Controls v6 + `supportedOS` + `asInvoker`) and the layout rule that a
+  flow child is bounded by the next anchored sibling (with flexible growth
+  stopped at the same boundary and auto-sized anchors clamped to the parent box);
+  the data-widget and file-manager chapters describe the portable type tags and
+  the shell polish instead of the emoji glyphs.
+- Ledger resync: 50 files, 77,027 words, 256.8 pp (per-section sums refreshed in
+  `meta/OUTLINE.md` and `book/README.md`).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 256.8 pp;
+  `cargo test --features windows-backend --lib` 265/265; host `cargo test` and
+  `cargo check --examples` PASS.
+- Trigger: B-482 execution (user report: file manager text overlap and classic
+  control rendering).
+
+## Pass 60 — Chapter 5 spec-based creation note (B-400, 2026-09-23)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`, `book/meta/OUTLINE.md`.
+- Changes: the Create section now documents `Ui::create_with` — the additive
+  spec-based entry point that makes creation-time-only capabilities reachable
+  (Win32 `CCS_VERT` for a vertical toolbar, initial colors/geometry/selection),
+  with a runnable snippet, the id-authority rule, and the note that late
+  creation-time-only requests keep their typed capability error. Ledger resynced
+  to the measured 254.9 pp / 76,466 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 254.9 pp.
+- Trigger: B-400 (spec-based widget creation).
+
+## Pass 59 — GTK toolbar hover/context evidence line (B-391, 2026-09-24)
+
+- Scope: `book/part-3-backends/ch-20-gtk-backend.md`.
+- Changes: the GTK toolbar mapping row now lists the full event surface —
+  clicks, per-tool hover (`ToolHovered`), and right-click (`ToolContext`) — after
+  B-391 wired the GTK controllers and added
+  `toolbar_tools_report_hover_and_context`, matching the Win32 lane's contract.
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean.
+- Trigger: B-391 execution (NPC-008b GTK toolbar composition residual).
+
+## Pass 58 — Reference-code lookup table for evaluator readers (B-409, 2026-09-24)
+
+- Scope: `book/front/02-reading-paths.md`, `book/front/01-preface.md`,
+  `book/part-6-contributing-and-future/ch-35-road-ahead.md`,
+  `book/meta/OUTLINE.md`, `book/README.md`.
+- Changes: Phase 1 audited the evaluator path (Ch 1, 2, 26, 33, 35): reference-code
+  density is 0–4 mentions per chapter and each use is contextualized; the one bare
+  use (Ch 35's `B-101`…`B-117`) now names `docs/backlog.md`. Phase 2 replaced the
+  reading-paths conventions list with a twelve-row "Reference codes at a glance"
+  table (B-, GH-, MATRIX-, L0–L4, CAP-, DX-, PA-, PG-, NPC-, FS-, ST-/WV-,
+  IRB-/RBE-) with where-to-look columns, and the preface now points at it. Ledger
+  resynced to 76,345 words / 254.5 pp.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 254.5 pp;
+  `python scripts/check_mojibake.py` clean.
+- Trigger: B-409 (BOOK-008).
+
+## Pass 57 — Visual grounding completion: Part VI, appendices atlas, ledger resync (B-425/B-426, 2026-09-24)
+
+- Scope: `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`,
+  `ch-35-road-ahead.md`, `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/README.md`, `book/meta/OUTLINE.md`.
+- Changes: GH-070 completed — Chapter 34 gains Figure 34.1 (the backlog working
+  loop), Chapter 35 gains Figure 35.1 (the five-year horizon gantt with its
+  gate/kill-criteria honesty note), and Appendix A gains a grouped visual atlas
+  covering all 30 `WidgetKind`s with inline Win32 captures; `ColorDialog` and
+  `FontDialog` state their missing native mapping instead of showing a placeholder.
+  A redundant link-table atlas draft was removed so exactly one atlas remains.
+  Ledger resynced to 76,234 words / 254.1 pp across 50 files.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 254.1 pp;
+  `python scripts/check_mojibake.py` clean (119 files); figure-duplication scan 0.
+- Trigger: B-425/B-426 (GH-070, GH-072).
+
+## Pass 56 — Deep prose polish: Part VI and appendices, plus the whole-book ledger resync (B-480, 2026-09-24)
+
+- Scope: `book/part-6-contributing-and-future/00-part-intro.md`, Chapters 34–35,
+  Appendices A–F, plus the totals in `book/README.md` and `book/meta/OUTLINE.md`.
+- Changes: sentence-level pass on Part VI; Chapter 35 no longer claims "six
+  app-scale applications" (it now points at the Part V case-study applications);
+  Appendix A's `Toolbar` anchor records the GTK `Box` composition (B-435) and the
+  `DataGrid` row the custom-painted `DrawingArea` grid; Appendix C gains the `bench`
+  feature row (B-452) and qualifies the Cocoa lane row to `MATRIX-007`'s recorded
+  compile-only level; Appendices B, D, E, and F read clean and were left intact.
+  Ledger resynced to 75,274 words / 250.9 pp across 50 files.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 250.9 pp;
+  `python scripts/check_mojibake.py` clean; `git diff --check` clean; whole-book
+  figure-duplication scan 0.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-480 — closes the epic).
+
+## Pass 55 — Deep prose polish: Part V (B-479, 2026-09-24)
+
+- Scope: `book/part-5-case-studies/00-part-intro.md` and Chapters 29–33 (Chapter 33
+  already carried the concurrent B-424/Pass 51 figure work and was left intact
+  beyond the read).
+- Changes: sentence-level editorial pass. Chapter 29's "AGENTS.md convention made
+  flesh" now reads "the AGENTS.md convention in practice", and "The grid's
+  `DataGrid`" reads "The `DataGrid`"; Chapter 31's "redesigned, not lucky" reads
+  "redesigned, not left to luck".
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-479).
+
+## Pass 54 — Deep prose polish: Part IV (B-478, 2026-09-24)
+
+- Scope: `book/part-4-quality/00-part-intro.md` and Chapters 24–28.
+- Changes: sentence-level editorial pass with no sample changes. Chapter 24's level
+  table no longer cites `MATRIX-007` as an `L3` example (the cell is recorded
+  compile-only in `docs/testing-matrix.md`) and the cell table now says so; Chapter
+  27's "Feld guides" typo is fixed; Chapter 28's "Cocoa adopts the contract" now
+  reads "Cocoa's adoption is sequenced with its own lane work".
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-478).
+
+## Pass 53 — Deep prose polish: Part III (B-477, 2026-09-24)
+
+- Scope: `book/part-3-backends/00-part-intro.md` and Chapters 17–23.
+- Changes: sentence-level editorial pass across the part (openers, rhythm, and a
+  tightened trait-length paragraph) with no sample changes. Accuracy fixes made while
+  reading: Chapter 17's Try-it now says 30 `WidgetKind` variants (was 27), and the
+  trait-length sentence no longer reads "averaging the method groups"; Chapter 19's
+  platform-quirk habit sentence closes its bold marker; Chapter 20's mapping table
+  now matches the lane's current truth — `DataGrid` is a custom-painted, model-backed
+  `DrawingArea` (not the `TextView` grid), the `Toolbar` row documents the GTK `Box`
+  composition (B-435), and a note records that `ColorDialog`/`FontDialog` still
+  refuse (`B-095`/`B-097`); its figures are renumbered into file order (ComboBox
+  20.2, TextInput 20.3), and the summary's "all 27 kinds" claim is replaced with the
+  mapped kinds plus the tracked refusals; Chapter 21's opening and status table now
+  state what runs on real hardware (examples launch, B-440) versus what is still
+  missing (full parity, the `objc2` migration, matrix evidence above compile-only),
+  keeping the wording consistent with `docs/testing-matrix.md`'s MATRIX-007 row.
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean;
+  figure-duplication scan 0.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-477).
+
+## Pass 52 — Deep prose polish: Part II (B-476, 2026-09-24)
+
+- Scope: `book/part-2-building-applications/00-part-intro.md` and Chapters 6–16.
+- Changes: sentence-level editorial pass across the part (openers, transitions,
+  rhythm) with no sample or figure swaps. Accuracy and wording fixes made while
+  reading: Chapter 6's broken "Chapter 23's case studies" cross-reference now points
+  at Part V, and "transactional enough to matter" reads "transactional where it
+  counts"; Chapter 8's duplicate Figure 8.1 is renumbered (lifecycle 8.1, container
+  figures 8.2–8.4) and its lifecycle caption now follows the STYLE caption grammar;
+  Chapter 10's stale "GTK4 and Cocoa still refuse Toolbar" claim now matches the
+  lanes (Win32 B-390 and GTK4 B-435 compose; Cocoa still refuses via NPC-008/B-099),
+  and "six-topology" reads "six-menu topology"; Chapter 11's "regressions class"
+  reads "regression class"; Chapter 12's "where native application stands" reads
+  "where native support stands", and the stale "tracked as `B-398` and `B-399`"
+  sentence now states the recorded outcomes (Fluent deferred for v1, string-level RTL
+  helpers shipped); Chapter 13's "I O" reads "I/O", "tiestable" reads "stable
+  tiebreaker", and the unexplained "300-word rule" sentence is rewritten; Chapter
+  16's "answers therefore with" reads "answers that question with".
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean;
+  figure-duplication scan 0.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-476).
+
+## Pass 51 — Part V footprint figure and ledger resync (B-424, 2026-09-23)
+
+- Scope: `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: completed GH-069's Chapter 33 acceptance ("architecture **and memory**
+  figures") by adding Figure 33.2 — a Mermaid `gantt` bar chart of the measured
+  bare-window working sets (native-gui-rs 16.84 MiB, Tauri 29.64 MiB, egui
+  65.58 MiB, iced 129.71 MiB) from `docs/benchmarks/comparison.md`, following the
+  Figure 26.1 chart-and-caption pattern with the webview caveats (Tauri's row
+  excludes the WebView2 runtime; Electron cells pending B-357). Ledger resynced to
+  the measured 250.2 pp / 75,058 words (per-chapter rows corrected for the Pass 50
+  front-matter/Part I polish and the Chapter 10/14/20 drift).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 250.2 pp;
+  `python scripts/check_backlog.py`; `cargo test`.
+- Trigger: B-424 (BOOK-IMG-008, GH-069) — takeover pass; Chapters 29–32 captures
+  re-verified against the PRD list (all four embeds present, caption style
+  conforming, PNGs exist).
+
+## Pass 50 — Deep prose polish: front matter and Part I (B-475, 2026-09-24)
+
+- Scope: `book/front/00-title.md`, `book/front/01-preface.md`,
+  `book/part-1-foundations/00-part-intro.md`, `ch-01-why-native.md` through
+  `ch-05-widget-model.md`.
+- Changes: sentence-level editorial pass (openers, transitions, rhythm, one repeated
+  "Every framework" opener, emphasis lines) with no sample or claim changes.
+  Corrected two accuracy findings made during the pass: Chapter 5 now says **30**
+  `WidgetKind` variants and its vocabulary table carries `Toolbar`, `ColorDialog`,
+  and `FontDialog` (the drift B-402's spot check missed), and the stale "GTK4 still
+  refuses `Toolbar`" sentence now matches the lanes (the GTK4 composition landed in
+  B-435; Cocoa still refuses via NPC-008/B-099). Removed a dead `for id in [form]`
+  loop from the Chapter 5 preferences sample.
+- Verification: `python scripts/check_book.py` 0 issues;
+  `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean.
+- Trigger: user request 2026-09-24 (BOOK-009 epic, B-475).
+
 ## Pass 49 — GTK Vulkan canvas fallback restored (B-436, 2026-09-18)
 
 - Scope: `book/part-2-building-applications/ch-14-canvas-and-painting.md`,

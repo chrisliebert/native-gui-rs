@@ -13,6 +13,7 @@
 #![allow(dead_code)]
 
 use native_gui_rs::{TaskSendError, TaskToken, UiProxy, WidgetId};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -139,6 +140,83 @@ pub fn spawn_job(
     thread::spawn(move || run_job(&proxy, &token, targets, &spec))
 }
 
+/// A list widget a worker keeps up to date through the proxy (ASYNC-007 /
+/// B-401): rows live in a shared buffer so several workers can append without
+/// owning the widget, and every completed run posts the full row set through
+/// the same bounded queue as text updates — no text rendering required.
+#[derive(Clone)]
+pub struct HistoryList {
+    /// The `DataList`/`ListView` widget the rows are posted to.
+    pub widget: WidgetId,
+    rows: Arc<Mutex<Vec<String>>>,
+}
+
+impl HistoryList {
+    /// Creates a history list seeded with `initial` rows.
+    pub fn new(widget: WidgetId, initial: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            widget,
+            rows: Arc::new(Mutex::new(initial.into_iter().collect())),
+        }
+    }
+
+    /// A snapshot of the current rows.
+    pub fn rows(&self) -> Vec<String> {
+        self.lock().clone()
+    }
+
+    /// Appends one row and posts the full row set through the proxy.
+    ///
+    /// The post is fallible like every other proxy post: a full queue reports
+    /// [`TaskSendError::Full`] and a torn-down UI reports
+    /// [`TaskSendError::Closed`]; neither panics a worker.
+    pub fn push_and_post(&self, proxy: &UiProxy, line: String) -> Result<(), TaskSendError> {
+        let rows = {
+            let mut guard = self.lock();
+            guard.push(line);
+            guard.clone()
+        };
+        proxy.set_data_list_items(self.widget, rows)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        // A poisoned buffer still holds well-formed rows; recover instead of
+        // panicking the worker thread.
+        self.rows
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+}
+
+/// Runs a job like [`run_job`] and then records its outcome in a list widget
+/// through the proxy (ASYNC-007 / B-401) — the collection counterpart of the
+/// final status text.
+pub fn run_job_with_history(
+    proxy: &UiProxy,
+    token: &TaskToken,
+    targets: JobTargets,
+    spec: &JobSpec,
+    history: Option<&HistoryList>,
+) {
+    run_job(proxy, token, targets, spec);
+    if let Some(history) = history {
+        let _ = history.push_and_post(proxy, final_line(&spec.name, token.is_cancelled()));
+    }
+}
+
+/// Spawns a job with optional history-list recording on a worker thread.
+///
+/// `spawn_job` remains the history-free shorthand for existing callers.
+pub fn spawn_job_with_history(
+    proxy: UiProxy,
+    token: TaskToken,
+    targets: JobTargets,
+    spec: JobSpec,
+    history: Option<HistoryList>,
+) -> JoinHandle<()> {
+    thread::spawn(move || run_job_with_history(&proxy, &token, targets, &spec, history.as_ref()))
+}
+
 /// UI-side bookkeeping for one running job.
 #[derive(Debug)]
 pub struct RunningJob {
@@ -189,6 +267,42 @@ mod tests {
         assert_eq!(status_line("Index", 1, 4), "Index: 25% (1/4)");
         assert_eq!(final_line("Index", false), "Index: done");
         assert_eq!(final_line("Index", true), "Index: cancelled");
+    }
+
+    #[test]
+    fn history_list_posts_rows_through_the_proxy() {
+        use native_gui_rs::backend::mock::MockBackend;
+        use native_gui_rs::{Ui, WidgetKind};
+
+        let mut ui = Ui::new(MockBackend::default());
+        let status = ui
+            .create(WidgetKind::Label, None)
+            .expect("status label should be created");
+        let progress = ui
+            .create(WidgetKind::ProgressBar, None)
+            .expect("progress bar should be created");
+        let list = ui
+            .create(WidgetKind::DataList, None)
+            .expect("history list should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+        let history = HistoryList::new(list, ["Run history".to_owned()]);
+
+        run_job_with_history(
+            &proxy,
+            &token,
+            JobTargets { status, progress },
+            &JobSpec::new("History", 2, 0),
+            Some(&history),
+        );
+        let report = ui.drain_task_commands();
+        assert_eq!(report.rejected, 0);
+        assert_eq!(
+            ui.widget(list)
+                .map(|spec| spec.data_list_items.clone())
+                .unwrap_or_default(),
+            vec!["Run history".to_owned(), "History: done".to_owned()]
+        );
     }
 
     #[test]

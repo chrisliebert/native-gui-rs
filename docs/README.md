@@ -50,6 +50,7 @@ python scripts/update_screenshot_gallery.py
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
 - [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
 - [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) — DEFENSE-009 Phase 2 evaluation comparing Fluent localization catalogs against the dependency-free Rust catalog.
+- [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) — Module boundaries, extraction sequence, and the 14,000-line execution trigger for the Win32 lane (B-415; planned, not executed).
 
 ---
 
@@ -83,6 +84,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Safety Evidence](safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
 ---
@@ -108,6 +110,7 @@ python scripts/update_screenshot_gallery.py
 - [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
 - [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
 - [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
+- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and native-gui-rs; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
 - [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
 
 ---
@@ -123,7 +126,7 @@ python scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` is a legacy GTK mirror retained only for the legacy widget-manifest contract.)
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017 / B-445.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/android/` — Planned Android View host captures.
 - `screenshots/ios/` — Planned iOS UIKit scene host captures.
@@ -162,6 +165,7 @@ python scripts/update_screenshot_gallery.py
 | [macOS (Cocoa) Backend](macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
 | [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
+| [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
 | [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
@@ -177,10 +181,12 @@ python scripts/update_screenshot_gallery.py
 | [Project Timeline](project-timeline.md) | Reviews | Historical timeline of delivered milestones |
 | [Qt Sample Audit](qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](release-checklist.md) | Guides | Release verification checklist and finalization steps |
+| [Safety Evidence](safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
 | [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
 | [Test Plan](test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
+| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui-rs fleet calculator backed by the measured comparison table (B-193) |
 | [Tutorial](tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](user-stories.md) | Coordination | Product user stories and personas |
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |

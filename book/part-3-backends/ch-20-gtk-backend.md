@@ -52,29 +52,34 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `ListView` | `gtk::ListBox` | `row-selected` → `SelectionChanged` |
 | `TreeView` | `gtk::ListBox` with indented rows | `row-selected` → `SelectionChanged` |
 | `DataList` | `gtk::ListBox` | `row-selected` → `SelectionChanged` |
-| `DataGrid` | `gtk::TextView`-based grid | gesture-based cell events (see below) |
+| `DataGrid` | custom-painted `gtk::DrawingArea` grid backed by `DataGridModel` | gesture-based cell events (see below) |
 | `TextInput` | `gtk::Entry` | `changed` → `TextChanged`; `activate` → `TextSubmitted` |
 | `TextArea` | `gtk::TextView` in a scrolled window | buffer changes → `TextChanged` |
-| `ComboBox` | `gtk::ComboBoxText` | `changed` → `SelectionChanged` (with index) |
+| `ComboBox` | `gtk::DropDown` over a `StringList` | `selected` notify → `SelectionChanged` (with index) |
 | `ProgressBar` | `gtk::ProgressBar` | — |
 | `Canvas` | `gtk::DrawingArea` | drawing func replays the scene; controllers emit pointer/key events |
 | `VulkanCanvas` | `gtk::DrawingArea` + native window handle | handle surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
-| `FileChooserDialog` | `gtk::Button` opening `gtk::FileChooserDialog` | selection → `SelectionChanged` |
-| `AlertDialog` | `gtk::Button` opening `gtk::MessageDialog` | severity mapped to `MessageType` |
+| `FileChooserDialog` | `gtk::Button` opening `gtk::FileDialog` (`open`/`select_folder`) | selection → `SelectionChanged` |
+| `AlertDialog` | `gtk::Button` opening `gtk::AlertDialog` | severity title becomes the dialog heading, the message its body |
+| `Toolbar` | `gtk::Box` of `ToggleButton`s + cross-axis `Separator`s, tool icons from the portable art provider (`gtk::Image` over the resolved raster, B-483) | clicks → `ToolActivated`/`ToolToggled` (radio exclusivity via the shared model), hover → `ToolHovered`, right-click → `ToolContext` (B-391); `ToolDisplay` picks icon, label, or both; an orientation switch re-lays the box (B-435) |
 
-Two mappings deserve a note because they reveal design decisions:
+A few mappings deserve a note because they reveal design decisions:
 
 - **`TreeView` and `ListView` are both `ListBox`-based** in the current first cut.
   Trees render as selectable indented rows (Chapter 13's honesty note); migrating to
   `gtk::TreeView`/`TreeStore` or an expander-based list is tracked in the roadmap
   (`FS-006`). The shared model does not pretend the first cut is a full tree widget
   — but the *contract* (selection by index, `set_tree_items` content) holds today.
-- **`DataGrid` uses a `TextView`** with a `GestureClick` for cell mapping
-  (single press → `SelectionChanged` with first-column text + line index; double
-  press → `Activated`), and in-place editors overlay entries. It is the lane's most
-  composite widget; the file manager chose `ListView` when it needed per-row drag
-  rather than fighting the grid — a legitimate application-level decision the book
-  documents honestly (Chapter 29).
+- **`DataGrid` paints its own `gtk::DrawingArea`** from the shared `DataGridModel`
+  (the `TextView`-era grid is gone), with gesture-based cell mapping; the lane
+  deliberately refuses the per-cell metric setters with the typed `data_grid_metrics`
+  capability, which the spreadsheet example soft-degrades around (B-362, B-437). The
+  file manager chose `ListView` when it needed per-row drag rather than fighting the
+  grid — a legitimate application-level decision the book documents honestly
+  (Chapter 29).
+- **`ColorDialog` and `FontDialog` do not exist on this lane yet.** They refuse the
+  kind with `UnsupportedWidget` until the native mappings land (tracked as `B-095`
+  and `B-097`), which is why the table above omits them.
 
 ![GTK4 GroupBox rendering with a checkbox child on Linux](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)
 *Figure 20.1: The GroupBox example on the GTK4 lane — a Frame rendering the same shared spec as the Win32 capture in Chapter 19 (gui_widget_group_box).*
@@ -127,8 +132,8 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   intent than on Win32 — but keep treating theming as best-effort enrichment until
   the capability report says otherwise for your lane version.
 
-![GTK4 ComboBoxText in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
-*Figure 20.3: A ComboBoxText in the default Adwaita style — CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
+![GTK4 ComboBox (DropDown) in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
+*Figure 20.2: A ComboBox — a `gtk::DropDown` since the GTK 4.10 migration — in the default Adwaita style: CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
 
 ## Accessibility metadata
 
@@ -155,14 +160,16 @@ control class, so the shared role table does not replace GTK's native semantics.
   borrowed from the implementation because it matters: clipboard reads are
   asynchronous in GTK4, and the backend resolves them without blocking the loop
   forever.
-- **Dialogs.** The confirm flow builds a modal `gtk::MessageDialog`
-  (`ButtonsType::YesNo`, `MessageType::Question`) transient for the first window,
-  wire `connect_response` into `UiEvent::DialogResponse`, and destroy the dialog.
-  File choosers and alerts use the GTK-native dialogs behind the shared widgets;
-  alert levels map to `MessageType` severities (Chapter 11).
+- **Dialogs.** The confirm flow builds a modal `gtk::AlertDialog` (`Yes`/`No`
+  buttons, Yes first so its response index 0 is the confirmation) parented to the
+  first window; `choose`'s callback pushes `UiEvent::DialogResponse`. The 4.10
+  replacements are the lane's rule — `gtk::FileDialog` for the file chooser
+  (`open`/`select_folder`) and `gtk::AlertDialog` for the alert widget, whose
+  severity title heads the dialog and whose message becomes its body (the modern
+  dialog has no message-type icon; Chapter 11).
 
 ![GTK4 Entry with focus ring and typed text on Linux](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)
-*Figure 20.2: A gtk::Entry with the Adwaita focus ring; changed/activate signals feed TextChanged and TextSubmitted through the queueing discipline above (gui_widget_text_input).*
+*Figure 20.3: A gtk::Entry with the Adwaita focus ring; changed/activate signals feed TextChanged and TextSubmitted through the queueing discipline above (gui_widget_text_input).*
 
 ## Debugging checklist
 
@@ -189,7 +196,8 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `clicked` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
 | `toggled` | CheckButton (checkbox/radio) | `Toggled { checked }` |
 | `value-changed` | Scale, SpinButton | `ValueChanged { value }` |
-| `changed` | ComboBoxText, Entry (date form) | `SelectionChanged { selected, index }` / `DateChanged` |
+| `changed` | Entry (date form) | `DateChanged` |
+| `selected` | DropDown (ComboBox) | `SelectionChanged { selected, index }` |
 | `changed` (text) | Entry, TextView buffer | `TextChanged { text }` |
 | `activate` | Entry | `TextSubmitted { text }` |
 | `switch-page` | Notebook (Tabs) | `SelectionChanged { index }` |
@@ -211,8 +219,11 @@ Two habits keep this table honest as the lane grows:
 - GTK maps more directly than Win32: one reference-counted object tree, synchronous
   signals, one main context; the backend queues normalized events instead of
   callbacks.
-- The verified mapping table covers all 27 kinds; `TreeView` (indented rows) and
-  `DataGrid` (TextView + gesture) are the composite cases with tracked evolution.
+- The verified mapping table covers the lane's mapped kinds — including the
+  `Toolbar` composition (B-435) — while `ColorDialog`/`FontDialog` still refuse the
+  kind until their native mappings land (B-095/B-097); `TreeView` (indented rows) and
+  `DataGrid` (model-backed custom painting) are the composite cases with tracked
+  evolution.
 - The loop: `gtk4::init`, queue-first `wait_event`, guarded main-context iteration,
   main-context wake hook for worker posts.
 - Styling is CSS: same tokens, different coverage than Win32 brushes — expect

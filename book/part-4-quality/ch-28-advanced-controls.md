@@ -297,9 +297,9 @@ one value application per distinct node and one refresh per affected host; the
 
 **Platform note.** The hosted PropertyGrid substrate is proven on Mock and Win32.
 GTK4 currently returns the documented `property_grid_gtk_pending` capability error,
-and Cocoa adopts the contract in its own lane. Native editors, columns, filtering,
-and virtualization are later PropertyGrid work (`B-074` through `B-076`), not present
-capabilities. Keep that status visible in an application's own capability UI and in
+and Cocoa's adoption is sequenced with its own lane work. Native editors, columns,
+filtering, and virtualization are later PropertyGrid work (`B-074` through `B-076`),
+not present capabilities. Keep that status visible in an application's own capability UI and in
 release notes.
 
 ## What has actually landed

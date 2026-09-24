@@ -17,7 +17,7 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | Matrix Cell ID | OS Runner | Backend | Feature Flag | Test Level | Commands | Artifact | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MATRIX-001 | ubuntu-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | `target/nextest/ci/junit.xml` | Live |
-| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh`; `bash scripts/capture_linux_canvas_scene_evidence.sh` | junit + `docs/screenshots/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Live |
+| MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh`; `bash scripts/capture_linux_canvas_scene_evidence.sh` | junit + `docs/screenshots/linux/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Live |
 | MATRIX-003 | ubuntu-latest | GTK4 (Wayland) | `gtk-backend` | L0–L3 | `cargo check --examples --features gtk-backend` under `weston`/`wayland` headless | junit | Deferred |
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
@@ -247,6 +247,48 @@ seeds a `ngrs-capture-fixture` tree under the shared `Public` profile and
 points `gui_file_manager` at it with `NGRS_FILE_MANAGER_FOLDER` (GALLERY-016 /
 B-366) — no personal user name appears in the breadcrumb or path input — and
 deletes it after the capture.
+
+### The example contract
+
+App pairs are contracts, not showcases (IRB-006 / B-432): a `mock_*` walkthrough
+must exercise the workflows its native shell exposes and exit non-zero when an
+assertion fails, so the matrices, PRDs, and galleries cannot describe behavior the
+examples do not execute. Generated enforcement: `python
+scripts/check_example_coverage.py` checks twin existence and runner wiring, and
+CI's `Run Mock example walkthroughs (B-432)` step executes
+`scripts/run_mock_widget_examples.sh` on the Linux Mock cell.
+
+Walkthrough inventory re-verified 2026-09-23 (B-432 audit; counts are each
+walkthrough's own PASS/FAIL totals, run with default features):
+
+| Walkthrough | Scenarios | Notes |
+|---|---:|---|
+| `mock_access` | 19 | |
+| `mock_artprov` | 21 | |
+| `mock_background_tasks` | 39 | |
+| `mock_calculator` | 14 | |
+| `mock_calendar_planner` | 9 | |
+| `mock_controls_lab` | 34 | the audit's one live find: the stale "six layout widgets" assertion now checks the seven Layout names (`Toolbar` joined the catalog) |
+| `mock_file_manager` | 13 | |
+| `mock_folder_watcher` | 8 | |
+| `mock_keyboard` | 30 | |
+| `mock_notepad` | 15 | |
+| `mock_paint` | 24 | |
+| `mock_photo_gallery` | 32 | |
+| `mock_preferences` | 24 | |
+| `mock_process_monitor` | 33 | |
+| `mock_spreadsheet` | 10 | |
+| `mock_taborder` | 28 | |
+| `mock_todo_board` | summary-only | internal asserts plus a `flow OK` line; exits non-zero on failure |
+| `mock_wizard` | 56 | |
+| `mock_wysiwyg_editor` | 16 | |
+
+Demo-only natives without a headless twin — `gui_declarative_demo`,
+`gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`,
+and `gui_vulkan_paint` — are reported by the coverage checker as warnings, not
+errors: each renders a single feature and is covered by the widget/feature
+walkthroughs it points at. PRD §7.1's pairing metric counts widget examples plus
+the app pairs listed above; it is not a blanket claim over every `gui_*` binary.
 
 ## Screenshots
 

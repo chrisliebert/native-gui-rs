@@ -99,10 +99,12 @@ fn format_epoch(secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// `Name | Size | Modified` rows for the file grid, from the filtered listing.
-/// Rendered as single fixed-width strings because the grid is a `ListView`
-/// (row widgets support selection events and drag-and-drop; `DataGrid` row
-/// support is tracked as backlog item B-031).
+/// `Type | Size | Modified` rows for the file grid, from the filtered
+/// listing. Rendered as single fixed-width strings because the grid is a
+/// `ListView` (row widgets support selection events and drag-and-drop;
+/// `DataGrid` row support is tracked as backlog item B-031). The leading tag
+/// comes from the portable `file_manager_ops::type_tag` set (B-482: no emoji,
+/// which the Win32 GDI list box cannot render).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -113,18 +115,17 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
         .visible_entries()
         .iter()
         .map(|(_, entry)| {
-            let kind = if entry.is_dir { "dir" } else { "file" };
             let size = if entry.is_dir {
-                "—".to_owned()
+                "-".to_owned()
             } else {
                 file_manager_core::human_size(entry.size)
             };
             let modified = entry
                 .modified
                 .map(format_epoch)
-                .unwrap_or_else(|| "—".to_owned());
-            let glyph = file_manager_ops::type_glyph(&entry.name, entry.is_dir);
-            format!("{glyph} {kind:<4} {size:>10}  {modified}  {}", entry.name)
+                .unwrap_or_else(|| "-".to_owned());
+            let tag = file_manager_ops::type_tag(&entry.name, entry.is_dir);
+            format!("{tag:<4} {size:>10}  {modified}  {}", entry.name)
         })
         .collect()
 }
@@ -208,12 +209,19 @@ fn refresh_places<B: native_gui_rs::Backend>(
     }
     let labels: Vec<String> = paths
         .iter()
-        .map(|path| {
+        .enumerate()
+        .map(|(index, path)| {
             let name = path
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or_else(|| path.to_str().unwrap_or("/"));
-            format!("📌 {name}")
+            // Home first, then bookmarks; bookmarks get an ASCII marker so
+            // the distinction survives on fonts without emoji (B-482).
+            if index == 0 {
+                name.to_owned()
+            } else {
+                format!("* {name}")
+            }
         })
         .collect();
     let _ = ui.set_data_list_items(places, &labels);
@@ -270,7 +278,7 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
 ))]
 fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
-    toolbar: WidgetId,
+    crumb_bar: WidgetId,
     crumbs: &mut Vec<(WidgetId, PathBuf)>,
     dir: &Path,
     home: &Path,
@@ -297,7 +305,7 @@ fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
                 .to_owned()
         };
         if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
-            let _ = ui.attach(toolbar, button);
+            let _ = ui.attach(crumb_bar, button);
             crumbs.push((button, target.clone()));
         }
     }
@@ -333,6 +341,14 @@ fn main() {
         .expect("create toolbar");
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
+    // Breadcrumbs get their own row: the navigation row already carries four
+    // buttons plus the path and filter fields, and cramming the crumb chain
+    // into it pushed the last crumbs past the window edge (B-482).
+    let crumb_bar = ui
+        .create(WidgetKind::Container, None)
+        .expect("create breadcrumb bar");
+    ui.set_container_direction(crumb_bar, ContainerDirection::Horizontal)
+        .expect("breadcrumb direction");
     let split = ui
         .create(WidgetKind::SplitPane, None)
         .expect("create split");
@@ -375,6 +391,7 @@ fn main() {
     ui.attach(window, column).expect("attach column");
     ui.attach(column, tab_bar).expect("attach tab bar");
     ui.attach(column, toolbar).expect("attach toolbar");
+    ui.attach(column, crumb_bar).expect("attach breadcrumb bar");
     ui.attach(column, split).expect("attach split");
     ui.attach(column, progress).expect("attach progress");
     ui.attach(column, status).expect("attach status");
@@ -529,7 +546,7 @@ fn main() {
     let mut crumbs: Vec<(WidgetId, PathBuf)> = Vec::new();
     rebuild_breadcrumbs(
         &mut ui,
-        toolbar,
+        crumb_bar,
         &mut crumbs,
         tabs[0].current_dir(),
         &home_dir,
@@ -740,10 +757,8 @@ fn main() {
                         actions.push(Action::DropToPlaces(source_indices));
                     }
                 }
-                UiEvent::WindowClosed { widget_id } => {
-                    if widget_id == window {
-                        should_exit.set(true);
-                    }
+                UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                    should_exit.set(true);
                 }
                 _ => {}
             }
@@ -1176,7 +1191,7 @@ fn main() {
         if dir_dirty {
             rebuild_breadcrumbs(
                 &mut ui,
-                toolbar,
+                crumb_bar,
                 &mut crumbs,
                 model.current_dir(),
                 &home_dir,

@@ -69,9 +69,16 @@ fn main() {
         "Data category shows the four data widgets",
     );
     lab.set_category(Some(Category::Layout));
+    let layout_names: Vec<&str> = lab
+        .visible_entries()
+        .into_iter()
+        .map(|index| CATALOG[index].name)
+        .collect();
     harness.check(
-        lab.visible_entries().len() == 6,
-        "Layout category shows the six layout widgets",
+        layout_names == [
+            "Window", "Container", "Separator", "GroupBox", "SplitPane", "Tabs", "Toolbar",
+        ],
+        "Layout category lists the seven layout widgets",
     );
 
     // 3. Search combines with the category filter.

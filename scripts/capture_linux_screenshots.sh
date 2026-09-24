@@ -17,7 +17,6 @@ ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux"
-LEGACY_WIDGET_DIR="${ROOT_DIR}/docs/screenshots/widgets"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
@@ -114,7 +113,6 @@ fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
-mkdir -p "${LEGACY_WIDGET_DIR}"
 mkdir -p "${LOG_DIR}"
 
 export GTK_THEME="${GTK_THEME:-Adwaita}"
@@ -326,14 +324,11 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  is_app=0
   if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery)$ ]]; then
-    is_app=1
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"
   fi
-  legacy_file="${LEGACY_WIDGET_DIR}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
 
   auto_open_file_chooser="0"
@@ -387,9 +382,6 @@ for example in "${examples[@]}"; do
   sleep "${STARTUP_DELAY}"
 
   if capture_window "${wid}" "${dest_file}"; then
-    if [[ "${is_app}" -eq 0 ]]; then
-      cp "${dest_file}" "${legacy_file}" 2>/dev/null || true
-    fi
     echo "[ok] ${dest_file} (window ${wid})"
   else
     echo "[fail] ${example}: capture of window ${wid} failed"

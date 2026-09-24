@@ -108,9 +108,9 @@ stateDiagram-v2
     Finished --> [*]
 ```
 
-*Figure 8.1 — The application lifecycle. `build` and `finish` are structural
-boundaries: nothing user-visible exists before `show`, and nothing may touch widgets
-after the loop except `finish`'s own persistence calls.*
+*Figure 8.1: The application lifecycle. `build` and `finish` are structural
+boundaries — nothing user-visible exists before `show`, and nothing may touch
+widgets after the loop except `finish`'s own persistence calls.*
 
 Three lifecycle details to know beyond the shape:
 
@@ -252,13 +252,13 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 > differs, which is why the layout-root mechanism exists at all.
 
 ![Container directions layout demonstration](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)
-*Figure 8.1: Container layout with horizontal and vertical stacking on Windows Win32 (gui_widget_container_directions).*
+*Figure 8.2: Container layout with horizontal and vertical stacking on Windows Win32 (gui_widget_container_directions).*
 
 ![Scrollable container viewport](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)
-*Figure 8.2: Scrollable container viewport with native scroll bars (gui_widget_container_scroll).*
+*Figure 8.3: Scrollable container viewport with native scroll bars (gui_widget_container_scroll).*
 
 ![Split pane container with adjustable divider](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)
-*Figure 8.3: Split pane layout container with draggable pane divider (gui_widget_split_pane).*
+*Figure 8.4: Split pane layout container with draggable pane divider (gui_widget_split_pane).*
 
 ## The sync discipline
 

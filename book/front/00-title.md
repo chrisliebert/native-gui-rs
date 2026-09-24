@@ -19,14 +19,14 @@ Tracks native-gui-rs `0.1.1` · Last synced 2026-09-14
 
 Every widget in this library is a contract.
 
-Your application writes one body of code against one shared model. Each backend signs
-the same contract: it takes that model and builds **real** controls — Win32 controls on
-Windows, GTK4 controls on Linux, AppKit controls on macOS — and returns the platform's
-events as one shared event type. The contract is not a slogan; it is the `Backend`
+You write one body of code against one shared model. Every backend signs the same
+contract: it takes that model and builds **real** controls — Win32 on Windows, GTK4 on
+Linux, AppKit on macOS — then returns the platform's events through one shared event
+type. The contract is not a slogan; it is the `Backend`
 trait, a specific list of promises written in Rust and tested in the open.
 
-This book is about how that contract is written, how each backend honors it, and how
-you build applications on top of it.
+This book shows how that contract is written, how each backend honors it, and what
+you build with it.
 
 ---
 

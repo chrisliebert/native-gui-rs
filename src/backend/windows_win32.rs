@@ -13,10 +13,10 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateCompatibleDC, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush,
-    DeleteDC, DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetDC, GetDIBits,
-    GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo,
-    MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
+    BeginPaint, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW, CreateFontW, CreatePen,
+    CreateSolidBrush, DeleteDC, DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetDC,
+    GetDIBits, GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, InvalidateRect,
+    LineTo, MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
     SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE,
     BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
     DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP,
@@ -57,17 +57,19 @@ use windows::Win32::UI::Controls::Dialogs::{
 use windows::Win32::UI::Controls::{
     BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT,
     CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME,
-    DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW,
+    DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, HIMAGELIST, ILC_COLOR32, ILC_MASK,
+    ImageList_Add, ImageList_Create, ImageList_Destroy, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW,
     NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC,
     TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW,
     TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
     TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW,
     TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
-    TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT,
-    TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLBARCLASSNAMEW,
-    TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW,
-    TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32,
-    UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT,
+    TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
+    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
+    TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
+    UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS,
+    UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -101,7 +103,7 @@ use crate::access::{AccessibilityState, AccessibleRole};
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolId, ToolbarItem, ToolbarOrientation};
+use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
     FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
@@ -181,12 +183,22 @@ fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// `TBBUTTON.fsStyle` for one toolbar row (NPC-008a): auto-sized text buttons;
+/// `TBBUTTON.fsStyle` for one toolbar row (NPC-008a): auto-sized buttons that
+/// show their text unless the tool is icon-only and has real art (B-483);
 /// checkable tools add `BTNS_CHECK`, radio members add `BTNS_GROUP` so the
 /// native control keeps the group exclusive itself, and dropdown tools add
 /// `BTNS_DROPDOWN`.
 fn toolbar_button_style(tool: &toolbar::ToolSpec) -> u8 {
-    let mut style = BTNS_AUTOSIZE | BTNS_SHOWTEXT;
+    let mut style = BTNS_AUTOSIZE;
+    let show_text = match tool.display {
+        ToolDisplay::IconAndText | ToolDisplay::TextOnly => true,
+        // Icon-only without art still needs its label, so the mode degrades
+        // to text instead of rendering an empty button.
+        ToolDisplay::IconOnly => tool.icon.is_none(),
+    };
+    if show_text {
+        style |= BTNS_SHOWTEXT;
+    }
     style |= if tool.dropdown {
         BTNS_DROPDOWN
     } else {
@@ -199,6 +211,64 @@ fn toolbar_button_style(tool: &toolbar::ToolSpec) -> u8 {
         }
     }
     style as u8
+}
+
+/// Builds one toolbar icon as a 32-bpp top-down DIB section with premultiplied
+/// alpha, ready for `ImageList_Add` (B-483).
+///
+/// The raster comes from the portable art provider via `render_stock_icon`;
+/// `ILC_COLOR32` image-list cells expect premultiplied BGRA, so the pixels are
+/// expanded here rather than through GDI+ (which would flatten the alpha in
+/// its default overload).
+fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
+    let width = icon.width.max(1) as i32;
+    let height = icon.height.max(1) as i32;
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width,
+            biHeight: -height,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut bits: *mut core::ffi::c_void = null_mut();
+    let bitmap = unsafe {
+        CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)
+            .map_err(|error| GuiError::Backend(format!("toolbar icon DIB section failed: {error}")))?
+    };
+    if bits.is_null() {
+        unsafe {
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        }
+        return Err(GuiError::Backend(
+            "toolbar icon DIB section returned no pixel storage".to_owned(),
+        ));
+    }
+    let count = (width * height) as usize;
+    let target = unsafe { std::slice::from_raw_parts_mut(bits as *mut u8, count * 4) };
+    for index in 0..count {
+        let source = index * 4;
+        let alpha = icon.pixels[source + 3] as u32;
+        let premultiply = |channel: u8| ((channel as u32 * alpha + 127) / 255) as u8;
+        target[source] = premultiply(icon.pixels[source + 2]);
+        target[source + 1] = premultiply(icon.pixels[source + 1]);
+        target[source + 2] = premultiply(icon.pixels[source]);
+        target[source + 3] = icon.pixels[source + 3];
+    }
+    Ok(bitmap)
+}
+
+/// Releases a toolbar icon image list created by `apply_toolbar_items`.
+fn destroy_image_list(list: Option<HIMAGELIST>) {
+    if let Some(list) = list {
+        unsafe {
+            let _ = ImageList_Destroy(Some(list));
+        }
+    }
 }
 
 /// `TBBUTTON.fsState` for one toolbar row: disabled tools drop
@@ -738,6 +808,10 @@ struct ToolbarState {
     /// Orientation applied at creation; Win32 cannot restyle a toolbar
     /// between horizontal and vertical afterwards.
     orientation: ToolbarOrientation,
+    /// Icon image list currently attached to the control (B-483), owned here
+    /// so a rebuild can destroy the previous one; `None` when no tool renders
+    /// an icon.
+    image_list: Option<HIMAGELIST>,
 }
 
 impl Win32Backend {
@@ -921,6 +995,38 @@ impl Win32Backend {
         self.toolbar_commands
             .retain(|_, (owner, _)| *owner != widget_id);
 
+        // B-483: tool icons render the portable art provider into a
+        // per-toolbar image list (theme-aware and DPI-scaled), matching the
+        // `Ui::stock_icon` contract instead of fabricating lane-specific art.
+        let previous_image_list = self.toolbars.get(&widget_id).and_then(|state| state.image_list);
+        let icon_scale = (data_grid_window_dpi(hwnd) / 96).clamp(1, 4);
+        let icon_mode = self
+            .theme
+            .as_ref()
+            .map(|theme| theme.mode)
+            .unwrap_or(ThemeMode::Light);
+        let icon_tools = items
+            .iter()
+            .filter(|item| {
+                matches!(item, ToolbarItem::Tool(tool)
+                    if tool.icon.is_some() && tool.display != ToolDisplay::TextOnly)
+            })
+            .count();
+        let mut image_list = if icon_tools == 0 {
+            None
+        } else {
+            let edge = (IconSize::Small.pixels() * icon_scale) as i32;
+            let list = unsafe {
+                ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, icon_tools as i32, 1)
+            };
+            if list.0 == 0 {
+                return Err(GuiError::Backend(
+                    "ImageList_Create failed for toolbar icons".to_owned(),
+                ));
+            }
+            Some(list)
+        };
+
         let base = self.next_toolbar_command;
         let mut next = base;
         let mut labels: Vec<u16> = Vec::new();
@@ -951,11 +1057,50 @@ impl Win32Backend {
                     labels.push(0);
                     slots.push((index, slot));
                     slot += 1;
-                    let tip = tool.tooltip.clone().unwrap_or_default();
+                    // Only tools that actually show art consume an image-list
+                    // slot; `TextOnly` tools keep `I_IMAGENONE`.
+                    let mut bitmap = I_IMAGENONE;
+                    if tool.display != ToolDisplay::TextOnly {
+                        if let (Some(role), Some(list)) = (tool.icon, image_list) {
+                            let icon = crate::artprov::render_stock_icon(
+                                role,
+                                IconSize::Small,
+                                icon_mode,
+                                icon_scale,
+                            );
+                            let hbitmap = match toolbar_icon_bitmap(&icon) {
+                                Ok(hbitmap) => hbitmap,
+                                Err(error) => {
+                                    destroy_image_list(image_list.take());
+                                    return Err(error);
+                                }
+                            };
+                            let added = unsafe { ImageList_Add(list, hbitmap, None) };
+                            unsafe {
+                                let _ = DeleteObject(HGDIOBJ(hbitmap.0));
+                            }
+                            if added < 0 {
+                                destroy_image_list(image_list.take());
+                                return Err(GuiError::Backend(
+                                    "ImageList_Add failed for a toolbar icon".to_owned(),
+                                ));
+                            }
+                            bitmap = added;
+                        }
+                    }
+                    // An icon-only tool keeps its label as the tooltip source
+                    // (NPC-007 `ToolDisplay` contract).
+                    let tip = tool.tooltip.clone().unwrap_or_else(|| {
+                        if tool.display == ToolDisplay::IconOnly {
+                            tool.label.clone()
+                        } else {
+                            String::new()
+                        }
+                    });
                     tips.extend(tip.encode_utf16());
                     tips.push(0);
                     buttons.push(TBBUTTON {
-                        iBitmap: I_IMAGENONE,
+                        iBitmap: bitmap,
                         idCommand: command as i32,
                         fsState: toolbar_button_state(tool),
                         fsStyle: toolbar_button_style(tool),
@@ -1000,7 +1145,18 @@ impl Win32Backend {
                 )
                 .0;
                 if added == 0 {
+                    destroy_image_list(image_list.take());
                     return Err(GuiError::Backend("TB_ADDBUTTONS failed".to_owned()));
+                }
+            }
+            // Attach the rebuilt icon list (or clear a previous one when the
+            // new rows carry no art).
+            match image_list {
+                Some(list) => {
+                    SendMessageW(hwnd, TB_SETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(list.0)));
+                }
+                None => {
+                    SendMessageW(hwnd, TB_SETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0)));
                 }
             }
             SendMessageW(hwnd, TB_AUTOSIZE, Some(WPARAM(0)), Some(LPARAM(0)));
@@ -1022,8 +1178,17 @@ impl Win32Backend {
                 base,
                 items: items.to_vec(),
                 orientation,
+                image_list,
             },
         );
+        // The rebuilt list replaced the previous one on the control, so the
+        // old list can be released now.
+        if let Some(previous) = previous_image_list {
+            let still_attached = image_list.is_some_and(|list| list.0 == previous.0);
+            if !still_attached {
+                destroy_image_list(Some(previous));
+            }
+        }
         self.next_toolbar_command = next.max(base.wrapping_add(1));
         Ok(())
     }
@@ -1280,6 +1445,21 @@ impl Win32Backend {
                         };
                     }
                 }
+            } else if !explicit_size {
+                // Anchored children keep their position and explicit size,
+                // but an auto-sized anchor must still respect the box its
+                // parent assigned: `Ui::compute_layout` anchors a widget at
+                // taffy's non-zero position while leaving its size at 0x0,
+                // and the widget then kept its stale natural width - a
+                // 360 px folder tree inside a 303 px column spilled over the
+                // sibling pane (B-482).
+                if let Some((available_width, available_height)) = available {
+                    if horizontal {
+                        height = height.min(available_height.max(1)).max(1);
+                    } else {
+                        width = width.min(available_width.max(1)).max(1);
+                    }
+                }
             }
 
             planned.push(Planned {
@@ -1288,6 +1468,52 @@ impl Win32Backend {
                 width: width.max(1),
                 height: height.max(1),
             });
+        }
+
+        // Anchored siblings are pinned by `Ui::compute_layout` (they carry
+        // taffy's non-zero positions), so a flow child that would run into
+        // one is bounded by it: shrink the flow child to end at the anchor's
+        // start instead of painting over it (B-482: the file manager's split
+        // pane inflated across the anchored progress/status row). Doing this
+        // before the fit stage keeps one pass self-consistent; clamping only
+        // at placement made the container record a smaller content size, and
+        // the next pass' fit then shrank an explicit-sized sibling.
+        {
+            let mut cursor_main = if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
+                GROUPBOX_TITLE_INSET
+            } else {
+                0
+            };
+            let anchored_starts: Vec<i32> = planned
+                .iter()
+                .filter_map(|child| child.anchored)
+                .map(|(x, y)| if horizontal { x } else { y })
+                .collect();
+            for child in planned.iter_mut().filter(|child| child.anchored.is_none()) {
+                let size = if horizontal {
+                    child.width
+                } else {
+                    child.height
+                };
+                if let Some(start) = anchored_starts
+                    .iter()
+                    .copied()
+                    .filter(|&start| start > cursor_main)
+                    .min()
+                {
+                    let bounded = size.min((start - cursor_main).max(1));
+                    if horizontal {
+                        child.width = bounded;
+                    } else {
+                        child.height = bounded;
+                    }
+                }
+                cursor_main += (if horizontal {
+                    child.width
+                } else {
+                    child.height
+                }) + AUTO_LAYOUT_GAP;
+            }
         }
 
         // Main-axis fit: shrink flow children proportionally when their
@@ -1409,11 +1635,48 @@ impl Win32Backend {
                     }
                 });
                 if let Some(index) = target {
-                    let extra = main_available - total;
-                    if horizontal {
-                        planned[index].width += extra;
-                    } else {
-                        planned[index].height += extra;
+                    // Growth must stop at any anchored sibling that starts
+                    // after the target: growing past it would paint the pane
+                    // over that sibling (B-482: the file manager's split
+                    // pane inflated over the anchored progress/status row).
+                    let mut target_start = 0;
+                    let mut cursor = 0;
+                    for (position, child) in planned.iter().enumerate() {
+                        if child.anchored.is_some() {
+                            continue;
+                        }
+                        if position == index {
+                            target_start = cursor;
+                            break;
+                        }
+                        cursor += if horizontal {
+                            child.width
+                        } else {
+                            child.height
+                        } + AUTO_LAYOUT_GAP;
+                    }
+                    let target_end = target_start
+                        + if horizontal {
+                            planned[index].width
+                        } else {
+                            planned[index].height
+                        };
+                    let mut extra = main_available - total;
+                    for child in &planned {
+                        if let Some((x, y)) = child.anchored {
+                            let start = if horizontal { x } else { y };
+                            if start >= target_end {
+                                extra = extra.min(start - target_end);
+                            }
+                        }
+                    }
+                    let extra = extra.max(0);
+                    if extra > 0 {
+                        if horizontal {
+                            planned[index].width += extra;
+                        } else {
+                            planned[index].height += extra;
+                        }
                     }
                 }
             }
@@ -5044,8 +5307,11 @@ impl Backend for Win32Backend {
         if self.accelerator_consumed_char == Some(widget_id) {
             self.accelerator_consumed_char = None;
         }
-        // Toolbar command blocks and recorded rows die with the control.
-        self.toolbars.remove(&widget_id);
+        // Toolbar command blocks, recorded rows, and icon image lists die
+        // with the control.
+        if let Some(state) = self.toolbars.remove(&widget_id) {
+            destroy_image_list(state.image_list);
+        }
         self.toolbar_commands
             .retain(|_, (owner, _)| *owner != widget_id);
         // Theme typography fonts are owned by the backend, not the control.
@@ -9848,6 +10114,141 @@ mod tests {
         );
     }
 
+    /// B-482 runtime evidence: mirroring the `gui_file_manager` shell
+    /// (window -> column -> tab bar / toolbar / split -> left column + right
+    /// area, hidden dual-pane grid, progress, status) through the real
+    /// `Ui::compute_layout` pipeline must keep the anchored rows apart - the
+    /// flexible split pane may not swallow the progress/status row, and an
+    /// auto-sized anchored leaf (the folder tree) must stay inside the box
+    /// its parent assigned.
+    #[test]
+    fn file_manager_shell_layout_keeps_anchored_rows_apart() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsFmProbe").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Probe"))
+            .expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let tab_bar = ui.create(WidgetKind::Container, None).expect("tab_bar");
+        ui.set_container_direction(tab_bar, ContainerDirection::Horizontal)
+            .expect("tab direction");
+        let toolbar = ui.create(WidgetKind::Container, None).expect("toolbar");
+        ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
+            .expect("toolbar direction");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let left_col = ui.create(WidgetKind::Container, None).expect("left_col");
+        ui.set_container_direction(left_col, ContainerDirection::Vertical)
+            .expect("left direction");
+        let right_area = ui.create(WidgetKind::Container, None).expect("right_area");
+        ui.set_container_direction(right_area, ContainerDirection::Horizontal)
+            .expect("right direction");
+        let places = ui.create(WidgetKind::DataList, None).expect("places");
+        let tree = ui.create(WidgetKind::TreeView, None).expect("tree");
+        let grid = ui.create(WidgetKind::ListView, None).expect("grid");
+        let grid2 = ui.create(WidgetKind::ListView, None).expect("grid2");
+        let progress = ui.create(WidgetKind::ProgressBar, None).expect("progress");
+        let status = ui
+            .create(WidgetKind::Label, Some("Ready"))
+            .expect("status");
+
+        for (parent, child) in [
+            (window, column),
+            (column, tab_bar),
+            (column, toolbar),
+            (column, split),
+            (column, progress),
+            (column, status),
+            (split, left_col),
+            (split, right_area),
+            (left_col, places),
+            (left_col, tree),
+            (right_area, grid),
+            (right_area, grid2),
+        ] {
+            ui.attach(parent, child).expect("attach");
+        }
+        ui.hide(grid2).expect("grid2 hidden");
+        ui.set_layout_root(window).expect("layout root");
+        ui.set_size(window, 960, 600).expect("window size");
+        ui.show(window).expect("show");
+
+        ui.set_data_list_items(
+            grid,
+            &["dir   docs".to_owned(), "file  budget.csv".to_owned()],
+        )
+        .expect("grid rows");
+        ui.set_data_list_items(places, &["Home".to_owned()])
+            .expect("places rows");
+        ui.set_tree_items(tree, &[crate::TreeItem::new("Home")])
+            .expect("tree rows");
+
+        ui.compute_layout(window, 960.0, 600.0)
+            .expect("compute layout");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let rect_of = |ui: &Ui<Win32Backend>, id: WidgetId| -> (i32, i32, i32, i32) {
+            let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+            let mut rect = RECT::default();
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            let mut tl = POINT {
+                x: rect.left,
+                y: rect.top,
+            };
+            let mut br = POINT {
+                x: rect.right,
+                y: rect.bottom,
+            };
+            unsafe {
+                let _ = ScreenToClient(window_hwnd, &mut tl);
+                let _ = ScreenToClient(window_hwnd, &mut br);
+            }
+            (tl.x, tl.y, br.x, br.y)
+        };
+        let overlaps = |a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)| {
+            a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3
+        };
+
+        let split_rect = rect_of(&ui, split);
+        let progress_rect = rect_of(&ui, progress);
+        let status_rect = rect_of(&ui, status);
+        assert!(
+            !overlaps(split_rect, progress_rect),
+            "split {split_rect:?} must not cover the progress bar {progress_rect:?}"
+        );
+        assert!(
+            !overlaps(split_rect, status_rect),
+            "split {split_rect:?} must not cover the status label {status_rect:?}"
+        );
+        assert!(
+            !overlaps(progress_rect, status_rect),
+            "progress {progress_rect:?} must not cover the status label {status_rect:?}"
+        );
+        assert!(
+            progress_rect.1 >= split_rect.3,
+            "the status rows follow the split pane: progress at {progress_rect:?}, split ends {}",
+            split_rect.3
+        );
+
+        let tree_rect = rect_of(&ui, tree);
+        let left_rect = rect_of(&ui, left_col);
+        assert!(
+            tree_rect.2 <= left_rect.2,
+            "folder tree {tree_rect:?} must not spill past its column {left_rect:?}"
+        );
+
+        let grid2_hwnd = ui.backend().widgets.get(&grid2).expect("grid2").hwnd;
+        assert!(
+            !unsafe { IsWindowVisible(grid2_hwnd) }.as_bool(),
+            "the dual-pane grid starts hidden"
+        );
+    }
+
     /// GALLERY-012 runtime evidence: stored row/col metrics feed the grid's
     /// scroll geometry through the real control's scrolled ranges.
     #[test]
@@ -12461,14 +12862,14 @@ mod tests {
         ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Horizontal)
             .expect("re-applying the current orientation is a no-op");
 
-        // A declarative vertical spec becomes a `CCS_VERT` toolbar.
-        let vertical = WidgetId(9_100);
-        let mut spec = WidgetSpec::new(vertical, WidgetKind::Toolbar);
-        spec.parent = Some(window);
-        spec.toolbar_orientation = ToolbarOrientation::Vertical;
-        spec.toolbar_items = vec![ToolbarItem::tool(ToolId(1), "New")];
-        ui.backend_mut()
-            .create_widget(&spec)
+        // A declarative vertical spec becomes a `CCS_VERT` toolbar, created
+        // through the public spec-based entry point (B-400).
+        let vertical = ui
+            .create_with(WidgetKind::Toolbar, |spec| {
+                spec.parent = Some(window);
+                spec.toolbar_orientation = ToolbarOrientation::Vertical;
+                spec.toolbar_items = vec![ToolbarItem::tool(ToolId(1), "New")];
+            })
             .expect("vertical toolbar");
         let vertical_hwnd = ui
             .backend()
@@ -12491,6 +12892,122 @@ mod tests {
         let cleared =
             unsafe { SendMessageW(hwnd, TB_BUTTONCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_eq!(cleared, 0, "no native buttons remain");
+        ui.backend_mut().remove(toolbar).expect("remove toolbar");
+        assert!(
+            !ui.backend().toolbars.contains_key(&toolbar),
+            "removal drops the recorded toolbar state"
+        );
+    }
+
+    /// B-483 runtime evidence: a toolbar whose tools carry `IconRole`s builds
+    /// an `ILC_COLOR32` image list at the DPI-scaled small-icon edge, each
+    /// tool points at its raster (or `I_IMAGENONE`), `TextOnly` ignores a
+    /// configured icon, and only tools that actually show art consume a slot.
+    #[test]
+    fn toolbar_icons_render_art_provider_rasters() {
+        use windows::Win32::UI::Controls::{
+            ImageList_GetIconSize, ImageList_GetImageCount, TB_GETBUTTON, TB_GETIMAGELIST,
+        };
+
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NgrsToolbarIcons").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Toolbar icons"))
+            .expect("window should be created");
+        let toolbar = ui
+            .create(WidgetKind::Toolbar, Some("Main"))
+            .expect("toolbar should be created");
+        ui.attach(window, toolbar).expect("attach toolbar");
+        let items = vec![
+            ToolbarItem::Tool(toolbar::ToolSpec::new(ToolId(1), "New").with_icon(IconRole::New)),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(2), "Open")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+            ToolbarItem::Tool(
+                toolbar::ToolSpec::new(ToolId(3), "Save")
+                    .with_icon(IconRole::Save)
+                    .with_display(ToolDisplay::TextOnly),
+            ),
+            ToolbarItem::tool(ToolId(4), "Plain"),
+        ];
+        ui.set_toolbar_items(toolbar, items).expect("set items");
+        ui.show(window).expect("show should succeed");
+
+        let hwnd = ui.backend().widgets.get(&toolbar).expect("toolbar").hwnd;
+        let list =
+            unsafe { SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0 };
+        assert_ne!(list, 0, "a toolbar with icon tools owns an image list");
+        let list = HIMAGELIST(list);
+        assert_eq!(
+            unsafe { ImageList_GetImageCount(list) },
+            2,
+            "only tools that show art consume an image-list slot"
+        );
+        let mut edge_x = 0i32;
+        let mut edge_y = 0i32;
+        let sized = unsafe { ImageList_GetIconSize(list, Some(&mut edge_x), Some(&mut edge_y)) };
+        assert_ne!(sized.0, 0, "ImageList_GetIconSize must succeed");
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96);
+        let expected = 16 * (dpi / 96).clamp(1, 4) as i32;
+        assert_eq!(
+            (edge_x, edge_y),
+            (expected, expected),
+            "the icon list follows the window DPI"
+        );
+
+        // Per-button bitmap index and text visibility (order: New, Open,
+        // Save, Plain; this list has no separators).
+        let mut buttons = Vec::new();
+        for index in 0..4usize {
+            let mut button = TBBUTTON::default();
+            let got = unsafe {
+                SendMessageW(
+                    hwnd,
+                    TB_GETBUTTON,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut button as *mut TBBUTTON as isize)),
+                )
+                .0
+            };
+            assert_ne!(got, 0, "TB_GETBUTTON {index} must succeed");
+            buttons.push(button);
+        }
+        assert_eq!(buttons[0].iBitmap, 0, "New renders the first raster");
+        assert_eq!(buttons[1].iBitmap, 1, "Open renders the second raster");
+        assert_eq!(
+            buttons[2].iBitmap, I_IMAGENONE,
+            "text-only keeps its label instead of art"
+        );
+        assert_eq!(
+            buttons[3].iBitmap, I_IMAGENONE,
+            "a tool without art has no bitmap"
+        );
+        assert_ne!(
+            buttons[0].fsStyle & BTNS_SHOWTEXT as u8,
+            0,
+            "icon-and-text shows its text"
+        );
+        assert_eq!(
+            buttons[1].fsStyle & BTNS_SHOWTEXT as u8,
+            0,
+            "icon-only hides the text (the label stays the tooltip)"
+        );
+        assert_ne!(
+            buttons[2].fsStyle & BTNS_SHOWTEXT as u8,
+            0,
+            "text-only shows its text"
+        );
+        assert_ne!(
+            buttons[3].fsStyle & BTNS_SHOWTEXT as u8,
+            0,
+            "no-art tools keep their label"
+        );
+
+        // The image list dies with the control.
         ui.backend_mut().remove(toolbar).expect("remove toolbar");
         assert!(
             !ui.backend().toolbars.contains_key(&toolbar),

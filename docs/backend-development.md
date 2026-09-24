@@ -242,3 +242,56 @@ intact.
 - **Backlog-driven coordination.** Claim exactly one item in
   `docs/backlog.md`, plan it in the row, verify, and record evidence before
   claiming the next.
+
+## 10. Backend trait expansion governance
+
+The trait has passed one hundred methods and keeps growing with every
+capability wave. Prompted by the review board's IND-005 (backlog `B-431`):
+**every new `Backend` method arrives with five declarations**, recorded in the
+method's doc comment and in the introducing backlog row or PR:
+
+| Declaration | Question it answers |
+|---|---|
+| **Method group** | Which subsystem does this extend? (construction, setters, content, menus, dialogs/clipboard/data dir, focus/theme/a11y/art, canvases, events/tasks, advanced hosting) |
+| **Default semantics** | Does the trait provide a default — and is it a delegate, a capability query, or a refusal? |
+| **Capability key** | The exact `UnsupportedCapability("<name>")` string (or the `UnsupportedWidget` operation name) a caller can match on |
+| **Mock expectation** | What Mock records or emits so the semantics stay testable headlessly |
+| **Native parity owner** | The backlog row tracking the remaining lane(s), with the evidence level each lane has reached |
+
+Copyable template for the PR or backlog row:
+
+```text
+### <method name> (<family>, <backlog ID>)
+- Group:           <one of the method groups above>
+- Default:         <required | delegate to X | query returning Y | UnsupportedCapability("<key>")>
+- Capability key:  <"name"> (matchable) / n-a for required methods
+- Mock:            <what Mock records/emits; the test that pins it>
+- Parity owner:    <B-nnn — lanes done, lanes pending, evidence level per lane>
+- Docs:            <widget-reference / roadmap / book chapter synced in the same change>
+```
+
+**Worked example — the toolbar family (NPC-007/NPC-008).** The most recent
+trait addition (`set_toolbar_items`, `set_toolbar_orientation`) annotated in
+full:
+
+- **Group:** widget content/composition — the `Toolbar` kind's surface.
+- **Default:** refusal — both methods default to
+  `Err(UnsupportedWidget("toolbar"))`, so a lane with no composition refuses
+  instead of pretending the items took effect.
+- **Capability key:** `toolbar_vertical` — a lane whose native control is
+  horizontal-only reports this once its composition lands instead of
+  approximating a vertical strip.
+- **Mock:** stores the `ToolbarItem` list on the spec, applies
+  `set_tool_state`/`update_tool` silently, and `MockBackend::click_tool` runs
+  the shared `toolbar::click_tool` rules to emit
+  `ToolActivated`/`ToolToggled`/`ToolDropdown` — pinned by the Mock toolbar
+  tests and the functional canary.
+- **Parity owner:** Win32 composed (`B-390`), GTK composed (`B-435`), Cocoa
+  refuses until `NSToolbar` lands (NPC-008c, `B-392`/`B-099`).
+- **Docs:** `docs/widget-reference.md`, Chapter 5's model section, Appendix A.
+
+**Review checklist for any trait-touching PR:** all five declarations are
+present; the default flavor was chosen deliberately; the capability key is
+stable and named; a Mock test fails without the behavior; and the parity row
+states each lane's evidence level. If a line cannot be filled honestly, the
+method is not ready to land.

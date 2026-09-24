@@ -88,6 +88,15 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo test --examples
 
+      # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
+      # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
+      # them. Run the full Mock walkthrough suite on the Linux Mock cell so a
+      # drifted scenario (the audit found one: a stale controls-lab catalog
+      # assertion) fails CI instead of waiting for a human.
+      - name: Run Mock example walkthroughs (B-432)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: bash scripts/run_mock_widget_examples.sh
+
       - name: Run tests (native feature)
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
@@ -212,6 +221,24 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Check formatting
         run: cargo fmt --all -- --check
+
+  # RBE-001 / B-462: Miri interprets the core + Mock unit tests and is the UB
+  # oracle for the Rust side of the safety boundary (the native FFI lanes are
+  # covered by the sanitizer lanes in scripts/safety_evidence.sh; see
+  # docs/safety-evidence.md for the recorded results and the UBSan finding).
+  safety-miri:
+    name: safety-miri
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install nightly with Miri
+        run: |
+          rustup toolchain install nightly --component miri
+          rustup override set nightly
+          cargo miri setup
+      - name: Miri (core + Mock unit tests)
+        run: cargo miri test --lib
 
   hygiene:
     name: hygiene

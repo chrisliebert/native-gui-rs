@@ -25,7 +25,7 @@ paths. Your app runs from a terminal in `~/src`, from a launcher in `/`, or from
 test runner in a temp dir — and suddenly `kanban_tasks.json` is in three places and
 the "where did my data go?" reports begin.
 
-The backend answers therefore with `Backend::data_dir()` and the `Ui`-level
+The backend answers that question with `Backend::data_dir()` and the `Ui`-level
 convenience:
 
 ```rust
