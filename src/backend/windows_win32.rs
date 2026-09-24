@@ -679,8 +679,7 @@ fn data_grid_axis_cell(pos: i32, scroll: i32, tops: &[i32], frozen: usize) -> us
     } else {
         pos + scroll
     };
-    tops
-        .partition_point(|top| *top <= absolute.max(0))
+    tops.partition_point(|top| *top <= absolute.max(0))
         .saturating_sub(1)
 }
 
@@ -10972,6 +10971,126 @@ mod tests {
             ui.set_data_grid_col_width(window, 0, 100),
             Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
         ));
+    }
+
+    /// WINLAYOUT-005/B-501: grid clicks resolve through the effective metrics
+    /// — DPI-scaled defaults plus per-row/column overrides — so the reported
+    /// row and the finished editor cell match the painted geometry instead of
+    /// the retired `y / 24` / `x / 120` constants.
+    #[test]
+    fn data_grid_clicks_follow_the_effective_metrics() {
+        let _guard = native_test_guard();
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_LBUTTONDBLCLK: u32 = 0x0203;
+
+        struct EditorModel;
+
+        impl crate::widgets::DataGridModel for EditorModel {
+            fn row_count(&self) -> usize {
+                4
+            }
+            fn col_count(&self) -> usize {
+                3
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                format!("r{row}c{col}")
+            }
+            fn get_editor(
+                &self,
+                _row: usize,
+                _col: usize,
+            ) -> Option<crate::widgets::GridCellEditor> {
+                Some(crate::widgets::GridCellEditor::Text)
+            }
+        }
+
+        let backend = Win32Backend::new("NgrsGridHitTestSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid hit test"))
+            .expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_data_grid_model(grid, Box::new(EditorModel))
+            .expect("model");
+        // Row 0 is 60 px tall (well past the default) and column 1 is 40 px
+        // wide, so the old constant math lands in the wrong cell.
+        ui.set_data_grid_row_height(grid, 0, 60)
+            .expect("row height");
+        ui.set_data_grid_col_width(grid, 1, 40).expect("col width");
+        ui.show(window).expect("show");
+
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let dpi = data_grid_window_dpi(grid_hwnd);
+        let default_w = data_grid_default_col_width(dpi);
+
+        let packed = |x: i32, y: i32| ((x as usize) & 0xFFFF) | (((y as usize) & 0xFFFF) << 16);
+        let click_row = |ui: &mut Ui<Win32Backend>, x: i32, y: i32| -> Option<usize> {
+            unsafe {
+                SendMessageW(
+                    grid_hwnd,
+                    WM_LBUTTONDOWN,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(packed(x, y) as isize)),
+                );
+            }
+            for _ in 0..64 {
+                if let Some(UiEvent::SelectionChanged {
+                    widget_id, index, ..
+                }) = ui.poll_event().expect("poll")
+                {
+                    if widget_id == grid {
+                        return index;
+                    }
+                }
+            }
+            None
+        };
+
+        // y = 50 is inside the 60 px first row; the old math reported row 2.
+        assert_eq!(click_row(&mut ui, 10, 50), Some(0));
+        // y = 70 is the second row (the override plus the DPI-scaled default).
+        assert_eq!(click_row(&mut ui, 10, 70), Some(1));
+
+        // Double-clicking inside cell (1, 1) opens its editor; finishing the
+        // overlay reports the same (row, column) the click resolved.
+        unsafe {
+            SendMessageW(
+                grid_hwnd,
+                WM_LBUTTONDBLCLK,
+                Some(WPARAM(1)),
+                Some(LPARAM(packed(default_w + 10, 70) as isize)),
+            );
+            // The grid procedure adopts the active editor, stores its text,
+            // and forwards the finished cell once the editor reports done.
+            SendMessageW(
+                grid_hwnd,
+                WM_BRIDGED_GRID_EDIT_FINISHED,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+        }
+        let mut finished = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::GridCellEditingFinished {
+                widget_id,
+                row,
+                col,
+                new_value,
+            }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == grid {
+                    finished = Some((row, col, new_value));
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            finished,
+            Some((1, 1, "r1c1".to_owned())),
+            "the finished editor reports the clicked cell"
+        );
     }
 
     /// DPI scaling of the default grid metrics is pure math (GALLERY-012).

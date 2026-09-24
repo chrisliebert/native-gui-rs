@@ -274,6 +274,43 @@ trustworthy across ~a hundred methods:
    private cache must treat it as an implementation detail (see Win32 window
    properties, Chapter 19) — never as a second source of truth your events report.
 
+## Contract invariants and operational semantics
+
+To satisfy the requirements of a formal software contract (in the sense of Meyer's
+Design by Contract and Liskov substitutability), the `Backend` trait defines precise
+pre-conditions, post-conditions, and structural invariants that every lane must uphold:
+
+### 1. Structural invariants ($\text{Inv}$)
+
+- **Tree acyclicity and single parentage:** For every widget $w \in \text{Widgets}$,
+  $w$ has at most one parent $p \in \text{Widgets}$, and the ancestor closure
+  $\text{Ancestors}(w)$ contains no cycles ($w \notin \text{Ancestors}(w)$).
+- **Monotonic identifier allocation:** Every allocated `WidgetId` is strictly monotonic
+  and non-recycled within an application session. If widget $w$ with ID $i$ is removed
+  via `remove(i)`, $i$ will never be reallocated to a subsequent widget.
+- **Specification-native coherence:** The native control's observed visual state
+  corresponds to the in-memory `WidgetSpec` stored in `Ui`. The backend maintains no
+  authoritative divergent state.
+
+### 2. Method pre-conditions ($\text{Pre}$)
+
+- **Identity validity:** Every method accepting `id: WidgetId` requires that $id$ was
+  previously created via `create_widget` and has not been subsequently removed:
+  $$\text{Pre}(id) \implies id \in \text{LiveWidgets}$$
+- **Kind-property compatibility:** For any property mutation method $\text{set\_prop}(id, v)$,
+  the target widget's kind must satisfy the applicability relation:
+  $$\text{Pre}(\text{set\_prop}, id) \implies \text{WidgetProperty}::\text{supports}(w.\text{kind})$$
+  Calls violating this condition must be deterministically rejected with
+  `GuiError::UnsupportedWidget`.
+
+### 3. Method post-conditions ($\text{Post}$)
+
+- **Deterministic failure:** If a method returns `Err(GuiError)`, the target widget
+  and all sibling native handles remain completely unmodified (transactional safety).
+- **Destruction completeness:** Following $\text{remove}(id)$, the target widget and
+  all transitive descendants $\text{Descendants}(id)$ are released:
+  $$\text{Post}(\text{remove}(id)) \implies \forall d \in \{id\} \cup \text{Descendants}(id), \quad d \notin \text{LiveWidgets}$$
+
 ## Implementing a minimal backend
 
 The smallest honest backend is a struct and an impl — Mock is ~one file, and it is
