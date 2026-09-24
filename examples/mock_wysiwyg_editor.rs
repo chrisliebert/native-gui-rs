@@ -380,7 +380,10 @@ fn main() {
         .nodes
         .iter()
         .any(|node| node.props.text.as_deref() == Some("Journaled")));
-    assert!(reborn.is_dirty(), "a recovered design differs from the file");
+    assert!(
+        reborn.is_dirty(),
+        "a recovered design differs from the file"
+    );
     assert!(matches!(
         reborn.notice(),
         Some(wysiwyg_editor::shell::ShellNotice::Recovered)
@@ -443,7 +446,10 @@ fn main() {
             .expect("corrupt the current file");
         let recovery = journal::read(&fallback_journal).expect("backup recovery");
         assert!(recovery.from_backup, "the fallback is flagged");
-        assert_eq!(recovery.snapshot.checkpoint, 1, "the backup is one write old");
+        assert_eq!(
+            recovery.snapshot.checkpoint, 1,
+            "the backup is one write old"
+        );
         assert_eq!(recovery.snapshot.document.nodes.len(), 2);
     }
 

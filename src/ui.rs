@@ -103,6 +103,16 @@ pub trait Backend {
     fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()>;
     /// Sets text/value-like content for a widget.
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
+    /// Selects a character range (start inclusive, end exclusive) in a text
+    /// control (FS-312).
+    ///
+    /// Backends without a native text-selection mapping report
+    /// [`GuiError::UnsupportedWidget`] instead of silently dropping the
+    /// call, so per-lane coverage stays honest.
+    fn set_text_selection(&mut self, widget_id: WidgetId, start: usize, end: usize) -> GuiResult<()> {
+        let _ = (widget_id, start, end);
+        Err(GuiError::UnsupportedWidget("set_text_selection"))
+    }
     /// Sets checked state for check-capable widgets.
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
     /// Sets numeric value for value-capable widgets.
@@ -936,6 +946,28 @@ impl<B: Backend> Ui<B> {
         };
         spec.text = Some(text.to_owned());
         self.backend.set_text(widget_id, text)
+    }
+
+    /// Selects a character range in a text control (FS-312).
+    ///
+    /// Offsets are character positions (Unicode scalar values): `start`
+    /// inclusive, `end` exclusive, so `(0, 0)` places a caret at the start.
+    /// The range is mirrored in the widget spec and forwarded to the
+    /// backend's native selection mapping (`TextInput` and `TextArea`).
+    pub fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        if start > end {
+            return Err(GuiError::Backend(
+                "Text selection start must be <= end".to_owned(),
+            ));
+        }
+        let spec = self.require_property(widget_id, WidgetProperty::TextSelection)?;
+        spec.text_selection = Some((start, end));
+        self.backend.set_text_selection(widget_id, start, end)
     }
 
     /// Updates checked state for a widget that supports it.
@@ -3171,6 +3203,99 @@ mod tests {
             .expect_err("non-container should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("set_container_scroll"));
+    }
+
+    #[test]
+    fn set_container_gap_and_padding_update_spec_and_taffy() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container should be created");
+
+        ui.set_container_gap(container, 6).expect("set gap");
+        ui.set_container_padding(container, 10)
+            .expect("set padding");
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_gap),
+            Some(6)
+        );
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_padding),
+            Some(10)
+        );
+
+        // The taffy tree stays in sync for `compute_layout` (DX-006b parity
+        // with `set_container_direction`).
+        let node = ui.taffy_nodes.get(&container).copied().expect("taffy node");
+        let style = ui.taffy.style(node).expect("taffy style").clone();
+        assert_eq!(
+            style.gap.width,
+            taffy::style::LengthPercentage::length(6.0)
+        );
+        assert_eq!(
+            style.gap.height,
+            taffy::style::LengthPercentage::length(6.0)
+        );
+        assert_eq!(
+            style.padding.left,
+            taffy::style::LengthPercentage::length(10.0)
+        );
+        assert_eq!(
+            style.padding.bottom,
+            taffy::style::LengthPercentage::length(10.0)
+        );
+
+        // Negative values clamp to zero instead of erroring.
+        ui.set_container_gap(container, -4).expect("clamped gap");
+        ui.set_container_padding(container, -9)
+            .expect("clamped padding");
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_gap),
+            Some(0)
+        );
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_padding),
+            Some(0)
+        );
+        let style = ui.taffy.style(node).expect("taffy style").clone();
+        assert_eq!(
+            style.gap.width,
+            taffy::style::LengthPercentage::length(0.0)
+        );
+        assert_eq!(
+            style.padding.top,
+            taffy::style::LengthPercentage::length(0.0)
+        );
+    }
+
+    #[test]
+    fn set_container_gap_and_padding_reject_non_container() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui
+            .create(WidgetKind::Button, Some("button"))
+            .expect("button should be created");
+
+        assert!(matches!(
+            ui.set_container_gap(button, 4),
+            Err(GuiError::UnsupportedWidget("set_container_gap"))
+        ));
+        assert!(matches!(
+            ui.set_container_padding(button, 4),
+            Err(GuiError::UnsupportedWidget("set_container_padding"))
+        ));
+
+        // SplitPane keeps its ratio semantics and stays outside the row.
+        let split = ui
+            .create(WidgetKind::SplitPane, None)
+            .expect("split pane should be created");
+        assert!(matches!(
+            ui.set_container_gap(split, 4),
+            Err(GuiError::UnsupportedWidget("set_container_gap"))
+        ));
     }
 
     #[test]

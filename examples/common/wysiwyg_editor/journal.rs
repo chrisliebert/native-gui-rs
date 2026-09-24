@@ -157,9 +157,8 @@ enum ParseFail {
 }
 
 fn read_file(source_path: &Path) -> Result<Snapshot, ParseFail> {
-    let source = std::fs::read_to_string(source_path).map_err(|err| {
-        ParseFail::Corrupt(format!("{}: {err}", source_path.display()))
-    })?;
+    let source = std::fs::read_to_string(source_path)
+        .map_err(|err| ParseFail::Corrupt(format!("{}: {err}", source_path.display())))?;
     parse(&source)
 }
 
@@ -334,6 +333,11 @@ impl Autosave {
         now_ms: u64,
         force: bool,
     ) -> Option<Result<(), String>> {
+        // Pending gates every write: forced flushes skip the debounce window,
+        // never the nothing-to-write case (at-rest ticks run at frame rate).
+        if !self.pending {
+            return None;
+        }
         if !force && !self.due(now_ms) {
             return None;
         }
@@ -518,13 +522,22 @@ mod tests {
     fn forced_flush_writes_without_waiting_and_errors_stay_pending() {
         let dir = scratch("force");
         let path = journal::journal_path(&dir);
-        let mut autosave = Autosave::new(path, None, 60_000);
+        let mut autosave = Autosave::new(path.clone(), None, 60_000);
+
+        // Nothing pending: even a forced flush is a no-op (the native shell
+        // force-flushes on every idle tick, so this must never rewrite).
+        assert!(autosave.flush(&sample(0, "Idle"), 0, true).is_none());
+        assert_eq!(autosave.writes(), 0);
+        assert!(!path.exists(), "no journal is created out of nothing");
+
         autosave.mark_dirty();
         assert!(autosave
             .flush(&sample(1, "At rest"), 10, true)
             .expect("force writes")
             .is_ok());
         assert_eq!(autosave.writes(), 1);
+        assert!(!autosave.has_pending());
+        assert!(autosave.flush(&sample(1, "At rest"), 20, true).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

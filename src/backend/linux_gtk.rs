@@ -3615,7 +3615,7 @@ impl Backend for GtkBackend {
         };
 
         apply_widget_padding(
-            &target,
+            target.upcast_ref(),
             widget_id,
             padding.max(0),
             &mut self.css_providers,
@@ -5205,6 +5205,44 @@ mod tests {
                 index: Some(2),
             } if *widget_id == combo && text == "Gamma"
         )));
+    }
+
+    /// DX-006b: the container gap maps to the GTK box spacing and the padding
+    /// lands as a per-widget CSS rule on the same box; `SplitPane` keeps its
+    /// ratio semantics and refuses both.
+    #[test]
+    fn container_gap_and_padding_reach_the_gtk_box() {
+        let mut backend = backend();
+        let container = create(&mut backend, 60, WidgetKind::Container, None);
+
+        backend.set_container_gap(container, 12).unwrap();
+        {
+            let NativeWidget::Container(native) = backend.widgets.get(&container).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.content.spacing(), 12);
+        }
+
+        backend.set_container_padding(container, 7).unwrap();
+        {
+            let NativeWidget::Container(native) = backend.widgets.get(&container).unwrap() else {
+                panic!()
+            };
+            assert!(
+                native.content.has_css_class("ngrs-pad-60"),
+                "the padding rule is attached to the container box"
+            );
+        }
+
+        let split = create(&mut backend, 61, WidgetKind::SplitPane, None);
+        assert!(matches!(
+            backend.set_container_gap(split, 4),
+            Err(GuiError::UnsupportedWidget("set_container_gap"))
+        ));
+        assert!(matches!(
+            backend.set_container_padding(split, 4),
+            Err(GuiError::UnsupportedWidget("set_container_padding"))
+        ));
     }
 
     /// B-469: `show_confirm_dialog` maps the modern `gtk::AlertDialog`'s

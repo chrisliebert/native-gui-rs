@@ -25,7 +25,7 @@
   16's durable-save pattern names `examples/common/todo_board.rs`.
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` moved well
   under the half-page ledger threshold; `python scripts/check_mojibake.py`
-  clean (121 files).
+  clean (121 files); `cargo check --examples` exit 0.
 - Trigger: B-495 (user-requested plagiarism scan; full findings in the backlog
   row).
 
