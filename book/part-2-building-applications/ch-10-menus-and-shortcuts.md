@@ -97,6 +97,17 @@ Alternatively, `add_menu_item` accepts the shortcut directly on some paths; chec
 `docs/widget-reference.md` for the current signature set — the reference is the
 source of truth and this book tracks it.
 
+### Access keys
+
+Menu labels can mark a mnemonic with `&` in the shared API — `"&File"`,
+`"New &Folder"` — and `&&` writes a literal ampersand. Backends translate the
+marker to their toolkit's spelling through `menus::translate_access_keys`:
+Win32 keeps `&` (Windows underlines the key and `Alt` opens the menu), GTK rewrites
+`&X` to `_X` before its `gio::Menu` labels are built, and Cocoa strips the marker
+because macOS menus carry no mnemonic underlines. Write the marker once in the
+shared label; if you hand-translate per lane, the spellings drift and one platform
+grows a stray `&`.
+
 ### The accelerator contract, applied
 
 Recall Chapter 9's ordering rule; menus are where it bites: **a stroke claimed by a
@@ -109,6 +120,12 @@ menu accelerator reports `MenuItemSelected` instead of `KeyDown` and produces no
 2. Do not build logic that assumes every typed key arrives as `KeyDown`/`Char` —
    menu-claimed strokes will skip both, and your app will look broken on the one
    machine where a menu grabbed the key first.
+
+One exception matters in practice (FS-312): while a text control has focus, its
+editing strokes — `Ctrl+C/X/V/Z/Y/A`, `Delete`, `Backspace` — stay with the control
+and never fire an accelerator, so a rename field can paste text even though the app
+binds `Ctrl+V` to Paste. Chapter 9 carries the full rule; it is why file-manager
+menus can advertise `Ctrl+C`/`Delete` without breaking in-place text editing.
 
 > **Platform note.** Accelerator *rendering* is the platform's: Win32 shows the
 > accelerator text in menu items, GTK renders its own mnemonics/accelerators per
