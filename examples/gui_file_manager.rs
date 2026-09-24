@@ -136,6 +136,24 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
     (texts, indices)
 }
 
+/// Rows and row→listing map for the active tab's view (FS-314).
+///
+/// While a search-results view is active its rows are an overlay: they
+/// address the result set (through `TabState::search().entry_at`), never the
+/// browsed folder's listing, so selecting a result can never act on an
+/// unrelated entry (the FS-310/FS-314 defect).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn active_grid(tab: &file_manager_core::TabState) -> (Vec<String>, Vec<Option<usize>>) {
+    match tab.search() {
+        Some(search) => (search.rows(), vec![None; search.len()]),
+        None => grid_rows(&tab.model),
+    }
+}
+
 /// Collects folder-tree nodes, one level per expanded directory. Row order
 /// matches `TreeItem::indented_rows`, with `paths` kept in parallel.
 #[cfg(any(
@@ -244,7 +262,7 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
     tab_bar: WidgetId,
     buttons: &mut Vec<WidgetId>,
-    tabs: &[file_manager_core::FileManagerModel],
+    tabs: &[file_manager_core::TabState],
     active: usize,
 ) -> WidgetId {
     for id in buttons.drain(..) {
@@ -253,6 +271,7 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
 
     for (index, tab) in tabs.iter().enumerate() {
         let name = tab
+            .model
             .current_dir()
             .file_name()
             .and_then(|name| name.to_str())
@@ -331,6 +350,12 @@ struct RunningOp {
     token: TaskToken,
     handle: Option<std::thread::JoinHandle<()>>,
     receiver: std::sync::mpsc::Receiver<OpResult>,
+    /// Tab that started the operation; results are applied to that tab even
+    /// when the user switches tabs while the worker runs (FS-314).
+    tab: usize,
+    /// The needle of a search operation (kept so the completed results view
+    /// can label itself).
+    needle: Option<String>,
 }
 
 #[cfg(any(
@@ -515,6 +540,8 @@ fn start_op<B: native_gui_rs::Backend>(
     ),
     progress_widget: WidgetId,
     cancel_button: WidgetId,
+    tab: usize,
+    needle: Option<String>,
 ) {
     let (handle, receiver) = worker;
     *running = Some(RunningOp {
@@ -523,6 +550,8 @@ fn start_op<B: native_gui_rs::Backend>(
         token,
         handle: Some(handle),
         receiver,
+        tab,
+        needle,
     });
     let _ = ui.set_value(progress_widget, 0);
     let _ = ui.set_enabled(cancel_button, true);
@@ -546,6 +575,7 @@ fn move_selection_async<B: native_gui_rs::Backend>(
     target: PathBuf,
     progress_widget: WidgetId,
     cancel_button: WidgetId,
+    tab: usize,
 ) {
     if running.is_some() {
         model.last_action = "Another operation is running".to_owned();
@@ -579,6 +609,8 @@ fn move_selection_async<B: native_gui_rs::Backend>(
         worker,
         progress_widget,
         cancel_button,
+        tab,
+        None,
     );
     model.last_action = format!("Moving {count} item(s)…");
 }
@@ -621,6 +653,19 @@ fn main() {
         .expect("create breadcrumb bar");
     ui.set_container_direction(crumb_bar, ContainerDirection::Horizontal)
         .expect("breadcrumb direction");
+    // Search-results banner (FS-314): shown while the active tab displays a
+    // search-results view, with a close affordance back to browsing.
+    let search_banner = ui
+        .create(WidgetKind::Container, None)
+        .expect("create search banner");
+    ui.set_container_direction(search_banner, ContainerDirection::Horizontal)
+        .expect("search banner direction");
+    let search_banner_label = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("create search banner label");
+    let search_banner_close = ui
+        .create(WidgetKind::Button, Some("Close results"))
+        .expect("create search banner close");
     let split = ui
         .create(WidgetKind::SplitPane, None)
         .expect("create split");
@@ -669,6 +714,12 @@ fn main() {
     ui.attach(column, tab_bar).expect("attach tab bar");
     ui.attach(column, toolbar).expect("attach toolbar");
     ui.attach(column, crumb_bar).expect("attach breadcrumb bar");
+    ui.attach(column, search_banner).expect("attach search banner");
+    ui.attach(search_banner, search_banner_label)
+        .expect("attach search banner label");
+    ui.attach(search_banner, search_banner_close)
+        .expect("attach search banner close");
+    ui.hide(search_banner).expect("banner starts hidden");
     ui.attach(column, split).expect("attach split");
     ui.attach(column, progress).expect("attach progress");
     ui.attach(column, cancel_btn).expect("attach cancel");
@@ -799,7 +850,11 @@ fn main() {
     ui.show(window).expect("show window");
 
     // --- Core model + initial state ------------------------------------
-    let mut tabs = vec![FileManagerModel::new(Box::new(RealFs::new()))];
+    // One `TabState` per tab (FS-314): the browsed model plus that tab's
+    // search-results view state, so results and their lifecycle are per tab.
+    let mut tabs = vec![file_manager_core::TabState::new(FileManagerModel::new(
+        Box::new(RealFs::new()),
+    ))];
     // Capture-tooling hook (GALLERY-016, B-366): `NGRS_FILE_MANAGER_FOLDER`
     // makes the first tab start in a synthetic fixture tree instead of the
     // machine's real home directory, so documented re-captures never commit
@@ -811,7 +866,7 @@ fn main() {
         let _ = tabs[0].navigate_to(dir);
     }
     let mut active_tab = 0usize;
-    let home_dir = tabs[0].current_dir().to_path_buf();
+    let home_dir = tabs[0].model.current_dir().to_path_buf();
 
     // Bookmarked folders (versioned JSON under the app-data dir).
     let bookmarks_file = ui
@@ -850,9 +905,9 @@ fn main() {
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    let (mut grid_texts, mut grid_map) = grid_rows(&tabs[0]);
+    let (mut grid_texts, mut grid_map) = active_grid(&tabs[0]);
     let _ = ui.set_data_list_items(grid, &grid_texts);
-    let _ = ui.set_text(status, &tabs[0].status_text());
+    let _ = ui.set_text(status, &tabs[0].model.status_text());
 
     let mut tab_buttons: Vec<WidgetId> = Vec::new();
     let mut plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
@@ -881,6 +936,7 @@ fn main() {
         DialogCancel,
         SetDialogInput(String),
         FindRequest,
+        ExitSearch,
         PropertiesRequest,
         TabSelect(usize),
         NewTab,
@@ -906,8 +962,12 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut show_hidden = false;
-    let mut searching = false;
-    let mut search_rows: Vec<String> = Vec::new();
+    // Row highlighted in the active search-results view (FS-314); reset when
+    // the view exits or the tab changes.
+    let mut search_cursor: Option<usize> = None;
+    // Last text applied to the results banner (None = hidden), so the
+    // epilogue only touches the widgets when the view state changes.
+    let mut banner_text_shown: Option<String> = None;
 
     enum Pending {
         None,
@@ -943,6 +1003,8 @@ fn main() {
                         actions.push(Action::Up);
                     } else if widget_id == home_btn {
                         actions.push(Action::Home);
+                    } else if widget_id == search_banner_close {
+                        actions.push(Action::ExitSearch);
                     } else if widget_id == dialog.ok {
                         actions.push(Action::DialogOk);
                     } else if widget_id == dialog.cancel {
@@ -1049,6 +1111,10 @@ fn main() {
                         if is_escape_key(&key) {
                             actions.push(Action::DialogCancel);
                         }
+                    } else if is_escape_key(&key) && tabs[active_tab].is_searching() {
+                        // Escape leaves the results view (FS-314), mirroring
+                        // the banner's close affordance.
+                        actions.push(Action::ExitSearch);
                     } else if widget_id == grid && is_enter_key(&key) {
                         actions.push(Action::Open);
                     }
@@ -1147,29 +1213,46 @@ fn main() {
                 Action::TabSelect(index) => {
                     if index < tabs.len() && index != active_tab {
                         active_tab = index;
+                        search_cursor = None;
                         dir_dirty = true;
                         entries_dirty = true;
                     }
                 }
                 Action::NewTab => {
-                    tabs.push(FileManagerModel::new(Box::new(RealFs::new())));
+                    tabs.push(file_manager_core::TabState::new(FileManagerModel::new(
+                        Box::new(RealFs::new()),
+                    )));
                     active_tab = tabs.len() - 1;
+                    search_cursor = None;
                     dir_dirty = true;
                     entries_dirty = true;
                 }
                 Action::DuplicateTab => {
-                    let current = tabs[active_tab].current_dir().to_path_buf();
+                    let current = tabs[active_tab].model.current_dir().to_path_buf();
                     let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
                     let _ = fresh.navigate_to(current);
-                    tabs.push(fresh);
+                    tabs.push(file_manager_core::TabState::new(fresh));
                     active_tab = tabs.len() - 1;
+                    search_cursor = None;
                     dir_dirty = true;
                     entries_dirty = true;
                 }
                 Action::CloseTab => {
                     if tabs.len() > 1 {
+                        // Keep a running operation pointed at its tab; a
+                        // closed owner tab detaches it (the result is then
+                        // discarded) and later tabs shift down.
+                        if let Some(op) = running.as_mut() {
+                            if op.tab == active_tab {
+                                op.token.cancel();
+                                op.tab = usize::MAX;
+                            } else if op.tab > active_tab {
+                                op.tab -= 1;
+                            }
+                        }
                         tabs.remove(active_tab);
                         active_tab = active_tab.min(tabs.len() - 1);
+                        search_cursor = None;
                         dir_dirty = true;
                         entries_dirty = true;
                     }
@@ -1181,56 +1264,86 @@ fn main() {
             plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
         }
 
-        let model = &mut tabs[active_tab];
+        // Finishes first, apply later: a completion may belong to another tab
+        // than the active one, and applying it needs whole-`tabs` access.
+        let mut deferred_finishes: Vec<Option<String>> = Vec::new();
+        let tab = &mut tabs[active_tab];
         for action in rest {
             match action {
                 // Tab actions are consumed by the first pass above.
                 Action::TabSelect(_) | Action::NewTab | Action::DuplicateTab | Action::CloseTab => {
                 }
                 Action::Navigate(path) => {
-                    dir_dirty |= model.navigate_to(path).is_ok();
+                    dir_dirty |= tab.navigate_to(path).is_ok();
                 }
-                Action::Up => dir_dirty |= model.up().is_ok(),
-                Action::Back => dir_dirty |= model.back().is_ok(),
-                Action::Forward => dir_dirty |= model.forward().is_ok(),
-                Action::Home => dir_dirty |= model.navigate_to(home_dir.clone()).is_ok(),
+                Action::Up => dir_dirty |= tab.up().is_ok(),
+                Action::Back => dir_dirty |= tab.back().is_ok(),
+                Action::Forward => dir_dirty |= tab.forward().is_ok(),
+                Action::Home => dir_dirty |= tab.navigate_to(home_dir.clone()).is_ok(),
                 Action::Refresh => {
-                    model.last_action = match model.refresh() {
+                    tab.model.last_action = match tab.refresh() {
                         Ok(()) => "Refreshed".to_owned(),
                         Err(err) => format!("Refresh failed: {err}"),
                     };
-                    searching = false;
                     entries_dirty = true;
                 }
                 Action::ToggleHidden => {
                     show_hidden = !show_hidden;
-                    model.set_show_hidden(show_hidden);
+                    tab.model.set_show_hidden(show_hidden);
                     entries_dirty = true;
                 }
-                Action::Open => match model.open_selected() {
-                    Ok(OpenOutcome::EnteredDir) => {
-                        entries_dirty = true;
-                        dir_dirty = true;
-                    }
-                    Ok(OpenOutcome::Launched(path)) => {
-                        model.last_action = format!("Opened {}", path.display());
-                    }
-                    Err(err) => {
-                        model.last_action = format!("Open failed: {err}");
-                    }
-                },
-                Action::Select(row) => {
-                    // Row position -> stable entry index (FS-310); search
-                    // results carry no listing index and must never move the
-                    // selection into the browsed folder.
-                    match grid_map.get(row).copied().flatten() {
-                        Some(index) => model.select(vec![index]),
-                        None if searching => {
-                            model.last_action =
-                                "Search results: press Refresh to leave the results view"
-                                    .to_owned();
+                Action::Open => {
+                    // In the results view Open acts on the highlighted result
+                    // (FS-314); results never touch the browsed selection.
+                    if tab.is_searching() {
+                        match search_cursor {
+                            Some(row) => match tab.open_search_result(row) {
+                                Ok(OpenOutcome::EnteredDir) => {
+                                    entries_dirty = true;
+                                    dir_dirty = true;
+                                }
+                                Ok(OpenOutcome::Launched(path)) => {
+                                    tab.model.last_action = format!("Opened {}", path.display());
+                                }
+                                Err(err) => {
+                                    tab.model.last_action = format!("Open failed: {err}");
+                                }
+                            },
+                            None => {
+                                tab.model.last_action = "Select a search result first".to_owned();
+                            }
                         }
-                        None => {}
+                    } else {
+                        match tab.open_selected() {
+                            Ok(OpenOutcome::EnteredDir) => {
+                                entries_dirty = true;
+                                dir_dirty = true;
+                            }
+                            Ok(OpenOutcome::Launched(path)) => {
+                                tab.model.last_action = format!("Opened {}", path.display());
+                            }
+                            Err(err) => {
+                                tab.model.last_action = format!("Open failed: {err}");
+                            }
+                        }
+                    }
+                }
+                Action::Select(row) => {
+                    // Row position -> stable entry index (FS-310). In the
+                    // results view a row addresses a search result, so the
+                    // highlight is remembered for Open (Enter/double-click)
+                    // and the browsed selection is never touched.
+                    if tab.is_searching() {
+                        if let Some(entry) = tab.search().and_then(|search| search.entry_at(row)) {
+                            let message = format!("Result: {}", entry.path.display());
+                            tab.model.last_action = message;
+                            search_cursor = Some(row);
+                        }
+                    } else {
+                        match grid_map.get(row).copied().flatten() {
+                            Some(index) => tab.model.select(vec![index]),
+                            None => {}
+                        }
                     }
                 }
                 Action::SelectByName(text) => {
@@ -1238,12 +1351,12 @@ fn main() {
                     // text; map it back through the displayed rows.
                     if let Some(row) = grid_texts.iter().position(|row_text| *row_text == text) {
                         if let Some(Some(index)) = grid_map.get(row).copied() {
-                            model.select(vec![index]);
+                            tab.model.select(vec![index]);
                         }
                     }
                 }
                 Action::SetFilter(filter) => {
-                    model.set_filter(filter);
+                    tab.set_filter(filter);
                     entries_dirty = true;
                 }
                 Action::TreeSelect(index) => {
