@@ -1,5 +1,18 @@
 # Polish Log
 
+## Pass 65 — Builder resilience: the autosave journal in Chapter 32 (B-294, 2026-09-24)
+
+- Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`, `book/meta/OUTLINE.md`.
+- Changes: the case study gains the resilience layer — the versioned autosave
+  journal (`journal.rs`) with atomic last-good writes and at-rest flushing, the
+  launch Recover/Discard/Later prompt, the dirty guard on New/Open/Exit, the
+  sibling-`z` save regression the journal exposed (recorded in the invariants
+  section), a fourth "Try it" exercise on kill-and-recover, and the sources line
+  gains `B-294`. Ledger resynced to the measured 257.7 pp / 77,300 words (Part I
+  34.9, Part III 46.5, Part V 27.8, Part VI 11.2 corrected against the same run).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 257.7 pp.
+- Trigger: B-294 execution (PLAN-003; journal, recovery prompt, dirty guard).
+
 ## Pass 64 — Plagiarism and attribution scan (B-495, 2026-09-24)
 
 - Scope: read-only audit of the full manuscript (50 content files); edits in

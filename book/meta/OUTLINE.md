@@ -94,16 +94,17 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-09-24 (after the Pass 62 toolbar tool-icon lines in Chapters 5/20
-and Appendix A, the Pass 61 GTK 4.10 dialog/chooser/combo mapping sync, and the
-Pass 59/60 GTK toolbar event-surface and `Ui::create_with` notes; earlier the
-Part VI/appendix visual grounding — the Appendix A visual atlas plus the
-Chapter 34 workflow and Chapter 35 horizon figures, the Chapter 33 footprint
+Measured 2026-09-24 (after the Pass 65 builder resilience lines in Chapter 32,
+the Pass 64 attribution-scan naming fixes, the Pass 62 toolbar tool-icon lines in
+Chapters 5/20 and Appendix A, the Pass 61 GTK 4.10 dialog/chooser/combo mapping
+sync, and the Pass 59/60 GTK toolbar event-surface and `Ui::create_with` notes;
+earlier the Part VI/appendix visual grounding — the Appendix A visual atlas plus
+the Chapter 34 workflow and Chapter 35 horizon figures, the Chapter 33 footprint
 figure, and the Pass 50 deep prose polish across the front matter and Part I;
 and the Appendix A/C completeness rows, the Chapter 10 headless menu test, the
 Chapter 13 typo fixes, and the IRB-001 wording pass):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,093 words ≈ **257.0 pages** (`python scripts/check_book.py --pages` is
+77,300 words ≈ **257.7 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -113,14 +114,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 35.0 |
+| Part I | 68 | 34.9 |
 | Part II | 138 | 82.2 |
-| Part III | 104 | 46.4 |
+| Part III | 104 | 46.5 |
 | Part IV | 68 | 32.4 |
-| Part V | 74 | 26.9 |
-| Part VI | 26 | 11.1 |
+| Part V | 74 | 27.8 |
+| Part VI | 26 | 11.2 |
 | Appendices | 35 | 14.9 |
-| **Total** | **523** | **257.0** |
+| **Total** | **523** | **257.7** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
