@@ -2945,7 +2945,10 @@ impl Backend for MacosBackend {
                 ));
             }
             NSMenu::setAutoenablesItems(submenu, NO);
-            let title = make_nsstring(text);
+            // macOS menus have no mnemonic underlines; strip the shared
+            // `&` access-key marker so the title stays clean (FS-312).
+            let plain = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Plain);
+            let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
             NSMenuItem::setSubmenu_(item, submenu);
@@ -2972,7 +2975,10 @@ impl Backend for MacosBackend {
                 Some(shortcut) => shortcut_parts(shortcut),
                 None => (String::new(), NSEventModifierFlags::empty()),
             };
-            let title = make_nsstring(text);
+            // macOS menus have no mnemonic underlines; strip the shared
+            // `&` access-key marker so the title stays clean (FS-312).
+            let plain = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Plain);
+            let title = make_nsstring(&plain);
             let key_string = make_nsstring(&key);
             let item: id = NSMenuItem::initWithTitle_action_keyEquivalent_(
                 NSMenuItem::alloc(nil),
