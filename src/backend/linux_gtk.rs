@@ -6292,6 +6292,58 @@ mod tests {
             "the claimed stroke still reports its KeyUp: {seen:?}"
         );
     }
+
+    /// TEMPORARY PROBE (B-540 scoping; delete before finishing).
+    #[test]
+    fn probe_duplicate_registration_and_window_creation() {
+        gtk::init().expect("GTK test display must be available");
+        let id = format!("com.native_gui_rs.probe.dup.{}", std::process::id());
+        let first = GtkBackend::new(&id);
+        let second = GtkBackend::new(&id);
+        eprintln!("PROBE first registered={}", first.app.is_registered());
+        eprintln!("PROBE second registered={}", second.app.is_registered());
+        let re = second.app.register(None::<&gtk::gio::Cancellable>);
+        eprintln!("PROBE second re-register = {re:?}");
+        let mut second = second;
+        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Window);
+        let created = second.create_widget(&spec);
+        eprintln!("PROBE second window create = {created:?}");
+        let shown = second.show(WidgetId(1));
+        eprintln!("PROBE second show = {shown:?}");
+    }
+
+    /// TEMPORARY PROBE (B-540 scoping; delete before finishing).
+    #[test]
+    fn probe_cairo_raster_limits() {
+        for width in [320u32, 32767, 32768, 40000] {
+            let stride = gtk::cairo::Format::ARgb32.stride_for_width(width);
+            eprintln!("PROBE stride_for_width({width}) = {stride:?}");
+        }
+        let tall = gtk::cairo::ImageSurface::create_for_data(
+            vec![0u8; 40000 * 4],
+            gtk::cairo::Format::ARgb32,
+            1,
+            40000,
+            4,
+        );
+        eprintln!(
+            "PROBE create_for_data(1x40000, full buffer) = {:?}",
+            tall.map(|surface| surface.width())
+        );
+        let wide = gtk::cairo::ImageSurface::create_for_data(
+            vec![0u8; 40000 * 4],
+            gtk::cairo::Format::ARgb32,
+            40000,
+            1,
+            160000,
+        );
+        eprintln!(
+            "PROBE create_for_data(40000x1, full buffer) = {:?}",
+            wide.map(|surface| surface.width())
+        );
+        let huge_stride = gtk::cairo::Format::ARgb32.stride_for_width(u32::MAX);
+        eprintln!("PROBE stride_for_width(u32::MAX) = {huge_stride:?}");
+    }
 }
 
 /// ADV-002b (B-359): typed default for the GTK lane.

@@ -1,9 +1,9 @@
-use native_gui_rs::backend::mock::MockBackend;
+use native_gui_rs::backend::mock::{ModalLoopOutcome, MockBackend};
 use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
     AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData, ContainerDirection,
     FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError, GuiResult, IconRole,
-    ImageFit, Rgba, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
+    ImageFit, LoopFlow, Rgba, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
     ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
     WidgetProperty,
 };
@@ -796,6 +796,100 @@ fn functional_reparent_moves_child_between_parents() {
     // Parent-cycle and self-reparent attempts fail cleanly.
     assert!(ui.reparent(button, button).is_err());
     assert!(ui.reparent(right, button).is_err());
+}
+
+#[test]
+fn functional_remove_cascades_through_a_reparented_branch() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+    let left = ui.create(WidgetKind::Container, None).unwrap();
+    let right = ui.create(WidgetKind::Container, None).unwrap();
+    let branch = ui.create(WidgetKind::Container, None).unwrap();
+    let leaf = ui.create(WidgetKind::Label, Some("Leaf")).unwrap();
+    ui.attach(window, left).unwrap();
+    ui.attach(window, right).unwrap();
+    ui.attach(left, branch).unwrap();
+    ui.attach(branch, leaf).unwrap();
+
+    // Moving the branch takes its whole subtree out of the old cascade.
+    ui.reparent(branch, right).unwrap();
+    ui.remove(left).expect("left is childless after the move");
+    assert!(ui.widget(branch).is_some(), "moved branch survives");
+    assert!(ui.widget(leaf).is_some(), "moved leaf survives");
+
+    // The new parent cascades the moved subtree; every node leaves both the
+    // shared model and the native record.
+    ui.remove(right).expect("right cascades the moved subtree");
+    for gone in [right, branch, leaf] {
+        assert!(ui.widget(gone).is_none(), "{gone:?} must be removed");
+        assert!(
+            !ui.backend().created.contains_key(&gone),
+            "{gone:?} must leave the native record"
+        );
+    }
+    assert!(ui.widget(window).is_some(), "the window survives");
+
+    ui.remove(window).expect("root cascade");
+    assert_eq!(ui.widget_count(), 0);
+    assert!(ui.backend().created.is_empty());
+}
+
+#[test]
+fn functional_modal_loop_models_a_confirm_dialog_reentrantly() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("App")).unwrap();
+    let delete = ui.create(WidgetKind::Button, Some("Delete")).unwrap();
+    ui.attach(window, delete).unwrap();
+
+    // The click that opens the confirm dialog, plus one queued behind it.
+    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: delete });
+    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+
+    let mut order: Vec<&str> = Vec::new();
+    ui.dispatch_events_with(|ui, event| {
+        if matches!(event, UiEvent::Clicked { widget_id } if widget_id == delete) {
+            // The operation opens a modal confirm dialog; its response is
+            // dispatched re-entrantly by the nested pump, and the click
+            // queued behind it stays parked until the dialog closes.
+            let outcome = ui
+                .run_modal_loop(
+                    vec![UiEvent::DialogResponse {
+                        token: 1,
+                        confirmed: true,
+                    }],
+                    |event| matches!(event, UiEvent::DialogResponse { token: 1, .. }),
+                    |_ui, event| {
+                        assert!(matches!(
+                            event,
+                            UiEvent::DialogResponse {
+                                confirmed: true,
+                                ..
+                            }
+                        ));
+                        Ok(LoopFlow::Continue)
+                    },
+                )
+                .expect("confirm dialog");
+            order.push(match outcome {
+                ModalLoopOutcome::Completed { .. } => "dialog-confirmed",
+                ModalLoopOutcome::Deadlocked { .. } => "dialog-deadlocked",
+            });
+        } else if matches!(event, UiEvent::Clicked { .. }) {
+            order.push("queued-click");
+        }
+        Ok(LoopFlow::Continue)
+    })
+    .unwrap();
+
+    assert_eq!(
+        order,
+        ["dialog-confirmed", "queued-click"],
+        "the queued click drains only after the modal loop closes"
+    );
 }
 
 #[test]

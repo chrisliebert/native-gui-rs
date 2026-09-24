@@ -616,6 +616,13 @@ type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
 pub struct Ui<B: Backend> {
     backend: B,
     widgets: HashMap<WidgetId, WidgetSpec>,
+    /// Adjacency index: parent id to its live children in registration order,
+    /// maintained on every edge mutation (`create_with` with a configured
+    /// parent, `attach`, `reparent`, `remove`) so subtree teardown visits
+    /// each parent-child edge exactly once - O(N) - instead of rescanning
+    /// the whole widget map per node (B-525, PERF-007). A child appears at
+    /// most once, under at most one parent.
+    children_index: HashMap<WidgetId, Vec<WidgetId>>,
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_item_to_menu: HashMap<MenuItemId, MenuId>,
     /// Parent link for every submenu, so `remove_submenu` can detach it
@@ -662,6 +669,7 @@ impl<B: Backend> Ui<B> {
         Self {
             backend,
             widgets: HashMap::new(),
+            children_index: HashMap::new(),
             menus: HashMap::new(),
             menu_item_to_menu: HashMap::new(),
             menu_parents: HashMap::new(),
@@ -724,8 +732,16 @@ impl<B: Backend> Ui<B> {
         configure(&mut spec);
         spec.id = id;
 
+        // A parent configured at creation time joins the adjacency index
+        // exactly like an `attach` would (B-525).
+        let configured_parent = spec.parent;
+
         self.backend.create_widget(&spec)?;
         self.widgets.insert(id, spec);
+
+        if let Some(parent) = configured_parent {
+            self.children_index.entry(parent).or_default().push(id);
+        }
 
         let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
         self.taffy_nodes.insert(id, node);
@@ -1774,11 +1790,19 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
+        // Move the child's edge in the adjacency index: release the previous
+        // parent's entry before recording the new one, so re-attaching or
+        // moving a widget never leaves a stale or duplicated edge (B-525).
+        if let Some(previous) = self.widgets.get(&child).and_then(|spec| spec.parent) {
+            self.detach_child_edge(previous, child);
+        }
+
         let child_spec = self
             .widgets
             .get_mut(&child)
             .expect("child existence checked above");
         child_spec.parent = Some(parent);
+        self.children_index.entry(parent).or_default().push(child);
         if let (Some(&parent_node), Some(&child_node)) =
             (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
         {
@@ -1811,9 +1835,18 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
+        // Keep the adjacency index in step with the parent pointer: release
+        // the old edge, then record the new one (B-525).
+        if let Some(previous) = self.widgets.get(&child).and_then(|spec| spec.parent) {
+            self.detach_child_edge(previous, child);
+        }
         if let Some(spec) = self.widgets.get_mut(&child) {
             spec.parent = Some(new_parent);
         }
+        self.children_index
+            .entry(new_parent)
+            .or_default()
+            .push(child);
         self.backend.reparent(child, new_parent)
     }
 
@@ -1833,6 +1866,21 @@ impl<B: Backend> Ui<B> {
         false
     }
 
+    /// Removes one parent-child edge from the adjacency index, dropping the
+    /// parent's key once it has no children left (B-525, PERF-007).
+    fn detach_child_edge(&mut self, parent: WidgetId, child: WidgetId) {
+        let became_empty = match self.children_index.get_mut(&parent) {
+            Some(children) => {
+                children.retain(|&id| id != child);
+                children.is_empty()
+            }
+            None => false,
+        };
+        if became_empty {
+            self.children_index.remove(&parent);
+        }
+    }
+
     /// Shows a widget, typically a top-level window.
     pub fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
@@ -1850,23 +1898,39 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Removes a widget (and, recursively, its descendants) from the UI tree.
+    ///
+    /// The child walk follows the adjacency index (`children_index`), so
+    /// tearing down a subtree of size `N` visits each parent-child edge
+    /// exactly once: `O(N)` in the subtree size, independent of the total
+    /// widget count (B-525, PERF-007). Descendants are still removed first
+    /// so no child outlives its parent, and index edges are only released
+    /// after a removal has actually succeeded, so a backend refusal leaves
+    /// the surviving edges intact for a retry.
     pub fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
 
-        // Descendants are removed first so no child outlives its parent.
-        let descendants: Vec<WidgetId> = self
-            .widgets
-            .iter()
-            .filter(|(_, spec)| spec.parent == Some(widget_id))
-            .map(|(&id, _)| id)
-            .collect();
-        for child_id in descendants {
+        // Snapshot this node's children from the index: the recursive calls
+        // update the index, and the snapshot keeps the walk valid. One
+        // snapshot per node sums to one entry per edge over the subtree.
+        let children: Vec<WidgetId> = self
+            .children_index
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        for child_id in children {
             self.remove(child_id)?;
         }
 
         self.backend.remove(widget_id)?;
+
+        // The node is gone: release its parent edge and drop its (by now
+        // empty) child list from the index.
+        if let Some(parent) = self.widgets.get(&widget_id).and_then(|spec| spec.parent) {
+            self.detach_child_edge(parent, widget_id);
+        }
+        self.children_index.remove(&widget_id);
         self.widgets.remove(&widget_id);
         self.taffy_nodes.remove(&widget_id);
         if self.focused == Some(widget_id) {
@@ -5372,6 +5436,68 @@ mod tests {
         }
     }
 
+    /// B-525 helper: the adjacency index is exactly the parent-link view -
+    /// one entry per parented widget, no duplicates, no stale ids, no empty
+    /// parent keys.
+    fn assert_children_index_matches_links(ui: &Ui<MockBackend>) {
+        use std::collections::BTreeMap;
+
+        let total: usize = ui.children_index.values().map(Vec::len).sum();
+        let parented = ui
+            .widgets
+            .values()
+            .filter(|spec| spec.parent.is_some())
+            .count();
+        assert_eq!(
+            total, parented,
+            "the index must hold exactly one entry per parented widget"
+        );
+
+        let mut from_links: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for (id, spec) in &ui.widgets {
+            if let Some(parent) = spec.parent {
+                from_links.entry(parent.0).or_default().push(id.0);
+            }
+        }
+        for children in from_links.values_mut() {
+            children.sort_unstable();
+        }
+
+        let mut from_index: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for (parent, children) in &ui.children_index {
+            assert!(
+                !children.is_empty(),
+                "parent key {parent:?} left in the index with no children"
+            );
+            let mut ids = Vec::with_capacity(children.len());
+            for child in children {
+                assert!(
+                    ui.widgets.contains_key(child),
+                    "stale {child:?} under {parent:?} in the index"
+                );
+                assert_eq!(
+                    ui.widgets.get(child).and_then(|spec| spec.parent),
+                    Some(*parent),
+                    "index edge {parent:?} -> {child:?} contradicts the parent link"
+                );
+                ids.push(child.0);
+            }
+            ids.sort_unstable();
+            ids.dedup();
+            assert_eq!(
+                ids.len(),
+                children.len(),
+                "duplicate child entries under {parent:?}"
+            );
+            from_index.insert(parent.0, ids);
+        }
+
+        assert_eq!(
+            from_index, from_links,
+            "children_index disagrees with the parent-link view"
+        );
+    }
+
     /// THEOREM-001 helper: the shared map and the Mock's native record
     /// describe the same widget set, and every spec compares equal to its
     /// native record (the Mock lane's spec-native coherence invariant).
@@ -5497,6 +5623,113 @@ mod tests {
 
         assert_acyclic_parentage(&ui);
         assert_mock_mirror_is_exact(&ui);
+        assert_children_index_matches_links(&ui);
+    }
+
+    #[test]
+    fn children_index_tracks_attach_reparent_and_remove() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        let branch = ui.create(WidgetKind::Container, None).unwrap();
+        let leaf = ui.create(WidgetKind::Label, Some("Leaf")).unwrap();
+
+        ui.attach(window, left).unwrap();
+        ui.attach(window, right).unwrap();
+        ui.attach(left, branch).unwrap();
+        ui.attach(branch, leaf).unwrap();
+        assert_children_index_matches_links(&ui);
+
+        // Re-attaching the same pair is idempotent: one edge, no duplicate.
+        ui.attach(left, branch).unwrap();
+        assert_children_index_matches_links(&ui);
+        assert_eq!(ui.children_index.get(&left), Some(&vec![branch]));
+
+        // Reparenting moves the edge (with its subtree) off the old parent.
+        ui.reparent(branch, right).unwrap();
+        assert_children_index_matches_links(&ui);
+        assert_eq!(
+            ui.children_index.get(&left),
+            None,
+            "the old parent's empty key must be dropped"
+        );
+
+        // The old branch no longer cascades; the moved subtree survives it.
+        ui.remove(left).expect("left has no children left");
+        assert!(ui.widget(branch).is_some(), "moved branch survives");
+        assert!(ui.widget(leaf).is_some(), "moved leaf survives");
+        assert_children_index_matches_links(&ui);
+
+        // The new branch cascades the whole moved subtree, root last.
+        ui.remove(right).expect("cascade through the new parent");
+        for gone in [branch, leaf, right] {
+            assert!(ui.widget(gone).is_none(), "{gone:?} must be removed");
+            assert!(
+                !ui.backend().created.contains_key(&gone),
+                "{gone:?} must leave the native record"
+            );
+        }
+        assert!(ui.widget(window).is_some(), "the window survives");
+        assert_children_index_matches_links(&ui);
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn create_with_a_configured_parent_joins_the_children_index() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let declarative = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("configured".to_owned());
+                spec.parent = Some(window);
+            })
+            .expect("create with a configured parent");
+
+        assert_children_index_matches_links(&ui);
+        assert_eq!(ui.children_index.get(&window), Some(&vec![declarative]));
+
+        // The configured edge participates in cascades like an attach.
+        ui.remove(window)
+            .expect("cascade through the configured edge");
+        assert!(ui.widget(declarative).is_none());
+        assert_eq!(ui.widget_count(), 0);
+        assert_children_index_matches_links(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn teardown_walks_each_node_once_even_at_scale() {
+        // Regression guard for the O(N^2) whole-graph scan (B-525): a wide
+        // star plus a deep chain must tear down in one indexed pass with no
+        // stale edges left behind.
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let root = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let stem = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(root, stem).unwrap();
+        let mut cursor = stem;
+        for _ in 0..400 {
+            let next = ui.create(WidgetKind::Container, None).unwrap();
+            ui.attach(cursor, next).unwrap();
+            cursor = next;
+        }
+        for _ in 0..2000 {
+            let leaf = ui.create(WidgetKind::Label, Some("leaf")).unwrap();
+            ui.attach(root, leaf).unwrap();
+        }
+        assert_children_index_matches_links(&ui);
+
+        ui.remove(root).expect("single-pass teardown");
+        assert_eq!(ui.widget_count(), 0);
+        assert!(ui.backend().created.is_empty());
+        assert!(ui.children_index.is_empty(), "index fully drained");
     }
 
     #[test]
