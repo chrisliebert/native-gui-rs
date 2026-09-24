@@ -2594,7 +2594,10 @@ impl Backend for GtkBackend {
         let items = gtk::gio::Menu::new();
         let root = gtk::gio::Menu::new();
         let bar = gtk::PopoverMenuBar::from_model(Some(&root));
-        parent.items.append_submenu(Some(text), &items);
+        // Shared labels mark access keys with `&`; GTK underlines the
+        // character after `_` (FS-312).
+        let label = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        parent.items.append_submenu(Some(&label), &items);
         self.menus.insert(submenu_id, NativeMenu { items, bar });
         Ok(())
     }
@@ -2612,7 +2615,10 @@ impl Backend for GtkBackend {
 
         let action_name = format!("menu_{}_{}", menu_id.0, item_id.0);
         let detailed = format!("app.{action_name}");
-        menu.items.append(Some(text), Some(&detailed));
+        // Shared labels mark access keys with `&`; GTK underlines the
+        // character after `_` (FS-312).
+        let label = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        menu.items.append(Some(&label), Some(&detailed));
 
         let action = gtk::gio::SimpleAction::new(&action_name, None);
         let events = Rc::clone(&self.events);
@@ -2780,6 +2786,34 @@ impl Backend for GtkBackend {
             | NativeWidget::Toolbar(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
+        }
+
+        Ok(())
+    }
+
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // GTK positions selections in characters, matching the shared
+        // contract, so the offsets apply directly (FS-312).
+        match widget {
+            NativeWidget::TextInput(value) => {
+                value.select_region(start as i32, end as i32);
+            }
+            NativeWidget::TextArea(value) => {
+                let buffer = value.buffer();
+                let start_iter = buffer.iter_at_offset(start as i32);
+                let end_iter = buffer.iter_at_offset(end as i32);
+                buffer.select_range(&start_iter, &end_iter);
+            }
+            _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
         }
 
         Ok(())
@@ -4694,6 +4728,39 @@ mod tests {
         let start = buffer.start_iter();
         let end = buffer.end_iter();
         assert_eq!(buffer.text(&start, &end, true), "After");
+    }
+
+    /// FS-312: `set_text_selection` applies the shared character offsets to
+    /// the native GTK selection of entries and text views.
+    #[test]
+    fn text_selection_positions_the_native_controls() {
+        let mut backend = backend();
+        let input = create(&mut backend, 61, WidgetKind::TextInput, Some("report.txt"));
+        backend.set_text_selection(input, 0, 6).unwrap();
+        let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
+            panic!()
+        };
+        assert_eq!(entry.selection_bounds(), Some((0, 6)));
+
+        // GTK positions selections in characters, so a non-BMP character
+        // stays one offset (FS-312 contract).
+        backend.set_text(input, "🦀name").unwrap();
+        backend.set_text_selection(input, 1, 3).unwrap();
+        assert_eq!(entry.selection_bounds(), Some((1, 3)));
+
+        let area = create(
+            &mut backend,
+            62,
+            WidgetKind::TextArea,
+            Some("first\nsecond"),
+        );
+        backend.set_text_selection(area, 0, 5).unwrap();
+        let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
+            panic!()
+        };
+        let buffer = view.buffer();
+        let (start, end) = buffer.selection_bounds().expect("selection is set");
+        assert_eq!((start.offset(), end.offset()), (0, 5));
     }
 
     #[test]
