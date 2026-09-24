@@ -1,5 +1,30 @@
 # Polish Log
 
+## Pass 67 — FS-312 keyboard contract across inputs, menus, Win32, and the file-manager case study (B-486, 2026-09-24)
+
+- Scope: `book/part-2-building-applications/ch-09-events-and-input.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/part-3-backends/ch-19-win32-backend.md`,
+  `book/part-5-case-studies/ch-29-file-manager.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`.
+- Changes: Chapter 9 gains "Text controls keep their editing keys" — the FS-312
+  exception to accelerator precedence (`Ctrl+C/X/V/Z/Y/A`, `Delete`, `Backspace`
+  stay with a focused `TextInput`/`TextArea`; GTK behaves that way natively and the
+  Win32 pump applies the rule explicitly). Chapter 10 gains an "Access keys"
+  subsection for the shared `&` marker with the per-lane translation table and an
+  exception pointer in "The accelerator contract, applied". Chapter 19's edge-behavior
+  table gains the focused-`EDIT` accelerator row. Chapter 29 gains a
+  "Keyboard contract" bullet (shortcut set, Enter-to-open, dialog keyboard, rename
+  basename selection, the editing-stroke rule) and the acceptance matrix is
+  realigned to the PRD's GH-020–GH-034 numbering (open/navigate, copy-move, places,
+  keyboard, native feel), with dual pane and bookmarks named as extensions beyond
+  the PRD. Appendix A lists `set_text_selection` for both text widgets. Ledger
+  resynced to the measured 259.7 pp / 77,915 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 259.7 pp;
+  `python scripts/check_mojibake.py` clean.
+- Trigger: B-486 execution (FS-312; selection API, access keys, accelerator exception,
+  file-manager keyboard wiring).
+
 ## Pass 66 — Container gap/padding attributes in Chapter 8 (DX-006b, B-389, 2026-09-24)
 
 - Scope: `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`,

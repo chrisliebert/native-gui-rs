@@ -127,6 +127,18 @@ manipulation:
   press plus pointer movement (the old double-click-to-drag made activation
   impossible), and the release hit-tests the control under the pointer so rows
   drag from the grid onto the tree or places.
+- **Keyboard contract** (`B-486`): GH-032's shortcut set is registered on the menu
+  items — `Ctrl+O` open, `Ctrl+Shift+N` new folder, `F2` rename, `Delete`,
+  `Ctrl+C/X/V`, `F5` refresh, `Ctrl+F` find, plus `Ctrl+T`/`Ctrl+W` — and every menu
+  label carries the shared `&` access key. Enter on the grid opens the selection
+  (arrows stay native), the editable path bar navigates through `TextSubmitted`,
+  and the shared prompt dialog is keyboard-complete: focus moves into the input on
+  show, Enter submits, Escape cancels from any focused widget, and the rename
+  prefill selects the basename so typing replaces the name and keeps the extension.
+  The wiring surfaced a lane-level rule worth knowing: a registered accelerator
+  must not steal a focused text control's editing keys (`Ctrl+C/X/V`, `Delete`, ...),
+  or pasting into the rename field would also run the app's file Paste — the Win32
+  pump now exempts exactly that class (FS-312, Chapter 9).
 
 One decision in this phase deserves its own paragraph, because it is exactly the
 kind of judgment call this book exists to make legible: **the file grid switched
@@ -183,21 +195,25 @@ names the story it serves.
 
 | Story (PRD) | Twin scenario | Also proven by |
 |---|---|---|
-| GH-020 browse a folder | listing + hidden exclusion | 18 core unit tests |
-| GH-021 navigate (back/forward/up/home) | navigation/sorting, back/forward history | core tests |
-| GH-022 create/rename | new folder + rename round trip | ops helper unit tests |
-| GH-023 delete (trash + permanent) | trash delete with `DeleteOutcome`, permanent delete, empty-selection errors | confirm-flow scenarios |
-| GH-024 search | bounded recursive search | progress/cancel paths |
-| GH-025 filter/selection status | filter + multi-select totals | core tests |
+| GH-020 browse/navigate | listing + hidden exclusion, navigation/sorting, back/forward history | core unit tests, Enter/double-click open (`B-485`) |
+| GH-021 open with the default app | open outcome | core tests |
+| GH-022 create, rename, delete | new folder + rename round trip, trash delete with `DeleteOutcome`, permanent delete, empty-selection errors | confirm-flow scenarios, ops helper tests |
+| GH-023 copy/move with progress | copy-paste, cut-paste move semantics, drag-move + subtree refusal | `move_paths_to` tests |
+| GH-024 filter and search | filter, bounded recursive search | progress/cancel paths |
+| GH-025 places, breadcrumbs, status | filter + multi-select totals, status strip | core tests |
 | GH-026 tabs | per-tab model independence | shell smoke |
 | GH-027 folder tree | tree rebuild with expanded set | Mock tree assertions |
 | GH-028 multi-select | multi-select size in status | `B-040` functional test |
 | GH-029 properties | per-file + aggregate properties | ops helper tests |
 | GH-030 context menu | ops menu routes | Mock attach assertions |
-| GH-031 drag/move | drag-move + subtree refusal | `move_paths_to` tests |
-| GH-032 dual pane | right-pane navigate/select | shell smoke |
-| GH-033 headless walkthrough | the walkthrough itself | CI |
-| GH-034 bookmarks | add/remove + persistence round trip | bookmarks unit tests |
+| GH-031 drag-and-drop | drag-move + subtree refusal | `move_paths_to` tests |
+| GH-032 keyboard operation | shortcut set + dialog keyboard routing | shell wiring, Win32 editing-stroke test (`B-486`) |
+| GH-033 headless verification | the walkthrough itself | CI |
+| GH-034 native feel on Linux/Windows | per-lane captures and shell parity | screenshot gallery |
+
+Dual pane and bookmarks are app extensions beyond the PRD stories: the twin covers
+them through shell smoke and unit tests, and they are named here rather than folded
+into a story they do not belong to.
 
 Reading the matrix in reverse is just as useful: when a story changes in the PRD,
 the row tells you exactly which scenario must change with it — and when a scenario
