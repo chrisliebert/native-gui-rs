@@ -638,6 +638,52 @@ fn data_grid_prefix_tops(sizes: &[i32]) -> Vec<i32> {
     tops
 }
 
+/// Maps client coordinates to a data-grid `(row, column)` with the same
+/// effective metrics the paint pass uses (WINLAYOUT-005, B-501).
+///
+/// Row heights and column widths come from the DPI-scaled, override-aware
+/// metrics (B-362), the frozen bands stick to the origin, and scrolled bands
+/// add the scroll offsets — so a click resolves to the cell the user sees
+/// instead of `y / 24` / `x / 120`.
+unsafe fn data_grid_cell_at(
+    hwnd: windows::Win32::Foundation::HWND,
+    state: &DataGridState,
+    x: i32,
+    y: i32,
+) -> (usize, usize) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+
+    let dpi = data_grid_window_dpi(hwnd);
+    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+    let col_tops = data_grid_prefix_tops(&data_grid_col_widths(state, dpi));
+    let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+    let scroll_y = GetScrollPos(hwnd, SB_VERT);
+
+    let row = data_grid_axis_cell(y, scroll_y, &row_tops, state.frozen_rows);
+    let col = data_grid_axis_cell(x, scroll_x, &col_tops, state.frozen_cols);
+    let max_row = state.model.row_count().saturating_sub(1);
+    let max_col = state.model.col_count().saturating_sub(1);
+    (row.min(max_row), col.min(max_col))
+}
+
+/// Resolves one axis of a data-grid hit test to a cell index.
+///
+/// `pos` is the client coordinate, `tops` the prefix sums of the effective
+/// sizes, and `frozen` the number of pinned rows/columns; positions inside
+/// the frozen band do not scroll, every other position adds the scroll
+/// offset to reach the content coordinate the paint pass used.
+fn data_grid_axis_cell(pos: i32, scroll: i32, tops: &[i32], frozen: usize) -> usize {
+    let frozen_span = tops.get(frozen).copied().unwrap_or(0);
+    let absolute = if frozen > 0 && pos >= 0 && pos < frozen_span {
+        pos
+    } else {
+        pos + scroll
+    };
+    tops
+        .partition_point(|top| *top <= absolute.max(0))
+        .saturating_sub(1)
+}
+
 /// Installs a metrics-only grid state when none exists yet, so metric
 /// setters called before rows/models are never silently dropped
 /// (GALLERY-012, B-362).
@@ -9092,49 +9138,57 @@ unsafe extern "system" fn data_grid_window_proc(
     }
 
     if msg == WM_LBUTTONDOWN {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-        let scroll_y = GetScrollPos(hwnd, SB_VERT);
-        let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
-        let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
-        let r = (y / 24) as usize;
-        let c = (x / 120) as usize;
-        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
-            Some(hwnd),
-            WM_BRIDGED_GRID_SELECT,
-            windows::Win32::Foundation::WPARAM(r),
-            windows::Win32::Foundation::LPARAM(c as isize),
-        );
+        let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+        if !ptr.is_null() {
+            let state = &*ptr;
+            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+            let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
+            let (r, c) = data_grid_cell_at(hwnd, state, x, y);
+            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_GRID_SELECT,
+                windows::Win32::Foundation::WPARAM(r),
+                windows::Win32::Foundation::LPARAM(c as isize),
+            );
+        }
     }
 
     const WM_LBUTTONDBLCLK: u32 = 0x0203;
     if msg == WM_LBUTTONDBLCLK {
-        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
-        let scroll_x = GetScrollPos(hwnd, SB_HORZ);
-        let scroll_y = GetScrollPos(hwnd, SB_VERT);
-        let x = ((lparam.0 as u32) & 0xFFFF) as i32 + scroll_x;
-        let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32 + scroll_y;
-        let r = (y / 24) as usize;
-        let c = (x / 120) as usize;
-
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
         if !ptr.is_null() {
             let state = &mut *ptr;
+            let x = ((lparam.0 as u32) & 0xFFFF) as i32;
+            let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
+            let (r, c) = data_grid_cell_at(hwnd, state, x, y);
             if let Some(crate::widgets::GridCellEditor::Text) = state.model.get_editor(r, c) {
+                // The editor overlays the painted cell, so its geometry uses
+                // the same effective metrics as the paint pass (B-501).
+                use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_HORZ, SB_VERT};
+                let dpi = data_grid_window_dpi(hwnd);
+                let row_heights = data_grid_row_heights(state, dpi);
+                let col_widths = data_grid_col_widths(state, dpi);
+                let row_tops = data_grid_prefix_tops(&row_heights);
+                let col_tops = data_grid_prefix_tops(&col_widths);
+                let scroll_x = GetScrollPos(hwnd, SB_HORZ);
+                let scroll_y = GetScrollPos(hwnd, SB_VERT);
+
                 // Determine if we clicked a frozen cell
                 let is_frozen_r = r < state.frozen_rows;
                 let is_frozen_c = c < state.frozen_cols;
 
                 let rect_x = if is_frozen_c {
-                    c as i32 * 120
+                    col_tops[c]
                 } else {
-                    (c as i32 * 120) - scroll_x
+                    col_tops[c] - scroll_x
                 };
                 let rect_y = if is_frozen_r {
-                    r as i32 * 24
+                    row_tops[r]
                 } else {
-                    (r as i32 * 24) - scroll_y
+                    row_tops[r] - scroll_y
                 };
+                let cell_w = col_widths.get(c).copied().unwrap_or(120).max(1);
+                let cell_h = row_heights.get(r).copied().unwrap_or(24).max(1);
 
                 let hinst = windows::Win32::System::LibraryLoader::GetModuleHandleW(None)
                     .unwrap_or_default();
@@ -9153,8 +9207,8 @@ unsafe extern "system" fn data_grid_window_proc(
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
                     rect_x,
                     rect_y,
-                    120,
-                    24,
+                    cell_w,
+                    cell_h,
                     Some(hwnd),
                     None,
                     Some(windows::Win32::Foundation::HINSTANCE(hinst.0)),
