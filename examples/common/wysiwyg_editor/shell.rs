@@ -720,7 +720,11 @@ mod tests {
         assert!(shell.redo());
         let mut adopted = shell.doc.clone();
         let adopted_root = adopted.window_node().map(|window| window.id).unwrap();
-        adopted.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(adopted_root)));
+        adopted.add_node(DesignNode::new(
+            NodeId(0),
+            WidgetKind::Label,
+            Some(adopted_root),
+        ));
         shell.adopt(adopted);
         assert!(shell.is_dirty(), "a recovered design differs from the file");
         assert!(matches!(shell.notice(), Some(ShellNotice::Recovered)));

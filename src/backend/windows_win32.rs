@@ -83,20 +83,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo,
     GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow, GetWindowLongPtrW,
-    GetWindowLongW,
-    GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, LoadCursorW, LoadImageW,
-    MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
-    RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
-    SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
-    BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX,
-    BS_OWNERDRAW, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT,
-    GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY,
-    LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
-    MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WindowFromPoint, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
+    GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+    LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage,
+    PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent,
+    SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow,
+    TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX,
+    BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW, BS_TYPEMASK, CS_HREDRAW,
+    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
+    GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU,
+    ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
+    NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG,
+    SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
     WNDCLASSW, WNDPROC,
     WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
     WS_VISIBLE, WS_VSCROLL,
@@ -352,31 +352,23 @@ fn from_multiline_text(text: &str) -> String {
 }
 
 /// Gives a `LinkLabel` static the GTK link affordance: an underlined variant
-/// of the stock GUI font plus the marker property the `WM_CTLCOLORSTATIC`
+/// of the system message font plus the marker property the `WM_CTLCOLORSTATIC`
 /// answer uses to paint the label in link blue, and a subclass that shows the
 /// hand cursor on hover.
 unsafe fn apply_link_style(hwnd: HWND) {
     const WM_SETFONT: u32 = 0x0030;
 
-    let mut logfont = LOGFONTW::default();
-    let stock = GetStockObject(DEFAULT_GUI_FONT);
-    let copied = GetObjectW(
-        HGDIOBJ(stock.0),
-        size_of::<LOGFONTW>() as i32,
-        Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
-    );
-    if copied > 0 {
-        logfont.lfUnderline = 1;
-        let font = CreateFontIndirectW(&logfont);
-        if !font.0.is_null() {
-            SendMessageW(
-                hwnd,
-                WM_SETFONT,
-                Some(WPARAM(font.0 as usize)),
-                Some(LPARAM(1)),
-            );
-            let _ = SetPropW(hwnd, w!("NGRS_LINK_FONT"), Some(HANDLE(font.0)));
-        }
+    let mut logfont = scaled_message_logfont(hwnd);
+    logfont.lfUnderline = 1;
+    let font = CreateFontIndirectW(&logfont);
+    if !font.0.is_null() {
+        SendMessageW(
+            hwnd,
+            WM_SETFONT,
+            Some(WPARAM(font.0 as usize)),
+            Some(LPARAM(1)),
+        );
+        let _ = SetPropW(hwnd, w!("NGRS_LINK_FONT"), Some(HANDLE(font.0)));
     }
 
     // The marker carries the window handle itself: `GetPropW` only needs a
@@ -726,8 +718,9 @@ pub struct Win32Backend {
     /// Resolved theme applied by `set_theme` (CAP-004b); new widgets inherit
     /// it in `create_widget` and existing widgets are restyled in place.
     theme: Option<Theme>,
-    /// Fonts created for theme typography / `ThemeOverride::FontSize`. GDI
-    /// fonts are not owned by the controls, so they are released here.
+    /// Fonts created for theme typography / `ThemeOverride::FontSize` / the
+    /// unthemed system message font (B-496). GDI fonts are not owned by the
+    /// controls, so they are released here.
     theme_fonts: HashMap<WidgetId, HFONT>,
     /// Per-widget overrides re-applied after theme application so switching
     /// themes never clobbers them.
@@ -2593,9 +2586,7 @@ unsafe extern "system" fn control_subclass_proc(
         let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
         let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
         let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
-        if (current_x - press_x).abs() > threshold_x
-            || (current_y - press_y).abs() > threshold_y
-        {
+        if (current_x - press_x).abs() > threshold_x || (current_y - press_y).abs() > threshold_y {
             // Mark the drag before bridging so further moves stay silent.
             let _ = SetPropW(hwnd, w!("NGRS_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
@@ -4353,6 +4344,35 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        const EM_SETSEL: u32 = 0x00B1;
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::TextSelection)?;
+        // Edit-control selection offsets are UTF-16 code units while the
+        // shared contract counts characters, so convert before applying:
+        // a plain pass-through would be off by one per surrogate pair
+        // (FS-312).
+        let text = unsafe { window_text(widget.hwnd) };
+        let start_units = utf16_units_for_chars(&text, start);
+        let end_units = utf16_units_for_chars(&text, end);
+        unsafe {
+            SendMessageW(
+                widget.hwnd,
+                EM_SETSEL,
+                Some(WPARAM(start_units)),
+                Some(LPARAM(end_units as isize)),
+            );
+        }
+        Ok(())
+    }
+
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -5033,18 +5053,9 @@ impl Backend for Win32Backend {
             let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
         }
 
-        // Fall back to the active theme (or to the stock control font) so
+        // Fall back to the active theme (or to the system message font) so
         // clearing an override never leaves the widget unstyled.
-        if self.theme.is_some() {
-            self.apply_widget_theme(widget_id, kind, hwnd)?;
-        } else if theme_text_kind(kind) {
-            unsafe {
-                let stock = GetStockObject(DEFAULT_GUI_FONT);
-                if !stock.0.is_null() {
-                    apply_control_font(hwnd, HFONT(stock.0));
-                }
-            }
-        }
+        self.apply_widget_theme(widget_id, kind, hwnd)?;
         Ok(())
     }
 
@@ -6894,23 +6905,92 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
     )
 }
 
+/// Widget kinds that receive the system message font at creation: the
+/// themed-text set plus the list-bearing standard controls, which are plain
+/// `LISTBOX`/`COMBOBOX` children and otherwise keep the classic bitmap stock
+/// font (B-496). Custom-painted windows (DataGrid, Canvas) and the
+/// owner-drawn Toolbar place their text themselves.
+fn default_font_kind(kind: WidgetKind) -> bool {
+    theme_text_kind(kind)
+        || matches!(
+            kind,
+            WidgetKind::ComboBox
+                | WidgetKind::DataList
+                | WidgetKind::ListView
+                | WidgetKind::TreeView
+        )
+}
+
+/// Reading DPI of the monitor hosting `hwnd` (96 floor), the scale both the
+/// themed UI font and the system message font are built for.
+unsafe fn widget_dpi(hwnd: HWND) -> f32 {
+    const LOGPIXELSY: i32 = 90;
+    let hdc = GetDC(Some(hwnd));
+    if hdc.0.is_null() {
+        96.0
+    } else {
+        let dpi = windows::Win32::Graphics::Gdi::GetDeviceCaps(
+            Some(hdc),
+            windows::Win32::Graphics::Gdi::GET_DEVICE_CAPS_INDEX(LOGPIXELSY as u32),
+        );
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        (dpi.max(96)) as f32
+    }
+}
+
+/// The shell's UI message font (`SystemParametersInfoW` with
+/// `SPI_GETNONCLIENTMETRICS`; Segoe UI 9pt on current Windows). Controls
+/// created outside a dialog template do not inherit it automatically - they
+/// fall back to the classic bitmap stock font unless `WM_SETFONT` is sent,
+/// which is what makes unthemed examples look pre-XP (B-496). A rejected
+/// query falls back to the stock GUI font copy.
+unsafe fn message_logfont() -> LOGFONTW {
+    let mut metrics = NONCLIENTMETRICSW {
+        cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
+        ..Default::default()
+    };
+    let queried = SystemParametersInfoW(
+        SPI_GETNONCLIENTMETRICS,
+        0,
+        Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+    );
+    if queried.is_ok() {
+        return metrics.lfMessageFont;
+    }
+
+    let mut logfont = LOGFONTW::default();
+    let stock = GetStockObject(DEFAULT_GUI_FONT);
+    let copied = GetObjectW(
+        HGDIOBJ(stock.0),
+        size_of::<LOGFONTW>() as i32,
+        Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+    );
+    if copied <= 0 {
+        LOGFONTW::default()
+    } else {
+        logfont
+    }
+}
+
+/// The message font scaled to `hwnd`'s DPI, ready for
+/// `CreateFontIndirectW`.
+unsafe fn scaled_message_logfont(hwnd: HWND) -> LOGFONTW {
+    let mut logfont = message_logfont();
+    let base = i32::abs(logfont.lfHeight).max(1) as f32;
+    logfont.lfHeight = -((base * widget_dpi(hwnd) / 96.0).round() as i32).max(1);
+    logfont
+}
+
+/// Creates the system message font at `hwnd`'s DPI (B-496).
+unsafe fn make_default_ui_font(hwnd: HWND) -> HFONT {
+    CreateFontIndirectW(&scaled_message_logfont(hwnd))
+}
+
 /// Creates a UI font at `point_size` logical points for `hwnd`'s DPI,
 /// matching the stock control font family so themed text stays native.
 unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> HFONT {
-    const LOGPIXELSY: i32 = 90;
-    let dpi = {
-        let hdc = GetDC(Some(hwnd));
-        if hdc.0.is_null() {
-            96
-        } else {
-            let dpi = windows::Win32::Graphics::Gdi::GetDeviceCaps(
-                Some(hdc),
-                windows::Win32::Graphics::Gdi::GET_DEVICE_CAPS_INDEX(LOGPIXELSY as u32),
-            );
-            let _ = ReleaseDC(Some(hwnd), hdc);
-            dpi.max(96)
-        }
-    } as f32;
+    let dpi = widget_dpi(hwnd);
     let height = -((point_size * dpi / 72.0).round() as i32).max(1);
     let face = to_wide("Segoe UI");
     CreateFontW(
@@ -7132,13 +7212,19 @@ unsafe fn paint_canvas_scene(hdc: HDC, scene: &CanvasScene, paint_background: bo
 impl Win32Backend {
     /// Applies the active theme's defaults to one widget: window/input
     /// surfaces, foreground text color, typography, and the immersive title
-    /// bar for windows (CAP-004b).
+    /// bar for windows (CAP-004b). Text-bearing controls are first switched
+    /// to the system message font, so an unthemed run also looks native
+    /// instead of falling back to the classic bitmap stock font (B-496).
     fn apply_widget_theme(
         &mut self,
         widget_id: WidgetId,
         kind: WidgetKind,
         hwnd: HWND,
     ) -> GuiResult<()> {
+        if default_font_kind(kind) {
+            self.apply_default_font(widget_id, hwnd)?;
+        }
+
         let Some(theme) = self.theme.clone() else {
             return Ok(());
         };
@@ -7207,6 +7293,24 @@ impl Win32Backend {
         let font = unsafe { make_ui_font(hwnd, point_size) };
         if font.0.is_null() {
             return Err(GuiError::Backend("CreateFontW failed".to_owned()));
+        }
+        if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(previous.0));
+            }
+        }
+        unsafe {
+            apply_control_font(hwnd, font);
+        }
+        Ok(())
+    }
+
+    /// Applies the system message font to one widget and keeps the GDI
+    /// handle alive for the widget's lifetime (B-496).
+    fn apply_default_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
+        let font = unsafe { make_default_ui_font(hwnd) };
+        if font.0.is_null() {
+            return Err(GuiError::Backend("CreateFontIndirectW failed".to_owned()));
         }
         if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
             unsafe {
@@ -8460,6 +8564,15 @@ unsafe fn window_text(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..copied as usize])
 }
 
+/// UTF-16 code-unit offset of a character offset (FS-312).
+///
+/// Edit controls position their selection in UTF-16 units; the shared
+/// `set_text_selection` contract counts characters, so non-BMP text needs
+/// this conversion before applying `EM_SETSEL`.
+fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
+    text.chars().take(chars).map(char::len_utf16).sum()
+}
+
 unsafe fn top_level_window(mut hwnd: HWND) -> HWND {
     loop {
         let parent = GetParent(hwnd).unwrap_or(HWND(null_mut()));
@@ -9564,6 +9677,89 @@ mod tests {
         );
     }
 
+    /// DX-006b runtime evidence: `Ui::set_container_gap` spaces the flow and
+    /// `Ui::set_container_padding` insets the content box; unset values keep
+    /// the historical 8 px gap and no inset.
+    #[test]
+    fn runtime_gap_and_padding_space_the_flow_container() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsGapPaddingSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Gap padding"))
+            .expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let first = ui.create(WidgetKind::Label, Some("First")).expect("first");
+        let second = ui.create(WidgetKind::Label, Some("Second")).expect("second");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, first).expect("attach first");
+        ui.attach(column, second).expect("attach second");
+        ui.show(window).expect("show");
+
+        fn rect_of(ui: &Ui<Win32Backend>, id: WidgetId) -> RECT {
+            let hwnd = ui
+                .backend()
+                .widgets
+                .get(&id)
+                .unwrap_or_else(|| panic!("widget {id:?}"))
+                .hwnd;
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+            rect
+        }
+
+        // Defaults: no content inset and the historical flow gap.
+        let column_rect = rect_of(&ui, column);
+        let first_rect = rect_of(&ui, first);
+        let second_rect = rect_of(&ui, second);
+        assert_eq!(
+            first_rect.top, column_rect.top,
+            "containers have no inset by default"
+        );
+        assert_eq!(
+            second_rect.top - first_rect.bottom,
+            AUTO_LAYOUT_GAP,
+            "the default flow gap stays 8 px"
+        );
+
+        ui.set_container_gap(column, 21).expect("gap");
+        ui.set_container_padding(column, 13).expect("padding");
+
+        let column_rect = rect_of(&ui, column);
+        let first_rect = rect_of(&ui, first);
+        let second_rect = rect_of(&ui, second);
+        assert_eq!(
+            first_rect.top - column_rect.top,
+            13,
+            "padding insets the first flow child: first={first_rect:?} column={column_rect:?}"
+        );
+        assert_eq!(
+            first_rect.left - column_rect.left,
+            13,
+            "padding insets the leading edge"
+        );
+        assert_eq!(
+            second_rect.top - first_rect.bottom,
+            21,
+            "the configured gap spaces stacked children"
+        );
+        // The window's one-child rule stretches the column itself, so the
+        // trailing inset is asserted on the planner's content box.
+        let (_, (_content_width, content_height)) = ui
+            .backend()
+            .layout_plan(column, None)
+            .expect("layout plan");
+        assert_eq!(
+            content_height,
+            (second_rect.bottom - column_rect.top) + 13,
+            "the content box carries both insets: second={second_rect:?} column={column_rect:?}"
+        );
+    }
+
     /// B-456 regression evidence: `Ui::compute_layout` anchors every child
     /// whose taffy position is non-origin, so a row can end up with a single
     /// flow child; that child must keep its own size instead of stretching
@@ -10330,9 +10526,7 @@ mod tests {
         let grid = ui.create(WidgetKind::ListView, None).expect("grid");
         let grid2 = ui.create(WidgetKind::ListView, None).expect("grid2");
         let progress = ui.create(WidgetKind::ProgressBar, None).expect("progress");
-        let status = ui
-            .create(WidgetKind::Label, Some("Ready"))
-            .expect("status");
+        let status = ui.create(WidgetKind::Label, Some("Ready")).expect("status");
 
         for (parent, child) in [
             (window, column),
@@ -10464,19 +10658,30 @@ mod tests {
         ui.set_tree_items(tree, &[crate::TreeItem::new("Home")])
             .expect("tree rows");
         ui.set_selected_index(grid, 1).expect("select row");
-        ui.set_row_drag(grid, true, false).expect("grid drag source");
-        ui.set_row_drag(tree, false, true).expect("tree drop target");
+        ui.set_row_drag(grid, true, false)
+            .expect("grid drag source");
+        ui.set_row_drag(tree, false, true)
+            .expect("tree drop target");
         ui.show(window).expect("show");
 
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
         let tree_hwnd = ui.backend().widgets.get(&tree).expect("tree").hwnd;
         let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
 
-        // The drop target is resolved in screen space, so raise this window
-        // above any window a previous test left on screen.
+        // The drop target is resolved in screen space, so put this window
+        // above anything else on the desktop while the test runs (another
+        // suite window or the editor would answer `WindowFromPoint` instead).
         unsafe {
-            use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
-            let _ = SetForegroundWindow(window_hwnd);
+            use windows::Win32::UI::WindowsAndMessaging::HWND_TOPMOST;
+            let _ = SetWindowPos(
+                window_hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
         }
 
         // A double-click activates the selected row and never arms a drag.
@@ -10526,7 +10731,8 @@ mod tests {
         }
         let mut started = None;
         for _ in 0..64 {
-            if let Some(UiEvent::DragStarted { widget_id, indices }) = ui.poll_event().expect("poll")
+            if let Some(UiEvent::DragStarted { widget_id, indices }) =
+                ui.poll_event().expect("poll")
             {
                 if widget_id == grid {
                     started = Some(indices);
@@ -11709,6 +11915,50 @@ mod tests {
     /// bridges `LinkActivated` with the configured URL, and `Ui::activate`
     /// behaves like a real click despite statics ignoring `BM_CLICK`.
     #[test]
+    fn unthemed_controls_take_the_system_message_font() {
+        let _guard = native_test_guard();
+        const WM_GETFONT: u32 = 0x0031;
+
+        let backend = Win32Backend::new("NgrsDefaultFontSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Font smoke"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Continue"))
+            .expect("button should be created");
+        let edit = ui
+            .create(WidgetKind::TextInput, None)
+            .expect("edit should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.attach(window, edit).expect("attach edit");
+        ui.show(window).expect("show should succeed");
+
+        // Controls created outside a dialog template inherit the classic
+        // bitmap stock font unless the backend sends `WM_SETFONT` (B-496).
+        let expected = unsafe { message_logfont() };
+        for widget in [button, edit] {
+            let hwnd = ui.backend().widgets.get(&widget).expect("widget").hwnd;
+            let font = unsafe { SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))) };
+            assert!(font.0 != 0, "the control received a font at creation");
+            let mut logfont = LOGFONTW::default();
+            let copied = unsafe {
+                GetObjectW(
+                    HGDIOBJ(font.0),
+                    size_of::<LOGFONTW>() as i32,
+                    Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+                )
+            };
+            assert!(copied > 0, "the control font is a real LOGFONTW");
+            assert_eq!(
+                logfont.lfFaceName, expected.lfFaceName,
+                "unthemed controls use the system message font face"
+            );
+        }
+    }
+
+    #[test]
     fn link_label_activates_with_url() {
         let _guard = native_test_guard();
         const WM_COMMAND: u32 = 0x0111;
@@ -11735,7 +11985,7 @@ mod tests {
             "the visible label stays plain text"
         );
 
-        // The link font is an underlined variant of the stock GUI font.
+        // The link font is an underlined variant of the system message font.
         let font_prop = unsafe { GetPropW(link_hwnd, w!("NGRS_LINK_FONT")) };
         assert!(
             !font_prop.0.is_null(),

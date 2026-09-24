@@ -1128,6 +1128,8 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
                 |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
             }
             WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
+            WidgetProperty::ContainerGap => |ui, id| ui.set_container_gap(id, 6),
+            WidgetProperty::ContainerPadding => |ui, id| ui.set_container_padding(id, 10),
             WidgetProperty::CanvasScene => {
                 |ui, id| ui.set_canvas_scene(id, &CanvasScene::new(120.0, 80.0))
             }

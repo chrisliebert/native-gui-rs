@@ -457,6 +457,15 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_text_selection(&mut self, widget_id: WidgetId, start: usize, end: usize) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::TextSelection)?;
+        spec.text_selection = Some((start, end));
+        Ok(())
+    }
+
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
