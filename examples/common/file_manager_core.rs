@@ -648,6 +648,12 @@ impl FileManagerModel {
         self.clipboard.as_ref()
     }
 
+    /// Clears the clipboard after a completed paste (the async shell applies
+    /// the outcome its worker reported, so the model method cannot).
+    pub fn clear_clipboard(&mut self) {
+        self.clipboard = None;
+    }
+
     /// Re-reads the current directory and re-sorts (directories first, then
     /// case-insensitive name order).
     pub fn refresh(&mut self) -> Result<(), FsError> {
@@ -1229,7 +1235,7 @@ fn search_dir_cancellable(
         if entry.name.to_lowercase().contains(needle) {
             results.push(entry.clone());
         }
-        if *visited % SEARCH_PROGRESS_EVERY == 0 {
+        if (*visited).is_multiple_of(SEARCH_PROGRESS_EVERY) {
             on_progress(*visited, SEARCH_SCAN_CAP);
         }
         if entry.is_dir {

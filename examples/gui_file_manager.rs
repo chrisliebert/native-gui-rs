@@ -42,7 +42,9 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{ContainerDirection, TreeItem, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    ContainerDirection, TaskEvent, TaskToken, TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
+};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -315,6 +317,266 @@ fn rebuild_breadcrumbs<B: native_gui_rs::Backend>(
     }
 }
 
+/// A running background file operation (FS-313, B-487): its cancellation
+/// handle, worker thread, and the typed result channel the worker fills before
+/// reporting `TaskEvent::Finished`.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+struct RunningOp {
+    kind: OpKind,
+    overwrite: bool,
+    token: TaskToken,
+    handle: Option<std::thread::JoinHandle<()>>,
+    receiver: std::sync::mpsc::Receiver<OpResult>,
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OpKind {
+    Paste,
+    Move,
+    Search,
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+impl OpKind {
+    fn label(self) -> &'static str {
+        match self {
+            OpKind::Paste => "Paste",
+            OpKind::Move => "Move",
+            OpKind::Search => "Search",
+        }
+    }
+}
+
+/// Worker result, delivered over a channel so the UI thread keeps the typed
+/// error: the overwrite prompt needs `AlreadyExists`, not a message string.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+enum OpResult {
+    Transfer(Result<file_manager_core::TransferOutcome, file_manager_core::FsError>),
+    Search(Result<file_manager_core::SearchOutcome, file_manager_core::FsError>),
+}
+
+/// Worker-local `RealFs` (the model's `Fs` is not `Send`), chunked `TaskEvent`
+/// progress, and cooperative cancellation through the task token.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[allow(clippy::too_many_arguments)]
+fn spawn_paste_worker(
+    proxy: UiProxy,
+    token: TaskToken,
+    progress_widget: WidgetId,
+    target: PathBuf,
+    mode: file_manager_core::ClipboardMode,
+    sources: Vec<PathBuf>,
+    overwrite: bool,
+) -> (
+    std::thread::JoinHandle<()>,
+    std::sync::mpsc::Receiver<OpResult>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let handle = std::thread::spawn(move || {
+        let fs = file_manager_core::RealFs::new();
+        let mut last = -1i32;
+        let result = file_manager_core::paste_into(
+            &fs,
+            &target,
+            &mode,
+            &sources,
+            overwrite,
+            &|| token.is_cancelled(),
+            &mut |done, total| {
+                let percent = file_manager_ops::progress_percent(done, total) as i32;
+                if percent != last {
+                    last = percent;
+                    let _ = proxy.progress(&token, f64::from(percent));
+                    let _ = proxy.set_value(progress_widget, percent);
+                }
+            },
+        );
+        let _ = tx.send(OpResult::Transfer(result));
+        let _ = proxy.finish(&token);
+    });
+    (handle, rx)
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn spawn_move_worker(
+    proxy: UiProxy,
+    token: TaskToken,
+    progress_widget: WidgetId,
+    target: PathBuf,
+    sources: Vec<PathBuf>,
+) -> (
+    std::thread::JoinHandle<()>,
+    std::sync::mpsc::Receiver<OpResult>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let handle = std::thread::spawn(move || {
+        let fs = file_manager_core::RealFs::new();
+        let mut last = -1i32;
+        let result = file_manager_core::move_into(
+            &fs,
+            &target,
+            &sources,
+            &|| token.is_cancelled(),
+            &mut |done, total| {
+                let percent = file_manager_ops::progress_percent(done, total) as i32;
+                if percent != last {
+                    last = percent;
+                    let _ = proxy.progress(&token, f64::from(percent));
+                    let _ = proxy.set_value(progress_widget, percent);
+                }
+            },
+        );
+        let _ = tx.send(OpResult::Transfer(result));
+        let _ = proxy.finish(&token);
+    });
+    (handle, rx)
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn spawn_search_worker(
+    proxy: UiProxy,
+    token: TaskToken,
+    progress_widget: WidgetId,
+    root: PathBuf,
+    needle: String,
+) -> (
+    std::thread::JoinHandle<()>,
+    std::sync::mpsc::Receiver<OpResult>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let handle = std::thread::spawn(move || {
+        let fs = file_manager_core::RealFs::new();
+        let mut last = -1i32;
+        let result = file_manager_core::search_entries(
+            &fs,
+            &root,
+            &needle,
+            &|| token.is_cancelled(),
+            &mut |visited, cap| {
+                let percent = file_manager_ops::progress_percent(visited, cap) as i32;
+                if percent != last {
+                    last = percent;
+                    let _ = proxy.progress(&token, f64::from(percent));
+                    let _ = proxy.set_value(progress_widget, percent);
+                }
+            },
+        );
+        let _ = tx.send(OpResult::Search(result));
+        let _ = proxy.finish(&token);
+    });
+    (handle, rx)
+}
+
+/// Registers a freshly spawned worker as the running operation and reveals
+/// its cancel affordance.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn start_op<B: native_gui_rs::Backend>(
+    ui: &mut Ui<B>,
+    running: &mut Option<RunningOp>,
+    kind: OpKind,
+    overwrite: bool,
+    token: TaskToken,
+    worker: (
+        std::thread::JoinHandle<()>,
+        std::sync::mpsc::Receiver<OpResult>,
+    ),
+    progress_widget: WidgetId,
+    cancel_button: WidgetId,
+) {
+    let (handle, receiver) = worker;
+    *running = Some(RunningOp {
+        kind,
+        overwrite,
+        token,
+        handle: Some(handle),
+        receiver,
+    });
+    let _ = ui.set_value(progress_widget, 0);
+    let _ = ui.set_enabled(cancel_button, true);
+    let _ = ui.show(cancel_button);
+}
+
+/// Resolves the drop's source rows against the model and starts the async
+/// move worker (FS-313, B-487). Shared by the tree and places drop targets.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[allow(clippy::too_many_arguments)]
+fn move_selection_async<B: native_gui_rs::Backend>(
+    ui: &mut Ui<B>,
+    proxy: &UiProxy,
+    running: &mut Option<RunningOp>,
+    model: &mut file_manager_core::FileManagerModel,
+    source_indices: &[usize],
+    target: PathBuf,
+    progress_widget: WidgetId,
+    cancel_button: WidgetId,
+) {
+    if running.is_some() {
+        model.last_action = "Another operation is running".to_owned();
+        return;
+    }
+    let visible = model.visible_entries();
+    let sources: Vec<PathBuf> = source_indices
+        .iter()
+        .filter_map(|&row| visible.get(row))
+        .map(|(_, entry)| entry.path.clone())
+        .collect();
+    if sources.is_empty() {
+        model.last_action = "Nothing to move".to_owned();
+        return;
+    }
+    let count = sources.len();
+    let token = proxy.start_task();
+    let worker = spawn_move_worker(proxy.clone(), token.clone(), progress_widget, target, sources);
+    start_op(
+        ui,
+        running,
+        OpKind::Move,
+        false,
+        token,
+        worker,
+        progress_widget,
+        cancel_button,
+    );
+    model.last_action = format!("Moving {count} item(s)…");
+}
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -376,6 +638,11 @@ fn main() {
     let progress = ui
         .create(WidgetKind::ProgressBar, None)
         .expect("create progress");
+    // Cancel affordance for background transfers/searches (FS-313, B-487);
+    // hidden until an operation is running.
+    let cancel_btn = ui
+        .create(WidgetKind::Button, Some("Cancel"))
+        .expect("create cancel button");
 
     let back_btn = ui
         .create(WidgetKind::Button, Some("←"))
@@ -398,6 +665,8 @@ fn main() {
     ui.attach(column, crumb_bar).expect("attach breadcrumb bar");
     ui.attach(column, split).expect("attach split");
     ui.attach(column, progress).expect("attach progress");
+    ui.attach(column, cancel_btn).expect("attach cancel");
+    ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.attach(column, status).expect("attach status");
     ui.attach(toolbar, back_btn).expect("attach back");
     ui.attach(toolbar, forward_btn).expect("attach forward");
@@ -516,8 +785,8 @@ fn main() {
 
     // Shared prompt/confirm dialog (created once; shown on demand).
     use file_manager_ops::{
-        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key,
-        progress_percent, show_dialog, show_dialog_with_selection, DialogWidgets,
+        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, show_dialog,
+        show_dialog_with_selection, DialogWidgets,
     };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
@@ -618,6 +887,10 @@ fn main() {
         BookmarkRemove,
         SelectPlace(usize),
         RightSelect(usize),
+        CancelTask,
+        TaskProgress(f64),
+        TaskFinished,
+        TaskFailed(String),
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -642,6 +915,11 @@ fn main() {
     let mut pending_dialog = Pending::None;
     let mut dialog_input = String::new();
 
+    // Background operations run on the shared task pipeline; the proxy is
+    // cloned into each worker and `running` tracks the active one (B-487).
+    let proxy = ui.task_proxy();
+    let mut running: Option<RunningOp> = None;
+
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
         let crumbs_snapshot = crumbs.clone();
@@ -649,7 +927,9 @@ fn main() {
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {
-                    if widget_id == back_btn {
+                    if widget_id == cancel_btn {
+                        actions.push(Action::CancelTask);
+                    } else if widget_id == back_btn {
                         actions.push(Action::Back);
                     } else if widget_id == forward_btn {
                         actions.push(Action::Forward);
@@ -725,6 +1005,24 @@ fn main() {
                         actions.push(Action::SetFilter(text));
                     } else if widget_id == dialog.input {
                         actions.push(Action::SetDialogInput(text));
+                    }
+                }
+                UiEvent::Task(event) => {
+                    // Only the active operation's lifecycle matters: a stale
+                    // worker's tail events are ignored (B-487).
+                    if let Some(op) = running.as_ref() {
+                        match event {
+                            TaskEvent::Progress { task, value } if task == op.token.id() => {
+                                actions.push(Action::TaskProgress(value));
+                            }
+                            TaskEvent::Finished { task } if task == op.token.id() => {
+                                actions.push(Action::TaskFinished);
+                            }
+                            TaskEvent::Failed { task, message } if task == op.token.id() => {
+                                actions.push(Action::TaskFailed(message));
+                            }
+                            _ => {}
+                        }
                     }
                 }
                 UiEvent::TextSubmitted { widget_id, text } => {
@@ -1008,22 +1306,33 @@ fn main() {
                     };
                 }
                 Action::Paste => {
-                    let progress_widget = progress;
-                    match model.paste(false, &mut |done, total| {
-                        let _ = ui.set_value(progress_widget, progress_percent(done, total) as i32);
-                    }) {
-                        Ok(()) => entries_dirty = true,
-                        Err(file_manager_core::FsError::AlreadyExists) => {
-                            pending_dialog = Pending::ConfirmOverwrite;
-                            let _ = show_dialog(
-                                &mut ui,
-                                &dialog,
-                                "Overwrite?",
-                                "An entry with the same name exists. Overwrite it?",
-                                "",
-                            );
-                        }
-                        Err(err) => model.last_action = format!("Paste failed: {err}"),
+                    if running.is_some() {
+                        model.last_action = "Another operation is running".to_owned();
+                    } else if let Some(clipboard) = model.clipboard().cloned() {
+                        let count = clipboard.sources.len();
+                        let token = proxy.start_task();
+                        let worker = spawn_paste_worker(
+                            proxy.clone(),
+                            token.clone(),
+                            progress,
+                            model.current_dir().to_path_buf(),
+                            clipboard.mode.clone(),
+                            clipboard.sources.clone(),
+                            false,
+                        );
+                        start_op(
+                            &mut ui,
+                            &mut running,
+                            OpKind::Paste,
+                            false,
+                            token,
+                            worker,
+                            progress,
+                            cancel_btn,
+                        );
+                        model.last_action = format!("Copying {count} item(s)…");
+                    } else {
+                        model.last_action = "Nothing to paste".to_owned();
                     }
                 }
                 Action::DialogOk => match std::mem::replace(&mut pending_dialog, Pending::None) {
@@ -1072,49 +1381,58 @@ fn main() {
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
                     Pending::ConfirmOverwrite => {
-                        let progress_widget = progress;
-                        match model.paste(true, &mut |done, total| {
-                            let _ =
-                                ui.set_value(progress_widget, progress_percent(done, total) as i32);
-                        }) {
-                            Ok(()) => entries_dirty = true,
-                            Err(err) => model.last_action = format!("Paste failed: {err}"),
+                        if running.is_none() {
+                            if let Some(clipboard) = model.clipboard().cloned() {
+                                let count = clipboard.sources.len();
+                                let token = proxy.start_task();
+                                let worker = spawn_paste_worker(
+                                    proxy.clone(),
+                                    token.clone(),
+                                    progress,
+                                    model.current_dir().to_path_buf(),
+                                    clipboard.mode.clone(),
+                                    clipboard.sources.clone(),
+                                    true,
+                                );
+                                start_op(
+                                    &mut ui,
+                                    &mut running,
+                                    OpKind::Paste,
+                                    true,
+                                    token,
+                                    worker,
+                                    progress,
+                                    cancel_btn,
+                                );
+                                model.last_action =
+                                    format!("Overwriting {count} item(s)…");
+                            }
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
                     Pending::Search => {
-                        let progress_widget = progress;
-                        match model.search(&dialog_input, &mut |visited, found| {
-                            let _ = ui.set_value(
-                                progress_widget,
-                                progress_percent(visited, visited.max(found)) as i32,
+                        if running.is_none() {
+                            let token = proxy.start_task();
+                            let worker = spawn_search_worker(
+                                proxy.clone(),
+                                token.clone(),
+                                progress,
+                                model.current_dir().to_path_buf(),
+                                dialog_input.clone(),
                             );
-                        }) {
-                            Ok(matches) => {
-                                search_rows = matches
-                                    .iter()
-                                    .map(|entry| {
-                                        let size = if entry.is_dir {
-                                            "dir".to_owned()
-                                        } else {
-                                            file_manager_core::human_size(entry.size)
-                                        };
-                                        format!(
-                                            "{:<8} {:<60} {}",
-                                            size,
-                                            entry.name,
-                                            entry.path.display()
-                                        )
-                                    })
-                                    .collect();
-                                searching = true;
-                                model.last_action = format!(
-                                    "{} match(es) for \"{}\"",
-                                    search_rows.len(),
-                                    dialog_input
-                                );
-                            }
-                            Err(err) => model.last_action = format!("Search failed: {err}"),
+                            start_op(
+                                &mut ui,
+                                &mut running,
+                                OpKind::Search,
+                                false,
+                                token,
+                                worker,
+                                progress,
+                                cancel_btn,
+                            );
+                            model.last_action = format!("Searching for \"{}\"…", dialog_input);
+                        } else {
+                            model.last_action = "Another operation is running".to_owned();
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
@@ -1168,46 +1486,129 @@ fn main() {
                 }
                 Action::DropToTree(index, source_indices) => {
                     if let Some(target) = tree_paths.get(index).cloned() {
-                        let visible = model.visible_entries();
-                        let sources: Vec<PathBuf> = source_indices
-                            .iter()
-                            .filter_map(|&row| visible.get(row))
-                            .map(|(_, entry)| entry.path.clone())
-                            .collect();
-                        let progress_widget = progress;
-                        match model.move_paths_to(&target, &sources, &mut |done, total| {
-                            let _ =
-                                ui.set_value(progress_widget, progress_percent(done, total) as i32);
-                        }) {
-                            Ok(()) => {
-                                entries_dirty = true;
-                                dir_dirty = true;
-                            }
-                            Err(err) => {
-                                model.last_action = format!("Move failed: {err}");
-                            }
-                        }
+                        move_selection_async(
+                            &mut ui,
+                            &proxy,
+                            &mut running,
+                            model,
+                            &source_indices,
+                            target,
+                            progress,
+                            cancel_btn,
+                        );
                     }
                 }
                 Action::DropToPlaces(source_indices) => {
-                    let visible = model.visible_entries();
-                    let sources: Vec<PathBuf> = source_indices
-                        .iter()
-                        .filter_map(|&row| visible.get(row))
-                        .map(|(_, entry)| entry.path.clone())
-                        .collect();
                     let target = home_dir.clone();
-                    let progress_widget = progress;
-                    match model.move_paths_to(&target, &sources, &mut |done, total| {
-                        let _ = ui.set_value(progress_widget, progress_percent(done, total) as i32);
-                    }) {
-                        Ok(()) => {
-                            entries_dirty = true;
-                            dir_dirty = true;
+                    move_selection_async(
+                        &mut ui,
+                        &proxy,
+                        &mut running,
+                        model,
+                        &source_indices,
+                        target,
+                        progress,
+                        cancel_btn,
+                    );
+                }
+                Action::CancelTask => {
+                    if let Some(op) = running.as_ref() {
+                        op.token.cancel();
+                        let label = op.kind.label();
+                        model.last_action = format!("{label} cancelling…");
+                    }
+                }
+                Action::TaskProgress(value) => {
+                    if let Some(op) = running.as_ref() {
+                        let label = op.kind.label();
+                        model.last_action = format!("{label} {value:.0}%");
+                    }
+                }
+                Action::TaskFinished => {
+                    if let Some(op) = running.take() {
+                        let result = op.receiver.try_recv();
+                        if let Some(handle) = op.handle {
+                            let _ = handle.join();
                         }
-                        Err(err) => {
-                            model.last_action = format!("Move failed: {err}");
+                        match result {
+                            Ok(OpResult::Transfer(Ok(outcome))) => {
+                                if outcome.cancelled {
+                                    model.last_action = format!(
+                                        "{} cancelled after {} item(s)",
+                                        op.kind.label(),
+                                        outcome.completed
+                                    );
+                                } else {
+                                    if op.kind == OpKind::Paste {
+                                        model.clear_clipboard();
+                                    }
+                                    model.last_action =
+                                        format!("{} {} item(s)", op.kind.label(), outcome.completed);
+                                    let _ = model.refresh();
+                                    entries_dirty = true;
+                                }
+                            }
+                            Ok(OpResult::Transfer(Err(
+                                file_manager_core::FsError::AlreadyExists,
+                            ))) if op.kind == OpKind::Paste && !op.overwrite => {
+                                pending_dialog = Pending::ConfirmOverwrite;
+                                let _ = show_dialog(
+                                    &mut ui,
+                                    &dialog,
+                                    "Overwrite?",
+                                    "An entry with the same name exists. Overwrite it?",
+                                    "",
+                                );
+                            }
+                            Ok(OpResult::Transfer(Err(err))) => {
+                                model.last_action = format!("{} failed: {err}", op.kind.label());
+                            }
+                            Ok(OpResult::Search(Ok(outcome))) => {
+                                if outcome.cancelled {
+                                    model.last_action = format!(
+                                        "Search cancelled ({} match(es))",
+                                        outcome.entries.len()
+                                    );
+                                } else {
+                                    search_rows = outcome
+                                        .entries
+                                        .iter()
+                                        .map(|entry| {
+                                            let size = if entry.is_dir {
+                                                "dir".to_owned()
+                                            } else {
+                                                file_manager_core::human_size(entry.size)
+                                            };
+                                            format!(
+                                                "{:<8} {:<60} {}",
+                                                size,
+                                                entry.name,
+                                                entry.path.display()
+                                            )
+                                        })
+                                        .collect();
+                                    searching = true;
+                                    model.last_action = format!("{} match(es)", search_rows.len());
+                                    entries_dirty = true;
+                                }
+                            }
+                            Ok(OpResult::Search(Err(err))) => {
+                                model.last_action = format!("Search failed: {err}");
+                            }
+                            Err(_) => {}
                         }
+                        let _ = ui.hide(cancel_btn);
+                        let _ = ui.set_value(progress, 0);
+                    }
+                }
+                Action::TaskFailed(message) => {
+                    if let Some(op) = running.take() {
+                        if let Some(handle) = op.handle {
+                            let _ = handle.join();
+                        }
+                        model.last_action = format!("{} failed: {message}", op.kind.label());
+                        let _ = ui.hide(cancel_btn);
+                        let _ = ui.set_value(progress, 0);
                     }
                 }
                 Action::ToggleDualPane => {
@@ -1314,6 +1715,13 @@ fn main() {
 
         if !should_exit.get() {
             std::thread::sleep(Duration::from_millis(16));
+        }
+    }
+    // Cancel and join any worker so no thread outlives the UI (B-487).
+    if let Some(op) = running.take() {
+        op.token.cancel();
+        if let Some(handle) = op.handle {
+            let _ = handle.join();
         }
     }
 }
