@@ -273,6 +273,18 @@ fn apply_accessible_props(
     target.connect_map(move |widget| {
         eprintln!("[b205] map fired for {:?}", widget_id);
         update_accessible_props(&hook_store.borrow(), widget_id, widget);
+        // GTK's own accessible updates for a freshly mapped widget run after
+        // the map signal, so re-apply once the frame settles to make the
+        // application's values win (B-205).
+        let later_store = Rc::clone(&hook_store);
+        let later_widget = widget.clone();
+        gtk::glib::timeout_add_local_once(
+            std::time::Duration::from_millis(250),
+            move || {
+                eprintln!("[b205] deferred apply for {:?}", widget_id);
+                update_accessible_props(&later_store.borrow(), widget_id, &later_widget);
+            },
+        );
     });
 }
 

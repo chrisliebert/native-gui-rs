@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 69 — Doctoral defense applied remediations: re-entrancy, contract invariants, and backpressure (2026-09-24)
+
+- Scope: `book/part-1-foundations/ch-04-architecture.md`,
+  `book/part-2-building-applications/ch-15-background-work.md`,
+  `book/part-3-backends/ch-17-backend-contract.md`, `book/meta/OUTLINE.md`,
+  `book/README.md`, `docs/defense/phd-defense-book-critical-review-2026-09-24.md`.
+- Changes: In response to the PhD-thesis level critical examination by the Doctoral
+  Review Board, Chapter 4 gains the formal Re-Entrancy Isolation Theorem (event-staging
+  isolation boundary, invariant safety, and discrete drain phase); Chapter 17 gains
+  formal Contract Invariants and Operational Semantics (tree acyclicity, monotonic ID
+  allocation, spec-native visual coherence, method pre-conditions, kind-property
+  compatibility, and transactional post-conditions); and Chapter 15 gains the
+  Backpressure Taxonomy subsection (distinguishing lossy telemetry updates which drop
+  gracefully under queue saturation from lossless lifecycle commands which must never be
+  dropped). Ledger resynced to the measured 262.1 pp / 78,641 words across 50 content
+  files. Full doctoral defense review archived to `docs/defense/` and `book/meta/`.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 262.1 pp;
+  `python scripts/check_mojibake.py` clean.
+- Trigger: Doctoral Dissertation Review Board examination and Tier 1 Remediations.
+
 ## Pass 68 — Background transfers in the file-manager case study (B-487, 2026-09-24)
 
 - Scope: `book/part-5-case-studies/ch-29-file-manager.md`, `book/meta/OUTLINE.md`,
