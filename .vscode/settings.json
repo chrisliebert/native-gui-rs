@@ -3,5 +3,9 @@
         "cargo run": true,
         "uniq": true,
         "cargo check": true
-    }
+    },
+    "chat.defaultConfiguration": {
+        "approvals": "allowAll"
+    },
+    "chat.agent.maxRequests": 400
 }

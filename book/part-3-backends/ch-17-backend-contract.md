@@ -282,6 +282,9 @@ pre-conditions, post-conditions, and structural invariants that every lane must 
 
 ### 1. Structural invariants ($\text{Inv}$)
 
+- **FFI Memory Boundary and Ownership Isomorphism:** The contract requires rigorous ownership transfer rules at the FFI seam. When passing data (strings, closures) to a backend:
+  1. *Lossless Strings:* Rust's UTF-8 `String` must be transcoded losslessly to the platform's native format (e.g., UTF-16 for Win32, null-terminated UTF-8 for GTK) with ownership explicitly transferred or bounded by the FFI call duration.
+  2. *Closure Lifetimes:* User-provided callbacks (`Box<dyn Fn>`) passed across the FFI boundary must be wrapped in `std::rc::Rc` or `std::sync::Arc` to guarantee they outlive the async native event loop's dispatch cycle, preventing use-after-free conditions.
 - **Tree acyclicity and single parentage:** For every widget $w \in \text{Widgets}$,
   $w$ has at most one parent $p \in \text{Widgets}$, and the ancestor closure
   $\text{Ancestors}(w)$ contains no cycles ($w \notin \text{Ancestors}(w)$).

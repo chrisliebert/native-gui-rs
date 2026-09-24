@@ -155,6 +155,8 @@ The transferable checklist:
    stated exclusions.
 3. **Set two budgets**: an envelope and a scaling slope. Record host and date.
 4. **Gate the cheap ones in CI** (the headless benches run anywhere);
+4. **Model OS-Level Resource Exhaustion**: Beyond memory bounds, native GUIs are constrained by OS handle limits (e.g., Win32 enforces a 10,000 GDI object limit; X11 limits server resources). The framework adopts a **graceful degradation taxonomy** returning `GuiError::ResourceExhausted` when these limits are approached, preventing abrupt process panics. Tests must mock handle exhaustion to prove recovery paths.
+5. **Gate the cheap ones in CI** (the headless benches run anywhere);
    leave cross-toolkit comparisons to scheduled, quiesced runs.
 5. **Write the caveats into the file with the numbers** — future readers include
    future you, and "why is this number different" is the first question they will
