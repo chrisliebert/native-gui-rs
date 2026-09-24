@@ -71,6 +71,29 @@ pub enum LoopFlow {
 /// | Theming & stock art | 7 | theme application, capability queries, native icons |
 /// | Canvas, GPU & displays | 7 | scenes, surfaces, demo cube, Vulkan handle, display metrics |
 /// | Events, tasks & advanced hosting | 4 | event polling/blocking, wake hook, advanced-control hosting |
+///
+/// # Operational contract (Pre / Post / Inv)
+///
+/// Every method obeys the same operational semantics; the deterministic
+/// contract tests in `tests/functional_flow.rs` (THEOREM-001) and the unit
+/// tests in this module pin them:
+///
+/// - **Pre-conditions.** The widget id names a live widget; a kind-restricted
+///   operation is offered only when the kind is inside the property's
+///   [`WidgetProperty::applicable_kinds`] row; validated values reject before
+///   any mutation (`min <= max`, positive sizes/steps, finite canvas
+///   extents, `start <= end`).
+/// - **Post-conditions.** A successful call mirrors the new value on the
+///   shared [`WidgetSpec`] exactly once and forwards the same value to the
+///   native control; an unrelated widget and unrelated native handles are
+///   never touched. A refused call is transactional: the shared spec and the
+///   backend record are byte-identical to the pre-call state.
+/// - **Invariants.** Parent links form a strict acyclic forest (single
+///   parentage); [`WidgetId`]s are monotonic and never reused, including
+///   after removal; a removed widget takes its whole subtree with it
+///   ([`Ui::remove`]); and the shared spec stays in exact sync with the
+///   native value the backend reports (the Mock lane asserts full spec
+///   equality).
 pub trait Backend {
     /// Creates a native widget from a shared specification.
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
@@ -1686,15 +1709,33 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Attaches `child` beneath `parent` in the UI tree.
+    ///
+    /// # Contract (Pre / Post / Inv)
+    ///
+    /// - **Pre:** both ids are live and attaching does not close a parent
+    ///   cycle (self-parentage counts as a one-node cycle).
+    /// - **Post:** `child`'s parent pointer is `parent` and the backend
+    ///   mirror was asked to attach the same pair. On any error the shared
+    ///   model is untouched, so a refused call never leaves a partial edge.
+    /// - **Inv:** parent links stay acyclic. `Ui::remove` cascades and
+    ///   `focus_chain_enabled` walks rely on this to terminate.
     pub fn attach(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&parent) {
             return Err(GuiError::WidgetNotFound(parent.0));
         }
-
-        let Some(child_spec) = self.widgets.get_mut(&child) else {
+        if !self.widgets.contains_key(&child) {
             return Err(GuiError::WidgetNotFound(child.0));
-        };
+        }
+        if self.creates_parent_cycle(child, parent) {
+            return Err(GuiError::Backend(
+                "cannot create a widget parent cycle".to_owned(),
+            ));
+        }
 
+        let child_spec = self
+            .widgets
+            .get_mut(&child)
+            .expect("child existence checked above");
         child_spec.parent = Some(parent);
         if let (Some(&parent_node), Some(&child_node)) =
             (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
@@ -1705,6 +1746,9 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Reparents an existing child to a new parent.
+    ///
+    /// Refuses self-reparenting and any move that would close a parent cycle;
+    /// a refused call leaves the previous parent edge in place.
     pub fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
         if child == new_parent {
             return Err(GuiError::Backend(
@@ -1719,20 +1763,32 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(new_parent.0));
         }
 
-        let mut ancestor = self.widgets.get(&new_parent).and_then(|spec| spec.parent);
-        while let Some(parent_id) = ancestor {
-            if parent_id == child {
-                return Err(GuiError::Backend(
-                    "cannot create a widget parent cycle".to_owned(),
-                ));
-            }
-            ancestor = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
+        if self.creates_parent_cycle(child, new_parent) {
+            return Err(GuiError::Backend(
+                "cannot create a widget parent cycle".to_owned(),
+            ));
         }
 
         if let Some(spec) = self.widgets.get_mut(&child) {
             spec.parent = Some(new_parent);
         }
         self.backend.reparent(child, new_parent)
+    }
+
+    /// Returns `true` when making `child` a child of `new_parent` would close
+    /// a parent cycle (walking up from `new_parent` reaches `child`).
+    ///
+    /// This is the single source of truth for the acyclic-parentage invariant
+    /// shared by [`Ui::attach`] and [`Ui::reparent`].
+    fn creates_parent_cycle(&self, child: WidgetId, new_parent: WidgetId) -> bool {
+        let mut cursor = Some(new_parent);
+        while let Some(id) = cursor {
+            if id == child {
+                return true;
+            }
+            cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
+        }
+        false
     }
 
     /// Shows a widget, typically a top-level window.
