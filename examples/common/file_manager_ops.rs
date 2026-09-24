@@ -95,33 +95,38 @@ pub fn row_index(
 
 /// Copy progress as a whole-number percentage (0–100).
 pub fn progress_percent(done: u64, total: u64) -> u8 {
-    if total == 0 {
-        100
-    } else {
-        ((done * 100) / total).min(100) as u8
-    }
+    // A zero total means there is nothing to copy, which counts as complete.
+    (done * 100)
+        .checked_div(total)
+        .map(|percent| percent.min(100) as u8)
+        .unwrap_or(100)
 }
 
-/// File-type glyph for the file grid (first-cut icon substitute; native
-/// per-type icons remain a later enhancement, PRD GH "native file-type
-/// icons" P2).
-pub fn type_glyph(name: &str, is_dir: bool) -> &'static str {
+/// Short, portable type tag for file-grid rows (first-cut icon substitute;
+/// native per-type icons remain a later enhancement, PRD GH "native
+/// file-type icons" P2).
+///
+/// Deliberately plain ASCII: the Win32 file grid is a classic GDI list box
+/// with no color-emoji fallback, so the earlier emoji set (folder/picture/
+/// note glyphs) rendered as tofu boxes on the Windows lane (B-482). Tags read
+/// the same on every backend.
+pub fn type_tag(name: &str, is_dir: bool) -> &'static str {
     if is_dir {
-        return "📁";
+        return "dir";
     }
     let lower = name.to_lowercase();
     if let Some(ext) = lower.rsplit('.').next() {
         match ext {
-            "png" | "jpg" | "jpeg" | "gif" | "svg" | "bmp" | "webp" => return "🖼",
-            "txt" | "md" | "rs" | "toml" | "json" | "yaml" | "yml" => return "📄",
-            "zip" | "tar" | "gz" | "xz" | "7z" => return "🗜",
-            "mp3" | "wav" | "flac" | "ogg" => return "🎵",
-            "mp4" | "mkv" | "webm" | "mov" => return "🎬",
-            "pdf" => return "📕",
+            "png" | "jpg" | "jpeg" | "gif" | "svg" | "bmp" | "webp" => return "img",
+            "txt" | "md" | "rs" | "toml" | "json" | "yaml" | "yml" => return "txt",
+            "zip" | "tar" | "gz" | "xz" | "7z" => return "zip",
+            "mp3" | "wav" | "flac" | "ogg" => return "snd",
+            "mp4" | "mkv" | "webm" | "mov" => return "vid",
+            "pdf" => return "pdf",
             _ => {}
         }
     }
-    "📄"
+    "file"
 }
 
 /// Widgets of the shared prompt/confirm dialog window.

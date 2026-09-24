@@ -10,8 +10,8 @@
 mod background_jobs;
 
 use background_jobs::{
-    default_jobs, final_line, percent, post_step, run_job, spawn_job, status_line, JobSpec,
-    JobTargets, RunningJob,
+    default_jobs, final_line, percent, post_step, run_job, spawn_job, spawn_job_with_history,
+    status_line, HistoryList, JobSpec, JobTargets, RunningJob,
 };
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::{
@@ -410,6 +410,47 @@ fn main() {
     harness.check(
         proxy.finish(&token) == Err(TaskSendError::Closed),
         "finish is rejected after teardown",
+    );
+
+    // 14. Worker-posted collection updates (ASYNC-007 / B-401): background
+    // work refreshes a list widget through the same bounded queue as text.
+    let mut fixture = Fixture::new();
+    let history_list = fixture
+        .ui
+        .create(WidgetKind::DataList, None)
+        .expect("history list should be created");
+    let history = HistoryList::new(history_list, ["Run history".to_owned()]);
+    fixture
+        .ui
+        .set_data_list_items(history_list, &history.rows())
+        .expect("seed history list");
+    let token = fixture.proxy.start_task();
+    let handle = spawn_job_with_history(
+        fixture.proxy.clone(),
+        token.clone(),
+        fixture.targets,
+        JobSpec::new("History job", 2, 0),
+        Some(history.clone()),
+    );
+    let events = fixture.collect_until_finished(Duration::from_secs(5));
+    harness.check(
+        events.last() == Some(&UiEvent::Task(TaskEvent::Finished { task: token.id() })),
+        "history job reports completion like any other worker",
+    );
+    handle.join().expect("history worker should join");
+    let report = fixture.drain();
+    harness.check(
+        report.rejected == 0,
+        "worker-posted list update is accepted on drain",
+    );
+    let rows = fixture
+        .ui
+        .widget(history_list)
+        .map(|spec| spec.data_list_items.clone())
+        .unwrap_or_default();
+    harness.check(
+        rows == vec!["Run history".to_owned(), "History job: done".to_owned()],
+        "worker-posted rows land through SetDataListItems",
     );
 
     println!();

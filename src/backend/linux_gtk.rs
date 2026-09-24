@@ -16,7 +16,7 @@ use gtk4 as gtk;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use crate::toolbar::{self, ToolId, ToolbarItem, ToolbarOrientation};
+use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
@@ -37,7 +37,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         .chunks_exact(surface.width() as usize * 4)
         .enumerate()
     {
-        for (column, pixel) in pixels.chunks_exact(4).enumerate() {
+        for (column, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
             let alpha = f64::from(pixel[3]) / 255.0;
             let offset = row * stride as usize + column * 4;
             data[offset] = (f64::from(pixel[2]) * alpha) as u8;
@@ -53,7 +53,7 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
         height,
         stride,
     ) {
-        ctx.set_source_surface(&image, 0.0, 0.0);
+        let _ = ctx.set_source_surface(&image, 0.0, 0.0);
         let _ = ctx.paint();
     }
 }
@@ -188,6 +188,32 @@ fn emit_tool_click(
         }
         Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => {}
     }
+}
+
+/// NPC-008b / B-391: pointer enter/leave over a tool queues `ToolHovered`
+/// (the tool id on enter, `None` on leave), matching the Win32 lane's
+/// `TBN_HOTITEMCHANGE` bridge.
+fn emit_tool_hover(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: Option<ToolId>,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolHovered { widget_id, tool_id });
+}
+
+/// NPC-008b / B-391: a right-click on a tool queues `ToolContext`; the
+/// application composes the menu — the same contract Win32's context bridge
+/// and Mock's injection follow.
+fn emit_tool_context(
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    widget_id: WidgetId,
+    tool_id: ToolId,
+) {
+    events
+        .borrow_mut()
+        .push_back(UiEvent::ToolContext { widget_id, tool_id });
 }
 
 fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
@@ -384,16 +410,10 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
                     _ if other.len() == 1 => other.to_ascii_uppercase(),
                     _ => {
                         let upper = other.to_ascii_uppercase();
-                        if let Some(number) = upper.strip_prefix('F') {
-                            if let Ok(value) = number.parse::<u8>() {
-                                if (1..=24).contains(&value) {
-                                    upper
-                                } else {
-                                    return None;
-                                }
-                            } else {
-                                return None;
-                            }
+                        let number = upper.strip_prefix('F')?;
+                        let value = number.parse::<u8>().ok()?;
+                        if (1..=24).contains(&value) {
+                            upper
                         } else {
                             return None;
                         }
@@ -417,14 +437,6 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     }
     accel.push_str(&key);
     Some(accel)
-}
-
-fn gtk_alert_message_type(level: AlertLevel) -> gtk::MessageType {
-    match level {
-        AlertLevel::Info => gtk::MessageType::Info,
-        AlertLevel::Warning => gtk::MessageType::Warning,
-        AlertLevel::Error => gtk::MessageType::Error,
-    }
 }
 
 fn gtk_alert_title(level: AlertLevel) -> &'static str {
@@ -833,7 +845,7 @@ enum NativeWidget {
     TextArea(gtk::TextView),
     VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
-    ComboBox(gtk::ComboBoxText),
+    ComboBox(gtk::DropDown),
     ProgressBar(gtk::ProgressBar),
     DataList(gtk::ListBox),
     DataGrid(NativeDataGrid),
@@ -1038,6 +1050,13 @@ impl GtkBackend {
         let toggles = Rc::clone(&toolbar.toggles);
         let syncing = Rc::clone(&toolbar.syncing);
         let events = Rc::clone(&self.events);
+        // B-483: tool icons resolve through the portable art provider for the
+        // active theme, so a tool strip matches `Ui::stock_icon` art.
+        let mode = self
+            .theme
+            .as_ref()
+            .map(|theme| theme.mode)
+            .unwrap_or(ThemeMode::Light);
 
         *state.borrow_mut() = items.to_vec();
         toggles.borrow_mut().clear();
@@ -1054,9 +1073,15 @@ impl GtkBackend {
                     root.append(&gtk::Separator::new(gtk_toolbar_separator(orientation)));
                 }
                 ToolbarItem::Tool(tool) => {
-                    let button = gtk::ToggleButton::with_label(&tool.label);
-                    if let Some(tooltip) = &tool.tooltip {
-                        button.set_tooltip_text(Some(tooltip));
+                    let button = gtk::ToggleButton::new();
+                    button.set_child(Some(&toolbar_button_child(tool, mode)));
+                    // An icon-only tool keeps its label as the tooltip source
+                    // (NPC-007 `ToolDisplay` contract).
+                    let tooltip = tool.tooltip.clone().or_else(|| {
+                        (tool.display == ToolDisplay::IconOnly).then(|| tool.label.clone())
+                    });
+                    if let Some(tooltip) = tooltip {
+                        button.set_tooltip_text(Some(&tooltip));
                     }
                     button.set_sensitive(tool.enabled);
                     button.set_visible(tool.visible);
@@ -1092,6 +1117,31 @@ impl GtkBackend {
                                 reset.set_active(false);
                             }
                         });
+                    }
+                    // NPC-008b / B-391: hover and right-click travel the same
+                    // normalized path as clicks (Win32's hot-item and context
+                    // bridges), so applications never see lane-specific tool
+                    // input.
+                    {
+                        let enter_events = Rc::clone(&events);
+                        let leave_events = Rc::clone(&events);
+                        let motion = gtk::EventControllerMotion::new();
+                        motion.connect_enter(move |_, _, _| {
+                            emit_tool_hover(&enter_events, widget_id, Some(tool_id));
+                        });
+                        motion.connect_leave(move |_| {
+                            emit_tool_hover(&leave_events, widget_id, None);
+                        });
+                        button.add_controller(motion);
+                    }
+                    {
+                        let context_events = Rc::clone(&events);
+                        let context = gtk::GestureClick::new();
+                        context.set_button(3);
+                        context.connect_pressed(move |_, _, _, _| {
+                            emit_tool_context(&context_events, widget_id, tool_id);
+                        });
+                        button.add_controller(context);
                     }
                     if checkable {
                         toggles.borrow_mut().push((tool.id, button.clone()));
@@ -1196,6 +1246,31 @@ fn bridge_im_context_events(
     });
 }
 
+/// Reports the settled value of a text control as `UiEvent::TextChanged`
+/// (B-228). `GtkEntry::set_text` fires `changed` once for its internal delete
+/// step and once for the insert, while Win32's `WM_SETTEXT` and the Mock
+/// backend report the settled value once; emitting the transient intermediate
+/// state made the GTK lane inconsistent with every other lane, so per-iteration
+/// bursts coalesce into one event carrying the final text.
+fn bridge_text_changes(
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    pending: &Rc<RefCell<Option<String>>>,
+    text: String,
+) {
+    let first_change = pending.borrow().is_none();
+    *pending.borrow_mut() = Some(text);
+    if first_change {
+        let events = Rc::clone(events);
+        let pending = Rc::clone(pending);
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(text) = pending.borrow_mut().take() {
+                events.borrow_mut().push_back(UiEvent::TextChanged { widget_id, text });
+            }
+        });
+    }
+}
+
 /// Applies a portable `ImageFit` to a GTK picture (PG-102).
 ///
 /// `ContentFit` has no natural-size value, so `ImageFit::None` reports the
@@ -1228,6 +1303,47 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
     picture.set_paintable(Some(&texture));
     picture.set_can_shrink(false);
     Ok(())
+}
+
+/// Builds a `GtkImage` for one toolbar tool icon from the portable art
+/// provider (B-483).
+///
+/// The raster is the 1x `IconSize::Small` variant (16 logical px) with the
+/// palette resolved for `mode`, so a tool strip follows the active theme the
+/// same way `Ui::stock_icon` does; GTK scales the texture for HiDPI displays.
+fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> gtk::Image {
+    let icon = crate::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
+    let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_mut_slice(
+        icon.pixels,
+        gtk::gdk_pixbuf::Colorspace::Rgb,
+        true,
+        8,
+        icon.width as i32,
+        icon.height as i32,
+        (icon.width * 4) as i32,
+    );
+    gtk::Image::from_pixbuf(Some(&pixbuf))
+}
+
+/// Composes the button child for one toolbar tool (B-483): the art-provider
+/// image, the label, or both, per `ToolDisplay`. A tool without an icon falls
+/// back to its label so `IconOnly` never renders an empty button.
+fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> gtk::Widget {
+    let label = gtk::Label::new(Some(&tool.label));
+    let icon = tool
+        .icon
+        .filter(|_| tool.display != ToolDisplay::TextOnly)
+        .map(|role| toolbar_icon_image(role, mode));
+    match (icon, tool.display) {
+        (Some(image), ToolDisplay::IconOnly) => image.upcast(),
+        (Some(image), _) => {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+            row.append(&image);
+            row.append(&label);
+            row.upcast()
+        }
+        (None, _) => label.upcast(),
+    }
 }
 
 impl Backend for GtkBackend {
@@ -1610,16 +1726,11 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 // The mode is read at click time so `Ui::set_file_chooser_mode`
-                // applies to the next invocation; a cached dialog of a
-                // different mode is dropped and re-created (PG-103).
+                // applies to the next invocation (PG-103).
                 let chooser_modes = Rc::clone(&self.file_chooser_modes);
                 chooser_modes
                     .borrow_mut()
                     .insert(spec.id, spec.file_chooser_mode);
-                let chooser_state = Rc::new(RefCell::new(
-                    None::<(gtk::FileChooserNative, FileChooserMode)>,
-                ));
-                let chooser_state_click = Rc::clone(&chooser_state);
                 button.connect_clicked(move |value| {
                     let owner_window = value
                         .root()
@@ -1630,42 +1741,27 @@ impl Backend for GtkBackend {
                         .copied()
                         .unwrap_or_default();
 
-                    if let Some((chooser, cached_mode)) = chooser_state_click.borrow().as_ref() {
-                        if *cached_mode == mode {
-                            chooser.show();
-                            return;
-                        }
-                    }
-
-                    let (title, action, accept) = match mode {
-                        FileChooserMode::OpenFile => {
-                            ("Select File", gtk::FileChooserAction::Open, "Open")
-                        }
-                        FileChooserMode::PickFolder => (
-                            "Select Folder",
-                            gtk::FileChooserAction::SelectFolder,
-                            "Select Folder",
-                        ),
+                    // GTK 4.10 deprecates `FileChooserNative`; `FileDialog` is
+                    // the replacement (a fresh dialog per invocation is the
+                    // documented pattern). The reported `SelectionChanged`
+                    // contract is unchanged: `Some(path)` on accept, `None` on
+                    // cancel.
+                    let (title, accept) = match mode {
+                        FileChooserMode::OpenFile => ("Select File", "Open"),
+                        FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
                     };
-                    let chooser = gtk::FileChooserNative::new(
-                        Some(title),
-                        owner_window.as_ref(),
-                        action,
-                        Some(accept),
-                        Some("Cancel"),
-                    );
+                    let dialog = gtk::FileDialog::builder()
+                        .title(title)
+                        .modal(true)
+                        .accept_label(accept)
+                        .build();
 
                     let response_events = Rc::clone(&events);
-                    let chooser_state_response = Rc::downgrade(&chooser_state_click);
-                    chooser.connect_response(move |dialog, response| {
-                        let selected = if response == gtk::ResponseType::Accept {
-                            dialog
-                                .file()
-                                .and_then(|file| file.path())
-                                .map(|path| path.to_string_lossy().to_string())
-                        } else {
-                            None
-                        };
+                    let callback = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
+                        let selected = result
+                            .ok()
+                            .and_then(|file| file.path())
+                            .map(|path| path.to_string_lossy().to_string());
 
                         response_events
                             .borrow_mut()
@@ -1674,19 +1770,19 @@ impl Backend for GtkBackend {
                                 selected,
                                 index: None,
                             });
-
-                        if let Some(state) = chooser_state_response.upgrade() {
-                            state.borrow_mut().take();
-                        }
-                    });
-
-                    *chooser_state_click.borrow_mut() = Some((chooser, mode));
-                    let chooser = chooser_state_click.borrow();
-                    let chooser = chooser
-                        .as_ref()
-                        .map(|(chooser, _)| chooser)
-                        .expect("file chooser should be retained");
-                    chooser.show();
+                    };
+                    match mode {
+                        FileChooserMode::OpenFile => dialog.open(
+                            owner_window.as_ref(),
+                            None::<&gtk::gio::Cancellable>,
+                            callback,
+                        ),
+                        FileChooserMode::PickFolder => dialog.select_folder(
+                            owner_window.as_ref(),
+                            None::<&gtk::gio::Cancellable>,
+                            callback,
+                        ),
+                    }
                 });
 
                 let auto_open = std::env::var("NGRS_AUTO_OPEN_FILE_CHOOSER")
@@ -1732,22 +1828,19 @@ impl Backend for GtkBackend {
                         .filter(|text| !text.is_empty())
                         .unwrap_or_else(|| "Alert".to_owned());
 
-                    let dialog = gtk::MessageDialog::builder()
+                    // GTK 4.10 deprecates `MessageDialog`; `AlertDialog` is the
+                    // replacement. The severity title the old dialog carried in
+                    // its title bar becomes the modern dialog's heading (the
+                    // modern dialog has no message-type icon), and the message
+                    // becomes its body.
+                    let dialog = gtk::AlertDialog::builder()
                         .modal(true)
-                        .message_type(gtk_alert_message_type(level))
-                        .buttons(gtk::ButtonsType::Ok)
-                        .text(message)
-                        .title(gtk_alert_title(level))
+                        .message(gtk_alert_title(level))
+                        .detail(message)
                         .build();
+                    dialog.set_buttons(&["OK"]);
 
-                    if let Some(owner) = owner_window.as_ref() {
-                        dialog.set_transient_for(Some(owner));
-                    }
-
-                    dialog.connect_response(|dialog, _| {
-                        dialog.close();
-                    });
-                    dialog.show();
+                    dialog.show(owner_window.as_ref());
                 });
 
                 NativeWidget::AlertDialog(button)
@@ -1759,11 +1852,14 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let changed_events = Rc::clone(&events);
+                let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
                 entry.connect_changed(move |value| {
-                    changed_events.borrow_mut().push_back(UiEvent::TextChanged {
+                    bridge_text_changes(
                         widget_id,
-                        text: value.text().to_string(),
-                    });
+                        &changed_events,
+                        &pending_text,
+                        value.text().to_string(),
+                    );
                 });
                 let submitted_events = Rc::clone(&events);
                 entry.connect_activate(move |value| {
@@ -1784,13 +1880,12 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
                 text_area.buffer().connect_changed(move |buffer| {
                     let start = buffer.start_iter();
                     let end = buffer.end_iter();
-                    events.borrow_mut().push_back(UiEvent::TextChanged {
-                        widget_id,
-                        text: buffer.text(&start, &end, true).to_string(),
-                    });
+                    let text = buffer.text(&start, &end, true).to_string();
+                    bridge_text_changes(widget_id, &events, &pending_text, text);
                 });
                 NativeWidget::TextArea(text_area)
             }
@@ -1840,18 +1935,25 @@ impl Backend for GtkBackend {
                 NativeWidget::Checkbox(check)
             }
             WidgetKind::ComboBox => {
-                let combo_box = gtk::ComboBoxText::new();
-                for item in combo_box_options(spec) {
-                    combo_box.append_text(&item);
-                }
-                combo_box.set_active(Some(0));
+                // GTK 4.10 deprecates `ComboBoxText`; `DropDown` backed by a
+                // `StringList` is the replacement and keeps the same
+                // select-one-of-N contract.
+                let items = combo_box_options(spec);
+                let item_refs: Vec<&str> = items.iter().map(String::as_str).collect();
+                let combo_box = gtk::DropDown::from_strings(&item_refs);
+                combo_box.set_selected(0);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                combo_box.connect_changed(move |value| {
+                combo_box.connect_selected_notify(move |value| {
+                    let selected = value
+                        .selected_item()
+                        .and_then(|item| item.downcast::<gtk::StringObject>().ok())
+                        .map(|text| text.string().to_string());
+                    let index = value.selected();
                     events.borrow_mut().push_back(UiEvent::SelectionChanged {
                         widget_id,
-                        selected: value.active_text().map(|text| text.to_string()),
-                        index: value.active().map(|index| index as usize),
+                        selected,
+                        index: (index != gtk::INVALID_LIST_POSITION).then_some(index as usize),
                     });
                 });
                 NativeWidget::ComboBox(combo_box)
@@ -1974,7 +2076,7 @@ impl Backend for GtkBackend {
 
                         ctx.set_font_size(14.0);
 
-                        let mut draw_cell =
+                        let draw_cell =
                             |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
                                 let y = if is_frozen_r {
                                     (r as f64) * row_height + clip_y1
@@ -2570,26 +2672,29 @@ impl Backend for GtkBackend {
             _ => None,
         });
 
-        let mut builder = gtk::MessageDialog::builder()
+        // GTK 4.10 deprecates `MessageDialog`; `AlertDialog::choose` is the
+        // replacement. Its buttons carry index response ids, so the Yes button
+        // (index 0) confirms and both No and a dismissed dialog do not.
+        let dialog = gtk::AlertDialog::builder()
             .modal(true)
-            .message_type(gtk::MessageType::Question)
-            .buttons(gtk::ButtonsType::YesNo)
-            .text(title)
-            .secondary_text(message);
-        if let Some(window) = &parent {
-            builder = builder.transient_for(window);
-        }
-        let dialog = builder.build();
+            .message(title)
+            .detail(message)
+            .build();
+        dialog.set_buttons(&["Yes", "No"]);
+        dialog.set_default_button(0);
+        dialog.set_cancel_button(1);
 
         let events = Rc::clone(&self.events);
-        dialog.connect_response(move |dialog, response| {
-            events.borrow_mut().push_back(UiEvent::DialogResponse {
-                token,
-                confirmed: response == gtk::ResponseType::Yes,
-            });
-            dialog.destroy();
-        });
-        dialog.show();
+        dialog.choose(
+            parent.as_ref(),
+            None::<&gtk::gio::Cancellable>,
+            move |result| {
+                events.borrow_mut().push_back(UiEvent::DialogResponse {
+                    token,
+                    confirmed: matches!(result, Ok(0)),
+                });
+            },
+        );
         Ok(())
     }
 
@@ -2762,7 +2867,7 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ComboBox(combo_box) => {
-                combo_box.set_active(Some(index as u32));
+                combo_box.set_selected(index as u32);
                 Ok(())
             }
             NativeWidget::DataList(list)
@@ -3795,7 +3900,9 @@ impl Backend for GtkBackend {
         };
 
         match widget {
-            NativeWidget::Button(button) | NativeWidget::FileChooserDialog(button) => {
+            NativeWidget::Button(button)
+            | NativeWidget::FileChooserDialog(button)
+            | NativeWidget::AlertDialog(button) => {
                 button.emit_clicked();
                 Ok(())
             }
@@ -4403,6 +4510,73 @@ mod tests {
         );
     }
 
+    /// B-228 GTK evidence: standard text controls observe GTK's own IM
+    /// context, so an IME commit reports exactly one `Char` for the owning
+    /// widget (control characters filtered) with no duplicates and no
+    /// cross-talk between sibling controls, while `TextChanged` stays the
+    /// separate value-level signal for programmatic text.
+    #[test]
+    fn text_control_ime_commits_report_one_char_per_commit() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 65, WidgetKind::TextInput, None);
+        let area = create(&mut backend, 66, WidgetKind::TextArea, None);
+
+        let input_context = backend
+            .widgets
+            .get(&input)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text input bridges GTK's IM context");
+        let area_context = backend
+            .widgets
+            .get(&area)
+            .and_then(|widget| find_text_control_im_context(widget.widget()))
+            .expect("the text area bridges GTK's IM context");
+
+        input_context.emit_by_name::<()>("commit", &[&"日本語"]);
+        input_context.emit_by_name::<()>("commit", &[&"x\u{8}y"]);
+        area_context.emit_by_name::<()>("commit", &[&"area-commit"]);
+
+        let chars: Vec<(WidgetId, String)> = events(&mut backend)
+            .into_iter()
+            .filter_map(|event| match event {
+                UiEvent::Char { widget_id, text } => Some((widget_id, text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            chars,
+            vec![
+                (input, "日本語".to_owned()),
+                (input, "xy".to_owned()),
+                (area, "area-commit".to_owned()),
+            ],
+            "one Char per commit, control characters filtered, no cross-talk"
+        );
+
+        backend.set_text(input, "typed").unwrap();
+        let after = events(&mut backend);
+        let text_changes: Vec<(WidgetId, String)> = after
+            .iter()
+            .filter_map(|event| match event {
+                UiEvent::TextChanged { widget_id, text } => Some((*widget_id, text.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            text_changes,
+            vec![(input, "typed".to_owned())],
+            "setting the text reports TextChanged once (the value signal); saw {after:?}"
+        );
+        assert!(
+            !after
+                .iter()
+                .any(|event| matches!(event, UiEvent::Char { .. })),
+            "programmatic text does not fabricate commits"
+        );
+    }
+
     #[test]
     fn label_text_propagates() {
         let mut backend = backend();
@@ -4632,6 +4806,146 @@ mod tests {
         ));
     }
 
+    /// B-483: tool icons render the portable art-provider raster and honor
+    /// `ToolDisplay` — icon-and-text composes image plus label, icon-only
+    /// shows the image (the label stays the tooltip source), text-only
+    /// ignores a configured icon, and a tool without an icon falls back to
+    /// its label.
+    #[test]
+    fn toolbar_tools_render_art_provider_icons_and_display_modes() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New").with_icon(IconRole::New)),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(2), "Open")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(3), "Save")
+                    .with_icon(IconRole::Save)
+                    .with_display(ToolDisplay::TextOnly),
+            ),
+            ToolbarItem::tool(ToolId(4), "Plain"),
+        ];
+        let id = create_toolbar(&mut backend, 53, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 4);
+
+        // IconAndText: a row holding the image and the label.
+        let row = buttons[0]
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("icon-and-text composes a row");
+        let mut row_children = Vec::new();
+        let mut child = row.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            row_children.push(widget);
+        }
+        assert!(
+            row_children
+                .first()
+                .is_some_and(|widget| widget.is::<gtk::Image>()),
+            "the art-provider image leads the row"
+        );
+        let label = row_children
+            .get(1)
+            .and_then(|widget| widget.downcast_ref::<gtk::Label>())
+            .expect("the label follows the image");
+        assert_eq!(label.text(), "New");
+
+        // IconOnly: the bare image; the label stays the tooltip source.
+        let image = buttons[1]
+            .child()
+            .and_then(|child| child.downcast::<gtk::Image>().ok())
+            .expect("icon-only shows the image");
+        assert!(image.paintable().is_some(), "the icon raster is attached");
+        assert_eq!(buttons[1].tooltip_text().as_deref(), Some("Open"));
+
+        // TextOnly ignores a configured icon; a tool without one falls back
+        // to its label.
+        for button in [buttons[2], buttons[3]] {
+            assert!(
+                button.child().is_some_and(|child| child.is::<gtk::Label>()),
+                "text-only tools render their label"
+            );
+        }
+        assert_eq!(buttons[2].tooltip_text(), None);
+    }
+
+    /// B-391: every tool button carries hover tracking (enter/leave) and a
+    /// button-3 context gesture, and the emitters queue the normalized events
+    /// the Win32 lane's hot-item/context bridges also produce.
+    #[test]
+    fn toolbar_tools_report_hover_and_context() {
+        use gtk::gio::prelude::ListModelExt;
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let items = vec![
+            ToolbarItem::tool(ToolId(1), "Run"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Toggle").with_checkable()),
+        ];
+        let id = create_toolbar(&mut backend, 52, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&id).unwrap() else {
+            panic!()
+        };
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 2);
+        for button in &buttons {
+            let controllers = button.observe_controllers();
+            let mut has_motion = false;
+            let mut has_context = false;
+            for index in 0..controllers.n_items() {
+                let Some(object) = controllers.item(index) else {
+                    continue;
+                };
+                if object
+                    .downcast_ref::<gtk::EventControllerMotion>()
+                    .is_some()
+                {
+                    has_motion = true;
+                }
+                if let Some(click) = object.downcast_ref::<gtk::GestureClick>() {
+                    has_context |= click.button() == 3;
+                }
+            }
+            assert!(has_motion, "tool buttons track pointer enter/leave");
+            assert!(has_context, "tool buttons carry a right-click gesture");
+        }
+
+        emit_tool_hover(&backend.events, id, Some(ToolId(1)));
+        emit_tool_hover(&backend.events, id, None);
+        emit_tool_context(&backend.events, id, ToolId(2));
+        let queue: Vec<UiEvent> = backend.events.borrow().iter().cloned().collect();
+        assert!(matches!(
+            queue.get(queue.len() - 3),
+            Some(UiEvent::ToolHovered { tool_id, .. }) if tool_id.is_some_and(|tool| tool.0 == 1)
+        ));
+        assert!(matches!(
+            queue.get(queue.len() - 2),
+            Some(UiEvent::ToolHovered { tool_id: None, .. })
+        ));
+        assert!(matches!(
+            queue.last(),
+            Some(UiEvent::ToolContext { tool_id, .. }) if tool_id.0 == 2
+        ));
+    }
+
     /// B-435: rebuilds keep the orientation, vertical switching restyles the
     /// strip in place, and other kinds still report the typed error.
     #[test]
@@ -4751,6 +5065,122 @@ mod tests {
             backend.set_checked(id, true),
             Err(GuiError::UnsupportedWidget("set_checked"))
         ));
+    }
+
+    /// B-469: the `AlertDialog` widget's click path opens the modern
+    /// `gtk::AlertDialog` toplevel (the GTK 4.10 replacement for the
+    /// deprecated `MessageDialog`).
+    #[test]
+    fn alert_dialog_click_opens_the_modern_dialog_window() {
+        let mut backend = backend();
+        let window = create(&mut backend, 16, WidgetKind::Window, Some("Alerts"));
+        let alert = create(
+            &mut backend,
+            17,
+            WidgetKind::AlertDialog,
+            Some("Something happened"),
+        );
+        backend.add_child(window, alert).unwrap();
+        backend.show(window).unwrap();
+
+        let main_window = backend
+            .widgets
+            .get(&window)
+            .expect("window exists")
+            .widget()
+            .clone();
+        let before = gtk::Window::list_toplevels().len();
+        backend.activate(alert).unwrap();
+        let opened = pump_until(&mut backend, |_| {
+            gtk::Window::list_toplevels().len() > before
+        });
+        assert!(opened, "the alert dialog window should open on click");
+
+        for toplevel in gtk::Window::list_toplevels() {
+            if toplevel != main_window {
+                if let Ok(dialog) = toplevel.downcast::<gtk::Window>() {
+                    dialog.close();
+                }
+            }
+        }
+    }
+
+    /// B-469: `ComboBox` is a `DropDown` over a `StringList` after the GTK
+    /// 4.10 migration, and `set_selected_index` still reports the selected
+    /// text and index through `UiEvent::SelectionChanged`.
+    #[test]
+    fn combo_box_selection_reports_through_drop_down() {
+        let mut backend = backend();
+        let combo = create(&mut backend, 18, WidgetKind::ComboBox, Some("Alpha|Beta|Gamma"));
+
+        backend.set_selected_index(combo, 2).unwrap();
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(text),
+                index: Some(2),
+            } if *widget_id == combo && text == "Gamma"
+        )));
+    }
+
+    /// B-469: `show_confirm_dialog` maps the modern `gtk::AlertDialog`'s
+    /// button responses back to `DialogResponse` — the Yes button is the
+    /// first one, so its response id (0) confirms.
+    #[test]
+    fn confirm_dialog_maps_alert_dialog_responses() {
+        fn collect_buttons(widget: &gtk::Widget, found: &mut Vec<gtk::Button>) {
+            if let Ok(button) = widget.clone().downcast::<gtk::Button>() {
+                found.push(button);
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                collect_buttons(&next, found);
+                child = next.next_sibling();
+            }
+        }
+
+        let mut backend = backend();
+        let window = create(&mut backend, 19, WidgetKind::Window, Some("Confirm"));
+        backend.show(window).unwrap();
+
+        let main_window = backend
+            .widgets
+            .get(&window)
+            .expect("window exists")
+            .widget()
+            .clone();
+        let before = gtk::Window::list_toplevels().len();
+        backend
+            .show_confirm_dialog(7, "Delete?", "This moves the file to the trash.")
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |_| {
+                gtk::Window::list_toplevels().len() > before
+            }),
+            "the confirm dialog should open"
+        );
+
+        let dialog = gtk::Window::list_toplevels()
+            .into_iter()
+            .find(|widget| widget != &main_window)
+            .expect("the confirm dialog is a toplevel");
+        let mut buttons = Vec::new();
+        collect_buttons(&dialog, &mut buttons);
+        let yes = buttons
+            .iter()
+            .find(|button| button.label().map(|label| label == "Yes").unwrap_or(false))
+            .expect("the confirm dialog offers a Yes button")
+            .clone();
+
+        yes.emit_clicked();
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::DialogResponse {
+                token: 7,
+                confirmed: true,
+            }
+        )));
     }
 }
 

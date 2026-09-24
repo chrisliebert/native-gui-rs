@@ -681,7 +681,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Per-backend mapping.**
 
-- **GTK.** Today's constructor hard-codes `gtk::FileChooserNative::new(Some("Select File"), …, gtk::FileChooserAction::Open, Some("Open"), Some("Cancel"))` and caches the created chooser in a `RefCell<Option<FileChooserNative>>`. `PickFolder` passes `gtk::FileChooserAction::SelectFolder` with title "Select Folder" and accept label "Select Folder"; the cached chooser is dropped and re-created when the mode changes, because a `FileChooserNative`'s action cannot be changed after construction.
+- **GTK.** Today's constructor hard-codes `gtk::FileChooserNative::new(Some("Select File"), …, gtk::FileChooserAction::Open, Some("Open"), Some("Cancel"))` and caches the created chooser in a `RefCell<Option<FileChooserNative>>`. `PickFolder` passes `gtk::FileChooserAction::SelectFolder` with title "Select Folder" and accept label "Select Folder"; the cached chooser is dropped and re-created when the mode changes, because a `FileChooserNative`'s action cannot be changed after construction. **Update (B-469, 2026-09-24).** The lane now builds a `gtk::FileDialog` per invocation — `open` for `OpenFile`, `select_folder` for `PickFolder`, accept labels "Open"/"Select Folder" — after GTK 4.10 deprecated `FileChooserNative`; the caching description above is the historical design, and the `SelectionChanged` path-or-`None` contract is unchanged.
 - **Win32.** `OpenFile` keeps the existing `choose_file_with_dialog` path. `PickFolder` uses `SHBrowseForFolderW` (`Win32_UI_Shell` is already enabled for file drops, B-153) with `BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE` and `SHGetPathFromIDListW` for the path. Because `BIF_NEWDIALOGSTYLE` requires an initialized COM apartment, the implementation calls `OleInitialize` on first use and falls back to the classic style when it fails; the result is emitted as the same `SelectionChanged`, with cancel → `None`. The mode is stored per widget and read at click time.
 - **Cocoa.** `run_open_panel()` gains the mode: `OpenFile` keeps `setCanChooseFiles: YES` / `setCanChooseDirectories: NO`; `PickFolder` sets files `NO` / directories `YES` (and leaves `setAllowsMultipleSelection: NO`). The registered `ACTION_KIND_FILE_CHOOSER` target reads the widget's stored mode at invoke time; the selected path mapping stays as it is today.
 
@@ -689,7 +689,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Unsupported-capability rules.** No lane may silently show the wrong dialog: if a backend cannot present a folder picker, the setter (or the invocation) returns `GuiError::UnsupportedCapability("file_chooser_pick_folder")` with the stable identifier, and the gallery's documented fallback (choose a photo and scan its parent folder) applies. The kind guard and capability error are both asserted by tests.
 
-**Delivered (B-237, 2026-09-13).** `FileChooserMode { OpenFile (default), PickFolder }` is public with stable `as_str` identifiers; `WidgetSpec.file_chooser_mode`/`with_file_chooser_mode` and `Ui::set_file_chooser_mode` validate the `FileChooserDialog` kind. Mock records the mode (unit `set_file_chooser_mode_round_trips_and_rejects_non_chooser` + functional `functional_file_chooser_mode_round_trips_on_mock`); GTK stores the mode per widget, reads it at dialog time, and re-creates the cached `FileChooserNative` when the mode changes (`SelectFolder` + "Select Folder" labels); Win32 persists the mode in an `NGRS_FILE_CHOOSER_MODE` property, routes `PickFolder` through `SHBrowseForFolderW` (`BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE` with an `OleInitialize` guard and classic fallback, PIDL freed with `CoTaskMemFree`), and keeps `GetOpenFileNameW` for `OpenFile` (runtime test `file_chooser_mode_round_trips_and_selects_the_folder_picker` covers the property, the picker seam, and the kind guard); Cocoa parameterizes `run_open_panel(mode)` with `canChooseFiles`/`canChooseDirectories`. The new `Win32_UI_Shell_Common` windows-rs feature carries `BROWSEINFOW`. Docs: widget-reference mode bullet + this note + CHANGELOG.
+**Delivered (B-237, 2026-09-13).** `FileChooserMode { OpenFile (default), PickFolder }` is public with stable `as_str` identifiers; `WidgetSpec.file_chooser_mode`/`with_file_chooser_mode` and `Ui::set_file_chooser_mode` validate the `FileChooserDialog` kind. Mock records the mode (unit `set_file_chooser_mode_round_trips_and_rejects_non_chooser` + functional `functional_file_chooser_mode_round_trips_on_mock`); GTK stores the mode per widget, reads it at dialog time, and re-creates the cached `FileChooserNative` when the mode changes (`SelectFolder` + "Select Folder" labels) — superseded by B-469's `gtk::FileDialog` per invocation; Win32 persists the mode in an `NGRS_FILE_CHOOSER_MODE` property, routes `PickFolder` through `SHBrowseForFolderW` (`BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE` with an `OleInitialize` guard and classic fallback, PIDL freed with `CoTaskMemFree`), and keeps `GetOpenFileNameW` for `OpenFile` (runtime test `file_chooser_mode_round_trips_and_selects_the_folder_picker` covers the property, the picker seam, and the kind guard); Cocoa parameterizes `run_open_panel(mode)` with `canChooseFiles`/`canChooseDirectories`. The new `Win32_UI_Shell_Common` windows-rs feature carries `BROWSEINFOW`. Docs: widget-reference mode bullet + this note + CHANGELOG.
 
 **Test plan.** Shared: builder/default/setter unit tests plus a functional round-trip. Win32: runtime test asserting the stored mode and that a `PickFolder` click takes the `SHBrowseForFolderW` branch (the modal dialog itself is not opened in CI — the branch is selected through a testable seam, for example a mode-aware helper the test calls directly). GTK: CI-lane check plus a headless smoke note; the chooser re-creation on mode change is compile-checked only from Windows, so the Linux lane owns its smoke. Cocoa: cross-target check plus a compile-time unit test for the mode-to-panel mapping; live smoke outstanding. Docs: `docs/widget-reference.md` FileChooserDialog section.
 
@@ -943,3 +943,49 @@ without writing it. (2) The anchor-query shape (`Ui::visible_anchor(widget_id)`)
 capability identifier (`scroll_anchor`) should be frozen with the implementation row. (3) `RowKey`
 is a `u64` payload because every in-repo consumer can key rows numerically; a generic
 `RowSet<K>` can follow if adopters need string keys.
+
+## Spec-based widget creation (B-400)
+
+**Problem.** `Ui::create(kind, text)` covers the common case, and the `set_*` accessors update a
+widget after creation. Some capabilities exist only at creation time: Win32's `CCS_VERT` decides a
+toolbar's axis when the native control is created, and creation-time presentation (size, position,
+background, selected index, toolbar items) is cheapest applied in the same `WidgetSpec` the
+backends already consume inside `create_widget`. `gui_widget_toolbar` could previously only report
+the typed `toolbar_vertical` refusal, because the public API offered no way to pass the orientation
+at creation.
+
+**Design.** One additive entry point on `Ui`:
+
+```rust
+impl<B: Backend> Ui<B> {
+    /// The `Ui` allocates the identifier; `configure` may set any
+    /// `WidgetSpec` field before the backend creates the widget.
+    pub fn create_with(
+        &mut self,
+        kind: WidgetKind,
+        configure: impl FnOnce(&mut WidgetSpec),
+    ) -> GuiResult<WidgetId>;
+}
+```
+
+- `create` stays as the shorthand and is implemented in terms of `create_with`.
+- The allocated id is authoritative: a closure write to `spec.id` is overwritten, so `Ui`
+  bookkeeping cannot be desynchronized.
+- The spec flows to `Backend::create_widget` exactly as it does today, so no backend changes are
+  needed: each lane already reads orientation, items, colors, geometry, and selection from the
+  spec at creation (Win32 `CCS_VERT`, GTK composition, Mock record, Cocoa mapping).
+- The `set_*` accessors remain the live-update route; creation-time-only capabilities keep their
+  existing typed `UnsupportedCapability` errors when requested later (Win32 `toolbar_vertical`).
+
+**Acceptance.**
+
+1. Mock round trip: every configured field arrives in the backend's recorded spec, and the id is
+   the one the `Ui` allocated.
+2. One native lane: a Win32 toolbar created with `toolbar_orientation = Vertical` carries the
+   `CCS_VERT` style.
+3. `gui_widget_toolbar` builds its vertical variant through the new entry point instead of
+   attempting the runtime switch.
+
+**Open points for review.** (1) Whether `create_with` should grow an attach-time variant —
+parenting via `spec.parent` already works and `attach` remains the declarative route.
+(2) Caller-chosen ids (persistent layouts) would move id authority into a registry; not planned.

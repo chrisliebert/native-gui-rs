@@ -166,7 +166,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 
 - Time from `cargo add native-gui-rs` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/tutorial.md` on a clean machine per OS.
 - All 26 widgets available through the same API on every shipped backend.
-- Every `gui_*` example has a matching `mock_*` counterpart.
+- Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
 
 ### 7.2 Business metrics
 

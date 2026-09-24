@@ -337,6 +337,19 @@ background/grid policy and skips `Image`; Win32 scene storage has not establishe
 Canvas paint/invalidation evidence; Cocoa Canvas parity is absent; and current
 Mock tests prove scene retention but not pixels or native repaint lifecycle.
 
+## Safety evidence (RBE-001)
+
+The unsafe surface lives in the native backend lanes, not the shared model, so the
+formal tool lanes target it directly: Miri interprets the core + Mock unit tests
+(the UB oracle — `cargo miri test --lib`, run in CI as the `safety-miri` job),
+AddressSanitizer covers the Win32 and GTK lanes, LeakSanitizer the GTK lane, and
+ThreadSanitizer the `UiProxy`/`async_ui` path. `scripts/safety_evidence.sh` defines
+every lane (`miri`, `asan-win32`, `asan-gtk`, `lsan-gtk`, `tsan-async`, and `all`,
+which runs what the current host can and names what it skips); results, hosts,
+commands, and the recorded findings — including that rustc exposes no UBSan mode,
+for which Miri is the substitute — live in
+[docs/safety-evidence.md](safety-evidence.md).
+
 ## Regression checklist
 
 When adding a new shared widget abstraction:

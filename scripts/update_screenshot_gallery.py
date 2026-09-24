@@ -428,10 +428,6 @@ def find_screenshot(platform_id: str, example_id: str, category: str) -> Optiona
         SCREENSHOTS_DIR / platform_id / f"{example_id}.png",
     ]
 
-    # Linux legacy fallback
-    if platform_id == "linux":
-        candidates.append(SCREENSHOTS_DIR / "widgets" / f"{example_id}.png")
-
     for candidate in candidates:
         if candidate.is_file() and candidate.stat().st_size > 100:
             rel_to_docs = candidate.relative_to(DOCS_DIR).as_posix()
@@ -710,7 +706,7 @@ def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
             path = linux_rec.get("path")
             features.append({
                 "feature": entry["id"],
-                "screenshot": path if path else f"screenshots/widgets/{entry['id']}.png",
+                "screenshot": path if path else f"screenshots/linux/widgets/{entry['id']}.png",
                 "status": "captured" if (status == "captured" and path) else "pending",
             })
     return {"features": features}

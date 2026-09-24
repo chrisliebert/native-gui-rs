@@ -282,7 +282,7 @@ impl StockIcon {
     /// Whether the raster contains at least one visible (non-zero alpha)
     /// pixel. A fully transparent raster is a rendering bug, never valid art.
     pub fn has_visible_pixels(&self) -> bool {
-        self.pixels.chunks_exact(4).any(|px| px[3] != 0)
+        self.pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0)
     }
 
     /// Encodes the icon as a 24-bit bottom-up BMP, compositing straight alpha
@@ -955,7 +955,7 @@ mod tests {
     use super::*;
 
     fn has_color_near(icon: &StockIcon, color: Color, tolerance: i32) -> bool {
-        icon.pixels.chunks_exact(4).any(|px| {
+        icon.pixels.as_chunks::<4>().0.iter().any(|px| {
             px[3] > 200
                 && (px[0] as i32 - color.r as i32).abs() <= tolerance
                 && (px[1] as i32 - color.g as i32).abs() <= tolerance
@@ -964,7 +964,12 @@ mod tests {
     }
 
     fn alpha_channel(icon: &StockIcon) -> Vec<u8> {
-        icon.pixels.chunks_exact(4).map(|px| px[3]).collect()
+        icon.pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|px| px[3])
+            .collect()
     }
 
     #[test]

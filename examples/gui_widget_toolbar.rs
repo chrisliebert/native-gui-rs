@@ -3,9 +3,12 @@
 //! Composes the shared `WidgetKind::Toolbar` model with ordinary widgets: a
 //! tool strip with separators, an exclusive radio group, a checkable tool, a
 //! dropdown tool and a disabled tool, plus buttons that exercise the
-//! programmatic paths (`set_tool_state`, `update_tool`,
-//! `set_toolbar_orientation`) and a status line that reports the lane's
-//! answer and every toolbar event.
+//! programmatic paths (`set_tool_state`, `update_tool`) and a second toolbar
+//! created vertical through `Ui::create_with` (B-400; Win32's `CCS_VERT` is
+//! creation-time only). Tool icons come from the art provider (`IconRole`,
+//! B-483): `New` shows icon and text, `Open` is icon-only, and `Save` stays
+//! text-only even though it carries an icon. The status line reports every
+//! toolbar event.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -21,8 +24,8 @@ mod platform_backend;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    ContainerDirection, GuiResult, LoopFlow, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
-    ToolbarOrientation, Ui, UiEvent, WidgetKind,
+    ContainerDirection, GuiResult, IconRole, LoopFlow, ToolDisplay, ToolId, ToolSpec, ToolUpdate,
+    ToolbarItem, ToolbarOrientation, Ui, UiEvent, WidgetKind,
 };
 
 #[cfg(any(
@@ -32,17 +35,40 @@ use native_gui_rs::{
 ))]
 fn toolbar_items() -> Vec<ToolbarItem> {
     vec![
-        ToolbarItem::Tool(ToolSpec::new(ToolId(1), "New").with_tooltip("Start a new document")),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Open").with_tooltip("Open a document")),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(1), "New")
+                .with_icon(IconRole::New)
+                .with_tooltip("Start a new document (icon + text)"),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(2), "Open")
+                .with_icon(IconRole::Open)
+                .with_display(ToolDisplay::IconOnly)
+                .with_tooltip("Open a document (icon only; hover shows the label)"),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(3), "Save")
+                .with_icon(IconRole::Save)
+                .with_display(ToolDisplay::TextOnly)
+                .with_tooltip("Save a document (text only ignores the icon)"),
+        ),
         ToolbarItem::Separator,
         ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
         ToolbarItem::Tool(ToolSpec::new(ToolId(11), "Center").with_radio_group(ToolId(10))),
         ToolbarItem::Tool(ToolSpec::new(ToolId(12), "Right").with_radio_group(ToolId(10))),
         ToolbarItem::Separator,
         ToolbarItem::Tool(ToolSpec::new(ToolId(20), "Bold").with_checkable()),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(30), "Layout").with_dropdown()),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(30), "Layout")
+                .with_dropdown()
+                .with_icon(IconRole::Preferences),
+        ),
         ToolbarItem::Separator,
-        ToolbarItem::Tool(ToolSpec::new(ToolId(40), "Off").with_enabled(false)),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(40), "Off")
+                .with_enabled(false)
+                .with_icon(IconRole::Delete),
+        ),
     ]
 }
 
@@ -65,8 +91,21 @@ fn main() {
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("container should be vertical");
     let toolbar = ui
-        .create(WidgetKind::Toolbar, Some("Main"))
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.text = Some("Main".to_owned());
+            spec.toolbar_items = toolbar_items();
+        })
         .expect("toolbar should be created");
+    // Win32 applies `CCS_VERT` when the native control is created, so the
+    // vertical variant is a second toolbar whose spec carries the orientation
+    // from the start (B-400).
+    let vertical_toolbar = ui
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.text = Some("Vertical".to_owned());
+            spec.toolbar_orientation = ToolbarOrientation::Vertical;
+            spec.toolbar_items = toolbar_items();
+        })
+        .expect("vertical toolbar should be created");
     let status = ui
         .create(WidgetKind::Label, Some("Click a tool"))
         .expect("status label should be created");
@@ -90,29 +129,30 @@ fn main() {
 
     ui.attach(window, column).expect("attach column");
     ui.attach(column, toolbar).expect("attach toolbar");
+    ui.attach(column, vertical_toolbar)
+        .expect("attach vertical toolbar");
+    ui.hide(vertical_toolbar).expect("hide vertical toolbar");
     ui.attach(column, status).expect("attach status");
     ui.attach(column, row).expect("attach button row");
     for button in [check_left, toggle_bold, disable_new, vertical] {
         ui.attach(row, button).expect("attach button");
     }
 
-    ui.set_toolbar_items(toolbar, toolbar_items())
-        .expect("toolbar items should be applied");
-
-    // Orientation is creation-time knowledge on Win32: report the lane's
-    // answer instead of assuming the request was honoured everywhere.
-    let orientation = match ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical) {
-        Ok(()) => "vertical toolbar applied".to_owned(),
-        Err(error) => format!("vertical toolbar not applied here: {error}"),
-    };
-    ui.set_text(status, &orientation)
-        .expect("status should describe the orientation result");
+    ui.set_text(
+        status,
+        // ASCII-only on purpose: the Win32 label font renders some non-ASCII
+        // punctuation as tofu boxes (same class as B-482's glyph fallback),
+        // and this line lands in the committed screenshot.
+        "Click a tool: New shows icon + text, Open is icon-only, Save stays text-only",
+    )
+    .expect("status should describe the demo");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
     let mut bold_checked = false;
     let mut new_enabled = true;
+    let mut vertical_shown = false;
     ui.run_until_closed_with(|ui, event| -> GuiResult<LoopFlow> {
         let message = match event {
             UiEvent::ToolActivated { tool_id, .. } => format!("activated {tool_id}"),
@@ -144,9 +184,15 @@ fn main() {
                     )?;
                     format!("New {}", if new_enabled { "enabled" } else { "disabled" })
                 } else if widget_id == vertical {
-                    match ui.set_toolbar_orientation(toolbar, ToolbarOrientation::Vertical) {
-                        Ok(()) => "vertical toolbar applied".to_owned(),
-                        Err(error) => format!("vertical toolbar not applied here: {error}"),
+                    vertical_shown = !vertical_shown;
+                    if vertical_shown {
+                        ui.hide(toolbar)?;
+                        ui.show(vertical_toolbar)?;
+                        "vertical toolbar shown (created with the orientation set)".to_owned()
+                    } else {
+                        ui.hide(vertical_toolbar)?;
+                        ui.show(toolbar)?;
+                        "horizontal toolbar restored".to_owned()
                     }
                 } else {
                     return Ok(LoopFlow::Continue);
