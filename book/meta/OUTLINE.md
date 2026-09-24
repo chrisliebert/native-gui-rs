@@ -25,6 +25,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.3 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
+| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.3 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.9 | polished* |
 | 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 9.4 | polished* |
 
@@ -41,6 +42,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.9 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.8 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.9 | polished* |
+| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 6.9 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.2 | polished* |
 
@@ -48,6 +50,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 8.2 | polished* |
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 9.9 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.9 | polished* |
@@ -94,12 +97,24 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
+Measured 2026-09-24 (after the Pass 68 FS-313 background-transfer sync in Chapter 29,
+the Pass 67 FS-312 keyboard-contract sync across
+Chapters 9/10/19/29 and Appendix A, the Pass 65 builder resilience lines in Chapter 32,
+the Pass 64 attribution-scan naming fixes, the Pass 62 toolbar tool-icon lines in
+Chapters 5/20 and Appendix A, the Pass 61 GTK 4.10 dialog/chooser/combo mapping
+sync, and the Pass 59/60 GTK toolbar event-surface and `Ui::create_with` notes;
+earlier the Part VI/appendix visual grounding — the Appendix A visual atlas plus
+the Chapter 34 workflow and Chapter 35 horizon figures, the Chapter 33 footprint
+figure, and the Pass 50 deep prose polish across the front matter and Part I;
+and the Appendix A/C completeness rows, the Chapter 10 headless menu test, the
+Chapter 13 typo fixes, and the IRB-001 wording pass):
 Measured 2026-09-24 (after the Pass 69 doctoral defense applied remediations —
 the Re-Entrancy Isolation Theorem in Chapter 4, the Backpressure Taxonomy in Chapter 15,
 and the formal Contract Invariants and Operational Semantics in Chapter 17; earlier the
 Pass 68 FS-313 background-transfer sync in Chapter 29, the Pass 67 FS-312 keyboard-contract sync,
 and earlier polish passes):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
+78,077 words ≈ **260.3 pages** (`python scripts/check_book.py --pages` is
 78,641 words ≈ **262.1 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -110,6 +125,9 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
+| Part I | 68 | 35.0 |
+| Part II | 138 | 83.5 |
+| Part III | 104 | 46.5 |
 | Part I | 68 | 35.6 |
 | Part II | 138 | 84.0 |
 | Part III | 104 | 48.2 |
@@ -117,6 +135,7 @@ above.
 | Part V | 74 | 29.0 |
 | Part VI | 26 | 11.1 |
 | Appendices | 35 | 14.9 |
+| **Total** | **523** | **260.3** |
 | **Total** | **523** | **262.1** |
 
 Part rows include their part-intro pages. Section figures are directory sums

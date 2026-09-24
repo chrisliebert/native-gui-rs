@@ -72,6 +72,7 @@ jobs:
             pkg-config \
             libgtk-4-dev \
             libx11-dev \
+            libxtst-dev \
             xvfb \
             xdotool \
             imagemagick
