@@ -2914,7 +2914,13 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        store_accessible_props(&self.accessible, widget_id, Some(name), None, widget.widget());
+        store_accessible_props(
+            &self.accessible,
+            widget_id,
+            Some(name),
+            None,
+            widget.widget(),
+        );
         Ok(())
     }
 
