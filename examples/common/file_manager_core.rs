@@ -1060,7 +1060,6 @@ impl SearchResults {
 /// a refresh, or a filter edit. Wrapping the model here keeps the lifecycle
 /// a state-machine property that runs headlessly in the mock walkthrough,
 /// instead of shell bookkeeping that only a native session can observe.
-#[derive(Debug)]
 pub struct TabState {
     pub model: FileManagerModel,
     search: Option<SearchResults>,
@@ -1171,7 +1170,8 @@ impl TabState {
             .cloned()
             .ok_or(FsError::NotFound)?;
         if entry.is_dir {
-            self.navigate_to(entry.path)
+            self.navigate_to(entry.path)?;
+            Ok(OpenOutcome::EnteredDir)
         } else {
             self.model.open_path(&entry.path)
         }

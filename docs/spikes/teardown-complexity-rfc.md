@@ -43,3 +43,4 @@ By querying the adjacency list, `Ui::remove` becomes a strict Depth-First Search
 1. Adopt Option B (parallel index) to keep `WidgetSpec` serialization flat.
 2. Update `add_child` and `remove_child` to mutate the index.
 3. Update `Ui::remove` to query the index, replacing the $O(N^2)$ `.iter().filter()` scan.
+
