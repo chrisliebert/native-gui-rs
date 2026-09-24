@@ -5303,4 +5303,312 @@ mod tests {
             }]
         );
     }
+
+    /// THEOREM-001 helper: every parent link points at a live widget, no
+    /// link is self-referential, and walking a parent chain always terminates
+    /// inside the live set (strict acyclic forest, single parentage).
+    fn assert_acyclic_parentage(ui: &Ui<MockBackend>) {
+        for (id, spec) in &ui.widgets {
+            let Some(parent) = spec.parent else {
+                continue;
+            };
+            assert_ne!(parent, *id, "widget {id:?} is its own parent");
+            assert!(
+                ui.widgets.contains_key(&parent),
+                "widget {id:?} points at removed parent {parent:?}"
+            );
+            let mut hops = 0usize;
+            let mut cursor = Some(parent);
+            while let Some(current) = cursor {
+                hops += 1;
+                assert!(
+                    hops <= ui.widgets.len(),
+                    "parent chain from {id:?} does not terminate (cycle)"
+                );
+                cursor = ui.widgets.get(&current).and_then(|spec| spec.parent);
+            }
+        }
+    }
+
+    /// THEOREM-001 helper: the shared map and the Mock's native record
+    /// describe the same widget set, and every spec compares equal to its
+    /// native record (the Mock lane's spec-native coherence invariant).
+    fn assert_mock_mirror_is_exact(ui: &Ui<MockBackend>) {
+        assert_eq!(
+            ui.widgets.len(),
+            ui.backend().created.len(),
+            "shared and native widget sets diverged"
+        );
+        for (id, spec) in &ui.widgets {
+            let native = ui
+                .backend()
+                .created
+                .get(id)
+                .unwrap_or_else(|| panic!("no native record for {id:?}"));
+            assert_eq!(
+                spec, native,
+                "shared spec and native record differ for {id:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn attach_and_reparent_reject_self_and_cycles_without_mutation() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Leaf")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, label).unwrap();
+        assert_mock_mirror_is_exact(&ui);
+
+        // Self-parentage is a one-node cycle and must be refused.
+        assert!(ui.attach(window, window).is_err(), "self-attach refused");
+        assert!(ui.reparent(window, window).is_err(), "self-reparent refused");
+
+        // Attaching an ancestor beneath a descendant closes a cycle.
+        assert!(ui.attach(label, container).is_err(), "upward attach refused");
+        assert!(
+            ui.attach(container, window).is_err(),
+            "upward attach refused"
+        );
+        assert!(
+            ui.reparent(window, label).is_err(),
+            "cycle reparent refused"
+        );
+
+        // Refusals are transactional: the previous edges are untouched.
+        assert_eq!(ui.widget(window).unwrap().parent, None);
+        assert_eq!(ui.widget(container).unwrap().parent, Some(window));
+        assert_eq!(ui.widget(label).unwrap().parent, Some(container));
+
+        // Unknown ids fail before any mutation as well.
+        assert_eq!(
+            ui.attach(WidgetId(9001), label),
+            Err(GuiError::WidgetNotFound(9001))
+        );
+        assert_eq!(
+            ui.attach(window, WidgetId(9001)),
+            Err(GuiError::WidgetNotFound(9001))
+        );
+
+        // A legal cross-branch move still works after all the refusals.
+        let other = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(window, other).unwrap();
+        ui.reparent(label, other).expect("legal reparent");
+        assert_eq!(ui.widget(label).unwrap().parent, Some(other));
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn remove_cascades_the_subtree_and_never_reuses_ids() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        let leaf_a = ui.create(WidgetKind::Label, Some("A")).unwrap();
+        let leaf_b = ui.create(WidgetKind::Label, Some("B")).unwrap();
+        let leaf_c = ui.create(WidgetKind::Label, Some("C")).unwrap();
+        ui.attach(window, left).unwrap();
+        ui.attach(window, right).unwrap();
+        ui.attach(left, leaf_a).unwrap();
+        ui.attach(left, leaf_b).unwrap();
+        ui.attach(right, leaf_c).unwrap();
+        ui.show(left).unwrap();
+
+        ui.remove(left).expect("cascade removal");
+        for gone in [left, leaf_a, leaf_b] {
+            assert!(ui.widget(gone).is_none(), "{gone:?} must be removed");
+            assert!(
+                !ui.backend().created.contains_key(&gone),
+                "{gone:?} must leave the native record"
+            );
+            assert_eq!(ui.remove(gone), Err(GuiError::WidgetNotFound(gone.0)));
+        }
+        for survivor in [window, right, leaf_c] {
+            assert!(ui.widget(survivor).is_some(), "{survivor:?} must survive");
+        }
+        assert_eq!(ui.widget_count(), 3);
+        assert!(!ui.backend().shown.contains(&left), "show record cleaned");
+
+        // Ids are monotonic and a removed id is never handed out again.
+        let next = ui.create(WidgetKind::Label, Some("D")).unwrap();
+        assert!(
+            next.0 > leaf_c.0,
+            "new ids must be monotonic ({next:?} after {leaf_c:?})"
+        );
+        for old in [left, leaf_a, leaf_b] {
+            assert_ne!(next, old, "removed id {old:?} was reused");
+        }
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn refused_setters_leave_the_spec_and_the_native_record_untouched() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui.create(WidgetKind::Label, Some("text")).unwrap();
+        let slider = ui.create(WidgetKind::Slider, None).unwrap();
+
+        type Refusal = Box<dyn Fn(&mut Ui<MockBackend>) -> GuiResult<()>>;
+        let cases: Vec<(&str, GuiError, Refusal)> = vec![
+            (
+                "set_checked on a Label",
+                GuiError::UnsupportedWidget("set_checked"),
+                Box::new(move |ui| ui.set_checked(label, true)),
+            ),
+            (
+                "set_value on a Label",
+                GuiError::UnsupportedWidget("set_value"),
+                Box::new(move |ui| ui.set_value(label, 7)),
+            ),
+            (
+                "set_range with inverted bounds",
+                GuiError::Backend("Widget range min must be <= max".to_owned()),
+                Box::new(move |ui| ui.set_range(slider, 10, 0)),
+            ),
+            (
+                "set_step with a non-positive step",
+                GuiError::Backend("Widget step must be positive".to_owned()),
+                Box::new(move |ui| ui.set_step(slider, 0)),
+            ),
+            (
+                "set_size with a zero dimension",
+                GuiError::Backend("Widget size must be positive".to_owned()),
+                Box::new(move |ui| ui.set_size(label, 0, 0)),
+            ),
+            (
+                "set_text_selection with start > end",
+                GuiError::Backend("Text selection start must be <= end".to_owned()),
+                Box::new(move |ui| ui.set_text_selection(label, 3, 1)),
+            ),
+            (
+                "set_text on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.set_text(WidgetId(4242), "nope")),
+            ),
+            (
+                "set_checked on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.set_checked(WidgetId(4242), true)),
+            ),
+            (
+                "focus on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.focus(WidgetId(4242))),
+            ),
+            (
+                "remove on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.remove(WidgetId(4242))),
+            ),
+            (
+                "attach with an unknown parent",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.attach(WidgetId(4242), label)),
+            ),
+        ];
+
+        for (name, expected, call) in cases {
+            let before_count = ui.widget_count();
+            let before_label = ui.widget(label).cloned();
+            let before_slider = ui.widget(slider).cloned();
+            let before_native_label = ui.backend().created.get(&label).cloned();
+            let before_native_slider = ui.backend().created.get(&slider).cloned();
+
+            let error = call(&mut ui).expect_err(name);
+            assert_eq!(error, expected, "{name}: typed error");
+
+            assert_eq!(ui.widget_count(), before_count, "{name}: widget count");
+            assert_eq!(
+                ui.widget(label).cloned(),
+                before_label,
+                "{name}: label spec"
+            );
+            assert_eq!(
+                ui.widget(slider).cloned(),
+                before_slider,
+                "{name}: slider spec"
+            );
+            assert_eq!(
+                ui.backend().created.get(&label).cloned(),
+                before_native_label,
+                "{name}: label native record"
+            );
+            assert_eq!(
+                ui.backend().created.get(&slider).cloned(),
+                before_native_slider,
+                "{name}: slider native record"
+            );
+        }
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
+        use crate::async_ui::TaskSendError;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use std::thread;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("idle")).unwrap();
+        let proxy = ui.task_proxy();
+
+        const TOTAL: usize = 512;
+        let posted = Arc::new(AtomicUsize::new(0));
+        let worker_proxy = proxy.clone();
+        let worker_posted = Arc::clone(&posted);
+
+        let worker = thread::spawn(move || {
+            for index in 0..TOTAL {
+                let text = format!("tick-{index}");
+                loop {
+                    match worker_proxy.set_text(label, text.clone()) {
+                        Ok(()) => break,
+                        Err(TaskSendError::Full) => thread::yield_now(),
+                        Err(TaskSendError::Closed) => panic!("channel closed early"),
+                    }
+                }
+                worker_posted.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+
+        // Drain while the worker posts: the queue saturates and recovers, and
+        // no command may be lost, duplicated, or applied re-entrantly
+        // (commands posted while a drain is in flight are applied by the
+        // next drain, never inside the current one).
+        let mut applied = 0usize;
+        while applied < TOTAL {
+            let report = ui.drain_task_commands();
+            assert_eq!(report.rejected, 0, "every command targets a live label");
+            applied += report.applied;
+            thread::yield_now();
+        }
+        worker.join().expect("worker thread");
+
+        assert_eq!(posted.load(Ordering::SeqCst), TOTAL);
+        assert_eq!(applied, TOTAL, "exactly-once delivery");
+        assert_eq!(ui.drain_task_commands().total(), 0, "queue drained");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.clone()),
+            Some(format!("tick-{}", TOTAL - 1)),
+            "single producer is FIFO, so the last post wins"
+        );
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
 }

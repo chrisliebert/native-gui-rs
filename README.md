@@ -636,7 +636,7 @@ CI runs a platform/backend matrix on GitHub Actions (see [`.github/workflows/ci.
 
 - Tests run with `cargo nextest`; JUnit XML is published as per-cell check annotations on pull requests.
 - The GTK cell compiles and runs the GTK backend, runs every `gui_*` example headlessly, captures one screenshot per widget, and validates the screenshot manifest.
-- Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check.
+- Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check (Rust 1.88, the crate's `rust-version`).
 - Full details and the per-widget screenshot gallery: [`docs/testing-matrix.md`](docs/testing-matrix.md).
 
 ## Contributing
