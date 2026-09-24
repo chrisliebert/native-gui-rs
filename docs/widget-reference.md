@@ -137,6 +137,10 @@ Ordering contract: a text-producing stroke reports `KeyDown` → `Char` → `Key
 
 Accelerator precedence: a registered menu accelerator claims its stroke — the app receives `MenuItemSelected` and no `KeyDown`/`Char` for it, and the would-be character is dropped; the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget.
 
+Text-editing strokes are the exception (FS-312, B-486): while a `TextInput`/`TextArea` holds focus, clipboard and undo commands (Ctrl+C/X/V/Z/Y/A), Delete, and Backspace stay with the control and never fire a registered accelerator — a rename field keeps pasting text even though the app's Paste command is bound. The exception matches GTK, where the focused widget handles those keys before application accelerators; the Win32 pump applies it in `is_text_editing_stroke` (runtime-tested by `text_editing_strokes_stay_with_the_focused_text_control`). Function keys, Alt combinations, and every other stroke keep the precedence contract above.
+
+Access keys (FS-312, B-486): shared menu labels mark the mnemonic with `&` before the character (`"&File"`, `"New &Folder"`); `&&` writes a literal `&`. `menus::translate_access_keys(label, style)` translates a marker per lane — `AccessKeyStyle::Ampersand` keeps the Win32-native spelling (Alt opens the menu), `Underscore` rewrites `&X` to `_X` for GTK's underline convention, and `Plain` strips it for macOS, whose menus have no mnemonic underlines. Win32 passes the label through unchanged; the GTK and Cocoa backends translate at menu creation.
+
 Backend coverage: Win32 bridges `WM_KEYDOWN`/`WM_KEYUP` (and the `WM_SYS*` variants) from both the backend-owned windows and the standard-control subclass, joins surrogate-pair `WM_CHAR` into one `Char`, and reads IME preedits through `ImmGetCompositionStringW` at pump time (runtime-tested with `keyboard_text_input_follows_the_ordering_contract`, `menu_accelerators_take_precedence_over_widget_keys`, `ime_composition_lifecycle_reports_preedit_and_end`); GTK attaches an `EventControllerKey` to focusable widgets and bridges the canvas `IMMulticontext` commit/preedit signals; Cocoa reports the canvas `keyDown:`/`keyUp:` plus its committed characters, with full `NSTextInputClient` IME coverage still to come (B-155). The GTK/macOS lanes carry implementation only and await their CI smokes; standard text controls also report committed text through `Char` (B-228): Win32 snapshots the IME result string (`GCS_RESULTSTR`) in the standard-control subclass — where `Edit`/`TextArea` handle compositions internally and never emit `WM_CHAR` for them, while direct typing keeps its single `WM_CHAR` path — and GTK observes the widget's own `IMMulticontext` through its internal `EventControllerKey`, so no second context is installed; `TextChanged` remains the value-level signal. The Mock oracle is `tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract`.
 
 Example pair: `gui_keyboard` / `mock_keyboard` show the live stream — `KeyDown` → `Char` → `KeyUp`, preedits and commits, the guard rules (duplicate composition end marker, stray `KeyUp`), and the rendered counters; the Mock walkthrough pushes the same streams through the real `MockBackend` queue.
@@ -461,17 +465,19 @@ Use this quick index to jump directly to a widget section.
 
 - Kind: `WidgetKind::TextInput`
 - Purpose: single-line text entry.
-- Key options: `text`.
-- Common APIs: `Ui::set_text(...)`.
-- Events: `UiEvent::TextChanged`.
+- Key options: `text`, `text_selection` (a `(start, end)` character range).
+- Common APIs:
+  - `Ui::set_text(...)`
+  - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text (FS-312, B-486); offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK/Win32/Mock are covered by runtime tests, while the Cocoa lane returns the typed `UnsupportedWidget` until its mapping lands.
+- Events: `UiEvent::TextChanged`, `UiEvent::TextSubmitted { text }` (Enter commits the field; GTK reports it through the entry's `activate`).
 - Example: `examples/gui_widget_text_input.rs`
 
 ### TextArea
 
 - Kind: `WidgetKind::TextArea`
 - Purpose: multiline text editing/display.
-- Key options: `text`.
-- Common APIs: `Ui::set_text(...)`.
+- Key options: `text`, `text_selection` (a `(start, end)` character range).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_text_selection(area, start, end)` (see TextInput; offsets apply to the control's text).
 - Events: `UiEvent::TextChanged`.
 - Example: `examples/gui_widget_text_area.rs`
 
