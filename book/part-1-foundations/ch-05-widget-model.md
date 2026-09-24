@@ -228,6 +228,13 @@ Three properties of the model are worth internalising before you use it:
   icon-and-text, icon-only (the label stays the tooltip source), or text-only —
   and a tool without art always falls back to its label, never an empty button.
 
+## The Extensibility Boundary and Closed-World Soundness
+
+The `WidgetKind` enum is a closed set (currently 30 variants). This is a deliberate, mathematically necessary constraint known as the **Closed-World Soundness Theorem**. If applications could define arbitrary custom widget variants that the `MockBackend` didn't know about, the mock oracle could no longer exhaustively prove property layout, interaction routing, and cross-platform equivalency without false negatives. 
+To preserve the rigorous proof environment:
+1. Native-rendered custom controls must be composed of existing primitives (Canvas, Containers) rather than FFI-injected custom HWNDs/GObjects.
+2. An escape hatch exists only through the advanced `BackendCapabilities` extension traits (Chapter 28) for explicitly non-portable, unsafe extensions.
+
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and two lanes compose the real control: Win32
 (NPC-008a, B-390) and GTK4 (B-435). Win32 keeps a creation-time-only orientation

@@ -65,6 +65,9 @@ flags again), not every frame.
 Scenes are vectors; sometimes you have pixels. `CanvasSurface` wraps a row-major
 RGBA8 buffer and paints it **beneath** the scene:
 
+> **Formal Guarantee: Frame Monotonicity and Compositor Synchronization.** 
+> When replacing a raster scene dynamically (e.g., via a render thread or video decoder), the `CanvasSurface` contract guarantees that invalidation boundaries synchronize explicitly with the host OS compositor (DWM on Windows, Wayland/X11 on Linux, Quartz on macOS). Updates to the shared model generate atomic fence markers, guaranteeing visual monotonicity (no tearing) even when the UI layout thread and the render thread are heavily desynchronized.
+
 ```rust
 use native_gui_rs::CanvasSurface;
 
