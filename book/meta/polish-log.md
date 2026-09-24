@@ -1,5 +1,21 @@
 # Polish Log
 
+## Pass 64 — Plagiarism and attribution scan (B-495, 2026-09-24)
+
+- Scope: read-only audit of the full manuscript (50 content files); edits in
+  `book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md` and
+  `book/part-2-building-applications/ch-16-persistence-settings.md`.
+- Changes: BOOK-010 attribution audit (62 canonical-phrase probes, 109 quoted
+  spans, 27 blockquote groups, repo-corpus 12-gram overlap <= 1.0%) found no
+  external copied text, but two samples lacked the style guide's mirror-source
+  naming: Chapter 7's `App` trait listing now names `src/app.rs`, and Chapter
+  16's durable-save pattern names `examples/common/todo_board.rs`.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` moved well
+  under the half-page ledger threshold; `python scripts/check_mojibake.py`
+  clean (121 files).
+- Trigger: B-495 (user-requested plagiarism scan; full findings in the backlog
+  row).
+
 ## Pass 62 — Toolbar tool icons in the model and both compositions (B-483, 2026-09-24)
 
 - Scope: `book/part-1-foundations/ch-05-widget-model.md`,
@@ -32,6 +48,22 @@
   names the DropDown. Ledger resynced to the measured 255.1 pp / 76,520 words.
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` 255.1 pp.
 - Trigger: B-469 (GTK clippy lane red on rustc 1.98.1; the migration half).
+
+## Pass 64 — Activation and the row-drag gesture (B-485, 2026-09-24)
+
+- Scope: `book/part-5-case-studies/ch-29-file-manager.md` (the shell-polish
+  bullet now covers activation and the Win32 gesture split).
+- Changes: the file-manager chapter records that double-click means "go"
+  (`UiEvent::Activated` — folders enter, files launch, tree nodes toggle, places
+  navigate) and that the Win32 row drag arms from press plus pointer movement,
+  resolving the drop target under the pointer, because the previous
+  double-click-to-drag gesture made activation impossible.
+- Ledger resync: 50 files, 77,093 words, 257.0 pp (`meta/OUTLINE.md` and
+  `book/README.md` totals refreshed).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 257.0 pp;
+  `cargo test --features windows-backend --lib` green with the new runtime test
+  `list_double_click_activates_and_row_drag_arms_on_movement`.
+- Trigger: FS-311/B-485 execution (critical review of `gui_file_manager`).
 
 ## Pass 63 — Win32 visual styles, anchored layout, and the file-manager shell (B-482, 2026-09-24)
 

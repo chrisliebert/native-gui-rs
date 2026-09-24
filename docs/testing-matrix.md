@@ -113,8 +113,9 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 
 The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
-render its selection frame and handles, undo/redo the document command, and
-round-trip the result through `.ngrs-design.json`. The focused checks are:
+render its selection frame and handles, undo/redo the document command,
+crash-recover the committed design through the autosave journal (PLAN-003),
+and round-trip the result through `.ngrs-design.json`. The focused checks are:
 
 ```bash
 cargo check --example gui_wysiwyg_editor --features gtk-backend
@@ -281,7 +282,7 @@ walkthrough's own PASS/FAIL totals, run with default features):
 | `mock_taborder` | 28 | |
 | `mock_todo_board` | summary-only | internal asserts plus a `flow OK` line; exits non-zero on failure |
 | `mock_wizard` | 56 | |
-| `mock_wysiwyg_editor` | 16 | |
+| `mock_wysiwyg_editor` | 21 | |
 
 Demo-only natives without a headless twin — `gui_declarative_demo`,
 `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`,

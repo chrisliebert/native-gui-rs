@@ -13,16 +13,16 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW, CreateFontW, CreatePen,
-    CreateSolidBrush, DeleteDC, DeleteObject, EndPaint, EnumDisplayMonitors, FillRect, GetDC,
-    GetDIBits, GetMonitorInfoW, GetObjectW, GetStockObject, GetTextExtentPoint32W, InvalidateRect,
-    LineTo, MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
-    SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE,
-    BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
-    DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP,
-    HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW,
-    MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY,
-    TRANSPARENT, WHITE_BRUSH,
+    BeginPaint, ClientToScreen, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW,
+    CreateFontW, CreatePen, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
+    EnumDisplayMonitors, FillRect, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, GetStockObject,
+    GetTextExtentPoint32W, InvalidateRect, LineTo, MonitorFromWindow, MoveToEx, Polygon, Rectangle,
+    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode,
+    SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
+    BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
+    DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
+    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
+    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -55,21 +55,21 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT,
-    CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME,
-    DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, HIMAGELIST, ILC_COLOR32, ILC_MASK,
-    ImageList_Add, ImageList_Create, ImageList_Destroy, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW,
-    NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC,
-    TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW,
-    TBN_HOTITEMCHANGE, TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE,
-    TBSTYLE_FLAT, TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW,
-    TB_AUTOSIZE, TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
+    ImageList_Add, ImageList_Create, ImageList_Destroy, BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK,
+    BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, CCS_VERT, DATETIMEPICK_CLASSW,
+    DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT,
+    GDT_VALID, HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM,
+    NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON,
+    TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW, TBN_HOTITEMCHANGE,
+    TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE, TBSTYLE_FLAT,
+    TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE,
+    TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
     TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT,
     TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
-    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS,
-    TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW,
-    UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS,
-    UDS_SETBUDDYINT, UPDOWN_CLASSW,
+    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
+    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY,
+    UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT,
+    UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
@@ -82,7 +82,8 @@ use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDR
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo,
-    GetMenu, GetMessageW, GetParent, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowLongW,
+    GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow, GetWindowLongPtrW,
+    GetWindowLongW,
     GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, LoadCursorW, LoadImageW,
     MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassW,
     RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent, SetPropW, SetWindowLongPtrW,
@@ -92,9 +93,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT,
     GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY,
     LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
-    MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    MF_STRING, MSG, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT, WNDCLASSW, WNDPROC,
+    TPM_RIGHTBUTTON, WindowFromPoint, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
+    WNDCLASSW, WNDPROC,
     WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
     WS_VISIBLE, WS_VSCROLL,
 };
@@ -237,8 +240,9 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
     };
     let mut bits: *mut core::ffi::c_void = null_mut();
     let bitmap = unsafe {
-        CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)
-            .map_err(|error| GuiError::Backend(format!("toolbar icon DIB section failed: {error}")))?
+        CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).map_err(|error| {
+            GuiError::Backend(format!("toolbar icon DIB section failed: {error}"))
+        })?
     };
     if bits.is_null() {
         unsafe {
@@ -524,6 +528,12 @@ const WM_BRIDGED_TOOLBAR_HOVER: u32 = 0x801B;
 /// screen coordinates so the pump can hit-test the tool; lParam packs x/y the
 /// same way `WM_CONTEXTMENU` does.
 const WM_BRIDGED_TOOLBAR_CONTEXT: u32 = 0x801C;
+/// Listbox row-drag start (FS-311/B-485), bridged from
+/// `control_subclass_proc` once the pointer has moved past the system drag
+/// threshold with the left button down. A double-click therefore stays an
+/// activation instead of arming a drag; the pump resolves the widget from the
+/// message target and builds `DragStarted` from its current selection.
+const WM_BRIDGED_DRAG_START: u32 = 0x801D;
 /// `WM_DPICHANGED` itself; module scope so `window_proc` and the runtime
 /// tests share one definition.
 const WM_DPICHANGED: u32 = 0x02E0;
@@ -698,6 +708,12 @@ pub struct Win32Backend {
     widgets: HashMap<WidgetId, NativeWidget>,
     demo_cube_widgets: HashSet<WidgetId>,
     container_directions: HashMap<WidgetId, ContainerDirection>,
+    /// Uniform flow spacing between container children (DX-006b); the planner
+    /// falls back to `AUTO_LAYOUT_GAP` when unset.
+    container_gaps: HashMap<WidgetId, i32>,
+    /// Uniform content inset between a container's edges and its flow
+    /// children (DX-006b).
+    container_paddings: HashMap<WidgetId, i32>,
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
     /// Widgets hidden with `Ui::hide` (GALLERY-014, B-364). Hidden children
     /// are skipped by `layout_plan`, so their slot is freed for siblings
@@ -868,6 +884,8 @@ impl Win32Backend {
                 widgets: HashMap::new(),
                 demo_cube_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
+                container_gaps: HashMap::new(),
+                container_paddings: HashMap::new(),
                 child_order: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 widget_parents: HashMap::new(),
@@ -998,7 +1016,10 @@ impl Win32Backend {
         // B-483: tool icons render the portable art provider into a
         // per-toolbar image list (theme-aware and DPI-scaled), matching the
         // `Ui::stock_icon` contract instead of fabricating lane-specific art.
-        let previous_image_list = self.toolbars.get(&widget_id).and_then(|state| state.image_list);
+        let previous_image_list = self
+            .toolbars
+            .get(&widget_id)
+            .and_then(|state| state.image_list);
         let icon_scale = (data_grid_window_dpi(hwnd) / 96).clamp(1, 4);
         let icon_mode = self
             .theme
@@ -1389,6 +1410,25 @@ impl Win32Backend {
             });
         let horizontal = direction == ContainerDirection::Horizontal;
 
+        // DX-006b: the container's uniform flow spacing and content inset.
+        // Unset values keep the historical behaviour (taffy-free 8 px gap,
+        // no inset).
+        let gap = self
+            .container_gaps
+            .get(&parent_id)
+            .copied()
+            .unwrap_or(AUTO_LAYOUT_GAP)
+            .max(0);
+        let padding = self
+            .container_paddings
+            .get(&parent_id)
+            .copied()
+            .unwrap_or(0)
+            .max(0);
+        let inner_available = available.map(|(width, height)| {
+            ((width - 2 * padding).max(1), (height - 2 * padding).max(1))
+        });
+
         struct Planned {
             id: WidgetId,
             anchored: Option<(i32, i32)>,
@@ -1426,7 +1466,7 @@ impl Win32Backend {
                         | WidgetKind::TreeView
                 );
             if anchored.is_none() {
-                if let Some((available_width, available_height)) = available {
+                if let Some((available_width, available_height)) = inner_available {
                     // Match GTK Box behavior: flow children without an
                     // explicit size fill the assigned cross axis.
                     if horizontal {
@@ -1453,7 +1493,7 @@ impl Win32Backend {
                 // and the widget then kept its stale natural width - a
                 // 360 px folder tree inside a 303 px column spilled over the
                 // sibling pane (B-482).
-                if let Some((available_width, available_height)) = available {
+                if let Some((available_width, available_height)) = inner_available {
                     if horizontal {
                         height = height.min(available_height.max(1)).max(1);
                     } else {
@@ -1480,9 +1520,9 @@ impl Win32Backend {
         // the next pass' fit then shrank an explicit-sized sibling.
         {
             let mut cursor_main = if !horizontal && parent_kind == Some(WidgetKind::GroupBox) {
-                GROUPBOX_TITLE_INSET
+                GROUPBOX_TITLE_INSET + padding
             } else {
-                0
+                padding
             };
             let anchored_starts: Vec<i32> = planned
                 .iter()
@@ -1512,14 +1552,14 @@ impl Win32Backend {
                     child.width
                 } else {
                     child.height
-                }) + AUTO_LAYOUT_GAP;
+                }) + gap;
             }
         }
 
         // Main-axis fit: shrink flow children proportionally when their
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
-        if let Some((available_width, available_height)) = available {
+        if let Some((available_width, available_height)) = inner_available {
             let mut main_available = if horizontal {
                 available_width
             } else {
@@ -1533,7 +1573,7 @@ impl Win32Backend {
                 .filter(|child| child.anchored.is_none())
                 .count();
             if flow_count > 0 {
-                let gaps = AUTO_LAYOUT_GAP * (flow_count as i32 - 1);
+                let gaps = gap * (flow_count as i32 - 1);
                 let main_of = |child: &Planned| {
                     if horizontal {
                         child.width
@@ -1604,7 +1644,7 @@ impl Win32Backend {
                 .filter(|child| child.anchored.is_none())
                 .map(|child| if horizontal { child.width } else { child.height })
                 .sum::<i32>()
-                + AUTO_LAYOUT_GAP * (flow_count.saturating_sub(1) as i32);
+                + gap * (flow_count.saturating_sub(1) as i32);
             if total < main_available {
                 let split_index = planned.iter().position(|child| {
                     child.anchored.is_none()
@@ -1653,7 +1693,7 @@ impl Win32Backend {
                             child.width
                         } else {
                             child.height
-                        } + AUTO_LAYOUT_GAP;
+                        } + gap;
                     }
                     let target_end = target_start
                         + if horizontal {
@@ -1682,13 +1722,13 @@ impl Win32Backend {
             }
         }
 
-        let mut cursor_x = 0;
+        let mut cursor_x = padding;
         // Group boxes draw their caption on the frame's top edge; start the
         // children below that band so nothing overlaps the title.
         let mut cursor_y = if parent_kind == Some(WidgetKind::GroupBox) {
-            GROUPBOX_TITLE_INSET
+            GROUPBOX_TITLE_INSET + padding
         } else {
-            0
+            padding
         };
         let mut content_width = 0;
         let mut content_height = 0;
@@ -1704,14 +1744,19 @@ impl Win32Backend {
             content_height = content_height.max(y + child.height);
             if child.anchored.is_none() {
                 if horizontal {
-                    cursor_x = x + child.width + AUTO_LAYOUT_GAP;
+                    cursor_x = x + child.width + gap;
                 } else {
-                    cursor_y = y + child.height + AUTO_LAYOUT_GAP;
+                    cursor_y = y + child.height + gap;
                 }
             }
         }
 
-        Ok((placements, (content_width, content_height)))
+        // The leading inset is already in the cursors above; add the trailing
+        // inset so an auto-sized container reports the full content box.
+        Ok((
+            placements,
+            (content_width + padding, content_height + padding),
+        ))
     }
 
     /// Size a widget occupies in automatic layout: an explicit `set_size`
@@ -2465,6 +2510,10 @@ unsafe extern "system" fn control_subclass_proc(
     const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
     const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
     const WM_IME_COMPOSITION: u32 = 0x010F;
+    const WM_MOUSEMOVE: u32 = 0x0200;
+    const WM_LBUTTONDOWN: u32 = 0x0201;
+    const WM_LBUTTONUP: u32 = 0x0202;
+    const WM_CAPTURECHANGED: u32 = 0x0215;
 
     if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
         if let Some(snapshot) = read_a11y_snapshot(hwnd) {
@@ -2518,6 +2567,71 @@ unsafe extern "system" fn control_subclass_proc(
             };
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
         }
+    }
+    if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+        // Row drag arming (FS-311/B-485): remember where the press landed.
+        // The drag only starts once the pointer moves past the system drag
+        // threshold, so a plain click or double-click keeps its native
+        // behavior (selection, `LBN_DBLCLK` -> `Activated`).
+        let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
+        let _ = SetPropW(
+            hwnd,
+            w!("NGRS_DRAG_PRESS"),
+            Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
+        );
+        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+    }
+    if msg == WM_MOUSEMOVE
+        && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null()
+        && !GetPropW(hwnd, w!("NGRS_DRAG_PRESS")).0.is_null()
+        && GetPropW(hwnd, w!("NGRS_DRAG_ACTIVE")).0.is_null()
+    {
+        let press = GetPropW(hwnd, w!("NGRS_DRAG_PRESS")).0 as usize;
+        let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
+        let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
+        let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
+        let current_y = ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32;
+        let threshold_x = GetSystemMetrics(SM_CXDRAG).max(2);
+        let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
+        if (current_x - press_x).abs() > threshold_x
+            || (current_y - press_y).abs() > threshold_y
+        {
+            // Mark the drag before bridging so further moves stay silent.
+            let _ = SetPropW(hwnd, w!("NGRS_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
+        }
+    }
+    if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+        // A release only completes a drag when the pointer actually crossed
+        // the threshold; the drop target is resolved in screen space because
+        // the release goes to the captured drag source, not to the control
+        // under the pointer (cross-control drops: grid -> tree/places).
+        let dragging = !GetPropW(hwnd, w!("NGRS_DRAG_ACTIVE")).0.is_null();
+        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
+        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+        if dragging {
+            let mut point = POINT {
+                x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
+                y: ((((lparam.0 as u32) >> 16) & 0xFFFF) as u16) as i16 as i32,
+            };
+            let _ = ClientToScreen(hwnd, &mut point);
+            let target = WindowFromPoint(point);
+            let mut local = point;
+            let _ = ScreenToClient(target, &mut local);
+            let packed = ((local.x as u16) as usize) | (((local.y as u16) as usize) << 16);
+            let _ = PostMessageW(
+                Some(hwnd),
+                WM_BRIDGED_DROP,
+                WPARAM(packed),
+                LPARAM(target.0 as isize),
+            );
+        }
+    }
+    if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+        // The press was lost (another window took capture): disarm without
+        // bridging a drop.
+        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
+        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
     }
     if msg == WM_DESTROY {
         drop_a11y_snapshot(hwnd);
@@ -3629,6 +3743,13 @@ impl Backend for Win32Backend {
                 );
             }
 
+            if let Some(gap) = spec.container_gap {
+                self.container_gaps.insert(spec.id, gap.max(0));
+            }
+            if let Some(padding) = spec.container_padding {
+                self.container_paddings.insert(spec.id, padding.max(0));
+            }
+
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
             }
@@ -4478,6 +4599,20 @@ impl Backend for Win32Backend {
         } else {
             self.row_drag_sources.remove(&widget_id);
         }
+        // The control subclass arms the drag from raw mouse input, so the
+        // flag and the in-flight press state live as window properties
+        // (FS-311/B-485).
+        if let Some(hwnd) = self.widgets.get(&widget_id).map(|widget| widget.hwnd) {
+            unsafe {
+                if self.row_drag_sources.contains(&widget_id) {
+                    let _ = SetPropW(hwnd, w!("NGRS_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
+                } else {
+                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_SOURCE"));
+                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
+                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+                }
+            }
+        }
         if target {
             self.row_drop_targets.insert(widget_id);
         } else {
@@ -5025,6 +5160,30 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::ContainerScroll)?;
+
+        Ok(())
+    }
+
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ContainerGap)?;
+
+        self.container_gaps.insert(widget_id, gap.max(0));
+        self.reflow_from(widget_id)?;
+
+        Ok(())
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ContainerPadding)?;
+
+        self.container_paddings.insert(widget_id, padding.max(0));
+        self.reflow_from(widget_id)?;
 
         Ok(())
     }
@@ -7585,6 +7744,38 @@ impl Win32Backend {
             });
         }
 
+        if msg.message == WM_BRIDGED_DRAG_START {
+            // The control subclass saw the pointer cross the drag threshold
+            // while the button was down (FS-311/B-485); the selected rows are
+            // the drag payload.
+            if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                if self.row_drag_sources.contains(&widget_id) {
+                    let mut indices = self
+                        .widgets
+                        .get(&widget_id)
+                        .map(|widget| unsafe { list_box_selected_indices(widget.hwnd) })
+                        .unwrap_or_default();
+                    if indices.is_empty() {
+                        // `LB_GETSELITEMS` only reports multiple-selection
+                        // list boxes; single-select widgets carry their row
+                        // in `LB_GETCURSEL`.
+                        if let Some((_, Some(index))) = self
+                            .widgets
+                            .get(&widget_id)
+                            .map(|widget| unsafe { list_box_selection(widget.hwnd) })
+                        {
+                            indices.push(index);
+                        }
+                    }
+                    if !indices.is_empty() {
+                        self.active_drag = Some((widget_id, indices.clone()));
+                        return Some(UiEvent::DragStarted { widget_id, indices });
+                    }
+                }
+            }
+            return None;
+        }
+
         if msg.message == WM_BRIDGED_DROP {
             // WM_LBUTTONUP bridge: if a row drag is in progress and the
             // release happened over a drop target, hit-test the row and emit.
@@ -7817,23 +8008,11 @@ impl Win32Backend {
                 index: None,
             }),
             WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
-                if notification_code == LBN_DBLCLK
-                    && self.row_drag_sources.contains(&widget_id) =>
-            {
-                // Listbox-based first cut: double-click picks up the selected
-                // rows; the drop lands on WM_LBUTTONUP over a drop target.
-                let indices = list_box_selected_indices(source_hwnd);
-                if indices.is_empty() {
-                    None
-                } else {
-                    self.active_drag = Some((widget_id, indices.clone()));
-                    Some(UiEvent::DragStarted { widget_id, indices })
-                }
-            }
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
                 if notification_code == LBN_DBLCLK =>
             {
-                // Non-drag-source double-click activates the row.
+                // Double-click always activates the row. A row drag arms from
+                // press plus pointer movement in `control_subclass_proc`, so
+                // the two gestures no longer compete (FS-311/B-485).
                 let (_, index) = list_box_selection(source_hwnd);
                 Some(UiEvent::Activated { widget_id, index })
             }
@@ -10247,6 +10426,162 @@ mod tests {
             !unsafe { IsWindowVisible(grid2_hwnd) }.as_bool(),
             "the dual-pane grid starts hidden"
         );
+    }
+
+    /// Runtime evidence for FS-311/B-485: double-clicking a drag-source list
+    /// row reports `Activated` (it no longer arms a drag), a press plus
+    /// pointer movement past the system drag threshold reports `DragStarted`
+    /// with the current selection, and the release over a drop target reports
+    /// `Dropped` with the row hit-tested under the pointer.
+    #[test]
+    fn list_double_click_activates_and_row_drag_arms_on_movement() {
+        let _guard = native_test_guard();
+        const WM_COMMAND: u32 = 0x0111;
+        const WM_MOUSEMOVE: u32 = 0x0200;
+        const WM_LBUTTONDOWN: u32 = 0x0201;
+        const WM_LBUTTONUP: u32 = 0x0202;
+        const LBN_DBLCLK: u16 = 3;
+
+        let backend = Win32Backend::new("NgrsRowDragSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Drag smoke"))
+            .expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("direction");
+        let grid = ui.create(WidgetKind::ListView, None).expect("grid");
+        let tree = ui.create(WidgetKind::TreeView, None).expect("tree");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, grid).expect("attach grid");
+        ui.attach(column, tree).expect("attach tree");
+        ui.set_data_list_items(
+            grid,
+            &["dir   docs".to_owned(), "file  notes.txt".to_owned()],
+        )
+        .expect("grid rows");
+        ui.set_tree_items(tree, &[crate::TreeItem::new("Home")])
+            .expect("tree rows");
+        ui.set_selected_index(grid, 1).expect("select row");
+        ui.set_row_drag(grid, true, false).expect("grid drag source");
+        ui.set_row_drag(tree, false, true).expect("tree drop target");
+        ui.show(window).expect("show");
+
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let tree_hwnd = ui.backend().widgets.get(&tree).expect("tree").hwnd;
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        // The drop target is resolved in screen space, so raise this window
+        // above any window a previous test left on screen.
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+            let _ = SetForegroundWindow(window_hwnd);
+        }
+
+        // A double-click activates the selected row and never arms a drag.
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_COMMAND,
+                Some(WPARAM((LBN_DBLCLK as usize) << 16)),
+                Some(LPARAM(grid_hwnd.0 as isize)),
+            );
+        }
+        let mut activated = None;
+        let mut drag_started = false;
+        for _ in 0..64 {
+            match ui.poll_event().expect("poll") {
+                Some(UiEvent::Activated { widget_id, index }) if widget_id == grid => {
+                    activated = index;
+                    break;
+                }
+                Some(UiEvent::DragStarted { .. }) => drag_started = true,
+                Some(_) | None => {}
+            }
+        }
+        assert_eq!(
+            activated,
+            Some(1),
+            "double-click activates the selected row"
+        );
+        assert!(!drag_started, "a double-click never arms a row drag");
+
+        // Press plus movement past the drag threshold arms the drag.
+        unsafe {
+            let press = 10usize | (10usize << 16);
+            let _ = SendMessageW(
+                grid_hwnd,
+                WM_LBUTTONDOWN,
+                Some(WPARAM(1)),
+                Some(LPARAM(press as isize)),
+            );
+            let moved = 90usize | (90usize << 16);
+            let _ = SendMessageW(
+                grid_hwnd,
+                WM_MOUSEMOVE,
+                Some(WPARAM(1)),
+                Some(LPARAM(moved as isize)),
+            );
+        }
+        let mut started = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::DragStarted { widget_id, indices }) = ui.poll_event().expect("poll")
+            {
+                if widget_id == grid {
+                    started = Some(indices);
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            started.as_deref(),
+            Some([1usize].as_slice()),
+            "moving past the drag threshold starts the drag with the selection"
+        );
+
+        // Release over the tree: the drop lands on the row under the pointer
+        // (the release goes to the captured source, so the subclass resolves
+        // the target in screen space).
+        let mut tree_rect = RECT::default();
+        unsafe {
+            GetWindowRect(tree_hwnd, &mut tree_rect).expect("tree rect");
+        }
+        let mut point = POINT {
+            x: tree_rect.left + 12,
+            y: tree_rect.top + 8,
+        };
+        unsafe {
+            let _ = ScreenToClient(grid_hwnd, &mut point);
+        }
+        let release = ((point.x as u16) as usize) | (((point.y as u16) as usize) << 16);
+        unsafe {
+            let _ = SendMessageW(
+                grid_hwnd,
+                WM_LBUTTONUP,
+                Some(WPARAM(0)),
+                Some(LPARAM(release as isize)),
+            );
+        }
+        let mut dropped = None;
+        for _ in 0..64 {
+            if let Some(UiEvent::Dropped {
+                widget_id,
+                target_index,
+                source_indices,
+            }) = ui.poll_event().expect("poll")
+            {
+                dropped = Some((widget_id, target_index, source_indices));
+                break;
+            }
+        }
+        assert_eq!(
+            dropped,
+            Some((tree, 0, vec![1usize])),
+            "the release over the tree drops the dragged row onto the row under the pointer"
+        );
+
+        ui.remove(window).ok();
     }
 
     /// GALLERY-012 runtime evidence: stored row/col metrics feed the grid's
@@ -13005,6 +13340,24 @@ mod tests {
             buttons[3].fsStyle & BTNS_SHOWTEXT as u8,
             0,
             "no-art tools keep their label"
+        );
+
+        // A patch that adds art rebuilds the list (the previous list is
+        // released and the new raster takes slot 2).
+        ui.update_tool(
+            toolbar,
+            ToolId(4),
+            toolbar::ToolUpdate::new().with_icon(IconRole::Search),
+        )
+        .expect("patch art onto Plain");
+        let rebuilt = unsafe {
+            SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0
+        };
+        assert_ne!(rebuilt, 0, "the rebuilt toolbar keeps an image list");
+        assert_eq!(
+            unsafe { ImageList_GetImageCount(HIMAGELIST(rebuilt)) },
+            3,
+            "the rebuilt list carries the newly added raster"
         );
 
         // The image list dies with the control.

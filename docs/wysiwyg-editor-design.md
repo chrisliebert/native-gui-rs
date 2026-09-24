@@ -11,6 +11,7 @@ Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions des
 - r3 (this document): absolute-position editing with an optional taffy flow mode measured through the library's own `compute_layout`; explicit library additions (Canvas, pointer/keyboard events, `remove_widget`/`reparent`, serde derives on metadata enums); undo/redo command model with gesture coalescing; re-sequenced M16 sub-milestones and revised Phase 3 estimate.
 - r4: deepened every area — drag-threshold rules, per-widget inspector field mapping, node model invariants, command coalescing and history, complete JSON schema with validation errors and migrations, editor event wiring with scene throttling, accessibility contract, performance bounds, a scripted mock scenario, and expanded risks and open questions.
 - r5 (this document): two polish passes — reordered the Canvas API sketch and merged duplicate Mock bullets, added the JSON `props` camelCase convention and the flow-layout schema row, and re-checked all cross-references after renumbering.
+- r6: autosave journal and crash recovery (§4.11) — versioned journal envelope under `app_data_dir`, atomic tmp+rename writes with a last-good backup, at-rest flushing so committed edits are never lost to a kill, the launch recovery prompt, and the dirty guard on New/Open/Exit.
 
 ## 1. Overview and goals
 
@@ -94,7 +95,7 @@ Run preview builds a real `Ui<B>` with the editor's own backend type (GTK on Lin
 
 ### 3.5 Save, open, and export
 
-Files use the `.ngrs-design.json` extension with the versioned schema in section 4.6. Open validates the schema and reports field-level errors in a dialog. Export emits the same JSON; importing into app code is demonstrated with a code snippet in the tutorial.
+Files use the `.ngrs-design.json` extension with the versioned schema in section 4.6. Open validates the schema and reports field-level errors in a dialog. Export emits the same JSON; importing into app code is demonstrated with a code snippet in the tutorial. Committed edits are additionally protected by the autosave journal (§4.11): if the editor is killed without saving, the next launch offers to recover them, and New/Open/Exit ask before discarding unsaved work.
 
 ## 4. Architecture
 
@@ -281,6 +282,35 @@ The editor shell owns two `Ui` instances of the same backend type: the editor `U
 - Documents cap at 10,000 nodes; scene rebuilds run at most 60 Hz behind the dirty flag; `PointerMove` events are coalesced per frame tick.
 - Text primitives use a single font cache; above 5,000 primitives the grid-dot overlay switches off automatically.
 - Preview refresh is a full rebuild on Run; per-edit diffing (only `set_*` for changed nodes) is v2.
+
+### 4.11 Autosave journal and recovery (`journal.rs`, PLAN-003 / B-294)
+
+Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`native-gui-rs/wysiwyg-editor/autosave.ngrs-journal.json`).
+
+```json
+{
+  "schema": "ngrs-design-journal",
+  "version": 1,
+  "checkpoint": 7,
+  "designPath": "…/design.ngrs-design.json",
+  "document": { "schema": "ngrs-design", "version": 1, "window": { … }, "nodes": [ … ] }
+}
+```
+
+| Rule | Behavior |
+|---|---|
+| `schema` / `version` | must equal `ngrs-design-journal` / `1`; a newer version is refused and never overwritten (an older build cannot destroy newer recovery data; the embedded design version is gated by §4.6) |
+| `checkpoint` | committed-edit counter at snapshot time; the shell's own counter drives the dirty guard and is preserved across recovery |
+| `designPath` | where the design was last saved from (`null` = never saved); recovery metadata only, the journal itself is never a save target |
+| `document` | the exact §4.6 payload, re-validated on read; an invalid embedded design counts as corruption |
+| Atomicity | write to `*.tmp` in the same folder, move the previous journal to `*.bak`, then rename into place — a reader sees the old or the new file, never a torn one |
+| Last-good copy | an unreadable current file falls back to `*.bak`, flagged `from_backup` in the recovery prompt |
+| Debounce | commits mark the journal dirty; while a gesture is active writes coalesce (`DEFAULT_DEBOUNCE_MS` = 1500), and the shell force-flushes whenever the interaction machine is idle, on `Save`, and on exit — so committed edits are on disk before the editor goes quiet |
+| Clearing | a successful save or load and the explicit Discard action remove the journal; `reset` journals the fresh document as unsaved work |
+| Recovery UX | on launch the shell inspects the journal: recoverable state opens a prompt (Recover / Discard / Later — Later keeps the file and asks again next launch), a newer version is reported in the status line and left untouched |
+| Dirty guard | New, Open, and Exit ask through `Ui::show_confirm_dialog` when committed edits are unsaved; declining keeps the current design |
+
+Validation interacts with the document invariants at save/journal time; a regression this exposed — two sibling placements sharing `z: 0`, which made every save of a multi-placement design fail — is fixed by assigning the next sibling stacking order at placement (`DesignDocument::next_z`).
 
 ## 5. Library additions (doc-first, Mock + GTK + Win32 parity)
 

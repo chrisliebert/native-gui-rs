@@ -116,12 +116,17 @@ manipulation:
 - **Dual pane**: a second grid pre-created hidden (no re-parenting), with its own
   model; the View menu toggles it. Creating both panes up front and toggling
   visibility is the pattern; window surgery is not.
-- **Shell polish** (`B-482`): the breadcrumb chain moved to its own row below the
+- **Shell polish** (`B-482`/`B-485`): the breadcrumb chain moved to its own row below the
   navigation row (four buttons plus path and filter fields left no room, and the
-  last crumbs were pushed past the window edge), and grid rows lead with a plain
+  last crumbs were pushed past the window edge), grid rows lead with a plain
   `dir`/`img`/`txt`/`zip`/`snd`/`vid`/`pdf` tag instead of an emoji glyph — a GDI
   list box has no color-emoji fallback, so the emoji set rendered as tofu boxes on
-  the Windows lane.
+  the Windows lane — and double-click finally means "go": the shell consumes
+  `UiEvent::Activated` to enter folders, launch files, toggle tree nodes, and
+  switch places. That needed the Win32 gesture split too: a row drag now arms from
+  press plus pointer movement (the old double-click-to-drag made activation
+  impossible), and the release hit-tests the control under the pointer so rows
+  drag from the grid onto the tree or places.
 
 One decision in this phase deserves its own paragraph, because it is exactly the
 kind of judgment call this book exists to make legible: **the file grid switched

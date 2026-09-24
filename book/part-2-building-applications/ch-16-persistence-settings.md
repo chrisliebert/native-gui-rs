@@ -52,10 +52,10 @@ choose the root — never invent one.
 
 ## The durable-save pattern
 
-The todo board went through a real hardening pass (defense review items `B-020`,
-`B-016`) and emerged with a four-part pattern that every other application in the
-repository now approximates. Adopt all four parts; each one exists because its
-absence caused a real defect.
+The todo board (`examples/common/todo_board.rs`) went through a real hardening
+pass (defense review items `B-020`, `B-016`) and emerged with a four-part pattern
+that every other application in the repository now approximates. Adopt all four
+parts; each one exists because its absence caused a real defect.
 
 ### 1. Version the schema, and gate on it
 

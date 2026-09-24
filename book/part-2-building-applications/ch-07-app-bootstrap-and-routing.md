@@ -30,7 +30,7 @@ flowchart LR
 
 *Figure 7.1: Typed routing turns normalized events into application messages; only the `Ui` setters cross back to the backend.*
 
-The trait is three methods and one enum — and every one of them earns its place:
+The `App` trait (`src/app.rs`) is three methods and one enum — and every one of them earns its place:
 
 ```rust
 pub trait App<B: Backend> {

@@ -3656,6 +3656,22 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_container_gap(&mut self, widget_id: WidgetId, _gap: i32) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ContainerGap)?;
+        // Flow containers arrange children through the `Ui`/taffy computed
+        // layout, so the shared taffy sync in `Ui::set_container_gap` is this
+        // lane's mapping (matches `set_container_direction`).
+        Ok(())
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, _padding: i32) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ContainerPadding)?;
+        // See `set_container_gap`: the computed layout carries the inset.
+        Ok(())
+    }
+
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DrawDemoCube)?;

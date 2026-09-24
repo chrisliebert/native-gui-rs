@@ -171,6 +171,11 @@ pub enum WidgetProperty {
     ContainerDirection,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
     ContainerScroll,
+    /// Spacing between flow children (`Container`, `GroupBox`).
+    ContainerGap,
+    /// Inset between the container edges and its flow children (`Container`,
+    /// `GroupBox`).
+    ContainerPadding,
     /// Retained drawing scene (`Canvas`).
     CanvasScene,
     /// Raster paint surface (`Canvas`).
@@ -224,6 +229,8 @@ impl WidgetProperty {
         WidgetProperty::LinkUrl,
         WidgetProperty::ContainerDirection,
         WidgetProperty::ContainerScroll,
+        WidgetProperty::ContainerGap,
+        WidgetProperty::ContainerPadding,
         WidgetProperty::CanvasScene,
         WidgetProperty::CanvasSurface,
         WidgetProperty::CloseGuard,
@@ -289,6 +296,9 @@ impl WidgetProperty {
                 WidgetKind::GroupBox,
                 WidgetKind::SplitPane,
             ],
+            WidgetProperty::ContainerGap | WidgetProperty::ContainerPadding => {
+                &[WidgetKind::Container, WidgetKind::GroupBox]
+            }
             WidgetProperty::CanvasScene | WidgetProperty::CanvasSurface => &[WidgetKind::Canvas],
             WidgetProperty::CloseGuard
             | WidgetProperty::LayoutRoot
@@ -339,6 +349,8 @@ impl WidgetProperty {
             WidgetProperty::LinkUrl => "set_link_url",
             WidgetProperty::ContainerDirection => "set_container_direction",
             WidgetProperty::ContainerScroll => "set_container_scroll",
+            WidgetProperty::ContainerGap => "set_container_gap",
+            WidgetProperty::ContainerPadding => "set_container_padding",
             WidgetProperty::CanvasScene => "set_canvas_scene",
             WidgetProperty::CanvasSurface => "set_canvas_surface",
             WidgetProperty::CloseGuard => "set_close_guard",
@@ -708,6 +720,12 @@ pub struct WidgetSpec {
     pub container_scroll_vertical: bool,
     /// Container horizontal scroll setting.
     pub container_scroll_horizontal: bool,
+    /// Uniform spacing between flow children in logical pixels
+    /// (`Container`, `GroupBox`); negatives clamp to 0.
+    pub container_gap: Option<i32>,
+    /// Uniform inset between the container edges and its flow children in
+    /// logical pixels (`Container`, `GroupBox`); negatives clamp to 0.
+    pub container_padding: Option<i32>,
     /// Preferred widget size as `(width, height)` in logical pixels.
     pub size: Option<(i32, i32)>,
     /// Preferred widget position as `(x, y)` in logical pixels.
@@ -799,6 +817,8 @@ impl WidgetSpec {
             },
             container_scroll_vertical: false,
             container_scroll_horizontal: false,
+            container_gap: None,
+            container_padding: None,
             size: None,
             position: None,
             data_list_items: Vec::new(),
@@ -872,6 +892,19 @@ impl WidgetSpec {
     pub fn with_container_scroll(mut self, vertical: bool, horizontal: bool) -> Self {
         self.container_scroll_vertical = vertical;
         self.container_scroll_horizontal = horizontal;
+        self
+    }
+
+    /// Sets the uniform flow spacing between container children.
+    pub fn with_container_gap(mut self, gap: i32) -> Self {
+        self.container_gap = Some(gap.max(0));
+        self
+    }
+
+    /// Sets the uniform inset between the container edges and its flow
+    /// children.
+    pub fn with_container_padding(mut self, padding: i32) -> Self {
+        self.container_padding = Some(padding.max(0));
         self
     }
 

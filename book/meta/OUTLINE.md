@@ -103,7 +103,7 @@ figure, and the Pass 50 deep prose polish across the front matter and Part I;
 and the Appendix A/C completeness rows, the Chapter 10 headless menu test, the
 Chapter 13 typo fixes, and the IRB-001 wording pass):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,027 words ≈ **256.8 pages** (`python scripts/check_book.py --pages` is
+77,093 words ≈ **257.0 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -120,7 +120,7 @@ above.
 | Part V | 74 | 26.9 |
 | Part VI | 26 | 11.1 |
 | Appendices | 35 | 14.9 |
-| **Total** | **523** | **256.8** |
+| **Total** | **523** | **257.0** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

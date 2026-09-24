@@ -11,6 +11,7 @@ pub mod commands;
 pub mod coverage;
 pub mod document;
 pub mod interaction;
+pub mod journal;
 pub mod json;
 pub mod preview;
 pub mod shell;
