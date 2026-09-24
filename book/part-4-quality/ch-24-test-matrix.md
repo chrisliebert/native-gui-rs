@@ -32,7 +32,7 @@ flowchart LR
 | `L0` | It compiles (against real platform bindings where applicable) | `cargo check --features <lane>` |
 | `L1` | Unit semantics: setters, guards, defaults, model rules | `cargo test` on Mock |
 | `L2` | Functional flows: graph lifecycle, event pipelines, app walkthroughs | `cargo test` + `mock_*` binaries |
-| `L3` | Native smoke: the app launches on the lane and survives real initialization | headless `xvfb` runs; Windows smoke scripts; Cocoa `MATRIX-007` |
+| `L3` | Native smoke: the app launches on the lane and survives real initialization | headless `xvfb` runs; Windows smoke scripts; Cocoa's `MATRIX-007` once live evidence lands |
 | `L4` | Visual evidence: per-widget screenshots captured with a manifest | `scripts/capture_*.sh` + gallery |
 
 Two properties of this scale matter:
@@ -57,7 +57,7 @@ is the canonical live matrix once implemented. The named cells:
 | `MATRIX-004` | Linux / GTK | Headless smoke of `gui_*` examples under Xvfb | CI smoke job |
 | `MATRIX-005` | Linux / GTK | Screenshot capture + manifest verification | Scheduled/manual capture |
 | `MATRIX-006` | macOS / Mock | Headless suite on the macOS runner | CI (macOS job) |
-| `MATRIX-007` | macOS / Cocoa | Cocoa smoke evidence (Chapter 21) | CI/macOS hosts |
+| `MATRIX-007` | macOS / Cocoa | Cocoa smoke evidence (recorded compile-only today, Chapter 21) | CI/macOS hosts |
 
 When you hear "which cell covers this?" the answer is a pair: a lane and a level.
 The book uses the same grammar when it states evidence for claims.

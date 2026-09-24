@@ -33,6 +33,39 @@ The plans share a discipline worth noting even if you never read them: each has
 **capacity models** — strategy with exit conditions, not wish lists. When this book
 says "planned," it means "has a row, a design, and a gate in one of these."
 
+Laid on one axis, the five-year horizon reads like this (durations are the plan's
+own quarters; the WebView band is deliberately split because its entry gate must
+pass before its build phase starts):
+
+```mermaid
+gantt
+    title Five-year horizon (2026 Q4 - 2031 Q3) from docs/five-year-concurrent-execution-plan.md
+    dateFormat YYYY-MM-DD
+    axisFormat %Y
+    section Desktop
+    Cocoa baseline to parity        :d1, 2026-10-01, 2027-09-30
+    Release hardening to v1 RC      :d2, 2027-10-01, 2028-09-30
+    Maintenance to LTS              :d3, 2028-10-01, 2031-09-30
+    section Canvas
+    Audit, RFC, renderer, core      :c1, 2026-10-01, 2027-09-30
+    Images, text, damage, export    :c2, 2027-10-01, 2028-09-30
+    Extensions and migration        :c3, 2028-04-01, 2028-12-31
+    section Advanced controls
+    PropertyGrid model to GA        :a1, 2026-10-01, 2029-06-30
+    StyledText provider to GA       :a2, 2027-04-01, 2029-09-30
+    WebView entry gate              :a3, 2027-04-01, 2027-09-30
+    WebView build to GA candidate   :a4, 2029-07-01, 2031-03-31
+    section Mobile
+    Android host to GA gate         :m1, 2027-10-01, 2029-06-30
+    iOS foundation to GA candidate  :m2, 2029-04-01, 2031-03-31
+```
+
+*Figure 35.1: The five-year execution plan's tracks at a glance (desktop, Canvas,
+the three advanced-control families, and the two mobile hosts), placed on their
+quarters — every band carries quarterly gates and kill criteria in the source
+document, and the mobile bands run on the v2+ reduced plan until ownership is
+funded (Chapter 35's capacity section).*
+
 ## Mobile: different semantics, not a checkbox
 
 The mobile plan is explicit that Android and iOS are **not** "the desktop library
@@ -41,18 +74,18 @@ the application lifecycle and event loop, and Rust participates as a hosted libr
 resources are opaque handles rather than filesystem paths; release gates and
 semantic profiles differ. That is why the answer to "does native-gui-rs support
 mobile?" is a document reference, not a yes — and why desktop application code
-should not be shaped around mobile hopes today. The `B-101`…`B-117` rows are the
-work program.
+should not be shaped around mobile hopes today. The `B-101`…`B-117` rows in
+`docs/backlog.md` are the work program.
 
 ## Maturity by program
 
 An honest three-tier ledger at the tracked version:
 
 **Shipped and evidenced (desktop core).** The shared model; Mock/GTK4/Win32 lanes
-with the test matrix and screenshots; the example suite including six app-scale
-applications; accessibility metadata with the Win32 bridge; focus, theming, and art
-capability models; async proxy; the file-manager, paint, gallery, and builder
-example programs at their documented scopes.
+with the test matrix and screenshots; the example suite including the app-scale
+applications the Part V case studies cover; accessibility metadata with the Win32
+bridge; focus, theming, and art capability models; async proxy; the file-manager,
+paint, gallery, and builder example programs at their documented scopes.
 
 **In progress, with named gaps.** Cocoa (skeleton + design + verification workflow);
 advanced-controls families (property model landed; hosting spike proven Mock+Win32;

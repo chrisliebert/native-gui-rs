@@ -80,9 +80,9 @@ fn main() -> GuiResult<()> {
 ```
 
 A real application does not need the `main`-level guard — it ships with a backend
-feature enabled. The guard exists so that this example, which is also the tutorial's,
-runs meaningfully under `cargo run --example first_app` with default (empty) features
-in CI.
+feature enabled. The guard exists so that this example — which doubles as the
+tutorial's — runs meaningfully under `cargo run --example first_app` with default
+(empty) features in CI.
 
 ![Minimal native window control on Windows](../../docs/screenshots/windows/widgets/gui_widget_window.png)
 *Figure 3.1: A minimal native window frame initialized with system chrome on Windows Win32 (gui_widget_window).*

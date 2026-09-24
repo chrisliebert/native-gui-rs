@@ -33,8 +33,10 @@ flowchart TB
 
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
 
-The `Backend` trait is long. Averaging the method groups below, it carries on the
-order of a hundred methods. That length is a feature: the trait answers, statically
+The `Backend` trait is long — between its required methods and its provided
+defaults, it carries eighty methods across thirteen subsystems (the index lives in
+the trait's own doc comment, so `cargo doc` shows what this chapter shows). That
+length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no
 capability hidden in a platform's extras, no method that only Win32 has. Everything
 crosses through here, which is why the shared model can be genuinely platform-free
@@ -50,6 +52,24 @@ documentation.
 
 Below, each group with its purpose and the guarantees that matter. Signatures are
 abbreviated; `src/ui.rs` is the reference for the exact list at the tracked version.
+
+The thirteen subsystems and the eight sections that teach them:
+
+| Subsystem | Methods | Section |
+|---|---|---|
+| Lifecycle & composition | 8 | §1 |
+| Property setters | 12 | §2 |
+| Layout & placement | 5 | §2 |
+| Collections & models | 8 | §3 |
+| Presentation & styling | 5 | §2 |
+| Tool strips | 2 | §2 |
+| Menus | 10 | §4 |
+| Dialogs & close guards | 5 | §5 |
+| Clipboard & data directory | 3 | §5 |
+| Focus & accessibility | 4 | §6 |
+| Theming & stock art | 7 | §6 |
+| Canvas, GPU & displays | 7 | §7 |
+| Events, tasks & advanced hosting | 4 | §8 |
 
 ### 1. Construction and composition
 
@@ -109,6 +129,12 @@ and the backends cannot drift apart; every desktop lane (Mock, Win32, Cocoa, and
 GTK) derives from the table today. A method that
 *cannot exist* on a lane yet — like a folder picker or an image fit mode — takes a
 **capability-refusing default**, discussed below.
+
+Two newer families belong to this group by name: the **tool-strip setters**
+(`set_toolbar_items`, `set_toolbar_orientation` — NPC-007; refusal-by-default until a
+lane composes a toolbar, Chapter 5) and the **picker data setters**
+(`set_color_dialog_data`, `set_font_dialog_data` — NPC-003/NPC-005; the same refusal
+rule until the native chooser mappings land).
 
 ### 3. Content: lists, trees, grids
 
@@ -193,6 +219,10 @@ fn get_vulkan_canvas_handle(&self, id: WidgetId) -> GuiResult<VulkanCanvasHandle
 
 The handle enum is where platform difference becomes data (Chapter 14) — one
 variant per native surface kind plus Mock's token.
+
+Display and monitor metrics ride the same group: `display_capabilities()`,
+`displays()`, and `primary_display()` (CAP-005) report monitor work areas and scale
+factors — Win32 with runtime evidence, GTK/Cocoa lanes tracked as `B-383`.
 
 ### 8. Events and tasks
 
@@ -334,7 +364,7 @@ first.
 2. Trace `set_selected_indices` from `Ui` through the Win32 and GTK implementations
    in `src/backend/`. Identify the kind guard, the state update, and the native call
    in each.
-3. Sketch (on paper) the arms a `create_widget` match needs for the 27 `WidgetKind`
+3. Sketch (on paper) the arms a `create_widget` match needs for the 30 `WidgetKind`
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 

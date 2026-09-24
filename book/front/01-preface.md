@@ -2,8 +2,8 @@
 
 ## The problem this book solves
 
-There is a decision every Rust desktop developer eventually faces: how do you put a
-window on screen?
+Every Rust desktop developer eventually faces the same decision: how do you put a
+window on the screen?
 
 The easy answer of the last decade has been to embed a browser. You write the
 interface once in HTML and CSS, wrap it in a native shell, and ship it everywhere. It
@@ -33,8 +33,8 @@ each platform:
   without a display server.
 
 This book is the complete guide to that library: how to build applications with it,
-how each backend is implemented, how the project proves its quality, and what the
-road ahead looks like.
+how each backend is implemented, how the project proves its quality, and where the
+road ahead leads.
 
 ## Who this book is for
 
@@ -104,8 +104,8 @@ This book is a living document, and it is honest about that:
    voice, terminology, sample rules, and chapter structure; `book/meta/OUTLINE.md`
    tracks the page targets and current progress.
 4. **Every significant revision is logged** in `book/meta/polish-log.md`. The first
-   draft was followed by twenty recorded polish passes; maintenance updates continue
-   that log, newest first.
+   draft was followed by twenty recorded polish passes; maintenance updates have
+   continued the log ever since, newest first.
 5. **A dedicated skill drives maintenance.** Contributors and agent sessions update
    the book through the `book-update` workflow, which finds the chapters affected by
    a change, applies the style rules, and records the revision.
@@ -126,7 +126,8 @@ manuscript stands at any moment.
   development, with a pointer to the tracking item in `docs/backlog.md`.
 - Backlog references appear as `B-nnn`, the ID scheme used by the repository's shared
   backlog; `MATRIX-nnn` refers to the platform matrix rows in
-  `plan/infrastructure-testing-matrix-1.md`.
+  `plan/infrastructure-testing-matrix-1.md`. The full code lookup lives in
+  [How to Read This Book](02-reading-paths.md).
 
 ## Getting the code
 

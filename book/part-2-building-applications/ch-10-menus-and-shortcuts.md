@@ -148,11 +148,11 @@ The same reasoning now has a shared model behind it. `WidgetKind::Toolbar` (NPC-
 B-098) replaces ad-hoc horizontal `Container`s of buttons with `Ui::set_toolbar_items`
 plus stable `ToolId`s, and reports activation through `ToolActivated`/`ToolToggled`
 instead of a bare `Clicked` — so the deferred-action pattern keeps one implementation,
-while the model owns radio exclusivity and tool state. Win32 composes the real control
-(NPC-008a, B-390) and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk the model
-end to end — including the lane's answer for a runtime orientation switch — while GTK4
-and Cocoa still refuse the kind with the typed `UnsupportedWidget("toolbar")` error
-until their compositions land (Chapter 5).
+while the model owns radio exclusivity and tool state. Win32 (NPC-008a, B-390) and GTK4 (B-435)
+compose the real control, and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk
+the model end to end — including each lane's answer for a runtime orientation
+switch — while Cocoa still refuses the kind with the typed
+`UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
 
 ![Native Toolbar control with icon tools](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
 *Figure 10.2: Native toolbar strip composed on Windows Win32 with checkable, radio, and push tools (gui_widget_toolbar).*
@@ -247,7 +247,7 @@ accelerator-driven items.
 ## A full menu-bar blueprint
 
 Across the repository's applications, a conventional desktop menu bar settles into
-the same six-topology, and the file manager's bar is the fullest worked example:
+the same six-menu topology, and the file manager's bar is the fullest worked example:
 
 | Menu | Items (with shortcuts) | Notes |
 |---|---|---|

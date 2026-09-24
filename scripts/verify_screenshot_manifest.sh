@@ -5,7 +5,8 @@
 #
 # Checks:
 #   1. every examples/gui_widget_*.rs has exactly one manifest entry (and none orphaned)
-#   2. every entry has status "captured" and its PNG exists and is non-blank (> 1 KB)
+#   2. every entry has status "captured" and its PNG exists, is not truncated, and
+#      does not decode to a single uniform colour
 #   3. every gui_widget_* image reference in the gallery resolves to a manifest entry
 #   4. every manifest entry is referenced from the gallery
 #
@@ -34,6 +35,76 @@ import json, os, re, sys
 
 manifest_path, gallery_path, examples_dir = sys.argv[1], sys.argv[2], sys.argv[3]
 errors = []
+
+
+def png_uniform_colour(path):
+    """Return the uniform pixel colour when every pixel decodes identically.
+
+    A byte-size floor cannot separate a sparse-but-valid capture (the Linux
+    spin-box cell is ~850 bytes) from a blank frame (a uniform 640x420 white
+    PNG compresses to ~1.4 KB), so the image is decoded and tested instead.
+    Unknown filters or layouts return None and are left to visual review.
+    """
+    import struct, zlib
+
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, width, height, bit_depth, color_type, idat = 8, 0, 0, 0, 0, b""
+    while pos + 12 <= len(data):
+        (length,) = struct.unpack(">I", data[pos : pos + 4])
+        ctype = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            width, height, bit_depth, color_type = struct.unpack(">IIBB", chunk[:10])
+        elif ctype == b"IDAT":
+            idat += chunk
+        elif ctype == b"IEND":
+            break
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(color_type)
+    if not width or not height or bit_depth != 8 or channels is None:
+        return None
+    stride = width * channels
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        return None
+    prev = bytearray(stride)
+    uniform = None
+    for y in range(height):
+        start = y * (stride + 1)
+        filt = raw[start]
+        line = bytearray(raw[start + 1 : start + 1 + stride])
+        if filt == 1:
+            for i in range(channels, stride):
+                line[i] = (line[i] + line[i - channels]) & 0xFF
+        elif filt == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif filt == 3:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif filt == 4:
+            for i in range(stride):
+                a = line[i - channels] if i >= channels else 0
+                b = prev[i]
+                c = prev[i - channels] if i >= channels else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pred) & 0xFF
+        elif filt != 0:
+            return None
+        if bytes(line) != bytes(line[:channels]) * width:
+            return None
+        row_colour = bytes(line[:channels])
+        if uniform is None:
+            uniform = row_colour
+        elif row_colour != uniform:
+            return None
+        prev = line
+    return uniform
 
 # 1. Enumerate examples on disk.
 examples = sorted(
@@ -70,7 +141,8 @@ for name in by_name:
     if name not in examples:
         errors.append(f"manifest: orphan entry for unknown example {name}")
 
-# 4. Every entry captured, PNG exists, and is non-blank (> 1 KB).
+# 4. Every entry captured; the PNG exists, is not truncated, and is not a
+# single uniform colour.
 doc_root = os.path.dirname(gallery_path)
 for entry in features:
     name = entry.get("feature")
@@ -81,8 +153,13 @@ for entry in features:
     png = os.path.join(doc_root, shot) if shot else ""
     if not png or not os.path.isfile(png):
         errors.append(f"manifest: {name} screenshot file missing: {shot or '(no path)'}")
-    elif os.path.getsize(png) <= 1024:
-        errors.append(f"manifest: {name} screenshot is blank/too small: {shot}")
+    elif os.path.getsize(png) < 200:
+        errors.append(f"manifest: {name} screenshot is truncated/empty: {shot}")
+    elif png_uniform_colour(png) is not None:
+        errors.append(
+            f"manifest: {name} screenshot decodes to a single uniform colour "
+            f"(blank capture): {shot}"
+        )
 
 # 5. Every gallery reference resolves to a manifest entry; none orphaned.
 gallery = open(gallery_path).read()

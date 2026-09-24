@@ -3,7 +3,7 @@
 This chapter is a catalog of the ways cross-platform GUI code actually breaks — each
 entry with the symptom you observe, the cause underneath, and the pattern that fixes
 it. Every entry comes from this repository's history: a review finding, a regression,
-a documented gotcha. Feld guides beat war stories; keep this one nearby.
+a documented gotcha. Field guides beat war stories; keep this one nearby.
 
 **How to use it:** find your symptom, read the cause, apply the pattern. Then check
 whether the pattern is already a convention in your codebase — most of them should

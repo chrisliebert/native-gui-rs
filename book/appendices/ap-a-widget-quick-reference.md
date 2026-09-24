@@ -29,21 +29,93 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
-| `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `ComboBoxText` / `NSPopUpButton` |
+| `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
 | `ListView` | Multi-column list | as `DataList` | as `DataList` | `LISTBOX`/list-view variants / `ListBox` / `NSTableView` |
 | `TreeView` | Hierarchy (first cut: indented rows) | `set_tree_items`, `set_selected_index`, drag setters | `SelectionChanged`, `Activated`, drag pair | `LISTBOX` / `ListBox` (indented) / outline-view class |
-| `DataGrid` | Table with cell features | `set_data_grid_rows`, `set_data_grid_model`, row height/col width, frozen panes, selection | `GridCellClicked`, `GridSelectionChanged`, `GridCellEditingStarted/Finished`, `Activated` | dedicated grid class / `TextView`-grid / `NSTableView` |
+| `DataGrid` | Table with cell features | `set_data_grid_rows`, `set_data_grid_model`, row height/col width, frozen panes, selection | `GridCellClicked`, `GridSelectionChanged`, `GridCellEditingStarted/Finished`, `Activated` | dedicated grid class / custom-painted `DrawingArea` grid / `NSTableView` |
 | `Canvas` | Retained scene + raster surface | `set_canvas_scene`, `set_canvas_surface`† | `PointerDown/Move/Up`, `KeyDown/KeyUp` | custom class (GDI) / `DrawingArea` / `NSView` |
 | `VulkanCanvas` | GPU host surface | `set_size`, `draw_demo_cube`, `vulkan_canvas_handle` | pointer/key where supported | custom class / `DrawingArea`+native window / `NSView`+layer |
-| `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`† | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileChooserDialog` / `NSOpenPanel` |
-| `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `MessageDialog` / `NSAlert` |
+| `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`† | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileDialog` / `NSOpenPanel` |
+| `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `AlertDialog` / `NSAlert` |
 | `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | native mappings tracked as B-095; Mock reference today |
 | `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped), `FontSelected` (accept/cancel), `HelpRequested` where supported | native mappings tracked as B-097; Mock reference today |
-| `Toolbar` | Tool strip with stable tool ids | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | `TOOLBARCLASSNAME` (B-390) / `Box` composition pending (B-391) / `NSToolbar` pending (B-392) |
+| `Toolbar` | Tool strip with stable tool ids and art-provider icons (`IconRole`) | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | `TOOLBARCLASSNAME` + `ILC_COLOR32` icon image list (B-390/B-483) / `Box` composition with `gtk::Image` icons (B-435/B-483) / `NSToolbar` pending (B-392) |
 
 † Capability-guarded setter: lanes without support return
 `UnsupportedCapability` (Chapters 17, 22).
+
+## Visual atlas
+
+Every kind rendered as the native control the reference lane draws, grouped by the
+same categories the Controls Lab catalog uses. The captures are the repository's
+own Windows Win32 screenshots (the full per-lane set lives in
+`docs/screenshot-gallery.md`); two kinds have no native mapping yet, so their rows
+state that instead of showing a placeholder.
+
+### Layout
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `Window` | ![Window](../../docs/screenshots/windows/widgets/gui_widget_window.png) |
+| `Container` | ![Container](../../docs/screenshots/windows/widgets/gui_widget_container.png) |
+| `Separator` | ![Separator](../../docs/screenshots/windows/widgets/gui_widget_separator.png) |
+| `GroupBox` | ![GroupBox](../../docs/screenshots/windows/widgets/gui_widget_group_box.png) |
+| `SplitPane` | ![SplitPane](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png) |
+| `Tabs` | ![Tabs](../../docs/screenshots/windows/widgets/gui_widget_tabs.png) |
+| `Toolbar` | ![Toolbar](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png) |
+
+### Text and choice
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `Label` | ![Label](../../docs/screenshots/windows/widgets/gui_widget_label.png) |
+| `LinkLabel` | ![LinkLabel](../../docs/screenshots/windows/widgets/gui_widget_link_label.png) |
+| `Button` | ![Button](../../docs/screenshots/windows/widgets/gui_widget_button.png) |
+| `Checkbox` | ![Checkbox](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png) |
+| `RadioButton` | ![RadioButton](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png) |
+
+### Input
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `TextInput` | ![TextInput](../../docs/screenshots/windows/widgets/gui_widget_text_input.png) |
+| `TextArea` | ![TextArea](../../docs/screenshots/windows/widgets/gui_widget_text_area.png) |
+| `Slider` | ![Slider](../../docs/screenshots/windows/widgets/gui_widget_slider.png) |
+| `SpinBox` | ![SpinBox](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png) |
+| `DatePicker` | ![DatePicker](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png) |
+| `ComboBox` | ![ComboBox](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png) |
+
+### Data
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `DataList` | ![DataList](../../docs/screenshots/windows/widgets/gui_widget_data_list.png) |
+| `ListView` | ![ListView](../../docs/screenshots/windows/widgets/gui_widget_list_view.png) |
+| `TreeView` | ![TreeView](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png) |
+| `DataGrid` | ![DataGrid](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png) |
+
+### Feedback and dialogs
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `ProgressBar` | ![ProgressBar](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png) |
+| `AlertDialog` | ![AlertDialog](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png) |
+| `FileChooserDialog` | ![FileChooserDialog](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) |
+| `ColorDialog` | *Pending*: shared model + Mock reference only today; native mappings tracked as B-095 |
+| `FontDialog` | *Pending*: shared model + Mock reference only today; native mappings tracked as B-097 |
+
+### Drawing
+
+| Kind | Rendered control (Win32 reference lane) |
+|---|---|
+| `Canvas` | ![Canvas inside the paint app](../../docs/screenshots/windows/apps/gui_paint.png) |
+| `Image` | ![Image](../../docs/screenshots/windows/widgets/gui_widget_image.png) |
+| `VulkanCanvas` | ![VulkanCanvas](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png) |
+
+`Canvas` has no dedicated widget capture yet: the row links the paint case study
+(Chapter 30), where the retained scene plus raster surface drives the editor — the
+same native control the `gui_widget_*` pairs would show.
 
 **Related shared APIs** (not widgets): menus (`create_menu`, `add_submenu`,
 `add_menu_item`, `add_menu_item_with_shortcut`, `attach_menu_to_window`,

@@ -42,7 +42,7 @@ cargo add native-gui-rs
 - Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)
 - Portable colour picker (`ColorDialog`): shared RGBA data, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection — native mappings tracked as B-095
 - Portable font picker (`FontDialog`): shared `FontDescriptor`/`FontEffects` data, clamped size ranges, live `FontChanged` preview, `FontSelected` accept/cancel and `HelpRequested` events, deterministic Mock injection — native mappings tracked as B-097
-- Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, icon/text display modes, checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — the native Win32 composition landed as B-390 with the `gui_widget_toolbar`/`mock_widget_toolbar` pair, GTK/Cocoa tracked as B-391/B-392
+- Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, art-provider tool icons via `IconRole` (`IconAndText`/`IconOnly`/`TextOnly` display modes, B-483), checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — the native Win32 (B-390) and GTK4 (B-435) compositions landed with the `gui_widget_toolbar`/`mock_widget_toolbar` pair, including per-tool hover and right-click reporting (B-391); Cocoa tracked as B-392
 - Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
 - Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
 
@@ -60,7 +60,7 @@ cargo add native-gui-rs
 | `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
 | `ColorDialog` | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))` | `ui.set_color_dialog_data(..., ColorDialogData { .. })` (initial colour, custom palette, full-mode/alpha flags) | `UiEvent::ColorChanged { color }` (live preview, capability-gated), `UiEvent::ColorSelected { color: Some(..) }` on accept, `None` on cancel | Portable RGBA picker: shared data + events + Mock today; native mappings tracked as B-095 |
 | `FontDialog` | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))` | `ui.set_font_dialog_data(..., FontDialogData { .. })` (initial descriptor, effects, size range, fixed-pitch flag) | `UiEvent::FontChanged { descriptor }` (live preview, clamped, capability-gated), `UiEvent::FontSelected { selection: Some((..)) }` on accept / `None` on cancel, `UiEvent::HelpRequested` where supported | Portable font picker: shared data + events + Mock today; native mappings tracked as B-097 |
-| `Toolbar` | `ui.create(WidgetKind::Toolbar, Some("Main"))` | `ui.set_toolbar_items(..., vec![ToolbarItem::Tool(ToolSpec { .. }), ToolbarItem::Separator])`, `ui.set_toolbar_orientation(..)`, `ui.update_tool(..)`, `ui.set_tool_state(..)` (radio-exclusive, silent) | `UiEvent::ToolActivated { tool_id }`, `UiEvent::ToolToggled { tool_id, checked }` (one per changed tool), `UiEvent::ToolDropdown { tool_id }`, `UiEvent::ToolHovered { tool_id }`, `UiEvent::ToolContext { tool_id }` | Portable tool strip: shared model + Mock + the Win32 `TOOLBARCLASSNAME` composition today (B-390); GTK/Cocoa tracked as B-391/B-392 |
+| `Toolbar` | `ui.create(WidgetKind::Toolbar, Some("Main"))` | `ui.set_toolbar_items(..., vec![ToolbarItem::Tool(ToolSpec { .. }), ToolbarItem::Separator])`, `ui.set_toolbar_orientation(..)`, `ui.update_tool(..)`, `ui.set_tool_state(..)` (radio-exclusive, silent) | `UiEvent::ToolActivated { tool_id }`, `UiEvent::ToolToggled { tool_id, checked }` (one per changed tool), `UiEvent::ToolDropdown { tool_id }`, `UiEvent::ToolHovered { tool_id }`, `UiEvent::ToolContext { tool_id }` | Portable tool strip: shared model + Mock + the Win32 `TOOLBARCLASSNAME` (B-390) and GTK4 `Box` (B-435) compositions today, hover/right-click included (B-391); Cocoa tracked as B-392 |
 
 ### Text input choices
 
@@ -477,7 +477,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
 | `gui_widget_data_grid` | Interactive task table with filtering, sorting, selection, and activation | GTK, Win32 (+ Mock twin) |
-| `gui_widget_toolbar` | Tool strip: separators, radio group, dropdown and disabled tools, programmatic state | Win32 (+ Mock twin); GTK/Cocoa native compositions pending B-391/B-392 |
+| `gui_widget_toolbar` | Tool strip: art-provider icons with icon/text display modes, separators, radio group, dropdown and disabled tools, programmatic state, hover and right-click events | Win32, GTK (+ Mock twin); Cocoa composition pending B-392 |
 | `gui_widget_theme` | Theme tokens applied natively: dark/light switch, typography, per-widget overrides | GTK, Win32; GTK/macOS visual evidence pending B-230 |
 
 ### Run tests (portable)

@@ -83,6 +83,27 @@ The backlog is not bureaucracy; it is the project's memory and its concurrency
 control in one file. When something is deferred, the deferral gets a row *with the
 reason* — which is why this book can cite evidence for nearly every claim it makes.
 
+The workflow those rules encode, as one picture:
+
+```mermaid
+flowchart LR
+  A[Pick the highest-priority open row] --> B[Claim: status + name + plan]
+  B --> C{New capability?}
+  C -- yes --> D[Doc-first: roadmap and widget reference]
+  C -- no --> E
+  D --> E[Mock implementation + unit and functional tests]
+  E --> F[Native lane parity behind the feature gates]
+  F --> G[Headless walkthrough scenarios for app pairs]
+  G --> H[Gates: cargo test, check examples, lane clippy, hygiene scripts]
+  H --> I[Docs, README, CHANGELOG, book chapter plus outline and polish log]
+  I --> J[Mark the row done with the evidence, then loop]
+```
+
+*Figure 34.1: The change workflow every backlog row follows — claim before work,
+doc-first for new capability, the Mock oracle before native parity, named gates,
+same-session documentation sync, and an evidence-bearing close (this chapter's
+conventions, compressed).*
+
 ## The PR checklist
 
 The shape of a mergeable change:

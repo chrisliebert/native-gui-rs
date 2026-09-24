@@ -3,7 +3,7 @@
 You are about to make a choice that shapes everything else about your desktop
 application: who draws the pixels. This chapter argues that letting the operating
 system draw them — with controls the OS itself owns — is a defensible engineering
-decision, and it shows the measured evidence the rest of the book builds on. It also
+decision, and it shows the measured evidence the rest of the book rests on. It also
 says where the other approaches genuinely win, because you deserve the whole picture
 before you commit.
 
@@ -31,7 +31,7 @@ rendered by a browser, and your application logic talks to it across an IPC brid
 interface — egui and iced are the best-known examples. Nothing about your UI is
 HTML; everything about it is drawn pixel by pixel by the framework's own renderer.
 
-Both are remarkable engineering achievements. Both carry costs that are structural
+Both are serious engineering achievements. Both carry costs that are structural
 rather than incidental, and neither cost disappears with a faster machine or a newer
 release.
 
@@ -61,7 +61,7 @@ ARM64, 12 logical processors, 2026-09-14):
 | egui 0.32 (glow) | 3.67 MiB | 738.8 ms | 65.58 MiB |
 | iced 0.13 (wgpu) | 8.88 MiB | 1222 ms | 129.71 MiB |
 
-Read that table the way its own notes tell you to. The executable size difference —
+Read the table with its own caveats in mind. The executable size difference —
 roughly tenfold against Tauri — is unambiguous. The memory difference — about 1.8×
 against Tauri, 3.9× against egui, 7.7× against iced — is large and repeatable, but
 remember that a webview's number will grow with page complexity in a way a native
@@ -114,12 +114,12 @@ If you reject the webview, the next tempting option is to draw everything yourse
 with a GPU. egui and iced are fast, pure Rust, and free of engine processes. What they
 cannot be is the operating system.
 
-A custom-rendered button can look exactly like a native button on one platform, one
-theme, one DPI setting, one OS version. Multiply those axes and the lookalike
+A custom-rendered button can look exactly like a native button — on one platform, in
+one theme, at one DPI setting, on one OS version. Multiply those axes and the lookalike
 strategy becomes a maintenance treadmill: you are reimplementing, in your framework,
 all the visual behavior of three platforms — then tracking their every redesign.
-Meanwhile the behaviors that users never consciously see are the ones that hurt when
-missing:
+Meanwhile the behaviors users never consciously notice are the ones that hurt most
+when they are missing:
 
 - **Accessibility.** A native control exposes itself to the OS accessibility tree —
   Narrator, NVDA, VoiceOver — through APIs the platform provides. A custom-drawn

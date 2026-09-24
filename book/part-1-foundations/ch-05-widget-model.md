@@ -1,10 +1,10 @@
 # Chapter 5 — The Widget Model
 
-Every framework has a center of gravity. In `native-gui-rs` it is the pair
-`WidgetKind` + `WidgetSpec`: the vocabulary of widgets and the data describing each
-instance. If Chapter 4 explained how the layers connect, this chapter explains what
-actually flows through them — and teaches you the two habits that make everything
-else in the book land: **think in specs, and expect typed answers.**
+This library has a center of gravity: the pair `WidgetKind` + `WidgetSpec`, the
+vocabulary of widgets and the data describing each instance. If Chapter 4 explained
+how the layers connect, this chapter explains what actually flows through them — and
+teaches you the two habits that make everything else in the book land: **think in
+specs, and expect typed answers.**
 
 **In this chapter:**
 
@@ -18,9 +18,9 @@ else in the book land: **think in specs, and expect typed answers.**
 
 ## The vocabulary: `WidgetKind`
 
-Twenty-seven variants, no more. The list is closed on purpose: a shared vocabulary is
-only shared if it is enumerated somewhere, and new kinds enter through a documented
-design process (Chapter 23) rather than by accretion.
+Thirty variants, no more. The list is closed on purpose: a shared vocabulary is only
+shared if it is enumerated somewhere, and new kinds enter through a documented design
+process (Chapter 23) rather than by accretion.
 
 | Group | Variants |
 |---|---|
@@ -31,7 +31,8 @@ design process (Chapter 23) rather than by accretion.
 | Choices | `ComboBox`, `DatePicker` |
 | Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
 | Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
-| Dialogs | `FileChooserDialog`, `AlertDialog` |
+| Tool strips | `Toolbar` |
+| Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
 
 ![Inventory of native-gui-rs widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
@@ -107,6 +108,23 @@ builds the spec, stores it, and asks the backend to construct the native control
 The control is created *unparented and unshown*; nothing appears on screen yet. On
 Win32 that means a real `HWND` already exists — this is why even "invisible" widgets
 consume native resources and why removing what you no longer need matters.
+
+When a capability exists only at creation time — Win32's `CCS_VERT` fixes a
+toolbar's axis when the native control is made, and initial colors, geometry, and
+selection are cheapest to apply with the spec — reach for the spec-based form:
+
+```rust
+let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
+    spec.toolbar_orientation = ToolbarOrientation::Vertical;
+    spec.toolbar_items = tool_items();
+})?;
+```
+
+`create_with` allocates the id the same way, lets the closure set any `WidgetSpec`
+field, and hands the finished spec to the backend; `create` is the shorthand built
+on it, and the `Ui` keeps the allocated id authoritative. Post-creation updates
+still go through the `set_*` accessors, and a creation-time-only request made late
+keeps its typed capability error (Win32 answers `toolbar_vertical`).
 
 ### Attach
 
@@ -203,16 +221,24 @@ Three properties of the model are worth internalising before you use it:
   and radio groups whose owner is missing or not checkable *before* recording
   anything, so a rejected list leaves the previous rows untouched — the same
   all-or-nothing rule as the picker preferences in Chapter 11.
+- **Icons are model data.** A `ToolSpec` carries an `IconRole`, and the composing
+  lanes resolve it through the portable art provider (B-483) rather than
+  lane-specific bitmaps: Win32 builds an `ILC_COLOR32` image list from the
+  DPI-scaled rasters, GTK composes a `gtk::Image`. `ToolDisplay` selects
+  icon-and-text, icon-only (the label stays the tooltip source), or text-only —
+  and a tool without art always falls back to its label, never an empty button.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
-Mock reference are in place, and Win32 composes the real control (NPC-008a, B-390) —
-including the creation-time-only orientation rule: a vertical spec becomes a `CCS_VERT`
-toolbar, while a switch after creation reports the typed `toolbar_vertical` capability
-instead of approximating. The `gui_widget_toolbar`/`mock_widget_toolbar` pair (B-393)
-is the executable walkthrough for that contract: the same `ToolbarItem` list drives a
-native composition and the deterministic Mock reference. GTK4 and Cocoa still refuse
-the kind with `UnsupportedWidget("toolbar")` until their compositions land, rather than
-faking a tool strip.
+Mock reference are in place, and two lanes compose the real control: Win32
+(NPC-008a, B-390) and GTK4 (B-435). Win32 keeps a creation-time-only orientation
+rule — a vertical spec becomes a `CCS_VERT` toolbar, while a switch after creation
+reports the typed `toolbar_vertical` capability instead of approximating. Cocoa still
+refuses the kind with `UnsupportedWidget("toolbar")` until its `NSToolbar` composition
+lands (NPC-008, B-099), rather than faking a tool strip. The
+`gui_widget_toolbar`/`mock_widget_toolbar` pair (B-393) is the executable walkthrough
+for that contract: the same `ToolbarItem` list drives a native composition and the
+deterministic Mock reference, and its `New`/`Open`/`Save` rows demonstrate the three
+display modes against real provider art.
 
 Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
 in `src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
@@ -334,9 +360,6 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_step(interval, 5)?;
     ui.set_value(interval, 5)?;
 
-    for id in [form] {
-        let _ = id; // keep the structure visible
-    }
     for child in [theme_label, theme_pick, autosave_label, autosave, interval_label, interval] {
         ui.attach(form, child)?;
     }
@@ -370,7 +393,7 @@ container placement fields — and nothing platform-specific has been typed yet.
 
 ## Summary
 
-- `WidgetKind` is a closed vocabulary of 27 variants grouped by role; the kind
+- `WidgetKind` is a closed vocabulary of 30 variants grouped by role; the kind
   selects the native control, the setter surface, and per-kind defaults.
 - `WidgetSpec` is the complete data description of a widget; fluent builders for
   construction, `Ui::set_*` for mutation, `Ui::widget(id)` for inspection.

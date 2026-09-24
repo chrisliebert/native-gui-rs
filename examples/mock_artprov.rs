@@ -59,7 +59,9 @@ fn bmp_has_ink(bytes: &[u8], background: (u8, u8, u8)) -> bool {
         return false;
     }
     bytes[54..]
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .any(|px| (px[2], px[1], px[0]) != background)
 }
 

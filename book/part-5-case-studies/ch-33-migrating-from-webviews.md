@@ -67,6 +67,24 @@ flowchart TB
 
 *Figure 33.1: Webview shell versus native controls — the engine process, JS runtime, and IPC bridge disappear when the UI is the platform's own controls (architecture from docs/the-webview-tax.md; the footprint rows this chapter quotes live there and in docs/benchmarks/comparison.md).*
 
+The diagram is one half of the comparison; the other is what the runtime costs at
+rest. The reference run measures bare windows — identical empty widget graphs, so
+the rows are the framework floor, not an application budget:
+
+```mermaid
+gantt
+    title Bare-window working sets (MiB, rounded), 2026-09-14 Windows 11 ARM64 host
+    dateFormat X
+    axisFormat %s
+    section Working set after show
+    native-gui-rs 17 : a1, 0, 17
+    Tauri 30 : a2, 0, 30
+    egui 66 : a3, 0, 66
+    iced 130 : a4, 0, 130
+```
+
+*Figure 33.2: Bare-window working-set footprints (native-gui-rs 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending (B-357), and docs/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
+
 ## The audits as migration maps
 
 The repository scanned the wxWidgets, Qt, and GTK sample suites and classified every

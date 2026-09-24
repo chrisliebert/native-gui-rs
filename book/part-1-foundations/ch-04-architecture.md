@@ -171,8 +171,8 @@ they are deliberate:
 `GuiError::UnsupportedWidget("...")` when the operation does not apply; backends
 repeat the guard (defense in depth) and return the same error. `WidgetNotFound`
 covers stale or invented ids; `InvalidParentChild` covers tree violations. A search
-through the backends for silent no-ops is a search you will not find results for;
-the project treats "returning `Ok` without doing the work" as a bug class.
+through the backends for silent no-ops comes up empty; the project treats
+"returning `Ok` without doing the work" as a bug class.
 
 ## One click, end to end
 

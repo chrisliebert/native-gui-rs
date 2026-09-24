@@ -96,7 +96,7 @@ the backlog rows read like a works-cited list of Part II:
 The lesson the phase teaches: when the app needs behavior the API lacks, the project
 *extends the library first* (doc-first in the roadmap), then consumes it — never a
 `#[cfg]` workaround inside the example. The backlog rows exist; the pattern is the
-AGENTS.md convention made flesh.
+AGENTS.md convention in practice.
 
 ## Phase 3 — Ops, drag-and-drop, polish
 
@@ -112,17 +112,24 @@ manipulation:
   fallback, progress callback, and subtree-refusal all in the core.
 - **Bookmarks** (`B-049`/`B-050`): versioned JSON under `app_data_dir`, validation on
   load, dedupe on add (Chapter 16's pattern); the Go menu adds/removes, the places
-  list shows them with type glyphs.
+  list shows them after Home with an ASCII marker.
 - **Dual pane**: a second grid pre-created hidden (no re-parenting), with its own
   model; the View menu toggles it. Creating both panes up front and toggling
   visibility is the pattern; window surgery is not.
+- **Shell polish** (`B-482`): the breadcrumb chain moved to its own row below the
+  navigation row (four buttons plus path and filter fields left no room, and the
+  last crumbs were pushed past the window edge), and grid rows lead with a plain
+  `dir`/`img`/`txt`/`zip`/`snd`/`vid`/`pdf` tag instead of an emoji glyph — a GDI
+  list box has no color-emoji fallback, so the emoji set rendered as tofu boxes on
+  the Windows lane.
 
 One decision in this phase deserves its own paragraph, because it is exactly the
 kind of judgment call this book exists to make legible: **the file grid switched
-from `DataGrid` to `ListView`.** The grid's `DataGrid` had no row-selection/drag
+from `DataGrid` to `ListView`.** The `DataGrid` had no row-selection/drag
 events on GTK at the time; rather than bend the library in a hurry or fake drag with
-gestures, the app used `ListView` with fixed-width composed rows (`Name | Size |
-Modified`). The trade-off — losing cell-level features, gaining per-row identity and
+gestures, the app used `ListView` with fixed-width composed rows (`Type | Size |
+Modified`, the leading type tag replacing the earlier emoji glyph). The trade-off —
+losing cell-level features, gaining per-row identity and
 drag — was recorded, and `B-031` (DataGrid selection/activation events) tracks the
 library work that would allow the reverse. **Applications may choose around a gap;
 they must document the choice.** That is the rule.

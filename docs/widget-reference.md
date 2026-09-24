@@ -41,7 +41,7 @@ Widget-family-specific APIs:
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
 - `Toggled`
-- `TextChanged`
+- `TextChanged` — the settled control value; the GTK lane observes the native `changed` signal and coalesces a programmatic `set_text`'s internal delete/insert burst into one event carrying the final text (B-228)
 - `TextSubmitted` (TextInput, Enter pressed)
 - `SelectionChanged` — carries `selected: Option<String>` plus `index: Option<usize>`; prefer `index` for row identity (titles are not unique)
 - `Activated` — `{ widget_id, index }` row/line activation (double-click on `ListView`/`DataList`/`TreeView` rows and `DataGrid` lines)
@@ -51,7 +51,7 @@ Event surface (`UiEvent`) relevant to widgets:
 - `ProgressChanged`
 - `PointerDown`, `PointerMove`, `PointerUp` — Canvas pointer input with local coordinates and button identity.
 - `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (CAP-002c; was Canvas-only from B-058).
-- `Char` — committed text (direct typing or IME result), one event per commit.
+- `Char` — committed text (direct typing or IME result), one event per commit. Standard text controls report IME commits too: Win32 reads the composition result string (B-228) and GTK observes the control's own input-method context instead of installing a second one.
 - `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
 
 Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
@@ -402,7 +402,7 @@ Use this quick index to jump directly to a widget section.
 - Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default).
 - Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`.
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
-- Mode: `PickFolder` maps to GTK `FileChooserAction::SelectFolder`, Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
+- Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: `examples/gui_widget_file_chooser_dialog.rs`
 
 ### AlertDialog
@@ -414,6 +414,7 @@ Use this quick index to jump directly to a widget section.
   - `alert_level` (`Info`, `Warning`, `Error`, defaults to `Info`)
 - Common APIs: `Ui::set_alert_level(...)`, `Ui::set_text(...)`.
 - Events: no dedicated alert event; click triggers native dialog.
+- GTK renders the severity level as the dialog heading (`Information`/`Warning`/`Error`) and the message as its body; Win32 keeps the native `MessageBoxW` icon.
 - Example: `examples/gui_widget_alert_dialog.rs`
 
 ### ColorDialog
@@ -445,8 +446,9 @@ Use this quick index to jump directly to a widget section.
 - Model: `ToolId(u64)` is application-owned and never reused by the model, so a `ToolActivated` maps back to a command without title matching. `ToolSpec` carries `label`, `tooltip`, `icon` (an `IconRole`), `display` (`IconAndText`/`IconOnly`/`TextOnly`), `enabled`/`visible`, `checkable`/`checked`, `radio_group` (the id of the group's first member, which owns the group), and `dropdown`. Separators carry no state.
 - Common APIs: `Ui::set_toolbar_items(...)` (kind-guarded; validates unique ids and that every radio group is anchored on a checkable owner before anything is recorded, so a rejected list leaves the previous rows untouched), `Ui::set_toolbar_orientation(...)`, `Ui::update_tool(widget_id, tool_id, ToolUpdate { .. })` (patches label/tooltip/icon/display/enabled/visible/dropdown in place), and `Ui::set_tool_state(widget_id, tool_id, checked)` — the programmatic path, which applies radio exclusivity (checking a member unchecks its group peers), emits no events, and returns the tools whose state changed in toolbar order.
 - Events: `UiEvent::ToolActivated { tool_id }` for a plain tool, `UiEvent::ToolToggled { tool_id, checked }` for a user toggle (one event per changed tool, so switching a radio group reports the uncheck and the check), `UiEvent::ToolDropdown { tool_id }` (the app composes the menu with the existing menu API), `UiEvent::ToolHovered { tool_id: Option<ToolId> }` (capability-gated hot-item tracking), and `UiEvent::ToolContext { tool_id }` for a right-click. A click produces exactly one of activated/toggled/dropdown, and a disabled or hidden tool consumes it silently.
-- Status: the shared model, rules, events, and deterministic Mock behaviour (`MockBackend::click_tool`/`hover_tool`/`context_tool`) are landed (NPC-007, B-098), and Win32 now composes the real control (NPC-008a, B-390): a `TOOLBARCLASSNAME` in list mode with one auto-sized text button per row, separators, `BTNS_CHECK`/`BTNS_GROUP` check and radio state, `BTNS_DROPDOWN` menu requests, native hot-item and `WM_CONTEXTMENU` reporting, per-tool tooltips, and state applied from the shared model (including `pre_dispatch`-mirrored user toggles). Win32 orientation is applied at creation (`CCS_VERT` for a vertical spec) because the control cannot be restyled afterwards — a later switch reports the typed `UnsupportedCapability("toolbar_vertical")`. GTK (`gtk::Box` composition, B-391) and Cocoa (`NSToolbar`, B-392) still answer `UnsupportedWidget("toolbar")` instead of faking a tool strip.
-- Example: `gui_widget_toolbar` (native) + `mock_widget_toolbar` (headless) — the pair rebuilds a toolbar from the same `ToolbarItem` list, drives clicks/hover/context, and asserts the silent radio-exclusive `set_tool_state`; the native twin also reports the lane's answer for a runtime `Vertical` switch (B-393).
+- Icons & display modes (B-483): `ToolSpec.icon` resolves through the portable art provider (`IconRole`, `IconSize::Small` — a 16 logical px raster, theme-aware from the active `Theme`, DPI-scaled on Win32) rather than lane-specific art, so a tool strip matches `Ui::stock_icon` output. `ToolDisplay::IconAndText` composes image and label, `IconOnly` shows the image and keeps the label as the tooltip source, `TextOnly` ignores a configured icon, and a tool without an icon always falls back to its label (never an empty button). Art is re-resolved whenever the rows are rebuilt (`Ui::set_toolbar_items`, `Ui::update_tool` with `with_icon`/`with_display`, `Ui::set_tool_state`), so a theme switch plus rebuild repaints the strip. GTK renders the 1x raster (the toolkit scales it for HiDPI) and Cocoa still refuses the widget, so those lanes document the difference instead of approximating.
+- Status: the shared model, rules, events, and deterministic Mock behaviour (`MockBackend::click_tool`/`hover_tool`/`context_tool`) are landed (NPC-007, B-098), and Win32 now composes the real control (NPC-008a, B-390): a `TOOLBARCLASSNAME` in list mode with one auto-sized button per row (icon, text, or both per `ToolDisplay`; `ILC_COLOR32` image lists for the art-provider rasters), separators, `BTNS_CHECK`/`BTNS_GROUP` check and radio state, `BTNS_DROPDOWN` menu requests, native hot-item and `WM_CONTEXTMENU` reporting, per-tool tooltips, and state applied from the shared model (including `pre_dispatch`-mirrored user toggles). Win32 orientation is applied at creation (`CCS_VERT` for a vertical spec) because the control cannot be restyled afterwards — a later switch reports the typed `UnsupportedCapability("toolbar_vertical")`. GTK composes a `gtk::Box` strip of native buttons and separators (NPC-008b, B-435) with icon/label children per `ToolDisplay`, click, hover (`ToolHovered`), and right-click (`ToolContext`) reporting plus live orientation switching (B-391); Cocoa (`NSToolbar`, B-392) still answers `UnsupportedWidget("toolbar")` instead of faking a tool strip.
+- Example: `gui_widget_toolbar` (native) + `mock_widget_toolbar` (headless) — the pair rebuilds a toolbar from the same `ToolbarItem` list (art-provider icons with `IconAndText`/`IconOnly`/`TextOnly` rows), drives clicks/hover/context, and asserts the silent radio-exclusive `set_tool_state` and icon patches; the native twin also reports the lane's answer for a runtime `Vertical` switch (B-393).
 
 ### TextInput
 

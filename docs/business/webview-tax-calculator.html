@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The WebView Tax, in numbers — native-gui-rs</title>
+<style>
+  :root {
+    --bg: #10141a;
+    --panel: #171d26;
+    --ink: #e8ecf2;
+    --muted: #9aa7b8;
+    --accent: #5cc8ff;
+    --good: #7ee08a;
+    --warn: #f0c15e;
+    --line: #263040;
+    --bar-el: #e48a8a;
+    --bar-tauri: #f0c15e;
+    --bar-native: #7ee08a;
+    --bar-alt: #6f7f93;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --ink: #1b2330;
+      --muted: #5a6a7e;
+      --accent: #0b74b8;
+      --good: #1d7a35;
+      --warn: #9a6a00;
+      --line: #dbe3ee;
+      --bar-el: #cc5f5f;
+      --bar-tauri: #c79a1e;
+      --bar-native: #2c9a4a;
+      --bar-alt: #93a3b6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 2rem 1rem 4rem;
+  }
+  main { max-width: 62rem; margin: 0 auto; }
+  h1 { font-size: clamp(1.6rem, 3.2vw, 2.4rem); line-height: 1.15; margin: 0 0 .35rem; }
+  h2 { font-size: 1.25rem; margin: 2.2rem 0 .6rem; }
+  p.lede { color: var(--muted); max-width: 46rem; margin: 0 0 1rem; }
+  a { color: var(--accent); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    margin: 1rem 0;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: end; }
+  .controls label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .3rem; }
+  input[type="number"] {
+    width: 9rem;
+    padding: .5rem .6rem;
+    font: inherit;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .hint { font-size: .85rem; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag {
+    display: inline-block; font-size: .72rem; font-weight: 600;
+    border: 1px solid var(--line); border-radius: 999px; padding: .08rem .55rem;
+    color: var(--muted); vertical-align: .08rem;
+  }
+  .tag.measured { color: var(--good); border-color: currentColor; }
+  .tag.estimate { color: var(--warn); border-color: currentColor; }
+  .chart { display: grid; gap: .55rem; margin-top: .4rem; }
+  .chart .row { display: grid; grid-template-columns: 11.5rem 1fr 7.5rem; gap: .7rem; align-items: center; font-size: .9rem; }
+  .chart .track { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; height: 1.05rem; overflow: hidden; }
+  .chart .fill { height: 100%; border-radius: 4px; }
+  .chart .fill.el { background: var(--bar-el); }
+  .chart .fill.tauri { background: var(--bar-tauri); }
+  .chart .fill.native { background: var(--bar-native); }
+  .chart .fill.alt { background: var(--bar-alt); }
+  .chart .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .9rem; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+  .stat .big { font-size: 1.7rem; font-weight: 700; color: var(--good); font-variant-numeric: tabular-nums; }
+  .stat .big.warnish { color: var(--ink); }
+  .stat .cap { font-size: .85rem; color: var(--muted); }
+  .caveats { font-size: .9rem; color: var(--muted); }
+  .caveats li { margin-bottom: .35rem; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>The WebView Tax, in numbers</h1>
+    <p class="lede">
+      How much memory and disk does the webview architecture cost at your fleet size?
+      Set the number of active desktop sessions and compare Electron, Tauri&nbsp;2
+      (system WebView2), and <strong>native-gui-rs</strong> bare-window baselines.
+      Every figure is labelled <em>measured</em> or <em>vendor estimate</em>, with the
+      sources written into this page.
+    </p>
+    <p class="hint" role="note">
+      Essay: <a href="../the-webview-tax.md">The Webview Tax</a> ·
+      protocol &amp; raw table: <a href="../benchmarks/comparison.md">framework comparison</a> ·
+      footprint notes: <a href="../benchmark-results.md">benchmark results</a>
+    </p>
+  </header>
+
+  <section class="panel controls">
+    <div>
+      <label for="sessions">Active desktop sessions</label>
+      <input id="sessions" type="number" min="1" max="100000" step="1" value="250"
+             inputmode="numeric" autocomplete="off">
+      <div class="hint">VDI seats, kiosks, or installed workstations — scales RAM and install size linearly.</div>
+    </div>
+  </section>
+
+  <noscript>
+    <p class="panel caveats">
+      JavaScript is disabled, so the totals below assume <strong>250 sessions</strong>.
+      Enable JavaScript to change the session count.
+    </p>
+  </noscript>
+
+  <section id="results" aria-live="polite">
+    <h2>Idle memory per session (bare window)</h2>
+    <div class="panel chart" id="chart">
+      <div class="row"><span>Electron <span class="tag estimate">estimate</span></span><div class="track"><div class="fill el" data-bar="electron" style="width:100%"></div></div><span class="val" data-cell="bar-electron">&#8776;150 MB</span></div>
+      <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:86.5%"></div></div><span class="val" data-cell="bar-iced">129.71 MiB</span></div>
+      <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:43.7%"></div></div><span class="val" data-cell="bar-egui">65.58 MiB</span></div>
+      <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:19.8%"></div></div><span class="val" data-cell="bar-tauri">29.64 MiB</span></div>
+      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:11.2%"></div></div><span class="val" data-cell="bar-native">16.84 MiB</span></div>
+    </div>
+
+    <h2>Fleet totals at <span data-out="sessions">250</span> sessions</h2>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Framework</th>
+            <th class="num">Idle RAM / session</th>
+            <th class="num">Fleet idle RAM (&#215;<span data-out="sessions">250</span>)</th>
+            <th class="num">Install size / seat</th>
+            <th class="num">Fleet payload (&#215;<span data-out="sessions">250</span>)</th>
+            <th class="num">Time to window (median, cold)</th>
+            <th>Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Electron</td>
+            <td class="num" data-cell="ram-electron">&#8776;150 MB</td>
+            <td class="num" data-cell="ramtotal-electron">36.6 GiB</td>
+            <td class="num" data-cell="bundle-electron">&#8776;120 MB</td>
+            <td class="num" data-cell="bundletotal-electron">29.3 GiB</td>
+            <td class="num">not measured</td>
+            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../the-webview-tax.md">essay</a>); measured cells pending B-357</td>
+          </tr>
+          <tr>
+            <td>Tauri 2 (WebView2)</td>
+            <td class="num" data-cell="ram-tauri">29.64 MiB</td>
+            <td class="num" data-cell="ramtotal-tauri">7.2 GiB</td>
+            <td class="num" data-cell="bundle-tauri">6.68 MiB</td>
+            <td class="num" data-cell="bundletotal-tauri">1.6 GiB</td>
+            <td class="num" data-cell="ttw-tauri">391.3 ms</td>
+            <td><span class="tag measured">measured</span> 2026-09-14 (<a href="../benchmarks/comparison.md">comparison.md</a>); excludes the WebView2 runtime prerequisite</td>
+          </tr>
+          <tr>
+            <td>native-gui-rs (Win32)</td>
+            <td class="num" data-cell="ram-native">16.84 MiB</td>
+            <td class="num" data-cell="ramtotal-native">4.1 GiB</td>
+            <td class="num" data-cell="bundle-native">0.67 MiB</td>
+            <td class="num" data-cell="bundletotal-native">167.5 MiB</td>
+            <td class="num" data-cell="ttw-native">415.4 ms</td>
+            <td><span class="tag measured">measured</span> 2026-09-14 (<a href="../benchmarks/comparison.md">comparison.md</a>); single-window release build</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="hint">
+        RAM column uses the working-set metric for every row. Electron and Tauri&nbsp;(WebKit)
+        additionally carry vendor estimate rows (&#8776;50&nbsp;MB / &#8776;10&nbsp;MB for Tauri) in the
+        <a href="../the-webview-tax.md">essay</a>; this page's comparator for Tauri is the measured
+        Windows WebView2 build above.
+      </p>
+    </div>
+
+    <h2>What native controls save at <span data-out="sessions">250</span> sessions</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="big" data-out="save-ram-electron">32.5 GiB</div>
+        <div class="cap">idle RAM saved vs. Electron<br>(<span data-out="save-ram-electron-persession">133.16 MiB</span> per session)</div>
+      </div>
+      <div class="stat">
+        <div class="big" data-out="save-ram-tauri">3.1 GiB</div>
+        <div class="cap">idle RAM saved vs. Tauri 2<br>(<span data-out="save-ram-tauri-persession">12.80 MiB</span> per session)</div>
+      </div>
+      <div class="stat">
+        <div class="big" data-out="save-bundle-electron">29.1 GiB</div>
+        <div class="cap">install payload saved vs. Electron<br>(<span data-out="save-bundle-electron-persession">119.33 MiB</span> per session)</div>
+      </div>
+      <div class="stat">
+        <div class="big warnish" data-out="vms-electron">2.0</div>
+        <div class="cap">16&nbsp;GiB VMs' worth of RAM freed vs. Electron</div>
+      </div>
+    </div>
+
+    <h2>Custom renderers, for context</h2>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr><th>Framework</th><th class="num">Idle RAM / session</th><th class="num">Install size / seat</th><th class="num">Time to window (median, cold)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>egui 0.32</td><td class="num">65.58 MiB</td><td class="num">3.67 MiB</td><td class="num">738.8 ms</td></tr>
+          <tr><td>iced 0.13</td><td class="num">129.71 MiB</td><td class="num">8.88 MiB</td><td class="num">1222 ms</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">
+        Same measurement protocol (<a href="../benchmarks/comparison.md">comparison.md</a>, 2026-09-14).
+        Custom renderers draw their own pixels, so they pay a GPU-path memory cost but no webview tax —
+        the trade-off they carry instead is native fidelity, covered in the
+        <a href="../the-webview-tax.md">essay</a>.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Method and caveats</h2>
+    <ul class="caveats">
+      <li><strong>Scope is a bare window.</strong> Every row measures framework + runtime cost with no
+        widgets beyond a default window, so the comparison isolates the architecture, not application work.</li>
+      <li><strong>Working set, not private commit.</strong> The same metric is used for every row. The
+        native-gui-rs 2026-09-13 sample recorded all three readings: 16.31 MiB working set,
+        2.44 MiB private commit, and a 0.66 MiB binary (<a href="../benchmark-results.md">benchmark-results.md</a>).</li>
+      <li><strong>Measured rows</strong> come from <code>scripts/benchmarks/run_comparison.ps1</code>,
+        Windows 11 ARM64 (Qualcomm 12-core), 2026-09-14: time-to-window is the median of 5 cold
+        launches; working set is sampled 3 s after the window appears.</li>
+      <li><strong>Electron cells are vendor estimates</strong> (&#8776;150 MB idle RAM, &#8776;120 MB
+        bundle) for a minimal app; no measured Electron cell exists yet (tracked as B-357). They are
+        treated as MiB-equivalent here and rounded to whole numbers as published.</li>
+      <li><strong>Prerequisites are excluded from install size</strong> — WebView2 for Tauri, the GTK4
+        stack on Linux — matching the comparator table.</li>
+      <li><strong>Time-to-window under ~200 ms is unproven</strong> across frameworks on this host;
+        medians moved by hundreds of milliseconds between concurrent runs.</li>
+      <li><strong>Scaling is linear</strong> by construction: fleet RAM = idle RAM &#215; sessions, and
+        the payload column = install size &#215; sessions. Real fleets deduplicate OS-level runtimes,
+        so treat the totals as the per-process cost of the architecture, not a procurement quote.</li>
+    </ul>
+    <p class="hint">
+      Maintenance: the figures on this page are checked against the two source documents by
+      <code>scripts/check_webview_tax_page.py</code>, which also fails if the page ever loads a
+      remote asset. When a measured Electron cell lands (B-357), update the data island, the static
+      fallback cells, and the source documents together.
+    </p>
+  </section>
+
+  <footer>
+    Part of <strong>The Native Contract</strong> — lead-generation material for
+    <a href="https://github.com/chrisliebert/native-gui-rs">native-gui-rs</a>.
+    Companion docs: <a href="marketing-launch-kit.md">marketing launch kit</a> ·
+    <a href="monetization-market-research.md">market research</a>.
+  </footer>
+</main>
+
+<script type="application/json" id="webview-tax-data">
+{
+  "measuredDate": "2026-09-14",
+  "frameworks": [
+    {
+      "id": "electron",
+      "name": "Electron",
+      "ramMiB": 150,
+      "bundleMiB": 120,
+      "ttwMs": null,
+      "evidence": "vendor-estimate",
+      "source": "docs/the-webview-tax.md"
+    },
+    {
+      "id": "tauri",
+      "name": "Tauri 2 (WebView2)",
+      "ramMiB": 29.64,
+      "bundleMiB": 6.68,
+      "ttwMs": 391.3,
+      "evidence": "measured",
+      "source": "docs/benchmarks/comparison.md"
+    },
+    {
+      "id": "native",
+      "name": "native-gui-rs (Win32)",
+      "ramMiB": 16.84,
+      "bundleMiB": 0.67,
+      "ttwMs": 415.4,
+      "evidence": "measured",
+      "source": "docs/benchmarks/comparison.md"
+    }
+  ],
+  "customRenderers": [
+    { "id": "egui", "ramMiB": 65.58, "bundleMiB": 3.67, "ttwMs": 738.8 },
+    { "id": "iced", "ramMiB": 129.71, "bundleMiB": 8.88, "ttwMs": 1222 }
+  ],
+  "chartMaxMiB": 150
+}
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var data;
+  try {
+    data = JSON.parse(document.getElementById("webview-tax-data").textContent);
+  } catch (err) {
+    return; // Static fallback cells stay in place.
+  }
+
+  var byId = {};
+  data.frameworks.forEach(function (f) { byId[f.id] = f; });
+  data.customRenderers.forEach(function (f) { byId[f.id] = f; });
+
+  var input = document.getElementById("sessions");
+
+  function fmtMiB(value) {
+    if (!isFinite(value)) { return "—"; }
+    if (Math.abs(value) >= 1024) {
+      return (value / 1024).toFixed(1) + " GiB";
+    }
+    var rounded = Math.round(value * 100) / 100;
+    if (Math.abs(rounded - Math.round(rounded)) < 1e-9) {
+      return String(Math.round(rounded)) + " MiB";
+    }
+    return String(rounded) + " MiB";
+  }
+
+  function perSessionText(f) {
+    if (f.evidence === "vendor-estimate") {
+      return "\u2248" + f.ramMiB + " MB";
+    }
+    return f.ramMiB.toFixed(2).replace(/0$/, "") + " MiB";
+  }
+
+  function bundleSessionText(f) {
+    if (f.evidence === "vendor-estimate") {
+      return "\u2248" + f.bundleMiB + " MB";
+    }
+    return f.bundleMiB.toFixed(2).replace(/0$/, "") + " MiB";
+  }
+
+  function setCell(name, text) {
+    var nodes = document.querySelectorAll('[data-cell="' + name + '"]');
+    for (var i = 0; i < nodes.length; i++) { nodes[i].textContent = text; }
+  }
+
+  function setOut(name, text) {
+    var nodes = document.querySelectorAll('[data-out="' + name + '"]');
+    for (var i = 0; i < nodes.length; i++) { nodes[i].textContent = text; }
+  }
+
+  function render() {
+    var sessions = parseInt(input.value, 10);
+    if (!isFinite(sessions) || sessions < 1) { sessions = 1; }
+    if (sessions > 100000) { sessions = 100000; input.value = "100000"; }
+
+    setOut("sessions", String(sessions));
+
+    data.frameworks.forEach(function (f) {
+      setCell("ram-" + f.id, perSessionText(f));
+      setCell("ramtotal-" + f.id, fmtMiB(f.ramMiB * sessions));
+      setCell("bundle-" + f.id, bundleSessionText(f));
+      setCell("bundletotal-" + f.id, fmtMiB(f.bundleMiB * sessions));
+      if (f.ttwMs !== null) { setCell("ttw-" + f.id, f.ttwMs + " ms"); }
+    });
+
+    data.customRenderers.forEach(function (f) {
+      var bar = document.querySelector('[data-bar="' + f.id + '"]');
+      if (bar) {
+        bar.style.width = Math.min(100, (f.ramMiB / data.chartMaxMiB) * 100).toFixed(1) + "%";
+      }
+      var val = document.querySelector('[data-cell="bar-' + f.id + '"]');
+      if (val) { val.textContent = f.ramMiB.toFixed(2).replace(/0$/, "") + " MiB"; }
+    });
+
+    ["electron", "tauri", "native"].forEach(function (id) {
+      var f = byId[id];
+      var bar = document.querySelector('[data-bar="' + id + '"]');
+      if (bar) {
+        bar.style.width = Math.min(100, (f.ramMiB / data.chartMaxMiB) * 100).toFixed(1) + "%";
+      }
+      var val = document.querySelector('[data-cell="bar-' + id + '"]');
+      if (val) { val.textContent = perSessionText(f); }
+    });
+
+    var native = byId.native;
+    [["electron", "electron"], ["tauri", "tauri"]].forEach(function (pair) {
+      var other = byId[pair[0]];
+      var ramSaved = (other.ramMiB - native.ramMiB) * sessions;
+      setOut("save-ram-" + pair[1], fmtMiB(ramSaved));
+      setOut("save-ram-" + pair[1] + "-persession", (other.ramMiB - native.ramMiB).toFixed(2) + " MiB");
+    });
+    var bundleSaved = (byId.electron.bundleMiB - native.bundleMiB) * sessions;
+    setOut("save-bundle-electron", fmtMiB(bundleSaved));
+    setOut("save-bundle-electron-persession", (byId.electron.bundleMiB - native.bundleMiB).toFixed(2) + " MiB");
+    var vms = ((byId.electron.ramMiB - native.ramMiB) * sessions) / 16384;
+    setOut("vms-electron", vms.toFixed(1));
+  }
+
+  input.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>

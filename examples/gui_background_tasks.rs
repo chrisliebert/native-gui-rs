@@ -29,7 +29,9 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use background_jobs::{default_jobs, spawn_job, status_line, JobSpec, JobTargets, RunningJob};
+use background_jobs::{
+    default_jobs, spawn_job_with_history, status_line, HistoryList, JobSpec, JobTargets, RunningJob,
+};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -149,7 +151,20 @@ fn main() {
     ui.set_position(log_widget, 16, 344).expect("position log");
     ui.set_size(log_widget, 620, 100).expect("size log");
 
+    let history_list = ui
+        .create(WidgetKind::DataList, None)
+        .expect("history list should be created");
+    ui.attach(window, history_list)
+        .expect("attach history list");
+    ui.set_position(history_list, 332, 164)
+        .expect("position history list");
+    ui.set_size(history_list, 304, 156)
+        .expect("size history list");
+
     let targets = JobTargets { status, progress };
+    let history = HistoryList::new(history_list, ["Run history".to_owned()]);
+    ui.set_data_list_items(history_list, &history.rows())
+        .expect("seed history list");
     let mut running: Option<RunningJob> = None;
     let mut selected = 0usize;
     let mut log_lines = vec!["Select a job and press Start.".to_owned()];
@@ -195,7 +210,13 @@ fn main() {
                     let _ = ui.set_enabled(cancel_button, true);
                     log_lines.push(format!("start {}", spec.name));
                     refresh_log(&mut ui, log_widget, &log_lines);
-                    let handle = spawn_job(proxy.clone(), token.clone(), targets, spec.clone());
+                    let handle = spawn_job_with_history(
+                        proxy.clone(),
+                        token.clone(),
+                        targets,
+                        spec.clone(),
+                        Some(history.clone()),
+                    );
                     running = Some(RunningJob {
                         spec,
                         token,

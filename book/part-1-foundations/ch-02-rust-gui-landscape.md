@@ -26,15 +26,15 @@ JavaScript or WASM. In Rust the well-known members are Tauri (system webview) an
 Electron-style stacks (bundled Chromium). Framework-specific glue is thin; the real
 platform is the web.
 
-**Defining trait:** your UI skills come from the web world, and your UI is portable
-to the web almost by construction.
+**Defining trait:** your UI skills come from the web world, and your interface is
+portable back to the web almost by construction.
 
 ### Family 2 — Immediate-mode custom renderers
 
 The library draws every widget itself, every frame, from your code's declarations.
 egui is the canonical example; the API is immediate-mode: layout and interaction are
 recomputed per frame. Performance is excellent for dynamic, visualization-heavy UIs,
-and the programming model is famously pleasant for small tools.
+and its programming model is unusually pleasant for small tools.
 
 **Defining trait:** the frame is the unit of truth; there is no retained widget tree
 to query or mutate later.

@@ -8,8 +8,8 @@
 
 use native_gui_rs::backend::mock::MockBackend;
 use native_gui_rs::{
-    GuiError, ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, Ui,
-    UiEvent, WidgetKind,
+    GuiError, IconRole, ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation,
+    Ui, UiEvent, WidgetKind,
 };
 
 fn main() {
@@ -33,8 +33,19 @@ fn main() {
     let items = vec![
         ToolbarItem::Tool(
             ToolSpec::new(ToolId(1), "New")
+                .with_icon(IconRole::New)
                 .with_display(ToolDisplay::IconAndText)
                 .with_tooltip("Start a new document"),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(2), "Open")
+                .with_icon(IconRole::Open)
+                .with_display(ToolDisplay::IconOnly),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(3), "Save")
+                .with_icon(IconRole::Save)
+                .with_display(ToolDisplay::TextOnly),
         ),
         ToolbarItem::Separator,
         ToolbarItem::Tool(ToolSpec::new(ToolId(10), "Left").with_radio_group(ToolId(10))),
@@ -46,8 +57,16 @@ fn main() {
                 .with_checkable()
                 .with_display(ToolDisplay::TextOnly),
         ),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(30), "Layout").with_dropdown()),
-        ToolbarItem::Tool(ToolSpec::new(ToolId(40), "Off").with_enabled(false)),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(30), "Layout")
+                .with_dropdown()
+                .with_icon(IconRole::Preferences),
+        ),
+        ToolbarItem::Tool(
+            ToolSpec::new(ToolId(40), "Off")
+                .with_enabled(false)
+                .with_icon(IconRole::Delete),
+        ),
     ];
     ui.set_toolbar_items(toolbar, items.clone())
         .expect("items should be applied");
@@ -198,13 +217,16 @@ fn main() {
         "programmatic state never emits events"
     );
 
-    // Patching one tool leaves its neighbours alone.
+    // Patching one tool leaves its neighbours alone; the patch path also
+    // carries the art-provider icon and the display mode (B-483).
     ui.update_tool(
         toolbar,
         ToolId(1),
         ToolUpdate::new()
             .with_label("New file")
-            .with_tooltip("Create a document"),
+            .with_tooltip("Create a document")
+            .with_icon(IconRole::Refresh)
+            .with_display(ToolDisplay::IconOnly),
     )
     .expect("patch New");
     let patched = ui.widget(toolbar).expect("toolbar spec");
@@ -212,6 +234,8 @@ fn main() {
         .expect("New is still present");
     assert_eq!(new_tool.label, "New file");
     assert_eq!(new_tool.tooltip.as_deref(), Some("Create a document"));
+    assert_eq!(new_tool.icon, Some(IconRole::Refresh));
+    assert_eq!(new_tool.display, ToolDisplay::IconOnly);
     assert_eq!(
         native_gui_rs::toolbar::find_tool(&patched.toolbar_items, ToolId(20))
             .expect("Bold is still present")
