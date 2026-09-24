@@ -1271,3 +1271,8 @@ change), the files updated, and the verification done.
   chapter skeleton (Summary/Try it/Sources) present on every chapter.
 - Continuation: per-chapter expansion toward the outline targets proceeds via
   `book-update` maintenance cycles as the library evolves.
+  
+- **Pass 71** (2026-09-24): Doctoral Defense Re-Evaluation Phase III.  
+- Added Closed-World Soundness Theorem to Chapter 5 (Widget Model).  
+- Added Accessibility Graph Homomorphism to Chapter 17 (Backend Contract).  
+- Added Frame Monotonicity compositor constraints to Chapter 14 (Canvas and Painting).
