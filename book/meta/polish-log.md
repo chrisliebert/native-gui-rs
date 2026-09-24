@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 68 — Background transfers in the file-manager case study (B-487, 2026-09-24)
+
+- Scope: `book/part-5-case-studies/ch-29-file-manager.md`, `book/meta/OUTLINE.md`,
+  `book/README.md`, `docs/testing-matrix.md`.
+- Changes: Chapter 29 gains the "Background transfers" phase-3 bullet — the
+  synchronous-event-loop freeze, `Fs::copy_cancellable`'s 64 KiB chunked cancel
+  polling (partial target removed), the byte-aggregated `paste_into`/`move_into`
+  progress, the 100k-capped `search_entries`, worker threads through
+  `UiProxy`/`TaskToken` with the `TaskEvent::{Progress, Finished, Failed}` id
+  filter, the Cancel button that shows only while running, and the typed
+  `AlreadyExists` channel hop that keeps the overwrite prompt on the UI thread —
+  and the twin section moves to 15 scenarios (the GH-023/GH-024 acceptance rows
+  cite the worker-pipeline and cancellation tests). `docs/testing-matrix.md`'s
+  walkthrough inventory follows. Ledger resynced to the measured 260.3 pp /
+  78,077 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 260.3 pp;
+  `python scripts/check_mojibake.py` clean.
+- Trigger: B-487 execution (FS-313; worker-thread transfers, search off the UI
+  thread, cancel affordance).
+
 ## Pass 67 — FS-312 keyboard contract across inputs, menus, Win32, and the file-manager case study (B-486, 2026-09-24)
 
 - Scope: `book/part-2-building-applications/ch-09-events-and-input.md`,

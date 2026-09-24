@@ -45,7 +45,7 @@ as plain Markdown so that it can be reviewed in the same pull requests as the co
 - **Target length:** ≈ 500 pages (≈ 150,000 words at 300 words/page).
 - **Current progress (2026-09-24):** first draft complete, polished through the
   20-pass cadence plus the BOOK-009 deep prose passes, and examined by the review
-  board — 35 chapters, 6 appendices, front matter; 77,093 words ≈ 257.0 pages
+board — 35 chapters, 6 appendices, front matter; 78,077 words ≈ 260.3 pages
   across 50 content files (`python scripts/check_book.py --pages`). The remaining
   distance to the ≈ 500-page target
   is worked in `book-update` maintenance cycles (B-377; per-chapter gap in

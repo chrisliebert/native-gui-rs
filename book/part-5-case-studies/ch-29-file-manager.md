@@ -65,7 +65,7 @@ Three things this bought immediately:
 
 1. **`MockFs` makes the twin real.** `mock_file_manager` exercises browse, navigate,
    filter, hidden, open, new folder, rename, copy/cut/paste, trash delete, back/
-   forward history, permanent delete, multi-select, and error paths — thirteen
+   forward history, permanent delete, multi-select, and error paths — fifteen
    scenarios, zero disk I/O, deterministic everywhere.
 2. **Policy questions got one home.** Cross-device moves, overwrite collisions,
    refusing to move a folder into its own subtree — all live in the core with unit
@@ -139,6 +139,18 @@ manipulation:
   must not steal a focused text control's editing keys (`Ctrl+C/X/V`, `Delete`, ...),
   or pasting into the rename field would also run the app's file Paste — the Win32
   pump now exempts exactly that class (FS-312, Chapter 9).
+- **Background transfers** (`B-487`): paste, move, and search ran synchronously in
+  the event loop, so a large copy froze the window — the clearest argument this app
+  makes for the task pipeline. The core grew caller-owned seams —
+  `Fs::copy_cancellable` chunks real copies at 64 KiB and polls a cancel predicate
+  per chunk (removing the partial target), `paste_into`/`move_into` aggregate byte
+  totals across items, and `search_entries` reports `(visited, cap)` against the
+  100k `SEARCH_SCAN_CAP` — and the shell spawns workers through
+  `Ui::task_proxy`/`TaskToken`, filtering `TaskEvent::{Progress, Finished, Failed}`
+  by the active token's id. A Cancel button appears only while an operation runs;
+  the typed `AlreadyExists` error travels back over a channel so only the UI thread
+  reopens the overwrite prompt; the twin gained the two worker-pipeline scenarios
+  (progress to 100, then a pre-cancelled token stopping the copy cleanly).
 
 One decision in this phase deserves its own paragraph, because it is exactly the
 kind of judgment call this book exists to make legible: **the file grid switched
@@ -156,14 +168,16 @@ they must document the choice.** That is the rule.
 `mock_file_manager` runs with default features and reports:
 
 ```text
-mock_file_manager PASS — 13 scenarios, ... 
+mock_file_manager PASS — 15 scenarios, ... 
 ```
 
 Its scenario list doubles as the acceptance test the PRD asked for: listing, hidden
 exclusion, navigation/sorting, open outcome, new folder + rename + trash deletion
 with outcome assertions, copy-paste, filter, hidden toggle, cut-paste move
 semantics, history, permanent delete, multi-select totals, empty-selection errors —
-and a drag-move plus Mock assertions for context-menu and drag wiring. It is also the
+a drag-move plus Mock assertions for context-menu and drag wiring, and the two
+worker-pipeline scenarios (a real thread posting monotonic progress to 100, then a
+pre-cancelled token leaving no partial target). It is also the
 repository's designated proof that the FS-001 "testable core" promise held to the
 end: everything that could go wrong in file management had a headless test before it
 had a GUI bug.
@@ -198,8 +212,8 @@ names the story it serves.
 | GH-020 browse/navigate | listing + hidden exclusion, navigation/sorting, back/forward history | core unit tests, Enter/double-click open (`B-485`) |
 | GH-021 open with the default app | open outcome | core tests |
 | GH-022 create, rename, delete | new folder + rename round trip, trash delete with `DeleteOutcome`, permanent delete, empty-selection errors | confirm-flow scenarios, ops helper tests |
-| GH-023 copy/move with progress | copy-paste, cut-paste move semantics, drag-move + subtree refusal | `move_paths_to` tests |
-| GH-024 filter and search | filter, bounded recursive search | progress/cancel paths |
+| GH-023 copy/move with progress | copy-paste, cut-paste move semantics, drag-move + subtree refusal | `move_paths_to` tests, worker-pipeline scenarios + `copy_cancellable` tests (`B-487`) |
+| GH-024 filter and search | filter, bounded recursive search | progress/cancel paths, `search_entries` cancellation test |
 | GH-025 places, breadcrumbs, status | filter + multi-select totals, status strip | core tests |
 | GH-026 tabs | per-tab model independence | shell smoke |
 | GH-027 folder tree | tree rebuild with expanded set | Mock tree assertions |
@@ -224,7 +238,7 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
 - The file manager is a three-phase epic (browse core → tree/tabs/search →
   ops/drag/bookmarks/dual pane) with the repository's canonical architecture: `Fs`
   trait + `MockFs`, a policy-heavy core (18 tests), thin shared UI helpers, a native
-  shell, and a 13-scenario headless twin.
+  shell, and a 15-scenario headless twin.
 - Phase 2 shows the improvement loop: app needs → doc-first design → library
   capability (`TreeItem`, multi-select, search support) → app consumption.
 - Phase 3 shows direct manipulation: context menus and drag-and-drop as index-payload

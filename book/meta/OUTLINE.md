@@ -94,7 +94,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-09-24 (after the Pass 67 FS-312 keyboard-contract sync across
+Measured 2026-09-24 (after the Pass 68 FS-313 background-transfer sync in Chapter 29,
+the Pass 67 FS-312 keyboard-contract sync across
 Chapters 9/10/19/29 and Appendix A, the Pass 65 builder resilience lines in Chapter 32,
 the Pass 64 attribution-scan naming fixes, the Pass 62 toolbar tool-icon lines in
 Chapters 5/20 and Appendix A, the Pass 61 GTK 4.10 dialog/chooser/combo mapping
@@ -105,7 +106,7 @@ figure, and the Pass 50 deep prose polish across the front matter and Part I;
 and the Appendix A/C completeness rows, the Chapter 10 headless menu test, the
 Chapter 13 typo fixes, and the IRB-001 wording pass):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-77,915 words ≈ **259.7 pages** (`python scripts/check_book.py --pages` is
+78,077 words ≈ **260.3 pages** (`python scripts/check_book.py --pages` is
 authoritative).
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -119,10 +120,10 @@ above.
 | Part II | 138 | 83.5 |
 | Part III | 104 | 46.5 |
 | Part IV | 68 | 32.4 |
-| Part V | 74 | 28.5 |
+| Part V | 74 | 29.0 |
 | Part VI | 26 | 11.1 |
 | Appendices | 35 | 14.9 |
-| **Total** | **523** | **259.7** |
+| **Total** | **523** | **260.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
