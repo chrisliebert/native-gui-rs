@@ -109,7 +109,12 @@ pub trait Backend {
     /// Backends without a native text-selection mapping report
     /// [`GuiError::UnsupportedWidget`] instead of silently dropping the
     /// call, so per-lane coverage stays honest.
-    fn set_text_selection(&mut self, widget_id: WidgetId, start: usize, end: usize) -> GuiResult<()> {
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
         let _ = (widget_id, start, end);
         Err(GuiError::UnsupportedWidget("set_text_selection"))
     }
@@ -3230,10 +3235,7 @@ mod tests {
         // with `set_container_direction`).
         let node = ui.taffy_nodes.get(&container).copied().expect("taffy node");
         let style = ui.taffy.style(node).expect("taffy style").clone();
-        assert_eq!(
-            style.gap.width,
-            taffy::style::LengthPercentage::length(6.0)
-        );
+        assert_eq!(style.gap.width, taffy::style::LengthPercentage::length(6.0));
         assert_eq!(
             style.gap.height,
             taffy::style::LengthPercentage::length(6.0)
@@ -3260,10 +3262,7 @@ mod tests {
             Some(0)
         );
         let style = ui.taffy.style(node).expect("taffy style").clone();
-        assert_eq!(
-            style.gap.width,
-            taffy::style::LengthPercentage::length(0.0)
-        );
+        assert_eq!(style.gap.width, taffy::style::LengthPercentage::length(0.0));
         assert_eq!(
             style.padding.top,
             taffy::style::LengthPercentage::length(0.0)
@@ -3680,7 +3679,9 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let input = ui.create(WidgetKind::TextInput, Some("report.txt")).expect("input");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("report.txt"))
+            .expect("input");
         let area = ui.create(WidgetKind::TextArea, None).expect("area");
         let button = ui.create(WidgetKind::Button, Some("OK")).expect("button");
 
@@ -4994,9 +4995,11 @@ mod tests {
         let token = proxy.start_task();
         proxy.set_text(label, "first").expect("post");
         proxy.set_value(progress, 25).expect("post");
-        proxy.set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
+        proxy
+            .set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
             .expect("post");
-        proxy.set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
+        proxy
+            .set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
             .expect("post");
         proxy.set_text(label, "second").expect("post");
         proxy.progress(&token, 25.0).expect("post");
@@ -5007,8 +5010,16 @@ mod tests {
             Some("start")
         );
         assert_eq!(ui.widget(progress).and_then(|spec| spec.value), None);
-        assert!(ui.widget(data_list).map(|spec| spec.data_list_items.clone()).unwrap_or_default().is_empty());
-        assert!(ui.widget(grid).map(|spec| spec.data_grid_rows.clone()).unwrap_or_default().is_empty());
+        assert!(ui
+            .widget(data_list)
+            .map(|spec| spec.data_list_items.clone())
+            .unwrap_or_default()
+            .is_empty());
+        assert!(ui
+            .widget(grid)
+            .map(|spec| spec.data_grid_rows.clone())
+            .unwrap_or_default()
+            .is_empty());
 
         let report = ui.drain_task_commands();
         assert_eq!(
