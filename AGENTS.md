@@ -53,7 +53,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
 ## Gotchas
 
-- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. The Rust MCP server (`.vscode/mcp.json`) resolves the `rust-analyzer-mcp` binary from `PATH` (install with `cargo install rust-analyzer-mcp`) and passes the host's backend feature — `windows-backend` on Windows, `gtk-backend` on Linux; pass the matching one so backend code is analyzed instead of silently skipped.
+- Default features are empty, so code behind `gtk-backend`/`windows-backend`/`vulkan-demo` is not analyzed unless the feature is passed. `.vscode/mcp.json` is host-portable and starts two servers: `rust-analyzer-mcp` (resolved from `PATH`; install with `cargo install rust-analyzer-mcp`) and the workspace's own `ngrs-mcp` (`cargo run --quiet -p ngrs-mcp`; tools, security model, and the adopter guide live in `tools/mcp/README.md`). To keep backend code analyzed, add the matching backend feature to the `rustAnalyzer` args locally — `windows-backend` on Windows, `gtk-backend` on Linux (never both; see the wiring section in `tools/mcp/README.md`).
 - `gtk-backend` is Linux-only and `windows-backend` is Windows-only via `[target...]` gates in `Cargo.toml` — never enable both on one OS.
 - Use the `rust_analyzer_*` MCP tools for hover, definition, references, and diagnostics instead of guessing.
 - **macOS lane limits.** Cross-check with `cargo check --target aarch64-apple-darwin --lib/--examples/--tests --features cocoa-backend` (all work off-Mac since B-452 moved Criterion behind the optional `bench` feature; run benchmarks with `cargo bench --features bench`). Cocoa runtime behavior and screenshots are Mac-only — start from `docs/macos.md` section 6 and the `macos-verify` skill.
@@ -68,5 +68,6 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - `docs/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
 - `docs/testing-matrix.md` — canonical live matrix and capture workflow (no images; every screenshot lives in `docs/screenshot-gallery.md`, the single generated visual gallery).
+- `tools/mcp/README.md` — the `ngrs-mcp` MCP stdio server: `backlog_query`/`backlog_claim`/`backlog_update`/`backlog_append`/`backlog_validate`, `verification_plan`/`run_lane`/`example_run`/`gallery_verify`, and `widget_catalog`/`example_parity`; per-platform editor wiring, security and consent model, and the adopter guide. The `add-widget`, `test-matrix`, and `gallery-review` skills name the tools they pair with.
 - `book/` — *The Native Contract*, the maintained technical book (`book/README.md`; `book/meta/SOURCES.md` maps every chapter to the sources it documents; update it via the `book-update` skill).
 - `CONTRIBUTING.md` — workflow and PR checklist.

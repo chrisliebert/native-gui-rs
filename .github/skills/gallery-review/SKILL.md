@@ -34,6 +34,8 @@ python scripts/update_screenshot_gallery.py --stats          # per-lane coverage
 
 `--verify` regenerates the manifest/gallery from disk, then checks that every referenced capture exists and meets the size rules. A PASS only proves references resolve — **it says nothing about image content**, which is why Step 3 exists.
 
+You can run the same mechanical check through `ngrs-mcp`: `cargo run -p ngrs-mcp -- --tool gallery_verify` (capped output; the same script behind it).
+
 If the run produced a timestamp-only diff (no capture changed), restore the churn so the review stays read-only:
 
 ```powershell

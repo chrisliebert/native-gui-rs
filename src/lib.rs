@@ -74,7 +74,7 @@ pub use advanced::{BatchReport, BatchScope, PropertyGridBackend, PropertyGridCap
 pub use app::{App, AppFlow};
 pub use artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 pub use async_ui::{
-    TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
+    TaskClass, TaskCommand, TaskDrainReport, TaskEvent, TaskId, TaskSendError, TaskToken, UiProxy,
     DEFAULT_TASK_QUEUE_CAPACITY,
 };
 pub use bindings::Bindings;

@@ -1086,3 +1086,93 @@ delivered vocabulary.
 **Open points.** (1) Per-axis gaps (width/height pairs) remain `Node`-only until an app
 needs them; the uniform API keeps GTK's single `spacing` honest. (2) Padding is uniform;
 per-edge taffy `Rect` values can follow the same pattern if a layout wants them.
+
+## `TextInput` completion (INPUT-001, B-267)
+
+**Scope.** A filtered suggestion list for `TextInput`: static items with keyboard
+navigation (Up/Down/Enter/Escape), commit/dismiss events, and a typed
+`UnsupportedCapability` where a lane cannot comply. The shared model, API, events, and
+the deterministic Mock land in B-267 (this section is its doc-first decision record);
+the GTK/Win32/Cocoa native mappings and the demo are per-lane follow-ups.
+
+**Provider model decision - static items first.** `Ui::set_text_completion_items(id,
+&[String])` carries a materialized list, and that is deliberate:
+
+1. `WidgetSpec` is a flat `Clone + PartialEq` value that the Ui clones into the
+   backend's native record (the Mock stamps it verbatim, the Mac platform tests
+   iterate it). A `Box<dyn Fn>` provider would break cheap cloning and equality,
+   smuggle a captured environment into records that are otherwise plain data, and
+   force a lifetime/object-safety story into a serde-adjacent struct.
+2. Every audited native API consumes a *materialized* source anyway: GTK
+   `GtkEntryCompletion` binds a `GtkListStore`, Win32 `IAutoComplete` binds an
+   `IEnumString`, Cocoa `NSComboBox`/completion sessions bind an array of labels. A
+   callback provider would be re-materialized per keystroke on every lane - that is
+   the application's filtering job, not the control's.
+3. The model-backed/remote provider stays an explicit future option: a
+   `Ui`-thread query path (`set_completion_provider`) can be added without changing
+   the static path, and would be filed as its own row when an app needs
+   remote or very large corpora.
+
+**Filtering is lane-owned; the item list is shared.** The lane filters the stored
+list for the current text - case-insensitive `starts_with` on the trimmed query by
+default - and owns its popup, so keystroke latency never round-trips through the
+shared model. An empty list means completion is off. `TextInput` is the only kind in
+the `WidgetProperty::TextCompletion` row; other kinds report the typed
+`UnsupportedWidget("set_text_completion_items")`. The setter is transactional
+(B-505's contract): the shared spec records the list only after the lane accepts it,
+and a lane without a mapping reports `UnsupportedCapability("text_completion")` with
+the model unchanged.
+
+**Popup ownership and IME interaction (B-225).** The popup hangs off the text
+control and is lane-owned, but the interaction contract is shared:
+
+- Up/Down move the highlighted row; Enter commits exactly one
+  `UiEvent::SuggestionSelected { widget_id, text }`; Escape (or a click elsewhere)
+  collapses the popup and reports `UiEvent::SuggestionDismissed { widget_id }`;
+  clicking a row commits like Enter.
+- At most one of the two events fires per popup session - a selection implies the
+  dismissal and must not be followed by a spurious `SuggestionDismissed`.
+- While an IME composition is active (B-225 `CompositionChanged` preedit), the
+  popup must not consume Enter/Escape or the navigation keys: those belong to the
+  composition session, so the lane either hides the popup or keeps it
+  non-interactive until the composition commits or cancels.
+- A commit is a notification, not a model write: the application applies the
+  accepted text through `Ui::set_text` (unlike `ColorSelected`, where the Ui
+  remembers the accepted value because the dialog persists preferences).
+
+**Shared model landed (B-267).**
+
+| Piece | Where |
+|---|---|
+| `WidgetSpec.completion_items` + `with_completion_items` builder | `src/widgets.rs` |
+| `WidgetProperty::TextCompletion` row (TextInput only) | `src/widgets.rs` |
+| `Ui::set_text_completion_items` (transactional; spec records only after the lane accepts) | `src/ui.rs` |
+| `Backend::set_text_completion_items` default = `UnsupportedCapability("text_completion")` | `src/ui.rs` |
+| Events `SuggestionSelected { widget_id, text }` / `SuggestionDismissed { widget_id }` | `src/events.rs` |
+| Mock storage + fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` (typed refusal on non-`TextInput`s) | `src/backend/mock.rs` |
+
+**Per-lane mapping plan.**
+
+- **GTK4** (B-532): `GtkEntryCompletion` on the entry (`set_completion`) over a
+  `GtkListStore` with one text column; inline completion off by default; the
+  completion's `match-selected` bridges to `SuggestionSelected`; Escape and an
+  empty match set bridge `SuggestionDismissed`. Capability id `text_completion`.
+- **Win32** (B-533): shell `IAutoComplete` (`ACO_AUTOSUGGEST`, an `IEnumString`
+  over the stored list) with a commit callback; where the shell control cannot
+  report dismissal, the lane documents the gap instead of guessing, and may fall
+  back to a subclassed popup if the event contract requires it.
+- **Cocoa** (B-534): `NSTextField` completion through the field-editor's
+  `completions(forPartialWordRange:...)` / `NSComboBox`-style popup, with
+  `controlTextDidEndEditing`-adjacent hooks for the dismissal; refused as
+  `UnsupportedCapability("text_completion")` until then.
+- **Mock** (landed): stores the list, refuses non-`TextInput`s, and scripts both
+  events; capability-identifier errors stay typed.
+
+**Acceptance (native follow-ups).** Per lane: a runtime test proving filtered
+matches, keyboard commit/dismiss with the exactly-one-event rule, and the IME
+guard during composition (B-225); the Mock tests stay the oracle. `gui_controls_lab`
+(or a focused pair) demonstrates static items once a lane is live (B-535).
+
+**Non-goals.** Model-backed/remote providers in v1 (documented hook only),
+multi-column/tree completions, inline "ghost text" completion, per-item icons, and
+multi-word/fuzzy matching beyond the lane's native filter.

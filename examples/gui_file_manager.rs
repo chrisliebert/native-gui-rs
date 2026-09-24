@@ -154,6 +154,151 @@ fn active_grid(tab: &file_manager_core::TabState) -> (Vec<String>, Vec<Option<us
     }
 }
 
+/// Incremental grid population (FS-320): render the first rows immediately,
+/// then keep extending the listing a chunk per frame, so a 10,000-entry
+/// folder never blocks the event loop in one `set_data_list_items` call.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const GRID_INITIAL_ROWS: usize = 500;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const GRID_ROW_CHUNK: usize = 2_500;
+
+/// Rows the file grid shows for the active tab (FS-314/FS-320): the
+/// authoritative rows come from [`active_grid`]; this layer adds the
+/// empty-state placeholder, the incremental-population marker while a large
+/// listing is still being pushed row by row, and the truncation note at the
+/// 10,000-entry cap. Returns the display rows, their listing map, and the raw
+/// row count (markers excluded).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn view_grid(
+    tab: &file_manager_core::TabState,
+    limit: usize,
+) -> (Vec<String>, Vec<Option<usize>>, usize) {
+    let (all_texts, all_map) = active_grid(tab);
+    let total = all_texts.len();
+    if total == 0 {
+        let placeholder = if tab.is_searching() {
+            "(no matches)"
+        } else {
+            "(empty folder)"
+        };
+        return (vec![placeholder.to_owned()], vec![None], total);
+    }
+    let shown = limit.min(total);
+    let mut texts: Vec<String> = all_texts[..shown].to_vec();
+    let mut map: Vec<Option<usize>> = all_map[..shown].to_vec();
+    if shown < total {
+        texts.push(format!("… {} more row(s) loading", total - shown));
+        map.push(None);
+    } else if !tab.is_searching() && tab.model.listing_truncated() {
+        texts.push(format!(
+            "… more entries not shown ({} entry cap)",
+            file_manager_core::LIST_CAP
+        ));
+        map.push(None);
+    }
+    (texts, map, total)
+}
+
+/// Paths of a model's current selection (FS-315): the shell turns a
+/// Copy/Cut gesture into clipboard sources from whichever pane the user
+/// acted on.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn selection_paths(model: &file_manager_core::FileManagerModel) -> Vec<PathBuf> {
+    model
+        .selected_entries()
+        .iter()
+        .map(|entry| entry.path.clone())
+        .collect()
+}
+
+/// Clipboard sources for a Copy/Cut gesture (FS-315): the highlighted
+/// search result while a results view is active, otherwise the active
+/// pane's selection - never the other pane's or the browsed folder's
+/// entries while results are shown.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn active_sources(
+    tab: &file_manager_core::TabState,
+    right_active: bool,
+    right: Option<&file_manager_core::FileManagerModel>,
+    search_cursor: Option<usize>,
+) -> Vec<PathBuf> {
+    if right_active {
+        return right.map(selection_paths).unwrap_or_default();
+    }
+    if tab.is_searching() {
+        return search_cursor
+            .and_then(|row| tab.search().and_then(|search| search.entry_at(row)))
+            .map(|entry| vec![entry.path.clone()])
+            .unwrap_or_default();
+    }
+    selection_paths(&tab.model)
+}
+
+/// Directory a paste lands in (FS-315): the active pane's folder.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn paste_target(
+    tab: &file_manager_core::FileManagerModel,
+    right_active: bool,
+    right: Option<&file_manager_core::FileManagerModel>,
+) -> Option<PathBuf> {
+    if right_active {
+        right.map(|model| model.current_dir().to_path_buf())
+    } else {
+        Some(tab.current_dir().to_path_buf())
+    }
+}
+
+/// Validates a paste against the window clipboard (FS-315): stale sources
+/// (deleted or moved since the Copy/Cut) are dropped with a report, and the
+/// surviving sources plus any stale-source message are returned to the shell
+/// so the paste never fails silently on a missing entry.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn prepare_paste(
+    clipboard: &mut file_manager_core::Clipboard,
+    fs: &dyn file_manager_core::Fs,
+) -> (Vec<PathBuf>, Option<String>) {
+    let total = clipboard.sources.len();
+    let dropped = clipboard.drop_stale_sources(fs);
+    let note = if dropped == 0 {
+        None
+    } else if clipboard.sources.is_empty() {
+        Some(format!("Clipboard: all {total} source(s) no longer exist"))
+    } else {
+        Some(format!(
+            "Clipboard: {dropped} of {total} source(s) no longer exist"
+        ))
+    };
+    (clipboard.sources.clone(), note)
+}
+
 /// Collects folder-tree nodes, one level per expanded directory. Row order
 /// matches `TreeItem::indented_rows`, with `paths` kept in parallel.
 #[cfg(any(
@@ -210,8 +355,10 @@ fn rebuild_tree(
     collect_tree(root, "Home".to_owned(), expanded, items, paths);
 }
 
-/// Rebuilds the places list: Home first, then the saved bookmarks (deduped).
-/// `paths` is kept parallel to the list rows for selection lookups.
+/// Rebuilds the places list (GH-025): the standard quick places plus saved
+/// bookmarks, composed by `file_manager_ops::place_rows` (Home first and
+/// labeled "Home"; only bookmarks carry the pin marker). `paths` is kept
+/// parallel to the list rows for selection lookups.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -224,35 +371,62 @@ fn refresh_places<B: native_gui_rs::Backend>(
     bookmarks: &file_manager_bookmarks::Bookmarks,
     home: &Path,
 ) {
+    let rows = file_manager_ops::place_rows(home, &bookmarks.paths);
     paths.clear();
-    paths.push(home.to_path_buf());
-    for path in &bookmarks.paths {
-        if path != home && !paths.contains(path) {
-            paths.push(path.clone());
-        }
-    }
-    let labels: Vec<String> = paths
-        .iter()
-        .enumerate()
-        .map(|(index, path)| {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or_else(|| path.to_str().unwrap_or("/"));
-            // Home first, then bookmarks; bookmarks get an ASCII marker so
-            // the distinction survives on fonts without emoji (B-482).
-            if index == 0 {
-                name.to_owned()
-            } else {
-                format!("* {name}")
-            }
-        })
-        .collect();
+    paths.extend(rows.iter().map(|row| row.path.clone()));
+    let labels: Vec<String> = rows.iter().map(|row| row.name.clone()).collect();
     let _ = ui.set_data_list_items(places, &labels);
 }
 
-/// Replaces the tab-bar buttons. One button per tab (active tab is marked
-/// `▶`), plus a `+` button whose id is returned.
+/// Folder name shown by a tab bar button.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn tab_folder_name(tab: &file_manager_core::TabState) -> String {
+    tab.model
+        .current_dir()
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("root")
+        .to_owned()
+}
+
+/// Label for one tab (FS-318): the folder name, an occurrence counter when
+/// duplicate names make tabs indistinguishable (`name (2)`), and a leading
+/// ASCII caret on the active tab (B-482: no pictographs on the Win32 lane).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn tab_bar_label(names: &[String], active: usize, index: usize) -> String {
+    let occurrence = names[..index]
+        .iter()
+        .filter(|other| **other == names[index])
+        .count()
+        + 1;
+    let base = if occurrence > 1 {
+        format!("{} ({occurrence})", names[index])
+    } else {
+        names[index].clone()
+    };
+    if index == active {
+        format!("> {base}")
+    } else {
+        format!("  {base}")
+    }
+}
+
+/// Replaces the tab-bar buttons. One button per tab (the active tab carries
+/// the `>` marker) plus a per-tab `x` close control (GH-026) and a trailing
+/// `+` button whose id is returned.
+///
+/// The bar is a `Container` of `Button`s on purpose: the library `Tabs`
+/// widget has no label setter (B-042), so this is the documented interim
+/// contract until that setter lands in `src/**` (B-492 kept it, migrating
+/// once the library side is available).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -262,28 +436,27 @@ fn rebuild_tab_bar<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
     tab_bar: WidgetId,
     buttons: &mut Vec<WidgetId>,
+    close_buttons: &mut Vec<WidgetId>,
     tabs: &[file_manager_core::TabState],
     active: usize,
 ) -> WidgetId {
     for id in buttons.drain(..) {
         let _ = ui.remove(id);
     }
+    for id in close_buttons.drain(..) {
+        let _ = ui.remove(id);
+    }
 
-    for (index, tab) in tabs.iter().enumerate() {
-        let name = tab
-            .model
-            .current_dir()
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("root");
-        let label = if index == active {
-            format!("▶ {name}")
-        } else {
-            format!("  {name}")
-        };
+    let names: Vec<String> = tabs.iter().map(tab_folder_name).collect();
+    for (index, _) in tabs.iter().enumerate() {
+        let label = tab_bar_label(&names, active, index);
         if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
             let _ = ui.attach(tab_bar, button);
             buttons.push(button);
+            if let Ok(close) = ui.create(WidgetKind::Button, Some("x")) {
+                let _ = ui.attach(tab_bar, close);
+                close_buttons.push(close);
+            }
         }
     }
 
@@ -356,6 +529,9 @@ struct RunningOp {
     /// The needle of a search operation (kept so the completed results view
     /// can label itself).
     needle: Option<String>,
+    /// Whether the operation targets the right pane (FS-315): a paste into
+    /// the right pane refreshes that pane, not the active tab's listing.
+    right_pane: bool,
 }
 
 #[cfg(any(
@@ -542,6 +718,7 @@ fn start_op<B: native_gui_rs::Backend>(
     cancel_button: WidgetId,
     tab: usize,
     needle: Option<String>,
+    right_pane: bool,
 ) {
     let (handle, receiver) = worker;
     *running = Some(RunningOp {
@@ -552,8 +729,10 @@ fn start_op<B: native_gui_rs::Backend>(
         receiver,
         tab,
         needle,
+        right_pane,
     });
     let _ = ui.set_value(progress_widget, 0);
+    let _ = ui.show(progress_widget);
     let _ = ui.set_enabled(cancel_button, true);
     let _ = ui.show(cancel_button);
 }
@@ -576,6 +755,7 @@ fn move_selection_async<B: native_gui_rs::Backend>(
     progress_widget: WidgetId,
     cancel_button: WidgetId,
     tab: usize,
+    right_pane: bool,
 ) {
     if running.is_some() {
         model.last_action = "Another operation is running".to_owned();
@@ -611,6 +791,7 @@ fn move_selection_async<B: native_gui_rs::Backend>(
         cancel_button,
         tab,
         None,
+        right_pane,
     );
     model.last_action = format!("Moving {count} item(s)…");
 }
@@ -722,6 +903,7 @@ fn main() {
     ui.hide(search_banner).expect("banner starts hidden");
     ui.attach(column, split).expect("attach split");
     ui.attach(column, progress).expect("attach progress");
+    ui.hide(progress).expect("progress starts hidden (FS-319)");
     ui.attach(column, cancel_btn).expect("attach cancel");
     ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.attach(column, status).expect("attach status");
@@ -794,6 +976,17 @@ fn main() {
         .add_menu_item_with_shortcut(view, "&Find...", Some("Ctrl+F"))
         .expect("add Find");
     let mi_dual_pane = ui.add_menu_item(view, "&Dual Pane").expect("add Dual Pane");
+    // Interim sorting affordance (FS-320, GH-020): column-header toggles wait
+    // on the DataGrid row work (B-031).
+    let mi_sort_name = ui
+        .add_menu_item(view, "Sort by &Name")
+        .expect("add Sort by Name");
+    let mi_sort_size = ui
+        .add_menu_item(view, "Sort by &Size")
+        .expect("add Sort by Size");
+    let mi_sort_date = ui
+        .add_menu_item(view, "Sort by &Date")
+        .expect("add Sort by Date");
     let go = ui.add_submenu(menu, "&Go").expect("add Go");
     let mi_up = ui.add_menu_item(go, "&Up").expect("add Up");
     let mi_back = ui.add_menu_item(go, "&Back").expect("add Back");
@@ -804,7 +997,7 @@ fn main() {
         .add_menu_item(go, "&Remove Bookmark")
         .expect("add remove bookmark");
     let help = ui.add_submenu(menu, "&Help").expect("add Help");
-    let _ = ui.add_menu_item(help, "&About").expect("add About");
+    let mi_about = ui.add_menu_item(help, "&About").expect("add About");
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
     // --- Context menu (same actions as the menu bar, at the pointer) ----
@@ -842,8 +1035,8 @@ fn main() {
 
     // Shared prompt/confirm dialog (created once; shown on demand).
     use file_manager_ops::{
-        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, show_dialog,
-        show_dialog_with_selection, DialogWidgets,
+        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key, show_confirm,
+        show_dialog, show_dialog_with_selection, show_message, DialogWidgets,
     };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
@@ -905,12 +1098,26 @@ fn main() {
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    let (mut grid_texts, mut grid_map) = active_grid(&tabs[0]);
-    let _ = ui.set_data_list_items(grid, &grid_texts);
+    // Incremental grid population state (FS-320): `grid_dirty` starts true so
+    // the first epilogue pass renders, and `render_limit` grows per frame.
+    let (mut grid_texts, mut grid_map) = (Vec::new(), Vec::new());
+    let mut grid_dirty = true;
+    let mut render_limit = GRID_INITIAL_ROWS;
     let _ = ui.set_text(status, &tabs[0].model.status_text());
 
     let mut tab_buttons: Vec<WidgetId> = Vec::new();
-    let mut plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
+    let mut tab_close_buttons: Vec<WidgetId> = Vec::new();
+    let mut plus_btn = rebuild_tab_bar(
+        &mut ui,
+        tab_bar,
+        &mut tab_buttons,
+        &mut tab_close_buttons,
+        &tabs,
+        active_tab,
+    );
+    // The bar only rebuilds when the tab set, the active tab, or a folder
+    // name changes - not on every listing/filter update (FS-318).
+    let mut tab_bar_dirty = false;
 
     // --- Event loop ----------------------------------------------------
     enum Action {
@@ -925,6 +1132,7 @@ fn main() {
         Select(usize),
         SelectByName(String),
         SetFilter(String),
+        SortBy(file_manager_core::SortKey),
         TreeSelect(usize),
         NewFolderRequest,
         RenameRequest,
@@ -937,18 +1145,21 @@ fn main() {
         SetDialogInput(String),
         FindRequest,
         ExitSearch,
+        AboutRequest,
         PropertiesRequest,
         TabSelect(usize),
         NewTab,
         DuplicateTab,
         CloseTab,
+        CloseTabAt(usize),
         DropToTree(usize, Vec<usize>),
-        DropToPlaces(Vec<usize>),
+        DropToPlaces(usize, Vec<usize>),
         ToggleDualPane,
         BookmarkAdd,
         BookmarkRemove,
         SelectPlace(usize),
         RightSelect(usize),
+        RightActivate,
         CancelTask,
         TaskProgress(f64),
         TaskFinished,
@@ -968,6 +1179,16 @@ fn main() {
     // Last text applied to the results banner (None = hidden), so the
     // epilogue only touches the widgets when the view state changes.
     let mut banner_text_shown: Option<String> = None;
+    // Window clipboard (FS-315): one per window, shared by every tab and
+    // pane, so Copy in tab A pastes in tab B and Cut sources stay valid
+    // across navigation and tab switches.
+    let mut clipboard: Option<file_manager_core::Clipboard> = None;
+    // Active pane for paste/copy routing (FS-315): clicks on the two grids
+    // switch it; the right pane only exists in dual-pane mode.
+    let mut right_active = false;
+    // Row highlighted in the right pane (FS-317); activation (double-click or
+    // Enter) acts on it, mirroring the left pane.
+    let mut right_cursor: Option<usize> = None;
 
     enum Pending {
         None,
@@ -1011,6 +1232,10 @@ fn main() {
                         actions.push(Action::DialogCancel);
                     } else if widget_id == plus_btn {
                         actions.push(Action::NewTab);
+                    } else if let Some(index) =
+                        tab_close_buttons.iter().position(|id| *id == widget_id)
+                    {
+                        actions.push(Action::CloseTabAt(index));
                     } else if let Some(index) = tab_buttons.iter().position(|id| *id == widget_id) {
                         actions.push(Action::TabSelect(index));
                     } else if let Some((_, path)) =
@@ -1033,6 +1258,7 @@ fn main() {
                             actions.push(Action::TreeSelect(index));
                         }
                     } else if widget_id == grid {
+                        right_active = false;
                         // Prefer the row position the backend reports; fall
                         // back to name matching when no index is available.
                         if let Some(index) = index {
@@ -1041,6 +1267,7 @@ fn main() {
                             actions.push(Action::SelectByName(name));
                         }
                     } else if widget_id == grid2 {
+                        right_active = true;
                         if let Some(index) = index {
                             actions.push(Action::RightSelect(index));
                         }
@@ -1050,6 +1277,7 @@ fn main() {
                     // Double-click means "go": enter a folder, launch a file,
                     // toggle a tree node, or switch to a place (GH-020/021).
                     if widget_id == grid {
+                        right_active = false;
                         if let Some(index) = index {
                             actions.push(Action::Select(index));
                             actions.push(Action::Open);
@@ -1063,8 +1291,10 @@ fn main() {
                             actions.push(Action::SelectPlace(index));
                         }
                     } else if widget_id == grid2 {
+                        right_active = true;
                         if let Some(index) = index {
                             actions.push(Action::RightSelect(index));
+                            actions.push(Action::RightActivate);
                         }
                     }
                 }
@@ -1117,6 +1347,10 @@ fn main() {
                         actions.push(Action::ExitSearch);
                     } else if widget_id == grid && is_enter_key(&key) {
                         actions.push(Action::Open);
+                    } else if widget_id == grid2 && is_enter_key(&key) {
+                        // Enter activates the right pane's highlight (FS-317),
+                        // the same gesture as on the left grid.
+                        actions.push(Action::RightActivate);
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
@@ -1142,6 +1376,12 @@ fn main() {
                         actions.push(Action::BookmarkRemove);
                     } else if item_id == mi_dual_pane {
                         actions.push(Action::ToggleDualPane);
+                    } else if item_id == mi_sort_name {
+                        actions.push(Action::SortBy(file_manager_core::SortKey::Name));
+                    } else if item_id == mi_sort_size {
+                        actions.push(Action::SortBy(file_manager_core::SortKey::Size));
+                    } else if item_id == mi_sort_date {
+                        actions.push(Action::SortBy(file_manager_core::SortKey::Modified));
                     } else if item_id == mi_new_folder {
                         actions.push(Action::NewFolderRequest);
                     } else if item_id == mi_rename {
@@ -1164,6 +1404,8 @@ fn main() {
                         actions.push(Action::Paste);
                     } else if item_id == mi_exit {
                         should_exit.set(true);
+                    } else if item_id == mi_about {
+                        actions.push(Action::AboutRequest);
                     } else if item_id == ctx_open {
                         actions.push(Action::Open);
                     } else if item_id == ctx_rename {
@@ -1192,7 +1434,8 @@ fn main() {
                     if widget_id == tree {
                         actions.push(Action::DropToTree(target_index, source_indices));
                     } else if widget_id == places {
-                        actions.push(Action::DropToPlaces(source_indices));
+                        // The index dropped on selects the place (FS-317).
+                        actions.push(Action::DropToPlaces(target_index, source_indices));
                     }
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
@@ -1208,12 +1451,14 @@ fn main() {
         let mut dir_dirty = false;
 
         let mut rest: Vec<Action> = Vec::new();
+        let mut close_request: Option<usize> = None;
         for action in actions {
             match action {
                 Action::TabSelect(index) => {
                     if index < tabs.len() && index != active_tab {
                         active_tab = index;
                         search_cursor = None;
+                        tab_bar_dirty = true;
                         dir_dirty = true;
                         entries_dirty = true;
                     }
@@ -1224,6 +1469,7 @@ fn main() {
                     )));
                     active_tab = tabs.len() - 1;
                     search_cursor = None;
+                    tab_bar_dirty = true;
                     dir_dirty = true;
                     entries_dirty = true;
                 }
@@ -1234,34 +1480,39 @@ fn main() {
                     tabs.push(file_manager_core::TabState::new(fresh));
                     active_tab = tabs.len() - 1;
                     search_cursor = None;
+                    tab_bar_dirty = true;
                     dir_dirty = true;
                     entries_dirty = true;
                 }
-                Action::CloseTab => {
-                    if tabs.len() > 1 {
-                        // Keep a running operation pointed at its tab; a
-                        // closed owner tab detaches it (the result is then
-                        // discarded) and later tabs shift down.
-                        if let Some(op) = running.as_mut() {
-                            if op.tab == active_tab {
-                                op.token.cancel();
-                                op.tab = usize::MAX;
-                            } else if op.tab > active_tab {
-                                op.tab -= 1;
-                            }
-                        }
-                        tabs.remove(active_tab);
-                        active_tab = active_tab.min(tabs.len() - 1);
-                        search_cursor = None;
-                        dir_dirty = true;
-                        entries_dirty = true;
-                    }
-                }
+                Action::CloseTab => close_request = Some(active_tab),
+                Action::CloseTabAt(index) => close_request = Some(index),
                 other => rest.push(other),
             }
         }
-        if dir_dirty || entries_dirty {
-            plus_btn = rebuild_tab_bar(&mut ui, tab_bar, &mut tab_buttons, &tabs, active_tab);
+        if let Some(index) = close_request {
+            if tabs.len() > 1 && index < tabs.len() {
+                // Keep a running operation pointed at its tab; a closed
+                // owner tab detaches it (the result is then discarded) and
+                // later tabs shift down.
+                if let Some(op) = running.as_mut() {
+                    if op.tab == index {
+                        op.token.cancel();
+                        op.tab = usize::MAX;
+                    } else if op.tab > index {
+                        op.tab -= 1;
+                    }
+                }
+                tabs.remove(index);
+                if index < active_tab {
+                    active_tab -= 1;
+                } else if index == active_tab {
+                    active_tab = active_tab.min(tabs.len() - 1);
+                }
+                search_cursor = None;
+                tab_bar_dirty = true;
+                dir_dirty = true;
+                entries_dirty = true;
+            }
         }
 
         // Finishes first, apply later: a completion may belong to another tab
@@ -1271,8 +1522,11 @@ fn main() {
         for action in rest {
             match action {
                 // Tab actions are consumed by the first pass above.
-                Action::TabSelect(_) | Action::NewTab | Action::DuplicateTab | Action::CloseTab => {
-                }
+                Action::TabSelect(_)
+                | Action::NewTab
+                | Action::DuplicateTab
+                | Action::CloseTab
+                | Action::CloseTabAt(_) => {}
                 Action::Navigate(path) => {
                     dir_dirty |= tab.navigate_to(path).is_ok();
                 }
@@ -1359,6 +1613,12 @@ fn main() {
                     tab.set_filter(filter);
                     entries_dirty = true;
                 }
+                Action::SortBy(key) => {
+                    // GH-020 interim sorting (FS-320): the model re-orders
+                    // without touching the file system.
+                    tab.model.set_sort(key);
+                    entries_dirty = true;
+                }
                 Action::TreeSelect(index) => {
                     if let Some(path) = tree_paths.get(index).cloned() {
                         if path.is_dir() {
@@ -1410,49 +1670,86 @@ fn main() {
                     } else {
                         let message = format!("Move {} item(s) to the trash?", paths.len());
                         pending_dialog = Pending::ConfirmDelete(paths);
-                        let _ = show_dialog(&mut ui, &dialog, "Delete", &message, "");
+                        let _ = show_confirm(&mut ui, &dialog, "Delete", &message);
                     }
                 }
                 Action::Copy => {
-                    tab.model.last_action = match tab.model.copy_selected() {
-                        Ok(()) => "Copied to clipboard".to_owned(),
-                        Err(err) => format!("Copy failed: {err}"),
-                    };
+                    let sources =
+                        active_sources(tab, right_active, right_model.as_ref(), search_cursor);
+                    if sources.is_empty() {
+                        tab.model.last_action = "Nothing selected to copy".to_owned();
+                    } else {
+                        let count = sources.len();
+                        clipboard = Some(file_manager_core::Clipboard {
+                            mode: file_manager_core::ClipboardMode::Copy,
+                            sources,
+                        });
+                        tab.model.last_action = format!("Copied {count} item(s)");
+                    }
                 }
                 Action::Cut => {
-                    tab.model.last_action = match tab.model.cut_selected() {
-                        Ok(()) => "Cut to clipboard".to_owned(),
-                        Err(err) => format!("Cut failed: {err}"),
-                    };
+                    let sources =
+                        active_sources(tab, right_active, right_model.as_ref(), search_cursor);
+                    if sources.is_empty() {
+                        tab.model.last_action = "Nothing selected to cut".to_owned();
+                    } else {
+                        let count = sources.len();
+                        clipboard = Some(file_manager_core::Clipboard {
+                            mode: file_manager_core::ClipboardMode::Cut,
+                            sources,
+                        });
+                        tab.model.last_action = format!("Cut {count} item(s)");
+                    }
                 }
                 Action::Paste => {
                     if running.is_some() {
                         tab.model.last_action = "Another operation is running".to_owned();
-                    } else if let Some(clipboard) = tab.model.clipboard().cloned() {
-                        let count = clipboard.sources.len();
-                        let token = proxy.start_task();
-                        let worker = spawn_paste_worker(
-                            proxy.clone(),
-                            token.clone(),
-                            progress,
-                            tab.model.current_dir().to_path_buf(),
-                            clipboard.mode.clone(),
-                            clipboard.sources.clone(),
-                            false,
-                        );
-                        start_op(
-                            &mut ui,
-                            &mut running,
-                            OpKind::Paste,
-                            false,
-                            token,
-                            worker,
-                            progress,
-                            cancel_btn,
-                            active_tab,
-                            None,
-                        );
-                        tab.model.last_action = format!("Copying {count} item(s)…");
+                    } else if let Some(active) = clipboard.as_mut() {
+                        // Stale sources are dropped and reported (FS-315)
+                        // instead of the paste failing silently (or acting
+                        // on the wrong thing) later.
+                        let check_fs = RealFs::new();
+                        let (sources, stale_note) = prepare_paste(active, &check_fs);
+                        if sources.is_empty() {
+                            tab.model.last_action = stale_note
+                                .unwrap_or_else(|| "Nothing to paste".to_owned());
+                        } else if let Some(target) =
+                            paste_target(&tab.model, right_active, right_model.as_ref())
+                        {
+                            let count = sources.len();
+                            let mode = active.mode.clone();
+                            let token = proxy.start_task();
+                            let worker = spawn_paste_worker(
+                                proxy.clone(),
+                                token.clone(),
+                                progress,
+                                target,
+                                mode,
+                                sources,
+                                false,
+                            );
+                            start_op(
+                                &mut ui,
+                                &mut running,
+                                OpKind::Paste,
+                                false,
+                                token,
+                                worker,
+                                progress,
+                                cancel_btn,
+                                active_tab,
+                                None,
+                                right_active,
+                            );
+                            tab.model.last_action = match stale_note {
+                                Some(note) => {
+                                    format!("{note} — copying {count} item(s)…")
+                                }
+                                None => format!("Copying {count} item(s)…"),
+                            };
+                        } else {
+                            tab.model.last_action = "Paste target unavailable".to_owned();
+                        }
                     } else {
                         tab.model.last_action = "Nothing to paste".to_owned();
                     }
@@ -1481,12 +1778,11 @@ fn main() {
                         }
                         Err(file_manager_core::FsError::TrashFailed(_)) => {
                             pending_dialog = Pending::ConfirmPermanentDelete(paths);
-                            let _ = show_dialog(
+                            let _ = show_confirm(
                                 &mut ui,
                                 &dialog,
                                 "Trash unavailable",
                                 "Permanently delete these item(s)? This cannot be undone.",
-                                "",
                             );
                         }
                         Err(err) => {
@@ -1504,31 +1800,39 @@ fn main() {
                     }
                     Pending::ConfirmOverwrite => {
                         if running.is_none() {
-                            if let Some(clipboard) = tab.model.clipboard().cloned() {
-                                let count = clipboard.sources.len();
-                                let token = proxy.start_task();
-                                let worker = spawn_paste_worker(
-                                    proxy.clone(),
-                                    token.clone(),
-                                    progress,
-                                    tab.model.current_dir().to_path_buf(),
-                                    clipboard.mode.clone(),
-                                    clipboard.sources.clone(),
-                                    true,
-                                );
-                                start_op(
-                                    &mut ui,
-                                    &mut running,
-                                    OpKind::Paste,
-                                    true,
-                                    token,
-                                    worker,
-                                    progress,
-                                    cancel_btn,
-                                    active_tab,
-                                    None,
-                                );
-                                tab.model.last_action = format!("Overwriting {count} item(s)…");
+                            if let Some(active) = clipboard.as_ref() {
+                                if let Some(target) =
+                                    paste_target(&tab.model, right_active, right_model.as_ref())
+                                {
+                                    let count = active.sources.len();
+                                    let mode = active.mode.clone();
+                                    let sources = active.sources.clone();
+                                    let token = proxy.start_task();
+                                    let worker = spawn_paste_worker(
+                                        proxy.clone(),
+                                        token.clone(),
+                                        progress,
+                                        target,
+                                        mode,
+                                        sources,
+                                        true,
+                                    );
+                                    start_op(
+                                        &mut ui,
+                                        &mut running,
+                                        OpKind::Paste,
+                                        true,
+                                        token,
+                                        worker,
+                                        progress,
+                                        cancel_btn,
+                                        active_tab,
+                                        None,
+                                        right_active,
+                                    );
+                                    tab.model.last_action =
+                                        format!("Overwriting {count} item(s)…");
+                                }
                             }
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
@@ -1554,6 +1858,7 @@ fn main() {
                                 cancel_btn,
                                 active_tab,
                                 Some(dialog_input.clone()),
+                                false,
                             );
                             tab.model.last_action = format!("Searching for \"{}\"…", dialog_input);
                         } else {
@@ -1575,6 +1880,15 @@ fn main() {
                 Action::FindRequest => {
                     pending_dialog = Pending::Search;
                     let _ = show_dialog(&mut ui, &dialog, "Find", "Search for:", "");
+                }
+                Action::AboutRequest => {
+                    // Help->About was dead (FS-319): version and license now
+                    // come from the crate metadata.
+                    let message = format!(
+                        "Native file manager example\nnative-gui-rs {}",
+                        env!("CARGO_PKG_VERSION")
+                    );
+                    let _ = show_message(&mut ui, &dialog, "About", &message);
                 }
                 Action::ExitSearch => {
                     if tab.leave_search() {
@@ -1613,36 +1927,80 @@ fn main() {
                             file_manager_core::human_size(total)
                         )
                     };
-                    let _ = show_dialog(&mut ui, &dialog, "Properties", &message, "");
+                    let _ = show_message(&mut ui, &dialog, "Properties", &message);
                 }
                 Action::DropToTree(index, source_indices) => {
                     if let Some(target) = tree_paths.get(index).cloned() {
-                        move_selection_async(
-                            &mut ui,
-                            &proxy,
-                            &mut running,
-                            &mut tab.model,
-                            &source_indices,
-                            target,
-                            progress,
-                            cancel_btn,
-                            active_tab,
-                        );
+                        // The drag belongs to the pane the user started it in
+                        // (FS-317): resolve sources there and refresh it after.
+                        if right_active {
+                            if let Some(right) = right_model.as_mut() {
+                                move_selection_async(
+                                    &mut ui,
+                                    &proxy,
+                                    &mut running,
+                                    right,
+                                    &source_indices,
+                                    target,
+                                    progress,
+                                    cancel_btn,
+                                    active_tab,
+                                    true,
+                                );
+                            }
+                        } else {
+                            move_selection_async(
+                                &mut ui,
+                                &proxy,
+                                &mut running,
+                                &mut tab.model,
+                                &source_indices,
+                                target,
+                                progress,
+                                cancel_btn,
+                                active_tab,
+                                false,
+                            );
+                        }
                     }
                 }
-                Action::DropToPlaces(source_indices) => {
-                    let target = home_dir.clone();
-                    move_selection_async(
-                        &mut ui,
-                        &proxy,
-                        &mut running,
-                        &mut tab.model,
-                        &source_indices,
-                        target,
-                        progress,
-                        cancel_btn,
-                        active_tab,
-                    );
+                Action::DropToPlaces(target_index, source_indices) => {
+                    // The row actually dropped on (FS-317), not always Home.
+                    if let Some(target) =
+                        file_manager_ops::place_drop_target(&places_paths, target_index)
+                    {
+                        if right_active {
+                            if let Some(right) = right_model.as_mut() {
+                                move_selection_async(
+                                    &mut ui,
+                                    &proxy,
+                                    &mut running,
+                                    right,
+                                    &source_indices,
+                                    target,
+                                    progress,
+                                    cancel_btn,
+                                    active_tab,
+                                    true,
+                                );
+                            }
+                        } else {
+                            move_selection_async(
+                                &mut ui,
+                                &proxy,
+                                &mut running,
+                                &mut tab.model,
+                                &source_indices,
+                                target,
+                                progress,
+                                cancel_btn,
+                                active_tab,
+                                false,
+                            );
+                        }
+                    } else {
+                        tab.model.last_action = "Drop target is not a folder".to_owned();
+                    }
                 }
                 Action::CancelTask => {
                     if let Some(op) = running.as_ref() {
@@ -1668,14 +2026,19 @@ fn main() {
                 Action::ToggleDualPane => {
                     dual_pane = !dual_pane;
                     if dual_pane {
-                        let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
-                        let _ = fresh.navigate_to(home_dir.clone());
-                        right_model = Some(fresh);
+                        // The right pane is created once and kept across
+                        // toggles (FS-317): its folder, history, and selection
+                        // survive dual-pane off/on.
+                        if right_model.is_none() {
+                            let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
+                            let _ = fresh.navigate_to(home_dir.clone());
+                            right_model = Some(fresh);
+                        }
                         let _ = ui.show(grid2);
                         right_dirty = true;
                         tab.model.last_action = "Dual pane on".to_owned();
                     } else {
-                        right_model = None;
+                        right_active = false;
                         let _ = ui.hide(grid2);
                         tab.model.last_action = "Dual pane off".to_owned();
                     }
@@ -1713,18 +2076,37 @@ fn main() {
                     }
                 }
                 Action::RightSelect(index) => {
+                    // Single click selects in both panes (FS-317): entering a
+                    // folder or opening a file happens on activation
+                    // (double-click or Enter), mirroring the left grid.
                     if let Some(right) = right_model.as_mut() {
-                        let target = right
-                            .visible_entries()
-                            .get(index)
-                            .map(|(entry_index, entry)| (*entry_index, entry.path.clone()));
-                        if let Some((entry_index, path)) = target {
-                            if path.is_dir() {
-                                if right.navigate_to(path).is_ok() {
+                        if let Some((entry_index, _)) = right.visible_entries().get(index) {
+                            let entry_index = *entry_index;
+                            right.select(vec![entry_index]);
+                            right_cursor = Some(index);
+                        }
+                    }
+                }
+                Action::RightActivate => {
+                    if let Some(right) = right_model.as_mut() {
+                        let path = right_cursor.and_then(|row| {
+                            right
+                                .visible_entries()
+                                .get(row)
+                                .map(|(_, entry)| entry.path.clone())
+                        });
+                        if let Some(path) = path {
+                            match right.open_path(&path) {
+                                Ok(OpenOutcome::EnteredDir) => {
+                                    right_cursor = None;
                                     right_dirty = true;
                                 }
-                            } else {
-                                right.select(vec![entry_index]);
+                                Ok(OpenOutcome::Launched(path)) => {
+                                    tab.model.last_action = format!("Opened {}", path.display());
+                                }
+                                Err(err) => {
+                                    tab.model.last_action = format!("Open failed: {err}");
+                                }
                             }
                         }
                     }
@@ -1768,12 +2150,11 @@ fn main() {
                     if op.kind == OpKind::Paste && !op.overwrite =>
                 {
                     pending_dialog = Pending::ConfirmOverwrite;
-                    let _ = show_dialog(
+                    let _ = show_confirm(
                         &mut ui,
                         &dialog,
                         "Overwrite?",
                         "An entry with the same name exists. Overwrite it?",
-                        "",
                     );
                 }
                 (None, Ok(OpResult::Transfer(Err(err)))) => {
@@ -1795,27 +2176,40 @@ fn main() {
                 }
                 (None, Err(_)) => {}
             }
-            if let Some(target) = tabs.get_mut(op.tab) {
-                if op.kind == OpKind::Paste && refresh {
-                    target.model.clear_clipboard();
-                }
-                if let Some(entries) = search_done {
+            if op.kind == OpKind::Paste && refresh {
+                // The window clipboard is shell state (FS-315): a completed
+                // paste clears it once, for every tab and pane.
+                clipboard = None;
+            }
+            if let Some(entries) = search_done {
+                if let Some(target) = tabs.get_mut(op.tab) {
                     target.begin_search(op.needle.as_deref().unwrap_or_default(), entries);
                 }
-                if refresh {
+            }
+            if refresh {
+                if op.right_pane {
+                    // The transfer happened in the right pane's folder.
+                    if let Some(right) = right_model.as_mut() {
+                        let _ = right.refresh();
+                    }
+                    right_dirty = true;
+                } else if let Some(target) = tabs.get_mut(op.tab) {
                     // Leaving the results view and re-reading the folder go
                     // together: the snapshot is stale after a transfer.
                     let _ = target.refresh();
                 }
-                if let Some(message) = last_action {
+            }
+            if let Some(message) = last_action {
+                if let Some(target) = tabs.get_mut(op.tab) {
                     target.model.last_action = message;
                 }
-                if op.tab == active_tab {
-                    entries_dirty = true;
-                }
+            }
+            if op.tab == active_tab {
+                entries_dirty = true;
             }
             let _ = ui.hide(cancel_btn);
             let _ = ui.set_value(progress, 0);
+            let _ = ui.hide(progress);
         }
 
         if dir_dirty {
@@ -1834,13 +2228,35 @@ fn main() {
             rebuild_tree(&home_dir, &expanded, &mut tree_items, &mut tree_paths);
             let _ = ui.set_tree_items(tree, &tree_items);
         }
+        if tab_bar_dirty || dir_dirty {
+            plus_btn = rebuild_tab_bar(
+                &mut ui,
+                tab_bar,
+                &mut tab_buttons,
+                &mut tab_close_buttons,
+                &tabs,
+                active_tab,
+            );
+            tab_bar_dirty = false;
+        }
         if entries_dirty {
-            // The active tab decides what the grid shows: browse rows or the
-            // search-results overlay (FS-314).
-            let (texts, map) = active_grid(&tabs[active_tab]);
+            // Restart the incremental population for the new view (FS-320).
+            grid_dirty = true;
+            render_limit = GRID_INITIAL_ROWS;
+        }
+        if grid_dirty {
+            // The active tab decides what the grid shows: browse rows, the
+            // search-results overlay (FS-314), the empty-state placeholder,
+            // the loading marker, or the truncation note (FS-320).
+            let (texts, map, total) = view_grid(&tabs[active_tab], render_limit);
             let _ = ui.set_data_list_items(grid, &texts);
             grid_texts = texts;
             grid_map = map;
+            if render_limit < total {
+                render_limit = (render_limit + GRID_ROW_CHUNK).min(total);
+            } else {
+                grid_dirty = false;
+            }
         }
         // The results banner mirrors the active tab's view state; the widget
         // calls happen only when that state actually changes.
@@ -2003,6 +2419,162 @@ mod tests {
             map.iter().any(|entry| entry.is_some()),
             "browse rows map to listing entries again"
         );
+    }
+
+    /// FS-315: Copy/Cut collect the active pane's selection, and a paste
+    /// drops stale sources with a report instead of failing silently.
+    #[test]
+    fn window_clipboard_reports_stale_sources_and_tracks_pane_selection() {
+        let mut model = fixture_model();
+        assert!(selection_paths(&model).is_empty());
+        model.select(vec![1, 2]);
+        let sources = selection_paths(&model);
+        assert_eq!(sources.len(), 2);
+        assert!(sources.iter().any(|path| path.ends_with("alpha.txt")));
+
+        // While a results view is active, Copy takes the highlighted result
+        // instead of the (unrelated) browsed selection.
+        let mut tab = file_manager_core::TabState::new(fixture_model());
+        tab.model.select(vec![1, 2]);
+        tab.begin_search(
+            "pdf",
+            vec![file_manager_core::Entry {
+                name: "old.pdf".to_owned(),
+                path: PathBuf::from("/home/test/Documents/Archive/old.pdf"),
+                is_dir: false,
+                size: 1024,
+                modified: Some(1),
+            }],
+        );
+        assert!(active_sources(&tab, false, None, None).is_empty());
+        assert_eq!(
+            active_sources(&tab, false, None, Some(0)),
+            vec![PathBuf::from("/home/test/Documents/Archive/old.pdf")]
+        );
+
+        use file_manager_core::{Clipboard, ClipboardMode, MockFs};
+        let fs = MockFs::new();
+        fs.add_dir(Path::new("/home")).expect("add /home");
+        fs.add_file(Path::new("/home/keep.txt"), 3).expect("keep");
+        let mut clipboard = Clipboard {
+            mode: ClipboardMode::Cut,
+            sources: vec![
+                PathBuf::from("/home/keep.txt"),
+                PathBuf::from("/home/gone.txt"),
+            ],
+        };
+        let (sources, note) = prepare_paste(&mut clipboard, &fs);
+        assert_eq!(sources, vec![PathBuf::from("/home/keep.txt")]);
+        assert!(note.expect("stale note").contains("1 of 2"));
+        assert_eq!(clipboard.sources.len(), 1);
+
+        // All-stale clipboards report instead of pasting nothing silently.
+        let mut clipboard = Clipboard {
+            mode: ClipboardMode::Cut,
+            sources: vec![PathBuf::from("/home/gone.txt")],
+        };
+        let (sources, note) = prepare_paste(&mut clipboard, &fs);
+        assert!(sources.is_empty());
+        assert!(note.expect("stale note").contains("no longer exist"));
+    }
+
+    /// FS-317: paste targets the active pane, and the right pane keeps its
+    /// own folder (the left model is untouched).
+    #[test]
+    fn paste_targets_the_active_pane() {
+        let left = fixture_model();
+        let mut right = fixture_model();
+        right
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .expect("right pane folder");
+        assert_eq!(
+            paste_target(&left, false, Some(&right)),
+            Some(PathBuf::from("/home/test")),
+            "the left pane pastes into the active tab's folder"
+        );
+        assert_eq!(
+            paste_target(&left, true, Some(&right)),
+            Some(PathBuf::from("/home/test/Documents")),
+            "the right pane pastes into its own folder"
+        );
+        assert_eq!(
+            paste_target(&left, true, None),
+            None,
+            "an active right pane without a model has no target"
+        );
+    }
+
+    /// FS-320: the grid shows a placeholder for empty views, a loading marker
+    /// while a large listing populates incrementally, and marker rows never
+    /// carry listing indices.
+    #[test]
+    fn empty_views_and_incremental_paging_render_placeholders() {
+        // Empty folder placeholder.
+        let mut empty = fixture_model();
+        empty
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .expect("empty dir");
+        let tab = file_manager_core::TabState::new(empty);
+        let (texts, map, total) = view_grid(&tab, 10);
+        assert_eq!(total, 0);
+        assert_eq!(texts, vec!["(empty folder)".to_owned()]);
+        assert_eq!(map, vec![None]);
+
+        // Incremental population marker while rows are still being pushed.
+        let tab = file_manager_core::TabState::new(fixture_model());
+        let (texts, map, total) = view_grid(&tab, 1);
+        assert_eq!(total, 2);
+        assert_eq!(texts.len(), 2);
+        assert!(texts[1].contains("1 more row(s) loading"));
+        assert_eq!(map[1], None);
+        let (texts, _, _) = view_grid(&tab, 10);
+        assert_eq!(texts.len(), 2, "no markers once the view is complete");
+    }
+
+    /// FS-318: duplicate tab labels are disambiguated and the active tab is
+    /// marked with an ASCII caret.
+    #[test]
+    fn duplicate_tab_labels_are_disambiguated() {
+        let tabs = vec![
+            file_manager_core::TabState::new(fixture_model()),
+            file_manager_core::TabState::new(fixture_model()),
+            {
+                let mut third = fixture_model();
+                third
+                    .navigate_to(PathBuf::from("/home/test/Documents"))
+                    .expect("navigate");
+                file_manager_core::TabState::new(third)
+            },
+        ];
+        let names: Vec<String> = tabs.iter().map(tab_folder_name).collect();
+        assert_eq!(tab_bar_label(&names, 0, 0), "> test");
+        assert_eq!(tab_bar_label(&names, 0, 1), "  test (2)");
+        assert_eq!(tab_bar_label(&names, 0, 2), "  Documents");
+        assert_eq!(tab_bar_label(&names, 2, 2), "> Documents");
+    }
+
+    /// FS-320 probe on the Win32 lane: a real folder with more than the cap
+    /// returns exactly 10,000 entries plus the truncation flag.
+    #[test]
+    fn real_fs_caps_a_ten_thousand_entry_folder() {
+        use file_manager_core::{Fs, RealFs, LIST_CAP};
+        let dir = std::env::temp_dir().join(format!("ngrs-fs320-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create probe dir");
+        for index in 0..(LIST_CAP + 50) {
+            std::fs::write(dir.join(format!("f{index:05}.txt")), b"").expect("probe file");
+        }
+
+        let fs = RealFs::new();
+        let (entries, truncated) = fs.list_capped(&dir, LIST_CAP).expect("capped list");
+        assert_eq!(entries.len(), LIST_CAP, "the cap is exact");
+        assert!(truncated, "more entries are reported");
+
+        let (small, small_truncated) = fs.list_capped(&dir, 5).expect("small cap");
+        assert_eq!(small.len(), 5);
+        assert!(small_truncated);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

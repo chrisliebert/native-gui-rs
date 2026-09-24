@@ -13,7 +13,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
-- 🍎 **macOS** — Cocoa backend in active development (compile-verified; live runtime smoke evidence in progress)
+- 🍎 **macOS** — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)
 
 Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
 
@@ -632,7 +632,7 @@ CI runs a platform/backend matrix on GitHub Actions (see [`.github/workflows/ci.
 | `mock-ubuntu` / `mock-windows` / `mock-macos` | hosted runners | Mock | L0–L2 |
 | `gtk-ubuntu` | Ubuntu | GTK4 (X11, headless) | L0–L4 |
 | `win32-windows` | Windows | Win32 | L0–L3 |
-| `cocoa-macos` | macOS | Cocoa | L0 |
+| `cocoa-macos` | macOS | Cocoa | L0–L2 |
 
 - Tests run with `cargo nextest`; JUnit XML is published as per-cell check annotations on pull requests.
 - The GTK cell compiles and runs the GTK backend, runs every `gui_*` example headlessly, captures one screenshot per widget, and validates the screenshot manifest.

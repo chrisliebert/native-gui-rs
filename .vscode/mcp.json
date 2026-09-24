@@ -3,7 +3,12 @@
     "rustAnalyzer": {
       "type": "stdio",
       "command": "rust-analyzer-mcp",
-      "args": ["--features", "windows-backend"],
+      "cwd": "${workspaceFolder}"
+    },
+    "native-gui-rs": {
+      "type": "stdio",
+      "command": "cargo",
+      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }

@@ -32,7 +32,7 @@ the Mock lane. Application crates mirror the starter template's feature block
 | Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle |
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots |
-| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified today (`MATRIX-007` is recorded compile-only; live capture evidence is landing via B-441/B-446/B-448) |
+| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified plus the headless unit/bridge suite in CI (B-463); live capture evidence is landing via B-441/B-446/B-448 |
 | Android / iOS | mobile | planned captures | v2+ program (`docs/mobile-platform-five-year-plan.md`); not supported today |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·

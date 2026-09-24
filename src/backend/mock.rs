@@ -183,6 +183,44 @@ impl MockBackend {
         self.font_dialog_results.insert(widget_id, result);
     }
 
+    /// Injects an accepted completion suggestion for a `TextInput`
+    /// (INPUT-001 fixture).
+    ///
+    /// Models the native popup committing `text`: the matching
+    /// [`UiEvent::SuggestionSelected`] is queued, and the shared model does
+    /// **not** rewrite `spec.text` — the application applies the accepted
+    /// text through [`crate::Ui::set_text`]. Widgets that are not
+    /// `TextInput`s refuse with the shared typed error instead of producing
+    /// a popup event.
+    pub fn inject_suggestion_selected(
+        &mut self,
+        widget_id: WidgetId,
+        text: impl Into<String>,
+    ) -> GuiResult<()> {
+        self.ensure_text_completion_target(widget_id)?;
+        self.push_event(UiEvent::SuggestionSelected {
+            widget_id,
+            text: text.into(),
+        });
+        Ok(())
+    }
+
+    /// Injects a completion-popup dismissal (INPUT-001 fixture): the popup
+    /// closed without acceptance (Escape, blur, or a click elsewhere).
+    pub fn inject_suggestion_dismissed(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.ensure_text_completion_target(widget_id)?;
+        self.push_event(UiEvent::SuggestionDismissed { widget_id });
+        Ok(())
+    }
+
+    fn ensure_text_completion_target(&self, widget_id: WidgetId) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        spec.ensure_property(WidgetProperty::TextCompletion)
+    }
+
     /// Simulates a user click on a toolbar tool (NPC-007).
     ///
     /// Applies the shared [`crate::toolbar::click_tool`] rules to the stored
@@ -468,6 +506,19 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::TextSelection)?;
         spec.text_selection = Some((start, end));
+        Ok(())
+    }
+
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::TextCompletion)?;
+        spec.completion_items = items.to_vec();
         Ok(())
     }
 

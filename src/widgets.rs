@@ -169,6 +169,8 @@ pub enum WidgetProperty {
     LinkUrl,
     /// Text selection range in characters (`TextInput`, `TextArea`).
     TextSelection,
+    /// Text completion/suggestion items (`TextInput`, INPUT-001).
+    TextCompletion,
     /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
     ContainerDirection,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
@@ -230,6 +232,7 @@ impl WidgetProperty {
         WidgetProperty::DateValue,
         WidgetProperty::LinkUrl,
         WidgetProperty::TextSelection,
+        WidgetProperty::TextCompletion,
         WidgetProperty::ContainerDirection,
         WidgetProperty::ContainerScroll,
         WidgetProperty::ContainerGap,
@@ -295,6 +298,7 @@ impl WidgetProperty {
             WidgetProperty::DateValue => &[WidgetKind::DatePicker],
             WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
             WidgetProperty::TextSelection => &[WidgetKind::TextInput, WidgetKind::TextArea],
+            WidgetProperty::TextCompletion => &[WidgetKind::TextInput],
             WidgetProperty::ContainerDirection | WidgetProperty::ContainerScroll => &[
                 WidgetKind::Container,
                 WidgetKind::GroupBox,
@@ -352,6 +356,7 @@ impl WidgetProperty {
             WidgetProperty::DateValue => "set_date_value",
             WidgetProperty::LinkUrl => "set_link_url",
             WidgetProperty::TextSelection => "set_text_selection",
+            WidgetProperty::TextCompletion => "set_text_completion_items",
             WidgetProperty::ContainerDirection => "set_container_direction",
             WidgetProperty::ContainerScroll => "set_container_scroll",
             WidgetProperty::ContainerGap => "set_container_gap",
@@ -720,6 +725,12 @@ pub struct WidgetSpec {
     /// Optional text selection range in characters (start inclusive, end
     /// exclusive; FS-312) for `TextInput`/`TextArea`.
     pub text_selection: Option<(usize, usize)>,
+    /// Completion/suggestion items for a `TextInput` (INPUT-001).
+    ///
+    /// The shared model keeps the full item list; lanes filter it for the
+    /// current text (case-insensitive prefix by default) and own their
+    /// popup. Empty means completion is off.
+    pub completion_items: Vec<String>,
     /// Parent widget, if attached.
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
@@ -818,6 +829,7 @@ impl WidgetSpec {
             kind,
             text: None,
             text_selection: None,
+            completion_items: Vec::new(),
             parent: None,
             container_direction: if kind == WidgetKind::Container {
                 Some(ContainerDirection::Vertical)
@@ -882,6 +894,12 @@ impl WidgetSpec {
     /// Sets the widget text.
     pub fn with_text(mut self, text: impl Into<String>) -> Self {
         self.text = Some(text.into());
+        self
+    }
+
+    /// Sets completion/suggestion items for a `TextInput` (INPUT-001).
+    pub fn with_completion_items(mut self, items: Vec<String>) -> Self {
+        self.completion_items = items;
         self
     }
 
@@ -1378,19 +1396,20 @@ mod tests {
             WidgetProperty::DateValue => 24,
             WidgetProperty::LinkUrl => 25,
             WidgetProperty::TextSelection => 26,
-            WidgetProperty::ContainerDirection => 27,
-            WidgetProperty::ContainerScroll => 28,
-            WidgetProperty::ContainerGap => 29,
-            WidgetProperty::ContainerPadding => 30,
-            WidgetProperty::CanvasScene => 31,
-            WidgetProperty::CanvasSurface => 32,
-            WidgetProperty::CloseGuard => 33,
-            WidgetProperty::LayoutRoot => 34,
-            WidgetProperty::WindowCallback => 35,
-            WidgetProperty::VulkanCanvasHandle => 36,
-            WidgetProperty::DrawDemoCube => 37,
-            WidgetProperty::CopyToClipboard => 38,
-            WidgetProperty::PasteFromClipboard => 39,
+            WidgetProperty::TextCompletion => 27,
+            WidgetProperty::ContainerDirection => 28,
+            WidgetProperty::ContainerScroll => 29,
+            WidgetProperty::ContainerGap => 30,
+            WidgetProperty::ContainerPadding => 31,
+            WidgetProperty::CanvasScene => 32,
+            WidgetProperty::CanvasSurface => 33,
+            WidgetProperty::CloseGuard => 34,
+            WidgetProperty::LayoutRoot => 35,
+            WidgetProperty::WindowCallback => 36,
+            WidgetProperty::VulkanCanvasHandle => 37,
+            WidgetProperty::DrawDemoCube => 38,
+            WidgetProperty::CopyToClipboard => 39,
+            WidgetProperty::PasteFromClipboard => 40,
         }
     }
 

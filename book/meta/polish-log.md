@@ -1281,3 +1281,32 @@ change), the files updated, and the verification done.
 - Added Atomic Commits and Crash Durability to Chapter 16 (Persistence).  
 - Added BiDi Shaping Isomorphism to Chapter 5 (Widget Model).  
 - Added Continuous Input Virtualization Algebra to Chapter 9 (Events). 
+
+- **Pass 73** (2026-09-24): Evaluator reading-path jargon decoupling (BOOK-011, B-508).
+- Chapters 1, 2, 26, 33, 35 audited for internal tracker IDs (Prof. Diallo review,
+  Vulnerability 5). Narrative prose now states the concept — "the platform test
+  matrix", "the mobile program", "the advanced-controls capacity gate" — and each
+  chapter's *Sources:* line carries a "Tracker rows behind this chapter" clause
+  with the exact IDs it documents: `B-326`/`B-016`/`B-511` (Ch 26), `B-357`
+  (Ch 33), `GH-001`…`GH-019+`/`B-068`/`B-101`…`B-117`/`MATRIX-007` (Ch 35).
+  Chapter 1 routes `MATRIX-001`…`MATRIX-007` to Appendix C by name; Chapter 2 was
+  already tag-free. Traceability is preserved in full.
+- Ch 26: repaired the resource-exhaustion checklist item introduced by commit
+  42268b6 — it described a shipped `GuiError::ResourceExhausted` taxonomy, but no
+  such error exists in `src/error.rs`; the item now states the gap honestly
+  (tracked as `B-511`, folded into the live backlog table from
+  `docs/backlog_append.txt` with this pass) and the duplicated "Gate the cheap
+  ones in CI" item was removed with the list renumbered 1–6.
+- Verification: `python scripts/check_book.py` 0 issues; `python scripts/check_mojibake.py`
+  clean; `git diff --check` clean; `python scripts/check_backlog.py` 0 issues.
+
+- **Pass 74** (2026-09-24): Cocoa headless suite status sync (RBE-002, B-463).
+- Chapter 21: the opening gap list and the Status table's evidence row no longer
+  call `MATRIX-007` compile-only — the cell now runs the backend's headless
+  unit/bridge suite (widget-creation metadata, setter kind-guard matrix,
+  Objective-C target/delegate to `UiEvent` translation) on every macOS CI pass,
+  with live smoke and screenshots still pending B-441/B-443/B-446/B-448.
+- Chapter 24: the `MATRIX-007` cell row reads "compile + headless unit/bridge
+  suite; live smoke evidence pending"; Appendix C's lane table mirrors it.
+- Verification: `python scripts/check_book.py` 0 issues; `python scripts/check_mojibake.py`
+  clean; `git diff --check` clean.

@@ -43,7 +43,7 @@ done
 |---|---|
 | Linux | `MATRIX-001` Mock (L0–L2), `MATRIX-002` GTK4 X11 (L0–L4). `MATRIX-003` Wayland is deferred → skip |
 | Windows | `MATRIX-004` Mock (L0–L2), `MATRIX-005` Win32 (L0–L3) |
-| macOS | `MATRIX-006` Mock (L0–L2), `MATRIX-007` Cocoa (L0 compile-only) |
+| macOS | `MATRIX-006` Mock (L0–L2), `MATRIX-007` Cocoa (L0–L2 headless) |
 
 Test levels: `L0` compile, `L1` unit tests, `L2` Mock functional tests, `L3` native backend smoke (compile + headless run), `L4` screenshot capture + manifest verify (GTK only).
 
@@ -59,6 +59,8 @@ if command -v nextest >/dev/null 2>&1; then RUNNER="cargo nextest run --profile 
 ## Step 5 — Run the runnable levels, in order
 
 Stop at the first failure and record it; do not ask before continuing.
+
+The same rules are encoded as data in `ngrs-mcp`: `verification_plan {changed_paths}` returns the applicable lanes for a change set and `run_lane`/`example_run`/`gallery_verify` run them with capped output (`cargo run -p ngrs-mcp -- --tool verification_plan --args-file plan.json`). The commands below stay the source of truth.
 
 **Mock cell (all OSes)**
 1. `$RUNNER` — L1+L2 (Mock backend; works headless). No feature flag.

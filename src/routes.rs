@@ -146,6 +146,8 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::Toggled { widget_id, .. }
         | UiEvent::TextChanged { widget_id, .. }
         | UiEvent::TextSubmitted { widget_id, .. }
+        | UiEvent::SuggestionSelected { widget_id, .. }
+        | UiEvent::SuggestionDismissed { widget_id }
         | UiEvent::SelectionChanged { widget_id, .. }
         | UiEvent::MultiSelectionChanged { widget_id, .. }
         | UiEvent::GridCellClicked { widget_id, .. }

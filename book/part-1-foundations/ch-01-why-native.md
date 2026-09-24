@@ -196,9 +196,9 @@ The promise the rest of this book examines, in exact terms:
    returns `GuiError::UnsupportedCapability` or `GuiError::UnsupportedWidget` with a
    named capability — never a silent no-op. A capability system (Chapters 22 and 28)
    extends this to features beyond the base contract.
-5. **Evidence, not adjectives.** Test levels `L0–L4`, the platform matrix
-   (`MATRIX-001`…`MATRIX-007`), screenshot manifests, and benchmarks are part of the
-   repository's definition of done.
+5. **Evidence, not adjectives.** Test levels `L0–L4`, the platform test matrix
+   (every cell is catalogued in Appendix C), screenshot manifests, and benchmarks
+   are part of the repository's definition of done.
 
 ## The name of this book
 

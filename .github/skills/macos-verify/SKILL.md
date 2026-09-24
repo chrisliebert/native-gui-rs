@@ -16,7 +16,7 @@ Runs every macOS verification lane that is possible without a Mac, states honest
 | Type-check examples/tests | ✅ cross-target `cargo check` (B-452) | ✅ | ✅ |
 | Mock test suite | ✅ host | ✅ | ✅ (`mock-macos`) |
 | Linking/frameworks | ❌ | ✅ | ✅ |
-| Runtime behavior/events/layout | ❌ | ✅ | ⚠️ compile-only today |
+| Runtime behavior/events/layout | ❌ | ✅ | ⚠️ headless bridge tests only (no windows) |
 | Screenshots (L4) | ❌ | ✅ `scripts/capture_macos_screenshots.sh` | — |
 
 Never report "works on macOS" from a compile check — say "type-checks for `aarch64-apple-darwin`; runtime unverified".
@@ -81,7 +81,7 @@ When reading cross-target output, separate noise from signal:
 ## Step 6 — CI cells that remain authoritative
 
 - `mock-macos`: `cargo nextest run --profile ci`; `cargo check --examples`; clippy (default features) on `macos-latest`.
-- `cocoa-macos` (`MATRIX-007`, compile-only L0): `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo check --examples --features cocoa-backend`; clippy.
+- `cocoa-macos` (`MATRIX-007`, L0–L2 headless): `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend`; clippy.
 - L4 visuals: `bash scripts/capture_macos_screenshots.sh` — macOS host only, requires the Cocoa backend to render real windows first.
 - Screenshot-lane verification (Mac only): `python scripts/crop_macos_screenshots.py` audits which assets are tight vs defective (needs `pillow`+`numpy`); the hardened `scripts/capture_macos_screenshots.sh` validates every new PNG against the window bounds (`sips`, 1x/2x, 3% tolerance) and deletes mismatches; finish with `python scripts/update_screenshot_gallery.py --verify`. The 18 known-defective assets and the re-capture loop live in `docs/macos.md` section 6.
 

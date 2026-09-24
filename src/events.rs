@@ -69,6 +69,23 @@ pub enum UiEvent {
         widget_id: WidgetId,
         text: String,
     },
+    /// The user accepted a `TextInput` completion suggestion (INPUT-001).
+    ///
+    /// Emitted at most once per popup session, when the user commits a
+    /// suggestion with Enter or a click. The application applies `text`
+    /// through [`crate::Ui::set_text`] and moves focus as it sees fit; a
+    /// popup closed without acceptance reports
+    /// [`UiEvent::SuggestionDismissed`] instead.
+    SuggestionSelected {
+        widget_id: WidgetId,
+        text: String,
+    },
+    /// The completion popup closed without acceptance (INPUT-001): Escape,
+    /// blur, or a click elsewhere. Never follows a `SuggestionSelected` for
+    /// the same popup session.
+    SuggestionDismissed {
+        widget_id: WidgetId,
+    },
     ValueChanged {
         widget_id: WidgetId,
         value: i32,
