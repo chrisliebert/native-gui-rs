@@ -155,6 +155,23 @@ care about (1%, 5%), and let `Full` be your signal to drop intermediate updates.
 The file manager's copy/paste flow does exactly this — a progress callback updates a
 `ProgressBar` on a coarse cadence while the copy continues (Chapter 29).
 
+### Backpressure taxonomy: lossy telemetry versus lossless lifecycle
+
+The bounded channel (`DEFAULT_TASK_QUEUE_CAPACITY = 256`) guarantees that runaway
+workers cannot exhaust host memory. However, queue saturation surfaces a crucial
+architectural distinction between two categories of background messages:
+
+1. **Lossy telemetry (progress updates, streaming metrics, high-frequency polls):**
+   When `proxy.progress(...)` returns `Err(TaskSendError::Full)`, dropping the update
+   is the correct behavior. The UI thread is already saturated with repaints; dropping
+   intermediate progress frames sheds load gracefully.
+2. **Lossless lifecycle (task completion, failure tokens, transactional commits):**
+   `TaskEvent::Finished`, `TaskEvent::Failed`, and transactional data results **must
+   never be dropped**. If a worker drops `Finished` on `TaskSendError::Full`, the UI
+   thread will permanently remain in a busy/disabled state. For lifecycle commands,
+   workers must implement a retry loop with exponential backoff or thread yield
+   (`std::thread::yield_now()`) until the UI thread drains the queue.
+
 ### Cancellation by proxy lifetime, plus a flag
 
 The library gives you two cooperative cancellation tools and no preemption:

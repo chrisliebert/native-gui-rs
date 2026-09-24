@@ -211,6 +211,29 @@ behavior rather than implementation accidents:
   before the backend event that woke the loop, guaranteeing that worker results land
   before the user action that raced them.
 
+### The re-entrancy isolation theorem
+
+Operating system window procedures are historically re-entrant. On Win32, calling
+`SetWindowTextW` can cause the operating system to synchronously execute the window
+procedure (`WNDPROC`) on the current stack frame before returning. If an application
+handler were invoked directly from that procedure, it would observe a partially
+mutated `Ui` instance, violating Rust's aliasing XOR mutability guarantees (`&mut Ui`).
+
+The architecture guarantees **re-entrancy isolation** through an event-staging boundary:
+
+$$\forall e \in \text{NativeEvents}, \quad \text{Dispatch}(e) \cap \text{ActiveBorrow}(\text{Ui}) = \emptyset$$
+
+1. **Native callbacks never invoke application closures directly.** Control procedures
+   (`WNDPROC`, GTK signal closures) translate host notifications into normalized
+   `UiEvent` values and append them to an internal FIFO queue (`VecDeque<UiEvent>`),
+   returning control to the host operating system immediately.
+2. **State mutation occurs exclusively during discrete drain phases.** Handlers execute
+   only while `Ui` is in a quiescent, top-level event loop state.
+3. **Invalidation safety.** If a handler mutates the widget graph (e.g.
+   `ui.remove(widget_id)`), any pending `UiEvent` in the queue targeting that destroyed
+   ID is dropped deterministically during dispatch, returning `GuiError::WidgetNotFound`
+   rather than causing undefined behavior or dereferencing dead native handles.
+
 ## Compile-time configuration
 
 The architecture has a second dimension: which code exists in a given build. Three
