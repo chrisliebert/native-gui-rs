@@ -1146,6 +1146,7 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
             WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
             WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
             WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
+            WidgetProperty::TextSelection => |ui, id| ui.set_text_selection(id, 0, 0),
         }
     }
 

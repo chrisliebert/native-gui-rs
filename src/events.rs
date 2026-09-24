@@ -245,6 +245,14 @@ pub enum UiEvent {
     /// claimed by a menu accelerator reports [`UiEvent::MenuItemSelected`]
     /// instead and produces no `KeyDown` or `Char`; its `KeyUp` is still
     /// delivered so apps can clear pressed-key state.
+    ///
+    /// Text-editing strokes are the accelerator exception (FS-312): while a
+    /// `TextInput`/`TextArea` holds focus, clipboard and undo commands
+    /// (Ctrl+C/X/V/Z/Y/A), Delete, and Backspace stay with the control and
+    /// never fire a registered accelerator — otherwise a rename field could
+    /// not paste text while the app's Paste command mirrors it. The
+    /// exception matches GTK, where the focused widget processes those keys
+    /// before application accelerators.
     KeyDown {
         widget_id: WidgetId,
         key: String,
