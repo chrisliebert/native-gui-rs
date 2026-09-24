@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 use native_gui_rs::backend::mock::MockBackend;
-use native_gui_rs::{Ui, WidgetKind};
+use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
 
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
@@ -275,8 +275,138 @@ fn main() {
     assert!(ui.widget(grid).unwrap().row_drop_target);
     ui.show(window).expect("show window");
 
+    // 14. Async transfer pipeline (FS-313): a worker copies on its own
+    // thread and posts progress/finish through the task pipeline, exactly
+    // like the native shell's paste handler (B-487).
+    let tmp = std::env::temp_dir().join(format!("ngrs-fs313-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("src")).expect("create src");
+    std::fs::create_dir_all(tmp.join("dst")).expect("create dst");
+    std::fs::write(tmp.join("src").join("payload.bin"), vec![0x5Au8; 512 * 1024])
+        .expect("write payload");
+    let bar = ui.create(WidgetKind::ProgressBar, None).expect("progress bar");
+    ui.attach(container, bar).expect("attach progress bar");
+
+    let proxy = ui.task_proxy();
+    let token = proxy.start_task();
+    let worker_proxy = proxy.clone();
+    let worker_token = token.clone();
+    let src_dir = tmp.join("src");
+    let dst_dir = tmp.join("dst");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let fs = file_manager_core::RealFs::new();
+        let sources = vec![src_dir.join("payload.bin")];
+        let mut last = -1i32;
+        let result = file_manager_core::paste_into(
+            &fs,
+            &dst_dir,
+            &file_manager_core::ClipboardMode::Copy,
+            &sources,
+            false,
+            &|| worker_token.is_cancelled(),
+            &mut |done, total| {
+                let percent = if total == 0 {
+                    100
+                } else {
+                    (done * 100 / total).min(100) as i32
+                };
+                if percent != last {
+                    last = percent;
+                    let _ = worker_proxy.progress(&worker_token, f64::from(percent));
+                    let _ = worker_proxy.set_value(bar, percent);
+                }
+            },
+        );
+        let _ = tx.send(result);
+        let _ = worker_proxy.finish(&worker_token);
+    });
+    let mut percents: Vec<f64> = Vec::new();
+    let mut finished = false;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while !finished && std::time::Instant::now() < deadline {
+        match ui.poll_event().expect("poll") {
+            Some(UiEvent::Task(TaskEvent::Progress { task, value })) if task == token.id() => {
+                percents.push(value);
+            }
+            Some(UiEvent::Task(TaskEvent::Finished { task })) if task == token.id() => {
+                finished = true;
+            }
+            Some(_) => {}
+            None => std::thread::sleep(std::time::Duration::from_millis(2)),
+        }
+    }
+    worker.join().expect("worker joins");
+    assert!(finished, "worker reports finish through the pipeline");
+    let outcome = rx
+        .try_recv()
+        .expect("worker sends its outcome")
+        .expect("copy succeeds");
+    assert_eq!(
+        outcome,
+        file_manager_core::TransferOutcome {
+            completed: 1,
+            cancelled: false,
+        }
+    );
+    assert!(
+        percents.windows(2).all(|pair| pair[0] <= pair[1]),
+        "progress is monotonic: {percents:?}"
+    );
+    assert_eq!(percents.last().copied(), Some(100.0));
+    assert_eq!(ui.widget(bar).and_then(|spec| spec.value), Some(100));
+    assert!(dst_dir.join("payload.bin").exists());
+
+    // 15. A cancelled token stops the transfer before any bytes are written:
+    // the outcome reports cancellation and no partial target remains.
+    let token = proxy.start_task();
+    token.cancel();
+    let worker_proxy = proxy.clone();
+    let worker_token = token.clone();
+    let src_dir = tmp.join("src");
+    let dst_dir = tmp.join("dst");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let fs = file_manager_core::RealFs::new();
+        let sources = vec![src_dir.join("payload.bin")];
+        let result = file_manager_core::paste_into(
+            &fs,
+            &dst_dir,
+            &file_manager_core::ClipboardMode::Copy,
+            &sources,
+            true,
+            &|| worker_token.is_cancelled(),
+            &mut |_, _| {},
+        );
+        let _ = tx.send(result);
+        let _ = worker_proxy.finish(&worker_token);
+    });
+    let mut finished = false;
+    while !finished && std::time::Instant::now() < deadline {
+        match ui.poll_event().expect("poll") {
+            Some(UiEvent::Task(TaskEvent::Finished { task })) if task == token.id() => {
+                finished = true;
+            }
+            Some(_) => {}
+            None => std::thread::sleep(std::time::Duration::from_millis(2)),
+        }
+    }
+    worker.join().expect("worker joins");
+    assert!(finished, "cancelled worker still reports finish");
+    let outcome = rx
+        .try_recv()
+        .expect("worker sends its outcome")
+        .expect("cancellation is not an error");
+    assert!(outcome.cancelled, "token cancellation stops the transfer");
+    assert_eq!(outcome.completed, 0);
+    assert!(
+        src_dir.join("payload.bin").exists(),
+        "the source survives cancellation"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+
     println!(
-        "mock_file_manager PASS — 13 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 15 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
