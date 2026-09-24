@@ -5366,10 +5366,16 @@ mod tests {
 
         // Self-parentage is a one-node cycle and must be refused.
         assert!(ui.attach(window, window).is_err(), "self-attach refused");
-        assert!(ui.reparent(window, window).is_err(), "self-reparent refused");
+        assert!(
+            ui.reparent(window, window).is_err(),
+            "self-reparent refused"
+        );
 
         // Attaching an ancestor beneath a descendant closes a cycle.
-        assert!(ui.attach(label, container).is_err(), "upward attach refused");
+        assert!(
+            ui.attach(label, container).is_err(),
+            "upward attach refused"
+        );
         assert!(
             ui.attach(container, window).is_err(),
             "upward attach refused"
