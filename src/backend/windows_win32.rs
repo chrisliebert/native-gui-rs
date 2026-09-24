@@ -7752,13 +7752,25 @@ impl Win32Backend {
                 // Accelerator precedence: a registered menu shortcut claims
                 // the stroke, so the widget must not observe a `KeyDown` for
                 // it, and the character it would have produced is dropped.
+                // Text-editing strokes are the exception (FS-312): the
+                // focused control has already processed the key natively,
+                // and hijacking it would break in-place text editing.
                 let binding = ShortcutBinding {
                     key_code,
                     ctrl,
                     alt,
                     shift,
                 };
-                if let Some((menu_id, item_id)) = self.menu_shortcuts.get(&binding) {
+                let text_editing_stroke = matches!(
+                    native.kind,
+                    WidgetKind::TextInput | WidgetKind::TextArea
+                ) && is_text_editing_stroke(key_code, ctrl, alt);
+                let claimed = if text_editing_stroke {
+                    None
+                } else {
+                    self.menu_shortcuts.get(&binding)
+                };
+                if let Some((menu_id, item_id)) = claimed {
                     self.accelerator_consumed_char = Some(widget_id);
                     return Some(UiEvent::MenuItemSelected {
                         menu_id: *menu_id,
@@ -8236,6 +8248,28 @@ unsafe fn drop_ime_result(hwnd: HWND) {
         drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
         let _ = RemovePropW(hwnd, w!("NGRS_IME_RESULT"));
     }
+}
+
+/// Strokes a focused text control owns natively (FS-312).
+///
+/// While a `TextInput`/`TextArea` holds focus, its control procedure has
+/// already processed the stroke by the time the pump resolves menu
+/// accelerators, so claiming it would run both handlers at once (for
+/// example pasting clipboard files while a rename field pastes text). The
+/// editing class is deliberately narrow: clipboard and undo commands plus
+/// the caret-editing keys, matching the GTK lane where the focused widget
+/// handles them before application accelerators.
+fn is_text_editing_stroke(key_code: u16, ctrl: bool, alt: bool) -> bool {
+    if alt {
+        return false;
+    }
+    if ctrl {
+        // Ctrl+C/X/V clipboard, Ctrl+Z/Y undo/redo, Ctrl+A select-all, and
+        // word-wise deletion (Ctrl+Delete/Ctrl+Backspace).
+        return matches!(key_code, 0x43 | 0x58 | 0x56 | 0x5A | 0x59 | 0x41 | 0x2E | 0x08);
+    }
+    // Delete and Backspace edit the caret instead of a selection.
+    matches!(key_code, 0x2E | 0x08)
 }
 
 fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
@@ -11325,6 +11359,151 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// FS-312: a text control keeps its editing strokes — a registered
+    /// accelerator must not claim them while a text control has focus, and
+    /// the same stroke still reaches the accelerator from other widgets.
+    #[test]
+    fn text_editing_strokes_stay_with_the_focused_text_control() {
+        let _guard = native_test_guard();
+        const WM_KEYDOWN: u32 = 0x0100;
+        const VK_DELETE: usize = 0x2E;
+
+        let backend = Win32Backend::new("NgrsEditStrokeSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Editing stroke smoke"))
+            .expect("window should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("report.txt"))
+            .expect("input should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Target"))
+            .expect("button should be created");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, button).expect("attach button");
+        let menu = ui.create_menu().expect("menu should be created");
+        let item = ui
+            .add_menu_item_with_shortcut(menu, "Delete", Some("Delete"))
+            .expect("item should be created");
+        ui.attach_menu_to_window(window, menu).expect("attach menu");
+        ui.show(window).expect("show should succeed");
+
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+
+        // Focused text control: the stroke stays with the control.
+        ui.focus(input).expect("focus should succeed");
+        let _ = drain_all_events(&mut ui);
+        unsafe {
+            let _ = PostMessageW(
+                Some(input_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_DELETE),
+                key_lparam(VK_DELETE, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, UiEvent::MenuItemSelected { .. })),
+            "Delete must not fire the accelerator while the input has focus: {events:?}"
+        );
+        assert!(
+            keyboard_events(&events).iter().any(
+                |event| matches!(event, UiEvent::KeyDown { widget_id, .. } if *widget_id == input)
+            ),
+            "the text control observes its own editing stroke: {events:?}"
+        );
+
+        // Any other widget keeps the documented accelerator precedence.
+        ui.focus(button).expect("focus should succeed");
+        let _ = drain_all_events(&mut ui);
+        unsafe {
+            let _ = PostMessageW(
+                Some(button_hwnd),
+                WM_KEYDOWN,
+                WPARAM(VK_DELETE),
+                key_lparam(VK_DELETE, false),
+            );
+        }
+        let events = drain_all_events(&mut ui);
+        assert!(
+            events.iter().any(
+                |event| matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == item)
+            ),
+            "the accelerator still fires from non-text widgets: {events:?}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// FS-312: `set_text_selection` positions the native selection, counting
+    /// characters so non-BMP text stays aligned with the shared contract.
+    #[test]
+    fn set_text_selection_positions_the_native_caret() {
+        let _guard = native_test_guard();
+        const EM_GETSEL: u32 = 0x00B0;
+
+        let backend = Win32Backend::new("NgrsTextSelectionSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Selection smoke"))
+            .expect("window should be created");
+        let input = ui
+            .create(WidgetKind::TextInput, Some("report.txt"))
+            .expect("input should be created");
+        let area = ui
+            .create(WidgetKind::TextArea, Some("first\nsecond"))
+            .expect("area should be created");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, area).expect("attach area");
+        ui.show(window).expect("show should succeed");
+
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+        let area_hwnd = ui.backend().widgets.get(&area).expect("area").hwnd;
+
+        let native_selection = |hwnd| unsafe {
+            let packed = SendMessageW(hwnd, EM_GETSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            (packed & 0xFFFF, packed >> 16)
+        };
+
+        ui.set_text_selection(input, 0, 6)
+            .expect("selection applies");
+        assert_eq!(
+            native_selection(input_hwnd),
+            (0, 6),
+            "ASCII offsets map one-to-one"
+        );
+
+        // A non-BMP character occupies two UTF-16 units: selecting characters
+        // 1..3 of "🦀name" ('n', 'a') must land on units 2..4.
+        ui.set_text(input, "🦀name").expect("text updates");
+        ui.set_text_selection(input, 1, 3)
+            .expect("selection applies");
+        assert_eq!(
+            native_selection(input_hwnd),
+            (2, 4),
+            "character offsets convert to UTF-16 units"
+        );
+
+        ui.set_text_selection(area, 0, 5)
+            .expect("selection applies to text areas");
+        assert_eq!(native_selection(area_hwnd), (0, 5));
+
+        let err = ui
+            .set_text_selection(area, 4, 2)
+            .expect_err("reversed ranges are rejected");
+        assert_eq!(
+            err,
+            GuiError::Backend("Text selection start must be <= end".to_owned())
+        );
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence for B-225: the IME composition lifecycle surfaces as
     /// `CompositionChanged` — a start reports the (possibly empty) preedit,
     /// identical updates are de-duplicated, and the end reports `None`
@@ -11909,11 +12088,9 @@ mod tests {
         ui.remove(window).ok();
     }
 
-    /// Runtime evidence for B-217: `LinkLabel` is an `SS_NOTIFY` static
-    /// wearing the GTK link affordance (underlined stock-font variant + the
-    /// blue-text marker the `WM_CTLCOLORSTATIC` answer uses), clicking it
-    /// bridges `LinkActivated` with the configured URL, and `Ui::activate`
-    /// behaves like a real click despite statics ignoring `BM_CLICK`.
+    /// B-496: controls created without a theme take the system message font
+    /// (Segoe UI class) rather than the classic bitmap stock font, checked
+    /// through `WM_GETFONT` on a freshly created button and edit control.
     #[test]
     fn unthemed_controls_take_the_system_message_font() {
         let _guard = native_test_guard();
@@ -11945,7 +12122,7 @@ mod tests {
             let mut logfont = LOGFONTW::default();
             let copied = unsafe {
                 GetObjectW(
-                    HGDIOBJ(font.0),
+                    HGDIOBJ(font.0 as *mut core::ffi::c_void),
                     size_of::<LOGFONTW>() as i32,
                     Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
                 )
@@ -11958,6 +12135,12 @@ mod tests {
         }
     }
 
+    /// Runtime evidence for B-217: `LinkLabel` is an `SS_NOTIFY` static
+    /// wearing the GTK link affordance (underlined system message-font
+    /// variant + the blue-text marker the `WM_CTLCOLORSTATIC` answer uses),
+    /// clicking it bridges `LinkActivated` with the configured URL, and
+    /// `Ui::activate` behaves like a real click despite statics ignoring
+    /// `BM_CLICK`.
     #[test]
     fn link_label_activates_with_url() {
         let _guard = native_test_guard();

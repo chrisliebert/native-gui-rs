@@ -3673,6 +3673,53 @@ mod tests {
         assert_eq!(recorded.background_color, Some(Color::rgb(10, 20, 30)));
     }
 
+    /// FS-312: text selection is mirrored in the spec and forwarded to the
+    /// backend, and non-text kinds are rejected with the operation name.
+    #[test]
+    fn set_text_selection_records_on_text_controls_only() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui.create(WidgetKind::TextInput, Some("report.txt")).expect("input");
+        let area = ui.create(WidgetKind::TextArea, None).expect("area");
+        let button = ui.create(WidgetKind::Button, Some("OK")).expect("button");
+
+        ui.set_text_selection(input, 0, 6)
+            .expect("selection applies to text inputs");
+        ui.set_text_selection(area, 2, 4)
+            .expect("selection applies to text areas");
+
+        assert_eq!(
+            ui.widget(input).and_then(|spec| spec.text_selection),
+            Some((0, 6))
+        );
+        assert_eq!(
+            ui.widget(area).and_then(|spec| spec.text_selection),
+            Some((2, 4))
+        );
+        // The Mock backend records the same range on its created spec.
+        assert_eq!(
+            ui.backend()
+                .created
+                .get(&input)
+                .and_then(|spec| spec.text_selection),
+            Some((0, 6))
+        );
+
+        let err = ui
+            .set_text_selection(button, 0, 1)
+            .expect_err("buttons have no text selection");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_text_selection"));
+
+        let err = ui
+            .set_text_selection(input, 4, 2)
+            .expect_err("reversed ranges are rejected");
+        assert_eq!(
+            err,
+            GuiError::Backend("Text selection start must be <= end".to_owned())
+        );
+    }
+
     #[test]
     fn data_grid_metric_overrides_record_and_reject_non_grids() {
         let backend = MockBackend::default();
