@@ -1,5 +1,19 @@
 # Polish Log
 
+## Pass 66 — Container gap/padding attributes in Chapter 8 (DX-006b, B-389, 2026-09-24)
+
+- Scope: `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: the `ui!` sample now spaces its panel with `gap: 6, padding: 12`, the
+  attribute vocabulary paragraph lists `gap: <i32>` and `padding: <i32>`, and the
+  "two differences" paragraph becomes the accurate one-difference text: `flex_grow`,
+  wrapping, and per-axis gaps stay on the `Node` path, while `gap`/`padding` are
+  owned by the shared model (uniform logical pixels, taffy sync, GTK box spacing
+  plus CSS padding, Win32 planner inset). Ledger resynced to the measured 257.9 pp /
+  77,360 words.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 257.9 pp.
+- Trigger: B-389 execution (DX-006b runtime setters + `ui!` attributes).
+
 ## Pass 65 — Builder resilience: the autosave journal in Chapter 32 (B-294, 2026-09-24)
 
 - Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`, `book/meta/OUTLINE.md`.

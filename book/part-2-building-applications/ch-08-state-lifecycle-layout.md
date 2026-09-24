@@ -214,7 +214,7 @@ let mut ui = Ui::new(MockBackend::default());
 native_gui_rs::ui! { ui =>
     window root: "Demo" => {
         label status (tooltip: "Current count"): "Counter: 0",
-        container panel (direction: horizontal, bg: Color::rgb(24, 28, 34)): {
+        container panel (direction: horizontal, gap: 6, padding: 12, bg: Color::rgb(24, 28, 34)): {
             button increment: "+1",
             progress_bar load (value: 40),
         },
@@ -231,16 +231,21 @@ native_gui_rs::menu! { ui => root:
 
 The attribute vocabulary is the setting API itself: `size: (width, height)`,
 `tooltip: "<literal>"`, `enabled: <bool>`, `checked: <bool>`, `value: <i32>`,
-`direction: horizontal|vertical`, and `bg: <color expr>` each expand to the setter of
+`direction: horizontal|vertical`, `gap: <i32>`, `padding: <i32>`, and
+`bg: <color expr>` each expand to the setter of
 the same name, so the guard rules you already know apply unchanged — an attribute a
 kind does not accept panics with a `ui!:` message, exactly like a wrong kind does.
 `menu!` builds the bar from submenu blocks and `<id> "<label>" @ "<shortcut>"`
 items, attaches it to the window you name, and binds every submenu and item id so
 `on_menu_item_selected` can match them.
 
-Two differences matter in practice. Layout concerns (`gap`, `padding`, `flex_grow`,
-wrapping) stay on the `Node` path — the macros deliberately keep the static-tree
-contract and do not grow into a layout language. And because `ui!` is
+One difference matters in practice. `flex_grow`, wrapping, and per-axis gaps stay on
+the `Node` path — the macros deliberately keep the static-tree contract and do not
+grow into a layout language. `gap`/`padding` are the exception because the shared
+model now owns them: uniform logical pixels on flow containers (`Container`,
+`GroupBox`), with the taffy tree kept in sync so computed layouts agree, GTK box
+`spacing` plus a CSS padding rule on the Linux lane, and the Win32 planner's flow
+gap and content inset (Chapter 19). And because `ui!` is
 `macro_rules!`, its mistakes are token-level: the compiler points at the offending
 tokens rather than at a typed diagnostic. That trade is why `Node` remains the
 dynamic API and the macros are an ergonomic layer over it, not a replacement.

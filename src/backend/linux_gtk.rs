@@ -168,14 +168,16 @@ fn emit_tool_click(
 ) {
     match toolbar::click_tool(&mut items.borrow_mut(), tool_id) {
         Ok(toolbar::ToolInteraction::Activated(id)) => {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::ToolActivated { widget_id, tool_id: id });
+            events.borrow_mut().push_back(UiEvent::ToolActivated {
+                widget_id,
+                tool_id: id,
+            });
         }
         Ok(toolbar::ToolInteraction::Dropdown(id)) => {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::ToolDropdown { widget_id, tool_id: id });
+            events.borrow_mut().push_back(UiEvent::ToolDropdown {
+                widget_id,
+                tool_id: id,
+            });
         }
         Ok(toolbar::ToolInteraction::Toggled(changes)) => {
             for (id, checked) in changes {
@@ -216,16 +218,72 @@ fn emit_tool_context(
         .push_back(UiEvent::ToolContext { widget_id, tool_id });
 }
 
-fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
+/// Accessible properties stored for re-application at realize time.
+#[derive(Default)]
+struct AccessibleProps {
+    name: Option<String>,
+    description: Option<String>,
+}
+
+/// Stores accessible name/description for a widget and applies them, now if
+/// the widget is realized or once it realizes otherwise (CAP-001b, B-205).
+fn store_accessible_props(
+    store: &Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
+    widget_id: WidgetId,
+    name: Option<&str>,
+    description: Option<&str>,
+    target: &gtk::Widget,
+) {
+    if name.is_none() && description.is_none() {
+        return;
+    }
+    {
+        let mut stored = store.borrow_mut();
+        let entry = stored.entry(widget_id).or_default();
+        if let Some(name) = name {
+            entry.name = Some(name.to_owned());
+        }
+        if let Some(description) = description {
+            entry.description = Some(description.to_owned());
+        }
+    }
+    apply_accessible_props(store, widget_id, target);
+}
+
+/// Applies the stored accessible properties for `widget_id`, now when the
+/// widget is realized and on its realize signal otherwise.
+fn apply_accessible_props(
+    store: &Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
+    widget_id: WidgetId,
+    target: &gtk::Widget,
+) {
+    if target.is_realized() {
+        update_accessible_props(&store.borrow(), widget_id, target);
+        return;
+    }
+    let hook_store = Rc::clone(store);
+    target.connect_realize(move |widget| {
+        update_accessible_props(&hook_store.borrow(), widget_id, widget);
+    });
+}
+
+fn update_accessible_props(
+    store: &HashMap<WidgetId, AccessibleProps>,
+    widget_id: WidgetId,
+    target: &gtk::Widget,
+) {
+    let Some(props) = store.get(&widget_id) else {
+        return;
+    };
     let mut properties = Vec::with_capacity(2);
-    if let Some(name) = spec.accessibility.name.as_deref() {
+    if let Some(name) = props.name.as_deref() {
         properties.push(gtk::accessible::Property::Label(name));
     }
-    if let Some(description) = spec.accessibility.description.as_deref() {
+    if let Some(description) = props.description.as_deref() {
         properties.push(gtk::accessible::Property::Description(description));
     }
     if !properties.is_empty() {
-        widget.update_property(&properties);
+        target.update_property(&properties);
     }
 }
 
@@ -993,6 +1051,11 @@ pub struct GtkBackend {
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
     window_hosts: HashMap<WidgetId, gtk::Box>,
+    /// Accessible name/description per widget (CAP-001b, B-205). GTK drops
+    /// `update_property` calls made before a widget is realized (no AT
+    /// context exists yet), so the values are stored here and re-applied
+    /// when the widget realizes; after realize they apply immediately.
+    accessible: Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
 }
 
 impl GtkBackend {
@@ -1044,6 +1107,7 @@ impl GtkBackend {
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
+            accessible: Rc::new(RefCell::new(HashMap::new())),
         }
     }
 
@@ -1296,7 +1360,9 @@ fn bridge_text_changes(
         let pending = Rc::clone(pending);
         gtk::glib::idle_add_local_once(move || {
             if let Some(text) = pending.borrow_mut().take() {
-                events.borrow_mut().push_back(UiEvent::TextChanged { widget_id, text });
+                events
+                    .borrow_mut()
+                    .push_back(UiEvent::TextChanged { widget_id, text });
             }
         });
     }
@@ -2532,7 +2598,13 @@ impl Backend for GtkBackend {
             native.widget().add_controller(keys);
         }
 
-        apply_accessibility(native.widget(), spec);
+        store_accessible_props(
+            &self.accessible,
+            spec.id,
+            spec.accessibility.name.as_deref(),
+            spec.accessibility.description.as_deref(),
+            native.widget(),
+        );
         self.widgets.insert(spec.id, native);
         if spec.kind == WidgetKind::Toolbar {
             // Compose the native buttons from the declarative rows (B-435).
@@ -2596,7 +2668,8 @@ impl Backend for GtkBackend {
         let bar = gtk::PopoverMenuBar::from_model(Some(&root));
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
-        let label = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
         parent.items.append_submenu(Some(&label), &items);
         self.menus.insert(submenu_id, NativeMenu { items, bar });
         Ok(())
@@ -2617,7 +2690,8 @@ impl Backend for GtkBackend {
         let detailed = format!("app.{action_name}");
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
-        let label = crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
         menu.items.append(Some(&label), Some(&detailed));
 
         let action = gtk::gio::SimpleAction::new(&action_name, None);
@@ -2824,9 +2898,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        widget
-            .widget()
-            .update_property(&[gtk::accessible::Property::Label(name)]);
+        store_accessible_props(&self.accessible, widget_id, Some(name), None, widget.widget());
         Ok(())
     }
 
@@ -2839,9 +2911,13 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        widget
-            .widget()
-            .update_property(&[gtk::accessible::Property::Description(description)]);
+        store_accessible_props(
+            &self.accessible,
+            widget_id,
+            None,
+            Some(description),
+            widget.widget(),
+        );
         Ok(())
     }
 
@@ -3125,10 +3201,7 @@ impl Backend for GtkBackend {
         widget_id: WidgetId,
         orientation: ToolbarOrientation,
     ) -> GuiResult<()> {
-        if !matches!(
-            self.widgets.get(&widget_id),
-            Some(NativeWidget::Toolbar(_))
-        ) {
+        if !matches!(self.widgets.get(&widget_id), Some(NativeWidget::Toolbar(_))) {
             return Err(match self.widgets.get(&widget_id) {
                 None => GuiError::WidgetNotFound(widget_id.0),
                 Some(_) => GuiError::UnsupportedWidget("toolbar"),
@@ -4248,7 +4321,10 @@ mod tests {
             assert!(widget.parent().is_some(), "hosted children stay parented");
         }
         assert_eq!(
-            hosted[2].downcast_ref::<gtk::Button>().and_then(|b| b.label()).as_deref(),
+            hosted[2]
+                .downcast_ref::<gtk::Button>()
+                .and_then(|b| b.label())
+                .as_deref(),
             Some("Third"),
             "children keep their attach order"
         );
@@ -4261,7 +4337,9 @@ mod tests {
     fn draw_demo_cube_flags_the_gtk_canvas() {
         let mut backend = backend();
         let canvas = create(&mut backend, 44, WidgetKind::VulkanCanvas, None);
-        backend.draw_demo_cube(canvas).expect("the fallback cube draws");
+        backend
+            .draw_demo_cube(canvas)
+            .expect("the fallback cube draws");
         let NativeWidget::VulkanCanvas(native) = backend.widgets.get(&canvas).unwrap() else {
             panic!()
         };
@@ -4381,8 +4459,12 @@ mod tests {
         );
         let seen = pumped_events(&mut backend);
         assert!(
-            seen.iter()
-                .any(|event| matches!(event, UiEvent::ThemeChanged { mode: ThemeMode::Dark })),
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::ThemeChanged {
+                    mode: ThemeMode::Dark
+                }
+            )),
             "the dark transition is reported: {seen:?}"
         );
 
@@ -4459,7 +4541,8 @@ mod tests {
         theme.spacing.sm = 2;
         backend.set_theme(&theme).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (1, 2, 3)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (1, 2, 3)),
             "the text token reaches the label color"
         );
         let narrow = natural_width(&backend, label);
@@ -4471,19 +4554,22 @@ mod tests {
         larger.spacing.sm = 20;
         backend.set_theme(&larger).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
             "reloading the provider replaces the previous tokens"
         );
         // CSS font metrics land on the next style pass, so wait for the
         // measures to grow instead of reading them once right after the
         // provider reload.
         assert!(
-            pump_until(&mut backend, |backend| natural_width(backend, label) > narrow),
+            pump_until(&mut backend, |backend| natural_width(backend, label)
+                > narrow),
             "typography grows the measured label width: {narrow} -> {}",
             natural_width(&backend, label)
         );
         assert!(
-            pump_until(&mut backend, |backend| natural_height(backend, button) > short),
+            pump_until(&mut backend, |backend| natural_height(backend, button)
+                > short),
             "spacing grows the measured button height: {short} -> {}",
             natural_height(&backend, button)
         );
@@ -4493,12 +4579,14 @@ mod tests {
             .set_theme_override(label, ThemeOverride::Foreground(Color::rgb(9, 8, 7)))
             .unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (9, 8, 7)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (9, 8, 7)),
             "the foreground override wins over the theme token"
         );
         backend.clear_theme_overrides(label).unwrap();
         assert!(
-            pump_until(&mut backend, |backend| resolved_rgb(backend, label) == (250, 128, 77)),
+            pump_until(&mut backend, |backend| resolved_rgb(backend, label)
+                == (250, 128, 77)),
             "clearing the override restores the theme token"
         );
     }
@@ -4737,16 +4825,23 @@ mod tests {
         let mut backend = backend();
         let input = create(&mut backend, 61, WidgetKind::TextInput, Some("report.txt"));
         backend.set_text_selection(input, 0, 6).unwrap();
-        let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
-            panic!()
-        };
-        assert_eq!(entry.selection_bounds(), Some((0, 6)));
+        {
+            let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
+                panic!()
+            };
+            assert_eq!(entry.selection_bounds(), Some((0, 6)));
+        }
 
         // GTK positions selections in characters, so a non-BMP character
         // stays one offset (FS-312 contract).
         backend.set_text(input, "🦀name").unwrap();
         backend.set_text_selection(input, 1, 3).unwrap();
-        assert_eq!(entry.selection_bounds(), Some((1, 3)));
+        {
+            let NativeWidget::TextInput(entry) = backend.widgets.get(&input).unwrap() else {
+                panic!()
+            };
+            assert_eq!(entry.selection_bounds(), Some((1, 3)));
+        }
 
         let area = create(
             &mut backend,
@@ -4874,6 +4969,25 @@ mod tests {
         children
     }
 
+    /// The tool label a composed button shows (B-483): the label is the
+    /// button's child, and icon-and-text rows carry it after the image.
+    fn toolbar_button_label(button: &gtk::ToggleButton) -> Option<String> {
+        use gtk::prelude::*;
+        let child = button.child()?;
+        if let Some(label) = child.downcast_ref::<gtk::Label>() {
+            return Some(label.text().to_string());
+        }
+        let row = child.downcast_ref::<gtk::Box>()?;
+        let mut slot = row.first_child();
+        while let Some(widget) = slot {
+            slot = widget.next_sibling();
+            if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                return Some(label.text().to_string());
+            }
+        }
+        None
+    }
+
     /// B-435: the GTK lane composes the toolbar from native controls instead
     /// of refusing the kind, with the separator on the cross axis.
     #[test]
@@ -4894,9 +5008,8 @@ mod tests {
         assert_eq!(
             children[0]
                 .downcast_ref::<gtk::ToggleButton>()
-                .and_then(|button| button.label())
-                .as_deref(),
-            Some("New")
+                .and_then(toolbar_button_label),
+            Some("New".to_owned())
         );
         let separator = children[1]
             .downcast_ref::<gtk::Separator>()
@@ -5128,7 +5241,7 @@ mod tests {
         let labels: Vec<String> = children
             .iter()
             .filter_map(|widget| widget.downcast_ref::<gtk::ToggleButton>())
-            .map(|button| button.label().map(|l| l.to_string()).unwrap_or_default())
+            .map(|button| toolbar_button_label(button).unwrap_or_default())
             .collect();
         assert_eq!(labels, vec!["Two"]);
         let separator = children[1]
@@ -5261,7 +5374,12 @@ mod tests {
     #[test]
     fn combo_box_selection_reports_through_drop_down() {
         let mut backend = backend();
-        let combo = create(&mut backend, 18, WidgetKind::ComboBox, Some("Alpha|Beta|Gamma"));
+        let combo = create(
+            &mut backend,
+            18,
+            WidgetKind::ComboBox,
+            Some("Alpha|Beta|Gamma"),
+        );
 
         backend.set_selected_index(combo, 2).unwrap();
         assert!(pumped_events(&mut backend).iter().any(|event| matches!(
