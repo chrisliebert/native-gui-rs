@@ -142,8 +142,10 @@ The examples lane is live and the screenshot lane is being repaired:
   and finish with `python scripts/update_screenshot_gallery.py --verify`.
 - **Open runtime rows**: B-200 (table-bridge smoke), B-392 (Cocoa `Toolbar` -
   still a structured `UnsupportedWidget("toolbar")` until it lands), B-189
-  (context menus), B-442 (autoclose hooks), B-443 (verification evidence),
-  B-444 (CI lane).
+  (context menus), B-442 (autoclose hooks), B-443 (verification evidence). The
+  B-444 CI lane landed its test half with B-463 (the `cocoa-macos` cell runs the
+  headless suite plus `cargo test --features cocoa-backend`); the gated headful
+  capture smoke is tracked as B-531 and specified in test-plan section 3 below.
 - **Off-Mac verification (B-452 resolved 2026-09-18)**: the `--lib`, `--examples`,
   and `--tests` cross-checks all run from Windows/Linux hosts; Criterion moved
   behind the optional `bench` feature, so example/test graphs no longer need a
@@ -155,15 +157,47 @@ The examples lane is live and the screenshot lane is being repaired:
 This test plan outlines the verification strategy for the `native-gui-rs` macOS backend, ensuring functional parity with the existing GTK and Win32 backends.
 
 ### 1. Unit Testing
-- **Widget Spec Translation:** Verify that `WidgetSpec` properties (e.g., bounds, text, state) correctly translate to Objective-C method calls.
-- **Coordinate Conversion:** Test the math used to flip top-left coordinates into macOS bottom-left coordinates.
-- **Trait Implementation:** Ensure `MacosBackend` properly implements all methods of the `Backend` trait, returning `Error::Unsupported` for features not yet implemented rather than panicking.
+The headless suite lives in `src/backend/macos_cocoa.rs` and runs on every CI
+pass (`cocoa-macos` cell): `cargo nextest run --profile ci --no-default-features
+--features cocoa-backend` plus an explicit `cargo test --features cocoa-backend`
+step (doctests included, B-463). It covers:
+- **Widget Spec Translation:** creation metadata for every `WidgetKind` (default
+  sizes/positions, explicit-spec override) plus the tree/list/row models the
+  table data source serves.
+- **Setter validation:** every shared `WidgetProperty` x `WidgetKind` pair answers
+  exactly the applicability matrix — supported pairs pass, refused pairs return
+  the typed `UnsupportedWidget(operation)` error rather than panicking.
+- **Signal-to-`UiEvent` translation:** the Objective-C target/action and window
+  delegate classes are invoked through their registered selectors and must report
+  `Clicked`, `MenuItemSelected`, `LinkActivated`, `Activated`, and `WindowClosed`
+  (with the nil-notification resize guard) into the bridge queue.
+- **Accessibility mapping:** every portable role resolves to an AppKit role string.
+- **Coordinate Conversion (hardware lane):** the top-left to bottom-left flip math
+  runs inside `apply_frame`, which needs a live window; the macOS session checklist
+  exercises it (B-443).
 
 ### 2. Functional Testing (Manual / Semi-Automated)
 - **App Launch:** Run `cargo run --example gui_multi_widget --features cocoa-backend` on a macOS machine and verify that all widgets render correctly.
 - **Event Dispatching:** Ensure that clicks, text inputs, and window resize events trigger the appropriate `UiEvent`s.
 - **Dialogs:** Trigger `FileChooserDialog` and `AlertDialog` and verify they present natively and return correct results.
 - **Clipboard:** Verify copy/paste interoperability between the native macOS clipboard and the application's data grids.
+
+### 3. CI Integration
+Two `macos-latest` cells cover the lane today (`.github/workflows/ci.yml`):
+
+- `mock-macos` - the Mock suite and example checks on macOS (MATRIX-006).
+- `cocoa-macos` - `cargo nextest run --profile ci --no-default-features
+  --features cocoa-backend`, an explicit `cargo test --features cocoa-backend`
+  pass (doctests included; B-463), `cargo check --examples --features
+  cocoa-backend`, and clippy (MATRIX-007, recorded L0-L2 headless).
+
+The **capture smoke** (launch the examples, grab window-scoped PNGs, upload the
+artifacts) is deliberately not wired yet: it needs B-442's per-example
+autoclose/raise hooks so headful runs are deterministic on a runner, plus the
+B-441/B-448 capture-lane fixes. Add it to the `cocoa-macos` cell (or a dedicated
+`macos-capture` job) when those land, gated behind the autoclose environment
+variables, and upload `docs/screenshots/macos/**` as the workflow artifact
+(B-531, follow-up of B-444).
 
 ## Contributor Runbook
 

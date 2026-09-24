@@ -43,11 +43,29 @@
 //!   [`TaskSendError::Closed`], so stale workers stop deterministically;
 //! - commands that target removed widgets are rejected (counted in
 //!   [`TaskDrainReport::rejected`]) and never panic.
+//!
+//! # Lossy vs. lossless backpressure (ASYNC-008)
+//!
+//! A bounded queue must distinguish what it may drop from what it must not:
+//!
+//! | Class | Examples | Under pressure |
+//! |---|---|---|
+//! | [`TaskClass::Lossy`] — coalescent telemetry | `Progress`, intermediate `SetText`/`SetValue` samples | sent with [`UiProxy::post`]; on [`TaskSendError::Full`] the worker skips the sample (the next one supersedes it) |
+//! | [`TaskClass::Lossless`] — essential lifecycle | `Finished`, `Failed`, and final transactional commits | sent with [`UiProxy::send_lossless`], which blocks (with backoff) until the queue accepts the command, the UI is gone, or the caller's timeout expires |
+//!
+//! Dropping a lossless token strands the UI state machine (a progress bar
+//! that never completes, a worker whose result never lands), so
+//! [`TaskCommand::class`] names the default class of every command and
+//! [`UiProxy::send_lossless`] is the guaranteed path. A lossless send never
+//! waits forever: a worker that cannot make progress reports
+//! [`TaskSendError::Full`] to its caller instead of hanging, and a worker
+//! whose UI is gone stops on [`TaskSendError::Closed`].
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::widgets::WidgetId;
 
@@ -58,6 +76,12 @@ use crate::widgets::WidgetId;
 /// full queue is reported to the worker as [`TaskSendError::Full`] so it can
 /// back off or drop intermediate progress updates.
 pub const DEFAULT_TASK_QUEUE_CAPACITY: usize = 256;
+
+/// Initial retry backoff for [`UiProxy::send_lossless`].
+const LOSSLESS_RETRY_BACKOFF_START: Duration = Duration::from_micros(50);
+
+/// Upper bound for the [`UiProxy::send_lossless`] retry backoff.
+const LOSSLESS_RETRY_BACKOFF_MAX: Duration = Duration::from_millis(2);
 
 /// Identifier for one background operation started through
 /// [`UiProxy::start_task`].
@@ -104,6 +128,53 @@ pub enum TaskCommand {
     Failed { task: TaskId, message: String },
 }
 
+/// Channel class of a [`TaskCommand`] under queue pressure (ASYNC-008).
+///
+/// The bounded queue (see [`DEFAULT_TASK_QUEUE_CAPACITY`]) rejects posts when
+/// it is full. What the *sender* should do about that depends on the command:
+///
+/// - [`TaskClass::Lossy`] commands are coalescent telemetry. Skipping one is
+///   harmless because the next sample supersedes it, so workers send them
+///   with [`UiProxy::post`] and drop on [`TaskSendError::Full`].
+/// - [`TaskClass::Lossless`] commands are essential lifecycle tokens. Losing
+///   one strands the UI state machine (a task that never completes), so
+///   workers send them with [`UiProxy::send_lossless`], which waits for room
+///   with backoff.
+///
+/// The class is a *default*, not a straitjacket: a widget mutation that
+/// commits a transaction (for example the final result of a search) should
+/// also travel through [`UiProxy::send_lossless`] even though its command
+/// class is [`TaskClass::Lossy`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskClass {
+    /// Coalescent telemetry: safe to drop under pressure.
+    Lossy,
+    /// Essential lifecycle: must not be silently dropped.
+    Lossless,
+}
+
+impl TaskCommand {
+    /// The command's default channel class (see [`TaskClass`]).
+    ///
+    /// `Finished` and `Failed` are lossless because the UI state machine
+    /// depends on them; every other command is coalescent telemetry by
+    /// default (intermediate state publishes that the next sample or the
+    /// final commit supersedes).
+    pub fn class(&self) -> TaskClass {
+        match self {
+            TaskCommand::Finished { .. } | TaskCommand::Failed { .. } => TaskClass::Lossless,
+            TaskCommand::SetDataListItems { .. }
+            | TaskCommand::SetDataGridRows { .. }
+            | TaskCommand::SetText { .. }
+            | TaskCommand::SetValue { .. }
+            | TaskCommand::SetChecked { .. }
+            | TaskCommand::SetEnabled { .. }
+            | TaskCommand::SetVisible { .. }
+            | TaskCommand::Progress { .. } => TaskClass::Lossy,
+        }
+    }
+}
+
 /// Lifecycle notification for one background task, delivered to the UI
 /// thread as [`crate::UiEvent::Task`].
 #[derive(Debug, Clone, PartialEq)]
@@ -119,7 +190,12 @@ pub enum TaskEvent {
 /// Why a [`UiProxy`] post was not accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskSendError {
-    /// The bounded queue is full; retry later or drop intermediate updates.
+    /// The bounded queue is full.
+    ///
+    /// [`UiProxy::post`] reports it immediately — the lossy caller drops the
+    /// sample or retries later. [`UiProxy::send_lossless`] reports it only
+    /// after its retry deadline expired, so a lossless caller knows the
+    /// command was **not** queued.
     Full,
     /// The owning [`crate::Ui`] is gone; the worker should stop.
     Closed,
@@ -232,20 +308,99 @@ impl UiProxy {
         (proxy, receiver)
     }
 
-    /// Posts a command to the UI thread.
+    /// Posts a command to the UI thread (lossy path).
     ///
     /// Returns [`TaskSendError::Full`] when the bounded queue is full and
-    /// [`TaskSendError::Closed`] after the owning `Ui` was dropped.
+    /// [`TaskSendError::Closed`] after the owning `Ui` was dropped. This is
+    /// the right path for [`TaskClass::Lossy`] telemetry: on `Full`, skip the
+    /// sample — the next one supersedes it. Essential lifecycle tokens use
+    /// [`UiProxy::send_lossless`] instead.
     pub fn post(&self, command: TaskCommand) -> Result<(), TaskSendError> {
         match self.inner.sender.try_send(command) {
             Ok(()) => {
-                if let Some(wake) = &self.inner.wake {
-                    wake();
-                }
+                self.wake();
                 Ok(())
             }
             Err(TrySendError::Full(_)) => Err(TaskSendError::Full),
             Err(TrySendError::Disconnected(_)) => Err(TaskSendError::Closed),
+        }
+    }
+
+    /// Posts a command losslessly: waits (with backoff) until the bounded
+    /// queue has room.
+    ///
+    /// This is the guaranteed path for [`TaskClass::Lossless`] commands
+    /// (`Finished`, `Failed`, final transactional commits). [`UiProxy::post`]
+    /// is the lossy counterpart for coalescent telemetry.
+    ///
+    /// The wait is bounded by `timeout`, so a stalled UI thread can never
+    /// hang the worker forever:
+    ///
+    /// - `Ok(())` — the command is queued and will be applied in FIFO order
+    ///   (the backend wake hook is signalled, so a parked `wait_event`
+    ///   returns promptly);
+    /// - `Err(TaskSendError::Closed)` — the owning `Ui` is gone; stop the
+    ///   worker;
+    /// - `Err(TaskSendError::Full)` — `timeout` elapsed while the queue
+    ///   stayed full. The command was **not** queued, so the caller decides
+    ///   what to do (surface the error, retry with a longer timeout, or
+    ///   degrade explicitly); it is never reported as success and never
+    ///   silently dropped.
+    ///
+    /// ```
+    /// use native_gui_rs::backend::mock::MockBackend;
+    /// use native_gui_rs::{TaskEvent, Ui, UiEvent};
+    /// use std::time::Duration;
+    ///
+    /// let mut ui = Ui::new(MockBackend::default());
+    /// let proxy = ui.task_proxy();
+    /// let token = proxy.start_task();
+    ///
+    /// let worker_proxy = proxy.clone();
+    /// let worker = std::thread::spawn(move || {
+    ///     // ... do the slow work ...
+    ///     worker_proxy
+    ///         .finish_lossless(&token, Duration::from_secs(5))
+    ///         .expect("the completion token must reach the UI thread");
+    /// });
+    /// worker.join().expect("worker thread");
+    ///
+    /// ui.drain_task_commands();
+    /// let event = ui.poll_event().expect("poll").expect("lifecycle event");
+    /// assert!(matches!(event, UiEvent::Task(TaskEvent::Finished { .. })));
+    /// ```
+    pub fn send_lossless(
+        &self,
+        command: TaskCommand,
+        timeout: Duration,
+    ) -> Result<(), TaskSendError> {
+        let deadline = Instant::now() + timeout;
+        let mut backoff = LOSSLESS_RETRY_BACKOFF_START;
+        let mut pending = command;
+        loop {
+            match self.inner.sender.try_send(pending) {
+                Ok(()) => {
+                    self.wake();
+                    return Ok(());
+                }
+                Err(TrySendError::Full(command)) => {
+                    if Instant::now() >= deadline {
+                        return Err(TaskSendError::Full);
+                    }
+                    pending = command;
+                    std::thread::sleep(backoff);
+                    backoff = (backoff * 2).min(LOSSLESS_RETRY_BACKOFF_MAX);
+                }
+                Err(TrySendError::Disconnected(_)) => return Err(TaskSendError::Closed),
+            }
+        }
+    }
+
+    /// Signals the backend wake hook (when the backend has one) so a parked
+    /// `wait_event` returns promptly and the UI thread drains the queue.
+    fn wake(&self) {
+        if let Some(wake) = &self.inner.wake {
+            wake();
         }
     }
 
@@ -322,7 +477,11 @@ impl UiProxy {
         self.post(TaskCommand::SetVisible { widget_id, visible })
     }
 
-    /// Posts [`TaskCommand::Progress`] for the given task.
+    /// Posts [`TaskCommand::Progress`] for the given task (lossy sample).
+    ///
+    /// Progress is coalescent telemetry: on [`TaskSendError::Full`] skip the
+    /// sample — the next one supersedes it. The completion token still
+    /// arrives through [`UiProxy::finish_lossless`].
     pub fn progress(&self, token: &TaskToken, value: f64) -> Result<(), TaskSendError> {
         self.post(TaskCommand::Progress {
             task: token.id(),
@@ -330,17 +489,50 @@ impl UiProxy {
         })
     }
 
-    /// Posts [`TaskCommand::Finished`] for the given task.
+    /// Posts [`TaskCommand::Finished`] for the given task (lossy path).
+    ///
+    /// Prefer [`UiProxy::finish_lossless`] in real workers: a completion
+    /// token dropped at queue capacity can strand the UI state machine.
     pub fn finish(&self, token: &TaskToken) -> Result<(), TaskSendError> {
         self.post(TaskCommand::Finished { task: token.id() })
     }
 
-    /// Posts [`TaskCommand::Failed`] for the given task.
+    /// Posts [`TaskCommand::Failed`] for the given task (lossy path).
+    ///
+    /// Prefer [`UiProxy::fail_lossless`] in real workers: an error token
+    /// dropped at queue capacity can strand the UI state machine.
     pub fn fail(&self, token: &TaskToken, message: impl Into<String>) -> Result<(), TaskSendError> {
         self.post(TaskCommand::Failed {
             task: token.id(),
             message: message.into(),
         })
+    }
+
+    /// Posts [`TaskCommand::Finished`] losslessly (see
+    /// [`UiProxy::send_lossless`]).
+    pub fn finish_lossless(
+        &self,
+        token: &TaskToken,
+        timeout: Duration,
+    ) -> Result<(), TaskSendError> {
+        self.send_lossless(TaskCommand::Finished { task: token.id() }, timeout)
+    }
+
+    /// Posts [`TaskCommand::Failed`] losslessly (see
+    /// [`UiProxy::send_lossless`]).
+    pub fn fail_lossless(
+        &self,
+        token: &TaskToken,
+        message: impl Into<String>,
+        timeout: Duration,
+    ) -> Result<(), TaskSendError> {
+        self.send_lossless(
+            TaskCommand::Failed {
+                task: token.id(),
+                message: message.into(),
+            },
+            timeout,
+        )
     }
 }
 
@@ -481,5 +673,133 @@ mod tests {
             rejected: 2,
         };
         assert_eq!(report.total(), 5);
+    }
+
+    #[test]
+    fn command_class_taxonomy_matches_the_documented_split() {
+        let task = TaskId(1);
+        let lossless = [
+            TaskCommand::Finished { task },
+            TaskCommand::Failed {
+                task,
+                message: "boom".to_owned(),
+            },
+        ];
+        for command in lossless {
+            assert_eq!(command.class(), TaskClass::Lossless, "{command:?}");
+        }
+
+        let lossy = [
+            TaskCommand::SetDataListItems {
+                widget_id: WidgetId(1),
+                items: vec!["row".to_owned()],
+            },
+            TaskCommand::SetDataGridRows {
+                widget_id: WidgetId(1),
+                rows: vec![vec!["cell".to_owned()]],
+            },
+            TaskCommand::SetText {
+                widget_id: WidgetId(1),
+                text: "text".to_owned(),
+            },
+            TaskCommand::SetValue {
+                widget_id: WidgetId(1),
+                value: 1,
+            },
+            TaskCommand::SetChecked {
+                widget_id: WidgetId(1),
+                checked: true,
+            },
+            TaskCommand::SetEnabled {
+                widget_id: WidgetId(1),
+                enabled: true,
+            },
+            TaskCommand::SetVisible {
+                widget_id: WidgetId(1),
+                visible: false,
+            },
+            TaskCommand::Progress { task, value: 50.0 },
+        ];
+        for command in lossy {
+            assert_eq!(command.class(), TaskClass::Lossy, "{command:?}");
+        }
+    }
+
+    #[test]
+    fn lossless_send_waits_for_capacity_instead_of_dropping() {
+        let (proxy, receiver) = proxy(2);
+        proxy.set_value(WidgetId(1), 1).expect("fills slot 1");
+        proxy.set_value(WidgetId(1), 2).expect("fills slot 2");
+        assert_eq!(proxy.set_value(WidgetId(1), 3), Err(TaskSendError::Full));
+
+        let worker_proxy = proxy.clone();
+        let worker = std::thread::spawn(move || {
+            worker_proxy.send_lossless(
+                TaskCommand::Finished { task: TaskId(9) },
+                Duration::from_secs(5),
+            )
+        });
+
+        // The queue is saturated, so the lossless send must still be waiting.
+        std::thread::sleep(Duration::from_millis(20));
+        let _ = receiver.try_recv().expect("drained slot 1");
+        let _ = receiver.try_recv().expect("drained slot 2");
+        worker
+            .join()
+            .expect("worker thread")
+            .expect("lossless send must succeed once capacity frees up");
+
+        assert_eq!(
+            receiver.try_recv().expect("queued completion"),
+            TaskCommand::Finished { task: TaskId(9) },
+            "the lossless command is queued after the drained samples"
+        );
+    }
+
+    #[test]
+    fn lossless_send_times_out_without_silently_dropping() {
+        let (proxy, receiver) = proxy(1);
+        proxy.set_value(WidgetId(1), 1).expect("fills the queue");
+
+        let error = proxy
+            .send_lossless(TaskCommand::Finished { task: TaskId(9) }, Duration::ZERO)
+            .expect_err("a full queue with no slack must report Full");
+        assert_eq!(error, TaskSendError::Full);
+
+        // The command was not queued behind the blocked sample.
+        assert_eq!(
+            receiver.try_recv().expect("original sample"),
+            TaskCommand::SetValue {
+                widget_id: WidgetId(1),
+                value: 1
+            }
+        );
+        assert!(
+            receiver.try_recv().is_err(),
+            "a timed-out lossless send must not leave a partial post behind"
+        );
+
+        // With capacity, the same call succeeds immediately.
+        proxy
+            .send_lossless(TaskCommand::Finished { task: TaskId(10) }, Duration::ZERO)
+            .expect("zero timeout succeeds when there is room");
+        assert_eq!(
+            receiver.try_recv().expect("queued completion"),
+            TaskCommand::Finished { task: TaskId(10) }
+        );
+    }
+
+    #[test]
+    fn lossless_send_fails_fast_when_the_ui_is_gone() {
+        let (proxy, receiver) = proxy(1);
+        drop(receiver);
+        assert_eq!(
+            proxy.send_lossless(
+                TaskCommand::Finished { task: TaskId(1) },
+                Duration::from_secs(30)
+            ),
+            Err(TaskSendError::Closed),
+            "a closed channel must not wait out the timeout"
+        );
     }
 }

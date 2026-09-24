@@ -58,6 +58,104 @@ fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
     }
 }
 
+/// Parses an ISO `YYYY-MM-DD` date into its parts, mirroring the Win32
+/// backend's parser (`windows_win32.rs::parse_iso_date`) so both lanes
+/// accept the same input for `set_date_value` (B-351).
+fn parse_iso_date(iso_date: &str) -> Option<(i32, u32, u32)> {
+    let mut parts = iso_date.split('-');
+    let year = parts.next()?.trim().parse::<i32>().ok()?;
+    let month = parts.next()?.trim().parse::<u32>().ok()?;
+    let day = parts.next()?.trim().parse::<u32>().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    Some((year, month, day))
+}
+
+/// Formats a calendar's selected day as the shared ISO `YYYY-MM-DD` string.
+fn iso_date_from_calendar(calendar: &gtk::Calendar) -> String {
+    let date = calendar.date();
+    format!(
+        "{:04}-{:02}-{:02}",
+        date.year(),
+        date.month(),
+        date.day_of_month()
+    )
+}
+
+/// Maps a GDK monitor to the portable display metrics (CAP-005, B-383).
+///
+/// GDK exposes no persistent monitor id, so the ordinal (1-based) is used as
+/// the session identifier, and the monitor containing the desktop origin is
+/// the primary (X11's primary region starts at the origin). The gtk4-rs 0.11
+/// bindings do not expose `gdk_monitor_get_workarea`, so the work area is
+/// reported as the full geometry instead of inventing reserved space.
+fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> crate::DisplayInfo {
+    let geometry = monitor.geometry();
+    let bounds = crate::DisplayRect::new(
+        geometry.x(),
+        geometry.y(),
+        geometry.width(),
+        geometry.height(),
+    );
+    let name = monitor
+        .connector()
+        .filter(|connector| !connector.is_empty())
+        .or_else(|| monitor.model())
+        .map(|name| name.to_string())
+        .unwrap_or_else(|| format!("Monitor {}", index + 1));
+    crate::DisplayInfo::new(
+        (index + 1) as u32,
+        &name,
+        bounds,
+        bounds,
+        f64::from(monitor.scale_factor()),
+        bounds.contains(0, 0),
+    )
+}
+
+/// Metrics for the monitor a surface currently sits on, used by the DPI
+/// bridge to re-report a window's display after a monitor move (B-383).
+fn display_info_for_surface(surface: &gtk::gdk::Surface) -> Option<crate::DisplayInfo> {
+    use gtk::gio::prelude::ListModelExt;
+
+    let display = surface.display();
+    let monitor = display.monitor_at_surface(surface)?;
+    let monitors = display.monitors();
+    for index in 0..monitors.n_items() {
+        if let Some(candidate) = monitors
+            .item(index)
+            .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
+        {
+            if candidate == monitor {
+                return Some(display_info_for_monitor(&monitor, index as usize));
+            }
+        }
+    }
+    Some(display_info_for_monitor(&monitor, 0))
+}
+
+/// Installs the CAP-005 DPI bridge on a window's surface (B-383): GDK raises
+/// `notify::scale-factor` when the window moves to a monitor with a
+/// different scale, so the bridge re-reports the window's display as
+/// `UiEvent::DisplayChanged` (the Win32 `WM_DPICHANGED` analogue). The weak
+/// reference keeps the signal handler from forming an ownership cycle with
+/// the surface.
+fn install_display_bridge(events: &Rc<RefCell<VecDeque<UiEvent>>>, surface: &gtk::gdk::Surface) {
+    let weak_surface = surface.downgrade();
+    let events = Rc::clone(events);
+    surface.connect_scale_factor_notify(move |_| {
+        let Some(surface) = weak_surface.upgrade() else {
+            return;
+        };
+        if let Some(display) = display_info_for_surface(&surface) {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::DisplayChanged { display });
+        }
+    });
+}
+
 /// Renders the canvas content through cairo using the shared scene model.
 /// The backend does not invent a white background or editor grid; it only
 /// paints the app-owned `CanvasSurface` and the stored `CanvasScene`.
@@ -908,7 +1006,7 @@ enum NativeWidget {
     Separator(gtk::Separator),
     Tabs(gtk::Notebook),
     Image(gtk::Picture),
-    DatePicker(gtk::Entry),
+    DatePicker(NativeDatePicker),
     LinkLabel(gtk::LinkButton),
     ListView(gtk::ListBox),
     TreeView(gtk::ListBox),
@@ -928,7 +1026,15 @@ enum NativeWidget {
 
 struct NativeMenu {
     items: gtk::gio::Menu,
-    bar: gtk::PopoverMenuBar,
+}
+
+/// Date-picker composition (B-351): a `GtkMenuButton` that shows the ISO
+/// date (with its dropdown arrow) and opens a popover `GtkCalendar`, the
+/// roadmap's "date chooser/calendar control" mapping - the Win32 lane's
+/// `SysDateTimePick32` counterpart.
+struct NativeDatePicker {
+    button: gtk::MenuButton,
+    calendar: gtk::Calendar,
 }
 
 impl NativeWidget {
@@ -988,7 +1094,7 @@ impl NativeWidget {
             NativeWidget::Separator(value) => value.upcast_ref(),
             NativeWidget::Tabs(value) => value.upcast_ref(),
             NativeWidget::Image(value) => value.upcast_ref(),
-            NativeWidget::DatePicker(value) => value.upcast_ref(),
+            NativeWidget::DatePicker(value) => value.button.upcast_ref(),
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
             NativeWidget::ListView(value) => value.upcast_ref(),
             NativeWidget::TreeView(value) => value.upcast_ref(),
@@ -1035,6 +1141,17 @@ pub struct GtkBackend {
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
     window_hosts: HashMap<WidgetId, gtk::Box>,
+    /// Radio-group leader per parent (B-339): GTK draws the radio indicator
+    /// only for a `CheckButton` that belongs to a group, so every attached
+    /// `RadioButton` joins the (never parented) leader of its parent's
+    /// group - the parent's radios are then mutually exclusive like the
+    /// Win32 `BS_AUTORADIOBUTTON` default, and a lone radio still renders a
+    /// circle instead of the checkbox square.
+    radio_groups: HashMap<WidgetId, gtk::CheckButton>,
+    /// Surface each window's CAP-005 DPI bridge was installed on (B-383):
+    /// re-shown windows keep their bridge, and a re-created surface gets a
+    /// fresh one.
+    display_bridges: HashMap<WidgetId, gtk::gdk::Surface>,
 }
 
 impl GtkBackend {
@@ -1086,6 +1203,8 @@ impl GtkBackend {
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
+            radio_groups: HashMap::new(),
+            display_bridges: HashMap::new(),
         }
     }
 
@@ -1663,20 +1782,52 @@ impl Backend for GtkBackend {
                 NativeWidget::Image(picture)
             }
             WidgetKind::DatePicker => {
-                let entry = gtk::Entry::new();
-                entry.set_placeholder_text(Some("YYYY-MM-DD"));
-                if let Some(text) = &spec.date_value {
-                    entry.set_text(text);
-                }
+                let calendar = gtk::Calendar::new();
+                let popover = gtk::Popover::new();
+                popover.set_child(Some(&calendar));
+                let button = gtk::MenuButton::new();
+                button.set_popover(Some(&popover));
+                button.set_always_show_arrow(true);
+                // B-351: only a *calendar selection* reports `DateChanged`
+                // (the old entry emitted unvalidated partial text on every
+                // keystroke). Programmatic `select_day` calls re-enter the
+                // handler; a label that already matches means the change is
+                // a `set_date_value` sync and nothing is emitted.
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
-                entry.connect_changed(move |value| {
+                let label_button = button.clone();
+                calendar.connect_day_selected(move |calendar| {
+                    let iso_date = iso_date_from_calendar(calendar);
+                    if label_button
+                        .label()
+                        .is_some_and(|label| label == iso_date.as_str())
+                    {
+                        return;
+                    }
+                    label_button.set_label(&iso_date);
                     events.borrow_mut().push_back(UiEvent::DateChanged {
                         widget_id,
-                        iso_date: value.text().to_string(),
+                        iso_date,
                     });
                 });
-                NativeWidget::DatePicker(entry)
+                if let Some(iso_date) = spec.date_value.as_deref() {
+                    if let Some(date) = parse_iso_date(iso_date).and_then(|(year, month, day)| {
+                        gtk::glib::DateTime::new(
+                            &gtk::glib::TimeZone::local(),
+                            year,
+                            month as i32,
+                            day as i32,
+                            0,
+                            0,
+                            0.0,
+                        )
+                        .ok()
+                    }) {
+                        button.set_label(iso_date);
+                        calendar.select_day(&date);
+                    }
+                }
+                NativeWidget::DatePicker(NativeDatePicker { button, calendar })
             }
             WidgetKind::LinkLabel => {
                 let label = spec.text.clone().unwrap_or_else(|| "Open link".to_owned());
@@ -2625,10 +2776,12 @@ impl Backend for GtkBackend {
     }
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        // B-504: the menu keeps its live `items` model only; the bar is
+        // built from it in `attach_menu_to_window`. A private empty model
+        // there left every attached GTK menu bar (paint, notepad, file
+        // manager, menu example) rendering no entries at all.
         let items = gtk::gio::Menu::new();
-        let root = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
-        self.menus.insert(menu_id, NativeMenu { items, bar });
+        self.menus.insert(menu_id, NativeMenu { items });
         Ok(())
     }
 
@@ -2646,14 +2799,12 @@ impl Backend for GtkBackend {
             )));
         };
         let items = gtk::gio::Menu::new();
-        let root = gtk::gio::Menu::new();
-        let bar = gtk::PopoverMenuBar::from_model(Some(&root));
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
         let label =
             crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
         parent.items.append_submenu(Some(&label), &items);
-        self.menus.insert(submenu_id, NativeMenu { items, bar });
+        self.menus.insert(submenu_id, NativeMenu { items });
         Ok(())
     }
 
@@ -2728,8 +2879,13 @@ impl Backend for GtkBackend {
         // The menu bar lives at the top of the window's multi-child host
         // (B-449); prepending keeps the bar above every existing child and
         // leaves the host as the window's single child.
+        //
+        // B-504: build the bar here from the menu's live `items` model, the
+        // one `add_submenu` and `create_menu_item` populate. Building it from
+        // a private empty model left every attached GTK menu bar blank; the
+        // shared model also keeps later changes (dynamic menu items) live.
         let window = window.clone();
-        let menu_bar = menu.bar.clone();
+        let menu_bar = gtk::PopoverMenuBar::from_model(Some(&menu.items));
         let host = self.ensure_window_host(window_id, &window);
         host.prepend(&menu_bar);
         Ok(())
@@ -2811,7 +2967,7 @@ impl Backend for GtkBackend {
             NativeWidget::Label(value) => value.set_label(text),
             NativeWidget::Button(value) => value.set_label(text),
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
-            NativeWidget::DatePicker(value) => value.set_text(text),
+            NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
             NativeWidget::FileChooserDialog(value) => value.set_label(text),
             NativeWidget::AlertDialog(value) => value.set_label(text),
@@ -3477,6 +3633,55 @@ impl Backend for GtkBackend {
         ArtCapabilities::native(true, false)
     }
 
+    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+        crate::DisplayCapabilities::all()
+    }
+
+    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        use gtk::gio::prelude::ListModelExt;
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        };
+        let monitors = display.monitors();
+        let mut displays: Vec<crate::DisplayInfo> = Vec::new();
+        for index in 0..monitors.n_items() {
+            let Some(monitor) = monitors
+                .item(index)
+                .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
+            else {
+                continue;
+            };
+            if monitor.is_valid() {
+                displays.push(display_info_for_monitor(&monitor, index as usize));
+            }
+        }
+        if displays.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // GDK has no primary flag; when the layout does not place any monitor
+        // over the origin, the first enumerated monitor takes the role so a
+        // primary is always reported.
+        if !displays.iter().any(|display| display.primary) {
+            displays[0].primary = true;
+        }
+        // Deterministic order, mirroring Win32: primary first, then
+        // left-to-right, top-to-bottom.
+        displays.sort_by_key(|display| {
+            (
+                !display.primary,
+                display.bounds.x,
+                display.bounds.y,
+                display.id,
+            )
+        });
+        Ok(displays)
+    }
+
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
         use gtk::gio::prelude::FileExt;
 
@@ -3597,8 +3802,29 @@ impl Backend for GtkBackend {
 
         widget.ensure_property(WidgetProperty::DateValue)?;
 
-        if let NativeWidget::DatePicker(date) = widget {
-            date.set_text(iso_date);
+        if let NativeWidget::DatePicker(picker) = widget {
+            // B-351: validate like the Win32 lane instead of writing raw
+            // text, then move the calendar; the label is set first so the
+            // `day-selected` handler treats the move as a programmatic sync
+            // and emits nothing.
+            let date = parse_iso_date(iso_date)
+                .and_then(|(year, month, day)| {
+                    gtk::glib::DateTime::new(
+                        &gtk::glib::TimeZone::local(),
+                        year,
+                        month as i32,
+                        day as i32,
+                        0,
+                        0,
+                        0.0,
+                    )
+                    .ok()
+                })
+                .ok_or_else(|| {
+                    GuiError::Backend(format!("invalid ISO date for set_date_value: {iso_date}"))
+                })?;
+            picker.button.set_label(iso_date);
+            picker.calendar.select_day(&date);
             return Ok(());
         }
 
@@ -3950,6 +4176,10 @@ impl Backend for GtkBackend {
             }
         };
         let child_native = child_widget.widget().clone();
+        let child_radio = match child_widget {
+            NativeWidget::RadioButton(radio) => Some(radio.clone()),
+            _ => None,
+        };
 
         match attach {
             Attach::Window(window) => {
@@ -3978,6 +4208,15 @@ impl Backend for GtkBackend {
                 }
             }
         }
+
+        // B-339: join the child radio to its parent's group, so GTK renders
+        // the radio indicator and keeps the parent's radios mutually
+        // exclusive (the Win32 default). `set_group` restyles the leader's
+        // indicator too, which is why the leader exists even for one radio.
+        if let Some(radio) = child_radio {
+            let leader = self.radio_groups.entry(parent).or_default();
+            radio.set_group(Some(&*leader));
+        }
         Ok(())
     }
 
@@ -3986,11 +4225,23 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        match widget {
-            NativeWidget::Window(value) => value.present(),
-            _ => widget.widget().set_visible(true),
+        if let NativeWidget::Window(window) = widget {
+            let window = window.clone();
+            window.present();
+            // CAP-005/B-383: bridge the surface's scale-factor changes (GDK
+            // raises them when the window moves to another-DPI monitor) into
+            // `UiEvent::DisplayChanged`. Install once per surface: a re-shown
+            // window keeps its bridge, a re-created surface gets a fresh one.
+            if let Some(surface) = window.surface() {
+                if self.display_bridges.get(&widget_id) != Some(&surface) {
+                    install_display_bridge(&self.events, &surface);
+                    self.display_bridges.insert(widget_id, surface);
+                }
+            }
+            return Ok(());
         }
 
+        widget.widget().set_visible(true);
         Ok(())
     }
 
@@ -4860,6 +5111,230 @@ mod tests {
         assert!(radio.is_active());
     }
 
+    /// B-339 regression: a GTK `CheckButton` only draws the radio indicator
+    /// when it belongs to a group (GTK renames the indicator's CSS node to
+    /// `radio`). Attached radios now join their parent's group, so siblings
+    /// are mutually exclusive like the Win32 `BS_AUTORADIOBUTTON` default
+    /// and even a lone radio renders a circle instead of the checkbox square
+    /// the Linux captures showed.
+    #[test]
+    fn radio_buttons_group_per_parent_and_render_radios() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 62, WidgetKind::Window, Some("Radios"));
+        let left = create(&mut backend, 63, WidgetKind::Container, None);
+        let right = create(&mut backend, 64, WidgetKind::Container, None);
+        let first = create(&mut backend, 65, WidgetKind::RadioButton, Some("First"));
+        let second = create(&mut backend, 66, WidgetKind::RadioButton, Some("Second"));
+        let lone = create(&mut backend, 67, WidgetKind::RadioButton, Some("Lone"));
+        let checkbox = create(&mut backend, 68, WidgetKind::Checkbox, Some("Check"));
+
+        backend.add_child(window, left).unwrap();
+        backend.add_child(window, right).unwrap();
+        backend.add_child(left, first).unwrap();
+        backend.add_child(left, second).unwrap();
+        backend.add_child(left, checkbox).unwrap();
+        backend.add_child(right, lone).unwrap();
+
+        // Every radio renders the radio indicator: GTK renames the
+        // indicator's CSS node from `check` to `radio` (the Adwaita theme
+        // styles `radio` as a circle), while an ungrouped checkbox keeps the
+        // `check` node.
+        for id in [first, second, lone] {
+            let NativeWidget::RadioButton(radio) = backend.widgets.get(&id).unwrap() else {
+                panic!()
+            };
+            let indicator = radio
+                .first_child()
+                .expect("the indicator is the check button's first child");
+            assert_eq!(
+                indicator.css_name(),
+                "radio",
+                "the indicator renders as a radio, not a checkbox"
+            );
+        }
+
+        // The sibling checkbox keeps the check indicator.
+        let NativeWidget::Checkbox(check) = backend.widgets.get(&checkbox).unwrap() else {
+            panic!()
+        };
+        let check_indicator = check
+            .first_child()
+            .expect("the indicator is the check button's first child");
+        assert_eq!(check_indicator.css_name(), "check");
+
+        let is_active = |backend: &GtkBackend, id| {
+            matches!(
+                backend.widgets.get(&id),
+                Some(NativeWidget::RadioButton(radio)) if radio.is_active()
+            )
+        };
+
+        // Radios of one parent are mutually exclusive...
+        backend.set_checked(first, true).unwrap();
+        backend.set_checked(second, true).unwrap();
+        assert!(
+            !is_active(&backend, first),
+            "activating the sibling switched the first radio off"
+        );
+        assert!(is_active(&backend, second));
+
+        // ...while a radio in another parent keeps its own selection.
+        backend.set_checked(lone, true).unwrap();
+        assert!(is_active(&backend, lone));
+        assert!(
+            is_active(&backend, second),
+            "the other parent's group is independent"
+        );
+    }
+
+    /// B-351: the GTK date picker is the roadmap's date-chooser mapping - a
+    /// `GtkMenuButton` over a popover `GtkCalendar` - `set_date_value` moves
+    /// the calendar with ISO validation (the Win32 contract), a malformed
+    /// value is a typed error, and only a calendar selection reports
+    /// `DateChanged` (never unvalidated partial text).
+    #[test]
+    fn date_picker_maps_to_a_calendar_popover_and_reports_validated_dates() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 71, WidgetKind::Window, Some("Dates"));
+        let picker_id = create(&mut backend, 72, WidgetKind::DatePicker, None);
+        backend.add_child(window, picker_id).unwrap();
+
+        // The native composition is the calendar affordance.
+        let (button, calendar) = {
+            let NativeWidget::DatePicker(picker) = backend.widgets.get(&picker_id).unwrap() else {
+                panic!()
+            };
+            (picker.button.clone(), picker.calendar.clone())
+        };
+        let popover = button.popover().expect("the button opens a popover");
+        assert!(
+            popover
+                .child()
+                .and_then(|child| child.downcast::<gtk::Calendar>().ok())
+                .is_some(),
+            "the popover hosts a calendar"
+        );
+
+        // `set_date_value` validates and moves the calendar without emitting
+        // an event (the shared setter is the programmatic path).
+        backend.set_date_value(picker_id, "2026-03-06").unwrap();
+        assert_eq!(button.label().as_deref(), Some("2026-03-06"));
+        let date = calendar.date();
+        assert_eq!(
+            (date.year(), date.month(), date.day_of_month()),
+            (2026, 3, 6)
+        );
+        assert!(
+            !events(&mut backend)
+                .iter()
+                .any(|event| matches!(event, UiEvent::DateChanged { .. })),
+            "a programmatic set reports no DateChanged"
+        );
+
+        // Malformed input is a typed error and leaves the picker alone.
+        assert!(matches!(
+            backend.set_date_value(picker_id, "06/03/2026"),
+            Err(GuiError::Backend(_))
+        ));
+        assert_eq!(button.label().as_deref(), Some("2026-03-06"));
+
+        // A calendar selection reports the validated ISO date and re-labels
+        // the button (this is how a user pick arrives).
+        let picked =
+            gtk::glib::DateTime::new(&gtk::glib::TimeZone::local(), 2026, 3, 9, 0, 0, 0.0).unwrap();
+        calendar.select_day(&picked);
+        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::DateChanged { widget_id, iso_date }
+                if *widget_id == picker_id && iso_date == "2026-03-09"
+        )));
+        assert_eq!(button.label().as_deref(), Some("2026-03-09"));
+    }
+
+    /// CAP-005/B-383: GDK enumeration reports the Xvfb monitor honestly -
+    /// positive physical bounds, a scale factor, one primary, and no
+    /// fabricated work area (the gtk4-rs 0.11 bindings expose none, so the
+    /// full geometry is reported).
+    #[test]
+    fn displays_reports_the_gdk_monitor() {
+        let backend = backend();
+        assert!(backend.display_capabilities().enumeration);
+        assert!(backend.display_capabilities().dpi_change_events);
+
+        let displays = backend.displays().expect("GDK enumerates monitors");
+        assert!(!displays.is_empty(), "Xvfb maps at least one monitor");
+        assert_eq!(
+            displays.iter().filter(|display| display.primary).count(),
+            1,
+            "exactly one primary is reported"
+        );
+        let mut ids: Vec<u32> = displays.iter().map(|display| display.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), displays.len(), "display ids are unique");
+        for display in &displays {
+            assert!(
+                display.bounds.width > 0 && display.bounds.height > 0,
+                "physical bounds are reported: {display:?}"
+            );
+            assert_eq!(
+                display.work_area, display.bounds,
+                "GDK reports no work area, so the geometry is reported as-is"
+            );
+            assert!(display.scale_factor >= 1.0);
+            assert_eq!(display.dpi(), (display.scale_factor * 96.0).round() as u32);
+            assert!(!display.name.is_empty());
+        }
+    }
+
+    /// CAP-005/B-383: the surface's scale-factor notification (how GDK
+    /// reports a window moving to a different-DPI monitor) re-reports the
+    /// window's display through `UiEvent::DisplayChanged`, mirroring the
+    /// Win32 `WM_DPICHANGED` bridge.
+    #[test]
+    fn surface_scale_notify_reports_the_window_display() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 73, WidgetKind::Window, Some("Displays"));
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.surface().is_some()
+            )),
+            "the window has a surface under X11"
+        );
+        let _ = events(&mut backend);
+
+        let surface = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(window)) => window.surface().expect("surface"),
+            _ => panic!(),
+        };
+        // Fire the notification GDK raises on a scale change.
+        surface.notify("scale-factor");
+
+        let reported = pumped_events(&mut backend);
+        let display = reported
+            .iter()
+            .find_map(|event| match event {
+                UiEvent::DisplayChanged { display } => Some(display.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("the scale notification reports the display: {reported:?}"));
+        let enumerated = backend.displays().expect("enumeration");
+        assert!(
+            enumerated
+                .iter()
+                .any(|candidate| candidate.bounds == display.bounds),
+            "the reported display matches enumeration: {display:?} vs {enumerated:?}"
+        );
+    }
+
     #[test]
     fn slider_value_propagates() {
         let mut backend = backend();
@@ -5467,6 +5942,63 @@ mod tests {
                 confirmed: true,
             }
         )));
+    }
+
+    /// B-504 regression: the attached menu bar must expose the submenus and
+    /// items added after `create_menu`. The bar used to be built from a
+    /// private empty model while `add_submenu` appended to the menu's own
+    /// `items`, so every GTK menu bar (`gui_paint`, `gui_notepad`,
+    /// `gui_file_manager`, `gui_menu_example`) rendered with no entries.
+    #[test]
+    fn menu_bar_model_carries_submenus_and_items_added_later() {
+        use gtk::gio::prelude::*;
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Menus"));
+        backend.show(window).unwrap();
+
+        let menu = MenuId(8);
+        let file = MenuId(9);
+        backend.create_menu(menu).unwrap();
+        backend
+            .add_submenu(menu, file, MenuItemId(80), "&File")
+            .unwrap();
+        backend
+            .create_menu_item(file, MenuItemId(81), "New", Some("Ctrl+N"))
+            .unwrap();
+        backend.attach_menu_to_window(window, menu).unwrap();
+
+        let NativeWidget::Window(native) = backend.widgets.get(&window).unwrap() else {
+            panic!()
+        };
+        let host = native
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+            .expect("the window hosts a multi-child box");
+        let menu_bar = host
+            .first_child()
+            .and_then(|child| child.downcast::<gtk::PopoverMenuBar>().ok())
+            .expect("the attached bar sits at the top of the window host");
+
+        // The bar reads the menu's live model: the File submenu added after
+        // `create_menu` is present, and it links the submenu model the item
+        // landed in.
+        let model = menu_bar.menu_model().expect("the bar keeps its model");
+        assert_eq!(model.n_items(), 1, "the bar model carries the File submenu");
+        let file_model = model
+            .item_link(0, gtk::gio::MENU_LINK_SUBMENU)
+            .expect("the File entry links its submenu model");
+        assert_eq!(
+            file_model.n_items(),
+            1,
+            "the File submenu carries the item added later"
+        );
+        let label = file_model
+            .item_attribute_value(0, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+            .and_then(|value| value.get::<String>())
+            .expect("the item keeps its label");
+        assert_eq!(label, "New");
     }
 
     /// X11/XTest entry points for the real-keyboard smoke below (B-497).

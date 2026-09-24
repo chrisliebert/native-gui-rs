@@ -91,6 +91,16 @@ impl From<io::Error> for FsError {
 /// an in-memory tree so every workflow runs headlessly in tests and CI.
 pub trait Fs {
     fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError>;
+    /// Lists a directory, returning at most `cap` entries plus a flag that is
+    /// true when more entries exist than the cap (FS-320, PRD 5.3/8.3). The
+    /// default implementation truncates [`Fs::list`]; real file systems
+    /// override it to stop reading early so a huge folder stays bounded.
+    fn list_capped(&self, dir: &Path, cap: usize) -> Result<(Vec<Entry>, bool), FsError> {
+        let mut entries = self.list(dir)?;
+        let truncated = entries.len() > cap;
+        entries.truncate(cap);
+        Ok((entries, truncated))
+    }
     fn exists(&self, path: &Path) -> bool;
     fn is_dir(&self, path: &Path) -> bool;
     fn create_dir(&self, path: &Path) -> Result<(), FsError>;
@@ -137,34 +147,54 @@ impl RealFs {
     }
 }
 
+/// Reads one directory item into an [`Entry`] (shared by the listing paths).
+fn read_entry(item: fs::DirEntry) -> Result<Entry, FsError> {
+    let file_type = item.file_type()?;
+    let metadata = item.metadata().ok();
+    let is_dir = file_type.is_dir();
+    let (size, modified) = match &metadata {
+        Some(meta) if meta.is_file() => {
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs());
+            (meta.len(), modified)
+        }
+        _ => (0, None),
+    };
+    Ok(Entry {
+        name: item.file_name().to_string_lossy().into_owned(),
+        path: item.path(),
+        is_dir,
+        size,
+        modified,
+    })
+}
+
 impl Fs for RealFs {
     fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError> {
         let mut entries = Vec::new();
         for item in fs::read_dir(dir)? {
-            let item = item?;
-            let file_type = item.file_type()?;
-            let metadata = item.metadata().ok();
-            let is_dir = file_type.is_dir();
-            let (size, modified) = match &metadata {
-                Some(meta) if meta.is_file() => {
-                    let modified = meta
-                        .modified()
-                        .ok()
-                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                        .map(|d| d.as_secs());
-                    (meta.len(), modified)
-                }
-                _ => (0, None),
-            };
-            entries.push(Entry {
-                name: item.file_name().to_string_lossy().into_owned(),
-                path: item.path(),
-                is_dir,
-                size,
-                modified,
-            });
+            entries.push(read_entry(item?)?);
         }
         Ok(entries)
+    }
+
+    /// Stops reading once `cap` entries are collected (FS-320): a folder with
+    /// hundreds of thousands of entries costs a bounded read, and the flag
+    /// lets the UI say the listing was cut at the limit.
+    fn list_capped(&self, dir: &Path, cap: usize) -> Result<(Vec<Entry>, bool), FsError> {
+        let mut entries = Vec::new();
+        let mut truncated = false;
+        for item in fs::read_dir(dir)? {
+            if entries.len() >= cap {
+                truncated = true;
+                break;
+            }
+            entries.push(read_entry(item?)?);
+        }
+        Ok((entries, truncated))
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -582,10 +612,44 @@ pub struct Clipboard {
     pub sources: Vec<PathBuf>,
 }
 
+impl Clipboard {
+    /// Drops sources that no longer exist (deleted or moved since the
+    /// Copy/Cut) and returns how many were dropped, so the shell can tell the
+    /// user instead of the paste failing silently on the first missing entry
+    /// (FS-315). The clipboard itself is window-level state: navigation and
+    /// tab switches never touch it.
+    pub fn drop_stale_sources(&mut self, fs: &dyn Fs) -> usize {
+        let before = self.sources.len();
+        self.sources.retain(|path| fs.exists(path));
+        before - self.sources.len()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenOutcome {
     EnteredDir,
     Launched(PathBuf),
+}
+
+/// Interim listing sort keys (FS-320, GH-020): full DataGrid column sorting
+/// waits on the row work (B-031), so the shell exposes name/size/date.
+/// Directories always stay first regardless of key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SortKey {
+    #[default]
+    Name,
+    Size,
+    Modified,
+}
+
+impl SortKey {
+    pub fn label(self) -> &'static str {
+        match self {
+            SortKey::Name => "name",
+            SortKey::Size => "size",
+            SortKey::Modified => "modified",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -605,6 +669,10 @@ pub struct FileManagerModel {
     filter: String,
     show_hidden: bool,
     clipboard: Option<Clipboard>,
+    /// Active listing sort key (FS-320); directories always sort first.
+    sort: SortKey,
+    /// True when the directory has more entries than [`LIST_CAP`].
+    truncated: bool,
     /// Human-readable result of the last operation (status-bar text).
     pub last_action: String,
 }
@@ -623,6 +691,8 @@ impl FileManagerModel {
             filter: String::new(),
             show_hidden: false,
             clipboard: None,
+            sort: SortKey::Name,
+            truncated: false,
             last_action: String::new(),
         };
         if let Err(err) = model.refresh() {
@@ -655,12 +725,36 @@ impl FileManagerModel {
     }
 
     /// Re-reads the current directory and re-sorts (directories first, then
-    /// case-insensitive name order).
+    /// the active [`SortKey`]). Listings cap at [`LIST_CAP`] entries
+    /// (FS-320); [`Self::listing_truncated`] reports the cut.
     pub fn refresh(&mut self) -> Result<(), FsError> {
-        self.entries = self.fs.list(&self.current_dir)?;
-        sort_entries(&mut self.entries);
+        let (mut entries, truncated) = self.fs.list_capped(&self.current_dir, LIST_CAP)?;
+        sort_entries(&mut entries, self.sort);
+        self.entries = entries;
+        self.truncated = truncated;
         self.selection.retain(|index| *index < self.entries.len());
         Ok(())
+    }
+
+    /// True when the directory has more entries than [`LIST_CAP`]; the
+    /// listing renders the first 10,000 (PRD 5.3/8.3).
+    pub fn listing_truncated(&self) -> bool {
+        self.truncated
+    }
+
+    /// The active listing sort key.
+    pub fn sort_key(&self) -> SortKey {
+        self.sort
+    }
+
+    /// Re-sorts the current listing (GH-020's interim sorting affordance:
+    /// column-header toggles wait on the DataGrid row work, B-031). The
+    /// selection clears because entry indices change meaning.
+    pub fn set_sort(&mut self, key: SortKey) {
+        self.sort = key;
+        sort_entries(&mut self.entries, key);
+        self.selection.clear();
+        self.last_action = format!("Sorted by {}", key.label());
     }
 
     /// Entries after applying the hidden-file and filter rules, paired with
@@ -709,7 +803,9 @@ impl FileManagerModel {
         self.current_dir = dir;
         self.selection.clear();
         self.refresh()?;
-        self.last_action = format!("Opened {}", self.current_dir.display());
+        // Navigation is visible in the breadcrumbs and the tree; the status
+        // line only carries operation results (FS-319).
+        self.last_action.clear();
         Ok(())
     }
 
@@ -766,6 +862,9 @@ impl FileManagerModel {
         let mut text = format!("{} items", self.entries.len());
         if shown != self.entries.len() {
             text.push_str(&format!(" · {shown} shown"));
+        }
+        if self.truncated {
+            text.push_str(&format!(" · first {LIST_CAP} shown (more entries exist)"));
         }
         if !self.selection.is_empty() {
             text.push_str(&format!(
@@ -1180,6 +1279,9 @@ impl TabState {
 
 /// Upper bound of the recursive scan, matching the PRD's bounded walk.
 pub const SEARCH_SCAN_CAP: u64 = 100_000;
+/// Folder listings render at most this many entries (PRD 5.3/8.3); the
+/// truncation flag tells the UI to say more entries exist.
+pub const LIST_CAP: usize = 10_000;
 /// How often the cancellable walk reports progress while scanning.
 const SEARCH_PROGRESS_EVERY: u64 = 64;
 
@@ -1463,12 +1565,20 @@ fn validate_name(name: &str) -> Result<(), FsError> {
     Ok(())
 }
 
-fn sort_entries(entries: &mut [Entry]) {
+fn sort_entries(entries: &mut [Entry], key: SortKey) {
     entries.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            .then_with(|| a.name.cmp(&b.name))
+        b.is_dir.cmp(&a.is_dir).then_with(|| match key {
+            SortKey::Name => a
+                .name
+                .to_lowercase()
+                .cmp(&b.name.to_lowercase())
+                .then_with(|| a.name.cmp(&b.name)),
+            SortKey::Size => a.size.cmp(&b.size).then_with(|| a.name.cmp(&b.name)),
+            SortKey::Modified => b
+                .modified
+                .cmp(&a.modified)
+                .then_with(|| a.name.cmp(&b.name)),
+        })
     });
 }
 
@@ -2044,5 +2154,125 @@ mod tests {
         tab.begin_search("pdf", Vec::new());
         assert!(tab.leave_search(), "the close affordance exits the view");
         assert!(!tab.is_searching());
+    }
+
+    // --- FS-315/B-489: window-level clipboard semantics ---------------------
+
+    /// One clipboard serves every context: it survives "tab switches" (other
+    /// models) and navigation, drops stale sources with a report, and pastes
+    /// through the same worker seam the native shell uses.
+    #[test]
+    fn window_clipboard_pastes_across_contexts_and_reports_stale_sources() {
+        let fs = test_fs();
+        let good = PathBuf::from("/home/test/Documents/notes.txt");
+        let gone = PathBuf::from("/home/test/gone.txt");
+        let mut clipboard = Clipboard {
+            mode: ClipboardMode::Cut,
+            sources: vec![good.clone(), gone],
+        };
+
+        // The shell reports the dropped sources instead of pasting nothing.
+        assert_eq!(clipboard.drop_stale_sources(&fs), 1);
+        assert_eq!(clipboard.sources, vec![good.clone()]);
+
+        // "Paste" happens in a different context than the "Copy": another
+        // folder (tab/pane) entirely.
+        let target = PathBuf::from("/home/test");
+        let outcome = paste_into(
+            &fs,
+            &target,
+            &clipboard.mode,
+            &clipboard.sources,
+            false,
+            &|| false,
+            &mut |_, _| {},
+        )
+        .expect("cross-context paste");
+        assert_eq!(outcome.completed, 1);
+        assert!(fs.exists(&target.join("notes.txt")));
+        assert!(
+            !fs.exists(&good),
+            "the cut source is gone from the original context"
+        );
+
+        // The clipboard (and the surviving sources) is window state: neither
+        // the paste nor navigating anywhere clears it until the shell does.
+        assert_eq!(clipboard.sources, vec![good]);
+        assert_eq!(clipboard.drop_stale_sources(&fs), 1);
+        assert!(clipboard.sources.is_empty());
+    }
+
+    // --- FS-320/B-494: listing robustness ---------------------------------
+
+    #[test]
+    fn navigation_does_not_append_an_opened_note_to_the_status() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        assert!(
+            !model.status_text().contains("Opened"),
+            "navigation is shown by the breadcrumbs, not the status line (FS-319): {}",
+            model.status_text()
+        );
+    }
+
+    #[test]
+    fn listing_caps_at_the_prd_limit_and_reports_truncation() {
+        let fs = MockFs::new();
+        fs.add_dir(Path::new("/home")).unwrap();
+        let home = PathBuf::from("/home/test");
+        fs.add_dir(&home).unwrap();
+        for index in 0..(LIST_CAP + 2) {
+            fs.add_file(&home.join(format!("f{index:05}.txt")), index as u64)
+                .unwrap();
+        }
+
+        let model = FileManagerModel::new(Box::new(fs));
+        assert_eq!(model.entries().len(), LIST_CAP, "the listing is capped");
+        assert!(model.listing_truncated(), "truncation is reported");
+        assert!(
+            model
+                .status_text()
+                .contains(&format!("first {LIST_CAP} shown")),
+            "status: {}",
+            model.status_text()
+        );
+
+        // A folder at or below the cap reports no truncation.
+        let fs = MockFs::new();
+        fs.add_dir(Path::new("/home")).unwrap();
+        fs.add_dir(Path::new("/home/test")).unwrap();
+        let model = FileManagerModel::new(Box::new(fs));
+        assert!(!model.listing_truncated());
+    }
+
+    #[test]
+    fn sort_keys_reorder_the_listing_with_directories_first() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+
+        model.set_sort(SortKey::Size);
+        let names: Vec<&str> = model
+            .entries()
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Archive", "notes.txt", "budget.csv"]);
+
+        model.set_sort(SortKey::Name);
+        let names: Vec<&str> = model
+            .entries()
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Archive", "budget.csv", "notes.txt"]);
+
+        model.set_sort(SortKey::Modified);
+        assert!(model.entries()[0].is_dir, "directories stay first");
+        assert!(model.status_text().contains("Sorted by modified"));
+        assert_eq!(model.sort_key(), SortKey::Modified);
     }
 }

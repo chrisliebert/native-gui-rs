@@ -12,6 +12,8 @@ Adds a shared widget end-to-end (or ports one to a missing backend) following th
 
 Read `docs/widget-expansion-roadmap.md` — it is the source of truth for widget design: GTK4/Win32 control mapping, metadata fields, event expectations, and example/test plans. Do not invent API that is not listed there.
 
+Query the read-only tools first: `widget_catalog` (the portable kinds) and `example_parity` (current `gui_*`/`mock_*` twin coverage) — `cargo run -p ngrs-mcp -- --tool widget_catalog`; see `tools/mcp/README.md` for the full tool surface.
+
 ## Files to touch, in order
 
 1. **`src/widgets.rs`** — add a `WidgetKind` variant. Add `WidgetSpec` fields only if the widget needs state the struct does not already model (e.g. `range`, `value`, `tab_items`, `selected_index`, `image_source`, `date_value`, `link_url`).

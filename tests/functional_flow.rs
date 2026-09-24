@@ -1139,6 +1139,9 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
         WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
         WidgetProperty::TextSelection => |ui, id| ui.set_text_selection(id, 0, 0),
+        WidgetProperty::TextCompletion => {
+            |ui, id| ui.set_text_completion_items(id, &["suggestion".to_owned()])
+        }
     }
 }
 
@@ -1556,4 +1559,65 @@ fn functional_toolbar_clicks_follow_the_shared_rules() {
         ui.set_tool_state(WidgetId(4242), ToolId(1), true),
         Err(GuiError::WidgetNotFound(4242))
     );
+}
+
+#[test]
+fn functional_text_completion_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Form")).unwrap();
+    let input = ui.create(WidgetKind::TextInput, Some("alp")).unwrap();
+    ui.attach(window, input).unwrap();
+
+    let items = vec!["alpha".to_owned(), "alpine".to_owned(), "beta".to_owned()];
+    ui.set_text_completion_items(input, &items).unwrap();
+    assert_eq!(ui.widget(input).unwrap().completion_items, items);
+    assert_eq!(
+        ui.backend().created.get(&input).unwrap().completion_items,
+        items,
+        "the Mock records the same list"
+    );
+
+    // Non-TextInput kinds (and unknown ids) refuse through the shared
+    // applicability table without touching the model.
+    let label = ui.create(WidgetKind::Label, Some("plain")).unwrap();
+    assert_eq!(
+        ui.set_text_completion_items(label, &items).unwrap_err(),
+        GuiError::UnsupportedWidget("set_text_completion_items")
+    );
+    assert!(ui.widget(label).unwrap().completion_items.is_empty());
+    assert_eq!(
+        ui.set_text_completion_items(WidgetId(4242), &items)
+            .unwrap_err(),
+        GuiError::WidgetNotFound(4242)
+    );
+
+    // Fixtures: the popup commit and the dismissal both surface as events,
+    // and a non-`TextInput` target refuses the fixture itself.
+    ui.backend_mut()
+        .inject_suggestion_selected(input, "alpha")
+        .unwrap();
+    ui.backend_mut().inject_suggestion_dismissed(input).unwrap();
+    assert_eq!(
+        ui.backend_mut().inject_suggestion_dismissed(label),
+        Err(GuiError::UnsupportedWidget("set_text_completion_items"))
+    );
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![
+            UiEvent::SuggestionSelected {
+                widget_id: input,
+                text: "alpha".to_owned(),
+            },
+            UiEvent::SuggestionDismissed { widget_id: input },
+        ]
+    );
+
+    // The acceptance is a notification: the application applies the text.
+    ui.set_text(input, "alpha").unwrap();
+    assert_eq!(ui.widget(input).unwrap().text.as_deref(), Some("alpha"));
 }

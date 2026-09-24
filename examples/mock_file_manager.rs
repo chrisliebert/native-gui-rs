@@ -13,6 +13,9 @@ use native_gui_rs::{TaskEvent, Ui, UiEvent, WidgetKind};
 #[path = "common/file_manager_core.rs"]
 mod file_manager_core;
 
+#[path = "common/file_manager_ops.rs"]
+mod file_manager_ops;
+
 use file_manager_core::{DeleteOutcome, FileManagerModel, Fs, MockFs, OpenOutcome};
 
 /// Shared fixture: `/home/test` with Documents, a hidden file, and a file.
@@ -472,8 +475,121 @@ fn main() {
         .expect("navigate home");
     assert!(!tab.is_searching(), "navigation exits the results view");
 
+    // 17. Window clipboard across contexts (FS-315): one clipboard serves
+    // every tab/pane; stale sources are dropped with a report, and a cut
+    // pasted into a different folder lands there.
+    let fs = fixture();
+    let mut clipboard = file_manager_core::Clipboard {
+        mode: file_manager_core::ClipboardMode::Cut,
+        sources: vec![
+            PathBuf::from("/home/test/Documents/budget.csv"),
+            PathBuf::from("/home/test/gone.txt"),
+        ],
+    };
+    assert_eq!(
+        clipboard.drop_stale_sources(&fs),
+        1,
+        "the missing source is reported, not pasted"
+    );
+    assert_eq!(clipboard.sources.len(), 1);
+    let outcome = file_manager_core::paste_into(
+        &fs,
+        std::path::Path::new("/home/test"),
+        &clipboard.mode,
+        &clipboard.sources,
+        false,
+        &|| false,
+        &mut |_, _| {},
+    )
+    .expect("cross-context paste");
+    assert_eq!(outcome.completed, 1);
+    assert!(fs.exists(&PathBuf::from("/home/test/budget.csv")));
+    assert!(
+        !fs.exists(&PathBuf::from("/home/test/Documents/budget.csv")),
+        "the cut source left its original context"
+    );
+    assert_eq!(
+        clipboard.sources.len(),
+        1,
+        "the clipboard survives navigation/tab switches until the shell clears it"
+    );
+
+    // 18. Sidebar places composition (FS-316/GH-025): standard quick places
+    // for directories that exist, Home labeled "Home", then pinned bookmarks
+    // deduped against the quick places.
+    let home = PathBuf::from("/home/test");
+    let bookmarks = vec![
+        home.join("Documents"),
+        // A bookmark on a standard place must not duplicate its row.
+        file_manager_ops::root_dir(),
+    ];
+    let place_rows = file_manager_ops::place_rows(&home, &bookmarks);
+    assert_eq!(place_rows[0].name, "Home");
+    assert_eq!(place_rows[0].path, home);
+    assert!(
+        place_rows.iter().any(|row| row.name == "Filesystem root"),
+        "the filesystem root is a quick place"
+    );
+    assert!(
+        place_rows
+            .iter()
+            .filter(|row| row.name != "Home" && !row.name.starts_with("* "))
+            .all(|row| row.path.is_dir()),
+        "standard places only include directories that exist"
+    );
+    let pinned: Vec<&PathBuf> = place_rows
+        .iter()
+        .filter(|row| row.name.starts_with("* "))
+        .map(|row| &row.path)
+        .collect();
+    assert_eq!(
+        pinned,
+        vec![&bookmarks[0]],
+        "only bookmarks carry the pin marker"
+    );
+    let mut unique: Vec<PathBuf> = place_rows.iter().map(|row| row.path.clone()).collect();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), place_rows.len(), "no duplicate place rows");
+
+    // 19. Listing robustness (FS-320): listings cap at 10,000 entries with a
+    // truncation flag, and the interim sort keys re-order the listing without
+    // touching the file system (GH-020).
+    let big_fs = MockFs::new();
+    big_fs
+        .add_dir(std::path::Path::new("/home"))
+        .expect("add /home");
+    let big_home = PathBuf::from("/home/test");
+    big_fs.add_dir(&big_home).expect("add big home");
+    for index in 0..10_050u64 {
+        big_fs
+            .add_file(&big_home.join(format!("f{index:05}.txt")), index)
+            .expect("add big file");
+    }
+    let mut big_model = FileManagerModel::new(Box::new(big_fs));
+    assert_eq!(
+        big_model.entries().len(),
+        file_manager_core::LIST_CAP,
+        "the listing is capped at the PRD limit"
+    );
+    assert!(big_model.listing_truncated(), "the cut is reported");
+    assert!(big_model.status_text().contains("first 10000 shown"));
+    big_model.set_sort(file_manager_core::SortKey::Size);
+    let sizes: Vec<u64> = big_model
+        .entries()
+        .iter()
+        .map(|entry| entry.size)
+        .collect();
+    assert!(
+        sizes.windows(2).all(|pair| pair[0] <= pair[1]),
+        "sort by size is ascending inside the capped listing"
+    );
+    big_model.set_sort(file_manager_core::SortKey::Name);
+    assert_eq!(big_model.entries()[0].name, "f00000.txt");
+    assert_eq!(big_model.sort_key(), file_manager_core::SortKey::Name);
+
     println!(
-        "mock_file_manager PASS — 16 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 19 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()

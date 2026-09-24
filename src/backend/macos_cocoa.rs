@@ -4095,7 +4095,10 @@ impl Backend for MacosBackend {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Mutex, MutexGuard};
+
     use super::*;
+    use crate::widgets::ALL_KINDS;
 
     /// Every portable role resolves to a concrete AppKit accessibility role
     /// identifier (the values behind the `NSAccessibilityRole` constants).
@@ -4276,6 +4279,190 @@ mod tests {
                 !WidgetProperty::RowDrag.supports(kind),
                 "{kind:?} is not table-backed"
             );
+        }
+    }
+
+    /// Serializes tests that trigger the process-wide Objective-C class
+    /// registrations (`NGRSActionTarget`, `NGRSWindowDelegate`): the lazy
+    /// `ClassDecl` registration panics when two threads register at once, and
+    /// libtest runs tests in parallel.
+    static CLASS_REGISTRATION_GUARD: Mutex<()> = Mutex::new(());
+
+    fn class_registration_guard() -> MutexGuard<'static, ()> {
+        CLASS_REGISTRATION_GUARD
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Widget-creation metadata covers every kind in `ALL_KINDS`: default
+    /// frames are positive, windows open at the library origin while controls
+    /// sit at (20, 20), and explicit spec geometry always wins. This is the
+    /// headless half of the creation smoke (live `NSWindow` creation stays on
+    /// the macOS hardware lane, B-443).
+    #[test]
+    fn default_frames_cover_every_kind_and_honor_explicit_geometry() {
+        for &kind in ALL_KINDS {
+            let (width, height) = default_size(kind);
+            assert!(
+                width > 0 && height > 0,
+                "{kind:?} has a non-positive default size"
+            );
+            let (x, y) = default_position(kind);
+            assert!(x >= 0 && y >= 0, "{kind:?} has a negative default position");
+
+            let frame = Frame::for_spec(&WidgetSpec::new(WidgetId(1), kind));
+            assert_eq!(
+                (frame.x, frame.y, frame.width, frame.height),
+                (x, y, width, height),
+                "{kind:?} default frame"
+            );
+        }
+
+        assert_eq!(default_position(WidgetKind::Window), (100, 100));
+        assert_eq!(default_position(WidgetKind::Button), (20, 20));
+
+        let mut spec = WidgetSpec::new(WidgetId(2), WidgetKind::Button);
+        spec.size = Some((64, 18));
+        spec.position = Some((5, 7));
+        assert_eq!(
+            Frame::for_spec(&spec),
+            Frame {
+                x: 5,
+                y: 7,
+                width: 64,
+                height: 18,
+            }
+        );
+    }
+
+    /// Setter kind-guards answer exactly the shared `WidgetProperty`
+    /// applicability matrix: supported pairs pass, every other pair is
+    /// refused with the typed `UnsupportedWidget(operation)` error, and no
+    /// pair panics (`docs/macos.md` "Trait Implementation" contract).
+    #[test]
+    fn setter_guards_match_the_shared_applicability_matrix() {
+        for &property in WidgetProperty::ALL {
+            for &kind in ALL_KINDS {
+                let result = ensure_property(kind, property);
+                if property.supports(kind) {
+                    assert!(result.is_ok(), "{property:?} should accept {kind:?}");
+                } else {
+                    match result {
+                        Err(GuiError::UnsupportedWidget(operation)) => {
+                            assert_eq!(operation, property.operation(), "{property:?}/{kind:?}");
+                        }
+                        other => panic!(
+                            "{property:?} on {kind:?} must refuse with UnsupportedWidget, got {other:?}"
+                        ),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Objective-C target/action callbacks translate into queued `UiEvent`s
+    /// without a window server: clicks and menu items report in order through
+    /// the registered selector, and unknown action kinds are ignored.
+    #[test]
+    fn action_target_callbacks_translate_to_ui_events() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let click = make_action_target(ACTION_KIND_CLICKED, 7, 0);
+            let _: () = msg_send![click, ngrsHandleAction: nil];
+            let menu = make_action_target(ACTION_KIND_MENU_ITEM, 3, 9);
+            let _: () = msg_send![menu, ngrsHandleAction: nil];
+            let unknown = make_action_target(70, 1, 1);
+            let _: () = msg_send![unknown, ngrsHandleAction: nil];
+
+            assert_eq!(
+                drain_bridged_events(),
+                vec![
+                    UiEvent::Clicked {
+                        widget_id: WidgetId(7),
+                    },
+                    UiEvent::MenuItemSelected {
+                        menu_id: MenuId(3),
+                        item_id: MenuItemId(9),
+                    },
+                ],
+            );
+
+            release_object(click);
+            release_object(menu);
+            release_object(unknown);
+        }
+    }
+
+    /// The link bridge reports `LinkActivated` with the URL registered for
+    /// the widget and stays silent for a link without one.
+    #[test]
+    fn link_action_reports_the_registered_url() {
+        let _guard = class_registration_guard();
+        unsafe {
+            LINK_URLS.with(|urls| {
+                urls.borrow_mut()
+                    .insert(11, "https://example.com/native".to_owned());
+            });
+
+            let target = make_action_target(ACTION_KIND_LINK, 11, 0);
+            let _: () = msg_send![target, ngrsHandleAction: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::LinkActivated {
+                    widget_id: WidgetId(11),
+                    url: "https://example.com/native".to_owned(),
+                }],
+            );
+            release_object(target);
+
+            LINK_URLS.with(|urls| urls.borrow_mut().remove(&11));
+            let missing = make_action_target(ACTION_KIND_LINK, 12, 0);
+            let _: () = msg_send![missing, ngrsHandleAction: nil];
+            assert!(
+                drain_bridged_events().is_empty(),
+                "an unregistered link must not report an activation"
+            );
+            release_object(missing);
+        }
+    }
+
+    /// The image click-gesture bridge reports `Activated` (PG-101 parity).
+    #[test]
+    fn image_activation_bridge_reports_activated() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let target = make_action_target(ACTION_KIND_CLICKED, 21, 0);
+            let _: () = msg_send![target, ngrsHandleImageActivated: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::Activated {
+                    widget_id: WidgetId(21),
+                    index: None,
+                }],
+            );
+            release_object(target);
+        }
+    }
+
+    /// Window delegate callbacks translate close notifications into
+    /// `WindowClosed` and ignore resize notifications that carry no window.
+    #[test]
+    fn window_delegate_callbacks_translate_close_and_guard_resize() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let delegate = make_window_delegate(WidgetId(31));
+            let _: () = msg_send![delegate, windowWillClose: nil];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::WindowClosed {
+                    widget_id: WidgetId(31),
+                }],
+            );
+
+            // The nil-notification guard must return without an event.
+            let _: () = msg_send![delegate, windowDidResize: nil];
+            assert!(drain_bridged_events().is_empty());
+            release_object(delegate);
         }
     }
 }

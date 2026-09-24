@@ -8,7 +8,7 @@
 #![allow(dead_code)]
 
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 
@@ -62,6 +62,59 @@ pub fn places() -> Vec<Place> {
     });
     out.retain(|place| place.path.is_dir());
     out
+}
+
+/// Display label for a folder path: its final component, or the full path
+/// when there is none (a filesystem root).
+pub fn folder_label(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_owned)
+        .unwrap_or_else(|| path.to_str().unwrap_or("/").to_owned())
+}
+
+/// Composes the sidebar rows (GH-025 / FS-316): the standard quick places
+/// (only directories that exist), then user bookmarks.
+///
+/// Home is labeled "Home" and follows the session's Home folder, so the
+/// capture fixture keeps the sidebar, the Home button, and the tree root on
+/// one folder. Bookmarks carry the `*` pin marker (ASCII, so it survives on
+/// fonts without pictographs - B-482) and dedupe against the quick places.
+pub fn place_rows(home: &Path, bookmarks: &[PathBuf]) -> Vec<Place> {
+    let mut rows: Vec<Place> = Vec::new();
+    for place in places() {
+        let path = if place.name == "Home" {
+            home.to_path_buf()
+        } else {
+            place.path
+        };
+        if !rows.iter().any(|row| row.path == path) {
+            rows.push(Place {
+                name: place.name,
+                path,
+            });
+        }
+    }
+    for path in bookmarks {
+        if !rows.iter().any(|row| row.path == *path) {
+            rows.push(Place {
+                name: format!("* {}", folder_label(path)),
+                path: path.clone(),
+            });
+        }
+    }
+    rows
+}
+
+/// Resolves a drop on the places list (FS-317): the row actually dropped on,
+/// validated as an existing directory. Returns `None` when the row is out of
+/// range or not a folder, so a stray drop is ignored instead of moving files
+/// somewhere unintended (the old shell always moved to Home).
+pub fn place_drop_target(paths: &[PathBuf], target_index: usize) -> Option<PathBuf> {
+    paths
+        .get(target_index)
+        .cloned()
+        .filter(|path| path.is_dir())
 }
 
 /// Formats one listing row: a fixed-width kind/size column plus the name.
@@ -157,8 +210,12 @@ impl DialogWidgets {
 }
 
 /// Creates (but keeps hidden) the shared prompt/confirm dialog window.
+///
+/// The window starts with its own title ("File Manager dialog") so it is
+/// never mistaken for the main window; each presentation sets the specific
+/// title (FS-319).
 pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
-    let window = ui.create(WidgetKind::Window, Some("File Manager"))?;
+    let window = ui.create(WidgetKind::Window, Some("File Manager dialog"))?;
     let container = ui.create(WidgetKind::Container, None)?;
     let message = ui.create(WidgetKind::Label, Some(""))?;
     let input = ui.create(WidgetKind::TextInput, None)?;
@@ -184,13 +241,14 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     })
 }
 
-/// Presents the shared dialog with a title, message, and input prefill.
+/// Presents the shared dialog as a prompt (FS-312): title, message, and an
+/// editable input pre-filled with `prefill`, plus OK/Cancel.
 ///
-/// FS-312 makes the dialog keyboard-complete: focus moves into the input so
-/// typing lands in the field, Enter submits through `TextSubmitted`, and
-/// Escape cancels. The blank input of a confirmation keeps those keys out
-/// of the file listing, which is why focus does not go to the OK button
-/// (a plain button has no Enter-to-default behavior on every lane).
+/// Focus moves into the input so typing lands in the field, Enter submits
+/// through `TextSubmitted`, and Escape cancels. The blank input of a
+/// confirmation keeps those keys out of the file listing, which is why focus
+/// does not go to the OK button (a plain button has no Enter-to-default
+/// behavior on every lane).
 pub fn show_dialog<B: Backend>(
     ui: &mut Ui<B>,
     dialog: &DialogWidgets,
@@ -201,8 +259,49 @@ pub fn show_dialog<B: Backend>(
     ui.set_text(dialog.window, title)?;
     ui.set_text(dialog.message, message)?;
     ui.set_text(dialog.input, prefill)?;
+    ui.show(dialog.input)?;
+    ui.show(dialog.cancel)?;
     ui.show(dialog.window)?;
     ui.focus(dialog.input)?;
+    dialog.visible.set(true);
+    Ok(())
+}
+
+/// Presents a confirmation (FS-319): title, message, and OK/Cancel with no
+/// input field - the blank input prompts show is hidden, and focus sits on
+/// OK so the keyboard can confirm.
+pub fn show_confirm<B: Backend>(
+    ui: &mut Ui<B>,
+    dialog: &DialogWidgets,
+    title: &str,
+    message: &str,
+) -> GuiResult<()> {
+    ui.set_text(dialog.window, title)?;
+    ui.set_text(dialog.message, message)?;
+    ui.set_text(dialog.input, "")?;
+    ui.hide(dialog.input)?;
+    ui.show(dialog.cancel)?;
+    ui.show(dialog.window)?;
+    ui.focus(dialog.ok)?;
+    dialog.visible.set(true);
+    Ok(())
+}
+
+/// Presents a message (FS-319): title, message, and a single OK button -
+/// About and Properties need no input and no cancel.
+pub fn show_message<B: Backend>(
+    ui: &mut Ui<B>,
+    dialog: &DialogWidgets,
+    title: &str,
+    message: &str,
+) -> GuiResult<()> {
+    ui.set_text(dialog.window, title)?;
+    ui.set_text(dialog.message, message)?;
+    ui.set_text(dialog.input, "")?;
+    ui.hide(dialog.input)?;
+    ui.hide(dialog.cancel)?;
+    ui.show(dialog.window)?;
+    ui.focus(dialog.ok)?;
     dialog.visible.set(true);
     Ok(())
 }
@@ -277,7 +376,79 @@ pub fn is_escape_key(key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{basename_selection, is_enter_key, is_escape_key};
+    use super::{
+        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key,
+        place_drop_target, show_confirm, show_dialog, show_message,
+    };
+
+    /// FS-319: one shared dialog serves three presentations - prompt (input
+    /// focused), confirm (no input, OK focused), message (OK only) - each
+    /// with its own window title.
+    #[test]
+    fn dialog_presentations_share_one_window_with_distinct_modes() {
+        use native_gui_rs::backend::mock::MockBackend;
+        use native_gui_rs::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let dialog = build_dialog(&mut ui).expect("build dialog");
+        assert_eq!(
+            ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+            Some("File Manager dialog".to_owned()),
+            "the hidden dialog is not titled like the main window"
+        );
+
+        show_dialog(&mut ui, &dialog, "Rename", "New name:", "report.txt").expect("prompt");
+        assert_eq!(
+            ui.focused(),
+            Some(dialog.input),
+            "prompts focus the input"
+        );
+
+        show_confirm(&mut ui, &dialog, "Delete", "Move 2 item(s) to the trash?")
+            .expect("confirm");
+        assert_eq!(
+            ui.focused(),
+            Some(dialog.ok),
+            "confirmations focus OK instead of the (hidden) input"
+        );
+        assert_eq!(
+            ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+            Some("Delete".to_owned())
+        );
+
+        show_message(&mut ui, &dialog, "About", "native-gui-rs 0.1.1 · MIT").expect("message");
+        assert_eq!(ui.focused(), Some(dialog.ok));
+        hide_dialog(&mut ui, &dialog).expect("hide");
+        assert!(!dialog.is_visible());
+    }
+
+    #[test]
+    fn place_drops_resolve_to_the_dropped_on_folder() {
+        let dir = std::env::temp_dir().join(format!("ngrs-places-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Documents")).unwrap();
+        std::fs::write(dir.join("file.txt"), b"x").unwrap();
+        let paths = vec![dir.clone(), dir.join("Documents")];
+
+        assert_eq!(
+            place_drop_target(&paths, 1),
+            Some(dir.join("Documents")),
+            "the row dropped on, not always Home"
+        );
+        assert_eq!(place_drop_target(&paths, 0), Some(dir.clone()));
+        assert_eq!(
+            place_drop_target(&paths, 7),
+            None,
+            "out-of-range rows are ignored"
+        );
+        assert_eq!(
+            place_drop_target(&[dir.join("file.txt")], 0),
+            None,
+            "non-folder rows are ignored"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn rename_prompt_selects_the_basename() {
