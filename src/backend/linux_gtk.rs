@@ -247,6 +247,13 @@ fn store_accessible_props(
             entry.description = Some(description.to_owned());
         }
     }
+    eprintln!(
+        "[b205] store id={:?} name={:?} desc={:?} realized={}",
+        widget_id,
+        name,
+        description,
+        target.is_realized()
+    );
     apply_accessible_props(store, widget_id, target);
 }
 
@@ -263,6 +270,7 @@ fn apply_accessible_props(
     }
     let hook_store = Rc::clone(store);
     target.connect_realize(move |widget| {
+        eprintln!("[b205] realize fired for {:?}", widget_id);
         update_accessible_props(&hook_store.borrow(), widget_id, widget);
     });
 }
@@ -283,6 +291,13 @@ fn update_accessible_props(
         properties.push(gtk::accessible::Property::Description(description));
     }
     if !properties.is_empty() {
+        eprintln!(
+            "[b205] apply id={:?} name={:?} desc={:?} realized={}",
+            widget_id,
+            props.name,
+            props.description,
+            target.is_realized()
+        );
         target.update_property(&properties);
     }
 }

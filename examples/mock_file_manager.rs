@@ -282,9 +282,14 @@ fn main() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("src")).expect("create src");
     std::fs::create_dir_all(tmp.join("dst")).expect("create dst");
-    std::fs::write(tmp.join("src").join("payload.bin"), vec![0x5Au8; 512 * 1024])
-        .expect("write payload");
-    let bar = ui.create(WidgetKind::ProgressBar, None).expect("progress bar");
+    std::fs::write(
+        tmp.join("src").join("payload.bin"),
+        vec![0x5Au8; 512 * 1024],
+    )
+    .expect("write payload");
+    let bar = ui
+        .create(WidgetKind::ProgressBar, None)
+        .expect("progress bar");
     ui.attach(container, bar).expect("attach progress bar");
 
     let proxy = ui.task_proxy();
@@ -294,13 +299,15 @@ fn main() {
     let src_dir = tmp.join("src");
     let dst_dir = tmp.join("dst");
     let (tx, rx) = std::sync::mpsc::channel();
+    let worker_src = src_dir.clone();
+    let worker_dst = dst_dir.clone();
     let worker = std::thread::spawn(move || {
         let fs = file_manager_core::RealFs::new();
-        let sources = vec![src_dir.join("payload.bin")];
+        let sources = vec![worker_src.join("payload.bin")];
         let mut last = -1i32;
         let result = file_manager_core::paste_into(
             &fs,
-            &dst_dir,
+            &worker_dst,
             &file_manager_core::ClipboardMode::Copy,
             &sources,
             false,
@@ -366,12 +373,14 @@ fn main() {
     let src_dir = tmp.join("src");
     let dst_dir = tmp.join("dst");
     let (tx, rx) = std::sync::mpsc::channel();
+    let worker_src = src_dir.clone();
+    let worker_dst = dst_dir.clone();
     let worker = std::thread::spawn(move || {
         let fs = file_manager_core::RealFs::new();
-        let sources = vec![src_dir.join("payload.bin")];
+        let sources = vec![worker_src.join("payload.bin")];
         let result = file_manager_core::paste_into(
             &fs,
-            &dst_dir,
+            &worker_dst,
             &file_manager_core::ClipboardMode::Copy,
             &sources,
             true,
