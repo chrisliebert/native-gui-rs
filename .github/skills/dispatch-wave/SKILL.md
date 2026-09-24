@@ -1,0 +1,108 @@
+---
+name: dispatch-wave
+description: 'Optimize docs/backlog.md into conflict-free workstream lanes and dispatch a verified wave of concurrent VS Code `code chat` agent sessions to complete them at maximum throughput. Use when asked to dispatch concurrent agents, parallelize backlog work, optimize the backlog for concurrent workstreams, run a multi-agent wave, or maximize backlog throughput in native-gui-rs. Covers lane design (disjoint file scopes), dispatch prerequisites (.vscode/settings.json auto-approve + lane briefs under target/dispatch/), verified dispatch (claim-confirmation and reworded retries for silent handoff drops), sibling-session coordination, capture-run collision rules, and row-closing/verification conventions.'
+argument-hint: 'Optional: lane count target (default 5) and rows to prioritize — e.g. "5 lanes, prioritize Win32"'
+---
+
+# Dispatch Wave — concurrent backlog workstreams
+
+Turns the open backlog into N conflict-free lanes, dispatches one concurrent agent session per lane, verifies each handoff by its first backlog claim, and keeps the wave coordinated through `docs/backlog.md`. The 2026-09-24 wave (five lanes, "Concurrent workstream dispatch" section in `docs/backlog.md`) is the reference run — read that section first; it is the living lane map, wave-2 roster, and gated-row list.
+
+## When to Use
+
+- "dispatch concurrent agents", "optimize backlog for concurrent workstreams", "maximum throughput", "run a wave"
+- burning down a large open backlog with several agents in parallel without file conflicts
+- resuming/extending an existing wave (start from its newest dispatch section; take the NEXT unclaimed queue item)
+
+## Preconditions — check before designing anything
+
+1. **Host dispatch mechanism**: VS Code with the `code` CLI on PATH; `code chat --help` must show the prompt/mode flags. (On this repo's host the wave was dispatched from the interactive PowerShell terminal at the repo root.)
+2. **Approval prerequisites** in `.vscode/settings.json` (workspace scope; working-tree edits take effect immediately — keep them in the repo so future waves inherit them):
+   - `"chat.defaultConfiguration": { "approvals": "allowAll" }` — sessions must run tools unattended.
+   - `"chat.agent.maxRequests": 400` — the default (50) truncates multi-item lanes mid-work.
+3. **Probe the pipeline** with three disposable prompts before the real wave (each verified via the session store, not assumptions):
+   - `code chat "Reply with exactly PROBE_OK." -m ask` — proves session creation.
+   - `code chat "Run this exact command in a terminal: git rev-parse --short HEAD. Reply PROBE_OK <hash>." -m agent` — proves terminal auto-approval.
+   - `code chat "Create the file target/dispatch/w1.txt containing the single line W1_OK, then reply W1_OK." -m agent` — proves edit auto-approval.
+4. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id.
+5. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
+
+## Step 1 — Design conflict-free lanes
+
+The invariant: **no two lanes ever edit the same file.** Partition open rows by their primary file scope:
+
+| Lane (example) | File scope | Verification environment |
+|---|---|---|
+| L1 win32 | `src/backend/windows_win32.rs`, Windows capture script/assets | native Windows (`cargo test`, `--features windows-backend`) |
+| L2 gtk | `src/backend/linux_gtk.rs`, Linux captures | WSL (`wsl.exe -d Ubuntu-24.04 bash -lc "cd /mnt/c/... && cargo check --features gtk-backend ..."`) |
+| L3 app examples | `examples/common/<app>_*.rs`, `examples/gui_<app>.rs` | native default + `mock_*` walkthroughs |
+| L4 core | `src/ui.rs`, `src/async_ui.rs`, `src/widgets.rs`, `tests/` | native all gates |
+| L5 docs/book/CI | `book/**`, `.github/**`, `docs/**` prose, `Cargo.toml` (top-level version fields only) | python checkers + `git diff --check` |
+
+Rules:
+- Queue only rows that are `open` and session-sized; strict order inside a lane; 3–7 items per lane (one session completes a few items, not twenty).
+- Skip parent/epic trackers; skip rows whose dependencies are not landed.
+- **Cross-cutting rows go to wave 2** (they need files from two scopes — e.g. a new widget touching every backend). Never give them to a lane.
+- Maintain an explicit **gated list** of rows that cannot run on this host (macOS runtime evidence, AT tooling, benchmark hardware) so nobody claims them.
+- Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
+- Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: lane map (scope + queue), wave-2 roster, gated list, house rules, and the confirmed-claim summary. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
+
+## Step 2 — Write a lane brief per lane
+
+Copy [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) to `target/dispatch/L<n>-<lane>.txt` (scratch; `target/` is gitignored). Each brief must contain: queue with per-item pointers, claim protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result), **file scope + explicit DO-NOT-TOUCH list**, lane verification commands, and house rules (one item at a time; release a row back to `open` with a progress note if you cannot finish; no `git commit`/`push`/`checkout`/`reset`/`stash`; re-read files before editing; note cross-lane build noise instead of fixing other lanes' files).
+
+Briefs are self-contained on purpose: if the custom mode fails to load, the prompt alone still defines the job.
+
+## Step 3 — Dispatch, one lane at a time, verify by claim
+
+```
+code chat "Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended." -m agent
+```
+
+Hard-won mechanics (all observed in the 2026-09-24 wave):
+
+- **Keep the bootstrap prompt short and single-line; point at the brief file.** Do not paste huge briefs/multiline content as the argument.
+- **Invoke `code chat` directly from the terminal, one command per lane.** Wrapping it in a PowerShell script (`& code chat $prompt | Out-Null` inside a `.ps1`) silently no-ops — 0 sessions from 20 scripted invocations vs most succeeding when invoked directly.
+- `-m agent` and `-m backlog-dev` both work. Do **not** use `-n` (new-window) for lane work: it opens an empty window whose chat has no workspace files.
+- **Verify liveness by the backlog, never by session metadata**: the lane's first row must turn `claimed` (with the expected claimant name) within ~2–4 minutes. Session transcripts index with a ~5–9 minute lag, and marker-searching them false-positives on your own session's transcript.
+- Handoffs drop silently roughly a third of the time, and late deliveries are real (a session can claim minutes after dispatch). Before retrying, wait out the patience window; retry with a **reworded** prompt ("Execute the lane brief stored in target/dispatch/… and carry out its instructions; start by claiming …") — rewording succeeded where immediate identical retries had not.
+- Duplicate sessions for one lane are tolerable: claim-first arbitration means one session wins the row and the other skips to the next queue item. Name claims distinctly (`cli-dispatch L1 win32, second session`).
+
+## Step 4 — Operate the wave
+
+- Sibling sessions may join a lane (user-launched or retries). Before editing anything, identify owners via the claims and the chat session files; treat same-lane siblings as collaborators — take the **next unclaimed** queue item, and leave claimed rows alone.
+- Status sweep (all in-flight lane claims at a glance):
+  ```bash
+  python -X utf8 -c "import re
+  for l in open('docs/backlog.md',encoding='utf-8'):
+      m=re.match(r'^\| (B-\d+) \|',l)
+      if m:
+          c=[x.strip() for x in l.strip().strip('|').split('|')]
+          if c[4]!='done' and 'cli-dispatch' in c[5]: print(m.group(1),'->',c[4],'|',c[5][:60])"
+  ```
+- **Never run two screenshot-capture runs concurrently** — the subjects' windows can overlap and cross-contaminate frames. Before capturing, check for fresh writes under `docs/screenshots/**` and running example processes; if a sibling's capture is live, wait it out and re-capture only what is stale afterward.
+- Some sessions in this repo commit the whole tree liberally. Your uncommitted lane work may be committed by someone else — that is acceptable; never run destructive git commands, and record cross-lane noise instead of reverting others.
+- Large concurrent edits to `docs/backlog.md` can drop your dispatch section. If it vanishes, re-add it (per-row claims are the durable coordination record) and note the loss in your report.
+- Close items exactly as the briefs say: `done` + dated one-line result + real verification output. Split off any half that needs another lane's files into a new row (next free id) instead of stretching scope.
+
+## Step 5 — Verify before declaring the wave done
+
+- Per lane: the brief's verification commands, with recorded output in the row.
+- Capture lanes: freshness sweep (every file dated today, zero stale) + image-level comparison of changed cells against the example source. Extract the committed baseline binary-safely for comparison: `cmd /c "git show HEAD:<path> > target\old.png"` then compare with `view_image`.
+- Repo-wide: `python scripts/check_backlog.py` (0 issues), `git diff --check`, and the wave section updated with confirmed claims, retries, and any session-handoff notes.
+
+## Quality gates
+
+- [ ] Lanes have disjoint file scopes; wave-2/cross-cutting rows excluded.
+- [ ] Dispatch prerequisites committed; probes passed (session, terminal, edit).
+- [ ] Every dispatched lane confirmed by a `claimed` row — unconfirmed lanes retried until claimed or reported as undelivered.
+- [ ] Gated list published so no session claims host-impossible rows.
+- [ ] Wave section present, bullet-formatted, current; checkers green.
+- [ ] No lane session ran commits or touched another lane's files.
+
+## Related skills and assets
+
+- [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) — the lane brief skeleton used by wave 1.
+- `test-matrix` — per-platform verification cells the briefs reference.
+- `gallery-review` — capture-defect triage conventions for capture-heavy lanes.
+- `book-update` — the docs/book lane's maintenance duties.
