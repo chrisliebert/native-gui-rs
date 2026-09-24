@@ -148,6 +148,21 @@ cannot observe a menu-claimed stroke as a key event, but you can always observe 
 release. For text strokes that produce input, the order is `KeyDown` → `Char` →
 `KeyUp` — `KeyDown` before the text it produces, `KeyUp` after.
 
+### Text controls keep their editing keys
+
+> While a `TextInput`/`TextArea` holds focus, the editing strokes —
+> `Ctrl+C/X/V/Z/Y/A`, `Delete`, `Backspace` — never fire a registered accelerator.
+> The control handles them natively; every other stroke keeps the precedence above.
+
+This is the FS-312 exception (B-486), and it exists because the two behaviors would
+collide: Win32 processes the control's key before the pump resolves menu
+accelerators, so without the rule `Ctrl+V` in a rename field would paste text *and*
+run the app's file Paste. GTK behaves this way natively (the focused widget claims
+those keys before application accelerators); the Win32 pump implements the same rule
+explicitly (`is_text_editing_stroke`). Function keys, `Alt` combinations, and
+strokes from non-text widgets keep the full precedence contract, so `F2`, `F5`, or
+`Ctrl+Shift+N` still reach the app from anywhere — including from a focused field.
+
 ### `key` is not text
 
 `KeyDown.key` is the backend's **logical key name** — not layout-committed text.
