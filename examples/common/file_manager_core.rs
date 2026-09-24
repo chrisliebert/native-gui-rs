@@ -810,6 +810,22 @@ impl FileManagerModel {
         }
     }
 
+    /// Opens one specific path (the search-results view uses this for rows
+    /// that do not belong to the current listing): directories are entered,
+    /// files launch with the operating system's default handler.
+    pub fn open_path(&mut self, path: &Path) -> Result<OpenOutcome, FsError> {
+        if self.fs.is_dir(path) {
+            self.navigate_to(path.to_path_buf())?;
+            return Ok(OpenOutcome::EnteredDir);
+        }
+        if !self.fs.exists(path) {
+            return Err(FsError::NotFound);
+        }
+        self.fs.open_with_default(path)?;
+        self.last_action = format!("Opened {}", path.display());
+        Ok(OpenOutcome::Launched(path.to_path_buf()))
+    }
+
     pub fn new_folder(&mut self, name: &str) -> Result<(), FsError> {
         validate_name(name)?;
         let target = self.current_dir.join(name);
@@ -982,6 +998,183 @@ impl FileManagerModel {
             on_progress,
         )?;
         Ok(outcome.entries)
+    }
+}
+
+/// Completed search results for one tab (FS-314), in display order.
+///
+/// The results are a snapshot of the walk; they intentionally do not belong
+/// to any folder listing, so UI code addresses them through [`Self::entry_at`]
+/// instead of mapping row positions onto [`FileManagerModel::entries`].
+#[derive(Debug, Clone)]
+pub struct SearchResults {
+    /// The needle the results were produced for (trimmed, lowercased).
+    pub needle: String,
+    pub entries: Vec<Entry>,
+}
+
+impl SearchResults {
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The result a display row addresses (never a listing entry).
+    pub fn entry_at(&self, row: usize) -> Option<&Entry> {
+        self.entries.get(row)
+    }
+
+    /// Display rows for the file grid: size/kind, name, and full path.
+    pub fn rows(&self) -> Vec<String> {
+        self.entries
+            .iter()
+            .map(|entry| {
+                let size = if entry.is_dir {
+                    "dir".to_owned()
+                } else {
+                    human_size(entry.size)
+                };
+                format!("{size:<8} {:<60} {}", entry.name, entry.path.display())
+            })
+            .collect()
+    }
+
+    /// One-line banner text for the results view.
+    pub fn banner_text(&self) -> String {
+        format!(
+            "Search results for \"{}\" — {} match(es)",
+            self.needle,
+            self.entries.len()
+        )
+    }
+}
+
+/// One tab's browse view: the model plus an optional search-results overlay
+/// (FS-314).
+///
+/// The overlay is entered when a search completes and left when the user
+/// returns to browsing: an explicit navigation (including entering a folder),
+/// a refresh, or a filter edit. Wrapping the model here keeps the lifecycle
+/// a state-machine property that runs headlessly in the mock walkthrough,
+/// instead of shell bookkeeping that only a native session can observe.
+#[derive(Debug)]
+pub struct TabState {
+    pub model: FileManagerModel,
+    search: Option<SearchResults>,
+}
+
+impl TabState {
+    pub fn new(model: FileManagerModel) -> Self {
+        Self {
+            model,
+            search: None,
+        }
+    }
+
+    pub fn search(&self) -> Option<&SearchResults> {
+        self.search.as_ref()
+    }
+
+    pub fn is_searching(&self) -> bool {
+        self.search.is_some()
+    }
+
+    /// Enters the results view for a completed search; a later search
+    /// replaces the previous results.
+    pub fn begin_search(&mut self, needle: &str, entries: Vec<Entry>) {
+        self.search = Some(SearchResults {
+            needle: needle.trim().to_lowercase(),
+            entries,
+        });
+    }
+
+    /// Leaves the results view (Close affordance / Escape). Returns `true`
+    /// when a results view was active.
+    pub fn leave_search(&mut self) -> bool {
+        self.search.take().is_some()
+    }
+
+    /// Navigates to another directory, pushing history; a successful
+    /// navigation leaves the results view.
+    pub fn navigate_to(&mut self, dir: PathBuf) -> Result<(), FsError> {
+        let result = self.model.navigate_to(dir);
+        if result.is_ok() {
+            self.search = None;
+        }
+        result
+    }
+
+    /// The results view is left only when the directory actually changes:
+    /// an `up` at the filesystem root is a no-op and keeps the results.
+    pub fn up(&mut self) -> Result<(), FsError> {
+        let before = self.model.current_dir().to_path_buf();
+        let result = self.model.up();
+        if result.is_ok() && self.model.current_dir() != before.as_path() {
+            self.search = None;
+        }
+        result
+    }
+
+    pub fn back(&mut self) -> Result<(), FsError> {
+        let before = self.model.current_dir().to_path_buf();
+        let result = self.model.back();
+        if result.is_ok() && self.model.current_dir() != before.as_path() {
+            self.search = None;
+        }
+        result
+    }
+
+    pub fn forward(&mut self) -> Result<(), FsError> {
+        let before = self.model.current_dir().to_path_buf();
+        let result = self.model.forward();
+        if result.is_ok() && self.model.current_dir() != before.as_path() {
+            self.search = None;
+        }
+        result
+    }
+
+    /// Refreshing always returns to browsing: the results snapshot is stale
+    /// by definition once the folder is re-read.
+    pub fn refresh(&mut self) -> Result<(), FsError> {
+        self.search = None;
+        self.model.refresh()
+    }
+
+    /// Filters apply to the browsed listing (the snapshot has no filter of
+    /// its own), so editing the filter leaves the results view.
+    pub fn set_filter(&mut self, filter: String) {
+        self.search = None;
+        self.model.set_filter(filter);
+    }
+
+    /// Opens the browsed selection; entering a directory leaves the results
+    /// view (the shell's `open_selected` path).
+    pub fn open_selected(&mut self) -> Result<OpenOutcome, FsError> {
+        let outcome = self.model.open_selected()?;
+        if outcome == OpenOutcome::EnteredDir {
+            self.search = None;
+        }
+        Ok(outcome)
+    }
+
+    /// Opens one search-result row: folders are entered (leaving the results
+    /// view so the folder is browsed), files launch with the default handler
+    /// (the results view stays, so several hits can be opened in a row).
+    pub fn open_search_result(&mut self, row: usize) -> Result<OpenOutcome, FsError> {
+        let entry = self
+            .search
+            .as_ref()
+            .and_then(|search| search.entry_at(row))
+            .cloned()
+            .ok_or(FsError::NotFound)?;
+        if entry.is_dir {
+            self.navigate_to(entry.path)
+        } else {
+            self.model.open_path(&entry.path)
+        }
     }
 }
 
@@ -1797,5 +1990,59 @@ mod tests {
         assert_eq!(human_size(1023), "1023 B");
         assert_eq!(human_size(1024), "1.0 KiB");
         assert_eq!(human_size(5 * 1024 * 1024), "5.0 MiB");
+    }
+
+    // --- FS-314/B-488: per-tab search-results view lifecycle ----------------
+
+    #[test]
+    fn tab_state_search_view_exits_on_navigation_refresh_and_filter() {
+        let mut tab = TabState::new(test_model());
+        let entries = tab.model.search("pdf", &mut |_, _| {}).unwrap();
+        tab.begin_search("  PDF ", entries);
+        assert!(tab.is_searching());
+        let search = tab.search().expect("results view active");
+        assert_eq!(search.needle, "pdf", "the needle is trimmed and lowercased");
+        assert_eq!(search.len(), 1);
+        assert!(search.rows()[0].contains("old.pdf"));
+
+        // Opening a file result launches it and keeps the results view.
+        match tab.open_search_result(0).unwrap() {
+            OpenOutcome::Launched(path) => {
+                assert!(path.ends_with("old.pdf"), "launched {path:?}")
+            }
+            other => panic!("expected Launched, got {other:?}"),
+        }
+        assert!(tab.is_searching(), "a file launch keeps the results view");
+
+        // Opening a folder result enters it and leaves the results view.
+        let dirs = tab.model.search("archive", &mut |_, _| {}).unwrap();
+        tab.begin_search("archive", dirs);
+        assert_eq!(tab.open_search_result(0).unwrap(), OpenOutcome::EnteredDir);
+        assert!(!tab.is_searching(), "entering a folder exits the results view");
+        assert_eq!(
+            tab.model.current_dir(),
+            Path::new("/home/test/Documents/Archive")
+        );
+
+        // Refresh, navigation, and filters all return to browsing.
+        let entries = tab.model.search("pdf", &mut |_, _| {}).unwrap();
+        tab.begin_search("pdf", entries.clone());
+        tab.refresh().unwrap();
+        assert!(!tab.is_searching(), "refresh exits the results view");
+
+        tab.begin_search("pdf", entries.clone());
+        tab.up().unwrap();
+        assert!(!tab.is_searching(), "navigation exits the results view");
+
+        tab.begin_search("pdf", entries);
+        tab.set_filter("csv".to_string());
+        assert!(!tab.is_searching(), "a filter edit exits the results view");
+        assert_eq!(tab.model.visible_entries().len(), 1);
+
+        // `leave_search` reports whether a view was active (Close affordance).
+        assert!(!tab.leave_search(), "no view left to close");
+        tab.begin_search("pdf", Vec::new());
+        assert!(tab.leave_search(), "the close affordance exits the view");
+        assert!(!tab.is_searching());
     }
 }
