@@ -956,13 +956,7 @@ impl FileManagerModel {
         sources: &[PathBuf],
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), FsError> {
-        let outcome = move_into(
-            self.fs.as_ref(),
-            dest,
-            sources,
-            &|| false,
-            on_progress,
-        )?;
+        let outcome = move_into(self.fs.as_ref(), dest, sources, &|| false, on_progress)?;
         if outcome.cancelled {
             self.last_action = format!("Move cancelled after {} item(s)", outcome.completed);
         } else {
@@ -1065,16 +1059,13 @@ pub fn paste_into(
                 on_progress(base_done + done, base_total + total);
             };
             match mode {
-                ClipboardMode::Copy => {
-                    fs.copy_cancellable(source, &target, &mut report, cancel)?
-                }
+                ClipboardMode::Copy => fs.copy_cancellable(source, &target, &mut report, cancel)?,
                 ClipboardMode::Cut => {
                     if fs.rename(source, &target).is_ok() {
                         true
                     } else {
                         // Cross-device move: copy, then remove the source.
-                        let copied =
-                            fs.copy_cancellable(source, &target, &mut report, cancel)?;
+                        let copied = fs.copy_cancellable(source, &target, &mut report, cancel)?;
                         if copied {
                             fs.remove_permanently(source)?;
                         }
@@ -1650,7 +1641,10 @@ mod tests {
         let fs = test_fs();
         let home = PathBuf::from("/home/test");
         fs.add_dir(&home.join("Dest")).unwrap();
-        let sources = vec![home.join("alpha.txt"), home.join("Documents").join("budget.csv")];
+        let sources = vec![
+            home.join("alpha.txt"),
+            home.join("Documents").join("budget.csv"),
+        ];
         let cancel = Cell::new(false);
         let mut progress = Vec::new();
         let outcome = paste_into(
@@ -1770,9 +1764,11 @@ mod tests {
             "progress is reported against the bounded scan cap"
         );
         assert!(
-            outcome.entries.len() as u64 <= progress[0].0.max(
-                progress.last().map(|(visited, _)| *visited).unwrap_or(0)
-            ) + 1,
+            outcome.entries.len() as u64
+                <= progress[0]
+                    .0
+                    .max(progress.last().map(|(visited, _)| *visited).unwrap_or(0))
+                    + 1,
             "cancellation does not fabricate matches"
         );
         assert!(

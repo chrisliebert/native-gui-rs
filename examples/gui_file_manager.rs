@@ -563,7 +563,13 @@ fn move_selection_async<B: native_gui_rs::Backend>(
     }
     let count = sources.len();
     let token = proxy.start_task();
-    let worker = spawn_move_worker(proxy.clone(), token.clone(), progress_widget, target, sources);
+    let worker = spawn_move_worker(
+        proxy.clone(),
+        token.clone(),
+        progress_widget,
+        target,
+        sources,
+    );
     start_op(
         ui,
         running,
@@ -1404,8 +1410,7 @@ fn main() {
                                     progress,
                                     cancel_btn,
                                 );
-                                model.last_action =
-                                    format!("Overwriting {count} item(s)…");
+                                model.last_action = format!("Overwriting {count} item(s)…");
                             }
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
@@ -1542,8 +1547,11 @@ fn main() {
                                     if op.kind == OpKind::Paste {
                                         model.clear_clipboard();
                                     }
-                                    model.last_action =
-                                        format!("{} {} item(s)", op.kind.label(), outcome.completed);
+                                    model.last_action = format!(
+                                        "{} {} item(s)",
+                                        op.kind.label(),
+                                        outcome.completed
+                                    );
                                     let _ = model.refresh();
                                     entries_dirty = true;
                                 }
