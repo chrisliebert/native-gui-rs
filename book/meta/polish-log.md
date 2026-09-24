@@ -1276,3 +1276,8 @@ change), the files updated, and the verification done.
 - Added Closed-World Soundness Theorem to Chapter 5 (Widget Model).  
 - Added Accessibility Graph Homomorphism to Chapter 17 (Backend Contract).  
 - Added Frame Monotonicity compositor constraints to Chapter 14 (Canvas and Painting).
+  
+- **Pass 72** (2026-09-24): Doctoral Defense Re-Evaluation Phase IV.  
+- Added Atomic Commits and Crash Durability to Chapter 16 (Persistence).  
+- Added BiDi Shaping Isomorphism to Chapter 5 (Widget Model).  
+- Added Continuous Input Virtualization Algebra to Chapter 9 (Events). 

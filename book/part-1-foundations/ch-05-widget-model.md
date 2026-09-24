@@ -235,6 +235,10 @@ To preserve the rigorous proof environment:
 1. Native-rendered custom controls must be composed of existing primitives (Canvas, Containers) rather than FFI-injected custom HWNDs/GObjects.
 2. An escape hatch exists only through the advanced `BackendCapabilities` extension traits (Chapter 28) for explicitly non-portable, unsafe extensions.
 
+## BiDi Shaping and Typography Isomorphism
+
+While the layout engine (Taffy) computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). The mathematical contract lacks a **BiDi Shaping Isomorphism**: without a unified text-measurement boundary in the shared model, line-breaks and cursor-selection offsets inevitably diverge between the logical Taffy tree and the physical native surface. The framework must implement a unified text-shaping metric abstraction (e.g., a `TextMeasure` trait interface) to guarantee rendering parity.
+
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and two lanes compose the real control: Win32
 (NPC-008a, B-390) and GTK4 (B-435). Win32 keeps a creation-time-only orientation

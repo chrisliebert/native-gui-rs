@@ -308,7 +308,11 @@ directly) or the debounce pattern (Chapter 16).
   focus bookkeeping → callbacks → your handler.
 - Handlers translate; side effects act after the pass (no re-entrancy).
 - Accelerator-claimed strokes report `MenuItemSelected`, no `KeyDown`/`Char`, but
-  always a `KeyUp`; text strokes order `KeyDown` → `Char` → `KeyUp`.
+  always a `KeyUp`; text strokes order `KeyDown` -> `Char` -> `KeyUp`.
+
+## Continuous Input Virtualization Algebra
+
+The event model currently projects all spatial input (mouse, touch, stylus) into a 2-dimensional affine pointer event (`PointerDown/Move/Up`). A formal evaluation reveals this algebra is theoretically deficient for spatial computing and multi-touch: it truncates continuous metrics (stylus pressure, tilt, N-point touch tensors) into a single scalar coordinate pair. Future revisions must adopt a **Continuous Input Tensor Algebra** to support semantic virtualization of these high-dimensional input streams.
 - IME: `CompositionChanged` brackets a composition, `Char` carries commits, and the
   commit/end-marker order is platform-defined — treat them independently and never
   echo text into a focused input per frame.

@@ -212,6 +212,7 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
   write pattern, not from the filesystem.
 - Debounce saves, run them on worker threads with snapshots, and surface every
   outcome in the UI — success, failure, and load errors alike.
+- **Atomic Commits and Crash Durability:** Never overwrite a settings or document file in place. Write serialized data to a temporary file in the same partition (`kanban_tasks.json.tmp`), then issue an atomic OS-level filesystem rename (e.g., `rename(2)` on POSIX, `MoveFileEx` with `MOVEFILE_REPLACE_EXISTING` on Windows). This mathematically bounds data loss: a sudden process crash or power loss during serialization can never corrupt previously committed state.
 - Bookmarks show persistence+validation as a pair; preferences show settings as
   core state; the todo board is the smallest complete autosave.
 - Decide deliberately what *not* to persist; derived state and secrets top the
