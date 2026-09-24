@@ -437,7 +437,7 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 Filed 2026-09-13 at user request: the program epic is **B-292**, and these follow-ups are **B-293-B-302** (`PLAN-002`-`PLAN-011`). The list is retained here as the rationale summary.
 
 1. B-293 (`PLAN-002`) - snap guides, alignment/distribute, measurement feedback in `interaction.rs`, plus marquee selection as a post-v1 interaction extension.
-2. B-294 (`PLAN-003`) - autosave/journal + recovery UI in the editor shell.
+2. B-294 (`PLAN-003`) - autosave/journal + recovery UI in the editor shell. **Landed 2026-09-24**: versioned journal (`examples/common/wysiwyg_editor/journal.rs`) with atomic last-good writes, at-rest flushing, the launch Recover/Discard/Later prompt, the dirty guard on New/Open/Exit, and five kill-test scenarios in `mock_wysiwyg_editor` (16 → 21); the work also exposed and fixed the sibling-`z` save regression (two placements shared `z: 0`, failing validation on save).
 3. B-295 (`PLAN-004`) - preview auto-refresh via diffed `set_*` operations (design doc v2 item).
 4. B-296 (`PLAN-005`) - multi-document tabs + recent design list (design doc v2 item).
 5. B-297 (`PLAN-006`) - `docs/wysiwyg-coverage.md` generator + drift test (P1).
