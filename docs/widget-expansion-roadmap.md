@@ -989,3 +989,67 @@ impl<B: Backend> Ui<B> {
 **Open points for review.** (1) Whether `create_with` should grow an attach-time variant —
 parenting via `spec.parent` already works and `attach` remains the declarative route.
 (2) Caller-chosen ids (persistent layouts) would move id authority into a registry; not planned.
+
+## Container gap and padding (DX-006b, B-389)
+
+**Problem.** Flow containers space their children with a fixed 8 px gap on the Win32
+auto-layout lane, GTK boxes carry the toolkit default, and the taffy tree starts from
+`Style::default()`. An app that wants tighter or airier spacing has to switch from `ui!`
+to the dynamic `Node` path (which owns flexbox `gap`/`padding` on the taffy style) or
+drop to per-lane code - the exact fallback the declarative path exists to avoid. The
+DX-006 attribute vocabulary maps one-to-one onto `Ui::set_*` calls and no runtime setter
+existed, so `gap`/`padding` were deferred (B-389).
+
+**Design.** Two shared runtime properties, uniform in logical pixels (one value for both
+axes / all four sides; the axis-pair `Node::gap(width, height)` stays the taffy-level
+option):
+
+```rust
+impl<B: Backend> Ui<B> {
+    /// Spacing between a flow container's children (`Container`, `GroupBox`).
+    pub fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()>;
+    /// Inset between a flow container's edges and its flow children.
+    pub fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()>;
+}
+```
+
+- Model: `WidgetSpec.container_gap` / `container_padding` (plus `with_container_gap` /
+  `with_container_padding` builders so `Ui::create_with` can configure them at creation)
+  and `WidgetProperty::{ContainerGap, ContainerPadding}` rows restricted to `Container`
+  and `GroupBox` - `SplitPane` keeps its ratio semantics, and other kinds report the
+  typed `UnsupportedWidget` error through the shared applicability table.
+- Negative values clamp to 0: the shared error set has no "reasonable but odd input"
+  variant, and clamping is the documented behavior.
+- `Ui` keeps the taffy tree in sync exactly like `set_container_direction`
+  (`style.gap` on both axes, `style.padding` on all sides) so `compute_layout` and the
+  imperative API agree.
+- Per-lane mapping: GTK sets the container box's `spacing` and adds a CSS padding class;
+  Win32 replaces the fixed `AUTO_LAYOUT_GAP` with the stored gap and insets the content
+  box by the padding in `layout_plan` (reflow on change); Mock records the spec;
+  position-driven lanes (Cocoa) need only the taffy sync because children receive
+  computed positions - the same contract as `set_container_direction`.
+
+**`ui!` attributes.** `gap: <i32 expr>` and `padding: <i32 expr>` map onto those setters,
+so static trees get spacing without dropping to `Node`:
+
+```rust
+native_gui_rs::ui! { ui =>
+    window root: "Spaced" => {
+        container panel (gap: 12, padding: 16): {
+            label first: "One",
+            label second: "Two",
+        },
+    }
+}
+```
+
+**Acceptance.** (1) Mock round trip: both setters store the spec value, clamp negatives,
+and the wrong-kind caller gets the typed error. (2) `ui!` doctest plus a Mock test
+asserting the attributes reach `WidgetSpec`. (3) Win32 planner test: the gap spaces flow
+children and the padding insets the box. (4) GTK test: box spacing follows the gap and
+the padding class carries the CSS value. (5) The DX-006 research note records the
+delivered vocabulary.
+
+**Open points.** (1) Per-axis gaps (width/height pairs) remain `Node`-only until an app
+needs them; the uniform API keeps GTK's single `spacing` honest. (2) Padding is uniform;
+per-edge taffy `Rect` values can follow the same pattern if a layout wants them.

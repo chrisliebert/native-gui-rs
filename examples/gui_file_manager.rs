@@ -105,29 +105,33 @@ fn format_epoch(secs: u64) -> String {
 /// `DataGrid` row support is tracked as backlog item B-031). The leading tag
 /// comes from the portable `file_manager_ops::type_tag` set (B-482: no emoji,
 /// which the Win32 GDI list box cannot render).
+///
+/// Each row carries its stable entry index so row events
+/// (`SelectionChanged`/`SelectByName`) map back to `FileManagerModel`
+/// entries instead of treating the row position as an entry index (FS-310).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn grid_rows(model: &file_manager_core::FileManagerModel) -> Vec<String> {
-    model
-        .visible_entries()
-        .iter()
-        .map(|(_, entry)| {
-            let size = if entry.is_dir {
-                "-".to_owned()
-            } else {
-                file_manager_core::human_size(entry.size)
-            };
-            let modified = entry
-                .modified
-                .map(format_epoch)
-                .unwrap_or_else(|| "-".to_owned());
-            let tag = file_manager_ops::type_tag(&entry.name, entry.is_dir);
-            format!("{tag:<4} {size:>10}  {modified}  {}", entry.name)
-        })
-        .collect()
+fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<Option<usize>>) {
+    let mut texts = Vec::new();
+    let mut indices = Vec::new();
+    for (index, entry) in model.visible_entries() {
+        let size = if entry.is_dir {
+            "-".to_owned()
+        } else {
+            file_manager_core::human_size(entry.size)
+        };
+        let modified = entry
+            .modified
+            .map(format_epoch)
+            .unwrap_or_else(|| "-".to_owned());
+        let tag = file_manager_ops::type_tag(&entry.name, entry.is_dir);
+        texts.push(format!("{tag:<4} {size:>10}  {modified}  {}", entry.name));
+        indices.push(Some(index));
+    }
+    (texts, indices)
 }
 
 /// Collects folder-tree nodes, one level per expanded directory. Row order
@@ -552,7 +556,8 @@ fn main() {
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
-    let _ = ui.set_data_list_items(grid, &grid_rows(&tabs[0]));
+    let (mut grid_texts, mut grid_map) = grid_rows(&tabs[0]);
+    let _ = ui.set_data_list_items(grid, &grid_texts);
     let _ = ui.set_text(status, &tabs[0].status_text());
 
     let mut tab_buttons: Vec<WidgetId> = Vec::new();
@@ -667,6 +672,28 @@ fn main() {
                             actions.push(Action::Select(index));
                         } else if let Some(name) = selected {
                             actions.push(Action::SelectByName(name));
+                        }
+                    } else if widget_id == grid2 {
+                        if let Some(index) = index {
+                            actions.push(Action::RightSelect(index));
+                        }
+                    }
+                }
+                UiEvent::Activated { widget_id, index } => {
+                    // Double-click means "go": enter a folder, launch a file,
+                    // toggle a tree node, or switch to a place (GH-020/021).
+                    if widget_id == grid {
+                        if let Some(index) = index {
+                            actions.push(Action::Select(index));
+                            actions.push(Action::Open);
+                        }
+                    } else if widget_id == tree {
+                        if let Some(index) = index {
+                            actions.push(Action::TreeSelect(index));
+                        }
+                    } else if widget_id == places {
+                        if let Some(index) = index {
+                            actions.push(Action::SelectPlace(index));
                         }
                     } else if widget_id == grid2 {
                         if let Some(index) = index {
@@ -847,16 +874,27 @@ fn main() {
                         model.last_action = format!("Open failed: {err}");
                     }
                 },
-                Action::Select(index) => {
-                    model.select(vec![index]);
+                Action::Select(row) => {
+                    // Row position -> stable entry index (FS-310); search
+                    // results carry no listing index and must never move the
+                    // selection into the browsed folder.
+                    match grid_map.get(row).copied().flatten() {
+                        Some(index) => model.select(vec![index]),
+                        None if searching => {
+                            model.last_action =
+                                "Search results: press Refresh to leave the results view"
+                                    .to_owned();
+                        }
+                        None => {}
+                    }
                 }
-                Action::SelectByName(name) => {
-                    let index = model
-                        .visible_entries()
-                        .iter()
-                        .find_map(|(index, entry)| (entry.name == name).then_some(*index));
-                    if let Some(index) = index {
-                        model.select(vec![index]);
+                Action::SelectByName(text) => {
+                    // Backends without a row index report the selected row's
+                    // text; map it back through the displayed rows.
+                    if let Some(row) = grid_texts.iter().position(|row_text| *row_text == text) {
+                        if let Some(Some(index)) = grid_map.get(row).copied() {
+                            model.select(vec![index]);
+                        }
                     }
                 }
                 Action::SetFilter(filter) => {
@@ -1204,13 +1242,20 @@ fn main() {
         if entries_dirty {
             if searching {
                 let _ = ui.set_data_list_items(grid, &search_rows);
+                grid_texts = search_rows.clone();
+                // Search rows do not belong to the browsed folder's listing.
+                grid_map = vec![None; search_rows.len()];
             } else {
-                let _ = ui.set_data_list_items(grid, &grid_rows(model));
+                let (texts, map) = grid_rows(model);
+                let _ = ui.set_data_list_items(grid, &texts);
+                grid_texts = texts;
+                grid_map = map;
             }
         }
         if right_dirty {
             if let Some(right) = right_model.as_ref() {
-                let _ = ui.set_data_list_items(grid2, &grid_rows(right));
+                let (right_texts, _) = grid_rows(right);
+                let _ = ui.set_data_list_items(grid2, &right_texts);
             }
             right_dirty = false;
         }
@@ -1219,6 +1264,60 @@ fn main() {
         if !should_exit.get() {
             std::thread::sleep(Duration::from_millis(16));
         }
+    }
+}
+
+/// Regression tests for the row -> entry mapping contract (FS-310, B-484).
+#[cfg(all(
+    test,
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )
+))]
+mod tests {
+    use super::*;
+    use file_manager_core::{FileManagerModel, MockFs};
+
+    fn fixture_model() -> FileManagerModel {
+        let fs = MockFs::new();
+        fs.add_dir(Path::new("/home")).expect("add /home");
+        let home = PathBuf::from("/home/test");
+        fs.add_dir(&home).expect("add home");
+        // `.cache` sorts first among directories and is hidden, so the first
+        // *visible* row is `Documents` at stable index 1.
+        fs.add_dir(&home.join(".cache")).expect("add .cache");
+        fs.add_dir(&home.join("Documents")).expect("add Documents");
+        fs.add_file(&home.join("alpha.txt"), 30)
+            .expect("add alpha.txt");
+        FileManagerModel::new(Box::new(fs))
+    }
+
+    #[test]
+    fn displayed_rows_carry_stable_entry_indices() {
+        let model = fixture_model();
+        let (texts, map) = grid_rows(&model);
+        assert_eq!(texts.len(), 2, "hidden entries are excluded: {texts:?}");
+        assert!(
+            texts[0].contains("Documents"),
+            "first visible row: {texts:?}"
+        );
+        // The row position is not the entry index (the FS-310 regression).
+        assert_eq!(model.entries()[0].name, ".cache");
+        assert_eq!(map, vec![Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn select_by_row_text_maps_through_the_displayed_rows() {
+        let model = fixture_model();
+        let (texts, map) = grid_rows(&model);
+        // Simulates the fallback path where only the row text is known.
+        let row = texts
+            .iter()
+            .position(|text| text.ends_with("alpha.txt"))
+            .expect("alpha.txt row");
+        assert_eq!(map.get(row).copied().flatten(), Some(2));
     }
 }
 

@@ -286,6 +286,10 @@ pub trait Backend {
         vertical: bool,
         horizontal: bool,
     ) -> GuiResult<()>;
+    /// Sets the uniform spacing between a flow container's children.
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()>;
+    /// Sets the uniform inset between a container's edges and its children.
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()>;
     /// Draws a built-in colored 3D cube demo into a Vulkan canvas widget.
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()>;
     /// Sets the scene content for a `WidgetKind::Canvas` widget.
@@ -1441,6 +1445,53 @@ impl<B: Backend> Ui<B> {
             }
         }
         self.backend.set_container_direction(widget_id, direction)
+    }
+
+    /// Sets the uniform spacing between a flow container's children, in
+    /// logical pixels (`Container`, `GroupBox`). Negative values clamp to 0.
+    ///
+    /// The shared model keeps the taffy tree in sync (both axes) so
+    /// `compute_layout` and the native auto-layout agree, mirroring
+    /// [`Ui::set_container_direction`]. Lanes that position children through
+    /// the computed layout honour this directly; lanes with native boxes map
+    /// it to their own spacing (GTK box `spacing`).
+    pub fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ContainerGap)?;
+        let gap = gap.max(0);
+        spec.container_gap = Some(gap);
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                let length = taffy::style::LengthPercentage::length(gap as f32);
+                style.gap = taffy::geometry::Size {
+                    width: length,
+                    height: length,
+                };
+                let _ = self.taffy.set_style(node, style);
+            }
+        }
+        self.backend.set_container_gap(widget_id, gap)
+    }
+
+    /// Sets the uniform inset between a flow container's edges and its flow
+    /// children, in logical pixels (`Container`, `GroupBox`). Negative values
+    /// clamp to 0.
+    pub fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ContainerPadding)?;
+        let padding = padding.max(0);
+        spec.container_padding = Some(padding);
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                let length = taffy::style::LengthPercentage::length(padding as f32);
+                style.padding = taffy::geometry::Rect {
+                    left: length,
+                    right: length,
+                    top: length,
+                    bottom: length,
+                };
+                let _ = self.taffy.set_style(node, style);
+            }
+        }
+        self.backend.set_container_padding(widget_id, padding)
     }
 
     /// Sets scroll configuration for a container widget.

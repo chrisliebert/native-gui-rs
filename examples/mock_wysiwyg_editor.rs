@@ -329,8 +329,191 @@ fn main() {
         "node frame plus handle squares"
     );
 
+    // 17. Autosave journal kill-test (PLAN-003 / B-294): a session commits
+    // edits, flushes at rest, and "crashes" without saving; recovery returns
+    // the exact committed document with zero loss.
+    use wysiwyg_editor::journal;
+    let kill_dir = std::env::temp_dir().join(format!("ngrs-wysiwyg-kill-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&kill_dir);
+    let kill_journal = journal::journal_path(&kill_dir);
+    let kill_design = kill_dir.join("design.ngrs-design.json");
+    let committed_checkpoint;
+    {
+        let mut dying = EditorShell::new("Kill test");
+        dying.enable_autosave(
+            kill_journal.clone(),
+            Some(kill_design.clone()),
+            journal::DEFAULT_DEBOUNCE_MS,
+        );
+        dying.arm(WidgetKind::Button);
+        let placed = dying.pointer_down((40, 24)).expect("armed click places");
+        let placed_id = match &placed {
+            EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+            _ => panic!("placement emits AddNode"),
+        };
+        assert!(dying.set_text(placed_id, Some("Journaled".to_owned())));
+        dying.pointer_up((40, 24));
+        assert!(dying.is_dirty(), "committed edits are unsaved");
+        committed_checkpoint = dying.checkpoint();
+        assert!(
+            dying.autosave_flush(0).expect("flush at rest").is_ok(),
+            "the at-rest flush writes the committed state"
+        );
+        assert_eq!(dying.autosave.as_ref().unwrap().writes(), 1);
+        // Crash: the shell is dropped without `save_to`.
+    }
+    let recovered = journal::read(&kill_journal).expect("journal recovers after the crash");
+    assert_eq!(
+        recovered.snapshot.checkpoint, committed_checkpoint,
+        "every committed edit is journaled"
+    );
+    let mut reborn = EditorShell::new("Kill test");
+    reborn.enable_autosave(
+        kill_journal.clone(),
+        Some(kill_design.clone()),
+        journal::DEFAULT_DEBOUNCE_MS,
+    );
+    reborn.adopt(recovered.snapshot.document);
+    assert_eq!(reborn.doc.nodes.len(), 2, "window + placed button survive");
+    assert!(reborn
+        .doc
+        .nodes
+        .iter()
+        .any(|node| node.props.text.as_deref() == Some("Journaled")));
+    assert!(reborn.is_dirty(), "a recovered design differs from the file");
+    assert!(matches!(
+        reborn.notice(),
+        Some(wysiwyg_editor::shell::ShellNotice::Recovered)
+    ));
+
+    // 18. Debounced writes coalesce rapid commits; the window elapses before
+    // the next automatic write, and the journal then holds the newest state.
+    {
+        let deb_journal = journal::journal_path(&kill_dir.join("debounce"));
+        let mut editor = EditorShell::new("Debounce");
+        editor.enable_autosave(deb_journal.clone(), None, 5_000);
+        editor.arm(WidgetKind::Label);
+        let placed = editor.pointer_down((16, 16)).expect("placement");
+        let label_id = match &placed {
+            EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+            _ => panic!("placement emits AddNode"),
+        };
+        editor
+            .autosave_tick(0)
+            .expect("first commit is due immediately")
+            .expect("first write");
+        let writes = editor.autosave.as_ref().unwrap().writes();
+        assert!(editor.set_text(label_id, Some("A".to_owned())));
+        assert!(editor.set_text(label_id, Some("B".to_owned())));
+        assert!(
+            editor.autosave_tick(1_000).is_none(),
+            "within the debounce window nothing is written"
+        );
+        assert!(editor.autosave_tick(4_999).is_none());
+        assert_eq!(editor.autosave.as_ref().unwrap().writes(), writes);
+        editor
+            .autosave_tick(5_000)
+            .expect("window elapsed")
+            .expect("second write");
+        assert_eq!(editor.autosave.as_ref().unwrap().writes(), writes + 1);
+        let latest = journal::read(&deb_journal).expect("latest journal");
+        assert!(
+            latest
+                .snapshot
+                .document
+                .nodes
+                .iter()
+                .any(|node| node.props.text.as_deref() == Some("B")),
+            "the debounced write carries the newest committed state"
+        );
+    }
+
+    // 19. A corrupted current file falls back to the last-good backup.
+    {
+        let fallback_journal = journal::journal_path(&kill_dir.join("fallback"));
+        let mut editor = EditorShell::new("Fallback");
+        editor.enable_autosave(fallback_journal.clone(), None, 0);
+        editor.arm(WidgetKind::Label);
+        editor.pointer_down((16, 16));
+        editor.autosave_flush(0).expect("first").expect("write");
+        editor.arm(WidgetKind::Label);
+        editor.pointer_down((48, 16));
+        editor.autosave_flush(1).expect("second").expect("write");
+        std::fs::write(&fallback_journal, "{ this is not a journal")
+            .expect("corrupt the current file");
+        let recovery = journal::read(&fallback_journal).expect("backup recovery");
+        assert!(recovery.from_backup, "the fallback is flagged");
+        assert_eq!(recovery.snapshot.checkpoint, 1, "the backup is one write old");
+        assert_eq!(recovery.snapshot.document.nodes.len(), 2);
+    }
+
+    // 20. Save and load clear the journal; reset journals the fresh document.
+    {
+        let life_journal = journal::journal_path(&kill_dir.join("lifecycle"));
+        let life_design = kill_dir.join("lifecycle").join("design.ngrs-design.json");
+        let mut editor = EditorShell::new("Lifecycle");
+        editor.enable_autosave(life_journal.clone(), Some(life_design.clone()), 10);
+        editor.arm(WidgetKind::Button);
+        editor.pointer_down((32, 32));
+        assert!(editor.is_dirty());
+        editor.autosave_flush(0).expect("flush").expect("write");
+        assert!(life_journal.exists());
+        editor.save_to(&life_design).expect("save");
+        assert!(!editor.is_dirty(), "save is the dirty baseline");
+        assert!(!life_journal.exists(), "save clears the journal");
+
+        let button_id = editor
+            .doc
+            .nodes
+            .iter()
+            .find(|node| node.kind == WidgetKind::Button)
+            .map(|node| node.id)
+            .expect("the placed button");
+        assert!(editor.set_text(button_id, Some("Again".to_owned())));
+        editor.autosave_flush(1).expect("flush").expect("write");
+        assert!(life_journal.exists());
+        editor.load_from(&life_design).expect("load");
+        assert!(!life_journal.exists(), "load clears the journal");
+        assert!(!editor.is_dirty());
+
+        editor.reset("Fresh");
+        editor.autosave_flush(2).expect("flush").expect("write");
+        let fresh = journal::read(&life_journal).expect("fresh journal");
+        assert_eq!(fresh.snapshot.document.nodes.len(), 1, "empty root only");
+        assert!(editor.is_dirty(), "a new document is unsaved work");
+    }
+
+    // 21. A newer-version journal is refused and never overwritten.
+    {
+        let newer_journal = journal::journal_path(&kill_dir.join("newer"));
+        std::fs::create_dir_all(newer_journal.parent().unwrap()).expect("journal dir");
+        let newer = r#"{"schema":"ngrs-design-journal","version":99,
+            "checkpoint":1,"designPath":null,"document":{}}"#;
+        std::fs::write(&newer_journal, newer).expect("write newer journal");
+        assert!(matches!(
+            journal::inspect(&newer_journal),
+            journal::Inspect::RefusedNewer(99)
+        ));
+        assert!(journal::read(&newer_journal).is_none());
+        let mut editor = EditorShell::new("Newer");
+        editor.enable_autosave(newer_journal.clone(), None, 0);
+        editor.arm(WidgetKind::Label);
+        editor.pointer_down((16, 16));
+        let err = editor
+            .autosave_flush(0)
+            .expect("flush attempted")
+            .expect_err("the newer journal must be refused");
+        assert!(err.contains("version 99"), "{err}");
+        assert_eq!(
+            std::fs::read_to_string(&newer_journal).expect("read back"),
+            newer,
+            "the newer journal is untouched"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&kill_dir);
+
     println!(
-        "mock_wysiwyg_editor PASS — 16 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 21 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()

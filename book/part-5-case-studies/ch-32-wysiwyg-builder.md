@@ -13,6 +13,7 @@ incremental adoption — appears in it at least once, solved and tested.
 - Commands: apply/invert, history caps, and gesture coalescing.
 - Interaction: a five-state machine with thresholds and snapping.
 - The shell: palette, canvas, inspector, preview — wired to one document.
+- The resilience layer: an autosave journal with crash recovery, and the dirty guard around destructive actions.
 - Coverage as a generated artifact, and the twin's scenarios.
 - The testing lesson this project learned here the hard way.
 
@@ -60,7 +61,9 @@ the schema/version gate; window title and dimension bounds; a node-count cap (10
 unique non-zero ids; exactly one parentless `Window`; parent existence plus a cycle
 walk; unique z per sibling group. Field-level validation produces **path-addressed
 errors** ("`nodes[3].props.label`: expected string") — the format an editor UI can
-point at.
+point at. The autosave work later earned one of these invariants its own regression
+test: two palette placements used to share `z: 0`, so saving any multi-placement
+design failed validation until placement started assigning the next sibling order.
 
 The JSON layer (`json.rs`) mirrors the model with camelCase serde and
 `deny_unknown_fields`, maps `WidgetKind` by exact variant name, and on load:
@@ -128,6 +131,13 @@ them by name; fixing them was part of the row).
 - **Preview** — a live window rendered from the document via
   `preview::apply_preview`, so what you design is what the runtime builds — the
   editor's own acceptance test, sitting in the UI.
+- **Resilience** — a versioned autosave journal (`journal.rs`) in the app-data
+  folder records every committed state: atomic temp-file-plus-rename writes keep a
+  last-good backup, commits coalesce behind a debounce while a gesture runs, and the
+  shell force-flushes whenever the interaction machine goes idle — so a kill never
+  loses a committed edit. Launch inspects the journal and offers **Recover /
+  Discard / Later**; a journal written by a newer version is refused untouched; and
+  New, Open, and Exit ask through a confirm dialog before discarding unsaved work.
 
 ## Coverage as a generated artifact
 
@@ -171,6 +181,8 @@ harder," it was converting the class into a convention.
   snap); canvas events drive it, the document's hit-test decides targets.
 - The shell wires palette/canvas/tree/inspector/preview to **one document through
   commands** — field editors never mutate state directly.
+- The resilience layer journals committed edits atomically and recovers them after
+  a crash; destructive actions pass a dirty guard first.
 - The coverage ledger is generated and drift-tested; the example-target testing gap
   became policy after it hid a red suite.
 
@@ -186,9 +198,13 @@ harder," it was converting the class into a convention.
    document → canvas re-render → preview update. Count the layers; then find one
    place where a direct mutation would have been tempting and note what would have
    broken (undo? validation? preview?).
+4. Place two widgets, make a third edit, then kill the editor process without
+   saving and relaunch it: the recovery prompt offers the committed state back.
+   Read `journal.rs` and explain why the at-rest flush — not the debounce — is what
+   makes the zero-loss claim true.
 
 *Sources:* `docs/wysiwyg-editor-design.md`, `docs/wysiwyg-coverage.md`,
 `examples/common/wysiwyg_editor/*`, `examples/gui_wysiwyg_editor.rs`,
-`examples/mock_wysiwyg_editor.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`).
+`examples/mock_wysiwyg_editor.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →

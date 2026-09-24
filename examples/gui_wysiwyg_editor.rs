@@ -59,6 +59,7 @@ mod wysiwyg_editor;
 ))]
 fn main() {
     use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
+    use wysiwyg_editor::journal;
     use wysiwyg_editor::shell::{EditorShell, ShellNotice};
 
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
@@ -200,6 +201,86 @@ fn main() {
         })
         .unwrap_or_else(|_| PathBuf::from("design.ngrs-design.json"));
 
+    // --- Autosave journal and crash recovery (PLAN-003 / B-294) ---------
+    let journal_file = design_file.with_file_name(journal::JOURNAL_FILE_NAME);
+    shell.enable_autosave(
+        journal_file.clone(),
+        Some(design_file.clone()),
+        journal::DEFAULT_DEBOUNCE_MS,
+    );
+    let mut recovery = match journal::inspect(&journal_file) {
+        journal::Inspect::Recovered(found) => Some(found),
+        journal::Inspect::RefusedNewer(version) => {
+            // Leave the newer journal untouched for the build that wrote it.
+            let _ = ui.set_text(
+                status,
+                &format!("Ignored autosave journal v{version} (written by a newer build)"),
+            );
+            None
+        }
+        journal::Inspect::Missing => None,
+    };
+    let mut recovery_window: Option<WidgetId> = None;
+    let mut recovery_buttons: Option<(WidgetId, WidgetId, WidgetId)> = None;
+    if let Some(found) = &recovery {
+        let prompt_window = ui
+            .create(WidgetKind::Window, Some("Recover autosaved design?"))
+            .expect("create recovery window");
+        let prompt_col = ui
+            .create(WidgetKind::Container, None)
+            .expect("create recovery column");
+        ui.set_container_direction(prompt_col, ContainerDirection::Vertical)
+            .expect("recovery column direction");
+        let origin = found
+            .snapshot
+            .design_path
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "(never saved)".to_owned());
+        let summary = format!(
+            "An autosave journal from a previous session holds {} node(s) and {} committed edit(s).\nDesign: {origin}{}",
+            found.snapshot.document.nodes.len(),
+            found.snapshot.checkpoint,
+            if found.from_backup {
+                "\nRecovered from the last-good backup: the newest journal was unreadable."
+            } else {
+                ""
+            },
+        );
+        let prompt_label = ui
+            .create(WidgetKind::Label, Some(&summary))
+            .expect("create recovery label");
+        let prompt_row = ui
+            .create(WidgetKind::Container, None)
+            .expect("create recovery row");
+        ui.set_container_direction(prompt_row, ContainerDirection::Horizontal)
+            .expect("recovery row direction");
+        let recover_btn = ui
+            .create(WidgetKind::Button, Some("Recover autosave"))
+            .expect("create recover button");
+        let discard_btn = ui
+            .create(WidgetKind::Button, Some("Discard autosave"))
+            .expect("create discard button");
+        let later_btn = ui
+            .create(WidgetKind::Button, Some("Later"))
+            .expect("create later button");
+        ui.attach(prompt_window, prompt_col)
+            .expect("attach recovery column");
+        ui.attach(prompt_col, prompt_label)
+            .expect("attach recovery label");
+        ui.attach(prompt_col, prompt_row)
+            .expect("attach recovery row");
+        ui.attach(prompt_row, recover_btn)
+            .expect("attach recover button");
+        ui.attach(prompt_row, discard_btn)
+            .expect("attach discard button");
+        ui.attach(prompt_row, later_btn)
+            .expect("attach later button");
+        ui.show(prompt_window).expect("show recovery prompt");
+        recovery_window = Some(prompt_window);
+        recovery_buttons = Some((recover_btn, discard_btn, later_btn));
+    }
+
     fn node_depth(doc: &DesignDocument, id: NodeId) -> usize {
         let mut depth = 0usize;
         let mut cursor = Some(id);
@@ -272,6 +353,7 @@ fn main() {
             ShellNotice::Redone => "Redo".to_owned(),
             ShellNotice::PropEdited(id) => format!("Edited #{}", id.0),
             ShellNotice::Loaded => "Opened design".to_owned(),
+            ShellNotice::Recovered => "Recovered autosave".to_owned(),
             ShellNotice::Reset => "New design".to_owned(),
         }
     }
@@ -311,8 +393,16 @@ fn main() {
         ToggleInspectorChecked,
         OpenChooser,
         Load(PathBuf),
+        LoadNow(PathBuf),
         Save,
         New,
+        NewNow,
+        Exit,
+        ExitNow,
+        RecoverJournal,
+        DiscardJournal,
+        LaterJournal,
+        DialogResponse { token: u64, confirmed: bool },
         RunPreview,
     }
 
@@ -336,6 +426,11 @@ fn main() {
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut tree_dirty = true;
     let mut scene_dirty = false;
+    // Dirty-guard correlation: one modal confirm at a time (PLAN-003).
+    let mut confirm_token: Option<u64> = None;
+    let mut confirm_action: Option<Action> = None;
+    // Monotonic clock for the journal's debounce.
+    let autosave_clock = std::time::Instant::now();
 
     while !should_exit.get() {
         if evidence_mode {
@@ -377,6 +472,12 @@ fn main() {
                         actions.push(Action::ApplyInspectorText(None));
                     } else if widget_id == inspector_toggle {
                         actions.push(Action::ToggleInspectorChecked);
+                    } else if Some(widget_id) == recovery_buttons.map(|(recover, _, _)| recover) {
+                        actions.push(Action::RecoverJournal);
+                    } else if Some(widget_id) == recovery_buttons.map(|(_, discard, _)| discard) {
+                        actions.push(Action::DiscardJournal);
+                    } else if Some(widget_id) == recovery_buttons.map(|(_, _, later)| later) {
+                        actions.push(Action::LaterJournal);
                     }
                 }
                 UiEvent::SelectionChanged {
@@ -418,6 +519,9 @@ fn main() {
                 UiEvent::TextSubmitted { widget_id, text } if widget_id == inspector_input => {
                     actions.push(Action::ApplyInspectorText(Some(text)));
                 }
+                UiEvent::DialogResponse { token, confirmed } => {
+                    actions.push(Action::DialogResponse { token, confirmed });
+                }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     if item_id == mi_undo {
                         actions.push(Action::Undo);
@@ -432,12 +536,16 @@ fn main() {
                     } else if item_id == mi_preview {
                         actions.push(Action::RunPreview);
                     } else if item_id == mi_exit {
-                        should_exit.set(true);
+                        actions.push(Action::Exit);
                     }
                 }
                 UiEvent::WindowClosed { widget_id } => {
                     if widget_id == window {
                         should_exit.set(true);
+                    } else if Some(widget_id) == recovery_window {
+                        // Closing the prompt keeps the journal on disk; the
+                        // prompt returns next launch (no data loss).
+                        recovery_window = None;
                     } else {
                         preview_windows.retain(|id| *id != widget_id);
                     }
@@ -535,7 +643,27 @@ fn main() {
                 Action::OpenChooser => {
                     let _ = ui.activate(open_button);
                 }
-                Action::Load(path) => match shell.load_from(&path) {
+                Action::Load(path) => {
+                    // Dirty guard: opening replaces the document, so ask first
+                    // when committed edits are unsaved.
+                    if shell.is_dirty() {
+                        match ui.show_confirm_dialog(
+                            "Discard changes?",
+                            "Opening a design discards the current unsaved changes. The autosave journal keeps them recoverable.",
+                        ) {
+                            Ok(token) => {
+                                confirm_token = Some(token);
+                                confirm_action = Some(Action::LoadNow(path));
+                            }
+                            Err(err) => {
+                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
+                            }
+                        }
+                    } else {
+                        pending.borrow_mut().push(Action::LoadNow(path));
+                    }
+                }
+                Action::LoadNow(path) => match shell.load_from(&path) {
                     Ok(()) => {
                         tree_dirty = true;
                         scene_dirty = true;
@@ -554,11 +682,99 @@ fn main() {
                     }
                 },
                 Action::New => {
+                    if shell.is_dirty() {
+                        match ui.show_confirm_dialog(
+                            "Discard changes?",
+                            "Creating a new design discards the current unsaved changes. The autosave journal keeps them recoverable.",
+                        ) {
+                            Ok(token) => {
+                                confirm_token = Some(token);
+                                confirm_action = Some(Action::NewNow);
+                            }
+                            Err(err) => {
+                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
+                            }
+                        }
+                    } else {
+                        pending.borrow_mut().push(Action::NewNow);
+                    }
+                }
+                Action::NewNow => {
                     shell.reset("Untitled");
                     inspector_draft.clear();
                     tree_dirty = true;
                     scene_dirty = true;
                     let _ = ui.set_text(status, "New document");
+                }
+                Action::Exit => {
+                    if shell.is_dirty() {
+                        match ui.show_confirm_dialog(
+                            "Exit with unsaved changes?",
+                            "Exiting discards the current unsaved changes; the autosave journal keeps them recoverable on the next launch.",
+                        ) {
+                            Ok(token) => {
+                                confirm_token = Some(token);
+                                confirm_action = Some(Action::ExitNow);
+                            }
+                            Err(err) => {
+                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
+                            }
+                        }
+                    } else {
+                        should_exit.set(true);
+                    }
+                }
+                Action::ExitNow => should_exit.set(true),
+                Action::DialogResponse { token, confirmed } => {
+                    if confirm_token == Some(token) {
+                        confirm_token = None;
+                        let next = confirm_action.take();
+                        if confirmed {
+                            if let Some(next) = next {
+                                pending.borrow_mut().push(next);
+                            }
+                        } else {
+                            let _ = ui.set_text(status, "Kept the current design");
+                        }
+                    }
+                }
+                Action::RecoverJournal => {
+                    if let Some(found) = recovery.take() {
+                        shell.adopt(found.snapshot.document);
+                        inspector_draft.clear();
+                        tree_dirty = true;
+                        scene_dirty = true;
+                        if let Some(prompt) = recovery_window.take() {
+                            let _ = ui.hide(prompt);
+                        }
+                        let _ = ui.set_text(
+                            status,
+                            &format!(
+                                "Recovered autosave ({} committed edit(s)){}",
+                                found.snapshot.checkpoint,
+                                if found.from_backup {
+                                    ", from the last-good backup"
+                                } else {
+                                    ""
+                                },
+                            ),
+                        );
+                    }
+                }
+                Action::DiscardJournal => {
+                    journal::clear(&journal_file);
+                    recovery = None;
+                    if let Some(prompt) = recovery_window.take() {
+                        let _ = ui.hide(prompt);
+                    }
+                    let _ = ui.set_text(status, "Autosave discarded");
+                }
+                Action::LaterJournal => {
+                    if let Some(prompt) = recovery_window.take() {
+                        let _ = ui.hide(prompt);
+                    }
+                    // The journal stays on disk: nothing is lost, and the
+                    // prompt returns on the next launch.
                 }
                 Action::RunPreview => {
                     // Live preview in the same Ui: the document's window is a
@@ -602,8 +818,25 @@ fn main() {
             scene_dirty = false;
         }
 
+        // Autosave journal (PLAN-003): debounced while a gesture is active,
+        // forced at rest so committed edits are on disk before the editor
+        // goes quiet.
+        let now_ms = autosave_clock.elapsed().as_millis() as u64;
+        let autosave_result = if shell.interaction_idle() {
+            shell.autosave_flush(now_ms)
+        } else {
+            shell.autosave_tick(now_ms)
+        };
+        if let Some(Err(err)) = autosave_result {
+            let _ = ui.set_text(status, &format!("Autosave failed: {err}"));
+        }
+
         std::thread::sleep(std::time::Duration::from_millis(16));
     }
+
+    // Final safety flush: a close that skipped the last tick still journals
+    // the committed edits (PLAN-003).
+    let _ = shell.autosave_flush(autosave_clock.elapsed().as_millis() as u64);
 }
 
 #[cfg(not(any(

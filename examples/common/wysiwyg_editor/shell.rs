@@ -10,7 +10,7 @@
 //! Everything here is pure Rust over the design model; the native shell only
 //! forwards `UiEvent`s and renders `scene()`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use native_gui_rs::{CanvasPrimitive, CanvasRect, CanvasScene, Color, WidgetKind};
 
@@ -19,6 +19,7 @@ use super::document::{DesignDocument, DesignNode, LayoutProps, NodeId};
 use super::interaction::{
     hit_handle, hit_test, Handle, Interaction, DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX,
 };
+use super::journal::{Autosave, Snapshot};
 
 /// Canvas extent in design units (must match the shell's canvas size).
 pub const SCENE_WIDTH: i32 = 720;
@@ -49,6 +50,8 @@ pub enum ShellNotice {
     PropEdited(NodeId),
     /// A design was loaded from disk.
     Loaded,
+    /// The document was adopted from the autosave journal (PLAN-003).
+    Recovered,
     /// A fresh document replaced the current one.
     Reset,
 }
@@ -61,6 +64,12 @@ pub struct EditorShell {
     pub selected: Option<NodeId>,
     /// Palette kind armed for the next canvas click.
     pub armed: Option<WidgetKind>,
+    /// Autosave journal state when enabled (PLAN-003 / B-294).
+    pub autosave: Option<Autosave>,
+    /// Committed-edit counter; bumps on every document change.
+    checkpoint: u64,
+    /// Checkpoint value at the last save/load (dirty guard baseline).
+    saved_checkpoint: u64,
     notice: Option<ShellNotice>,
 }
 
@@ -73,6 +82,9 @@ impl EditorShell {
             interaction: Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX),
             selected: None,
             armed: None,
+            autosave: None,
+            checkpoint: 0,
+            saved_checkpoint: 0,
             notice: None,
         }
     }
@@ -85,6 +97,88 @@ impl EditorShell {
     /// The last operation, for status text.
     pub fn notice(&self) -> Option<&ShellNotice> {
         self.notice.as_ref()
+    }
+
+    /// Enables the autosave journal (PLAN-003 / B-294). `debounce_ms`
+    /// coalesces rapid commits while a gesture is active; the editor flushes
+    /// at rest through [`Self::autosave_flush`].
+    pub fn enable_autosave(
+        &mut self,
+        path: PathBuf,
+        design_path: Option<PathBuf>,
+        debounce_ms: u64,
+    ) {
+        self.autosave = Some(Autosave::new(path, design_path, debounce_ms));
+    }
+
+    /// Committed-edit counter (increments on every document change).
+    pub fn checkpoint(&self) -> u64 {
+        self.checkpoint
+    }
+
+    /// True when committed edits exist since the last save or load
+    /// (dirty-guard baseline for New/Open/Exit).
+    pub fn is_dirty(&self) -> bool {
+        self.checkpoint != self.saved_checkpoint
+    }
+
+    /// True when no drag/resize gesture is in flight.
+    pub fn interaction_idle(&self) -> bool {
+        matches!(
+            self.interaction.state,
+            super::interaction::InteractionState::Idle
+        )
+    }
+
+    /// Records one committed document change: bumps the checkpoint and marks
+    /// the autosave journal dirty.
+    fn commit(&mut self) {
+        self.checkpoint += 1;
+        if let Some(autosave) = self.autosave.as_mut() {
+            autosave.mark_dirty();
+        }
+    }
+
+    fn autosave_snapshot(&self) -> Snapshot {
+        Snapshot {
+            document: self.doc.clone(),
+            design_path: self
+                .autosave
+                .as_ref()
+                .and_then(|autosave| autosave.design_path().map(Path::to_path_buf)),
+            checkpoint: self.checkpoint,
+        }
+    }
+
+    /// Debounced journal tick: writes only when the debounce window elapsed.
+    /// `None` = nothing due; `Some(Err)` keeps the journal pending.
+    pub fn autosave_tick(&mut self, now_ms: u64) -> Option<Result<(), String>> {
+        if !self.autosave.as_ref()?.due(now_ms) {
+            return None;
+        }
+        let snapshot = self.autosave_snapshot();
+        self.autosave.as_mut()?.flush(&snapshot, now_ms, false)
+    }
+
+    /// Forced journal write, called when the editor is at rest so a crash
+    /// can never lose a committed edit once the user stops interacting.
+    pub fn autosave_flush(&mut self, now_ms: u64) -> Option<Result<(), String>> {
+        self.autosave.as_ref()?;
+        let snapshot = self.autosave_snapshot();
+        self.autosave.as_mut()?.flush(&snapshot, now_ms, true)
+    }
+
+    /// Adopts a document recovered from the journal (PLAN-003): history and
+    /// selection reset, the document stays dirty (the file on disk differs),
+    /// and the journal stays enabled so later edits keep recovering.
+    pub fn adopt(&mut self, document: DesignDocument) {
+        self.doc = document;
+        self.history = History::new(DEFAULT_HISTORY_CAP);
+        self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
+        self.selected = None;
+        self.armed = None;
+        self.commit();
+        self.notice = Some(ShellNotice::Recovered);
     }
 
     /// Pointer-down: placement, handle grab, node selection, or marquee
@@ -105,6 +199,7 @@ impl EditorShell {
             let command = self.prepare_placement(command, pos);
             command.apply(&mut self.doc);
             self.history.push(command.clone(), false);
+            self.commit();
             if let EditorCommand::AddNode { nodes, .. } = &command {
                 if let Some(node) = nodes.first() {
                     self.selected = Some(node.id);
@@ -124,6 +219,7 @@ impl EditorShell {
         let command = self.interaction.pointer_move(pos)?;
         command.apply(&mut self.doc);
         self.history.push(command.clone(), true);
+        self.commit();
         self.notice = Some(match &command {
             EditorCommand::MoveNode { id, .. } => ShellNotice::Moved(*id),
             EditorCommand::ResizeNode { id, .. } => ShellNotice::Resized(*id),
@@ -165,6 +261,7 @@ impl EditorShell {
             return false;
         }
         self.sync_selection();
+        self.commit();
         self.notice = Some(ShellNotice::Undone);
         true
     }
@@ -175,18 +272,20 @@ impl EditorShell {
             return false;
         }
         self.sync_selection();
+        self.commit();
         self.notice = Some(ShellNotice::Redone);
         true
     }
 
-    /// Replaces the document with a fresh empty one.
+    /// Replaces the document with a fresh empty one (the caller owns the
+    /// dirty-guard prompt); the fresh document is dirty and journaled.
     pub fn reset(&mut self, title: &str) {
-        let fresh = Self::new(title);
-        self.doc = fresh.doc;
-        self.history = fresh.history;
-        self.interaction = fresh.interaction;
+        self.doc = DesignDocument::new(title);
+        self.history = History::new(DEFAULT_HISTORY_CAP);
+        self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         self.selected = None;
         self.armed = None;
+        self.commit();
         self.notice = Some(ShellNotice::Reset);
     }
 
@@ -218,12 +317,15 @@ impl EditorShell {
         };
         command.apply(&mut self.doc);
         self.history.push(command, false);
+        self.commit();
         self.notice = Some(ShellNotice::PropEdited(id));
         true
     }
 
-    /// Saves the design as versioned JSON (the File > Save path).
-    pub fn save_to(&self, path: &Path) -> Result<(), String> {
+    /// Saves the design as versioned JSON (the File > Save path). A
+    /// successful save clears the autosave journal: the file is now the
+    /// committed state.
+    pub fn save_to(&mut self, path: &Path) -> Result<(), String> {
         let json = super::json::save(&self.doc).map_err(format_errors)?;
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -231,7 +333,12 @@ impl EditorShell {
                     .map_err(|error| format!("{}: {error}", parent.display()))?;
             }
         }
-        std::fs::write(path, json).map_err(|error| format!("{}: {error}", path.display()))
+        std::fs::write(path, json).map_err(|error| format!("{}: {error}", path.display()))?;
+        self.saved_checkpoint = self.checkpoint;
+        if let Some(autosave) = self.autosave.as_mut() {
+            autosave.clear();
+        }
+        Ok(())
     }
 
     /// Loads a design from disk (the File > Open path), resetting history and
@@ -245,6 +352,11 @@ impl EditorShell {
         self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         self.selected = None;
         self.armed = None;
+        self.commit();
+        self.saved_checkpoint = self.checkpoint;
+        if let Some(autosave) = self.autosave.as_mut() {
+            autosave.clear();
+        }
         self.notice = Some(ShellNotice::Loaded);
         Ok(())
     }
@@ -377,6 +489,9 @@ impl EditorShell {
                 width: PLACED_SIZE.0,
                 height: PLACED_SIZE.1,
             };
+            // The placeholder carries `z: 0`; sibling placements must stack,
+            // or the document (and its JSON/journal) fails validation.
+            node.z = self.doc.next_z(node.parent);
         }
         EditorCommand::AddNode { nodes, index }
     }
@@ -547,6 +662,73 @@ mod tests {
         shell.load_from(&path).expect("load");
         assert_eq!(shell.doc.nodes.len(), 2);
         assert!(!shell.undo(), "load resets the history");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn sibling_placements_stack_and_save() {
+        let mut shell = EditorShell::new("Stack");
+        shell.arm(WidgetKind::Label);
+        let first = shell.pointer_down((16, 16)).expect("first placement");
+        shell.arm(WidgetKind::Label);
+        let second = shell.pointer_down((48, 16)).expect("second placement");
+        let (first_id, second_id) = match (&first, &second) {
+            (EditorCommand::AddNode { nodes: a, .. }, EditorCommand::AddNode { nodes: b, .. }) => {
+                (a[0].id, b[0].id)
+            }
+            _ => panic!("placements emit AddNode"),
+        };
+        assert_ne!(first_id, second_id);
+        assert_ne!(
+            shell.doc.find_node(first_id).unwrap().z,
+            shell.doc.find_node(second_id).unwrap().z,
+            "sibling placements get distinct stacking order"
+        );
+        // Regression (found by the B-294 journal): two sibling placements used
+        // to share `z: 0`, which made `json::save` — and therefore Save and the
+        // journal — refuse the document.
+        let path = std::env::temp_dir().join(format!(
+            "ngrs-shell-stack-{}.ngrs-design.json",
+            std::process::id()
+        ));
+        shell.save_to(&path).expect("two sibling placements save");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn checkpoint_tracks_dirty_saves_loads_and_recovery() {
+        let (mut shell, button) = shell_with_button();
+        assert!(!shell.is_dirty(), "a fresh shell has nothing to save");
+
+        // Committed edits move the checkpoint.
+        assert!(shell.set_text(button, Some("Draft".to_owned())));
+        assert!(shell.is_dirty());
+        let after_edit = shell.checkpoint();
+
+        // Save is the dirty baseline.
+        let path = std::env::temp_dir().join(format!(
+            "ngrs-shell-dirty-{}.ngrs-design.json",
+            std::process::id()
+        ));
+        shell.save_to(&path).expect("save");
+        assert!(!shell.is_dirty());
+        assert_eq!(shell.checkpoint(), after_edit, "save does not edit");
+
+        // Undo/redo and adopt are commits too.
+        assert!(shell.undo());
+        assert!(shell.is_dirty());
+        assert!(shell.redo());
+        let mut adopted = shell.doc.clone();
+        let adopted_root = adopted.window_node().map(|window| window.id).unwrap();
+        adopted.add_node(DesignNode::new(NodeId(0), WidgetKind::Label, Some(adopted_root)));
+        shell.adopt(adopted);
+        assert!(shell.is_dirty(), "a recovered design differs from the file");
+        assert!(matches!(shell.notice(), Some(ShellNotice::Recovered)));
+        assert!(!shell.undo(), "adopt resets the history");
+
+        // Loading a file is the new baseline.
+        shell.load_from(&path).expect("load");
+        assert!(!shell.is_dirty());
         let _ = std::fs::remove_file(&path);
     }
 }
