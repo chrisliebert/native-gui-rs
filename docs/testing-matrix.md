@@ -270,7 +270,7 @@ walkthrough's own PASS/FAIL totals, run with default features):
 | `mock_calculator` | 14 | |
 | `mock_calendar_planner` | 9 | |
 | `mock_controls_lab` | 34 | the audit's one live find: the stale "six layout widgets" assertion now checks the seven Layout names (`Toolbar` joined the catalog) |
-| `mock_file_manager` | 13 | |
+| `mock_file_manager` | 15 | the last two scenarios drive real worker threads through the `UiProxy`/`TaskToken` pipeline (`B-487`) |
 | `mock_folder_watcher` | 8 | |
 | `mock_keyboard` | 30 | |
 | `mock_notepad` | 15 | |

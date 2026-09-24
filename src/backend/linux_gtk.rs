@@ -258,19 +258,20 @@ fn store_accessible_props(
 }
 
 /// Applies the stored accessible properties for `widget_id`, now when the
-/// widget is realized and on its realize signal otherwise.
+/// widget is mapped and on its map signal otherwise. GTK wires the AT
+/// context during mapping, so updates made before then are dropped.
 fn apply_accessible_props(
     store: &Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
     widget_id: WidgetId,
     target: &gtk::Widget,
 ) {
-    if target.is_realized() {
+    if target.is_mapped() {
         update_accessible_props(&store.borrow(), widget_id, target);
         return;
     }
     let hook_store = Rc::clone(store);
-    target.connect_realize(move |widget| {
-        eprintln!("[b205] realize fired for {:?}", widget_id);
+    target.connect_map(move |widget| {
+        eprintln!("[b205] map fired for {:?}", widget_id);
         update_accessible_props(&hook_store.borrow(), widget_id, widget);
     });
 }
