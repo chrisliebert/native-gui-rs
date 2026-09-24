@@ -87,19 +87,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage,
     PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent,
     SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow,
-    TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK, BM_SETCHECK, BS_AUTOCHECKBOX,
-    BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW, BS_TYPEMASK, CS_HREDRAW,
-    CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD,
-    GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU,
-    ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG,
-    NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG,
-    SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, TPM_NONOTIFY,
+    SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
+    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW,
+    BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
+    GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV,
+    HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED,
+    MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING,
+    MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG,
+    SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
-    WNDCLASSW, WNDPROC,
-    WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
+    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::access::{AccessibilityState, AccessibleRole};
@@ -1418,9 +1417,8 @@ impl Win32Backend {
             .copied()
             .unwrap_or(0)
             .max(0);
-        let inner_available = available.map(|(width, height)| {
-            ((width - 2 * padding).max(1), (height - 2 * padding).max(1))
-        });
+        let inner_available = available
+            .map(|(width, height)| ((width - 2 * padding).max(1), (height - 2 * padding).max(1)));
 
         struct Planned {
             id: WidgetId,
@@ -1631,11 +1629,20 @@ impl Win32Backend {
             // Flexible panes consume unused main-axis space. A split pane is
             // the primary flexible child in vertical shells; a one-child
             // container also stretches its only child, matching GTK boxes.
-            let flow_count = planned.iter().filter(|child| child.anchored.is_none()).count();
+            let flow_count = planned
+                .iter()
+                .filter(|child| child.anchored.is_none())
+                .count();
             let total: i32 = planned
                 .iter()
                 .filter(|child| child.anchored.is_none())
-                .map(|child| if horizontal { child.width } else { child.height })
+                .map(|child| {
+                    if horizontal {
+                        child.width
+                    } else {
+                        child.height
+                    }
+                })
                 .sum::<i32>()
                 + gap * (flow_count.saturating_sub(1) as i32);
             if total < main_available {
@@ -1657,9 +1664,9 @@ impl Win32Backend {
                     if flow_count == 1
                         && planned.len() == 1
                         && planned.first().is_some_and(|child| {
-                            self.widgets.get(&child.id).is_some_and(|widget| {
-                                Self::is_layout_container(widget.kind)
-                            })
+                            self.widgets
+                                .get(&child.id)
+                                .is_some_and(|widget| Self::is_layout_container(widget.kind))
                         })
                     {
                         planned.iter().position(|child| child.anchored.is_none())
@@ -4216,7 +4223,8 @@ impl Backend for Win32Backend {
         }
         self.menu_commands.remove(&command_id);
         self.menu_item_shortcuts.remove(&item_id);
-        self.menu_shortcuts.retain(|_, (_, stored)| *stored != item_id);
+        self.menu_shortcuts
+            .retain(|_, (_, stored)| *stored != item_id);
         self.redraw_menus_for(menu);
         Ok(())
     }
@@ -4246,12 +4254,14 @@ impl Backend for Win32Backend {
         };
 
         unsafe {
-            RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(|e| {
-                GuiError::Backend(format!(
-                    "RemoveMenu failed for submenu {}: {e}",
-                    submenu_id.0
-                ))
-            })?;
+            RemoveMenu(parent, submenu.0 as usize as u32, MF_BYCOMMAND | MF_POPUP).map_err(
+                |e| {
+                    GuiError::Backend(format!(
+                        "RemoveMenu failed for submenu {}: {e}",
+                        submenu_id.0
+                    ))
+                },
+            )?;
             let _ = DestroyMenu(submenu);
         }
 
@@ -5212,7 +5222,11 @@ impl Backend for Win32Backend {
             // canvas class background (B-457). The value is a presence marker
             // only (both checks test `GetPropW(..).0.is_null()`), so store the
             // real handle instead of a fabricated pointer (B-347 pattern).
-            let _ = SetPropW(widget.hwnd, w!("NGRS_DEMO_CUBE"), Some(HANDLE(widget.hwnd.0)));
+            let _ = SetPropW(
+                widget.hwnd,
+                w!("NGRS_DEMO_CUBE"),
+                Some(HANDLE(widget.hwnd.0)),
+            );
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
             let _ = InvalidateRect(Some(widget.hwnd), None, false);
         }
@@ -7761,10 +7775,9 @@ impl Win32Backend {
                     alt,
                     shift,
                 };
-                let text_editing_stroke = matches!(
-                    native.kind,
-                    WidgetKind::TextInput | WidgetKind::TextArea
-                ) && is_text_editing_stroke(key_code, ctrl, alt);
+                let text_editing_stroke =
+                    matches!(native.kind, WidgetKind::TextInput | WidgetKind::TextArea)
+                        && is_text_editing_stroke(key_code, ctrl, alt);
                 let claimed = if text_editing_stroke {
                     None
                 } else {
@@ -8266,7 +8279,10 @@ fn is_text_editing_stroke(key_code: u16, ctrl: bool, alt: bool) -> bool {
     if ctrl {
         // Ctrl+C/X/V clipboard, Ctrl+Z/Y undo/redo, Ctrl+A select-all, and
         // word-wise deletion (Ctrl+Delete/Ctrl+Backspace).
-        return matches!(key_code, 0x43 | 0x58 | 0x56 | 0x5A | 0x59 | 0x41 | 0x2E | 0x08);
+        return matches!(
+            key_code,
+            0x43 | 0x58 | 0x56 | 0x5A | 0x59 | 0x41 | 0x2E | 0x08
+        );
     }
     // Delete and Backspace edit the caret instead of a selection.
     matches!(key_code, 0x2E | 0x08)
@@ -9728,7 +9744,9 @@ mod tests {
         ui.set_container_direction(column, ContainerDirection::Vertical)
             .expect("column direction");
         let first = ui.create(WidgetKind::Label, Some("First")).expect("first");
-        let second = ui.create(WidgetKind::Label, Some("Second")).expect("second");
+        let second = ui
+            .create(WidgetKind::Label, Some("Second"))
+            .expect("second");
         ui.attach(window, column).expect("attach column");
         ui.attach(column, first).expect("attach first");
         ui.attach(column, second).expect("attach second");
@@ -9783,10 +9801,8 @@ mod tests {
         );
         // The window's one-child rule stretches the column itself, so the
         // trailing inset is asserted on the planner's content box.
-        let (_, (_content_width, content_height)) = ui
-            .backend()
-            .layout_plan(column, None)
-            .expect("layout plan");
+        let (_, (_content_width, content_height)) =
+            ui.backend().layout_plan(column, None).expect("layout plan");
         assert_eq!(
             content_height,
             (second_rect.bottom - column_rect.top) + 13,
@@ -12674,8 +12690,7 @@ mod tests {
         let count = |menu| unsafe { GetMenuItemCount(Some(menu)) };
         let read = |menu, position| {
             let mut buffer = [0u16; 128];
-            let len =
-                unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
+            let len = unsafe { GetMenuStringW(menu, position, Some(&mut buffer), MF_BYPOSITION) };
             String::from_utf16_lossy(&buffer[..len.max(0) as usize])
         };
 
@@ -13117,9 +13132,7 @@ mod tests {
             .create(WidgetKind::Window, Some("Demo cube"))
             .expect("window");
         ui.set_size(window, 420, 320).expect("size");
-        let canvas = ui
-            .create(WidgetKind::VulkanCanvas, None)
-            .expect("canvas");
+        let canvas = ui.create(WidgetKind::VulkanCanvas, None).expect("canvas");
         ui.attach(window, canvas).expect("attach");
         ui.show(window).expect("show");
         ui.draw_demo_cube(canvas).expect("draw demo cube");
@@ -13127,7 +13140,10 @@ mod tests {
         let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
         unsafe {
             let prop = GetPropW(canvas_hwnd, w!("NGRS_DEMO_CUBE"));
-            assert!(!prop.0.is_null(), "draw_demo_cube registers the repaint flag");
+            assert!(
+                !prop.0.is_null(),
+                "draw_demo_cube registers the repaint flag"
+            );
 
             // The app keeps laying out after the draw (and window resizes
             // repaint every child); the cube must survive that repaint
@@ -13783,9 +13799,8 @@ mod tests {
             toolbar::ToolUpdate::new().with_icon(IconRole::Search),
         )
         .expect("patch art onto Plain");
-        let rebuilt = unsafe {
-            SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0
-        };
+        let rebuilt =
+            unsafe { SendMessageW(hwnd, TB_GETIMAGELIST, Some(WPARAM(0)), Some(LPARAM(0))).0 };
         assert_ne!(rebuilt, 0, "the rebuilt toolbar keeps an image list");
         assert_eq!(
             unsafe { ImageList_GetImageCount(HIMAGELIST(rebuilt)) },

@@ -33,7 +33,7 @@ Widget-family-specific APIs:
 - Selection: `Ui::set_selected_index(...)`
 - Data views: `Ui::set_data_list_items(...)`, `Ui::set_data_grid_rows(...)`
 - Clipboard: `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)` — works on `DataList`/`ListView`/`DataGrid` and text widgets (`TextInput`/`TextArea`/`Label`); GTK and Win32 route through the OS clipboard (Win32 `CF_UNICODETEXT` via `OpenClipboard`/`GlobalAlloc`, B-053), with an in-memory `Ui` mirror fallback
-- Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`
+- Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`, `Ui::set_container_gap(...)`, `Ui::set_container_padding(...)`
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
 - Tooltips: `Ui::set_tooltip(...)` (Mock/GTK/Win32 paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls, B-051 — compile-verified on Windows CI)
 - Accessibility: `Ui::set_accessible_name(...)`, `Ui::set_accessible_description(...)`, `Ui::accessibility(...)` — see [Accessibility metadata](#accessibility-metadata) (CAP-001a)
@@ -221,11 +221,15 @@ Use this quick index to jump directly to a widget section.
 - Key options:
   - `container_direction` (`Vertical`/`Horizontal`, defaults vertical on `WidgetSpec::new`).
   - `container_scroll_vertical`, `container_scroll_horizontal`.
+  - `container_gap`, `container_padding` (uniform logical pixels, negatives clamp to 0).
 - Common APIs:
   - `Ui::set_container_direction(...)`
   - `Ui::set_container_scroll(...)`
+  - `Ui::set_container_gap(...)` (uniform spacing between flow children)
+  - `Ui::set_container_padding(...)` (uniform inset between the edges and the flow children)
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
+- Layout mapping (DX-006b): the model keeps the taffy tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
 - Example: `examples/gui_widget_container.rs`
 
 ### Label
@@ -299,9 +303,12 @@ Use this quick index to jump directly to a widget section.
   - `text` (title)
   - `container_direction`
   - `container_scroll_vertical`, `container_scroll_horizontal`
+  - `container_gap`, `container_padding` (uniform logical pixels, negatives clamp to 0)
 - Common APIs:
   - `Ui::set_container_direction(...)`
   - `Ui::set_container_scroll(...)`
+  - `Ui::set_container_gap(...)`
+  - `Ui::set_container_padding(...)`
   - `Ui::attach(group_box, child)`
 - Events: none group-box-specific.
 - Example: `examples/gui_widget_group_box.rs`

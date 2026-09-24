@@ -121,7 +121,7 @@ above.
 | Part V | 74 | 27.8 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 14.9 |
-| **Total** | **523** | **257.7** |
+| **Total** | **523** | **257.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

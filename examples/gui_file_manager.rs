@@ -473,9 +473,7 @@ fn main() {
     let mi_back = ui.add_menu_item(go, "&Back").expect("add Back");
     let mi_forward = ui.add_menu_item(go, "&Forward").expect("add Forward");
     let mi_home = ui.add_menu_item(go, "&Home").expect("add Home");
-    let mi_bookmark_add = ui
-        .add_menu_item(go, "&Add Bookmark")
-        .expect("add bookmark");
+    let mi_bookmark_add = ui.add_menu_item(go, "&Add Bookmark").expect("add bookmark");
     let mi_bookmark_remove = ui
         .add_menu_item(go, "&Remove Bookmark")
         .expect("add remove bookmark");
@@ -1377,7 +1375,9 @@ mod tests {
     /// rename basename, and reports visibility for the Escape/Enter routing.
     #[test]
     fn shared_dialog_opens_focused_and_selects_the_basename() {
-        use file_manager_ops::{basename_selection, build_dialog, hide_dialog, show_dialog_with_selection};
+        use file_manager_ops::{
+            basename_selection, build_dialog, hide_dialog, show_dialog_with_selection,
+        };
         use native_gui_rs::backend::mock::MockBackend;
 
         let mut ui = Ui::new(MockBackend::default());
@@ -1402,8 +1402,7 @@ mod tests {
             "focus moves into the prompt input"
         );
         assert_eq!(
-            ui.widget(dialog.input)
-                .and_then(|spec| spec.text_selection),
+            ui.widget(dialog.input).and_then(|spec| spec.text_selection),
             Some((0, 6)),
             "the basename is selected for typing"
         );

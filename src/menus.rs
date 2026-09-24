@@ -82,7 +82,10 @@ mod tests {
             translate_access_keys("&File", AccessKeyStyle::Underscore),
             "_File"
         );
-        assert_eq!(translate_access_keys("&File", AccessKeyStyle::Plain), "File");
+        assert_eq!(
+            translate_access_keys("&File", AccessKeyStyle::Plain),
+            "File"
+        );
         assert_eq!(
             translate_access_keys("New &Folder", AccessKeyStyle::Underscore),
             "New _Folder"
