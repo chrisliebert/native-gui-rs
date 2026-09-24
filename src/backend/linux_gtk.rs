@@ -218,100 +218,16 @@ fn emit_tool_context(
         .push_back(UiEvent::ToolContext { widget_id, tool_id });
 }
 
-/// Accessible properties stored for re-application at realize time.
-#[derive(Default)]
-struct AccessibleProps {
-    name: Option<String>,
-    description: Option<String>,
-}
-
-/// Stores accessible name/description for a widget and applies them, now if
-/// the widget is realized or once it realizes otherwise (CAP-001b, B-205).
-fn store_accessible_props(
-    store: &Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
-    widget_id: WidgetId,
-    name: Option<&str>,
-    description: Option<&str>,
-    target: &gtk::Widget,
-) {
-    if name.is_none() && description.is_none() {
-        return;
-    }
-    {
-        let mut stored = store.borrow_mut();
-        let entry = stored.entry(widget_id).or_default();
-        if let Some(name) = name {
-            entry.name = Some(name.to_owned());
-        }
-        if let Some(description) = description {
-            entry.description = Some(description.to_owned());
-        }
-    }
-    eprintln!(
-        "[b205] store id={:?} name={:?} desc={:?} realized={}",
-        widget_id,
-        name,
-        description,
-        target.is_realized()
-    );
-    apply_accessible_props(store, widget_id, target);
-}
-
-/// Applies the stored accessible properties for `widget_id`, now when the
-/// widget is mapped and on its map signal otherwise. GTK wires the AT
-/// context during mapping, so updates made before then are dropped.
-fn apply_accessible_props(
-    store: &Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
-    widget_id: WidgetId,
-    target: &gtk::Widget,
-) {
-    if target.is_mapped() {
-        update_accessible_props(&store.borrow(), widget_id, target);
-        return;
-    }
-    let hook_store = Rc::clone(store);
-    target.connect_map(move |widget| {
-        eprintln!("[b205] map fired for {:?}", widget_id);
-        update_accessible_props(&hook_store.borrow(), widget_id, widget);
-        // GTK's own accessible updates for a freshly mapped widget run after
-        // the map signal, so re-apply once the frame settles to make the
-        // application's values win (B-205).
-        let later_store = Rc::clone(&hook_store);
-        let later_widget = widget.clone();
-        gtk::glib::timeout_add_local_once(
-            std::time::Duration::from_millis(250),
-            move || {
-                eprintln!("[b205] deferred apply for {:?}", widget_id);
-                update_accessible_props(&later_store.borrow(), widget_id, &later_widget);
-            },
-        );
-    });
-}
-
-fn update_accessible_props(
-    store: &HashMap<WidgetId, AccessibleProps>,
-    widget_id: WidgetId,
-    target: &gtk::Widget,
-) {
-    let Some(props) = store.get(&widget_id) else {
-        return;
-    };
+fn apply_accessibility(widget: &gtk::Widget, spec: &WidgetSpec) {
     let mut properties = Vec::with_capacity(2);
-    if let Some(name) = props.name.as_deref() {
+    if let Some(name) = spec.accessibility.name.as_deref() {
         properties.push(gtk::accessible::Property::Label(name));
     }
-    if let Some(description) = props.description.as_deref() {
+    if let Some(description) = spec.accessibility.description.as_deref() {
         properties.push(gtk::accessible::Property::Description(description));
     }
     if !properties.is_empty() {
-        eprintln!(
-            "[b205] apply id={:?} name={:?} desc={:?} realized={}",
-            widget_id,
-            props.name,
-            props.description,
-            target.is_realized()
-        );
-        target.update_property(&properties);
+        widget.update_property(&properties);
     }
 }
 
@@ -523,6 +439,46 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
     }
     accel.push_str(&key);
     Some(accel)
+}
+
+/// Whether a key stroke is claimed by a registered menu accelerator.
+///
+/// The CAP-002c precedence contract resolves accelerators before the widget
+/// sees the press: a claimed stroke reports `MenuItemSelected` and produces
+/// no `KeyDown`/`Char`. GTK resolves application accelerators late (in the
+/// window's shortcut pass, after the focused widget had the event), so the
+/// lane resolves the stroke against the registered accelerators itself -
+/// the same early resolution the Win32 class-proc bridge performs
+/// (`accelerator_consumed_char`), so both lanes report the same contract.
+fn stroke_claims_accelerator(
+    app: &gtk::Application,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+) -> bool {
+    use gtk::gio::prelude::*;
+    use gtk::prelude::*;
+
+    let relevant = gtk::gdk::ModifierType::CONTROL_MASK
+        | gtk::gdk::ModifierType::SHIFT_MASK
+        | gtk::gdk::ModifierType::ALT_MASK
+        | gtk::gdk::ModifierType::SUPER_MASK;
+    for action_name in app.list_actions() {
+        let Some(action) = app.lookup_action(&action_name) else {
+            continue;
+        };
+        if !action.is_enabled() {
+            continue;
+        }
+        for accel in app.accels_for_action(&format!("app.{action_name}")) {
+            let Some((accel_key, accel_state)) = gtk::accelerator_parse(accel.as_str()) else {
+                continue;
+            };
+            if accel_key == key && (accel_state & relevant) == (state & relevant) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn gtk_alert_title(level: AlertLevel) -> &'static str {
@@ -1079,11 +1035,6 @@ pub struct GtkBackend {
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
     window_hosts: HashMap<WidgetId, gtk::Box>,
-    /// Accessible name/description per widget (CAP-001b, B-205). GTK drops
-    /// `update_property` calls made before a widget is realized (no AT
-    /// context exists yet), so the values are stored here and re-applied
-    /// when the widget realizes; after realize they apply immediately.
-    accessible: Rc<RefCell<HashMap<WidgetId, AccessibleProps>>>,
 }
 
 impl GtkBackend {
@@ -1135,7 +1086,6 @@ impl GtkBackend {
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
-            accessible: Rc::new(RefCell::new(HashMap::new())),
         }
     }
 
@@ -2572,14 +2522,23 @@ impl Backend for GtkBackend {
         }
 
         // CAP-002c keyboard bridge: focusable widgets report raw key
-        // transitions. Committed text and the IME composition lifecycle are
-        // observed from an input context: the canvas owns a dedicated one,
-        // while standard text controls use GTK's own context (B-228), so
-        // direct typing and IME commits both report `Char` and `TextChanged`
-        // stays the value-level signal.
+        // transitions; a stroke claimed by a registered menu accelerator is
+        // left to GTK's accelerator pass (which reports `MenuItemSelected`),
+        // the same precedence the Win32 lane resolves explicitly. Committed
+        // text and the IME composition lifecycle are observed from an input
+        // context: the canvas owns a dedicated one, while standard text
+        // controls use GTK's own context (B-228), so direct typing and IME
+        // commits both report `Char` and `TextChanged` stays the value-level
+        // signal.
         if crate::focus::is_focusable(spec) {
             use gtk::prelude::*;
             let keys = gtk::EventControllerKey::new();
+            // Report before the control's own handlers run (B-497): a text
+            // control's input context consumes the press while committing
+            // the text, so a bubble-phase controller would never see the
+            // `KeyDown` of a typed stroke (the Win32 lane reports at the
+            // subclass proc for the same reason).
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
             if spec.kind == WidgetKind::Canvas {
                 let im_context = gtk::IMMulticontext::new();
                 im_context.set_client_widget(Some(native.widget()));
@@ -2596,9 +2555,10 @@ impl Backend for GtkBackend {
             }
             let key_events = Rc::clone(&events);
             let has_focus_for_keys = Rc::clone(&has_focus);
+            let key_app = self.app.clone();
             let widget_id = spec.id;
             keys.connect_key_pressed(move |_controller, key, _keycode, state| {
-                if has_focus_for_keys.get() {
+                if has_focus_for_keys.get() && !stroke_claims_accelerator(&key_app, key, state) {
                     key_events.borrow_mut().push_back(UiEvent::KeyDown {
                         widget_id,
                         key: key.name().map(|name| name.to_string()).unwrap_or_default(),
@@ -2626,13 +2586,7 @@ impl Backend for GtkBackend {
             native.widget().add_controller(keys);
         }
 
-        store_accessible_props(
-            &self.accessible,
-            spec.id,
-            spec.accessibility.name.as_deref(),
-            spec.accessibility.description.as_deref(),
-            native.widget(),
-        );
+        apply_accessibility(native.widget(), spec);
         self.widgets.insert(spec.id, native);
         if spec.kind == WidgetKind::Toolbar {
             // Compose the native buttons from the declarative rows (B-435).
@@ -2926,13 +2880,9 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        store_accessible_props(
-            &self.accessible,
-            widget_id,
-            Some(name),
-            None,
-            widget.widget(),
-        );
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Label(name)]);
         Ok(())
     }
 
@@ -2945,13 +2895,9 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        store_accessible_props(
-            &self.accessible,
-            widget_id,
-            None,
-            Some(description),
-            widget.widget(),
-        );
+        widget
+            .widget()
+            .update_property(&[gtk::accessible::Property::Description(description)]);
         Ok(())
     }
 
@@ -5521,6 +5467,298 @@ mod tests {
                 confirmed: true,
             }
         )));
+    }
+
+    /// X11/XTest entry points for the real-keyboard smoke below (B-497).
+    /// Declared inside the test module so the library keeps no link-time X11
+    /// dependency; the GTK CI cell installs `libxtst-dev` for this test.
+    mod xtest {
+        #![allow(non_camel_case_types, non_snake_case)]
+        use std::ffi::c_void;
+        use std::os::raw::{c_char, c_int, c_uchar, c_uint, c_ulong};
+
+        pub type Display = c_void;
+        pub type XWindow = c_ulong;
+
+        #[link(name = "X11")]
+        extern "C" {
+            pub fn XOpenDisplay(name: *const c_char) -> *mut Display;
+            pub fn XCloseDisplay(display: *mut Display) -> c_int;
+            pub fn XSetInputFocus(
+                display: *mut Display,
+                focus: XWindow,
+                revert_to: c_int,
+                time: c_ulong,
+            ) -> c_int;
+            pub fn XKeysymToKeycode(display: *mut Display, keysym: c_ulong) -> c_uchar;
+            pub fn XFlush(display: *mut Display) -> c_int;
+        }
+
+        #[link(name = "Xtst")]
+        extern "C" {
+            pub fn XTestFakeKeyEvent(
+                display: *mut Display,
+                keycode: c_uint,
+                is_press: c_int,
+                delay: c_ulong,
+            ) -> c_int;
+        }
+    }
+
+    /// Keysym of the left Control key (`keysymdef.h`). ASCII keysyms are the
+    /// character codes, so a stroke's key is just `ch as u64`.
+    const XK_CONTROL_L: u64 = 0xffe3;
+
+    /// The X11 window behind a mapped GTK window, or `None` when GDK runs on
+    /// another backend (Wayland has no XTest): the smoke skips there.
+    fn x11_window(window: &gtk::ApplicationWindow) -> Option<u64> {
+        let surface = window.surface()?;
+        let x11 = surface.downcast::<gdk4_x11::X11Surface>().ok()?;
+        Some(x11.xid())
+    }
+
+    /// Hands the X input focus to the window through XTest's sibling Xlib
+    /// call: a bare X server has no window manager to activate the window,
+    /// and GTK only moves the focus widget inside an active toplevel.
+    fn claim_x_focus(xwindow: u64) {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return;
+            }
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+    }
+
+    /// Sends one key stroke - the held `modifiers` plus `key` - to the X11
+    /// window through XTest, i.e. the same server path a physical keyboard
+    /// (and `xdotool key`) takes. The window claims the input focus first
+    /// because the test's own window is not active on a bare X server
+    /// (Xvfb runs no window manager) and because a sibling test process may
+    /// have taken it. Returns false when the X display cannot be opened.
+    fn inject_x_stroke(xwindow: u64, modifiers: &[u64], key: char) -> bool {
+        /// `RevertToParent`: focus reverts to the parent when the window
+        /// goes away.
+        const REVERT_TO_PARENT: i32 = 2;
+        /// `CurrentTime`.
+        const NOW: u64 = 0;
+
+        unsafe {
+            let display = xtest::XOpenDisplay(std::ptr::null());
+            if display.is_null() {
+                return false;
+            }
+            let keycode = |keysym: u64| xtest::XKeysymToKeycode(display, keysym) as u32;
+            xtest::XSetInputFocus(display, xwindow as xtest::XWindow, REVERT_TO_PARENT, NOW);
+            for modifier in modifiers {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 1, NOW);
+            }
+            let code = keycode(key as u64);
+            xtest::XTestFakeKeyEvent(display, code, 1, NOW);
+            xtest::XTestFakeKeyEvent(display, code, 0, NOW);
+            for modifier in modifiers.iter().rev() {
+                xtest::XTestFakeKeyEvent(display, keycode(*modifier), 0, NOW);
+            }
+            xtest::XFlush(display);
+            xtest::XCloseDisplay(display);
+        }
+        true
+    }
+
+    /// Injects one stroke and pumps the main context until `done` holds,
+    /// re-injecting up to three times: a sibling test process that presents
+    /// its own window can steal the X focus between the focus request and
+    /// the delivery, and each retry re-claims it. The events of the last
+    /// attempt are returned for the assertion messages.
+    fn pump_x_stroke(
+        backend: &mut GtkBackend,
+        xwindow: u64,
+        modifiers: &[u64],
+        key: char,
+        done: impl Fn(&[UiEvent]) -> bool,
+    ) -> Vec<UiEvent> {
+        let mut last = Vec::new();
+        for _ in 0..3 {
+            let mut seen = Vec::new();
+            if !inject_x_stroke(xwindow, modifiers, key) {
+                return seen;
+            }
+            for _ in 0..200 {
+                seen.extend(events(backend));
+                if done(&seen) {
+                    return seen;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            last = seen;
+        }
+        last
+    }
+
+    /// B-497/B-225 GTK runtime evidence: real X key events reach a mapped
+    /// window's focused text input and follow the CAP-002c ordering contract
+    /// (`KeyDown -> Char -> KeyUp`), while a stroke claimed by a menu
+    /// accelerator reports `MenuItemSelected` and no widget `KeyDown`/`Char`
+    /// and its `KeyUp` still arrives so apps can clear pressed-key state. The
+    /// Win32 lane asserts the same contract from synthetic messages; this
+    /// smoke drives the X server itself.
+    #[test]
+    fn real_x_keyboard_strokes_follow_ordering_and_accelerator_precedence() {
+        let mut backend = backend();
+        let window = create(&mut backend, 52, WidgetKind::Window, Some("Keys"));
+        let input = create(&mut backend, 53, WidgetKind::TextInput, None);
+        backend.add_child(window, input).unwrap();
+        backend.show(window).unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_mapped()
+            )),
+            "the window maps under X11"
+        );
+
+        let xwindow = match backend.widgets.get(&window) {
+            Some(NativeWidget::Window(native)) => x11_window(native),
+            _ => None,
+        };
+        let Some(xwindow) = xwindow else {
+            eprintln!("skipping: GDK is not running on X11, so XTest cannot inject keys");
+            return;
+        };
+
+        // The accelerator row: attaching the menu makes the window serve it
+        // like an application menu bar (the Win32 smoke's shape).
+        let menu = MenuId(7);
+        let item = MenuItemId(71);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, item, "Save", Some("Ctrl+S"))
+            .unwrap();
+
+        // The X input focus is what activates the toplevel (without a window
+        // manager nothing else would); GTK only moves the focus widget
+        // inside an active toplevel, so the test claims it before focusing.
+        claim_x_focus(xwindow);
+        assert!(
+            pump_until(&mut backend, |backend| matches!(
+                backend.widgets.get(&window),
+                Some(NativeWidget::Window(window)) if window.is_active()
+            )),
+            "the window becomes active under X11"
+        );
+
+        // `GtkEntry.grab_focus` forwards to the control's internal text
+        // widget, so the outer entry is never `is_focus` itself - the lane's
+        // own `FocusChanged` is the readiness signal (and the focus state
+        // the key controller gates on).
+        backend
+            .set_focus(input)
+            .expect("the text input takes focus");
+        let mut focus_events = Vec::new();
+        for _ in 0..200 {
+            focus_events.extend(events(&mut backend));
+            if focus_events.iter().any(|event| {
+                matches!(
+                    event,
+                    UiEvent::FocusChanged {
+                        widget_id,
+                        focused: true
+                    } if *widget_id == input
+                )
+            }) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(
+            focus_events.iter().any(|event| matches!(
+                event,
+                UiEvent::FocusChanged {
+                    widget_id,
+                    focused: true
+                } if *widget_id == input
+            )),
+            "the focused text input reports FocusChanged: {focus_events:?}"
+        );
+        backend.attach_menu_to_window(window, menu).unwrap();
+        let _ = events(&mut backend);
+
+        // A plain letter: the ordering contract on real delivery.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[], 'a', |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "a"))
+        });
+        let down = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyDown { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        let text = seen.iter().position(|event| {
+            matches!(event, UiEvent::Char { widget_id, text }
+                if *widget_id == input && text.as_str() == "a")
+        });
+        let up = seen.iter().position(|event| {
+            matches!(event, UiEvent::KeyUp { widget_id, key, .. }
+                if *widget_id == input && key.as_str() == "a")
+        });
+        assert!(
+            down.is_some(),
+            "the real key-down reaches the focused text input: {seen:?}"
+        );
+        assert!(text.is_some(), "the commit reports its Char: {seen:?}");
+        assert!(up.is_some(), "the release is reported: {seen:?}");
+        assert!(
+            down < text && text < up,
+            "KeyDown -> Char -> KeyUp: {seen:?}"
+        );
+
+        // Ctrl+S is a claimed stroke: the menu accelerator wins.
+        let seen = pump_x_stroke(&mut backend, xwindow, &[XK_CONTROL_L], 's', |events| {
+            events.iter().any(|event| {
+                matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == item)
+            }) && events
+                .iter()
+                .any(|event| matches!(event, UiEvent::KeyUp { key, .. } if key.as_str() == "s"))
+        });
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::MenuItemSelected { menu_id, item_id }
+                    if *menu_id == menu && *item_id == item
+            )),
+            "the claimed stroke activates the menu row: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyDown { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "a claimed stroke produces no widget KeyDown: {seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::Char { widget_id, .. } if *widget_id == input
+            )),
+            "a claimed stroke produces no Char: {seen:?}"
+        );
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::KeyUp { widget_id, key, .. }
+                    if *widget_id == input && key.as_str() == "s"
+            )),
+            "the claimed stroke still reports its KeyUp: {seen:?}"
+        );
     }
 }
 
