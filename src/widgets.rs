@@ -167,6 +167,8 @@ pub enum WidgetProperty {
     DateValue,
     /// Link URL (`LinkLabel`).
     LinkUrl,
+    /// Text selection range in characters (`TextInput`, `TextArea`).
+    TextSelection,
     /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
     ContainerDirection,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
@@ -291,6 +293,7 @@ impl WidgetProperty {
             }
             WidgetProperty::DateValue => &[WidgetKind::DatePicker],
             WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
+            WidgetProperty::TextSelection => &[WidgetKind::TextInput, WidgetKind::TextArea],
             WidgetProperty::ContainerDirection | WidgetProperty::ContainerScroll => &[
                 WidgetKind::Container,
                 WidgetKind::GroupBox,
@@ -347,6 +350,7 @@ impl WidgetProperty {
             WidgetProperty::ToolbarOrientation => "set_toolbar_orientation",
             WidgetProperty::DateValue => "set_date_value",
             WidgetProperty::LinkUrl => "set_link_url",
+            WidgetProperty::TextSelection => "set_text_selection",
             WidgetProperty::ContainerDirection => "set_container_direction",
             WidgetProperty::ContainerScroll => "set_container_scroll",
             WidgetProperty::ContainerGap => "set_container_gap",
@@ -712,6 +716,9 @@ pub struct WidgetSpec {
     pub kind: WidgetKind,
     /// Optional display text or initial value.
     pub text: Option<String>,
+    /// Optional text selection range in characters (start inclusive, end
+    /// exclusive; FS-312) for `TextInput`/`TextArea`.
+    pub text_selection: Option<(usize, usize)>,
     /// Parent widget, if attached.
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
@@ -809,6 +816,7 @@ impl WidgetSpec {
             id,
             kind,
             text: None,
+            text_selection: None,
             parent: None,
             container_direction: if kind == WidgetKind::Container {
                 Some(ContainerDirection::Vertical)
