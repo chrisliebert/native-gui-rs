@@ -342,6 +342,12 @@ split it: keep scalar writers, and push collections into DX-009.
 **Outcome.** `ui!` accepts per-node attributes (`size`, `gap`, `padding`, `direction`, `bg`,
 `checked`, `value`, `tooltip`, `enabled`) and keeps a static-tree contract; `menu!` builds,
 attaches, and returns named menu/item ids; both documented as macros over the same `Ui` calls.
+**Delivered in two slices.** B-260 shipped `size`/`tooltip`/`enabled`/`checked`/`value`/
+`direction`/`bg` plus `menu!`; the `gap`/`padding` slice (B-389) needed runtime setters first and
+landed with `Ui::set_container_gap`/`Ui::set_container_padding` (+ `WidgetSpec` fields and
+`WidgetProperty` rows restricted to `Container`/`GroupBox`), uniform logical-pixel values, GTK box
+spacing plus CSS padding and the Win32 planner gap/inset, documented in
+`docs/widget-expansion-roadmap.md` section "Container gap and padding (DX-006b, B-389)".
 **Evidence plan.** Doctests + Mock tests (attribute → `WidgetSpec`), menu test emitting
 `MenuItemSelected`, plus one real example rewritten.
 **Kill criterion.** If macro grammar needs error-prone punctuation (lookahead hacks), stop at

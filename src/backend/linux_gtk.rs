@@ -485,6 +485,37 @@ fn apply_widget_background_color(
     Ok(())
 }
 
+/// DX-006b: applies a container's uniform content inset as a per-widget CSS
+/// padding rule (GTK boxes have no padding property of their own).
+fn apply_widget_padding(
+    widget: &gtk::Widget,
+    widget_id: WidgetId,
+    padding: i32,
+    css_providers: &mut Vec<gtk::CssProvider>,
+) -> GuiResult<()> {
+    let class = format!("ngrs-pad-{}", widget_id.0);
+    let css = format!(".{class} {{ padding: {}px; }}", padding.max(0));
+
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(&css);
+
+    let Some(display) = gtk::gdk::Display::default() else {
+        return Err(GuiError::Backend(
+            "No default GTK display available".to_owned(),
+        ));
+    };
+
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    widget.add_css_class(&class);
+    css_providers.push(provider);
+    Ok(())
+}
+
 /// Formats a shared-model color as a GTK CSS `rgb()` value.
 fn rgb(color: Color) -> String {
     format!("rgb({}, {}, {})", color.r, color.g, color.b)
@@ -2517,6 +2548,16 @@ impl Backend for GtkBackend {
                 .borrow_mut()
                 .insert(spec.id, spec.alert_level.unwrap_or(AlertLevel::Info));
         }
+        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            // DX-006b: creation-time flow spacing/inset from the spec (the
+            // `Ui::create_with` path); live updates use the setters.
+            if let Some(gap) = spec.container_gap {
+                let _ = self.set_container_gap(spec.id, gap);
+            }
+            if let Some(padding) = spec.container_padding {
+                let _ = self.set_container_padding(spec.id, padding);
+            }
+        }
         if spec.row_drop_target {
             self.row_drop_targets.insert(spec.id);
         }
@@ -3537,6 +3578,48 @@ impl Backend for GtkBackend {
             }
             _ => Err(GuiError::UnsupportedWidget("set_container_scroll")),
         }
+    }
+
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ContainerGap)?;
+
+        match widget {
+            NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                // GTK boxes space their children with a single `spacing`
+                // value; the uniform gap maps onto it directly.
+                container.content.set_spacing(gap.max(0));
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("set_container_gap")),
+        }
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let target = {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+
+            widget.ensure_property(WidgetProperty::ContainerPadding)?;
+
+            match widget {
+                NativeWidget::Container(container) | NativeWidget::GroupBox(container) => {
+                    container.content.clone()
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_container_padding")),
+            }
+        };
+
+        apply_widget_padding(
+            &target,
+            widget_id,
+            padding.max(0),
+            &mut self.css_providers,
+        )
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {

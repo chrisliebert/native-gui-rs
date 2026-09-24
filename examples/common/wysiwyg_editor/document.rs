@@ -257,7 +257,9 @@ impl DesignDocument {
         removed
     }
 
-    fn next_z(&self, parent: Option<NodeId>) -> u32 {
+    /// The smallest unused stacking order for a new child of `parent` (one
+    /// above the current maximum, so placements always stack cleanly).
+    pub fn next_z(&self, parent: Option<NodeId>) -> u32 {
         self.nodes
             .iter()
             .filter(|node| node.parent == parent)

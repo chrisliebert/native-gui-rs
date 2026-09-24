@@ -377,12 +377,17 @@ impl DataGrid {
 /// - `value: <i32 expr>` — [`Ui::set_value`] (slider / spin box / progress bar)
 /// - `direction: horizontal` or `direction: vertical` —
 ///   [`Ui::set_container_direction`] (container / group box / split pane)
+/// - `gap: <i32 expr>` — [`Ui::set_container_gap`] (container / group box);
+///   uniform spacing between flow children in logical pixels
+/// - `padding: <i32 expr>` — [`Ui::set_container_padding`] (container /
+///   group box); uniform inset between the container edges and its children
 /// - `bg: <color expr>` — [`Ui::set_background_color`]
 ///
 /// A setter that rejects the widget kind panics with a `ui!: <attribute>`
 /// message, the same way an unknown kind does: a wrong attribute is a
-/// programming error, not a runtime condition. `gap` and `padding` are layout
-/// concerns and stay on the dynamic [`Node`] path.
+/// programming error, not a runtime condition. `gap`/`padding` are uniform
+/// flow-container spacing; the per-axis `Node::gap(width, height)` stays the
+/// taffy-level option for dynamic trees.
 ///
 /// # `ui!` versus `Node`
 ///
@@ -408,7 +413,7 @@ impl DataGrid {
 ///             progress_bar progress,
 ///         },
 ///         label status (tooltip: "Shows progress", size: (240, 24)): "Ready",
-///         container panel (direction: horizontal, bg: Color::rgb(24, 28, 34)): {
+///         container panel (direction: horizontal, gap: 6, padding: 10, bg: Color::rgb(24, 28, 34)): {
 ///             slider zoom (value: 7),
 ///         },
 ///     }
@@ -419,6 +424,8 @@ impl DataGrid {
 /// assert_eq!(ui.widget(progress).and_then(|spec| spec.parent), Some(form));
 /// assert_eq!(ui.widget(status).and_then(|spec| spec.tooltip.as_deref()), Some("Shows progress"));
 /// assert_eq!(ui.widget(zoom).and_then(|spec| spec.value), Some(7));
+/// assert_eq!(ui.widget(panel).and_then(|spec| spec.container_gap), Some(6));
+/// assert_eq!(ui.widget(panel).and_then(|spec| spec.container_padding), Some(10));
 /// # let _ = (root, greeting, name, panel);
 /// ```
 #[macro_export]
@@ -637,6 +644,15 @@ macro_rules! __ngrs_ui_attrs {
     ( $ui:expr, $name:ident, direction: vertical , $($rest:tt)* ) => {
         $ui.set_container_direction($name, $crate::ContainerDirection::Vertical)
             .expect("ui!: direction");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, gap: $gap:expr , $($rest:tt)* ) => {
+        $ui.set_container_gap($name, $gap).expect("ui!: gap");
+        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+    };
+    ( $ui:expr, $name:ident, padding: $padding:expr , $($rest:tt)* ) => {
+        $ui.set_container_padding($name, $padding)
+            .expect("ui!: padding");
         $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, bg: $color:expr , $($rest:tt)* ) => {
@@ -916,7 +932,7 @@ mod tests {
                 button go (enabled: false): "Click",
                 checkbox flag (checked: true): "Flag",
                 progress_bar load (value: 40),
-                container row (direction: horizontal, bg: Color::rgb(20, 30, 40)): {
+                container row (direction: horizontal, gap: 6, padding: 10, bg: Color::rgb(20, 30, 40)): {
                     slider zoom (value: 7),
                 },
                 any badge (size: (10, 10), tooltip: "pinned"): [WidgetKind::Label],
@@ -943,6 +959,11 @@ mod tests {
             ui.widget(row).and_then(|spec| spec.background_color),
             Some(Color::rgb(20, 30, 40))
         );
+        assert_eq!(ui.widget(row).and_then(|spec| spec.container_gap), Some(6));
+        assert_eq!(
+            ui.widget(row).and_then(|spec| spec.container_padding),
+            Some(10)
+        );
         assert_eq!(ui.widget(zoom).and_then(|spec| spec.value), Some(7));
         assert_eq!(
             ui.widget(badge).and_then(|spec| spec.tooltip.as_deref()),
@@ -951,6 +972,29 @@ mod tests {
         // Attribute groups do not disturb tree wiring.
         assert_eq!(ui.widget(zoom).and_then(|spec| spec.parent), Some(row));
         assert_eq!(ui.widget(load).and_then(|spec| spec.parent), Some(root));
+    }
+
+    /// DX-006b: `gap`/`padding` clamp negatives to zero through the shared
+    /// setters, so a macro-authored tree cannot smuggle in invalid spacing.
+    #[test]
+    fn ui_macro_gap_and_padding_clamp_negatives() {
+        use crate::backend::mock::MockBackend;
+        use crate::Ui;
+
+        let mut ui = Ui::new(MockBackend::default());
+        crate::ui! { ui =>
+            window root: "Clamp" => {
+                container row (gap: -4, padding: -9): {
+                    label body: "Body",
+                },
+            }
+        }
+
+        assert_eq!(ui.widget(row).and_then(|spec| spec.container_gap), Some(0));
+        assert_eq!(
+            ui.widget(row).and_then(|spec| spec.container_padding),
+            Some(0)
+        );
     }
 
     /// DX-006: a single attribute needs no trailing comma; several need only

@@ -766,6 +766,26 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ContainerGap)?;
+
+        spec.container_gap = Some(gap.max(0));
+        Ok(())
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ContainerPadding)?;
+
+        spec.container_padding = Some(padding.max(0));
+        Ok(())
+    }
+
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
