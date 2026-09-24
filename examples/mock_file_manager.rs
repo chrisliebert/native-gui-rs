@@ -316,11 +316,9 @@ fn main() {
             false,
             &|| worker_token.is_cancelled(),
             &mut |done, total| {
-                let percent = if total == 0 {
-                    100
-                } else {
-                    (done * 100 / total).min(100) as i32
-                };
+                let percent = (done * 100)
+                    .checked_div(total)
+                    .map_or(100, |value| value.min(100)) as i32;
                 if percent != last {
                     last = percent;
                     let _ = worker_proxy.progress(&worker_token, f64::from(percent));

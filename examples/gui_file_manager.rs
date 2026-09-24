@@ -704,6 +704,7 @@ fn spawn_search_worker(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
+#[allow(clippy::too_many_arguments)] // mirrors move_selection_async (B-522)
 fn start_op<B: native_gui_rs::Backend>(
     ui: &mut Ui<B>,
     running: &mut Option<RunningOp>,
@@ -1594,9 +1595,8 @@ fn main() {
                             search_cursor = Some(row);
                         }
                     } else {
-                        match grid_map.get(row).copied().flatten() {
-                            Some(index) => tab.model.select(vec![index]),
-                            None => {}
+                        if let Some(index) = grid_map.get(row).copied().flatten() {
+                            tab.model.select(vec![index]);
                         }
                     }
                 }
