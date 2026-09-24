@@ -7,5 +7,6 @@
     "chat.defaultConfiguration": {
         "approvals": "allowAll"
     },
+    "chat.permissions.default": "autopilot",
     "chat.agent.maxRequests": 400
 }

@@ -7,9 +7,23 @@ use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId,
-    UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, LoopFlow, MenuId,
+    MenuItemId, Ui, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+
+/// One frame of the scripted modal-loop stack (TEST-006, B-520).
+///
+/// A frame is the Mock analogue of a nested OS message pump (`MessageBoxW`,
+/// drag-and-drop, `gtk_dialog_run`): while it is open, its script is what the
+/// nested loop delivers, and the outer event queue stays parked until the
+/// loop closes.
+#[derive(Debug, Default, Clone)]
+pub struct MockModalFrame {
+    /// Events the nested pump delivers, FIFO.
+    pub script: VecDeque<UiEvent>,
+    /// How many scripted events the nested pump has delivered so far.
+    pub delivered: usize,
+}
 
 #[derive(Debug, Default)]
 pub struct MockBackend {
@@ -39,6 +53,11 @@ pub struct MockBackend {
     /// Display capability flags reported by `display_capabilities`.
     pub display_capabilities: crate::DisplayCapabilities,
     pub events: VecDeque<UiEvent>,
+    /// Stack of open scripted modal loops (TEST-006, B-520); empty outside a
+    /// modal operation, where delivery is the plain FIFO `events` queue.
+    /// While a frame is open its script takes over delivery and `events`
+    /// stays parked, modelling a nested OS message pump.
+    pub modal_loops: Vec<MockModalFrame>,
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
@@ -89,12 +108,67 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    /// Queues an event for the outer (flat) pump.
+    ///
+    /// While a scripted modal loop is open the queue is parked: the nested
+    /// pump serves only its script, and pushed events are delivered once the
+    /// loop closes (TEST-006, B-520). Outside a modal loop delivery is the
+    /// usual FIFO order.
     pub fn push_event(&mut self, event: UiEvent) {
         self.events.push_back(event);
         // Wake a parked `wait_event` so fake events do not wait a full poll
         // interval.
         let (_, cvar) = &*self.wake_signal;
         cvar.notify_all();
+    }
+
+    /// Opens a scripted modal loop (TEST-006, B-520): a nested pump frame
+    /// whose script takes over event delivery until [`Self::end_modal_loop`].
+    ///
+    /// Frames nest, so a loop opened from inside another loop's handler
+    /// models a dialog raised by a modal operation; the innermost frame owns
+    /// delivery until it closes. Prefer driving loops through
+    /// [`Ui::run_modal_loop`], which pairs the frame with re-entrant
+    /// dispatch of its script.
+    pub fn begin_modal_loop(&mut self) {
+        self.modal_loops.push(MockModalFrame::default());
+    }
+
+    /// Scripts one event for the innermost open modal loop, in delivery
+    /// order. Returns `false` when no loop is open: injection reaches only a
+    /// running pump, so a fixture must call [`Self::begin_modal_loop`] first.
+    pub fn script_modal_event(&mut self, event: UiEvent) -> bool {
+        match self.modal_loops.last_mut() {
+            Some(frame) => {
+                frame.script.push_back(event);
+                // Wake a parked `wait_event` so a scripted delivery does not
+                // wait a full poll interval.
+                let (_, cvar) = &*self.wake_signal;
+                cvar.notify_all();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Closes the innermost modal loop and returns the scripted events its
+    /// pump never delivered. Closing with no loop open is a no-op that
+    /// returns nothing.
+    pub fn end_modal_loop(&mut self) -> Vec<UiEvent> {
+        match self.modal_loops.pop() {
+            Some(frame) => frame.script.into_iter().collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Depth of the open modal-loop stack (0 = no modal operation running).
+    pub fn modal_loop_depth(&self) -> usize {
+        self.modal_loops.len()
+    }
+
+    /// Whether a modal loop is currently running.
+    pub fn modal_loop_open(&self) -> bool {
+        !self.modal_loops.is_empty()
     }
 
     pub fn last_canvas_scene(&self) -> Option<&crate::CanvasScene> {
@@ -1189,6 +1263,16 @@ impl Backend for MockBackend {
         if self.wake_flag.swap(false, Ordering::SeqCst) {
             return Ok(Some(UiEvent::TasksPending));
         }
+        // A running modal loop owns delivery: its nested pump serves the
+        // innermost frame's script and the outer queue stays parked until
+        // the loop closes (TEST-006, B-520).
+        if let Some(frame) = self.modal_loops.last_mut() {
+            let event = frame.script.pop_front();
+            if event.is_some() {
+                frame.delivered += 1;
+            }
+            return Ok(event);
+        }
         Ok(self.events.pop_front())
     }
 
@@ -1197,7 +1281,20 @@ impl Backend for MockBackend {
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
-            if let Some(event) = self.events.pop_front() {
+            // A running modal loop owns delivery (TEST-006, B-520): serve
+            // its innermost script; an empty script parks, exactly like a
+            // nested OS pump blocked on its modal operation.
+            let next = match self.modal_loops.last_mut() {
+                Some(frame) => {
+                    let event = frame.script.pop_front();
+                    if event.is_some() {
+                        frame.delivered += 1;
+                    }
+                    event
+                }
+                None => self.events.pop_front(),
+            };
+            if let Some(event) = next {
                 return Ok(event);
             }
             // Park briefly instead of busy-sleeping: `UiProxy` posts and
@@ -1207,6 +1304,90 @@ impl Backend for MockBackend {
             let guard = lock.lock().unwrap_or_else(|poison| poison.into_inner());
             let _ = cvar.wait_timeout(guard, std::time::Duration::from_millis(5));
         }
+    }
+}
+
+/// Outcome of [`Ui::run_modal_loop`] (TEST-006, B-520).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModalLoopOutcome {
+    /// The terminator event was delivered, closing the loop the way a
+    /// dismissed dialog ends its nested pump.
+    Completed {
+        /// Events the nested pump dispatched re-entrantly.
+        dispatched: usize,
+    },
+    /// The script ran dry before the terminator arrived: the deterministic
+    /// stand-in for the OS hang the flat-FIFO model cannot express.
+    Deadlocked {
+        /// Events the nested pump dispatched before stopping.
+        dispatched: usize,
+    },
+}
+
+impl Ui<MockBackend> {
+    /// Runs a scripted OS-style modal loop (TEST-006, B-520) on the Mock
+    /// lane, re-entrantly dispatching its script before the outer queue.
+    ///
+    /// The Mock's plain event delivery models a single flat FIFO pump - sound
+    /// for a normal message loop, but not for the *nested* loops behind
+    /// `MessageBoxW`, drag-and-drop, and `gtk_dialog_run`. This driver
+    /// reproduces the nested shape deterministically:
+    ///
+    /// - The `script` is delivered FIFO by the nested pump through the
+    ///   standard dispatch path (layout recompute, focus bookkeeping,
+    ///   registered callbacks, then `handler`), so its events run
+    ///   re-entrantly while the modal operation that opened the loop is
+    ///   still on the stack.
+    /// - Events pushed to the outer queue meanwhile - including from the
+    ///   handler - stay parked; they are delivered in their original order
+    ///   only after the loop closes (the post-modal drain).
+    /// - `terminator` closes the loop, e.g. the `DialogResponse` for the
+    ///   token the modal operation opened. A script that runs dry first, and
+    ///   a handler that exits early without the terminator, report
+    ///   [`ModalLoopOutcome::Deadlocked`] instead of parking.
+    /// - Calling this from a handler nests another loop, the way a dialog
+    ///   raised by a drag-and-drop callback nests inside its pump; the inner
+    ///   loop finishes before the outer pump resumes.
+    ///
+    /// The modal frame is closed on every path - normal completion, a
+    /// deadlock report, a handler error - so a refused modal operation
+    /// cannot leak an open pump into later work.
+    pub fn run_modal_loop<F, T>(
+        &mut self,
+        script: Vec<UiEvent>,
+        terminator: T,
+        mut handler: F,
+    ) -> GuiResult<ModalLoopOutcome>
+    where
+        F: FnMut(&mut Ui<MockBackend>, UiEvent) -> GuiResult<LoopFlow>,
+        T: Fn(&UiEvent) -> bool,
+    {
+        self.backend_mut().begin_modal_loop();
+        for event in script {
+            let scripted = self.backend_mut().script_modal_event(event);
+            debug_assert!(scripted, "the modal frame was opened just above");
+        }
+
+        let mut terminated = false;
+        let dispatched = self.dispatch_events_with(|ui, event| {
+            let closes = terminator(&event);
+            let flow = handler(ui, event)?;
+            if closes {
+                terminated = true;
+                return Ok(LoopFlow::Exit);
+            }
+            Ok(flow)
+        });
+
+        // Close the frame on every path, even when the handler failed.
+        let _leftover = self.backend_mut().end_modal_loop();
+        let dispatched = dispatched?;
+
+        Ok(if terminated {
+            ModalLoopOutcome::Completed { dispatched }
+        } else {
+            ModalLoopOutcome::Deadlocked { dispatched }
+        })
     }
 }
 
@@ -1252,5 +1433,232 @@ impl crate::advanced::PropertyGridBackend for MockBackend {
     fn refresh_property_grid(&mut self, host: WidgetId) -> GuiResult<()> {
         *self.property_grid_refreshes.entry(host).or_insert(0) += 1;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn submitted(tag: &str, field: WidgetId) -> UiEvent {
+        UiEvent::TextSubmitted {
+            widget_id: field,
+            text: tag.to_owned(),
+        }
+    }
+
+    fn response(token: u64) -> UiEvent {
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        }
+    }
+
+    fn is_response(event: &UiEvent, token: u64) -> bool {
+        matches!(event, UiEvent::DialogResponse { token: seen, .. } if *seen == token)
+    }
+
+    fn label(event: &UiEvent) -> String {
+        match event {
+            UiEvent::TextSubmitted { text, .. } => text.clone(),
+            UiEvent::DialogResponse { token, .. } => format!("response:{token}"),
+            other => format!("other:{other:?}"),
+        }
+    }
+
+    #[test]
+    fn run_modal_loop_dispatches_reentrantly_and_parks_the_outer_queue() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Modal")).unwrap();
+        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+        ui.attach(window, field).unwrap();
+
+        // One event is already queued on the flat pump when the modal
+        // operation starts.
+        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+
+        let mut seen: Vec<String> = Vec::new();
+        let mut depths: Vec<usize> = Vec::new();
+        let outcome = ui
+            .run_modal_loop(
+                vec![
+                    submitted("modal-1", field),
+                    submitted("modal-2", field),
+                    response(7),
+                ],
+                |event| is_response(event, 7),
+                |ui, event| {
+                    depths.push(ui.backend().modal_loop_depth());
+                    seen.push(label(&event));
+                    if label(&event) == "modal-2" {
+                        // Raised while the modal runs: stays parked with the
+                        // pre-modal click instead of interrupting the pump.
+                        ui.backend_mut().push_event(UiEvent::Clicked {
+                            widget_id: window,
+                        });
+                    }
+                    Ok(LoopFlow::Continue)
+                },
+            )
+            .expect("modal run");
+
+        assert_eq!(outcome, ModalLoopOutcome::Completed { dispatched: 3 });
+        assert_eq!(seen, ["modal-1", "modal-2", "response:7"]);
+        assert_eq!(
+            depths,
+            [1, 1, 1],
+            "every script event ran inside the open pump"
+        );
+        assert!(!ui.backend().modal_loop_open(), "the frame closed");
+        assert_eq!(
+            ui.backend().events.len(),
+            2,
+            "the nested pump never touched the outer queue"
+        );
+
+        // Post-modal drain: the parked events arrive in their original order.
+        let mut clicks = 0;
+        ui.dispatch_events_with(|_ui, event| {
+            assert!(matches!(event, UiEvent::Clicked { .. }));
+            clicks += 1;
+            Ok(LoopFlow::Continue)
+        })
+        .unwrap();
+        assert_eq!(clicks, 2, "both parked clicks drained after the loop closed");
+        assert!(ui.backend().events.is_empty());
+    }
+
+    #[test]
+    fn run_modal_loop_reports_a_missing_terminator_as_a_deadlock() {
+        let mut ui = Ui::new(MockBackend::default());
+        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+
+        let outcome = ui
+            .run_modal_loop(
+                vec![submitted("only", field)],
+                |event| is_response(event, 7),
+                |_ui, _event| Ok(LoopFlow::Continue),
+            )
+            .expect("modal run");
+
+        assert_eq!(outcome, ModalLoopOutcome::Deadlocked { dispatched: 1 });
+        assert!(
+            !ui.backend().modal_loop_open(),
+            "the frame closes on the deadlock path"
+        );
+        // The deterministic report replaces a parked pump: flat polling is
+        // empty again and the test continues instead of hanging.
+        assert_eq!(ui.poll_event().unwrap(), None);
+    }
+
+    #[test]
+    fn nested_modal_loops_finish_the_inner_pump_before_the_outer_resumes() {
+        let mut ui = Ui::new(MockBackend::default());
+        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+
+        let mut seen: Vec<String> = Vec::new();
+        let mut depths: Vec<usize> = Vec::new();
+        let outcome = ui
+            .run_modal_loop(
+                vec![
+                    submitted("outer-1", field),
+                    submitted("outer-2", field),
+                    response(1),
+                ],
+                |event| is_response(event, 1),
+                |ui, event| {
+                    depths.push(ui.backend().modal_loop_depth());
+                    seen.push(label(&event));
+                    if label(&event) == "outer-1" {
+                        // A second modal operation raised from inside the
+                        // first one: the dialog-inside-a-drag case.
+                        let inner = ui
+                            .run_modal_loop(
+                                vec![submitted("inner-1", field), response(2)],
+                                |event| is_response(event, 2),
+                                |ui, event| {
+                                    depths.push(ui.backend().modal_loop_depth());
+                                    seen.push(label(&event));
+                                    Ok(LoopFlow::Continue)
+                                },
+                            )
+                            .expect("inner modal run");
+                        assert_eq!(inner, ModalLoopOutcome::Completed { dispatched: 2 });
+                    }
+                    Ok(LoopFlow::Continue)
+                },
+            )
+            .expect("outer modal run");
+
+        assert_eq!(outcome, ModalLoopOutcome::Completed { dispatched: 3 });
+        assert_eq!(
+            seen,
+            ["outer-1", "inner-1", "response:2", "outer-2", "response:1"],
+            "the inner pump drains fully before the outer pump resumes"
+        );
+        assert_eq!(depths, [1, 2, 2, 1, 1], "nesting depth per dispatch");
+        assert!(!ui.backend().modal_loop_open(), "both frames closed");
+    }
+
+    #[test]
+    fn a_deadlocked_inner_loop_does_not_wedge_the_outer_pump() {
+        let mut ui = Ui::new(MockBackend::default());
+        let field = ui.create(WidgetKind::TextInput, None).unwrap();
+
+        let mut seen: Vec<String> = Vec::new();
+        let outcome = ui
+            .run_modal_loop(
+                vec![submitted("start", field), response(9)],
+                |event| is_response(event, 9),
+                |ui, event| {
+                    seen.push(label(&event));
+                    if label(&event) == "start" {
+                        // The inner operation scripts no terminator: its pump
+                        // reports a deadlock instead of parking, and the
+                        // outer operation still finishes.
+                        let inner = ui
+                            .run_modal_loop(
+                                vec![submitted("stuck", field)],
+                                |event| is_response(event, 99),
+                                |_ui, event| {
+                                    seen.push(label(&event));
+                                    Ok(LoopFlow::Continue)
+                                },
+                            )
+                            .expect("inner modal run");
+                        assert_eq!(inner, ModalLoopOutcome::Deadlocked { dispatched: 1 });
+                    }
+                    Ok(LoopFlow::Continue)
+                },
+            )
+            .expect("outer modal run");
+
+        assert_eq!(outcome, ModalLoopOutcome::Completed { dispatched: 2 });
+        assert_eq!(
+            seen,
+            ["start", "stuck", "response:9"],
+            "the outer pump survived the inner deadlock"
+        );
+        assert_eq!(ui.backend().modal_loop_depth(), 0, "both frames closed");
+    }
+
+    #[test]
+    fn flat_event_flow_is_unchanged_outside_modal_loops() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Flat")).unwrap();
+
+        assert_eq!(ui.backend().modal_loop_depth(), 0);
+        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+        let clicked = UiEvent::Clicked { widget_id: window };
+        assert_eq!(ui.poll_event().unwrap(), Some(clicked.clone()));
+        assert_eq!(ui.poll_event().unwrap(), Some(clicked.clone()));
+        assert_eq!(ui.poll_event().unwrap(), None, "the queue drained FIFO");
+
+        // Injection without a running loop is refused, not queued, and
+        // closing a frame that was never opened is a no-op.
+        assert!(!ui.backend_mut().script_modal_event(clicked));
+        assert!(ui.backend_mut().end_modal_loop().is_empty());
+        assert!(ui.backend().events.is_empty());
     }
 }

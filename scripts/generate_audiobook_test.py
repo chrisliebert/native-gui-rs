@@ -11,8 +11,10 @@ bare Python install from any directory and in the CI hygiene job::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -431,6 +433,167 @@ class EncoderAndResumeTests(unittest.TestCase):
             argparse.Namespace(threads=5, jobs=3)
         )
         self.assertEqual(explicit, 5)
+
+
+MINI_SUMMARY = """\
+# Summary
+
+[The Native Contract](front/00-title.md)
+[Preface](front/01-preface.md)
+"""
+
+
+class DigestMp3Encoder(generate_audiobook.Mp3Encoder):
+    """Encoder double: records calls and fingerprints the source WAV bytes."""
+
+    name = "digest"
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def encode(self, wav_path: Path, mp3_path: Path) -> None:
+        self.calls.append(wav_path.name)
+        digest = hashlib.sha256(wav_path.read_bytes()).hexdigest()
+        mp3_path.write_bytes(b"ID3" + digest.encode("ascii"))
+
+
+class SequentialEncoderGuardTests(unittest.TestCase):
+    """B-538: the --jobs 1 path must never leave a stale MP3 behind."""
+
+    def _mini_book(self, preface_text: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "book"
+        (root / "front").mkdir(parents=True)
+        (root / "SUMMARY.md").write_text(MINI_SUMMARY, encoding="utf-8")
+        (root / "front" / "00-title.md").write_text(
+            "# The Native Contract\n\nA tiny smoke manuscript.\n", encoding="utf-8"
+        )
+        (root / "front" / "01-preface.md").write_text(preface_text, encoding="utf-8")
+        return root
+
+    def _patch_engine_and_encoder(self, engine, encoder) -> None:
+        original = (generate_audiobook.build_engine, generate_audiobook.select_mp3_encoder)
+        generate_audiobook.build_engine = lambda args, cache: engine
+        generate_audiobook.select_mp3_encoder = lambda: encoder
+
+        def restore() -> None:
+            generate_audiobook.build_engine, generate_audiobook.select_mp3_encoder = original
+
+        self.addCleanup(restore)
+
+    def _make_out_dir(self) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return Path(tmp.name) / "out"
+
+    def test_sequential_rerun_reencodes_chapter_with_stale_mp3(self) -> None:
+        book = self._mini_book("# Preface\n\nOriginal narration text.\n")
+        out = self._make_out_dir()
+        engine = StubEngine()
+        encoder = DigestMp3Encoder()
+        self._patch_engine_and_encoder(engine, encoder)
+
+        def run(chapters: str) -> int:
+            return generate_audiobook.main(
+                ["--book-dir", str(book), "--out-dir", str(out), "--chapters", chapters]
+            )
+
+        self.assertEqual(run("1-2"), 0)
+        self.assertEqual(encoder.calls, ["01-the-native-contract.wav", "02-preface.wav"])
+        stale_mp3 = (out / "02-preface.mp3").read_bytes()
+        kept_mp3 = (out / "01-the-native-contract.mp3").read_bytes()
+
+        # A narration change must replace the previous MP3, not sit behind it.
+        (book / "front" / "01-preface.md").write_text(
+            "# Preface\n\nOriginal narration text.\n\nA new closing paragraph arrives.\n",
+            encoding="utf-8",
+        )
+        encoder.calls.clear()
+        self.assertEqual(run("1-2"), 0)
+
+        self.assertIn("02-preface.wav", encoder.calls)
+        self.assertNotIn("01-the-native-contract.wav", encoder.calls)  # unchanged: cached
+        self.assertNotEqual((out / "02-preface.mp3").read_bytes(), stale_mp3)
+        self.assertEqual((out / "01-the-native-contract.mp3").read_bytes(), kept_mp3)
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        entry = manifest["chapters"]["front/01-preface.md"]
+        self.assertEqual(entry["output"], "02-preface.mp3")
+
+    def _interrupted_state(self, book: Path, out: Path, *, wav_age: float, mp3_age: float):
+        """Leave a chapter WAV behind and drop its manifest output record.
+
+        ``wav_age``/``mp3_age`` are seconds in the past, so the MP3 can be
+        placed before or after the WAV to simulate the two recovery states.
+        """
+
+        chapter = next(
+            c for c in generate_audiobook.load_chapters(book) if c.rel == "front/01-preface.md"
+        )
+        wav_path = out / generate_audiobook._chapter_output_name(chapter, "wav")
+        mp3_path = out / generate_audiobook._chapter_output_name(chapter, "mp3")
+        blocks = [generate_audiobook.NarrationBlock("Leftover narration audio.", "paragraph")]
+        generate_audiobook.write_chapter_audio(
+            StubEngine(), blocks, wav_path, paragraph_gap_ms=100, heading_gap_ms=200, max_chars=400
+        )
+        now = os.path.getmtime(mp3_path) + 1.0
+        os.utime(wav_path, (now - wav_age, now - wav_age))
+        os.utime(mp3_path, (now - mp3_age, now - mp3_age))
+        manifest_path = out / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["chapters"][chapter.rel].pop("output", None)
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        return wav_path, mp3_path
+
+    def test_sequential_resume_keeps_mp3_encoded_after_its_wav(self) -> None:
+        book = self._mini_book("# Preface\n\nOriginal narration text.\n")
+        out = self._make_out_dir()
+        engine = StubEngine()
+        encoder = DigestMp3Encoder()
+        self._patch_engine_and_encoder(engine, encoder)
+
+        def run(chapters: str) -> int:
+            return generate_audiobook.main(
+                ["--book-dir", str(book), "--out-dir", str(out), "--chapters", chapters]
+            )
+
+        self.assertEqual(run("1-2"), 0)
+
+        # MP3 newer than its leftover WAV: the encode from that WAV already ran.
+        wav_path, mp3_path = self._interrupted_state(book, out, wav_age=10.0, mp3_age=5.0)
+        before = mp3_path.read_bytes()
+        encoder.calls.clear()
+        self.assertEqual(run("2"), 0)
+
+        self.assertEqual(encoder.calls, [])
+        self.assertEqual(mp3_path.read_bytes(), before)
+        self.assertFalse(wav_path.exists())  # consumed, not orphaned
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["chapters"]["front/01-preface.md"]["output"], "02-preface.mp3")
+
+    def test_sequential_reuse_reencodes_when_mp3_predates_leftover_wav(self) -> None:
+        book = self._mini_book("# Preface\n\nOriginal narration text.\n")
+        out = self._make_out_dir()
+        engine = StubEngine()
+        encoder = DigestMp3Encoder()
+        self._patch_engine_and_encoder(engine, encoder)
+
+        def run(chapters: str) -> int:
+            return generate_audiobook.main(
+                ["--book-dir", str(book), "--out-dir", str(out), "--chapters", chapters]
+            )
+
+        self.assertEqual(run("1-2"), 0)
+
+        # MP3 older than the leftover WAV cannot contain that WAV's audio.
+        wav_path, mp3_path = self._interrupted_state(book, out, wav_age=5.0, mp3_age=10.0)
+        expected = b"ID3" + hashlib.sha256(wav_path.read_bytes()).hexdigest().encode("ascii")
+        encoder.calls.clear()
+        self.assertEqual(run("2"), 0)
+
+        self.assertEqual(encoder.calls, ["02-preface.wav"])
+        self.assertEqual(mp3_path.read_bytes(), expected)
+        self.assertFalse(wav_path.exists())
 
 
 @unittest.skipUnless(_HAS_LAMEENC, "lameenc not installed")

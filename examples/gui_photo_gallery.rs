@@ -899,7 +899,16 @@ fn main() {
         .expect("register close callback");
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
+    // TEMP EXPERIMENT A: steer initial focus to the search input.
+    let _ = ui.focus(search);
     ui.show(window).expect("show window");
+
+    let trace = std::env::var_os("NGRS_GALLERY_TRACE").is_some();
+    if trace {
+        eprintln!(
+            "[gallery] window={window:?} places_list={places_list:?} collections={collections:?} search={search:?} filter={filter_combo:?} sort={sort_combo:?} interval={interval_combo:?} descending={descending:?} favorite={favorite_check:?} loop_check={loop_check:?} open_chooser={open_chooser:?}"
+        );
+    }
 
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
@@ -907,6 +916,9 @@ fn main() {
         let tiles_snapshot = tiles.clone();
         let rate_buttons_snapshot = rate_buttons.clone();
         ui.dispatch_events(|event| {
+            if trace {
+                eprintln!("[gallery] {event:?}");
+            }
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {

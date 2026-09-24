@@ -58,6 +58,10 @@ Output layout (default ``dist/audiobook/``):
 Runs are incremental: chapter narration is hashed and existing output is reused
 only when its recorded narration matches. Leftover chapter WAVs from an
 interrupted MP3 run are also reused only when their recorded narration matches.
+A chapter that renders again (changed narration, or ``--force``) always
+re-encodes its MP3, so stale audio from an earlier run is replaced; the encode
+step is skipped only when the existing MP3 is at least as new as the leftover
+WAV it would be encoded from (interrupted-run resume).
 Use ``--force`` to regenerate selected chapters regardless of their hashes.
 """
 
@@ -1098,6 +1102,24 @@ def _chapter_needs_render(
     return True
 
 
+def _mp3_is_current(wav_path: Path, mp3_path: Path) -> bool:
+    """True when ``mp3_path`` already encodes the ``wav_path`` it would be made from.
+
+    The encode step may skip only the interrupted-run resume case: a leftover
+    chapter WAV whose MP3 was already encoded from it, which shows up as an MP3
+    at least as new as the WAV. A missing MP3, or one older than the WAV, cannot
+    contain that audio (stale output from an earlier narration) and must be
+    replaced.
+    """
+
+    if not mp3_path.is_file():
+        return False
+    try:
+        return mp3_path.stat().st_mtime_ns >= wav_path.stat().st_mtime_ns
+    except OSError:
+        return False
+
+
 def _render_chapters_parallel(
     selected: Sequence[Chapter],
     prepared: dict[str, list[NarrationBlock]],
@@ -1547,6 +1569,7 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
             else:
                 assert engine is not None
                 result = render_results.get(chapter.rel)
+                wav_fresh = False
                 if (
                     result is None
                     and args.format == "mp3"
@@ -1571,6 +1594,7 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                         max_chars=args.max_chars,
                         progress=progress,
                     )
+                    wav_fresh = True
                     print(" " * 40, end="\r")
                 if result.skipped:
                     failures += 1
@@ -1601,7 +1625,11 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                 if args.format == "mp3":
                     assert mp3_encoder is not None
                     mp3_path = out_dir / _chapter_output_name(chapter, "mp3")
-                    if not mp3_path.is_file():
+                    # A WAV written by this run is always encoded; a reused
+                    # leftover WAV skips the encode only when its MP3 already
+                    # postdates it (interrupted-run resume). A stale MP3 from an
+                    # earlier narration predates either WAV, so it is replaced.
+                    if wav_fresh or not _mp3_is_current(wav_output, mp3_path):
                         mp3_encoder.encode(wav_output, mp3_path)
                         print(f"    encoded -> {mp3_path.name}")
                     entry["output"] = mp3_path.name

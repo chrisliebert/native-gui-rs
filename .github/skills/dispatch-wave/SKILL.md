@@ -18,7 +18,8 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent age
 
 1. **Host dispatch mechanism**: VS Code with the `code` CLI on PATH; `code chat --help` must show the prompt/mode flags. (On this repo's host the wave was dispatched from the interactive PowerShell terminal at the repo root.)
 2. **Approval prerequisites** in `.vscode/settings.json` (workspace scope; working-tree edits take effect immediately — keep them in the repo so future waves inherit them):
-   - `"chat.defaultConfiguration": { "approvals": "allowAll" }` — sessions must run tools unattended.
+   - `"chat.permissions.default": "autopilot"` — **the critical one. `code chat`-spawned sessions do not inherit the parent chat's permission picker**; every new session starts at the `chat.permissions.default` level (enum: `"default"` | `"autoApprove"` | `"autopilot"`, default `"default"`). Without it, lanes get Default permissions and stall on tool approvals; there is no CLI flag to override it (`code chat --help` lists none).
+   - `"chat.defaultConfiguration": { "approvals": "allowAll" }` — delegated/background agent sessions only (schema: `approvals` ∈ `manual|assisted|allowAll`, `mode` ∈ `interactive|plan|autopilot`). Add `"mode": "autopilot"` there too if those sessions should run at Autopilot.
    - `"chat.agent.maxRequests": 400` — the default (50) truncates multi-item lanes mid-work.
 3. **Probe the pipeline** with three disposable prompts before the real wave (each verified via the session store, not assumptions):
    - `code chat "Reply with exactly PROBE_OK." -m ask` — proves session creation.
@@ -62,6 +63,7 @@ code chat "Lane L<n> of the <date> backlog wave. Read the workspace file target/
 Hard-won mechanics (all observed in the 2026-09-24 wave):
 
 - **Keep the bootstrap prompt short and single-line; point at the brief file.** Do not paste huge briefs/multiline content as the argument.
+- **Spawned sessions take their permission level from `chat.permissions.default`, never from the parent session's picker** (the setting behind the "Autopilot (Preview)" chip). If a lane shows Default permissions or stops on approvals, fix that workspace setting first; in-flight sessions keep the level they started with — only new sessions pick up changes.
 - **Invoke `code chat` directly from the terminal, one command per lane.** Wrapping it in a PowerShell script (`& code chat $prompt | Out-Null` inside a `.ps1`) silently no-ops — 0 sessions from 20 scripted invocations vs most succeeding when invoked directly.
 - `-m agent` and `-m backlog-dev` both work. Do **not** use `-n` (new-window) for lane work: it opens an empty window whose chat has no workspace files.
 - **Verify liveness by the backlog, never by session metadata**: the lane's first row must turn `claimed` (with the expected claimant name) within ~2–4 minutes. Session transcripts index with a ~5–9 minute lag, and marker-searching them false-positives on your own session's transcript.

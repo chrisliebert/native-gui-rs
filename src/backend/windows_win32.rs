@@ -8,8 +8,8 @@ use std::ptr::null_mut;
 
 use windows::core::{w, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE, HGLOBAL,
-    HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WPARAM,
+    GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
+    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WIN32_ERROR, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
@@ -240,9 +240,9 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
     };
     let mut bits: *mut core::ffi::c_void = null_mut();
     let bitmap = unsafe {
-        CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).map_err(|error| {
-            GuiError::Backend(format!("toolbar icon DIB section failed: {error}"))
-        })?
+        seed_creation_sentinel();
+        CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)
+            .map_err(|_| creation_failure("CreateDIBSection", GetLastError().0))?
     };
     if bits.is_null() {
         unsafe {
@@ -871,10 +871,11 @@ struct ToolbarState {
 impl Win32Backend {
     pub fn new(class_name: &str) -> GuiResult<Self> {
         unsafe {
-            let hinstance = GetModuleHandleW(None).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let hinstance =
+                GetModuleHandleW(None).map_err(|e| windows_error_from("GetModuleHandleW", &e))?;
             let class_name_w = to_wide(class_name);
-            let cursor =
-                LoadCursorW(None, IDC_ARROW).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let cursor = LoadCursorW(None, IDC_ARROW)
+                .map_err(|e| windows_error_from("LoadCursorW", &e))?;
 
             let wc = WNDCLASSW {
                 hCursor: cursor,
@@ -890,10 +891,7 @@ impl Win32Backend {
             if atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(GuiError::Backend(format!(
-                        "RegisterClassW failed: {}",
-                        err.0
-                    )));
+                    return Err(windows_error("RegisterClassW", err.0));
                 }
             }
 
@@ -911,10 +909,7 @@ impl Win32Backend {
             if grid_atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(GuiError::Backend(format!(
-                        "RegisterClassW for NgrsDataGrid failed: {}",
-                        err.0
-                    )));
+                    return Err(windows_error("RegisterClassW (NgrsDataGrid)", err.0));
                 }
             }
 
@@ -1076,12 +1071,13 @@ impl Win32Backend {
         } else {
             let edge = (IconSize::Small.pixels() * icon_scale) as i32;
             let list = unsafe {
+                seed_creation_sentinel();
                 ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, icon_tools as i32, 1)
             };
             if list.0 == 0 {
-                return Err(GuiError::Backend(
-                    "ImageList_Create failed for toolbar icons".to_owned(),
-                ));
+                return Err(creation_failure("ImageList_Create", unsafe {
+                    GetLastError().0
+                }));
             }
             Some(list)
         };
@@ -1134,15 +1130,18 @@ impl Win32Backend {
                                     return Err(error);
                                 }
                             };
-                            let added = unsafe { ImageList_Add(list, hbitmap, None) };
+                            let added = unsafe {
+                                seed_creation_sentinel();
+                                ImageList_Add(list, hbitmap, None)
+                            };
                             unsafe {
                                 let _ = DeleteObject(HGDIOBJ(hbitmap.0));
                             }
                             if added < 0 {
                                 destroy_image_list(image_list.take());
-                                return Err(GuiError::Backend(
-                                    "ImageList_Add failed for a toolbar icon".to_owned(),
-                                ));
+                                return Err(creation_failure("ImageList_Add", unsafe {
+                                    GetLastError().0
+                                }));
                             }
                             bitmap = added;
                         }
@@ -3719,24 +3718,27 @@ impl Backend for Win32Backend {
                 }
             };
 
-            let hwnd = CreateWindowExW(
-                WINDOW_EX_STYLE(0),
-                class_ptr,
-                PCWSTR(text_w.as_ptr()),
-                style,
-                x,
-                y,
-                width,
-                height,
-                Some(parent),
-                Some(HMENU(null_mut())),
-                Some(self.hinstance),
-                None,
-            )
-            .map_err(|e| GuiError::Backend(e.to_string()))?;
+            let hwnd = {
+                seed_creation_sentinel();
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    class_ptr,
+                    PCWSTR(text_w.as_ptr()),
+                    style,
+                    x,
+                    y,
+                    width,
+                    height,
+                    Some(parent),
+                    Some(HMENU(null_mut())),
+                    Some(self.hinstance),
+                    None,
+                )
+                .map_err(|_| creation_failure("CreateWindowExW", GetLastError().0))?
+            };
 
             if hwnd.0.is_null() {
-                return Err(GuiError::Backend("CreateWindowExW failed".to_owned()));
+                return Err(creation_failure("CreateWindowExW", GetLastError().0));
             }
 
             if spec.kind == WidgetKind::Window {
@@ -3834,7 +3836,7 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::SpinBox {
-                if let Some(buddy) = create_spin_buddy(hwnd, parent, self.hinstance) {
+                if let Some(buddy) = create_spin_buddy(hwnd, parent, self.hinstance)? {
                     self.spin_buddies.insert(spec.id, buddy);
                 }
             }
@@ -3964,9 +3966,9 @@ impl Backend for Win32Backend {
 
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
         unsafe {
-            let handle = CreateMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
+            let handle = CreateMenu().map_err(|e| windows_error_from("CreateMenu", &e))?;
             if handle.0.is_null() {
-                return Err(GuiError::Backend("CreateMenu failed".to_owned()));
+                return Err(windows_error("CreateMenu", GetLastError().0));
             }
             self.menus.insert(menu_id, handle);
         }
@@ -3986,9 +3988,10 @@ impl Backend for Win32Backend {
                 GuiError::Backend(format!("Parent menu not found: {}", parent_id.0))
             })?;
 
-            let submenu_handle = CreatePopupMenu().map_err(|e| GuiError::Backend(e.to_string()))?;
+            let submenu_handle =
+                CreatePopupMenu().map_err(|e| windows_error_from("CreatePopupMenu", &e))?;
             if submenu_handle.0.is_null() {
-                return Err(GuiError::Backend("CreatePopupMenu failed".to_owned()));
+                return Err(windows_error("CreatePopupMenu", GetLastError().0));
             }
 
             let text_w = to_wide(text);
@@ -3998,7 +4001,7 @@ impl Backend for Win32Backend {
                 submenu_handle.0 as usize,
                 PCWSTR(text_w.as_ptr()),
             )
-            .map_err(|e| GuiError::Backend(e.to_string()))?;
+            .map_err(|e| windows_error_from("AppendMenuW", &e))?;
 
             self.menus.insert(submenu_id, submenu_handle);
             self.menu_submenu_parents.insert(submenu_id, parent_id);
@@ -4035,7 +4038,7 @@ impl Backend for Win32Backend {
                 command_id as usize,
                 PCWSTR(text_w.as_ptr()),
             )
-            .map_err(|e| GuiError::Backend(e.to_string()))?;
+            .map_err(|e| windows_error_from("AppendMenuW", &e))?;
         }
 
         self.menu_commands.insert(command_id, (menu_id, item_id));
@@ -5831,17 +5834,17 @@ impl Backend for Win32Backend {
                     .map_err(|e| GuiError::Backend(format!("EmptyClipboard failed: {e}")))?;
                 let wide = to_wide(text);
                 let global = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2)
-                    .map_err(|e| GuiError::Backend(format!("GlobalAlloc failed: {e}")))?;
+                    .map_err(|e| windows_error_from("GlobalAlloc", &e))?;
                 let ptr = GlobalLock(global);
                 if ptr.is_null() {
-                    return Err(GuiError::Backend("GlobalLock failed".to_owned()));
+                    return Err(windows_error("GlobalLock", GetLastError().0));
                 }
                 if !ptr.is_null() {
                     std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr as *mut u16, wide.len());
                     let _ = GlobalUnlock(global);
                 }
                 SetClipboardData(CF_UNICODETEXT_FORMAT, Some(HANDLE(global.0)))
-                    .map_err(|e| GuiError::Backend(format!("SetClipboardData failed: {e}")))?;
+                    .map_err(|e| windows_error_from("SetClipboardData", &e))?;
                 Ok(())
             })();
             let _ = CloseClipboard();
@@ -5940,21 +5943,26 @@ impl Backend for Win32Backend {
                     control
                 }
                 None => {
-                    let control = CreateWindowExW(
-                        WINDOW_EX_STYLE(0),
-                        TOOLTIPS_CLASSW,
-                        None,
-                        WS_POPUP | WINDOW_STYLE(TTS_ALWAYSTIP),
-                        0,
-                        0,
-                        0,
-                        0,
-                        Some(hwnd),
-                        None,
-                        Some(self.hinstance),
-                        None,
-                    )
-                    .map_err(|e| GuiError::Backend(format!("tooltip control failed: {e}")))?;
+                    let control = {
+                        seed_creation_sentinel();
+                        CreateWindowExW(
+                            WINDOW_EX_STYLE(0),
+                            TOOLTIPS_CLASSW,
+                            None,
+                            WS_POPUP | WINDOW_STYLE(TTS_ALWAYSTIP),
+                            0,
+                            0,
+                            0,
+                            0,
+                            Some(hwnd),
+                            None,
+                            Some(self.hinstance),
+                            None,
+                        )
+                        .map_err(|_| {
+                            creation_failure("CreateWindowExW (tooltip)", GetLastError().0)
+                        })?
+                    };
                     let _ = SendMessageW(control, TTM_ACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
                     let _ = SendMessageW(
                         control,
@@ -6279,11 +6287,12 @@ unsafe fn compose_icon_bitmaps(
 
 /// Reads a device-dependent bitmap as top-down BGRA quads via `GetDIBits`.
 unsafe fn read_icon_bitmap_bgra(bitmap: HBITMAP, width: u32, height: u32) -> GuiResult<Vec<u8>> {
-    let hdc = GetDC(None);
+    let hdc = {
+        seed_creation_sentinel();
+        GetDC(None)
+    };
     if hdc.0.is_null() {
-        return Err(GuiError::Backend(
-            "GetDC failed for icon decoding".to_owned(),
-        ));
+        return Err(creation_failure("GetDC (icon decoding)", GetLastError().0));
     }
 
     let mut header = BITMAPINFO {
@@ -6615,7 +6624,12 @@ fn makelong(low: i32, high: i32) -> isize {
 /// Creates the `msctls_updown32` stepper that belongs to a `SpinBox` edit:
 /// right-aligned to its buddy, driving the buddy text with the current
 /// position (`UDS_SETBUDDYINT`) and keeping arrow-key stepping enabled.
-unsafe fn create_spin_buddy(edit: HWND, parent: HWND, hinstance: HINSTANCE) -> Option<HWND> {
+unsafe fn create_spin_buddy(
+    edit: HWND,
+    parent: HWND,
+    hinstance: HINSTANCE,
+) -> GuiResult<Option<HWND>> {
+    seed_creation_sentinel();
     let updown = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         UPDOWN_CLASSW,
@@ -6632,9 +6646,9 @@ unsafe fn create_spin_buddy(edit: HWND, parent: HWND, hinstance: HINSTANCE) -> O
         Some(hinstance),
         None,
     )
-    .ok()?;
+    .map_err(|_| creation_failure("CreateWindowExW (up-down stepper)", GetLastError().0))?;
     if updown.0.is_null() {
-        return None;
+        return Err(creation_failure("CreateWindowExW", GetLastError().0));
     }
     SendMessageW(
         updown,
@@ -6642,7 +6656,7 @@ unsafe fn create_spin_buddy(edit: HWND, parent: HWND, hinstance: HINSTANCE) -> O
         Some(WPARAM(edit.0 as usize)),
         Some(LPARAM(0)),
     );
-    Some(updown)
+    Ok(Some(updown))
 }
 
 fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
@@ -6778,6 +6792,104 @@ fn colorref(color: Color) -> COLORREF {
     COLORREF((color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16))
 }
 
+/// Win32 failure codes that mean "the OS ran out of the resource this call
+/// needs" rather than "the caller asked for something invalid" (PERF-005a).
+/// The per-process GDI object quota, the USER handle quota, the paged-pool
+/// quota, and plain memory pressure all arrive as ordinary `GetLastError`
+/// codes on the brush/font/DC/control-creation paths this backend owns, so
+/// they are classified here instead of being reported as opaque failures.
+const RESOURCE_EXHAUSTION_CODES: [(u32, &str); 6] = [
+    (8, "ERROR_NOT_ENOUGH_MEMORY"),
+    (14, "ERROR_OUTOFMEMORY"),
+    (1450, "ERROR_NO_SYSTEM_RESOURCES"),
+    (1454, "ERROR_PAGEFILE_QUOTA"),
+    (1455, "ERROR_COMMITMENT_LIMIT"),
+    (1816, "ERROR_NOT_ENOUGH_QUOTA"),
+];
+
+/// Sentinel parked in the thread's last-error slot before a creation call
+/// (PERF-005a). No GDI or User32 call produces this value, so an unchanged
+/// slot proves the call reported nothing at all.
+const CREATION_ERROR_SENTINEL: u32 = 0xE11D;
+
+/// Symbolic name of `code` when it names a resource-exhaustion condition.
+fn exhaustion_name(code: u32) -> Option<&'static str> {
+    RESOURCE_EXHAUSTION_CODES
+        .iter()
+        .find(|(value, _)| *value == code)
+        .map(|(_, name)| *name)
+}
+
+/// Parks [`CREATION_ERROR_SENTINEL`] in the last-error slot so the next
+/// creation call can be classified even when it reports nothing (PERF-005a).
+unsafe fn seed_creation_sentinel() {
+    SetLastError(WIN32_ERROR(CREATION_ERROR_SENTINEL));
+}
+
+/// GDI objects the process currently holds (0 when the query itself fails),
+/// used to make exhaustion diagnostics concrete (PERF-005a): the message then
+/// names the evidence instead of only asserting pressure.
+unsafe fn gdi_object_count() -> u32 {
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetGuiResources, GR_GDIOBJECTS};
+
+    GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS)
+}
+
+/// Builds the typed error for a failed Win32 call that reports through
+/// `GetLastError` (class registration, menus, clipboard, memory): a
+/// resource-exhaustion code is classified with a stable `OS resources
+/// exhausted` marker, every other code keeps its number so the failing call
+/// is still diagnosable. The shared `GuiError` enum is additive here
+/// (`GuiError::Backend`), so no error variant is invented for the lane.
+fn windows_error(context: &str, code: u32) -> GuiError {
+    match exhaustion_name(code) {
+        Some(name) => GuiError::Backend(format!(
+            "{context} failed: OS resources exhausted ({name}, Win32 error {code})"
+        )),
+        None if code == 0 => GuiError::Backend(format!(
+            "{context} failed: no Win32 error code reported"
+        )),
+        None => GuiError::Backend(format!("{context} failed: Win32 error {code}")),
+    }
+}
+
+/// Classifies a failed object-creation call (brush, font, pen, DC, bitmap,
+/// image list, control window).
+///
+/// Creation calls are where the process's GDI and USER handle quotas actually
+/// bite, and they do not report why they failed: measured on this host with
+/// the GDI quota at its 10,000-object default, `CreateSolidBrush`, `GetDC`,
+/// `CreateFontIndirectW`, and `CreatePen` all returned null and left the
+/// last-error slot untouched - so a caller that only reads `GetLastError`
+/// sees either nothing or a stale unrelated code. Every creation site
+/// therefore parks [`CREATION_ERROR_SENTINEL`] in the slot first: an
+/// untouched slot is the handle-quota signature and is reported as resource
+/// exhaustion with the live GDI object count as evidence, while a code the
+/// call did report is classified like any other failure.
+fn creation_failure(context: &str, code: u32) -> GuiError {
+    if code == CREATION_ERROR_SENTINEL || code == 0 {
+        return GuiError::Backend(format!(
+            "{context} failed: OS resources exhausted (the call reported no Win32 error code - \
+             GDI and User32 omit one for handle-quota exhaustion; {} GDI objects in use)",
+            unsafe { gdi_object_count() }
+        ));
+    }
+    windows_error(context, code)
+}
+
+/// [`windows_error`] for a failure reported as a `windows`-crate `Error`:
+/// the crate encodes the failing code through `HRESULT_FROM_WIN32`, so the
+/// original Win32 code is recovered from the low 16 bits when the facility
+/// matches and the error is classified like a raw `GetLastError` code.
+fn windows_error_from(context: &str, error: &windows::core::Error) -> GuiError {
+    let hresult = error.code().0 as u32;
+    if hresult >> 16 == 0x8007 {
+        windows_error(context, hresult & 0xFFFF)
+    } else {
+        GuiError::Backend(format!("{context} failed: {error}"))
+    }
+}
+
 /// Reads the Windows "app mode" light/dark preference (CAP-004c):
 /// `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` →
 /// `AppsUseLightTheme` (DWORD, non-zero = light). Returns `None` when the
@@ -6817,9 +6929,10 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
     if !old.0.is_null() {
         let _ = DeleteObject(HGDIOBJ(old.0));
     }
+    seed_creation_sentinel();
     let brush = CreateSolidBrush(colorref(color));
     if brush.0.is_null() {
-        return Err(GuiError::Backend("CreateSolidBrush failed".to_owned()));
+        return Err(creation_failure("CreateSolidBrush", GetLastError().0));
     }
     let _ = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0)));
     set_color_prop(hwnd, w!("NGRS_BG_COLOR"), color);
@@ -7052,18 +7165,26 @@ unsafe fn scaled_message_logfont(hwnd: HWND) -> LOGFONTW {
     logfont
 }
 
-/// Creates the system message font at `hwnd`'s DPI (B-496).
-unsafe fn make_default_ui_font(hwnd: HWND) -> HFONT {
-    CreateFontIndirectW(&scaled_message_logfont(hwnd))
+/// Creates the system message font at `hwnd`'s DPI (B-496), reporting handle
+/// exhaustion as a typed error instead of a bare null handle (PERF-005a).
+unsafe fn make_default_ui_font(hwnd: HWND) -> GuiResult<HFONT> {
+    let logfont = scaled_message_logfont(hwnd);
+    seed_creation_sentinel();
+    let font = CreateFontIndirectW(&logfont);
+    if font.0.is_null() {
+        return Err(creation_failure("CreateFontIndirectW", GetLastError().0));
+    }
+    Ok(font)
 }
 
 /// Creates a UI font at `point_size` logical points for `hwnd`'s DPI,
 /// matching the stock control font family so themed text stays native.
-unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> HFONT {
+unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> GuiResult<HFONT> {
     let dpi = widget_dpi(hwnd);
     let height = -((point_size * dpi / 72.0).round() as i32).max(1);
     let face = to_wide("Segoe UI");
-    CreateFontW(
+    seed_creation_sentinel();
+    let font = CreateFontW(
         height,
         0,
         0,
@@ -7078,7 +7199,11 @@ unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> HFONT {
         CLEARTYPE_QUALITY,
         u32::from(DEFAULT_PITCH.0),
         PCWSTR(face.as_ptr()),
-    )
+    );
+    if font.0.is_null() {
+        return Err(creation_failure("CreateFontW", GetLastError().0));
+    }
+    Ok(font)
 }
 
 /// B-500: the logfont for a `DataGrid` cell's attribute-driven font. It
@@ -7402,10 +7527,7 @@ impl Win32Backend {
         hwnd: HWND,
         point_size: f32,
     ) -> GuiResult<()> {
-        let font = unsafe { make_ui_font(hwnd, point_size) };
-        if font.0.is_null() {
-            return Err(GuiError::Backend("CreateFontW failed".to_owned()));
-        }
+        let font = unsafe { make_ui_font(hwnd, point_size)? };
         if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(previous.0));
@@ -7424,10 +7546,7 @@ impl Win32Backend {
     /// Applies the system message font to one widget and keeps the GDI
     /// handle alive for the widget's lifetime (B-496).
     fn apply_default_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
-        let font = unsafe { make_default_ui_font(hwnd) };
-        if font.0.is_null() {
-            return Err(GuiError::Backend("CreateFontIndirectW failed".to_owned()));
-        }
+        let font = unsafe { make_default_ui_font(hwnd)? };
         if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
             unsafe {
                 let _ = DeleteObject(HGDIOBJ(previous.0));
@@ -9040,15 +9159,17 @@ unsafe extern "system" fn data_grid_window_proc(
                     windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
                 )
             } else {
-                let fallback = make_default_ui_font(hwnd);
-                if fallback.0.is_null() {
-                    windows::Win32::Graphics::Gdi::HGDIOBJ::default()
-                } else {
-                    owned_ui_font = Some(fallback);
-                    windows::Win32::Graphics::Gdi::SelectObject(
-                        hdc,
-                        windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
-                    )
+                match make_default_ui_font(hwnd) {
+                    Ok(fallback) => {
+                        owned_ui_font = Some(fallback);
+                        windows::Win32::Graphics::Gdi::SelectObject(
+                            hdc,
+                            windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
+                        )
+                    }
+                    // A paint cannot report, so an exhausted font allocation
+                    // falls back to the DC font (PERF-005a).
+                    Err(_) => windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
                 }
             };
 
@@ -12403,6 +12524,178 @@ mod tests {
         }
     }
 
+    /// PERF-005a: OS resource pressure is classified when a creation call
+    /// fails, instead of surfacing as an opaque backend error. The code ->
+    /// message mapping is pinned here so the runtime test below only has to
+    /// prove that a real exhaustion reaches it.
+    #[test]
+    fn win32_failures_classify_resource_exhaustion() {
+        for (code, name) in [
+            (8u32, "ERROR_NOT_ENOUGH_MEMORY"),
+            (14, "ERROR_OUTOFMEMORY"),
+            (1450, "ERROR_NO_SYSTEM_RESOURCES"),
+            (1454, "ERROR_PAGEFILE_QUOTA"),
+            (1455, "ERROR_COMMITMENT_LIMIT"),
+            (1816, "ERROR_NOT_ENOUGH_QUOTA"),
+        ] {
+            let message = match windows_error("CreateSolidBrush", code) {
+                GuiError::Backend(message) => message,
+                other => panic!("resource pressure must be a backend error, got {other:?}"),
+            };
+            assert!(message.contains("OS resources exhausted"), "{message}");
+            assert!(message.contains(name), "{message}");
+            assert!(message.contains(&code.to_string()), "{message}");
+        }
+
+        // Ordinary failures keep their number without claiming exhaustion.
+        let message = match windows_error("CreateWindowExW", 1410) {
+            GuiError::Backend(message) => message,
+            other => panic!("every Win32 failure must be a backend error, got {other:?}"),
+        };
+        assert!(!message.contains("OS resources exhausted"), "{message}");
+        assert!(message.contains("1410"), "{message}");
+
+        // GDI omits a code for handle-quota exhaustion (measured on this
+        // host: the last-error slot stays untouched), so a creation call that
+        // reports nothing - the seeded sentinel, or an unset slot - is
+        // classified as allocation failure with the live GDI object count as
+        // its evidence.
+        for code in [0u32, CREATION_ERROR_SENTINEL] {
+            let message = match creation_failure("CreateSolidBrush", code) {
+                GuiError::Backend(message) => message,
+                other => panic!("a codeless failure must be a backend error, got {other:?}"),
+            };
+            assert!(message.contains("OS resources exhausted"), "{message}");
+            assert!(message.contains("GDI objects in use"), "{message}");
+        }
+
+        // A creation call that did report an exhaustion code is classified
+        // without inventing the "no code" wording.
+        let message = match creation_failure("CreateFontIndirectW", 1450) {
+            GuiError::Backend(message) => message,
+            other => panic!("a reported failure must be a backend error, got {other:?}"),
+        };
+        assert!(message.contains("ERROR_NO_SYSTEM_RESOURCES"), "{message}");
+        assert!(!message.contains("GDI objects in use"), "{message}");
+
+        // Non-creation calls keep their plain wording for a missing code.
+        let message = match windows_error("CreateWindowExW", 0) {
+            GuiError::Backend(message) => message,
+            other => panic!("a codeless failure must be a backend error, got {other:?}"),
+        };
+        assert!(message.contains("no Win32 error code reported"), "{message}");
+
+        // `windows-rs` reports a failed call as `HRESULT_FROM_WIN32(code)`
+        // (facility 7), which the classifier decodes back to the raw code.
+        let wrapped = windows::core::Error::from_hresult(windows::core::HRESULT(
+            (0x8007_0000u32 | 1450) as i32,
+        ));
+        let message = match windows_error_from("CreateWindowExW", &wrapped) {
+            GuiError::Backend(message) => message,
+            other => panic!("a wrapped failure must be a backend error, got {other:?}"),
+        };
+        assert!(message.contains("ERROR_NO_SYSTEM_RESOURCES"), "{message}");
+    }
+
+    /// PERF-005a runtime evidence: filling the per-process GDI object quota
+    /// (10,000 by default; `GDIProcessHandleQuota` in the registry) must make
+    /// the brush and control-creation paths report a typed
+    /// `GuiError::Backend` naming the exhaustion class - never a panic and
+    /// never an opaque failure - and the lane must recover once the handles
+    /// are released.
+    #[test]
+    fn gdi_exhaustion_surfaces_as_typed_errors_and_recovers() {
+        let _guard = native_test_guard();
+
+        /// Releases the flooding brushes even if an assertion unwinds.
+        struct GdiFlood(Vec<HBRUSH>);
+        impl GdiFlood {
+            fn flood(&mut self) {
+                // The configurable per-process quota tops out at 65,536
+                // objects, so the cap can never be the reason this stops.
+                while self.0.len() < 70_000 {
+                    let brush = unsafe { CreateSolidBrush(COLORREF(0)) };
+                    if brush.0.is_null() {
+                        break;
+                    }
+                    self.0.push(brush);
+                }
+            }
+        }
+        impl Drop for GdiFlood {
+            fn drop(&mut self) {
+                for brush in self.0.drain(..) {
+                    unsafe {
+                        let _ = DeleteObject(HGDIOBJ(brush.0));
+                    }
+                }
+            }
+        }
+
+        let backend = Win32Backend::new("NgrsGdiExhaustionSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Resource pressure"))
+            .expect("window creates before the quota is filled");
+        let color = Color::rgb(0x30, 0x60, 0x90);
+
+        let mut flood = GdiFlood(Vec::new());
+        flood.flood();
+        let probe = unsafe { CreateSolidBrush(COLORREF(0)) };
+        if !probe.0.is_null() {
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(probe.0));
+            }
+            // A host configured above the maximum quota cannot be flooded;
+            // the mapping is still pinned by the unit test above.
+            eprintln!("GDI quota not reachable on this host; runtime half skipped");
+            return;
+        }
+        assert!(!flood.0.is_empty(), "the flood creates real handles");
+
+        // The measured behavior the classifier rests on: a failing creation
+        // call does not report a code at all, so a sentinel parked in the
+        // last-error slot survives the call untouched.
+        unsafe {
+            seed_creation_sentinel();
+        }
+        let sentinel_probe = unsafe { CreateSolidBrush(COLORREF(0)) };
+        assert!(sentinel_probe.0.is_null(), "the quota is still full");
+        assert_eq!(
+            unsafe { GetLastError().0 },
+            CREATION_ERROR_SENTINEL,
+            "GDI leaves the last-error slot untouched on quota exhaustion"
+        );
+
+        // Brush creation (`set_background_color`).
+        let brush_error = ui
+            .set_background_color(window, color)
+            .expect_err("brush creation under exhaustion must fail");
+        let GuiError::Backend(message) = &brush_error else {
+            panic!("brush exhaustion must be a backend error, got {brush_error:?}");
+        };
+        assert!(message.contains("OS resources exhausted"), "{message}");
+        assert!(message.contains("CreateSolidBrush"), "{message}");
+        assert!(message.contains("GDI objects in use"), "{message}");
+
+        // Control creation reaches the font path (`CreateFontIndirectW`).
+        let create_error = ui
+            .create(WidgetKind::Label, Some("Under pressure"))
+            .expect_err("control creation under exhaustion must fail");
+        let GuiError::Backend(message) = &create_error else {
+            panic!("control exhaustion must be a backend error, got {create_error:?}");
+        };
+        assert!(message.contains("OS resources exhausted"), "{message}");
+
+        // Handles return with the flood; the lane must recover, not stay dead.
+        drop(flood);
+        ui.set_background_color(window, color)
+            .expect("brush creation recovers");
+        ui.create(WidgetKind::Label, Some("Recovered"))
+            .expect("control creation recovers");
+        ui.remove(window).ok();
+    }
+
     /// B-500: the `DataGrid` is a custom-painted window, so `WM_SETFONT`
     /// never reaches its paint. It stores the UI font behind the
     /// `NGRS_CONTROL_FONT` prop (theme typography, or the system message
@@ -12448,7 +12741,7 @@ mod tests {
         // Attribute fonts derive from the font selected into the DC.
         let hdc = unsafe { GetDC(Some(hwnd)) };
         assert!(!hdc.0.is_null(), "grid DC");
-        let ui_font = unsafe { make_default_ui_font(hwnd) };
+        let ui_font = unsafe { make_default_ui_font(hwnd) }.expect("ui font");
         let previous = unsafe { SelectObject(hdc, HGDIOBJ(ui_font.0)) };
         let attr = crate::widgets::GridCellAttr {
             font_bold: true,
