@@ -27,8 +27,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `Image` | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
 | `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
-| `TextInput` | Single-line text | `set_text`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
-| `TextArea` | Multi-line text | `set_text`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
+| `TextInput` | Single-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
+| `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
 | `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
 | `ListView` | Multi-column list | as `DataList` | as `DataList` | `LISTBOX`/list-view variants / `ListBox` / `NSTableView` |

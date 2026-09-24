@@ -254,6 +254,7 @@ implementation:
 | Context menu on any widget | `NGRS_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |
 | Combo box with an attached list | List stays expanded (documented quirk) | Deliberate note in the source; avoid pop-out styles when in doubt |
 | Multiline `EDIT` text | CRLF line breaks in the control | Conversion happens at the seam; the shared model sees `\n` |
+| `Ctrl+C`/`Delete`/... with a focused `EDIT` | The stroke stays with the control; no registered accelerator fires | The control already processed the key natively, so the pump exempts the editing class (`is_text_editing_stroke`, FS-312) — mimicking GTK, where the widget claims those keys first (Chapter 9) |
 
 The last two rows are the kind of documentation this lane keeps in its source
 comments — if you port or extend Win32 widgets, keep the same habit: **every

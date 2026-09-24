@@ -104,6 +104,22 @@ pub trait Fs {
         to: &Path,
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), FsError>;
+    /// Cancellable variant of [`Fs::copy`]: returns `Ok(false)` when `cancel`
+    /// turned true mid-transfer (a partial target is removed best-effort) and
+    /// `Ok(true)` when the copy completed. The default implementation ignores
+    /// the flag and delegates to [`Fs::copy`], so every existing implementor
+    /// keeps its contract while worker threads (B-487) get a cancel seam.
+    fn copy_cancellable(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<bool, FsError> {
+        let _ = cancel;
+        self.copy(from, to, on_progress)?;
+        Ok(true)
+    }
     /// Permanently remove a file or directory tree.
     fn remove_permanently(&self, path: &Path) -> Result<(), FsError>;
     /// Launch the operating system's default handler for a file.
@@ -217,6 +233,60 @@ impl Fs for RealFs {
             fs::remove_file(path)?;
         }
         Ok(())
+    }
+
+    fn copy_cancellable(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<bool, FsError> {
+        if from == to {
+            return Err(FsError::AlreadyExists);
+        }
+        if cancel() {
+            return Ok(false);
+        }
+        let metadata = fs::metadata(from)?;
+        if metadata.is_dir() {
+            fs::create_dir_all(to)?;
+            for item in fs::read_dir(from)? {
+                let item = item?;
+                if !self.copy_cancellable(
+                    &item.path(),
+                    &to.join(item.file_name()),
+                    on_progress,
+                    cancel,
+                )? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        } else {
+            let total = metadata.len();
+            let mut source = fs::File::open(from)?;
+            let mut target = fs::File::create(to)?;
+            let mut buffer = [0u8; 64 * 1024];
+            let mut done = 0u64;
+            loop {
+                let read = source.read(&mut buffer)?;
+                if read == 0 {
+                    break;
+                }
+                target.write_all(&buffer[..read])?;
+                done += read as u64;
+                on_progress(done, total);
+                if cancel() {
+                    // Leave no half-copied file behind: the caller reports the
+                    // cancellation, and a retry starts from a clean target.
+                    drop(target);
+                    let _ = fs::remove_file(to);
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
     }
 
     fn open_with_default(&self, path: &Path) -> Result<(), FsError> {
@@ -440,6 +510,23 @@ impl Fs for MockFs {
         self.copy_subtree(from, to, &mut total)?;
         on_progress(total, total);
         Ok(())
+    }
+
+    fn copy_cancellable(
+        &self,
+        from: &Path,
+        to: &Path,
+        on_progress: &mut dyn FnMut(u64, u64),
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<bool, FsError> {
+        // The in-memory copy is instantaneous: poll the flag once so the
+        // contract stays testable without timing (the cooperation loop in
+        // `paste_into`/`move_into` polls between items as well).
+        if cancel() {
+            return Ok(false);
+        }
+        self.copy(from, to, on_progress)?;
+        Ok(true)
     }
 
     fn remove_permanently(&self, path: &Path) -> Result<(), FsError> {
@@ -824,128 +911,344 @@ impl FileManagerModel {
     }
 
     /// Pastes the clipboard into the current directory. `overwrite` replaces
-    /// name collisions; progress reports `(done, total)` bytes.
+    /// name collisions; progress reports `(done, total)` bytes. The transfer
+    /// itself runs through [`paste_into`], the worker-thread seam.
     pub fn paste(
         &mut self,
         overwrite: bool,
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), FsError> {
         let clipboard = self.clipboard.clone().ok_or(FsError::NothingSelected)?;
-        for source in &clipboard.sources {
-            // Refuse to paste a directory into itself or one of its children.
-            if self.current_dir.starts_with(source) {
-                return Err(FsError::InvalidName);
-            }
-            let name = source.file_name().ok_or(FsError::InvalidName)?;
-            let target = self.current_dir.join(name);
-            if &target == source {
-                continue;
-            }
-            if self.fs.exists(&target) {
-                if !overwrite {
-                    return Err(FsError::AlreadyExists);
-                }
-                self.fs.remove_permanently(&target)?;
-            }
-            match clipboard.mode {
-                ClipboardMode::Copy => self.fs.copy(source, &target, on_progress)?,
-                ClipboardMode::Cut => {
-                    if self.fs.rename(source, &target).is_err() {
-                        // Cross-device move: copy, then remove the source.
-                        self.fs.copy(source, &target, on_progress)?;
-                        self.fs.remove_permanently(source)?;
-                    }
-                }
-            }
+        let outcome = paste_into(
+            self.fs.as_ref(),
+            &self.current_dir,
+            &clipboard.mode,
+            &clipboard.sources,
+            overwrite,
+            &|| false,
+            on_progress,
+        )?;
+        if outcome.cancelled {
+            self.last_action = format!("Paste cancelled after {} item(s)", outcome.completed);
+        } else {
+            self.clipboard = None;
+            let verb = match clipboard.mode {
+                ClipboardMode::Copy => "Copied",
+                ClipboardMode::Cut => "Moved",
+            };
+            self.last_action = format!("{verb} {} item(s)", clipboard.sources.len());
         }
-        self.clipboard = None;
-        let verb = match clipboard.mode {
-            ClipboardMode::Copy => "Copied",
-            ClipboardMode::Cut => "Moved",
-        };
-        self.last_action = format!("{verb} {} item(s)", clipboard.sources.len());
         self.refresh()
     }
 
     /// Moves `sources` into `dest` (cut-style move, e.g. drag-and-drop),
     /// reporting progress as `(done, total)` bytes for cross-device falls.
+    /// The transfer runs through [`move_into`], the worker-thread seam.
     pub fn move_paths_to(
         &mut self,
         dest: &Path,
         sources: &[PathBuf],
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), FsError> {
-        if sources.is_empty() {
-            return Err(FsError::NothingSelected);
+        let outcome = move_into(
+            self.fs.as_ref(),
+            dest,
+            sources,
+            &|| false,
+            on_progress,
+        )?;
+        if outcome.cancelled {
+            self.last_action = format!("Move cancelled after {} item(s)", outcome.completed);
+        } else {
+            self.last_action = format!("Moved {} item(s)", sources.len());
         }
-        for source in sources {
-            // Refuse to move a directory into itself or one of its children.
-            if dest.starts_with(source) {
-                return Err(FsError::InvalidName);
-            }
-            let name = source.file_name().ok_or(FsError::InvalidName)?;
-            let target = dest.join(name);
-            if &target == source {
-                continue;
-            }
-            if self.fs.exists(&target) {
-                return Err(FsError::AlreadyExists);
-            }
-            if self.fs.rename(source, &target).is_err() {
-                // Cross-device move: copy, then remove the source.
-                self.fs.copy(source, &target, on_progress)?;
-                self.fs.remove_permanently(source)?;
-            }
-        }
-        self.last_action = format!("Moved {} item(s)", sources.len());
         self.refresh()
     }
 
     /// Recursively searches the current directory for entries whose name
-    /// contains `needle` (case-insensitive), reporting `(visited, matches)`.
-    /// Traversal is bounded at 100,000 entries to avoid runaway walks.
+    /// contains `needle` (case-insensitive), reporting `(visited, cap)` while
+    /// walking. Traversal is bounded at [`SEARCH_SCAN_CAP`] entries; the walk
+    /// runs through [`search_entries`], the worker-thread seam.
     pub fn search(
         &self,
         needle: &str,
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<Vec<Entry>, FsError> {
-        let needle = needle.trim().to_lowercase();
-        if needle.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut results = Vec::new();
-        let mut visited = 0u64;
-        search_dir(
+        let outcome = search_entries(
             self.fs.as_ref(),
             &self.current_dir,
-            &needle,
-            &mut visited,
-            &mut results,
+            needle,
+            &|| false,
+            on_progress,
         )?;
-        on_progress(visited, results.len() as u64);
-        Ok(results)
+        Ok(outcome.entries)
     }
 }
 
-fn search_dir(
+/// Upper bound of the recursive scan, matching the PRD's bounded walk.
+pub const SEARCH_SCAN_CAP: u64 = 100_000;
+/// How often the cancellable walk reports progress while scanning.
+const SEARCH_PROGRESS_EVERY: u64 = 64;
+
+/// Result of an off-thread transfer (paste or move).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransferOutcome {
+    /// Items fully transferred before the operation stopped.
+    pub completed: usize,
+    /// `true` when the cancellation predicate stopped the transfer early.
+    pub cancelled: bool,
+}
+
+/// Result of an off-thread recursive search.
+#[derive(Debug, Clone)]
+pub struct SearchOutcome {
+    pub entries: Vec<Entry>,
+    pub cancelled: bool,
+}
+
+/// Pastes `sources` into `target_dir` through a caller-supplied [`Fs`].
+///
+/// This is the worker-thread seam behind [`FileManagerModel::paste`]: the
+/// caller owns the file system (a worker cannot borrow the model's), `cancel`
+/// is polled before every item and between copy chunks, and `on_progress`
+/// reports byte counts aggregated across the whole operation so a progress
+/// bar advances monotonically instead of restarting per file.
+pub fn paste_into(
+    fs: &dyn Fs,
+    target_dir: &Path,
+    mode: &ClipboardMode,
+    sources: &[PathBuf],
+    overwrite: bool,
+    cancel: &dyn Fn() -> bool,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<TransferOutcome, FsError> {
+    if sources.is_empty() {
+        return Err(FsError::NothingSelected);
+    }
+    let mut completed = 0usize;
+    let mut base_done = 0u64;
+    let mut base_total = 0u64;
+    for source in sources {
+        if cancel() {
+            return Ok(TransferOutcome {
+                completed,
+                cancelled: true,
+            });
+        }
+        if target_dir.starts_with(source) {
+            return Err(FsError::InvalidName);
+        }
+        let name = source.file_name().ok_or(FsError::InvalidName)?;
+        let target = target_dir.join(name);
+        if &target == source {
+            completed += 1;
+            continue;
+        }
+        if fs.exists(&target) {
+            if !overwrite {
+                return Err(FsError::AlreadyExists);
+            }
+            fs.remove_permanently(&target)?;
+        }
+        let mut item_done = 0u64;
+        let mut item_total = 0u64;
+        let copied = {
+            let mut report = |done: u64, total: u64| {
+                item_done = done;
+                item_total = total;
+                on_progress(base_done + done, base_total + total);
+            };
+            match mode {
+                ClipboardMode::Copy => {
+                    fs.copy_cancellable(source, &target, &mut report, cancel)?
+                }
+                ClipboardMode::Cut => {
+                    if fs.rename(source, &target).is_ok() {
+                        true
+                    } else {
+                        // Cross-device move: copy, then remove the source.
+                        let copied =
+                            fs.copy_cancellable(source, &target, &mut report, cancel)?;
+                        if copied {
+                            fs.remove_permanently(source)?;
+                        }
+                        copied
+                    }
+                }
+            }
+        };
+        if !copied {
+            return Ok(TransferOutcome {
+                completed,
+                cancelled: true,
+            });
+        }
+        base_done += item_total.max(item_done);
+        base_total += item_total.max(item_done);
+        completed += 1;
+        on_progress(base_done, base_total);
+    }
+    Ok(TransferOutcome {
+        completed,
+        cancelled: false,
+    })
+}
+
+/// Moves `sources` into `dest` (cut-style, e.g. drag-and-drop) through a
+/// caller-supplied [`Fs`]; the worker-thread seam behind
+/// [`FileManagerModel::move_paths_to`].
+pub fn move_into(
+    fs: &dyn Fs,
+    dest: &Path,
+    sources: &[PathBuf],
+    cancel: &dyn Fn() -> bool,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<TransferOutcome, FsError> {
+    if sources.is_empty() {
+        return Err(FsError::NothingSelected);
+    }
+    let mut completed = 0usize;
+    let mut base_done = 0u64;
+    let mut base_total = 0u64;
+    for source in sources {
+        if cancel() {
+            return Ok(TransferOutcome {
+                completed,
+                cancelled: true,
+            });
+        }
+        if dest.starts_with(source) {
+            return Err(FsError::InvalidName);
+        }
+        let name = source.file_name().ok_or(FsError::InvalidName)?;
+        let target = dest.join(name);
+        if &target == source {
+            completed += 1;
+            continue;
+        }
+        if fs.exists(&target) {
+            return Err(FsError::AlreadyExists);
+        }
+        let mut item_done = 0u64;
+        let mut item_total = 0u64;
+        let moved = {
+            let mut report = |done: u64, total: u64| {
+                item_done = done;
+                item_total = total;
+                on_progress(base_done + done, base_total + total);
+            };
+            if fs.rename(source, &target).is_ok() {
+                true
+            } else {
+                let copied = fs.copy_cancellable(source, &target, &mut report, cancel)?;
+                if copied {
+                    fs.remove_permanently(source)?;
+                }
+                copied
+            }
+        };
+        if !moved {
+            return Ok(TransferOutcome {
+                completed,
+                cancelled: true,
+            });
+        }
+        base_done += item_total.max(item_done);
+        base_total += item_total.max(item_done);
+        completed += 1;
+        on_progress(base_done, base_total);
+    }
+    Ok(TransferOutcome {
+        completed,
+        cancelled: false,
+    })
+}
+
+/// Recursively searches `root` for entries whose name contains `needle`
+/// (case-insensitive) through a caller-supplied [`Fs`]; the worker-thread seam
+/// behind [`FileManagerModel::search`]. Progress reports `(visited, cap)`
+/// incrementally while walking, and `cancel` stops the scan at the next entry
+/// or directory boundary.
+pub fn search_entries(
+    fs: &dyn Fs,
+    root: &Path,
+    needle: &str,
+    cancel: &dyn Fn() -> bool,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<SearchOutcome, FsError> {
+    let needle = needle.trim().to_lowercase();
+    if needle.is_empty() {
+        return Ok(SearchOutcome {
+            entries: Vec::new(),
+            cancelled: false,
+        });
+    }
+    let mut results = Vec::new();
+    let mut visited = 0u64;
+    let mut cancelled = false;
+    search_dir_cancellable(
+        fs,
+        root,
+        &needle,
+        &mut visited,
+        &mut results,
+        cancel,
+        &mut cancelled,
+        on_progress,
+    )?;
+    Ok(SearchOutcome {
+        entries: results,
+        cancelled,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_dir_cancellable(
     fs: &dyn Fs,
     dir: &Path,
     needle: &str,
     visited: &mut u64,
     results: &mut Vec<Entry>,
+    cancel: &dyn Fn() -> bool,
+    cancelled: &mut bool,
+    on_progress: &mut dyn FnMut(u64, u64),
 ) -> Result<(), FsError> {
-    if *visited >= 100_000 {
+    if *cancelled || *visited >= SEARCH_SCAN_CAP {
+        return Ok(());
+    }
+    if cancel() {
+        *cancelled = true;
         return Ok(());
     }
     for entry in fs.list(dir)? {
+        if cancel() {
+            *cancelled = true;
+            break;
+        }
         *visited += 1;
         if entry.name.to_lowercase().contains(needle) {
             results.push(entry.clone());
         }
+        if *visited % SEARCH_PROGRESS_EVERY == 0 {
+            on_progress(*visited, SEARCH_SCAN_CAP);
+        }
         if entry.is_dir {
-            search_dir(fs, &entry.path, needle, visited, results)?;
+            search_dir_cancellable(
+                fs,
+                &entry.path,
+                needle,
+                visited,
+                results,
+                cancel,
+                cancelled,
+                on_progress,
+            )?;
+        }
+        if *cancelled || *visited >= SEARCH_SCAN_CAP {
+            break;
         }
     }
+    on_progress(*visited, SEARCH_SCAN_CAP);
     Ok(())
 }
 
@@ -1326,6 +1629,155 @@ mod tests {
         assert!(!progress.is_empty());
         let none = model.search("zzz", &mut |_, _| {}).unwrap();
         assert!(none.is_empty());
+    }
+
+    // --- FS-313/B-487: worker-thread transfer and search seams -----------
+
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// `paste_into` aggregates byte progress across items (one monotonic
+    /// stream instead of per-file restarts) and the cancel predicate stops the
+    /// operation between items.
+    #[test]
+    fn paste_into_reports_aggregated_progress_and_cancels_between_items() {
+        let fs = test_fs();
+        let home = PathBuf::from("/home/test");
+        fs.add_dir(&home.join("Dest")).unwrap();
+        let sources = vec![home.join("alpha.txt"), home.join("Documents").join("budget.csv")];
+        let cancel = Cell::new(false);
+        let mut progress = Vec::new();
+        let outcome = paste_into(
+            &fs,
+            &home.join("Dest"),
+            &ClipboardMode::Copy,
+            &sources,
+            false,
+            &|| cancel.get(),
+            &mut |done, total| {
+                progress.push((done, total));
+                // Cancel once the first item has reported progress.
+                cancel.set(true);
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            outcome,
+            TransferOutcome {
+                completed: 1,
+                cancelled: true
+            },
+            "the second item never starts"
+        );
+        assert!(fs.exists(&home.join("Dest").join("alpha.txt")));
+        assert!(
+            !fs.exists(&home.join("Dest").join("budget.csv")),
+            "the cancelled item is not copied"
+        );
+        assert!(
+            progress.windows(2).all(|pair| pair[1].0 >= pair[0].0),
+            "byte progress never goes backwards: {progress:?}"
+        );
+        assert!(!progress.is_empty());
+    }
+
+    /// The real file system's copy seam stops mid-file when cancelled and
+    /// removes the partial target so a retry starts clean (worker threads
+    /// depend on this: B-487).
+    #[test]
+    fn real_copy_cancellable_stops_mid_file_and_removes_the_partial_target() {
+        let dir = std::env::temp_dir().join(format!(
+            "ngrs-b487-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("big.bin");
+        let payload = vec![7u8; 256 * 1024];
+        std::fs::write(&source, &payload).unwrap();
+        let target = dir.join("copy.bin");
+
+        let fs = RealFs::new();
+        let flag = AtomicBool::new(false);
+        let mut reports = 0usize;
+        let copied = fs
+            .copy_cancellable(
+                &source,
+                &target,
+                &mut |_done, _total| {
+                    reports += 1;
+                    // Cancel after the first 64 KiB chunk.
+                    flag.store(true, Ordering::SeqCst);
+                },
+                &|| flag.load(Ordering::SeqCst),
+            )
+            .unwrap();
+
+        assert!(!copied, "the copy reports cancellation");
+        assert!(reports >= 1, "progress was reported before the cancel");
+        assert!(
+            !target.exists(),
+            "the partial target is removed so a retry starts clean"
+        );
+        assert!(source.exists(), "the source is untouched");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The search walk reports `(visited, cap)` incrementally and stops at the
+    /// next boundary when cancelled.
+    #[test]
+    fn search_entries_reports_incremental_progress_and_cancels() {
+        let fs = MockFs::new();
+        let root = PathBuf::from("/scan");
+        fs.add_dir(&root).unwrap();
+        let bulk = root.join("bulk");
+        fs.add_dir(&bulk).unwrap();
+        for index in 0..200 {
+            fs.add_file(&bulk.join(format!("match-{index:03}.txt")), 4)
+                .unwrap();
+        }
+        let cancel = Cell::new(false);
+        let mut progress = Vec::new();
+        let outcome = search_entries(
+            &fs,
+            &root,
+            "match-",
+            &|| cancel.get(),
+            &mut |visited, cap| {
+                progress.push((visited, cap));
+                cancel.set(true);
+            },
+        )
+        .unwrap();
+
+        assert!(outcome.cancelled, "the walk stops at the next boundary");
+        assert!(
+            progress.len() >= 1 && progress[0].0 >= SEARCH_PROGRESS_EVERY,
+            "progress arrives before the walk ends: {progress:?}"
+        );
+        assert!(
+            progress.iter().all(|(_, cap)| *cap == SEARCH_SCAN_CAP),
+            "progress is reported against the bounded scan cap"
+        );
+        assert!(
+            outcome.entries.len() as u64 <= progress[0].0.max(
+                progress.last().map(|(visited, _)| *visited).unwrap_or(0)
+            ) + 1,
+            "cancellation does not fabricate matches"
+        );
+        assert!(
+            outcome.entries.len() < 200,
+            "the cancelled walk stops before visiting every file"
+        );
+
+        // An uncancelled walk still finds every match.
+        let full = search_entries(&fs, &root, "match-", &|| false, &mut |_, _| {}).unwrap();
+        assert!(!full.cancelled);
+        assert_eq!(full.entries.len(), 200);
     }
 
     #[test]
