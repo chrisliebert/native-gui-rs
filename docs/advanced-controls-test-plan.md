@@ -310,7 +310,7 @@ cargo clippy --all-targets --features windows-backend -- -D warnings
 
 ### Linux and macOS
 
-Run the commands in [the canonical platform matrix](testing-matrix.md). GTK additionally runs the headless examples and screenshot capture/manifest verification. Cocoa remains compile-only for the existing suite, but every advanced-control family requires native L3 and accessibility evidence before its GA.
+Run the commands in [the canonical platform matrix](testing-matrix.md). GTK additionally runs the headless examples and screenshot capture/manifest verification. Cocoa's existing suite runs headless unit/bridge tests in CI but has no native L3 evidence; every advanced-control family requires native L3 and accessibility evidence before its GA.
 
 ### Failure protocol
 

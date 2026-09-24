@@ -102,6 +102,17 @@ jobs:
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
 
+      # RBE-002 / B-463: the Cocoa cell's headless suite (widget-creation
+      # metadata, setter kind-guards, and Objective-C target/delegate to
+      # `UiEvent` translation) must execute on every run. nextest already
+      # covers the unit tests; this step additionally runs the crate's
+      # doctests with the exact command the macOS docs name. The cell is
+      # reused (no dedicated macOS runner) to keep runner cost flat; the
+      # live capture smoke stays gated on the B-442 autoclose hooks (B-444).
+      - name: Run Cocoa headless suite (B-463)
+        if: matrix.backend == 'cocoa'
+        run: cargo test --features cocoa-backend
+
       # GTK widgets and the backend unit tests require a display. Keep the
       # native test command identical while providing the CI Xvfb display.
       - name: Run GTK tests under Xvfb

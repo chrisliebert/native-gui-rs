@@ -21,7 +21,7 @@ Five documents, each owning a different horizon:
 
 | Document | Owns | Horizon |
 |---|---|---|
-| `prd.md` | v1.0 user stories (`GH-001`…`GH-019+`), scope decisions | Current release |
+| `prd.md` | v1.0 user stories, scope decisions | Current release |
 | `docs/product-improvements-roadmap.md` | Milestone sequencing, story mapping | Near term |
 | `docs/five-year-concurrent-execution-plan.md` | Quarterly horizons, workstreams, file ownership, capacity gates | 2026–2031 |
 | `docs/advanced-controls-five-year-plan.md` | PropertyGrid / StyledText / WebView program (Chapter 28) | 2026–2031 |
@@ -74,7 +74,7 @@ the application lifecycle and event loop, and Rust participates as a hosted libr
 resources are opaque handles rather than filesystem paths; release gates and
 semantic profiles differ. That is why the answer to "does native-gui-rs support
 mobile?" is a document reference, not a yes — and why desktop application code
-should not be shaped around mobile hopes today. The `B-101`…`B-117` rows in
+should not be shaped around mobile hopes today. The mobile-program rows in
 `docs/backlog.md` are the work program.
 
 ## Maturity by program
@@ -99,7 +99,7 @@ treat it accordingly.
 
 ## The capacity constraint
 
-The advanced-controls plan's first gate (`B-068`) states the arithmetic plainly: the
+The advanced-controls plan's first capacity gate states the arithmetic plainly: the
 program's committed scope needs a multi-engineer-year investment, while the current
 documented capacity is a small fraction of that — on the order of one engineer plus
 a reviewer. The plan's response is the right one, and worth copying: *publish the
@@ -117,7 +117,7 @@ shows; treat roadmap features as options with schedules, not entitlements.
   the gate structure exists to make slips visible early.
 - **Cocoa parity.** The macOS lane's completion is gated on lane work with explicit
   steps (binding migration, per-widget application, runtime evidence). Until
-  `MATRIX-007` shows otherwise, plan macOS as "verifiable but not equal."
+  the platform matrix's macOS cell shows otherwise, plan macOS as "verifiable but not equal."
 - **Toolkit drift.** GTK5, Windows UI evolution, and macOS redesigns will land
   eventually; the architecture's answer (one seam, per-lane adapters) contains the
   cost, but migration work is real.
@@ -190,6 +190,9 @@ know exactly what that contract is, what it covers, and what it does not.
 *Sources:* `docs/product-improvements-roadmap.md`,
 `docs/mobile-platform-five-year-plan.md`, `docs/five-year-concurrent-execution-plan.md`,
 `docs/advanced-controls-five-year-plan.md`, `docs/wysiwyg-builder-five-year-plan.md`,
-`prd.md`, `CHANGELOG.md`, `docs/backlog.md`.
+`prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
+`GH-001`…`GH-019+` (the `prd.md` story set), `B-068` (the advanced-controls
+capacity gate), `B-101`…`B-117` (the mobile program), `MATRIX-007` (the macOS
+evidence cell; Appendix C maps the cell set).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →

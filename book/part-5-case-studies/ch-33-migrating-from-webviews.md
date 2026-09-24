@@ -83,7 +83,7 @@ gantt
     iced 130 : a4, 0, 130
 ```
 
-*Figure 33.2: Bare-window working-set footprints (native-gui-rs 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending (B-357), and docs/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
+*Figure 33.2: Bare-window working-set footprints (native-gui-rs 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
 
 ## The audits as migration maps
 
@@ -205,6 +205,7 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
 
 *Sources:* `docs/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
 `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`,
-`docs/example-gallery.md`.
+`docs/example-gallery.md`. Tracker rows behind this chapter: `B-357` (the
+Electron packaging cells — still pending).
 
 **Next:** [Part VI — Contributing and the Future](../part-6-contributing-and-future/00-part-intro.md) →

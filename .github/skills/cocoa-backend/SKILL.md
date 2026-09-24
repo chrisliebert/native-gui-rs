@@ -105,7 +105,8 @@ The examples and tests cross-checks (`cargo check --target aarch64-apple-darwin
 --examples/--tests --features cocoa-backend`) now run off-Mac as well (B-452
 resolved 2026-09-18: Criterion lives behind the optional `bench` feature, so the
 target graphs no longer pull `alloca`/`cc`). Runtime behavior and screenshots
-are Mac-only regardless (MATRIX-007 is compile-only today).
+are Mac-only regardless (MATRIX-007 runs the headless unit/bridge suite in CI,
+B-463; live windows, events, and screenshots stay Mac-only).
 
 ## Next macOS session (prepared 2026-09-18)
 

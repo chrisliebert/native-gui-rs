@@ -49,7 +49,17 @@ cargo test -p ngrs-mcp
 python3 scripts/mcp_stdio_smoke.py
 ```
 
-Example editor wiring (`mcp.json` style):
+### Editor wiring and portability (MCP-005, B-285)
+
+The repository's committed `.vscode/mcp.json` is host-portable: no absolute
+paths, and both servers resolve from `PATH` or the workspace checkout.
+
+| Server | Command | Serves |
+| --- | --- | --- |
+| `rustAnalyzer` | `rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
+| `native-gui-rs` | `cargo run --quiet -p ngrs-mcp` | This server's tools (below). |
+
+Any editor that speaks MCP can use the same stanza:
 
 ```json
 {
@@ -61,6 +71,19 @@ Example editor wiring (`mcp.json` style):
     }
   }
 }
+```
+
+**Per-platform backend feature (documented override).** `rust-analyzer-mcp`
+skips code behind Cargo features that are not enabled, and the backend
+features are platform-gated - `windows-backend` on Windows, `gtk-backend` on
+Linux, never both. The committed configuration omits the flag so it starts on
+every host; to keep full backend analysis, add the matching argument to the
+`rustAnalyzer` entry locally (a per-user change - leave it out of shared
+commits, or keep it in your editor profile):
+
+```text
+"args": ["--features", "windows-backend"]   // Windows hosts
+"args": ["--features", "gtk-backend"]       // Linux hosts
 ```
 
 ## Tools
@@ -163,6 +186,69 @@ allocate five distinct ids); `scripts/mcp_stdio_smoke.py` drives
 validate → claim → competing claim → update through the stdio session; and the
 `mcp` CI job runs `backlog_validate` as the hook that fails when a new
 malformed row appears.
+
+## Security and consent model (MCP-005, B-285)
+
+Three tool classes, each with enforced defaults (design source:
+`docs/spikes/mcp-development-acceleration.md` section 5):
+
+1. **Read tools** - `widget_catalog`, `example_parity`, `backlog_query`,
+   `verification_plan`: no side effects, always enabled, every answer
+   computed from the checkout passed as `--repo-root`.
+2. **Mutate tools** - `backlog_claim`, `backlog_update`, `backlog_append`:
+   confined to `docs/backlog.md`, serialized under an advisory lock (re-read
+   under the lock, verify-after-write, never delete), and every write returns
+   the row's diff. `backlog_validate` is the read-only view of the same rules.
+3. **Exec tools** - `run_lane`, `gallery_verify`, `example_run`: commands
+   come from the fixed allowlist in `src/verify.rs`, never from tool input;
+   the repository root is pinned as the working directory; runs get a timeout
+   with kill, capped output, and a full log under `target/mcp-exec/`.
+   `example_run` accepts `mock_*` walkthroughs only - a `gui_*` request is a
+   typed refusal because the tier never opens interactive windows unattended.
+
+Non-negotiables: stdio transport only (the server is a child process of your
+editor session and stops with it), no network access, nothing read outside
+the repository root, and no secrets in tool input or output.
+
+**Consent.** Two explicit levels: the editor starts the server only because it
+is listed in its `mcp.json`, and the editor's tool-approval UI gates each call
+(approve once / always / deny). Every exec or mutate call carries the caller's
+identity (`agent` on claims), so the audit trail mirrors the backlog's
+`Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
+regression in the refusal paths fails the build.
+
+## Adopter guide: use native-gui-rs from your agent (MCP-005, B-285)
+
+Application developers get the same server that maintains this repository's
+knowledge tools: point an MCP-capable agent at a checkout and let it answer
+widget/parity questions and run the verification lanes CI uses.
+
+1. Install the server from the checkout (distribution decision below - no
+   registry publication yet):
+
+   ```bash
+   cargo install --path tools/mcp      # installs `ngrs-mcp` (release build)
+   ```
+
+2. Wire it into your editor with the portable stanza above (use the installed
+   binary's name `ngrs-mcp` as `command` if you prefer it over `cargo run`).
+
+3. Run the example session - exactly what CI drives:
+
+   - `initialize` -> protocol `2025-06-18`, tools capability
+   - `widget_catalog` -> the portable widget kinds you can target
+   - `example_parity` -> which `gui_*`/`mock_*` sample pairs exist today
+   - `verification_plan` with your changed paths -> the lanes your change needs
+   - `run_lane` / `example_run` -> run one allowlisted lane, capped output
+
+   From a shell:
+   `python3 scripts/mcp_stdio_smoke.py --binary "$(command -v ngrs-mcp)"`.
+
+4. **Distribution decision (recorded in B-285):** install from the workspace
+   with `cargo install --path tools/mcp` (or run it with `cargo run` inside a
+   checkout). The crate stays `publish = false` - no crates.io publication and
+   no separate distribution repository - until the MCP-004 authoring tools
+   land and the tool schemas get a stability pass; revisit then.
 
 ## Design decision: hand-rolled JSON-RPC instead of `rmcp`
 

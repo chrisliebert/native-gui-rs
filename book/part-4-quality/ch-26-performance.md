@@ -43,8 +43,8 @@ cargo bench --bench memory_footprint  # no criterion surface, no feature needed
 
 `docs/benchmark-results.md` records measured runs with their budgets and verdicts —
 the numbers live next to the methodology, and the methodology includes the host.
-That file is the canonical performance evidence (the project files it under
-`B-326`'s benchmark workstream).
+That file is the canonical performance evidence (part of the project's benchmark
+workstream).
 
 ## System measurements: memory and binary size
 
@@ -140,8 +140,9 @@ worth adopting:
   rebuilds) that absolute numbers hide.
 
 The application-level budgets are the ones users feel, and the book has already
-encountered them twice: idle frames doing zero widget writes (`B-016`'s assertion)
-and saves not happening per keystroke (Chapter 16's debounce). Framework benchmarks
+encountered them twice: idle frames doing zero widget writes (the todo-board
+walkthrough asserts exactly that on Mock) and saves not happening per keystroke
+(Chapter 16's debounce). Framework benchmarks
 do not watch those; your own tests should.
 
 ## Benchmarking your own application
@@ -154,11 +155,15 @@ The transferable checklist:
 2. **Measure the floor honestly**: bare window, release build, fixed sample delay,
    stated exclusions.
 3. **Set two budgets**: an envelope and a scaling slope. Record host and date.
-4. **Gate the cheap ones in CI** (the headless benches run anywhere);
-4. **Model OS-Level Resource Exhaustion**: Beyond memory bounds, native GUIs are constrained by OS handle limits (e.g., Win32 enforces a 10,000 GDI object limit; X11 limits server resources). The framework adopts a **graceful degradation taxonomy** returning `GuiError::ResourceExhausted` when these limits are approached, preventing abrupt process panics. Tests must mock handle exhaustion to prove recovery paths.
+4. **Know the OS resource ceilings.** Beyond memory, native GUIs are bounded by
+   OS handle quotas — Win32's per-process GDI limit (10,000 objects by default),
+   X11's server resources. The library does not yet map those failures to a typed
+   error, so an application that churns controls without bound can still take the
+   process down; budget handle use like memory until that mapping lands (it is a
+   tracked gap, recorded with this chapter's sources).
 5. **Gate the cheap ones in CI** (the headless benches run anywhere);
    leave cross-toolkit comparisons to scheduled, quiesced runs.
-5. **Write the caveats into the file with the numbers** — future readers include
+6. **Write the caveats into the file with the numbers** — future readers include
    future you, and "why is this number different" is the first question they will
    ask.
 
@@ -217,6 +222,9 @@ lane. A number without provenance is an anecdote, however precise it looks.
 *Sources:* `benches/*.rs`, `docs/benchmark-results.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
-`Cargo.toml` (bench registrations).
+`Cargo.toml` (bench registrations). Tracker rows behind this chapter:
+`B-326` (the benchmark workstream), `B-016` (the idle-frame zero-writes
+assertion), `B-511` (the OS resource-exhaustion error mapping — not yet
+shipped).
 
 **Next:** [Chapter 27 — Cross-Platform Pitfalls: A Field Guide](ch-27-pitfalls-field-guide.md) →

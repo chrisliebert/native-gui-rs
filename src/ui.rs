@@ -50,7 +50,7 @@ pub enum LoopFlow {
 ///
 /// # Method Groups
 ///
-/// The trait's 80 methods fall into thirteen subsystems. The counts are a
+/// The trait's 81 methods fall into thirteen subsystems. The counts are a
 /// snapshot of the tracked version; the groups are stable, and a new method
 /// joins an existing group or argues for a new one (see
 /// `docs/backend-development.md` section 10 for the expansion governance and
@@ -59,7 +59,7 @@ pub enum LoopFlow {
 /// | Group | Methods | Covers |
 /// |---|---|---|
 /// | Lifecycle & composition | 8 | create, attach, show/hide, remove, enable, activate |
-/// | Property setters | 12 | text, checked, value/range/step, selection, tabs, date/link, drag & drop flags |
+/// | Property setters | 13 | text, checked, value/range/step, selection, completion, tabs, date/link, drag & drop flags |
 /// | Layout & placement | 5 | size, position, natural size, container direction/scroll |
 /// | Collections & models | 8 | list items, grid rows/models/metrics, tree items |
 /// | Presentation & styling | 5 | background, tooltip, alert level, image source/fit |
@@ -140,6 +140,24 @@ pub trait Backend {
     ) -> GuiResult<()> {
         let _ = (widget_id, start, end);
         Err(GuiError::UnsupportedWidget("set_text_selection"))
+    }
+    /// Sets the completion/suggestion item list for a `TextInput`
+    /// (INPUT-001).
+    ///
+    /// `items` is the full suggestion list; lanes filter it for the current
+    /// text (case-insensitive prefix by default) and own their popup.
+    /// Backends without a completion mapping report
+    /// [`GuiError::UnsupportedCapability`] with the `"text_completion"`
+    /// identifier instead of silently ignoring the request.
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let _ = (widget_id, items);
+        Err(GuiError::UnsupportedCapability(
+            "text_completion".to_owned(),
+        ))
     }
     /// Sets checked state for check-capable widgets.
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()>;
@@ -996,6 +1014,30 @@ impl<B: Backend> Ui<B> {
         let spec = self.require_property(widget_id, WidgetProperty::TextSelection)?;
         spec.text_selection = Some((start, end));
         self.backend.set_text_selection(widget_id, start, end)
+    }
+
+    /// Sets the completion/suggestion item list for a `TextInput`
+    /// (INPUT-001).
+    ///
+    /// The shared model stores the full list and the backend applies it to
+    /// its native completion source; the lane owns filtering and its popup
+    /// (see `docs/widget-expansion-roadmap.md`, "TextInput completion").
+    /// The call is transactional: the shared spec records `items` only after
+    /// the backend accepted them, so a lane without a completion mapping
+    /// (typed [`GuiError::UnsupportedCapability`] with the `"text_completion"`
+    /// identifier) leaves the model exactly as it was.
+    pub fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::TextCompletion)?;
+        self.backend.set_text_completion_items(widget_id, items)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.completion_items = items.to_vec();
+        }
+        Ok(())
     }
 
     /// Updates checked state for a widget that supports it.
@@ -5616,5 +5658,137 @@ mod tests {
 
         assert_acyclic_parentage(&ui);
         assert_mock_mirror_is_exact(&ui);
+    }
+
+    /// ASYNC-008 (B-506): lifecycle completion tokens survive a saturated
+    /// bounded queue, the way the lossy/lossless taxonomy promises.
+    ///
+    /// The worker provably saturates the 256-slot queue first (the 257th
+    /// lossy telemetry post reports `Full`), then runs 500 tasks whose
+    /// `Finished` tokens all travel through `send_lossless` while the UI
+    /// thread drains. Every token must arrive exactly once, in task order,
+    /// and telemetry may drop without ever stranding the state machine.
+    #[test]
+    fn lifecycle_tokens_survive_a_saturated_task_queue() {
+        use crate::async_ui::{TaskId, TaskSendError};
+        use std::sync::mpsc::channel;
+        use std::time::{Duration, Instant};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let proxy = ui.task_proxy();
+        let capacity = proxy.capacity();
+
+        const TASKS: usize = 500;
+        const SAMPLES_PER_TASK: usize = 3;
+
+        let (saturated_tx, saturated_rx) = channel();
+        let worker_proxy = proxy.clone();
+        let worker = std::thread::spawn(move || {
+            // Phase 1: deterministic saturation. Filling within capacity must
+            // succeed; the next lossy sample must report Full.
+            let filler = worker_proxy.start_task();
+            for index in 0..capacity {
+                worker_proxy
+                    .progress(&filler, index as f64)
+                    .expect("filling within capacity");
+            }
+            assert_eq!(
+                worker_proxy.progress(&filler, f64::MAX),
+                Err(TaskSendError::Full),
+                "the queue must be saturated here"
+            );
+            saturated_tx.send(()).expect("signal saturation");
+
+            // The filler's own completion is sent while the queue is still
+            // saturated: the lossless path waits for the UI thread to drain.
+            worker_proxy
+                .finish_lossless(&filler, Duration::from_secs(10))
+                .expect("the filler task completes losslessly too");
+
+            // Phase 2: 500 task lifecycles. Telemetry may be skipped under
+            // pressure; every completion token is sent losslessly.
+            let mut dropped_samples = 0usize;
+            for _ in 0..TASKS {
+                let token = worker_proxy.start_task();
+                for _ in 0..SAMPLES_PER_TASK {
+                    if worker_proxy.progress(&token, 1.0).is_err() {
+                        dropped_samples += 1;
+                    }
+                }
+                worker_proxy
+                    .finish_lossless(&token, Duration::from_secs(10))
+                    .expect("lifecycle token must survive queue saturation");
+            }
+            dropped_samples
+        });
+
+        saturated_rx.recv().expect("worker saturated the queue");
+
+        // Drain everything; the deadline turns a missed token into a clear
+        // failure instead of a hanging test.
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut finished = Vec::new();
+        while finished.len() < TASKS + 1 {
+            while let Some(event) = ui.poll_event().expect("poll") {
+                if let UiEvent::Task(TaskEvent::Finished { task }) = event {
+                    finished.push(task);
+                }
+            }
+            assert!(
+                Instant::now() < deadline,
+                "only {} of {} completion tokens arrived before the deadline",
+                finished.len(),
+                TASKS + 1
+            );
+            std::thread::yield_now();
+        }
+        let _dropped_samples = worker.join().expect("worker thread");
+
+        // Every completion token arrived exactly once, in per-producer order
+        // (task ids are minted 1..=TASKS+1 by this single worker).
+        let expected: Vec<TaskId> = (1..=TASKS as u64 + 1).map(TaskId).collect();
+        assert_eq!(
+            finished, expected,
+            "completion tokens must arrive exactly once, in order"
+        );
+        assert_eq!(ui.drain_task_commands().total(), 0, "queue drained");
+    }
+
+    #[test]
+    fn set_text_completion_items_records_on_text_inputs_only() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui.create(WidgetKind::TextInput, Some("alp")).unwrap();
+        let area = ui.create(WidgetKind::TextArea, Some("alp")).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("plain")).unwrap();
+
+        ui.set_text_completion_items(input, &["alpha".to_owned()])
+            .expect("TextInput accepts completion items");
+        assert_eq!(
+            ui.widget(input).unwrap().completion_items,
+            vec!["alpha".to_owned()]
+        );
+        assert_eq!(
+            ui.backend().created.get(&input).unwrap().completion_items,
+            vec!["alpha".to_owned()],
+            "the shared spec and the Mock record agree"
+        );
+
+        // TextArea and Label stay outside the applicability row, and the
+        // refusal is transactional on both sides.
+        for widget in [area, label] {
+            let before = ui.widget(widget).cloned();
+            let error = ui
+                .set_text_completion_items(widget, &["nope".to_owned()])
+                .expect_err("completion is TextInput-only");
+            assert_eq!(
+                error,
+                GuiError::UnsupportedWidget("set_text_completion_items")
+            );
+            assert_eq!(ui.widget(widget).cloned(), before);
+            assert!(ui.widget(widget).unwrap().completion_items.is_empty());
+        }
     }
 }

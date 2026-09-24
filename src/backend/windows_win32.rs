@@ -15,14 +15,15 @@ use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_D
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, ClientToScreen, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW,
     CreateFontW, CreatePen, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
-    EnumDisplayMonitors, FillRect, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, GetStockObject,
-    GetTextExtentPoint32W, InvalidateRect, LineTo, MonitorFromWindow, MoveToEx, Polygon, Rectangle,
-    ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode,
-    SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-    BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
-    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
-    OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW,
+    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MonitorFromWindow, MoveToEx,
+    Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode,
+    SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
+    DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC,
+    HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+    NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
+    WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -5070,7 +5071,10 @@ impl Backend for Win32Backend {
                 }
             }
             ThemeOverride::FontSize(size) => {
-                if !theme_text_kind(kind) {
+                // The custom-painted grid follows theme typography too, so
+                // its explicit size override is supported (B-500); every
+                // other non-text kind keeps the typed refusal.
+                if !theme_text_kind(kind) && kind != WidgetKind::DataGrid {
                     return Err(GuiError::UnsupportedWidget("set_theme_override"));
                 }
                 self.apply_widget_font(widget_id, hwnd, size)?;
@@ -5106,6 +5110,7 @@ impl Backend for Win32Backend {
         unsafe {
             detach_background_brush(hwnd);
             let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NGRS_CONTROL_FONT"));
         }
 
         // Fall back to the active theme (or to the system message font) so
@@ -5551,6 +5556,10 @@ impl Backend for Win32Backend {
         }
 
         unsafe {
+            // The grid paint reads its UI font back through this prop
+            // (B-500); drop it with the window so a stale handle can never
+            // be selected.
+            let _ = RemovePropW(hwnd, w!("NGRS_CONTROL_FONT"));
             // Child controls do not run `window_proc`, so release their
             // background brush here before the window dies.
             let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
@@ -6967,8 +6976,9 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
 /// Widget kinds that receive the system message font at creation: the
 /// themed-text set plus the list-bearing standard controls, which are plain
 /// `LISTBOX`/`COMBOBOX` children and otherwise keep the classic bitmap stock
-/// font (B-496). Custom-painted windows (DataGrid, Canvas) and the
-/// owner-drawn Toolbar place their text themselves.
+/// font (B-496), plus the custom-painted `DataGrid`, whose `WM_PAINT` selects
+/// the stored font into its DC (B-500). The `Canvas` window paints no text
+/// and the owner-drawn Toolbar places its own.
 fn default_font_kind(kind: WidgetKind) -> bool {
     theme_text_kind(kind)
         || matches!(
@@ -6977,6 +6987,7 @@ fn default_font_kind(kind: WidgetKind) -> bool {
                 | WidgetKind::DataList
                 | WidgetKind::ListView
                 | WidgetKind::TreeView
+                | WidgetKind::DataGrid
         )
 }
 
@@ -7068,6 +7079,45 @@ unsafe fn make_ui_font(hwnd: HWND, point_size: f32) -> HFONT {
         u32::from(DEFAULT_PITCH.0),
         PCWSTR(face.as_ptr()),
     )
+}
+
+/// B-500: the logfont for a `DataGrid` cell's attribute-driven font. It
+/// derives from the font already selected into the grid DC (theme typography
+/// or the system message font), so the family always matches the control
+/// text instead of the old null-face `CreateFontW`, and `font_size` (points)
+/// resolves through the widget DPI instead of the fixed `size * 4/3` height.
+/// Falls back to the DPI-scaled message logfont when the DC font cannot be
+/// read.
+unsafe fn data_grid_attribute_logfont(
+    hdc: HDC,
+    hwnd: HWND,
+    attr: &crate::widgets::GridCellAttr,
+) -> LOGFONTW {
+    let current = GetCurrentObject(hdc, OBJ_FONT);
+    let mut logfont = LOGFONTW::default();
+    let copied = if current.0.is_null() {
+        0
+    } else {
+        GetObjectW(
+            current,
+            size_of::<LOGFONTW>() as i32,
+            Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+        )
+    };
+    if copied <= 0 {
+        logfont = scaled_message_logfont(hwnd);
+    }
+    if attr.font_bold {
+        logfont.lfWeight = 700;
+    }
+    if attr.font_italic {
+        logfont.lfItalic = 1;
+    }
+    if let Some(size) = attr.font_size {
+        let dpi = data_grid_window_dpi(hwnd) as f32;
+        logfont.lfHeight = -(((size as f32) * dpi / 72.0).round() as i32).max(1);
+    }
+    logfont
 }
 
 /// Applies a control font through `WM_SETFONT` (repaint on the next paint).
@@ -7311,7 +7361,10 @@ impl Win32Backend {
             }
         }
 
-        if theme_text_kind(kind) {
+        if theme_text_kind(kind) || kind == WidgetKind::DataGrid {
+            // The custom-painted grid cannot take the font through
+            // `WM_SETFONT`, but it follows theme typography through the
+            // stored-font prop its paint selects into the DC (B-500).
             self.apply_widget_font(widget_id, hwnd, theme.typography.body_size)?;
         }
 
@@ -7360,6 +7413,10 @@ impl Win32Backend {
         }
         unsafe {
             apply_control_font(hwnd, font);
+            // Custom-painted windows (DataGrid) read the font back through
+            // this prop because `WM_SETFONT` has no default handling for
+            // them (B-500).
+            let _ = SetPropW(hwnd, w!("NGRS_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -7378,6 +7435,9 @@ impl Win32Backend {
         }
         unsafe {
             apply_control_font(hwnd, font);
+            // Same stored-font prop as the themed path (B-500): the grid
+            // paint selects it into the DC.
+            let _ = SetPropW(hwnd, w!("NGRS_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -8967,6 +9027,31 @@ unsafe extern "system" fn data_grid_window_proc(
                 .min(max_cols)
                 .max(c_start);
 
+            // B-500: the grid is a custom window, so `WM_SETFONT` never
+            // reaches its paint. Select the backend's stored UI font (theme
+            // typography, or the system message font) into the DC for the
+            // whole cell loop; a widget that was never themed falls back to
+            // a freshly built message font.
+            let stored_font = GetPropW(hwnd, w!("NGRS_CONTROL_FONT"));
+            let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
+            let previous_ui_font = if !stored_font.0.is_null() {
+                windows::Win32::Graphics::Gdi::SelectObject(
+                    hdc,
+                    windows::Win32::Graphics::Gdi::HGDIOBJ(stored_font.0),
+                )
+            } else {
+                let fallback = make_default_ui_font(hwnd);
+                if fallback.0.is_null() {
+                    windows::Win32::Graphics::Gdi::HGDIOBJ::default()
+                } else {
+                    owned_ui_font = Some(fallback);
+                    windows::Win32::Graphics::Gdi::SelectObject(
+                        hdc,
+                        windows::Win32::Graphics::Gdi::HGDIOBJ(fallback.0),
+                    )
+                }
+            };
+
             let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
                 let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
                 let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
@@ -9035,26 +9120,11 @@ unsafe extern "system" fn data_grid_window_proc(
                 let mut hfont: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
                 let mut old_font = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
                 if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
-                    let weight = if attr.font_bold { 700 } else { 400 };
-                    let italic = if attr.font_italic { 1 } else { 0 };
-                    let size = attr.font_size.unwrap_or(14) as i32;
-                    let height = -(size * 4 / 3);
-                    let font = windows::Win32::Graphics::Gdi::CreateFontW(
-                        height,
-                        0,
-                        0,
-                        0,
-                        weight,
-                        italic,
-                        0,
-                        0,
-                        windows::Win32::Graphics::Gdi::FONT_CHARSET(0),
-                        windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
-                        windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
-                        windows::Win32::Graphics::Gdi::FONT_QUALITY(0),
-                        0,
-                        windows::core::PCWSTR(std::ptr::null()),
-                    );
+                    // B-500: derive from the font selected into the DC (theme
+                    // typography or the message font) instead of a null-face
+                    // `CreateFontW` at a fixed height.
+                    let logfont = data_grid_attribute_logfont(hdc, hwnd, &attr);
+                    let font = windows::Win32::Graphics::Gdi::CreateFontIndirectW(&logfont);
                     hfont = Some(font);
                     old_font = windows::Win32::Graphics::Gdi::SelectObject(
                         hdc,
@@ -9129,6 +9199,15 @@ unsafe extern "system" fn data_grid_window_proc(
                         draw_cell(r, c, true, true);
                     }
                 }
+            }
+
+            if !previous_ui_font.0.is_null() {
+                let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
+            }
+            if let Some(font) = owned_ui_font {
+                let _ = windows::Win32::Graphics::Gdi::DeleteObject(
+                    windows::Win32::Graphics::Gdi::HGDIOBJ(font.0),
+                );
             }
         }
 
@@ -12321,6 +12400,86 @@ mod tests {
                 logfont.lfFaceName, expected.lfFaceName,
                 "unthemed controls use the system message font face"
             );
+        }
+    }
+
+    /// B-500: the `DataGrid` is a custom-painted window, so `WM_SETFONT`
+    /// never reaches its paint. It stores the UI font behind the
+    /// `NGRS_CONTROL_FONT` prop (theme typography, or the system message
+    /// font), and attribute-driven cell fonts derive from that family at the
+    /// DPI-scaled size - never a null face and the fixed `size * 4/3` height.
+    #[test]
+    fn data_grid_cells_take_the_system_message_font() {
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NgrsGridFontSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid font smoke"))
+            .expect("window should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid should be created");
+        ui.attach(window, grid).expect("attach grid");
+        ui.show(window).expect("show should succeed");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("widget").hwnd;
+        let expected = unsafe { message_logfont() };
+        let prop = unsafe { GetPropW(hwnd, w!("NGRS_CONTROL_FONT")) };
+        assert!(
+            !prop.0.is_null(),
+            "the grid stores the UI font its paint selects"
+        );
+        let mut stored = LOGFONTW::default();
+        let copied = unsafe {
+            GetObjectW(
+                HGDIOBJ(prop.0),
+                size_of::<LOGFONTW>() as i32,
+                Some(&mut stored as *mut LOGFONTW as *mut core::ffi::c_void),
+            )
+        };
+        assert!(copied > 0, "the stored grid font is a real LOGFONTW");
+        assert_eq!(
+            stored.lfFaceName, expected.lfFaceName,
+            "grid cells take the system message font face"
+        );
+
+        // Attribute fonts derive from the font selected into the DC.
+        let hdc = unsafe { GetDC(Some(hwnd)) };
+        assert!(!hdc.0.is_null(), "grid DC");
+        let ui_font = unsafe { make_default_ui_font(hwnd) };
+        let previous = unsafe { SelectObject(hdc, HGDIOBJ(ui_font.0)) };
+        let attr = crate::widgets::GridCellAttr {
+            font_bold: true,
+            font_size: Some(14),
+            ..Default::default()
+        };
+        let derived = unsafe { data_grid_attribute_logfont(hdc, hwnd, &attr) };
+        let dpi = data_grid_window_dpi(hwnd) as f32;
+        assert_eq!(
+            derived.lfFaceName, expected.lfFaceName,
+            "attribute fonts keep the message-font family"
+        );
+        assert_eq!(derived.lfWeight, 700, "bold attributes carry weight 700");
+        assert_eq!(
+            derived.lfHeight,
+            -((14.0 * dpi / 72.0).round() as i32).max(1),
+            "attribute sizes scale through the widget DPI"
+        );
+        unsafe {
+            let _ = SelectObject(hdc, previous);
+            let _ = DeleteObject(HGDIOBJ(ui_font.0));
+            let _ = ReleaseDC(Some(hwnd), hdc);
+        }
+
+        // Force a real paint: the DC font selection and the cell loop run
+        // inside `WM_PAINT`, so a broken font handle fails this test.
+        ui.set_data_grid_rows(grid, &[vec!["one".to_owned(), "two".to_owned()]])
+            .expect("grid rows");
+        unsafe {
+            let _ = InvalidateRect(Some(hwnd), None, true);
+            let _ = windows::Win32::Graphics::Gdi::UpdateWindow(hwnd);
         }
     }
 
