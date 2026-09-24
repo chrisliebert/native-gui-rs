@@ -901,7 +901,7 @@ fn main() {
         &mut ui,
         crumb_bar,
         &mut crumbs,
-        tabs[0].current_dir(),
+        tabs[0].model.current_dir(),
         &home_dir,
     );
     let _ = ui.set_text(path_input, &home_dir.display().to_string());
@@ -1367,7 +1367,7 @@ fn main() {
                             } else {
                                 expanded.insert(path.clone());
                             }
-                            if model.navigate_to(path).is_ok() {
+                            if tab.navigate_to(path).is_ok() {
                                 entries_dirty = true;
                                 dir_dirty = true;
                             }
@@ -1379,7 +1379,7 @@ fn main() {
                     let _ = show_dialog(&mut ui, &dialog, "New folder", "Folder name:", "");
                 }
                 Action::RenameRequest => {
-                    let selected = model.selected_entries();
+                    let selected = tab.model.selected_entries();
                     if selected.len() == 1 {
                         let name = selected[0].name.clone();
                         pending_dialog = Pending::Rename(selected[0].path.clone());
@@ -1395,17 +1395,18 @@ fn main() {
                             selection,
                         );
                     } else {
-                        model.last_action = "Select exactly one item to rename".to_owned();
+                        tab.model.last_action = "Select exactly one item to rename".to_owned();
                     }
                 }
                 Action::DeleteRequest => {
-                    let paths: Vec<PathBuf> = model
+                    let paths: Vec<PathBuf> = tab
+                        .model
                         .selected_entries()
                         .iter()
                         .map(|entry| entry.path.clone())
                         .collect();
                     if paths.is_empty() {
-                        model.last_action = "Nothing selected to delete".to_owned();
+                        tab.model.last_action = "Nothing selected to delete".to_owned();
                     } else {
                         let message = format!("Move {} item(s) to the trash?", paths.len());
                         pending_dialog = Pending::ConfirmDelete(paths);
@@ -1413,28 +1414,28 @@ fn main() {
                     }
                 }
                 Action::Copy => {
-                    model.last_action = match model.copy_selected() {
+                    tab.model.last_action = match tab.model.copy_selected() {
                         Ok(()) => "Copied to clipboard".to_owned(),
                         Err(err) => format!("Copy failed: {err}"),
                     };
                 }
                 Action::Cut => {
-                    model.last_action = match model.cut_selected() {
+                    tab.model.last_action = match tab.model.cut_selected() {
                         Ok(()) => "Cut to clipboard".to_owned(),
                         Err(err) => format!("Cut failed: {err}"),
                     };
                 }
                 Action::Paste => {
                     if running.is_some() {
-                        model.last_action = "Another operation is running".to_owned();
-                    } else if let Some(clipboard) = model.clipboard().cloned() {
+                        tab.model.last_action = "Another operation is running".to_owned();
+                    } else if let Some(clipboard) = tab.model.clipboard().cloned() {
                         let count = clipboard.sources.len();
                         let token = proxy.start_task();
                         let worker = spawn_paste_worker(
                             proxy.clone(),
                             token.clone(),
                             progress,
-                            model.current_dir().to_path_buf(),
+                            tab.model.current_dir().to_path_buf(),
                             clipboard.mode.clone(),
                             clipboard.sources.clone(),
                             false,
@@ -1448,15 +1449,17 @@ fn main() {
                             worker,
                             progress,
                             cancel_btn,
+                            active_tab,
+                            None,
                         );
-                        model.last_action = format!("Copying {count} item(s)…");
+                        tab.model.last_action = format!("Copying {count} item(s)…");
                     } else {
-                        model.last_action = "Nothing to paste".to_owned();
+                        tab.model.last_action = "Nothing to paste".to_owned();
                     }
                 }
                 Action::DialogOk => match std::mem::replace(&mut pending_dialog, Pending::None) {
                     Pending::NewFolder => {
-                        model.last_action = match model.new_folder(&dialog_input) {
+                        tab.model.last_action = match tab.model.new_folder(&dialog_input) {
                             Ok(()) => format!("Created {dialog_input}"),
                             Err(err) => format!("New folder failed: {err}"),
                         };
@@ -1464,14 +1467,14 @@ fn main() {
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
                     Pending::Rename(path) => {
-                        model.last_action = match model.rename_path(&path, &dialog_input) {
+                        tab.model.last_action = match tab.model.rename_path(&path, &dialog_input) {
                             Ok(()) => format!("Renamed to {dialog_input}"),
                             Err(err) => format!("Rename failed: {err}"),
                         };
                         entries_dirty = true;
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
-                    Pending::ConfirmDelete(paths) => match model.delete_paths(&paths) {
+                    Pending::ConfirmDelete(paths) => match tab.model.delete_paths(&paths) {
                         Ok(_) => {
                             entries_dirty = true;
                             let _ = hide_dialog(&mut ui, &dialog);
@@ -1487,12 +1490,12 @@ fn main() {
                             );
                         }
                         Err(err) => {
-                            model.last_action = format!("Delete failed: {err}");
+                            tab.model.last_action = format!("Delete failed: {err}");
                             let _ = hide_dialog(&mut ui, &dialog);
                         }
                     },
                     Pending::ConfirmPermanentDelete(paths) => {
-                        model.last_action = match model.delete_paths_permanently(&paths) {
+                        tab.model.last_action = match tab.model.delete_paths_permanently(&paths) {
                             Ok(_) => "Deleted permanently".to_owned(),
                             Err(err) => format!("Delete failed: {err}"),
                         };
@@ -1501,14 +1504,14 @@ fn main() {
                     }
                     Pending::ConfirmOverwrite => {
                         if running.is_none() {
-                            if let Some(clipboard) = model.clipboard().cloned() {
+                            if let Some(clipboard) = tab.model.clipboard().cloned() {
                                 let count = clipboard.sources.len();
                                 let token = proxy.start_task();
                                 let worker = spawn_paste_worker(
                                     proxy.clone(),
                                     token.clone(),
                                     progress,
-                                    model.current_dir().to_path_buf(),
+                                    tab.model.current_dir().to_path_buf(),
                                     clipboard.mode.clone(),
                                     clipboard.sources.clone(),
                                     true,
@@ -1522,8 +1525,10 @@ fn main() {
                                     worker,
                                     progress,
                                     cancel_btn,
+                                    active_tab,
+                                    None,
                                 );
-                                model.last_action = format!("Overwriting {count} item(s)…");
+                                tab.model.last_action = format!("Overwriting {count} item(s)…");
                             }
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
@@ -1535,7 +1540,7 @@ fn main() {
                                 proxy.clone(),
                                 token.clone(),
                                 progress,
-                                model.current_dir().to_path_buf(),
+                                tab.model.current_dir().to_path_buf(),
                                 dialog_input.clone(),
                             );
                             start_op(
@@ -1547,10 +1552,12 @@ fn main() {
                                 worker,
                                 progress,
                                 cancel_btn,
+                                active_tab,
+                                Some(dialog_input.clone()),
                             );
-                            model.last_action = format!("Searching for \"{}\"…", dialog_input);
+                            tab.model.last_action = format!("Searching for \"{}\"…", dialog_input);
                         } else {
-                            model.last_action = "Another operation is running".to_owned();
+                            tab.model.last_action = "Another operation is running".to_owned();
                         }
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
@@ -1569,10 +1576,16 @@ fn main() {
                     pending_dialog = Pending::Search;
                     let _ = show_dialog(&mut ui, &dialog, "Find", "Search for:", "");
                 }
+                Action::ExitSearch => {
+                    if tab.leave_search() {
+                        tab.model.last_action = "Back to browsing".to_owned();
+                        entries_dirty = true;
+                    }
+                }
                 Action::PropertiesRequest => {
-                    let selected = model.selected_entries();
+                    let selected = tab.model.selected_entries();
                     let message = if selected.is_empty() {
-                        format!("Folder: {}", model.current_dir().display())
+                        format!("Folder: {}", tab.model.current_dir().display())
                     } else if selected.len() == 1 {
                         let entry = selected[0];
                         let size = if entry.is_dir {
@@ -1608,11 +1621,12 @@ fn main() {
                             &mut ui,
                             &proxy,
                             &mut running,
-                            model,
+                            &mut tab.model,
                             &source_indices,
                             target,
                             progress,
                             cancel_btn,
+                            active_tab,
                         );
                     }
                 }
@@ -1622,115 +1636,34 @@ fn main() {
                         &mut ui,
                         &proxy,
                         &mut running,
-                        model,
+                        &mut tab.model,
                         &source_indices,
                         target,
                         progress,
                         cancel_btn,
+                        active_tab,
                     );
                 }
                 Action::CancelTask => {
                     if let Some(op) = running.as_ref() {
                         op.token.cancel();
                         let label = op.kind.label();
-                        model.last_action = format!("{label} cancelling…");
+                        tab.model.last_action = format!("{label} cancelling…");
                     }
                 }
                 Action::TaskProgress(value) => {
                     if let Some(op) = running.as_ref() {
                         let label = op.kind.label();
-                        model.last_action = format!("{label} {value:.0}%");
+                        tab.model.last_action = format!("{label} {value:.0}%");
                     }
                 }
                 Action::TaskFinished => {
-                    if let Some(op) = running.take() {
-                        let result = op.receiver.try_recv();
-                        if let Some(handle) = op.handle {
-                            let _ = handle.join();
-                        }
-                        match result {
-                            Ok(OpResult::Transfer(Ok(outcome))) => {
-                                if outcome.cancelled {
-                                    model.last_action = format!(
-                                        "{} cancelled after {} item(s)",
-                                        op.kind.label(),
-                                        outcome.completed
-                                    );
-                                } else {
-                                    if op.kind == OpKind::Paste {
-                                        model.clear_clipboard();
-                                    }
-                                    model.last_action = format!(
-                                        "{} {} item(s)",
-                                        op.kind.label(),
-                                        outcome.completed
-                                    );
-                                    let _ = model.refresh();
-                                    entries_dirty = true;
-                                }
-                            }
-                            Ok(OpResult::Transfer(Err(
-                                file_manager_core::FsError::AlreadyExists,
-                            ))) if op.kind == OpKind::Paste && !op.overwrite => {
-                                pending_dialog = Pending::ConfirmOverwrite;
-                                let _ = show_dialog(
-                                    &mut ui,
-                                    &dialog,
-                                    "Overwrite?",
-                                    "An entry with the same name exists. Overwrite it?",
-                                    "",
-                                );
-                            }
-                            Ok(OpResult::Transfer(Err(err))) => {
-                                model.last_action = format!("{} failed: {err}", op.kind.label());
-                            }
-                            Ok(OpResult::Search(Ok(outcome))) => {
-                                if outcome.cancelled {
-                                    model.last_action = format!(
-                                        "Search cancelled ({} match(es))",
-                                        outcome.entries.len()
-                                    );
-                                } else {
-                                    search_rows = outcome
-                                        .entries
-                                        .iter()
-                                        .map(|entry| {
-                                            let size = if entry.is_dir {
-                                                "dir".to_owned()
-                                            } else {
-                                                file_manager_core::human_size(entry.size)
-                                            };
-                                            format!(
-                                                "{:<8} {:<60} {}",
-                                                size,
-                                                entry.name,
-                                                entry.path.display()
-                                            )
-                                        })
-                                        .collect();
-                                    searching = true;
-                                    model.last_action = format!("{} match(es)", search_rows.len());
-                                    entries_dirty = true;
-                                }
-                            }
-                            Ok(OpResult::Search(Err(err))) => {
-                                model.last_action = format!("Search failed: {err}");
-                            }
-                            Err(_) => {}
-                        }
-                        let _ = ui.hide(cancel_btn);
-                        let _ = ui.set_value(progress, 0);
-                    }
+                    // Applied after this loop, against the tab that owns the
+                    // operation (it may no longer be the active one).
+                    deferred_finishes.push(None);
                 }
                 Action::TaskFailed(message) => {
-                    if let Some(op) = running.take() {
-                        if let Some(handle) = op.handle {
-                            let _ = handle.join();
-                        }
-                        model.last_action = format!("{} failed: {message}", op.kind.label());
-                        let _ = ui.hide(cancel_btn);
-                        let _ = ui.set_value(progress, 0);
-                    }
+                    deferred_finishes.push(Some(message));
                 }
                 Action::ToggleDualPane => {
                     dual_pane = !dual_pane;
@@ -1740,40 +1673,40 @@ fn main() {
                         right_model = Some(fresh);
                         let _ = ui.show(grid2);
                         right_dirty = true;
-                        model.last_action = "Dual pane on".to_owned();
+                        tab.model.last_action = "Dual pane on".to_owned();
                     } else {
                         right_model = None;
                         let _ = ui.hide(grid2);
-                        model.last_action = "Dual pane off".to_owned();
+                        tab.model.last_action = "Dual pane off".to_owned();
                     }
                 }
                 Action::BookmarkAdd => {
-                    let path = model.current_dir().to_path_buf();
+                    let path = tab.model.current_dir().to_path_buf();
                     bookmarks.add(&path);
                     if let Err(err) = bookmarks.save(&bookmarks_file) {
-                        model.last_action = format!("Bookmark save failed: {err}");
+                        tab.model.last_action = format!("Bookmark save failed: {err}");
                     } else {
-                        model.last_action = format!("Bookmarked {}", path.display());
+                        tab.model.last_action = format!("Bookmarked {}", path.display());
                     }
                     refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
                 }
                 Action::BookmarkRemove => {
-                    let path = model.current_dir().to_path_buf();
+                    let path = tab.model.current_dir().to_path_buf();
                     if bookmarks.contains(&path) {
                         bookmarks.remove(&path);
                         if let Err(err) = bookmarks.save(&bookmarks_file) {
-                            model.last_action = format!("Bookmark save failed: {err}");
+                            tab.model.last_action = format!("Bookmark save failed: {err}");
                         } else {
-                            model.last_action = format!("Removed bookmark {}", path.display());
+                            tab.model.last_action = format!("Removed bookmark {}", path.display());
                         }
                     } else {
-                        model.last_action = "Current folder is not bookmarked".to_owned();
+                        tab.model.last_action = "Current folder is not bookmarked".to_owned();
                     }
                     refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
                 }
                 Action::SelectPlace(index) => {
                     if let Some(path) = places_paths.get(index).cloned() {
-                        if model.navigate_to(path).is_ok() {
+                        if tab.navigate_to(path).is_ok() {
                             dir_dirty = true;
                             entries_dirty = true;
                         }
@@ -1799,31 +1732,135 @@ fn main() {
             }
         }
 
+        // Apply completed background operations to the tab that started them
+        // (FS-314): a search launched in tab A fills tab A's results view even
+        // if the user switched to tab B while it ran.
+        for failed in deferred_finishes.drain(..) {
+            let Some(op) = running.take() else { continue };
+            let result = op.receiver.try_recv();
+            if let Some(handle) = op.handle {
+                let _ = handle.join();
+            }
+            let mut last_action: Option<String> = None;
+            let mut refresh = false;
+            let mut search_done: Option<Vec<file_manager_core::Entry>> = None;
+            match (failed, result) {
+                (Some(message), _) => {
+                    last_action = Some(format!("{} failed: {message}", op.kind.label()));
+                }
+                (None, Ok(OpResult::Transfer(Ok(outcome)))) => {
+                    if outcome.cancelled {
+                        last_action = Some(format!(
+                            "{} cancelled after {} item(s)",
+                            op.kind.label(),
+                            outcome.completed
+                        ));
+                    } else {
+                        refresh = true;
+                        last_action = Some(format!(
+                            "{} {} item(s)",
+                            op.kind.label(),
+                            outcome.completed
+                        ));
+                    }
+                }
+                (None, Ok(OpResult::Transfer(Err(file_manager_core::FsError::AlreadyExists))))
+                    if op.kind == OpKind::Paste && !op.overwrite =>
+                {
+                    pending_dialog = Pending::ConfirmOverwrite;
+                    let _ = show_dialog(
+                        &mut ui,
+                        &dialog,
+                        "Overwrite?",
+                        "An entry with the same name exists. Overwrite it?",
+                        "",
+                    );
+                }
+                (None, Ok(OpResult::Transfer(Err(err)))) => {
+                    last_action = Some(format!("{} failed: {err}", op.kind.label()));
+                }
+                (None, Ok(OpResult::Search(Ok(outcome)))) => {
+                    if outcome.cancelled {
+                        last_action = Some(format!(
+                            "Search cancelled ({} match(es))",
+                            outcome.entries.len()
+                        ));
+                    } else {
+                        last_action = Some(format!("{} match(es)", outcome.entries.len()));
+                        search_done = Some(outcome.entries);
+                    }
+                }
+                (None, Ok(OpResult::Search(Err(err)))) => {
+                    last_action = Some(format!("Search failed: {err}"));
+                }
+                (None, Err(_)) => {}
+            }
+            if let Some(target) = tabs.get_mut(op.tab) {
+                if op.kind == OpKind::Paste && refresh {
+                    target.model.clear_clipboard();
+                }
+                if let Some(entries) = search_done {
+                    target.begin_search(op.needle.as_deref().unwrap_or_default(), entries);
+                }
+                if refresh {
+                    // Leaving the results view and re-reading the folder go
+                    // together: the snapshot is stale after a transfer.
+                    let _ = target.refresh();
+                }
+                if let Some(message) = last_action {
+                    target.model.last_action = message;
+                }
+                if op.tab == active_tab {
+                    entries_dirty = true;
+                }
+            }
+            let _ = ui.hide(cancel_btn);
+            let _ = ui.set_value(progress, 0);
+        }
+
         if dir_dirty {
             rebuild_breadcrumbs(
                 &mut ui,
                 crumb_bar,
                 &mut crumbs,
-                model.current_dir(),
+                tabs[active_tab].model.current_dir(),
                 &home_dir,
             );
-            let _ = ui.set_text(path_input, &model.current_dir().display().to_string());
+            let _ = ui.set_text(
+                path_input,
+                &tabs[active_tab].model.current_dir().display().to_string(),
+            );
             entries_dirty = true;
             rebuild_tree(&home_dir, &expanded, &mut tree_items, &mut tree_paths);
             let _ = ui.set_tree_items(tree, &tree_items);
         }
         if entries_dirty {
-            if searching {
-                let _ = ui.set_data_list_items(grid, &search_rows);
-                grid_texts = search_rows.clone();
-                // Search rows do not belong to the browsed folder's listing.
-                grid_map = vec![None; search_rows.len()];
-            } else {
-                let (texts, map) = grid_rows(model);
-                let _ = ui.set_data_list_items(grid, &texts);
-                grid_texts = texts;
-                grid_map = map;
+            // The active tab decides what the grid shows: browse rows or the
+            // search-results overlay (FS-314).
+            let (texts, map) = active_grid(&tabs[active_tab]);
+            let _ = ui.set_data_list_items(grid, &texts);
+            grid_texts = texts;
+            grid_map = map;
+        }
+        // The results banner mirrors the active tab's view state; the widget
+        // calls happen only when that state actually changes.
+        let banner_wanted = tabs[active_tab]
+            .search()
+            .map(|search| search.banner_text());
+        if banner_wanted != banner_text_shown {
+            match &banner_wanted {
+                Some(text) => {
+                    let _ = ui.set_text(search_banner_label, text);
+                    let _ = ui.show(search_banner);
+                }
+                None => {
+                    let _ = ui.hide(search_banner);
+                }
             }
+            banner_text_shown = banner_wanted;
+        }
+        if !tabs[active_tab].is_searching() {
+            search_cursor = None;
         }
         if right_dirty {
             if let Some(right) = right_model.as_ref() {
@@ -1832,7 +1869,7 @@ fn main() {
             }
             right_dirty = false;
         }
-        let _ = ui.set_text(status, &model.status_text());
+        let _ = ui.set_text(status, &tabs[active_tab].model.status_text());
 
         if !should_exit.get() {
             std::thread::sleep(Duration::from_millis(16));
@@ -1938,6 +1975,34 @@ mod tests {
 
         hide_dialog(&mut ui, &dialog).expect("hide dialog");
         assert!(!dialog.is_visible(), "hiding clears the visible flag");
+    }
+
+    /// FS-314: the search-results overlay never maps rows onto the browsed
+    /// folder's listing, and navigation restores the browse mapping.
+    #[test]
+    fn search_results_overlay_exits_on_navigation() {
+        let mut tab = file_manager_core::TabState::new(fixture_model());
+        let results = vec![file_manager_core::Entry {
+            name: "old.pdf".to_owned(),
+            path: PathBuf::from("/home/test/Documents/Archive/old.pdf"),
+            is_dir: false,
+            size: 1024,
+            modified: Some(1),
+        }];
+        tab.begin_search("pdf", results);
+        let (texts, map) = active_grid(&tab);
+        assert_eq!(texts.len(), 1);
+        assert_eq!(map, vec![None], "result rows carry no listing index");
+        assert!(texts[0].contains("old.pdf"));
+
+        tab.navigate_to(PathBuf::from("/home/test"))
+            .expect("navigate");
+        assert!(!tab.is_searching(), "navigation exits the results view");
+        let (_, map) = active_grid(&tab);
+        assert!(
+            map.iter().any(|entry| entry.is_some()),
+            "browse rows map to listing entries again"
+        );
     }
 }
 

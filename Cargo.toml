@@ -2,6 +2,9 @@
 name = "native-gui-rs"
 version = "0.1.1"
 edition = "2021"
+# Real floor: `slice::as_chunks`/`as_chunks_mut` stabilized in 1.88 (and
+# `is_multiple_of` in 1.87) - proven by `cargo +1.88 check --lib`; see B-503.
+rust-version = "1.88"
 description = "Cross-platform native GUI abstraction for Windows (windows-rs) and Linux (gtk4-rs)."
 license = "MIT"
 

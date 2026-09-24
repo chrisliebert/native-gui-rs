@@ -167,16 +167,18 @@ malformed row appears.
 ## Design decision: hand-rolled JSON-RPC instead of `rmcp`
 
 The official Rust SDK `rmcp` (3.3.0 at the time of this decision) requires
-**Rust 1.88**, while this repository's MSRV is **1.81** (CI `msrv` job checks
-the library with `dtolnay/rust-toolchain@1.81`), and its default features pull
-an async/tokio stack (`tokio` io-util/codec, `schemars`, `uuid`, `pastey`) a
-synchronous read-only dev tool does not need. Such dependencies would also
-require a reproducibility/resolution review beyond this item's scope.
+**Rust 1.88**, while this repository's MSRV was **1.81** at decision time
+(CI `msrv` job checked the library with `dtolnay/rust-toolchain@1.81`; the
+MSRV has since moved to 1.88 — TOOL-003/B-503 — so the toolchain floor no
+longer blocks the SDK), and its default features pull an async/tokio stack
+(`tokio` io-util/codec, `schemars`, `uuid`, `pastey`) a synchronous read-only
+dev tool does not need. Such dependencies would also require a
+reproducibility/resolution review beyond this item's scope.
 
 The hand-rolled core adds **no new workspace dependencies** — the member uses
 `serde_json`, already pinned by the root crate — and keeps the server
-synchronous, testable, and reproducible. Revisit the SDK when the MSRV moves
-past 1.88 or the server grows transport features the SDK provides
+synchronous, testable, and reproducible. Revisit the SDK now that the MSRV
+meets its floor, or when the server grows transport features the SDK provides
 (cancellation, resources/prompts, structured output); the tool registry and
 dispatcher in `src/lib.rs` are shaped so that swap stays local.
 

@@ -366,16 +366,19 @@ Use this quick index to jump directly to a widget section.
 ### ListView
 
 - Kind: `WidgetKind::ListView`
-- Purpose: list-style selectable items.
+- Purpose: single-column selectable items; multi-field rows are composed into the row string by the
+  application. The 2026-09-24 contract decision (`docs/widget-expansion-roadmap.md` section 10,
+  B-499) keeps the columned report-mode mapping deferred until a shared column model lands
+  (WINWIDGET-012, B-528).
 - Key options:
-  - `data_list_items`
+  - `data_list_items` (one string per row)
   - `selected_index`
 - Common APIs:
   - `Ui::set_data_list_items(...)`
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
+- Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). No lane renders column headers today.
 - Example: `examples/gui_widget_list_view.rs`
 
 ### TreeView
