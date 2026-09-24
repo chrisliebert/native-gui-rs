@@ -1079,9 +1079,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::TabItems => |ui, id| ui.set_tab_items(id, &["Page".to_owned()]),
         WidgetProperty::SelectedIndices => |ui, id| ui.set_selected_indices(id, &[0]),
         WidgetProperty::RowDrag => |ui, id| ui.set_row_drag(id, true, true),
-        WidgetProperty::DataListItems => {
-            |ui, id| ui.set_data_list_items(id, &["row".to_owned()])
-        }
+        WidgetProperty::DataListItems => |ui, id| ui.set_data_list_items(id, &["row".to_owned()]),
         WidgetProperty::DataGridRows => {
             |ui, id| ui.set_data_grid_rows(id, &[vec!["cell".to_owned()]])
         }
@@ -1169,7 +1167,8 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
             let native = ui.backend().created.get(&id).cloned();
 
             assert_eq!(
-                after, native,
+                after,
+                native,
                 "{} on {kind:?} left the shared spec and the Mock record out of sync",
                 property.operation()
             );
@@ -1188,13 +1187,205 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
                     property.operation()
                 );
                 assert_eq!(
-                    after, before,
+                    after,
+                    before,
                     "{} refusal on {kind:?} must not mutate the shared spec",
                     property.operation()
                 );
             }
         }
     }
+}
+
+/// THEOREM-001 (B-505): every property setter refuses an unknown widget id
+/// with the typed `WidgetNotFound` error and mutates nothing while doing so.
+#[test]
+fn functional_unknown_ids_are_rejected_transactionally_across_all_setters() {
+    for &property in WidgetProperty::ALL {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let unknown = WidgetId(4242);
+
+        let error = setter_for(property)(&mut ui, unknown).expect_err(property.operation());
+        assert_eq!(
+            error,
+            GuiError::WidgetNotFound(unknown.0),
+            "{} must report the unknown id",
+            property.operation()
+        );
+        assert_eq!(
+            ui.widget_count(),
+            0,
+            "{} must not create widgets",
+            property.operation()
+        );
+        assert!(
+            ui.backend().created.is_empty(),
+            "{} must not touch the native record",
+            property.operation()
+        );
+    }
+}
+
+/// Deterministic 64-bit LCG so the mutation storm below is reproducible
+/// without adding a property-testing dependency.
+struct Lcg(u64);
+
+impl Lcg {
+    fn next(&mut self) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+
+    fn below(&mut self, bound: usize) -> usize {
+        assert!(bound > 0, "bound must be positive");
+        (self.next() % bound as u64) as usize
+    }
+}
+
+/// THEOREM-001 (B-505): the tree stays a strict forest (every parent link is
+/// live, no self-links, no cycles) and the shared spec mirrors the Mock
+/// native record exactly for every live widget.
+fn assert_tree_contract(ui: &Ui<MockBackend>, live: &[WidgetId]) {
+    assert_eq!(
+        ui.widget_count(),
+        ui.backend().created.len(),
+        "shared and native widget sets diverged"
+    );
+    assert_eq!(
+        ui.widget_count(),
+        live.len(),
+        "the tracked live set drifted"
+    );
+    for &id in live {
+        let spec = ui
+            .widget(id)
+            .unwrap_or_else(|| panic!("{id:?} must be live"));
+        let native = ui
+            .backend()
+            .created
+            .get(&id)
+            .unwrap_or_else(|| panic!("{id:?} must have a native record"));
+        assert_eq!(
+            spec, native,
+            "shared spec and native record differ for {id:?}"
+        );
+
+        if let Some(parent) = spec.parent {
+            assert_ne!(parent, id, "{id:?} is its own parent");
+            let mut hops = 0usize;
+            let mut cursor = Some(parent);
+            while let Some(current) = cursor {
+                hops += 1;
+                assert!(hops <= live.len(), "parent chain from {id:?} is cyclic");
+                cursor = ui.widget(current).and_then(|spec| spec.parent);
+            }
+        }
+    }
+}
+
+#[test]
+fn functional_tree_invariants_hold_under_mutation_storm() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let mut rng = Lcg(0x5eed_2026);
+    let mut live: Vec<WidgetId> = Vec::new();
+    let mut max_id = 0u64;
+
+    for step in 0..400 {
+        let choice = rng.below(100);
+        if choice < 35 || live.len() < 2 {
+            let kind = match rng.below(4) {
+                0 => WidgetKind::Window,
+                1 => WidgetKind::Container,
+                2 => WidgetKind::Button,
+                _ => WidgetKind::Label,
+            };
+            let id = ui
+                .create(kind, Some("storm"))
+                .unwrap_or_else(|error| panic!("step {step}: create failed: {error:?}"));
+            assert!(id.0 > max_id, "step {step}: ids must stay monotonic");
+            max_id = id.0;
+            live.push(id);
+        } else if choice < 65 {
+            let parent = live[rng.below(live.len())];
+            let child = live[rng.below(live.len())];
+            let before = ui.widget(child).and_then(|spec| spec.parent);
+            match ui.attach(parent, child) {
+                Ok(()) => assert_eq!(
+                    ui.widget(child).and_then(|spec| spec.parent),
+                    Some(parent),
+                    "step {step}: successful attach must set the edge"
+                ),
+                Err(_) => assert_eq!(
+                    ui.widget(child).and_then(|spec| spec.parent),
+                    before,
+                    "step {step}: refused attach must keep the edge"
+                ),
+            }
+        } else if choice < 85 {
+            let child = live[rng.below(live.len())];
+            let new_parent = live[rng.below(live.len())];
+            let before = ui.widget(child).and_then(|spec| spec.parent);
+            if ui.reparent(child, new_parent).is_err() {
+                assert_eq!(
+                    ui.widget(child).and_then(|spec| spec.parent),
+                    before,
+                    "step {step}: refused reparent must keep the edge"
+                );
+            }
+        } else {
+            let victim = live[rng.below(live.len())];
+            // Everything whose parent chain reaches the victim must go too.
+            let mut casualties = vec![victim];
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for &candidate in &live {
+                    if casualties.contains(&candidate) {
+                        continue;
+                    }
+                    let mut cursor = ui.widget(candidate).and_then(|spec| spec.parent);
+                    while let Some(current) = cursor {
+                        if casualties.contains(&current) {
+                            casualties.push(candidate);
+                            changed = true;
+                            break;
+                        }
+                        cursor = ui.widget(current).and_then(|spec| spec.parent);
+                    }
+                }
+            }
+            ui.remove(victim)
+                .unwrap_or_else(|error| panic!("step {step}: remove failed: {error:?}"));
+            for gone in &casualties {
+                assert!(
+                    ui.widget(*gone).is_none(),
+                    "step {step}: {gone:?} must fall with the {victim:?} subtree"
+                );
+                live.retain(|id| id != gone);
+            }
+            for &survivor in &live {
+                assert!(
+                    ui.widget(survivor).is_some(),
+                    "step {step}: {survivor:?} must survive"
+                );
+            }
+        }
+
+        assert_tree_contract(&ui, &live);
+    }
+
+    // Drain the model and confirm both sides end empty.
+    while let Some(&victim) = live.first() {
+        ui.remove(victim).expect("final cascade removal");
+        live.retain(|id| *id != victim && ui.widget(*id).is_some());
+    }
+    assert_eq!(ui.widget_count(), 0);
+    assert!(ui.backend().created.is_empty());
 }
 
 #[test]
