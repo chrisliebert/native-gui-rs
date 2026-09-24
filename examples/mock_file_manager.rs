@@ -414,8 +414,66 @@ fn main() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 
+    // 16. Search-results view lifecycle (FS-314): each tab owns an explicit
+    // results state entered when a search completes and exited when the user
+    // returns to browsing; its rows address the results, never the browsed
+    // folder's listing entries (the FS-310/FS-314 mapping defect).
+    let mut tab = file_manager_core::TabState::new(FileManagerModel::new(Box::new(fixture())));
+    assert!(!tab.is_searching(), "the view starts in browsing mode");
+    let matches = tab.model.search("pdf", &mut |_, _| {}).expect("search");
+    tab.begin_search("  PDF ", matches);
+    assert!(tab.is_searching());
+    {
+        let search = tab.search().expect("results view active");
+        assert_eq!(search.needle, "pdf", "the needle is normalized");
+        assert_eq!(search.len(), 1);
+        assert!(search.rows()[0].contains("old.pdf"));
+        let result = search.entry_at(0).expect("row 0 is a result").clone();
+        assert_eq!(
+            result.path,
+            PathBuf::from("/home/test/Documents/Archive/old.pdf"),
+            "rows address result paths, not listing entries"
+        );
+    }
+    // Opening a file result launches it and keeps the results view.
+    match tab.open_search_result(0).expect("launch result") {
+        OpenOutcome::Launched(path) => assert!(path.ends_with("old.pdf")),
+        other => panic!("expected Launched, got {other:?}"),
+    }
+    assert!(tab.is_searching(), "launching a file keeps the results view");
+    // Entering a folder result leaves the results view.
+    let dirs = tab
+        .model
+        .search("archive", &mut |_, _| {})
+        .expect("search dirs");
+    tab.begin_search("archive", dirs);
+    assert_eq!(
+        tab.open_search_result(0).expect("enter result"),
+        OpenOutcome::EnteredDir
+    );
+    assert!(
+        !tab.is_searching(),
+        "entering a folder exits the results view"
+    );
+    assert_eq!(
+        tab.model.current_dir(),
+        std::path::Path::new("/home/test/Documents/Archive")
+    );
+    // Refresh and navigation also return to browsing; the close affordance
+    // reports whether a view was actually left.
+    let matches = tab.model.search("pdf", &mut |_, _| {}).expect("search");
+    tab.begin_search("pdf", matches);
+    tab.refresh().expect("refresh");
+    assert!(!tab.is_searching(), "refresh exits the results view");
+    assert!(!tab.leave_search(), "nothing left to close");
+    let matches = tab.model.search("pdf", &mut |_, _| {}).expect("search");
+    tab.begin_search("pdf", matches);
+    tab.navigate_to(PathBuf::from("/home/test"))
+        .expect("navigate home");
+    assert!(!tab.is_searching(), "navigation exits the results view");
+
     println!(
-        "mock_file_manager PASS — 15 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 16 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()

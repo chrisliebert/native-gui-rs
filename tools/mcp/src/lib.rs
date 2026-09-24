@@ -26,12 +26,13 @@
 //! # Design decision: hand-rolled JSON-RPC (MCP-001)
 //!
 //! The official `rmcp` SDK (3.3.0 at the time of writing) requires Rust 1.88
-//! while this repository's MSRV is 1.81, and its default feature set pulls in
+//! while this repository's MSRV was 1.81 at decision time (it moved to 1.88
+//! in September 2026, TOOL-003/B-503), and its default feature set pulls in
 //! an async/tokio stack a synchronous read-only dev tool does not need. The
 //! hand-rolled core keeps the workspace dependency-free beyond the
 //! already-pinned `serde_json`, so builds stay reproducible. Revisit the SDK
-//! when the MSRV moves past 1.88 or the server grows transport features the
-//! SDK provides; see `tools/mcp/README.md`.
+//! now that the MSRV meets its floor, or when the server grows transport
+//! features the SDK provides; see `tools/mcp/README.md`.
 
 use std::fmt;
 use std::path::{Path, PathBuf};

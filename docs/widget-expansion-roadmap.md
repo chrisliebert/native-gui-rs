@@ -311,14 +311,35 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 
 ## 10) `ListView` (columned)
 
-**GTK4 mapping**
+**Contract decision (2026-09-24, WINWIDGET-010 / B-499).** The shipped `ListView` contract is a
+single-column selectable row list: rows are whole strings (`WidgetSpec.data_list_items`), with
+single/multi-select, `SelectionChanged`/`MultiSelectionChanged`, double-click `Activated`, row drag,
+and clipboard participation. Every lane ships that shape today - Win32 `LISTBOX` with `LBS_NOTIFY`
+(the same machinery as `DataList`), GTK4 `gtk::ListBox`, and a single-column `NSTableView` in an
+`NSScrollView` on Cocoa (B-200) - and the DX-009 row model treats list rows as one cell. Multi-field
+rows are composed into the row string by the application (the file manager's `Type | Size |
+Modified` row is the reference).
+
+The columned mapping below is deferred, not dropped. It is gated on a shared column model
+(`WidgetSpec` columns plus per-row cells for the list kinds), which does not exist yet and must be
+designed once across lanes because it overlaps B-166 (tree-grid) and B-266 (`TreeView` deepening) -
+keep the models compatible, ideally with one shared column vocabulary. Until that model lands, Win32
+deliberately keeps the `LISTBOX` machinery: a report-mode `SysListView32` with a single implicit
+column would swap the control class while touching selection, multi-select, row-drag, and font
+plumbing with no user-visible contract gain, and would drift parity with the GTK/Cocoa/Mock
+single-column controls. The upgrade is tracked by the follow-up row filed from B-499
+(WINWIDGET-012, B-528); the GTK `ListBox` composition already matches the declared contract, so its
+column upgrade belongs to that same row.
+
+**GTK4 mapping (planned with the column model)**
 - Column view/list model stack.
 
-**Win32 mapping**
-- List view in report mode.
+**Win32 mapping (planned with the column model)**
+- List view in report mode (`LVS_REPORT` with `LVM_INSERTCOLUMNW`/`LVM_SETITEMTEXTW`).
 
 **Shared behavior**
-- Column headers + row data + single/multi select mode.
+- Column headers + row data + single/multi select mode; shipped as single-column rows until the
+  column model lands.
 
 **Example plan**
 - `examples/gui_widget_list_view.rs`

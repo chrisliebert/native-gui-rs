@@ -229,6 +229,7 @@ impl WidgetProperty {
         WidgetProperty::ToolbarOrientation,
         WidgetProperty::DateValue,
         WidgetProperty::LinkUrl,
+        WidgetProperty::TextSelection,
         WidgetProperty::ContainerDirection,
         WidgetProperty::ContainerScroll,
         WidgetProperty::ContainerGap,
@@ -1340,5 +1341,147 @@ mod tests {
         assert_eq!(spec.date_value.as_deref(), Some("2026-03-06"));
         assert_eq!(spec.link_url.as_deref(), Some("https://example.com"));
         assert_eq!(spec.split_ratio, Some(80));
+    }
+
+    /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
+    ///
+    /// Adding a variant without listing it here fails to compile, which
+    /// forces the author to also extend [`WidgetProperty::ALL`]; the
+    /// `property_all_covers_every_declared_variant` test then fails until
+    /// the row is registered. This is the drift guard for the property table.
+    fn variant_index(property: WidgetProperty) -> usize {
+        match property {
+            WidgetProperty::Checked => 0,
+            WidgetProperty::Value => 1,
+            WidgetProperty::Range => 2,
+            WidgetProperty::Step => 3,
+            WidgetProperty::SelectedIndex => 4,
+            WidgetProperty::TabItems => 5,
+            WidgetProperty::SelectedIndices => 6,
+            WidgetProperty::RowDrag => 7,
+            WidgetProperty::DataListItems => 8,
+            WidgetProperty::DataGridRows => 9,
+            WidgetProperty::DataGridModel => 10,
+            WidgetProperty::DataGridRowHeight => 11,
+            WidgetProperty::DataGridColWidth => 12,
+            WidgetProperty::DataGridFrozenPanes => 13,
+            WidgetProperty::DataGridSelection => 14,
+            WidgetProperty::TreeItems => 15,
+            WidgetProperty::AlertLevel => 16,
+            WidgetProperty::ImageSource => 17,
+            WidgetProperty::ImageFit => 18,
+            WidgetProperty::FileChooserMode => 19,
+            WidgetProperty::ColorDialogData => 20,
+            WidgetProperty::FontDialogData => 21,
+            WidgetProperty::ToolbarItems => 22,
+            WidgetProperty::ToolbarOrientation => 23,
+            WidgetProperty::DateValue => 24,
+            WidgetProperty::LinkUrl => 25,
+            WidgetProperty::TextSelection => 26,
+            WidgetProperty::ContainerDirection => 27,
+            WidgetProperty::ContainerScroll => 28,
+            WidgetProperty::ContainerGap => 29,
+            WidgetProperty::ContainerPadding => 30,
+            WidgetProperty::CanvasScene => 31,
+            WidgetProperty::CanvasSurface => 32,
+            WidgetProperty::CloseGuard => 33,
+            WidgetProperty::LayoutRoot => 34,
+            WidgetProperty::WindowCallback => 35,
+            WidgetProperty::VulkanCanvasHandle => 36,
+            WidgetProperty::DrawDemoCube => 37,
+            WidgetProperty::CopyToClipboard => 38,
+            WidgetProperty::PasteFromClipboard => 39,
+        }
+    }
+
+    #[test]
+    fn property_all_covers_every_declared_variant() {
+        let mut indices: Vec<usize> = WidgetProperty::ALL
+            .iter()
+            .copied()
+            .map(variant_index)
+            .collect();
+        indices.sort_unstable();
+        assert_eq!(
+            indices,
+            (0..WidgetProperty::ALL.len()).collect::<Vec<usize>>(),
+            "WidgetProperty::ALL must list every variant exactly once"
+        );
+    }
+
+    #[test]
+    fn property_table_rows_are_well_formed() {
+        let mut operations = Vec::new();
+        for &property in WidgetProperty::ALL {
+            let row = property.applicable_kinds();
+            assert!(
+                !row.is_empty(),
+                "{property:?} must accept at least one kind"
+            );
+            for kind in row {
+                assert!(
+                    ALL_KINDS.contains(kind),
+                    "{property:?} row names {kind:?}, which ALL_KINDS does not declare"
+                );
+            }
+            let mut unique = row.to_vec();
+            unique.sort_by_key(|kind| variant_kind_index(*kind));
+            unique.dedup();
+            assert_eq!(
+                unique.len(),
+                row.len(),
+                "{property:?} row contains duplicate kinds"
+            );
+
+            let operation = property.operation();
+            assert!(
+                !operation.is_empty(),
+                "{property:?} must have a stable operation name"
+            );
+            assert!(
+                !operations.contains(&operation),
+                "operation name {operation:?} is used by two properties"
+            );
+            operations.push(operation);
+        }
+
+        let mut kinds = ALL_KINDS.to_vec();
+        kinds.sort_by_key(|kind| variant_kind_index(*kind));
+        let declared = kinds.len();
+        kinds.dedup();
+        assert_eq!(declared, kinds.len(), "ALL_KINDS contains duplicates");
+    }
+
+    /// Declaration-order index for [`WidgetKind`], used only to build
+    /// deterministic sort keys in the table tests.
+    fn variant_kind_index(kind: WidgetKind) -> usize {
+        ALL_KINDS
+            .iter()
+            .position(|candidate| *candidate == kind)
+            .expect("ALL_KINDS must declare every kind")
+    }
+
+    #[test]
+    fn ensure_property_accepts_exactly_the_applicability_row() {
+        for &property in WidgetProperty::ALL {
+            for &kind in ALL_KINDS {
+                let spec = WidgetSpec::new(WidgetId(1), kind);
+                let result = spec.ensure_property(property);
+                if property.supports(kind) {
+                    assert!(
+                        result.is_ok(),
+                        "{} must accept {kind:?}",
+                        property.operation()
+                    );
+                } else {
+                    assert_eq!(
+                        result,
+                        Err(GuiError::UnsupportedWidget(property.operation())),
+                        "{} must reject {kind:?} with the typed error",
+                        property.operation()
+                    );
+                }
+            }
+        }
     }
 }
