@@ -416,51 +416,71 @@ fn main() {
     ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
 
     // --- Menu bar ------------------------------------------------------
+    // FS-312/GH-032: every PRD shortcut is registered on its menu item, so
+    // the shared menu-shortcut machinery owns the keys on every lane, and
+    // labels carry the shared `&` access-key marker (Win32 underlines it
+    // natively, GTK translates it to `_`, Cocoa strips it).
     let menu = ui.create_menu().expect("create menu");
-    let file = ui.add_submenu(menu, "File").expect("add File");
-    let mi_open = ui.add_menu_item(file, "Open").expect("add Open");
+    let file = ui.add_submenu(menu, "&File").expect("add File");
+    let mi_open = ui
+        .add_menu_item_with_shortcut(file, "&Open", Some("Ctrl+O"))
+        .expect("add Open");
     let mi_new_folder = ui
-        .add_menu_item(file, "New Folder")
+        .add_menu_item_with_shortcut(file, "New &Folder", Some("Ctrl+Shift+N"))
         .expect("add New Folder");
-    let mi_rename = ui.add_menu_item(file, "Rename").expect("add Rename");
-    let mi_delete = ui.add_menu_item(file, "Delete").expect("add Delete");
+    let mi_rename = ui
+        .add_menu_item_with_shortcut(file, "&Rename", Some("F2"))
+        .expect("add Rename");
+    let mi_delete = ui
+        .add_menu_item_with_shortcut(file, "&Delete", Some("Delete"))
+        .expect("add Delete");
     let mi_properties = ui
-        .add_menu_item(file, "Properties")
+        .add_menu_item(file, "P&roperties")
         .expect("add Properties");
     let mi_new_tab = ui
-        .add_menu_item_with_shortcut(file, "New Tab", Some("Ctrl+T"))
+        .add_menu_item_with_shortcut(file, "New &Tab", Some("Ctrl+T"))
         .expect("add New Tab");
     let mi_duplicate_tab = ui
-        .add_menu_item(file, "Duplicate Tab")
+        .add_menu_item(file, "D&uplicate Tab")
         .expect("add Duplicate Tab");
     let mi_close_tab = ui
-        .add_menu_item_with_shortcut(file, "Close Tab", Some("Ctrl+W"))
+        .add_menu_item_with_shortcut(file, "&Close Tab", Some("Ctrl+W"))
         .expect("add Close Tab");
-    let mi_exit = ui.add_menu_item(file, "Exit").expect("add Exit");
-    let edit = ui.add_submenu(menu, "Edit").expect("add Edit");
-    let mi_copy = ui.add_menu_item(edit, "Copy").expect("add Copy");
-    let mi_cut = ui.add_menu_item(edit, "Cut").expect("add Cut");
-    let mi_paste = ui.add_menu_item(edit, "Paste").expect("add Paste");
-    let view = ui.add_submenu(menu, "View").expect("add View");
-    let mi_refresh = ui.add_menu_item(view, "Refresh").expect("add Refresh");
+    let mi_exit = ui.add_menu_item(file, "E&xit").expect("add Exit");
+    let edit = ui.add_submenu(menu, "&Edit").expect("add Edit");
+    let mi_copy = ui
+        .add_menu_item_with_shortcut(edit, "&Copy", Some("Ctrl+C"))
+        .expect("add Copy");
+    let mi_cut = ui
+        .add_menu_item_with_shortcut(edit, "Cu&t", Some("Ctrl+X"))
+        .expect("add Cut");
+    let mi_paste = ui
+        .add_menu_item_with_shortcut(edit, "&Paste", Some("Ctrl+V"))
+        .expect("add Paste");
+    let view = ui.add_submenu(menu, "&View").expect("add View");
+    let mi_refresh = ui
+        .add_menu_item_with_shortcut(view, "&Refresh", Some("F5"))
+        .expect("add Refresh");
     let mi_hidden = ui
-        .add_menu_item(view, "Show Hidden")
+        .add_menu_item(view, "Show &Hidden")
         .expect("add Show Hidden");
-    let mi_find = ui.add_menu_item(view, "Find...").expect("add Find");
-    let mi_dual_pane = ui.add_menu_item(view, "Dual Pane").expect("add Dual Pane");
-    let go = ui.add_submenu(menu, "Go").expect("add Go");
-    let mi_up = ui.add_menu_item(go, "Up").expect("add Up");
-    let mi_back = ui.add_menu_item(go, "Back").expect("add Back");
-    let mi_forward = ui.add_menu_item(go, "Forward").expect("add Forward");
-    let mi_home = ui.add_menu_item(go, "Home").expect("add Home");
+    let mi_find = ui
+        .add_menu_item_with_shortcut(view, "&Find...", Some("Ctrl+F"))
+        .expect("add Find");
+    let mi_dual_pane = ui.add_menu_item(view, "&Dual Pane").expect("add Dual Pane");
+    let go = ui.add_submenu(menu, "&Go").expect("add Go");
+    let mi_up = ui.add_menu_item(go, "&Up").expect("add Up");
+    let mi_back = ui.add_menu_item(go, "&Back").expect("add Back");
+    let mi_forward = ui.add_menu_item(go, "&Forward").expect("add Forward");
+    let mi_home = ui.add_menu_item(go, "&Home").expect("add Home");
     let mi_bookmark_add = ui
-        .add_menu_item(go, "Bookmark This Folder")
+        .add_menu_item(go, "&Add Bookmark")
         .expect("add bookmark");
     let mi_bookmark_remove = ui
-        .add_menu_item(go, "Remove Bookmark")
+        .add_menu_item(go, "&Remove Bookmark")
         .expect("add remove bookmark");
-    let help = ui.add_submenu(menu, "Help").expect("add Help");
-    let _ = ui.add_menu_item(help, "About").expect("add About");
+    let help = ui.add_submenu(menu, "&Help").expect("add Help");
+    let _ = ui.add_menu_item(help, "&About").expect("add About");
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
     // --- Context menu (same actions as the menu bar, at the pointer) ----
@@ -498,7 +518,8 @@ fn main() {
 
     // Shared prompt/confirm dialog (created once; shown on demand).
     use file_manager_ops::{
-        build_dialog, hide_dialog, progress_percent, show_dialog, DialogWidgets,
+        basename_selection, build_dialog, hide_dialog, is_enter_key, is_escape_key,
+        progress_percent, show_dialog, show_dialog_with_selection, DialogWidgets,
     };
     let dialog: DialogWidgets = build_dialog(&mut ui).expect("build dialog");
 
@@ -706,6 +727,28 @@ fn main() {
                         actions.push(Action::SetFilter(text));
                     } else if widget_id == dialog.input {
                         actions.push(Action::SetDialogInput(text));
+                    }
+                }
+                UiEvent::TextSubmitted { widget_id, text } => {
+                    // FS-312: Enter in the prompt input confirms the dialog;
+                    // Enter in the editable path bar navigates (GH-025).
+                    if widget_id == dialog.input {
+                        actions.push(Action::SetDialogInput(text));
+                        actions.push(Action::DialogOk);
+                    } else if widget_id == path_input {
+                        actions.push(Action::Navigate(PathBuf::from(text)));
+                    }
+                }
+                UiEvent::KeyDown { widget_id, key, .. } => {
+                    // FS-312: Escape cancels the open dialog from anywhere;
+                    // Enter on the file grid opens the selection (arrow
+                    // keys change it natively).
+                    if dialog.is_visible() {
+                        if is_escape_key(&key) {
+                            actions.push(Action::DialogCancel);
+                        }
+                    } else if widget_id == grid && is_enter_key(&key) {
+                        actions.push(Action::Open);
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
@@ -925,7 +968,17 @@ fn main() {
                     if selected.len() == 1 {
                         let name = selected[0].name.clone();
                         pending_dialog = Pending::Rename(selected[0].path.clone());
-                        let _ = show_dialog(&mut ui, &dialog, "Rename", "New name:", &name);
+                        // FS-312: select the basename so typing replaces the
+                        // name and keeps the extension.
+                        let selection = basename_selection(&name);
+                        let _ = show_dialog_with_selection(
+                            &mut ui,
+                            &dialog,
+                            "Rename",
+                            "New name:",
+                            &name,
+                            selection,
+                        );
                     } else {
                         model.last_action = "Select exactly one item to rename".to_owned();
                     }
@@ -1318,6 +1371,45 @@ mod tests {
             .position(|text| text.ends_with("alpha.txt"))
             .expect("alpha.txt row");
         assert_eq!(map.get(row).copied().flatten(), Some(2));
+    }
+
+    /// FS-312: the shared dialog opens with focus in the input, selects the
+    /// rename basename, and reports visibility for the Escape/Enter routing.
+    #[test]
+    fn shared_dialog_opens_focused_and_selects_the_basename() {
+        use file_manager_ops::{basename_selection, build_dialog, hide_dialog, show_dialog_with_selection};
+        use native_gui_rs::backend::mock::MockBackend;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let dialog = build_dialog(&mut ui).expect("build dialog");
+        assert!(!dialog.is_visible(), "the dialog starts hidden");
+
+        let selection = basename_selection("report.txt");
+        show_dialog_with_selection(
+            &mut ui,
+            &dialog,
+            "Rename",
+            "New name:",
+            "report.txt",
+            selection,
+        )
+        .expect("show dialog");
+
+        assert!(dialog.is_visible(), "showing the dialog reports visible");
+        assert_eq!(
+            ui.focused(),
+            Some(dialog.input),
+            "focus moves into the prompt input"
+        );
+        assert_eq!(
+            ui.widget(dialog.input)
+                .and_then(|spec| spec.text_selection),
+            Some((0, 6)),
+            "the basename is selected for typing"
+        );
+
+        hide_dialog(&mut ui, &dialog).expect("hide dialog");
+        assert!(!dialog.is_visible(), "hiding clears the visible flag");
     }
 }
 
