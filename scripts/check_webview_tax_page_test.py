@@ -70,7 +70,7 @@ def main() -> int:
 
     failures += not run_case(
         "island figure drift vs comparison.md is caught",
-        pristine.replace('"ramMiB": 16.84', '"ramMiB": 15.0'),
+        pristine.replace('"ramMiB": 16.34', '"ramMiB": 15.0'),
         expect_issue=True,
         expect_needle="native.ramMiB",
     )

@@ -2,7 +2,9 @@
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence), `roadmaps/` (product, advanced-controls, WYSIWYG, and concurrent-execution plans), `platforms/` (macOS and mobile strategy), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), `mobile-design/`, and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS and mobile strategy), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), `mobile-design/`, and `defense/` (defense and review archive).
+
+**Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
 ---
 
@@ -28,17 +30,17 @@ python scripts/update_screenshot_gallery.py
 
 - [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
 - [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
-- [Widget Reference](widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
+- [Widget Reference](reference/widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
 - [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
-- [Claim-to-Evidence Ledger](claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
+- [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
 
 ## 📐 Architecture, RFCs & Design Specifications
 
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
-- [Widget Expansion Roadmap](widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
+- [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
 - [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
@@ -196,8 +198,8 @@ python scripts/update_screenshot_gallery.py
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
-| [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
-| [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
+| [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
+| [Widget Reference](reference/widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
 | [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
 | [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
 | [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |

@@ -21,6 +21,7 @@ LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
 CATEGORY="all"
+PREVIEW=0
 declare -a EXAMPLE_FILTERS=()
 XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
@@ -36,6 +37,9 @@ Options:
                                        may follow one flag and override --category)
   --output-dir <path>                  Output directory (default: docs/screenshots/linux)
   --delay <seconds>                    Settle delay after the example window appears (default: 2.0)
+  --preview                            Also open the builder preview through the View menu
+                                       and capture it as <example>_preview.png (B-577;
+                                       requires xdotool and a preview-capable example)
   --xvfb-args <args>                   Args passed to xvfb-run when re-executing headless
   -h, --help                           Show this help message
 
@@ -74,6 +78,10 @@ while [[ $# -gt 0 ]]; do
     --delay)
       STARTUP_DELAY="$2"
       shift 2
+      ;;
+    --preview)
+      PREVIEW=1
+      shift
       ;;
     --xvfb-args)
       read -r -a XVFB_ARGS <<< "$2"
@@ -146,6 +154,19 @@ else
 fi
 
 WINDOW_TIMEOUT="15"
+
+# B-577: builder preview capture. The GTK builder's View menu is driven by
+# coordinate clicks (the L6 probe technique): the View label sits near the
+# left end of the window's menu bar and the popup's first item is Run Preview.
+# The offsets are from the editor window's own origin - the standard Adwaita /
+# C-locale metrics of the 1440x900 Xvfb frame; adjust if the theme or locale
+# changes the menu metrics. Blind clicks are only sent to the examples listed
+# in PREVIEW_EXAMPLES.
+PREVIEW_MENU_OFFSET_X=104
+PREVIEW_MENU_OFFSET_Y=15
+PREVIEW_ITEM_OFFSET_X=150
+PREVIEW_ITEM_OFFSET_Y=43
+PREVIEW_EXAMPLES="gui_wysiwyg_editor"
 
 declare -a examples=()
 
@@ -288,6 +309,95 @@ capture_window() {
   esac
 }
 
+# Largest visible window of the PID other than <exclude>, at least 120x120
+# (the View menu popup is 148x108, so it can never win), or an empty string.
+# Used to pick up the builder preview window (B-577). xdotool only.
+secondary_window_for_pid() {
+  local pid="$1" exclude="$2"
+  local best="" best_area=0 wid geometry width height area
+  while IFS= read -r wid; do
+    [[ -n "${wid}" ]] || continue
+    [[ "${wid}" == "${exclude}" ]] && continue
+    if ! geometry="$(xdotool getwindowgeometry --shell "${wid}" 2>/dev/null)"; then
+      continue
+    fi
+    width="$(printf '%s\n' "${geometry}" | sed -n 's/^WIDTH=//p')"
+    height="$(printf '%s\n' "${geometry}" | sed -n 's/^HEIGHT=//p')"
+    if [[ ! "${width}" =~ ^[0-9]+$ || ! "${height}" =~ ^[0-9]+$ ]]; then
+      continue
+    fi
+    if [[ "${width}" -lt 120 || "${height}" -lt 120 ]]; then
+      continue
+    fi
+    area=$((width * height))
+    if [[ "${area}" -gt "${best_area}" ]]; then
+      best_area="${area}"
+      best="${wid}"
+    fi
+  done < <(xdotool search --onlyvisible --pid "${pid}" 2>/dev/null || true)
+  printf '%s' "${best}"
+}
+
+# B-577: opens the builder preview through the View menu (coordinate clicks,
+# offsets from the editor's own origin) and captures the window it opens
+# beside the cell as <example>_preview.png. Skipped paths - examples outside
+# PREVIEW_EXAMPLES, a non-xdotool window tool, or no second window - print a
+# note and never fail the capture run.
+capture_preview() {
+  local example="$1" app_pid="$2" main_wid="$3" cell_file="$4"
+  local preview_file="${cell_file%.png}_preview.png"
+
+  case " ${PREVIEW_EXAMPLES} " in
+    *" ${example} "*) ;;
+    *)
+      echo "[note] ${example}: no preview menu in the preview allowlist; skipping"
+      return 0
+      ;;
+  esac
+
+  if [[ "${WINDOW_TOOL}" != "xdotool" ]]; then
+    echo "[note] ${example}: preview capture needs xdotool for coordinate clicks; skipping"
+    return 0
+  fi
+
+  local geometry wx wy
+  if ! geometry="$(xdotool getwindowgeometry --shell "${main_wid}" 2>/dev/null)"; then
+    echo "[note] ${example}: could not read the editor window geometry; skipping preview"
+    return 0
+  fi
+  wx="$(printf '%s\n' "${geometry}" | sed -n 's/^X=//p')"
+  wy="$(printf '%s\n' "${geometry}" | sed -n 's/^Y=//p')"
+  if [[ ! "${wx}" =~ ^-?[0-9]+$ || ! "${wy}" =~ ^-?[0-9]+$ ]]; then
+    echo "[note] ${example}: editor window geometry was not numeric; skipping preview"
+    return 0
+  fi
+
+  xdotool mousemove $((wx + PREVIEW_MENU_OFFSET_X)) $((wy + PREVIEW_MENU_OFFSET_Y)); sleep 0.4
+  xdotool click 1; sleep 1.2
+  xdotool mousemove $((wx + PREVIEW_ITEM_OFFSET_X)) $((wy + PREVIEW_ITEM_OFFSET_Y)); sleep 0.4
+  xdotool click 1
+
+  local preview_wid="" deadline=$((SECONDS + 10))
+  while ((SECONDS < deadline)); do
+    if ! kill -0 "${app_pid}" >/dev/null 2>&1; then break; fi
+    preview_wid="$(secondary_window_for_pid "${app_pid}" "${main_wid}")"
+    [[ -n "${preview_wid}" ]] && break
+    sleep 0.25
+  done
+
+  if [[ -z "${preview_wid}" ]]; then
+    echo "[note] ${example}: the preview command opened no second window within 10 s"
+    return 0
+  fi
+
+  sleep "${STARTUP_DELAY}"
+  if capture_window "${preview_wid}" "${preview_file}"; then
+    echo "[ok] ${preview_file} (window ${preview_wid})"
+  else
+    echo "[note] ${example}: capture of the preview window failed"
+  fi
+}
+
 graceful_stop() {
   local pid="$1"
   kill -INT "${pid}" >/dev/null 2>&1 || true
@@ -386,6 +496,10 @@ for example in "${examples[@]}"; do
   else
     echo "[fail] ${example}: capture of window ${wid} failed"
     failures=$((failures + 1))
+  fi
+
+  if [[ "${PREVIEW}" -eq 1 ]]; then
+    capture_preview "${example}" "${app_pid}" "${wid}" "${dest_file}"
   fi
 
   graceful_stop "${app_pid}"

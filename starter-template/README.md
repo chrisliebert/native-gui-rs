@@ -41,7 +41,7 @@ the native window without changing the app code.
 - [Tutorial](../docs/guides/tutorial.md) — the guided build-up of this code.
 - [Cookbook](../docs/guides/cookbook.md) — dialogs, persistence, background work,
   menus, theming, accessibility.
-- [Widget reference](../docs/widget-reference.md) — every widget, setter, and
+- [Widget reference](../docs/reference/widget-reference.md) — every widget, setter, and
   event.
 - [Examples index](../docs/examples-index.md) — full applications (file
   manager, photo gallery, paint, WYSIWYG designer, …) and how to run them.

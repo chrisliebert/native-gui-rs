@@ -36,7 +36,7 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 3. **`src/backend/macos_cocoa.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`src/backend/windows_win32.rs`).
 4. **`examples/common/platform_backend.rs`** — done in B-440: the macOS arm selects `MacosBackend` and drives the AppKit pump via `Ui::run_until_closed`; keep it aligned when the backend API changes.
 5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
-6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/platforms/macos.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
+6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/platforms/macos.md` when mappings change, and follow `add-widget` for README/`docs/reference/widget-reference.md` parity bookkeeping.
 
 ## Implementing the `Backend` trait (`src/ui.rs`)
 

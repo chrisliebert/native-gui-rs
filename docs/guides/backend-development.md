@@ -32,7 +32,7 @@ support them yet (for example `reparent` delegates to `add_child`, and
 `wake_handle` defaults to `None`). This keeps the contract additive.
 
 To add a widget kind or an accessor, start with
-`docs/widget-expansion-roadmap.md` (doc-first), then implement **Mock + at
+`docs/roadmaps/widget-expansion-roadmap.md` (doc-first), then implement **Mock + at
 least one native backend** with a `gui_*` example and Mock tests. The
 `add-widget` skill lists the exact steps.
 
@@ -236,7 +236,7 @@ intact.
   (`CONTRIBUTING.md`).
 - **No platform workarounds in examples.** If an example needs behavior the
   shared API lacks, build it into the library (with parity), then consume it.
-- **Doc-first for new surface.** Update `docs/widget-expansion-roadmap.md` /
+- **Doc-first for new surface.** Update `docs/roadmaps/widget-expansion-roadmap.md` /
   the relevant design doc before code, and keep the README matrix honest about
   support levels.
 - **Backlog-driven coordination.** Claim exactly one item in
@@ -288,7 +288,7 @@ full:
   tests and the functional canary.
 - **Parity owner:** Win32 composed (`B-390`), GTK composed (`B-435`), Cocoa
   refuses until `NSToolbar` lands (NPC-008c, `B-392`/`B-099`).
-- **Docs:** `docs/widget-reference.md`, Chapter 5's model section, Appendix A.
+- **Docs:** `docs/reference/widget-reference.md`, Chapter 5's model section, Appendix A.
 
 **Review checklist for any trait-touching PR:** all five declarations are
 present; the default flavor was chosen deliberately; the capability key is

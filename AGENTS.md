@@ -21,7 +21,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
 - `cargo check --examples` — type-check every example (default features).
 - `python scripts/check_backlog.py` — validate backlog table hygiene (8 cells per row, unique ids, valid status/priority, one contiguous data table, claims younger than 24 h, resolved id references) after editing `docs/backlog.md`; `--fix` repairs malformed rows and table-splitting blank lines in place. `python scripts/check_backlog_test.py` runs the checker's fixture tests.
 - `python scripts/check_mojibake.py` — UTF-8 hygiene guard for the docs reading path (root Markdown, `docs/**`, `book/**`); fails on code-page damage, `--fix` reverses it in place, `--scan-all` widens the sweep to every text file, `--self-test` runs its fixtures. Documents that deliberately quote damaged sequences are skipped.
-- `python scripts/check_claims.py` — validate `docs/claim-evidence-ledger.md` (RBE-004): seven-cell rows, evidence-level/status vocabulary, existing evidence paths, resolvable `B-nnn` references, and the policy that `supported` rows use runtime-backed evidence with no open items; `--self-test` runs its fixtures. Add a ledger row whenever a public support/parity claim lands or changes.
+- `python scripts/check_claims.py` — validate `docs/quality/claim-evidence-ledger.md` (RBE-004): seven-cell rows, evidence-level/status vocabulary, existing evidence paths, resolvable `B-nnn` references, and the policy that `supported` rows use runtime-backed evidence with no open items; `--self-test` runs its fixtures. Add a ledger row whenever a public support/parity claim lands or changes.
 - `python scripts/check_example_coverage.py` — verify `gui_widget_*`/`mock_widget_*` twins and mock/native runner-script wiring for every example.
 - `python scripts/check_dx_metrics.py --run` — verify the DX-008 acceptance metrics (starter template renders, builds with default features, and runs on Mock; tutorial sample budget; cookbook/gallery surfaces). `python scripts/check_dx_metrics_test.py` runs the checker's fixture tests.
 - `python scripts/check_book.py` — validate *The Native Contract* (`book/`): SUMMARY↔files parity, chapter skeletons, relative links, and `meta/OUTLINE.md` references; `--pages` prints word/page totals, `--self-test` runs the checker's fixtures.
@@ -48,7 +48,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **The book.** `book/` is *The Native Contract*, the project's technical book (plain Markdown, mdBook-compatible, ~500-page first-edition target). Treat it as a first-class deliverable: any user-visible change (new widget, API/behavior change, capability landing, example rework, roadmap shift) must update the chapters that own the affected files (`book/meta/SOURCES.md`), refresh status/page counts in `book/meta/OUTLINE.md`, and append a maintenance entry to `book/meta/polish-log.md` — follow the `book-update` skill and `book/meta/STYLE.md`. Never overstate capability status; mirror `docs/quality/testing-matrix.md` and the backlog.
 - **Release and product messaging.** Keep `CHANGELOG.md` current with meaningful implementation, documentation, testing, and tooling work; when capabilities or positioning change, review `README.md` so its marketing messaging remains accurate, clear, and compelling without overstating support.
 - **Tests.** Mock tests in `#[cfg(test)]` modules (`src/widgets.rs`, `src/ui.rs`) and `tests/functional_flow.rs` (`MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, assert via `widget_count()`, `widget(...)`, `backend().shown`). `tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show` must enumerate every `WidgetKind` variant.
-- **Doc-first.** For new widgets/APIs update `docs/widget-expansion-roadmap.md` before writing code; keep `docs/widget-reference.md` and the README widget table in sync.
+- **Doc-first.** For new widgets/APIs update `docs/roadmaps/widget-expansion-roadmap.md` before writing code; keep `docs/reference/widget-reference.md` and the README widget table in sync.
 
 - Win32 `set_background_color` paints child controls via `WM_CTLCOLOR*` brush props (GTK paints via CSS) — keep example styling tolerant of per-backend differences.
 ## Gotchas
@@ -61,13 +61,14 @@ Full CI matrix: `.github/workflows/ci.yml`.
 ## Key docs
 
 - `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
-- `docs/widget-expansion-roadmap.md` — source of truth for new widget design.
+- `docs/roadmaps/widget-expansion-roadmap.md` — source of truth for new widget design.
 - `docs/platforms/mobile-platform-five-year-plan.md` — source of truth for future Android/iOS lifecycle, semantic profiles, host packaging, and mobile backlog B-101–B-117. Mobile work is v2+ and must not be mixed into the desktop v1 backend matrix.
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
-- `docs/widget-reference.md` — per-widget API reference.
+- `docs/reference/widget-reference.md` — per-widget API reference.
 - `docs/quality/test-plan.md` — test conventions.
 - `plan/infrastructure-testing-matrix-1.md` — platform/backend test matrix (`MATRIX-001`…`MATRIX-007`) and test levels `L0`–`L4`. Use the `test-matrix` skill to detect the platform, run the applicable cells, and decide the next step.
 - `docs/quality/testing-matrix.md` — canonical live matrix and capture workflow (no images; every screenshot lives in `docs/screenshot-gallery.md`, the single generated visual gallery).
 - `tools/mcp/README.md` — the `ngrs-mcp` MCP stdio server: `backlog_query`/`backlog_claim`/`backlog_update`/`backlog_append`/`backlog_validate`, `verification_plan`/`run_lane`/`example_run`/`gallery_verify`, and `widget_catalog`/`example_parity`; per-platform editor wiring, security and consent model, and the adopter guide. The `add-widget`, `test-matrix`, and `gallery-review` skills name the tools they pair with.
 - `book/` — *The Native Contract*, the maintained technical book (`book/README.md`; `book/meta/SOURCES.md` maps every chapter to the sources it documents; update it via the `book-update` skill).
 - `CONTRIBUTING.md` — workflow and PR checklist.
+- `docs/README.md` — the documentation hub; the 2026-09-25 organization passes (B-587/B-588) grouped the former flat `docs/` root into topical subfolders (`guides/`, `reference/`, `quality/`, `roadmaps/`, `platforms/`, `design/`, `prds/`, `audits/`, `benchmarks/`, `decisions/`, `archive/`).

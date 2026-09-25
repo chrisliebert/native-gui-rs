@@ -14,7 +14,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`) a
 
 This epic delivers a flagship example application for `native-gui-rs`: a fully functioning, cross-platform file manager that a user could adopt as a daily replacement for Thunar on Linux or Windows Explorer on Windows. It is built exclusively on the shared, backend-agnostic API, so the same example source renders as genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widgets.
 
-The application covers the complete daily file-management loop: browse, open, search, copy, move, rename, create folders, and delete to the operating system's trash, with multi-tab browsing, a places sidebar, breadcrumbs, a folder tree, multi-select, and progress feedback. Every capability is driven through the existing `WidgetKind`, `Ui::set_*`, `UiEvent`, and menu APIs, and the small number of genuine library gaps (folder-tree data, multi-select metadata, context menus, drag-and-drop) are designed doc-first in `docs/widget-expansion-roadmap.md` and delivered with Mock, GTK, and Win32 parity.
+The application covers the complete daily file-management loop: browse, open, search, copy, move, rename, create folders, and delete to the operating system's trash, with multi-tab browsing, a places sidebar, breadcrumbs, a folder tree, multi-select, and progress feedback. Every capability is driven through the existing `WidgetKind`, `Ui::set_*`, `UiEvent`, and menu APIs, and the small number of genuine library gaps (folder-tree data, multi-select metadata, context menus, drag-and-drop) are designed doc-first in `docs/roadmaps/widget-expansion-roadmap.md` and delivered with Mock, GTK, and Win32 parity.
 
 Like the notepad and calculator, the file manager ships as a paired native and headless example (`gui_file_manager` and `mock_file_manager`). All application logic lives in a backend-agnostic core model behind an `Fs` trait, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
 
@@ -184,7 +184,7 @@ A Linux user launches the file manager and lands in their home folder with a fam
 
 - `examples/common/platform_backend.rs` for backend selection and the event loop, following the notepad/calculator pattern.
 - Existing shared model: `WidgetKind`, `WidgetSpec`, `Ui` accessors (`set_data_grid_rows`, `set_data_list_items`, `set_selected_index`, `set_text`, `set_value`, clipboard), `UiEvent`, and `menus.rs` for the menu bar and shortcuts.
-- Library additions for P1 and P2, designed doc-first in `docs/widget-expansion-roadmap.md`: a `TreeItem` model with `Ui::set_tree_items` for the folder tree; `selected_indices` metadata with a multi-selection event for bulk operations; a popup/context-menu capability; drag-and-drop events.
+- Library additions for P1 and P2, designed doc-first in `docs/roadmaps/widget-expansion-roadmap.md`: a `TreeItem` model with `Ui::set_tree_items` for the folder tree; `selected_indices` metadata with a multi-selection event for bulk operations; a popup/context-menu capability; drag-and-drop events.
 - Backends: every addition is implemented in `src/backend/mock.rs` first, then `linux_gtk.rs` and `windows_win32.rs`; `macos_cocoa.rs` is deferred but the shared model must remain Cocoa-compatible.
 - Tests follow `tests/functional_flow.rs` conventions, and the example pair follows the `gui_*` / `mock_*` naming convention.
 

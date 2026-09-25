@@ -1,6 +1,6 @@
 # Test Plan
 
-Navigation: [documentation map](../README.md) | [testing matrix](testing-matrix.md) | [widget reference](../widget-reference.md) | [drawing API](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](../platforms/mobile-platform-five-year-plan.md)
+Navigation: [documentation map](../README.md) | [testing matrix](testing-matrix.md) | [widget reference](../reference/widget-reference.md) | [drawing API](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](../platforms/mobile-platform-five-year-plan.md)
 
 ## Scope
 
@@ -34,7 +34,7 @@ Per-widget headless coverage lives in L1–L2 tests. App-style examples addition
 
 Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
 
-Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
+Pre-implementation spec reference: `docs/roadmaps/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
 The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
 

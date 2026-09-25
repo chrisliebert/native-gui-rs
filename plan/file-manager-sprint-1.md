@@ -57,7 +57,7 @@ Do not change these signatures without updating the contract here and the `B-023
 - FS-003 owns `examples/gui_file_manager.rs`. FS-004 must not edit it until B-024 is done.
 - FS-004 owns `examples/common/file_manager_ops.rs` (new).
 - FS-005 owns `examples/mock_file_manager.rs`.
-- FS-006 owns `docs/widget-expansion-roadmap.md` (+ `docs/widget-reference.md` if API sketches land).
+- FS-006 owns `docs/roadmaps/widget-expansion-roadmap.md` (+ `docs/reference/widget-reference.md` if API sketches land).
 - FS-007 owns README, `docs/screenshot-gallery.md`, and script example lists.
 - Claim exactly one row at a time via `docs/backlog.md`; re-read before claiming; never edit another agent's claimed row.
 

@@ -361,6 +361,15 @@ impl Server {
                         },
                         "bindings": {
                             "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "writer": { "type": "string", "enum": ["text", "checked", "value", "enabled", "rows"], "description": "Bindings method to emit." },
+                                    "id": { "type": "string", "description": "Target node id inside this snippet; must be one of the generated ids." },
+                                    "value": { "description": "String for text, boolean for checked/enabled, integer for value, array of strings for rows." },
+                                },
+                                "required": ["writer", "id", "value"],
+                            },
                             "description": "Optional Bindings writers: { writer: text|checked|value|enabled|rows, id, value }.",
                         },
                     },
@@ -684,6 +693,36 @@ mod tests {
                     .is_some_and(|text| !text.is_empty()),
                 "description for {tool}"
             );
+            let name = tool["name"].as_str().unwrap_or("<unnamed>");
+            assert_arrays_declare_items(&tool["inputSchema"], name);
+        }
+    }
+
+    /// Regression guard for the editor-side tool-schema validator
+    /// (2026-09-25): VS Code rejects a tool outright — `Failed to validate
+    /// tool mcp_ngrs-mcp_ui_snippet: Error: tool parameters array type must
+    /// have items` — when an array parameter carries no `items` schema, so
+    /// the tool silently disappears from the registry. Every array node in
+    /// every `inputSchema` must declare its item schema.
+    fn assert_arrays_declare_items(schema: &Value, path: &str) {
+        match schema {
+            Value::Object(map) => {
+                if map.get("type").and_then(Value::as_str) == Some("array") {
+                    assert!(
+                        map.contains_key("items"),
+                        "{path}: array schema must declare `items` (tools without it fail editor validation)"
+                    );
+                }
+                for (key, value) in map {
+                    assert_arrays_declare_items(value, &format!("{path}.{key}"));
+                }
+            }
+            Value::Array(values) => {
+                for (index, value) in values.iter().enumerate() {
+                    assert_arrays_declare_items(value, &format!("{path}[{index}]"));
+                }
+            }
+            _ => {}
         }
     }
 

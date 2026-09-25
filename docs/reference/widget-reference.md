@@ -9,7 +9,7 @@ It covers:
 - Example source file.
 
 Screenshots are not embedded here: every widget capture, with per-lane status,
-lives in the single [Screenshot Gallery](screenshot-gallery.md#core-widget-matrix),
+lives in the single [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix),
 produced by `scripts/capture_gui_widget_screenshots.sh` and the per-platform
 capture scripts.
 
@@ -343,7 +343,7 @@ Use this quick index to jump directly to a widget section.
 - Fit: `Contain`/`Cover`/`Fill` map natively (GTK `ContentFit`, Win32 owner-draw geometry, Cocoa `NSImageScaling`); `None` returns a typed `UnsupportedCapability("image_fit_none")` on GTK and `Cover` returns `image_fit_cover` on Cocoa until their documented lane upgrades land (PG-102).
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: `examples/gui_widget_image.rs`
-- Design: `docs/widget-expansion-roadmap.md` section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
+- Design: `docs/roadmaps/widget-expansion-roadmap.md` section 10.1; `ImageFit` and folder-pick mode are PG-102/PG-103.
 
 ### DatePicker
 
@@ -372,7 +372,7 @@ Use this quick index to jump directly to a widget section.
   (`data_list_items`); the shared column model (WINWIDGET-012, B-528) adds column headers plus
   aligned row cells through `list_columns`/`list_rows`, and an empty column list returns the
   widget to the single-column contract. The 2026-09-24 contract decision
-  (`docs/widget-expansion-roadmap.md` section 10, B-499) records how the native mappings follow,
+  (`docs/roadmaps/widget-expansion-roadmap.md` section 10, B-499) records how the native mappings follow,
   lane by lane.
 - Key options:
   - `data_list_items` (one string per row; the single-column contract)
@@ -581,7 +581,7 @@ Use this quick index to jump directly to a widget section.
 - Menu flow: `examples/gui_menu_example.rs`
 - Event polling flow: `examples/gui_event_dispatch.rs`
 - App template (kanban board): `examples/gui_todo_board.rs` (+ `examples/mock_todo_board.rs`)
-- Tutorial: `docs/tutorial.md`
+- Tutorial: `docs/guides/tutorial.md`
 - Screenshot gallery: `docs/screenshot-gallery.md`
 - Screenshot automation script: `scripts/capture_gui_widget_screenshots.sh`
 - Documentation map: `docs/README.md`
