@@ -1,5 +1,37 @@
 $ErrorActionPreference = 'Stop'
 
+# Work from the repo root so the example binary path (and the examples' own
+# relative asset paths) resolve the same way the documented invocation does
+# (mirrors scripts/run_widget_examples.sh, B-566).
+$RootDir = Split-Path -Parent $PSScriptRoot
+Set-Location $RootDir
+
+# Every example process this runner spawns is tracked and stopped on all exit
+# paths - normal completion, a failed example, a terminating error, Ctrl+C -
+# so an interrupted run cannot leave a resident example holding
+# target\debug\examples\<name>.exe and blocking the next link step (LNK1104
+# "cannot open file"; B-481/B-566/B-580). Diagnose leftovers with
+# `scripts/check_stale_target_processes.ps1` (add -Kill to stop them).
+$script:LaunchedExamples = New-Object System.Collections.Generic.List[object]
+
+function Stop-LaunchedExamples {
+    # Enumerate by index: `@($list)` over a generic list holding Process objects
+    # throws "Argument types do not match" on Windows PowerShell 5.1 (B-578).
+    while ($script:LaunchedExamples.Count -gt 0) {
+        $child = $script:LaunchedExamples[0]
+        $script:LaunchedExamples.RemoveAt(0)
+        if ($child -and -not $child.HasExited) {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+# Honor an explicit cargo target dir the way the build does, so the launched
+# path matches the binary cargo just wrote; a relative value resolves against
+# the repo root (the .sh runners' contract, B-566).
+$TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+if (-not [System.IO.Path]::IsPathRooted($TargetDir)) { $TargetDir = Join-Path $RootDir $TargetDir }
+
 $examples = @(
   'gui_widget_window'
   'gui_widget_container'
@@ -47,9 +79,46 @@ $examples = @(
   'gui_paint'
 )
 
-foreach ($example in $examples) {
-  Write-Host "Running: cargo run --features windows-backend --example $example"
-  cargo run --features windows-backend --example $example
-}
+# B-580: the walkthrough runs inside a try/finally so every tracked example
+# process is stopped on all exit paths; each example is launched as its own
+# process (the binary is built first and started directly, instead of through
+# `cargo run`) so teardown stops exactly the process this runner spawned.
+try {
+  foreach ($example in $examples) {
+    Write-Host "Building: cargo build --features windows-backend --example $example"
+    cargo build --features windows-backend --example $example
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host "  [FAIL] Build failed for $example" -ForegroundColor Red
+      continue
+    }
 
-Write-Host 'All Windows widget examples completed.'
+    $exePath = Join-Path $TargetDir "debug\examples\$example.exe"
+    if (-not (Test-Path $exePath)) {
+      Write-Host "  [FAIL] Binary not found at $exePath" -ForegroundColor Red
+      continue
+    }
+
+    Write-Host "Running: $exePath"
+    $proc = $null
+    try {
+      $proc = Start-Process -FilePath $exePath -PassThru
+    }
+    catch {
+      Write-Host "  [FAIL] Could not launch $exePath : $($_.Exception.Message)" -ForegroundColor Red
+      continue
+    }
+    $script:LaunchedExamples.Add($proc)
+
+    # Block until the example's window is closed. Wait-Process stays
+    # interruptible by Ctrl+C (unlike a .NET WaitForExit), so the script-level
+    # finally always gets a chance to stop a resident example.
+    Wait-Process -Id $proc.Id -ErrorAction SilentlyContinue
+    [void]$script:LaunchedExamples.Remove($proc)
+  }
+
+  Write-Host 'All Windows widget examples completed.'
+}
+finally {
+  # B-580: nothing this runner spawned may survive it.
+  Stop-LaunchedExamples
+}

@@ -410,11 +410,11 @@ Start here:
 
 - `CONTRIBUTING.md` for workflow and validation checks.
 - `docs/roadmaps/product-improvements-roadmap.md` for milestone-level implementation plans.
-- `docs/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
+- `docs/roadmaps/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
 - 🍎 **Land a macOS (Cocoa) backend** — the biggest gap in the roadmap, and a flagship win for the project.
-- ➕ **Add a shared widget** — follow the doc-first pattern in `docs/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
+- ➕ **Add a shared widget** — follow the doc-first pattern in `docs/roadmaps/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
 - 🐛 **Report & fix issues** — cross-platform regressions are the most valuable fixes.
@@ -682,8 +682,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [Tutorial](docs/guides/tutorial.md)
 - [User Stories](docs/prds/user-stories.md)
 - [Test Plan](docs/quality/test-plan.md)
-- [Widget Reference](docs/widget-reference.md)
+- [Widget Reference](docs/reference/widget-reference.md)
 - [Screenshot Gallery](docs/screenshot-gallery.md)
 - [Examples Index](docs/examples-index.md)
-- [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
+- [Widget Expansion Roadmap](docs/roadmaps/widget-expansion-roadmap.md)
 - [Release Checklist](docs/quality/release-checklist.md)

@@ -324,7 +324,7 @@ cargo run --example mock_paint
 ```
 
 The [examples index](../examples-index.md) maps each workflow to its native and
-Mock entry point. The [widget reference](../widget-reference.md) documents the
+Mock entry point. The [widget reference](../reference/widget-reference.md) documents the
 shared setters and events; the [testing matrix](../quality/testing-matrix.md) shows which
 commands belong to compile, Mock, native-smoke, and screenshot validation.
 
@@ -428,7 +428,7 @@ If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)
 ## Next steps
 
 - [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
-- [Widget reference](../widget-reference.md) — every widget, setter, and event with backend notes.
+- [Widget reference](../reference/widget-reference.md) — every widget, setter, and event with backend notes.
 - [Examples index](../examples-index.md) — runnable app, API, and widget examples, with their headless twins.
 - [Testing matrix](../quality/testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
 

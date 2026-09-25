@@ -500,7 +500,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md): PropertyGrid migration gate, capability manifests, capacity conventions - T1 companion strategy, reviewed 2026-09-13.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md): W4 adopter lane, file ownership, sprint shape - T1 execution model, reviewed 2026-09-13.
 - [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-09-13.
-- [Widget Expansion Roadmap](../widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
+- [Widget Expansion Roadmap](widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
 - [Testing Matrix](../quality/testing-matrix.md), [Test Plan](../quality/test-plan.md), [Backend Development](../guides/backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
 - `examples/common/wysiwyg_editor/`, `examples/gui_wysiwyg_editor.rs`, `examples/mock_wysiwyg_editor.rs` - T1 implementation, reviewed 2026-09-13.
 - [Gallery Review skill](../../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.

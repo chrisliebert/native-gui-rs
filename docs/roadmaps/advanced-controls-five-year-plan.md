@@ -249,7 +249,7 @@ The concrete contract — features, the single defaulted base-`Backend` hosting 
 
 #### Native productivity controls (NPC, filed 2026-09-12; designed 2026-09-14)
 
-Three portable controls added beyond the original portfolio — `ColorDialog`, `FontDialog`, and `Toolbar` — tracked by B-091 and detailed in `docs/widget-expansion-roadmap.md` sections 12–14.
+Three portable controls added beyond the original portfolio — `ColorDialog`, `FontDialog`, and `Toolbar` — tracked by B-091 and detailed in `docs/roadmaps/widget-expansion-roadmap.md` sections 12–14.
 
 | Control | Groups | Bettable scope | Sequence |
 |---|---|---|---|
@@ -477,7 +477,7 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 - [PRD](../../prd.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
 - [Widget model](../../src/widgets.rs), [backend contract](../../src/ui.rs), and [event model](../../src/events.rs) - T1 current implementation, reviewed 2026-09-12.
 - [WYSIWYG editor design](../design/wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
-- [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](../widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
+- [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
 - [Brand guidelines](../business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
 
 ### External technical references

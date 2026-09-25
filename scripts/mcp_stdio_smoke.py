@@ -60,6 +60,23 @@ class Smoke:
         return 1 if self.failures else 0
 
 
+def arrays_declare_items(schema) -> bool:
+    """True when every array-typed node in `schema` declares its `items` schema.
+
+    Editor tool validation (VS Code) rejects a whole tool whose parameters
+    include an array without `items` — `tool parameters array type must have
+    items` — so this mirrors the crate-level guard in `tools/mcp/src/lib.rs`
+    against the JSON the server actually serves.
+    """
+    if isinstance(schema, dict):
+        if schema.get("type") == "array" and "items" not in schema:
+            return False
+        return all(arrays_declare_items(value) for value in schema.values())
+    if isinstance(schema, list):
+        return all(arrays_declare_items(value) for value in schema)
+    return True
+
+
 def spawn(binary: str | None, repo_root: str | None = None) -> subprocess.Popen:
     if binary:
         command = [binary]
@@ -352,6 +369,11 @@ def main() -> int:
             smoke.check(
                 "every tool carries a schema",
                 all(tool.get("inputSchema", {}).get("type") == "object" for tool in tools),
+            )
+            smoke.check(
+                "every array schema declares items",
+                all(arrays_declare_items(tool.get("inputSchema", {})) for tool in tools),
+                "editor tool validation drops tools whose array parameters lack `items`",
             )
 
         # 4. tools/call widget_catalog -> valid JSON payload with the catalog.

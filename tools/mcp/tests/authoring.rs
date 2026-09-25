@@ -125,9 +125,11 @@ mod snippet_node_harness;
 mod design_sign_in_harness;
 /// The generated `gui_` skeleton, compiled by this crate.
 #[path = "fixtures/pair_gui_skeleton.rs"]
+#[allow(dead_code)] // compile-proof only: modules have no entry point, so `main` reads as dead
 mod pair_gui_skeleton;
 /// The generated `mock_` skeleton, compiled by this crate.
 #[path = "fixtures/pair_mock_skeleton.rs"]
+#[allow(dead_code)] // compile-proof only: modules have no entry point, so `main` reads as dead
 mod pair_mock_skeleton;
 
 #[test]

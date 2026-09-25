@@ -17,6 +17,8 @@
 # example launches from its original path in the caller's unelevated context;
 # a launch refusal fails the capture loudly instead of prompting or copying.
 # The desktop is never saved as a fallback; use -FullScreen to request it.
+# With -Preview the example's builder preview window is captured beside the
+# cell as <example>_preview.png (B-577).
 
 [CmdletBinding()]
 param(
@@ -35,7 +37,16 @@ param(
 
     [switch]$SkipBuild,
 
-    [switch]$FullScreen
+    [switch]$FullScreen,
+
+    # B-577: also capture the example's builder preview where one exists.
+    # After the main capture the example's own menu is driven: a design
+    # template is seeded when the example offers one (an empty design previews
+    # blank), then the preview command is invoked, and the second window it
+    # opens is saved beside the cell as <example>_preview.png. Examples
+    # without a preview menu item are skipped; a failed preview never fails
+    # the cell capture.
+    [switch]$Preview
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,6 +128,24 @@ public class Win32Capture {
     [DllImport("user32.dll")]
     public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetMenu(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetSubMenu(IntPtr hMenu, int nPos);
+
+    [DllImport("user32.dll")]
+    public static extern int GetMenuItemCount(IntPtr hMenu);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetMenuItemID(IntPtr hMenu, int nPos);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetMenuStringW(IntPtr hMenu, uint uIDItem, System.Text.StringBuilder lpString, int cchMax, uint flags);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowTextLength(IntPtr hWnd);
 
@@ -149,6 +178,7 @@ public class Win32Capture {
     public const uint SWP_SHOWWINDOW = 0x0040;
     public const int SW_RESTORE = 9;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const uint WM_COMMAND = 0x0111;
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
 
@@ -265,6 +295,88 @@ public class Win32Capture {
     public static void ReleaseTopMost(IntPtr hWnd) {
         SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
     }
+
+    /// <summary>
+    /// First depth-first menu item whose label contains the match, as
+    /// "label||id", or null when the window has no such item.
+    /// </summary>
+    public static string FindMenuItem(IntPtr hWnd, string match) {
+        IntPtr bar = GetMenu(hWnd);
+        if (bar == IntPtr.Zero) { return null; }
+        return WalkMenu(bar, match);
+    }
+
+    private static string WalkMenu(IntPtr menu, string match) {
+        int count = GetMenuItemCount(menu);
+        for (int i = 0; i < count; i++) {
+            uint id = GetMenuItemID(menu, i);
+            if (id != 0u && id != 0xFFFFFFFFu) {
+                System.Text.StringBuilder label = new System.Text.StringBuilder(256);
+                GetMenuStringW(menu, id, label, label.Capacity, 0);
+                string text = label.ToString().Replace("&", "");
+                if (text.IndexOf(match, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    return text + "||" + id.ToString();
+                }
+            }
+            IntPtr sub = GetSubMenu(menu, i);
+            if (sub != IntPtr.Zero) {
+                string inner = WalkMenu(sub, match);
+                if (inner != null) { return inner; }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Posts WM_COMMAND for the first menu item matching the label substring,
+    /// exactly as a real menu click would (B-577). Returns the invoked
+    /// "label (id N)" description, or null when no item matches.
+    /// </summary>
+    public static string PostMenuItem(IntPtr hWnd, string match) {
+        string hit = FindMenuItem(hWnd, match);
+        if (hit == null) { return null; }
+        int separator = hit.LastIndexOf("||", StringComparison.Ordinal);
+        string label = hit.Substring(0, separator);
+        uint id = uint.Parse(hit.Substring(separator + 2));
+        PostMessage(hWnd, WM_COMMAND, (IntPtr)id, IntPtr.Zero);
+        return label + " (id " + id + ")";
+    }
+
+    /// <summary>
+    /// Largest visible non-console top-level window of the process other than
+    /// <paramref name="exclude"/> - used to pick up the builder preview window
+    /// the preview command opens (B-577). A window whose class starts with
+    /// "NativeGuiRs" is preferred, mirroring FindWindowForProcess.
+    /// </summary>
+    public static IntPtr FindSecondaryWindowForProcess(uint processId, IntPtr exclude) {
+        IntPtr best = IntPtr.Zero;
+        long bestArea = 0;
+        IntPtr bestNative = IntPtr.Zero;
+        long bestNativeArea = 0;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+            if (hWnd == exclude) { return true; }
+            uint windowProcessId;
+            GetWindowThreadProcessId(hWnd, out windowProcessId);
+            if (windowProcessId != processId) { return true; }
+            if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) { return true; }
+            if ((GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) { return true; }
+            string className = GetWindowClassName(hWnd);
+            if (IsConsoleWindowClass(className)) { return true; }
+            RECT rect;
+            if (!GetWindowRect(hWnd, out rect)) { return true; }
+            long width = rect.Right - rect.Left;
+            long height = rect.Bottom - rect.Top;
+            if (width < 80 || height < 80) { return true; }
+            long area = width * height;
+            if (area > bestArea) { bestArea = area; best = hWnd; }
+            if (className.StartsWith("NativeGuiRs", StringComparison.OrdinalIgnoreCase) && area > bestNativeArea) {
+                bestNativeArea = area;
+                bestNative = hWnd;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return bestNative != IntPtr.Zero ? bestNative : best;
+    }
 }
 '@
 
@@ -370,6 +482,39 @@ function Test-UniformBitmap {
             }
         }
     }
+    return $true
+}
+
+# Renders one window into its own bitmap via PrintWindow
+# (PW_RENDERFULLCONTENT) and saves it as PNG (B-577). Used for the builder
+# preview window, which may sit behind the editor window - a screen copy could
+# pick up whatever overlaps it. Returns $false when the window is unreasonably
+# small or renders blank.
+function Save-PrintWindowCapture {
+    param(
+        [IntPtr]$hWnd,
+        [string]$Path
+    )
+    # PrintWindow paints at the window's native size; measure and size the
+    # bitmap with the host's thread context, exactly like the main capture's
+    # blank-copy fallback does.
+    $nativeRect = New-Object RECT
+    if (-not [Win32Capture]::GetWindowRect($hWnd, [ref]$nativeRect)) { return $false }
+    $width = $nativeRect.Right - $nativeRect.Left
+    $height = $nativeRect.Bottom - $nativeRect.Top
+    if ($width -le 50 -or $height -le 50) { return $false }
+    $bmp = New-Object System.Drawing.Bitmap $width, $height
+    $graphics = [System.Drawing.Graphics]::FromImage($bmp)
+    $hdc = $graphics.GetHdc()
+    [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
+    $graphics.ReleaseHdc($hdc)
+    $graphics.Dispose()
+    if (Test-UniformBitmap $bmp) {
+        $bmp.Dispose()
+        return $false
+    }
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
     return $true
 }
 
@@ -626,6 +771,51 @@ foreach ($ex in $TargetExamples) {
         }
         else {
             $SuccessCount++
+
+            # B-577: the builder evidence wants an editor + preview pair per
+            # lane. The preview is opened through the example's own menu - a
+            # design template first when the example offers one (an empty
+            # design previews blank), then the preview command - and the
+            # window it opens is saved beside the cell as <ex>_preview.png.
+            if ($Preview) {
+                $seeded = [Win32Capture]::PostMenuItem($hWnd, 'Dialog form')
+                if ($seeded) {
+                    Write-Host "  [info] seeded a design via menu item: $seeded"
+                    Start-Sleep -Milliseconds 1500
+                }
+                $posted = [Win32Capture]::PostMenuItem($hWnd, 'Run Preview')
+                if (-not $posted) { $posted = [Win32Capture]::PostMenuItem($hWnd, 'Preview') }
+                if (-not $posted) {
+                    Write-Host '  [skip] no preview menu item on this example'
+                }
+                else {
+                    Write-Host "  [info] opened the preview via menu item: $posted"
+                    $previewHwnd = [IntPtr]::Zero
+                    $previewDeadline = (Get-Date).AddSeconds(10)
+                    while ((Get-Date) -lt $previewDeadline) {
+                        Start-Sleep -Milliseconds 250
+                        $proc.Refresh()
+                        if ($proc.HasExited) { break }
+                        $previewHwnd = [Win32Capture]::FindSecondaryWindowForProcess([uint32]$proc.Id, $hWnd)
+                        if ($previewHwnd -ne [IntPtr]::Zero) { break }
+                    }
+                    if ($previewHwnd -eq [IntPtr]::Zero) {
+                        Write-Host '  [warn] the preview command opened no second window within 10 s'
+                    }
+                    else {
+                        Start-Sleep -Milliseconds 800
+                        $previewDest = Join-Path $subfolder "${ex}_preview.png"
+                        $previewRootDest = Join-Path $BaseOutDir "${ex}_preview.png"
+                        if (Save-PrintWindowCapture $previewHwnd $previewDest) {
+                            [System.IO.File]::Copy($previewDest, $previewRootDest, $true)
+                            Write-Host "  [OK] Saved preview capture -> $previewDest" -ForegroundColor Green
+                        }
+                        else {
+                            Write-Host '  [warn] preview window capture was blank or too small'
+                        }
+                    }
+                }
+            }
         }
     }
     catch {

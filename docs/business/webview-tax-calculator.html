@@ -136,10 +136,10 @@
     <h2>Idle memory per session (bare window)</h2>
     <div class="panel chart" id="chart">
       <div class="row"><span>Electron <span class="tag estimate">estimate</span></span><div class="track"><div class="fill el" data-bar="electron" style="width:100%"></div></div><span class="val" data-cell="bar-electron">&#8776;150 MB</span></div>
-      <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:86.5%"></div></div><span class="val" data-cell="bar-iced">129.71 MiB</span></div>
-      <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:43.7%"></div></div><span class="val" data-cell="bar-egui">65.58 MiB</span></div>
-      <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:19.8%"></div></div><span class="val" data-cell="bar-tauri">29.64 MiB</span></div>
-      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:11.2%"></div></div><span class="val" data-cell="bar-native">16.84 MiB</span></div>
+      <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:86.0%"></div></div><span class="val" data-cell="bar-iced">129.0 MiB</span></div>
+      <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:43.4%"></div></div><span class="val" data-cell="bar-egui">65.08 MiB</span></div>
+      <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:19.5%"></div></div><span class="val" data-cell="bar-tauri">29.18 MiB</span></div>
+      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:10.9%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
     </div>
 
     <h2>Fleet totals at <span data-out="sessions">250</span> sessions</h2>
@@ -164,25 +164,25 @@
             <td class="num" data-cell="bundle-electron">&#8776;120 MB</td>
             <td class="num" data-cell="bundletotal-electron">29.3 GiB</td>
             <td class="num">not measured</td>
-            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../audits/the-webview-tax.md">essay</a>); measured cells pending B-357</td>
+            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../audits/the-webview-tax.md">essay</a>); measured Electron cells live in <a href="../benchmarks/comparison.md">comparison.md</a> (B-357)</td>
           </tr>
           <tr>
             <td>Tauri 2 (WebView2)</td>
-            <td class="num" data-cell="ram-tauri">29.64 MiB</td>
-            <td class="num" data-cell="ramtotal-tauri">7.2 GiB</td>
-            <td class="num" data-cell="bundle-tauri">6.68 MiB</td>
+            <td class="num" data-cell="ram-tauri">29.18 MiB</td>
+            <td class="num" data-cell="ramtotal-tauri">7.1 GiB</td>
+            <td class="num" data-cell="bundle-tauri">6.7 MiB</td>
             <td class="num" data-cell="bundletotal-tauri">1.6 GiB</td>
-            <td class="num" data-cell="ttw-tauri">391.3 ms</td>
-            <td><span class="tag measured">measured</span> 2026-09-14 (<a href="../benchmarks/comparison.md">comparison.md</a>); excludes the WebView2 runtime prerequisite</td>
+            <td class="num" data-cell="ttw-tauri">686.9 ms</td>
+            <td><span class="tag measured">measured</span> 2026-09-25 (<a href="../benchmarks/comparison.md">comparison.md</a>); excludes the WebView2 runtime prerequisite</td>
           </tr>
           <tr>
             <td>native-gui-rs (Win32)</td>
-            <td class="num" data-cell="ram-native">16.84 MiB</td>
-            <td class="num" data-cell="ramtotal-native">4.1 GiB</td>
+            <td class="num" data-cell="ram-native">16.34 MiB</td>
+            <td class="num" data-cell="ramtotal-native">4.0 GiB</td>
             <td class="num" data-cell="bundle-native">0.67 MiB</td>
             <td class="num" data-cell="bundletotal-native">167.5 MiB</td>
-            <td class="num" data-cell="ttw-native">415.4 ms</td>
-            <td><span class="tag measured">measured</span> 2026-09-14 (<a href="../benchmarks/comparison.md">comparison.md</a>); single-window release build</td>
+            <td class="num" data-cell="ttw-native">443.5 ms</td>
+            <td><span class="tag measured">measured</span> 2026-09-25 (<a href="../benchmarks/comparison.md">comparison.md</a>); single-window release build</td>
           </tr>
         </tbody>
       </table>
@@ -197,12 +197,12 @@
     <h2>What native controls save at <span data-out="sessions">250</span> sessions</h2>
     <div class="stats">
       <div class="stat">
-        <div class="big" data-out="save-ram-electron">32.5 GiB</div>
-        <div class="cap">idle RAM saved vs. Electron<br>(<span data-out="save-ram-electron-persession">133.16 MiB</span> per session)</div>
+        <div class="big" data-out="save-ram-electron">32.6 GiB</div>
+        <div class="cap">idle RAM saved vs. Electron<br>(<span data-out="save-ram-electron-persession">133.66 MiB</span> per session)</div>
       </div>
       <div class="stat">
         <div class="big" data-out="save-ram-tauri">3.1 GiB</div>
-        <div class="cap">idle RAM saved vs. Tauri 2<br>(<span data-out="save-ram-tauri-persession">12.80 MiB</span> per session)</div>
+        <div class="cap">idle RAM saved vs. Tauri 2<br>(<span data-out="save-ram-tauri-persession">12.84 MiB</span> per session)</div>
       </div>
       <div class="stat">
         <div class="big" data-out="save-bundle-electron">29.1 GiB</div>
@@ -221,12 +221,12 @@
           <tr><th>Framework</th><th class="num">Idle RAM / session</th><th class="num">Install size / seat</th><th class="num">Time to window (median, cold)</th></tr>
         </thead>
         <tbody>
-          <tr><td>egui 0.32</td><td class="num">65.58 MiB</td><td class="num">3.67 MiB</td><td class="num">738.8 ms</td></tr>
-          <tr><td>iced 0.13</td><td class="num">129.71 MiB</td><td class="num">8.88 MiB</td><td class="num">1222 ms</td></tr>
+          <tr><td>egui 0.32</td><td class="num">65.08 MiB</td><td class="num">3.67 MiB</td><td class="num">1738.6 ms</td></tr>
+          <tr><td>iced 0.13</td><td class="num">129.0 MiB</td><td class="num">8.88 MiB</td><td class="num">2011.2 ms</td></tr>
         </tbody>
       </table>
       <p class="hint">
-        Same measurement protocol (<a href="../benchmarks/comparison.md">comparison.md</a>, 2026-09-14).
+        Same measurement protocol (<a href="../benchmarks/comparison.md">comparison.md</a>, 2026-09-25).
         Custom renderers draw their own pixels, so they pay a GPU-path memory cost but no webview tax —
         the trade-off they carry instead is native fidelity, covered in the
         <a href="../audits/the-webview-tax.md">essay</a>.
@@ -243,7 +243,7 @@
         native-gui-rs 2026-09-13 sample recorded all three readings: 16.31 MiB working set,
         2.44 MiB private commit, and a 0.66 MiB binary (<a href="../benchmarks/benchmark-results.md">benchmark-results.md</a>).</li>
       <li><strong>Measured rows</strong> come from <code>scripts/benchmarks/run_comparison.ps1</code>,
-        Windows 11 ARM64 (Qualcomm 12-core), 2026-09-14: time-to-window is the median of 5 cold
+        Windows 11 ARM64 (Qualcomm 12-core), 2026-09-25: time-to-window is the median of 5 cold
         launches; working set is sampled 3 s after the window appears.</li>
       <li><strong>Electron cells are vendor estimates</strong> (&#8776;150 MB idle RAM, &#8776;120 MB
         bundle) for a minimal app; no measured Electron cell exists yet (tracked as B-357). They are
@@ -274,7 +274,7 @@
 
 <script type="application/json" id="webview-tax-data">
 {
-  "measuredDate": "2026-09-14",
+  "measuredDate": "2026-09-25",
   "frameworks": [
     {
       "id": "electron",
@@ -288,25 +288,25 @@
     {
       "id": "tauri",
       "name": "Tauri 2 (WebView2)",
-      "ramMiB": 29.64,
-      "bundleMiB": 6.68,
-      "ttwMs": 391.3,
+      "ramMiB": 29.18,
+      "bundleMiB": 6.7,
+      "ttwMs": 686.9,
       "evidence": "measured",
       "source": "docs/benchmarks/comparison.md"
     },
     {
       "id": "native",
       "name": "native-gui-rs (Win32)",
-      "ramMiB": 16.84,
+      "ramMiB": 16.34,
       "bundleMiB": 0.67,
-      "ttwMs": 415.4,
+      "ttwMs": 443.5,
       "evidence": "measured",
       "source": "docs/benchmarks/comparison.md"
     }
   ],
   "customRenderers": [
-    { "id": "egui", "ramMiB": 65.58, "bundleMiB": 3.67, "ttwMs": 738.8 },
-    { "id": "iced", "ramMiB": 129.71, "bundleMiB": 8.88, "ttwMs": 1222 }
+    { "id": "egui", "ramMiB": 65.08, "bundleMiB": 3.67, "ttwMs": 1738.6 },
+    { "id": "iced", "ramMiB": 129.0, "bundleMiB": 8.88, "ttwMs": 2011.2 }
   ],
   "chartMaxMiB": 150
 }

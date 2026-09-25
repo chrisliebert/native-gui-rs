@@ -286,8 +286,8 @@ From the wave-3 and wave-4 house rules, which remain binding for later lanes:
 - Only one lane per wave runs screenshot-capture tools (wave 3 and wave 4 L6);
   every other lane records capture needs in its row instead.
 - `Cargo.toml` edits were pinned to L1 for wave 4; shared docs
-  (`docs/widget-reference.md`, `docs/quality/testing-matrix.md`,
-  `docs/claim-evidence-ledger.md`, `README.md`, `CHANGELOG.md`) are edited
+  (`docs/reference/widget-reference.md`, `docs/quality/testing-matrix.md`,
+  `docs/quality/claim-evidence-ledger.md`, `README.md`, `CHANGELOG.md`) are edited
   minimally, re-read immediately before editing, and never rewritten whole.
 - `docs/backlog.md` is a coordination surface: claims and status updates go
   through the lock-taking MCP tools; agents append their results and never

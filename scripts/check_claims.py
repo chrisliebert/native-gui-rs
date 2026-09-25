@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-LEDGER_PATH = REPO_ROOT / "docs" / "claim-evidence-ledger.md"
+LEDGER_PATH = REPO_ROOT / "docs" / "quality" / "claim-evidence-ledger.md"
 BACKLOG_PATH = REPO_ROOT / "docs" / "backlog.md"
 
 EVIDENCE_LEVELS = {

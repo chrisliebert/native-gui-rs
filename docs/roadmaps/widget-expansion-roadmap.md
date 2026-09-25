@@ -1,6 +1,6 @@
 # Widget Expansion Roadmap (Doc-First)
 
-This document defines proposed shared widget abstractions for the current desktop intersection of GTK4 and Win32, with implementation constraints, API/event expectations, and required example/test coverage. It is not the mobile API source of truth; mobile semantics, lifecycle, resource handles, and capability profiles live in [Mobile Platform Five-Year Plan](platforms/mobile-platform-five-year-plan.md).
+This document defines proposed shared widget abstractions for the current desktop intersection of GTK4 and Win32, with implementation constraints, API/event expectations, and required example/test coverage. It is not the mobile API source of truth; mobile semantics, lifecycle, resource handles, and capability profiles live in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md).
 
 Use this as the source of truth before implementing each new widget.
 
@@ -98,7 +98,7 @@ Prefer reusing existing events (`SelectionChanged`, `Toggled`) when semantics ma
 
 ## Editor (WYSIWYG) support additions
 
-Proposed library additions backing `prd.md` (GH-035) and the WYSIWYG editor (`docs/wysiwyg-editor-design.md`). The design doc is the source of truth for the editor; implement these with Mock + GTK + Win32 parity before editor code consumes them.
+Proposed library additions backing `prd.md` (GH-035) and the WYSIWYG editor (`docs/design/wysiwyg-editor-design.md`). The design doc is the source of truth for the editor; implement these with Mock + GTK + Win32 parity before editor code consumes them.
 
 ### `WidgetKind` candidates
 
@@ -449,7 +449,7 @@ Then reassess usage and parity gaps before Tier 2/3.
 
 ## File manager epic designs (FS-006)
 
-These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired examples/tests → release checklist + changelog).
+These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/prds/prd-file-manager.md`, GH-027/GH-028/GH-030/GH-031). Implement in this order with the same gate as the widgets above (doc → Mock → GTK + Win32 → paired examples/tests → release checklist + changelog).
 
 ### 1) `TreeItem` + `Ui::set_tree_items` (GH-027)
 
@@ -683,7 +683,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 ### 10) Photo gallery library designs (PG-100)
 
-**Scope.** The three portable library gaps the photo-gallery epic needs before its tile grid and viewer can be built (`docs/prd-photo-gallery.md` section 8): clickable/activatable `Image` (PG-101 / B-235), `ImageFit` (PG-102 / B-236), and `FileChooserDialog` folder-pick mode (PG-103 / B-237). Documentation only — no code in this row. Every proposed signature was checked against `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/focus.rs`, and the Mock/GTK/Win32/Cocoa backends on 2026-09-13; where the source already ships the shape, the entry says *exists*.
+**Scope.** The three portable library gaps the photo-gallery epic needs before its tile grid and viewer can be built (`docs/prds/prd-photo-gallery.md` section 8): clickable/activatable `Image` (PG-101 / B-235), `ImageFit` (PG-102 / B-236), and `FileChooserDialog` folder-pick mode (PG-103 / B-237). Documentation only — no code in this row. Every proposed signature was checked against `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `src/focus.rs`, and the Mock/GTK/Win32/Cocoa backends on 2026-09-13; where the source already ships the shape, the entry says *exists*.
 
 **Today, in one paragraph.** `WidgetKind::Image` is a static display control on every lane. GTK creates a `gtk::Picture` (from `spec.image_source` when present) with no controllers; Win32 creates an owner-drawn `STATIC` (`SS_OWNERDRAW`, no `SS_NOTIFY`) decoded through GDI+ and painted by `paint_image_asset` (contain-fit, centered, white letterbox); Cocoa creates an `NSImageView` loaded by `apply_image_source` (a missing file leaves the view empty). None of the three emits `Clicked` or `Activated`, none honors a fit policy explicitly, and `Image` is deliberately non-focusable (`default_focusable` in `src/focus.rs`), so a composed thumbnail grid has no per-tile interaction. `FileChooserDialog` is an open-file-only button on all three lanes: GTK passes `FileChooserAction::Open` and hard-codes "Select File"/"Open"; Win32's `BN_CLICKED` path calls `choose_file_with_dialog` (open dialog); Cocoa's `ACTION_KIND_FILE_CHOOSER` target runs `run_open_panel()`, which sets `setCanChooseFiles: YES` and `setCanChooseDirectories: NO`.
 
@@ -703,7 +703,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Unsupported-capability rules.** Wrong kinds keep returning `GuiError::UnsupportedWidget("set_image_*")` (the existing `set_image_source` guard is the template). A lane that cannot deliver a documented behavior returns `GuiError::UnsupportedCapability` with a stable identifier — for example `"image_activate_keyboard"` on a backend whose native view cannot take focus — never a silent no-op and never a fabricated event. `Ui::activate` on an image extends the existing `Backend::activate` contract: Mock already pushes `Clicked`; PG-101 must add an `Image` arm on the native lanes — GTK and Cocoa currently reject it with `UnsupportedWidget("activate")` (Cocoa's allowlist and GTK's match arm both exclude `Image`), and Win32 sends `BM_CLICK`, which owner-drawn statics ignore, so the new arm queues `Clicked` the way the existing `LinkLabel` arm queues `LinkActivated`.
 
-**Test plan.** Shared: widget-builder and setter tests in `src/ui.rs` (spec round-trip; wrong-kind guards). Functional: `tests/functional_flow.rs` — click/activate delivery plus the focus opt-in rule. Win32: runtime tests that inject `WM_COMMAND`/`STN_CLICKED`/`STN_DBLCLK` and a bridged key message and assert the exact event sequence; a `GetWindowLongW` style check for `SS_NOTIFY`/`WS_TABSTOP`. GTK: CI-lane check plus a headless smoke note (Xvfb capture of a composed grid is PG-112's evidence, not this row's). Cocoa: cross `cargo check --target aarch64-apple-darwin --features cocoa-backend` and a compile-time unit test for any pure mapping; live smoke listed as outstanding. Docs: `docs/widget-reference.md` Image section + this design.
+**Test plan.** Shared: widget-builder and setter tests in `src/ui.rs` (spec round-trip; wrong-kind guards). Functional: `tests/functional_flow.rs` — click/activate delivery plus the focus opt-in rule. Win32: runtime tests that inject `WM_COMMAND`/`STN_CLICKED`/`STN_DBLCLK` and a bridged key message and assert the exact event sequence; a `GetWindowLongW` style check for `SS_NOTIFY`/`WS_TABSTOP`. GTK: CI-lane check plus a headless smoke note (Xvfb capture of a composed grid is PG-112's evidence, not this row's). Cocoa: cross `cargo check --target aarch64-apple-darwin --features cocoa-backend` and a compile-time unit test for any pure mapping; live smoke listed as outstanding. Docs: `docs/reference/widget-reference.md` Image section + this design.
 
 **Delivered (B-235, 2026-09-13).** `Image` now reports `Clicked` on a single click and `Activated { index: None }` on a double click on every lane: Mock (functional oracle `functional_image_click_activate_and_focus_opt_in`), Win32 (`SS_NOTIFY` on the owner-drawn static with `STN_CLICKED`/`STN_DBLCLK` arms in the command bridge, an `Image` arm in `Ui::activate` that queues `Clicked`, and Return/Space reporting `Activated` through the standard-control key bridge — runtime test `image_click_activate_and_keyboard_events`), GTK (`GestureClick` press/release counts plus a focus-guarded `EventControllerKey`), and Cocoa (`NSClickGestureRecognizer` pair on the retained action target, `NGRSImageView` first-responder/`keyDown:` path, `Image` added to `is_control` and the `activate` allowlist). Default focusability stays `false`, so decorative images keep their tab order; a gallery grid opts tiles in per tile with `set_focusable`. GTK/Cocoa carry compile/cross-target verification on this host, with their runtime smokes on the Linux/macOS lanes.
 
@@ -730,7 +730,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Unsupported-capability rules.** Stable identifiers `"image_fit_none"` (GTK first cut) and `"image_fit_cover"` (Cocoa first cut); every typed error is asserted in a test so the gap cannot regress into a silent fallback. Calling the setter on a backend that has no image surface at all (for example a future backend without `Image`) must surface a typed error, not store-and-ignore.
 
-**Test plan.** Shared: builder/default/setter unit tests. Win32: extend the image runtime test with a pixel-level probe per fit (a known 2×1 bitmap stretched into a 4×2 control distinguishes Contain/Fill; a 1×1 center probe distinguishes Cover/None), plus a re-set test proving `InvalidateRect` repaints with the new fit. GTK/Cocoa: cross-check compile plus the lane smokes listed above. Docs: `docs/widget-reference.md` Image section.
+**Test plan.** Shared: builder/default/setter unit tests. Win32: extend the image runtime test with a pixel-level probe per fit (a known 2×1 bitmap stretched into a 4×2 control distinguishes Contain/Fill; a 1×1 center probe distinguishes Cover/None), plus a re-set test proving `InvalidateRect` repaints with the new fit. GTK/Cocoa: cross-check compile plus the lane smokes listed above. Docs: `docs/reference/widget-reference.md` Image section.
 
 **Delivered (B-236, 2026-09-13).** `ImageFit { Contain (default), Cover, Fill, None }` is public with stable `as_str` identifiers; `WidgetSpec.image_fit`/`with_image_fit` and `Ui::set_image_fit` validate the `Image` kind and record the mode. Mock stores it (unit `set_image_fit_round_trips_and_rejects_non_image` plus the functional image test); GTK maps Contain/Cover/Fill to `gtk::ContentFit` and returns `UnsupportedCapability("image_fit_none")` for `None`; Win32 persists the mode in an `NGRS_IMAGE_FIT` window property and paints through the pure `image_fit_geometry` helper (Cover center-crops, None stays natural), with `image_fit_geometry_covers_all_modes` plus a runtime `set_image_fit` prop assertion in `image_click_activate_and_keyboard_events`; Cocoa maps Contain/Fill/None to `NSImageScaling` and returns `UnsupportedCapability("image_fit_cover")` until the `NGRSImageView` draw path is verified. The Win32 pixel-level probe was superseded by the pure geometry oracle; captures ride PG-112.
 
@@ -752,7 +752,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Delivered (B-237, 2026-09-13).** `FileChooserMode { OpenFile (default), PickFolder }` is public with stable `as_str` identifiers; `WidgetSpec.file_chooser_mode`/`with_file_chooser_mode` and `Ui::set_file_chooser_mode` validate the `FileChooserDialog` kind. Mock records the mode (unit `set_file_chooser_mode_round_trips_and_rejects_non_chooser` + functional `functional_file_chooser_mode_round_trips_on_mock`); GTK stores the mode per widget, reads it at dialog time, and re-creates the cached `FileChooserNative` when the mode changes (`SelectFolder` + "Select Folder" labels) — superseded by B-469's `gtk::FileDialog` per invocation; Win32 persists the mode in an `NGRS_FILE_CHOOSER_MODE` property, routes `PickFolder` through `SHBrowseForFolderW` (`BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE` with an `OleInitialize` guard and classic fallback, PIDL freed with `CoTaskMemFree`), and keeps `GetOpenFileNameW` for `OpenFile` (runtime test `file_chooser_mode_round_trips_and_selects_the_folder_picker` covers the property, the picker seam, and the kind guard); Cocoa parameterizes `run_open_panel(mode)` with `canChooseFiles`/`canChooseDirectories`. The new `Win32_UI_Shell_Common` windows-rs feature carries `BROWSEINFOW`. Docs: widget-reference mode bullet + this note + CHANGELOG.
 
-**Test plan.** Shared: builder/default/setter unit tests plus a functional round-trip. Win32: runtime test asserting the stored mode and that a `PickFolder` click takes the `SHBrowseForFolderW` branch (the modal dialog itself is not opened in CI — the branch is selected through a testable seam, for example a mode-aware helper the test calls directly). GTK: CI-lane check plus a headless smoke note; the chooser re-creation on mode change is compile-checked only from Windows, so the Linux lane owns its smoke. Cocoa: cross-target check plus a compile-time unit test for the mode-to-panel mapping; live smoke outstanding. Docs: `docs/widget-reference.md` FileChooserDialog section.
+**Test plan.** Shared: builder/default/setter unit tests plus a functional round-trip. Win32: runtime test asserting the stored mode and that a `PickFolder` click takes the `SHBrowseForFolderW` branch (the modal dialog itself is not opened in CI — the branch is selected through a testable seam, for example a mode-aware helper the test calls directly). GTK: CI-lane check plus a headless smoke note; the chooser re-creation on mode change is compile-checked only from Windows, so the Linux lane owns its smoke. Cocoa: cross-target check plus a compile-time unit test for the mode-to-panel mapping; live smoke outstanding. Docs: `docs/reference/widget-reference.md` FileChooserDialog section.
 
 #### 10.4 Shell command layer and native chrome (PG-112, B-240) — delivered 2026-09-13
 
@@ -790,7 +790,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Rows (P4/P5, B-073).** `PropertyRow` additionally exposes `enabled`, `read_only`, `modified`, `selected`, and `validation`, so a renderer can grey out, annotate, or highlight a row without extra lookups.
 
-**Test plan (PG-002, B-073).** Tests named `pg_p4_00x_*` / `pg_p5_00x_*`, per the naming rule in `docs/advanced-controls-test-plan.md` §14, cover append/insert order, subtree removal with stale-id rejection, clear-with-id-retention, set/get guards, the enable/hide/read-only matrix on both edit paths, ensure-visible expansion order, the full change protocol (commit, veto, timeout, default deny, supersede, withdrawal), no-events-on-rejection, the programmatic event rule, selection/activation/expansion ordering, and dirty/validation state.
+**Test plan (PG-002, B-073).** Tests named `pg_p4_00x_*` / `pg_p5_00x_*`, per the naming rule in `docs/quality/advanced-controls-test-plan.md` §14, cover append/insert order, subtree removal with stale-id rejection, clear-with-id-retention, set/get guards, the enable/hide/read-only matrix on both edit paths, ensure-visible expansion order, the full change protocol (commit, veto, timeout, default deny, supersede, withdrawal), no-events-on-rejection, the programmatic event rule, selection/activation/expansion ordering, and dirty/validation state.
 
 **Non-goals (PG-002).** Editors and rendering (P3, B-074), multi-selection and columns (P6-P7), sort/filter/batch (P8), and any `Ui`/`Backend` method. Rolling a denied edit back on a native control without losing focus is B-074's contract; the model guarantees only that a denied proposal never changed the stored value or emitted `Changed`.
 
@@ -1295,7 +1295,7 @@ used), and any public API change.
 rows: a tree whose nodes carry several attribute columns, with
 selection/expansion, sorting, and virtualized updates - "needs a tree-grid
 model or explicit composition contract; neither indented TreeView rows nor a
-flat DataGrid is equivalent" (`docs/wxwidgets-sample-audit.md`). The two
+flat DataGrid is equivalent" (`docs/audits/wxwidgets-sample-audit.md`). The two
 shipped shapes bracket the contract without meeting it: `TreeView`
 (`TreeItem { label, children }`) flattens to indented single-column rows with
 no expand/collapse state to drive, and `DataGrid` renders a flat row-major
@@ -1423,7 +1423,7 @@ B-528 note).
 **Problem / demand.** The wx audit's `aui` row asks for docking, panes,
 detachable notebooks, and saved/restored workspace layouts: "Tabs and
 SplitPane cover static composition; docking/floating and layout persistence
-need a designed window-management API" (`docs/wxwidgets-sample-audit.md`).
+need a designed window-management API" (`docs/audits/wxwidgets-sample-audit.md`).
 Window-state persistence is a planned milestone (M14, P3) tracked by the open
 B-269 row. This is an evaluation gate: audit the Tabs / SplitPane / window
 surfaces, decide whether composition is sufficient, and record an

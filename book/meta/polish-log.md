@@ -110,7 +110,7 @@
 ## Pass 68 — Background transfers in the file-manager case study (B-487, 2026-09-24)
 
 - Scope: `book/part-5-case-studies/ch-29-file-manager.md`, `book/meta/OUTLINE.md`,
-  `book/README.md`, `docs/testing-matrix.md`.
+  `book/README.md`, `docs/quality/testing-matrix.md`.
 - Changes: Chapter 29 gains the "Background transfers" phase-3 bullet — the
   synchronous-event-loop freeze, `Fs::copy_cancellable`'s 64 KiB chunked cancel
   polling (partial target removed), the byte-aggregated `paste_into`/`move_into`
@@ -119,7 +119,7 @@
   filter, the Cancel button that shows only while running, and the typed
   `AlreadyExists` channel hop that keeps the overwrite prompt on the UI thread —
   and the twin section moves to 15 scenarios (the GH-023/GH-024 acceptance rows
-  cite the worker-pipeline and cancellation tests). `docs/testing-matrix.md`'s
+  cite the worker-pipeline and cancellation tests). `docs/quality/testing-matrix.md`'s
   walkthrough inventory follows. Ledger resynced to the measured 260.3 pp /
   78,077 words.
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` 260.3 pp;
@@ -355,7 +355,7 @@
 - Scope: `book/part-4-quality/00-part-intro.md` and Chapters 24–28.
 - Changes: sentence-level editorial pass with no sample changes. Chapter 24's level
   table no longer cites `MATRIX-007` as an `L3` example (the cell is recorded
-  compile-only in `docs/testing-matrix.md`) and the cell table now says so; Chapter
+  compile-only in `docs/quality/testing-matrix.md`) and the cell table now says so; Chapter
   27's "Feld guides" typo is fixed; Chapter 28's "Cocoa adopts the contract" now
   reads "Cocoa's adoption is sequenced with its own lane work".
 - Verification: `python scripts/check_book.py` 0 issues;
@@ -378,7 +378,7 @@
   mapped kinds plus the tracked refusals; Chapter 21's opening and status table now
   state what runs on real hardware (examples launch, B-440) versus what is still
   missing (full parity, the `objc2` migration, matrix evidence above compile-only),
-  keeping the wording consistent with `docs/testing-matrix.md`'s MATRIX-007 row.
+  keeping the wording consistent with `docs/quality/testing-matrix.md`'s MATRIX-007 row.
 - Verification: `python scripts/check_book.py` 0 issues;
   `python scripts/check_mojibake.py` clean (119 files); `git diff --check` clean;
   figure-duplication scan 0.
@@ -515,7 +515,7 @@
 
 ## Pass 44 — Docs consolidation: subfolders, merged macOS doc, gallery rename (2026-09-18)
 
-- Scope: `docs/README.md`, `docs/macos.md` (new), `README.md`, `AGENTS.md`,
+- Scope: `docs/README.md`, `docs/platforms/macos.md` (new), `README.md`, `AGENTS.md`,
   `CHANGELOG.md`, `scripts/check_mojibake.py`, `scripts/update_screenshot_gallery.py`,
   `scripts/verify_screenshot_manifest.sh`, `.github/skills/*`,
   `book/part-3-backends/ch-21-cocoa-backend.md`, `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
@@ -523,7 +523,7 @@
   `book/meta/SOURCES.md`.
 - Changes: screenshot gallery renamed to `docs/screenshot-gallery.md` (the single
   visual gallery, now linked from the top of the README); five macOS docs merged
-  into `docs/macos.md`; launch/brand/commercial docs moved to `docs/business/`;
+  into `docs/platforms/macos.md`; launch/brand/commercial docs moved to `docs/business/`;
   defense/review records moved to `docs/defense/`; hub folder-layout note and
   index rows refreshed. Path-only book edits; no prose or capability changes.
 - Verification: `python scripts/check_book.py` 0 issues (247.9 pp / 74,369 words,
@@ -541,7 +541,7 @@
 - Changes: embedded Figure 33.1 in Chapter 33 — a webview-shell vs native-gui-rs
   architecture comparison diagram (engine process, JS runtime, and IPC bridge versus
   the direct backend seam), with the footprint evidence pointed at
-  `docs/the-webview-tax.md` and `docs/benchmarks/comparison.md` rather than restated.
+  `docs/audits/the-webview-tax.md` and `docs/benchmarks/comparison.md` rather than restated.
   Ledger resynced to 247.9 pp / 74,369 words.
 - Verification: `python scripts/check_book.py` 0 issues; `--pages` 247.9 pp;
   `python scripts/check_backlog.py`; `cargo test`.
@@ -551,7 +551,7 @@
 
 - Scope: `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
   `ch-26-performance.md`, `ch-28-advanced-controls.md`, `book/meta/OUTLINE.md`.
-- Changes: embedded the Part IV figures per `docs/prd-book-screenshot-integration.md` —
+- Changes: embedded the Part IV figures per `docs/prds/prd-book-screenshot-integration.md` —
   Figure 25.1 (capture-pipeline diagram: per-lane capture → manifest → verifier →
   generated gallery), Figure 25.2 (`gui_controls_lab` Controls Lab capture),
   Figure 26.1 (time-to-window chart from `docs/benchmarks/comparison.md`, with the
@@ -570,7 +570,7 @@
   `ch-19-win32-backend.md`, `ch-20-gtk-backend.md`, `ch-21-cocoa-backend.md`,
   `ch-22-parity-and-capabilities.md`, `ch-23-porting-a-widget.md`,
   `book/meta/OUTLINE.md`.
-- Changes: embedded the Part III figures per `docs/prd-book-screenshot-integration.md` —
+- Changes: embedded the Part III figures per `docs/prds/prd-book-screenshot-integration.md` —
   Figure 17.2 (architecture diagram), Figures 19.1–19.3 (Win32 GroupBox, TextInput,
   ComboBox captures), Figures 20.1–20.3 (the GTK4 equivalents), Figure 21.1 (AppKit
   event-path diagram, marked design intent for the in-development lane), Figures
@@ -584,15 +584,15 @@
 ## Pass 40 — Documentation reconciliation: one screenshot gallery (2026-09-18)
 
 - Scope: `docs/README.md`, `docs/screenshot-matrix-gallery.md` (generated),
-  `docs/example-gallery.md`, `docs/testing-matrix.md`, `docs/widget-reference.md`,
+  `docs/example-gallery.md`, `docs/quality/testing-matrix.md`, `docs/reference/widget-reference.md`,
   `README.md`, `scripts/update_screenshot_gallery.py`, `book/meta/SOURCES.md`,
   `book/appendices/ap-e-further-reading.md`,
   `book/part-4-quality/ch-25-screenshots-visual-qa.md`, `book/meta/OUTLINE.md`.
 - Changes: consolidated four overlapping visual galleries into one generated
   Screenshot Gallery; deleted `docs/widget-screenshot-gallery.md`; stripped the
-  per-feature gallery from `docs/testing-matrix.md`; converted `docs/example-gallery.md`
+  per-feature gallery from `docs/quality/testing-matrix.md`; converted `docs/example-gallery.md`
   into a text-only Examples Index (generated twin tables, no images); removed 23
-  embedded widget screenshots from `docs/widget-reference.md` in favour of a gallery
+  embedded widget screenshots from `docs/reference/widget-reference.md` in favour of a gallery
   link.
 - Verification: `python scripts/update_screenshot_gallery.py --verify`,
   `python scripts/check_book.py`, `python scripts/check_dx_metrics.py`;
@@ -667,7 +667,7 @@
 
 ## Pass 35 — Book screenshot integration epic & visual grounding standards (2026-09-15)
 
-- Scope: `docs/prd-book-screenshot-integration.md`, `book/meta/STYLE.md`,
+- Scope: `docs/prds/prd-book-screenshot-integration.md`, `book/meta/STYLE.md`,
   `scripts/check_book.py`, `docs/backlog.md`.
 - Changes: initialized the comprehensive Book Visual Grounding Epic (`GH-062`–`GH-072`,
   backlog rows `B-416`–`B-426`); defined visual grounding mappings across all 35
@@ -754,7 +754,7 @@ later maintenance updates.
 
 ## Pass 30 — Advanced-controls capacity decision (2026-09-15)
 
-- Scope: `docs/advanced-controls-five-year-plan.md`.
+- Scope: `docs/roadmaps/advanced-controls-five-year-plan.md`.
 - Changes: recorded that the documented staffing gate is unmet and activated the
   existing reduced plan: PropertyGrid stays committed, StyledText follows its
   beta, and WebView has no committed date without funded owners.
@@ -860,7 +860,7 @@ later maintenance updates.
 
 ## Pass 21 — GTK accessibility mapping (2026-09-15)
 
-- Scope: `src/backend/linux_gtk.rs`, `docs/widget-reference.md`,
+- Scope: `src/backend/linux_gtk.rs`, `docs/reference/widget-reference.md`,
   `book/part-3-backends/ch-20-gtk-backend.md`.
 - Changes: applied shared accessible names and descriptions through GTK4's
   `Accessible::update_property` during creation and through the live backend
@@ -969,14 +969,14 @@ focus, and its fixes are intentional and listed.
 - Changes: mapping/bridging/debugging material extended (ch. 17 method inventory,
   ch. 19 edge-behavior table, ch. 20 signal catalog); Cocoa stays a status report
   by design.
-- Trigger: pass 9 review; `docs/backend-development.md`.
+- Trigger: pass 9 review; `docs/guides/backend-development.md`.
 
 ## Pass 13 — Testing and evidence depth (2026-09-14)
 
 - Scope: Part IV and Appendix C.
 - Changes: test levels L0–L4 and MATRIX-001–007 explained with commands that exist in
   `scripts/`; screenshot workflow described end to end.
-- Trigger: `docs/test-plan.md`, `docs/testing-matrix.md`.
+- Trigger: `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md`.
 
 ## Pass 14 — Case-study coherence (2026-09-14)
 
@@ -988,7 +988,7 @@ focus, and its fixes are intentional and listed.
 ## Pass 15 — Performance claims (2026-09-14)
 
 - Scope: Chapter 26 and Chapter 1.
-- Changes: performance statements tied to `docs/benchmark-results.md` and the
+- Changes: performance statements tied to `docs/benchmarks/benchmark-results.md` and the
   comparison protocol; no number appears without a source and a regeneration command.
 - Trigger: `benches/`, `docs/benchmarks/comparison.md`.
 
@@ -1229,7 +1229,7 @@ change), the files updated, and the verification done.
 - Trigger: new public `src/pickers.rs` — `Rgba`, `FontWeight`/`FontDescriptor`,
   `FontEffects`, `ColorDialogData` (16-entry palette cap), `FontDialogData`
   (validated size range + shared `clamp_size`), typed `PickerError` (`docs/backlog.md`
-  B-093, design in `docs/widget-expansion-roadmap.md` §12/§13).
+  B-093, design in `docs/roadmaps/widget-expansion-roadmap.md` §12/§13).
 - Changes: the dialogs chapter now documents exactly what exists (portable,
   validated preference data) and marks the widget/event/native-mapping work as the
   tracked B-094/B-095/B-096/B-097 rows; no capability claim was widened, and no
@@ -1250,7 +1250,7 @@ change), the files updated, and the verification done.
   per-node interaction state, `ensure_visible`, `selected`/`activate`, the two edit
   paths, the one-shot `ChangeToken` default-deny protocol, and the ordered
   `PropertyEvent` log — with 18 `pg_p4_*`/`pg_p5_*` tests (`docs/backlog.md` B-073,
-  design in `docs/widget-expansion-roadmap.md` §11).
+  design in `docs/roadmaps/widget-expansion-roadmap.md` §11).
 - Changes: the chapter now documents the landed interaction contract next to the
   PG-001 model, states the default-deny denial vocabulary (`Vetoed`, `TimedOut`,
   `DefaultDenied`, `Superseded`, `Withdrawn`) and the frozen event-ordering rules,
@@ -1382,7 +1382,7 @@ change), the files updated, and the verification done.
   42268b6 — it described a shipped `GuiError::ResourceExhausted` taxonomy, but no
   such error exists in `src/error.rs`; the item now states the gap honestly
   (tracked as `B-511`, folded into the live backlog table from
-  `docs/backlog_append.txt` with this pass) and the duplicated "Gate the cheap
+  `docs/archive/backlog_append.txt` with this pass) and the duplicated "Gate the cheap
   ones in CI" item was removed with the list renumbered 1–6.
 - Verification: `python scripts/check_book.py` 0 issues; `python scripts/check_mojibake.py`
   clean; `git diff --check` clean; `python scripts/check_backlog.py` 0 issues.
