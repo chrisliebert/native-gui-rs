@@ -42,7 +42,9 @@
 //! - once the owning [`crate::Ui`] is dropped, posts fail with
 //!   [`TaskSendError::Closed`], so stale workers stop deterministically;
 //! - commands that target removed widgets are rejected (counted in
-//!   [`TaskDrainReport::rejected`]) and never panic.
+//!   [`TaskDrainReport::rejected`]) and never panic; every rejected command
+//!   also surfaces as [`TaskEvent::Aborted`], so a teardown race cannot
+//!   swallow a worker's commit silently (ASYNC-009).
 //!
 //! # Lossy vs. lossless backpressure (ASYNC-008)
 //!
@@ -67,6 +69,7 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::error::GuiError;
 use crate::widgets::WidgetId;
 
 /// Default capacity of the UI command channel created by
@@ -153,6 +156,23 @@ pub enum TaskClass {
     Lossless,
 }
 
+/// The widget-targeting [`TaskCommand`] family (ASYNC-009, B-527).
+///
+/// Carried by [`TaskEvent::Aborted`] as a lightweight name for the command
+/// that did not apply, so applications can tell an aborted intermediate
+/// telemetry sample from an aborted final commit without matching the full
+/// payload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskCommandKind {
+    SetDataListItems,
+    SetDataGridRows,
+    SetText,
+    SetValue,
+    SetChecked,
+    SetEnabled,
+    SetVisible,
+}
+
 impl TaskCommand {
     /// The command's default channel class (see [`TaskClass`]).
     ///
@@ -173,6 +193,52 @@ impl TaskCommand {
             | TaskCommand::Progress { .. } => TaskClass::Lossy,
         }
     }
+
+    /// The widget this command mutates, with its kind name; `None` for
+    /// lifecycle commands (`Progress`/`Finished`/`Failed`) that carry no
+    /// widget target.
+    pub fn widget_target(&self) -> Option<(WidgetId, TaskCommandKind)> {
+        match self {
+            TaskCommand::SetDataListItems { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetDataListItems))
+            }
+            TaskCommand::SetDataGridRows { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetDataGridRows))
+            }
+            TaskCommand::SetText { widget_id, .. } => Some((*widget_id, TaskCommandKind::SetText)),
+            TaskCommand::SetValue { widget_id, .. } => Some((*widget_id, TaskCommandKind::SetValue)),
+            TaskCommand::SetChecked { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetChecked))
+            }
+            TaskCommand::SetEnabled { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetEnabled))
+            }
+            TaskCommand::SetVisible { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetVisible))
+            }
+            TaskCommand::Progress { .. }
+            | TaskCommand::Finished { .. }
+            | TaskCommand::Failed { .. } => None,
+        }
+    }
+}
+
+/// Why a queued widget command never reached the shared model
+/// (ASYNC-009, B-527).
+///
+/// [`TaskEvent::Aborted`] carries this so a worker that committed through
+/// [`UiProxy::send_lossless`] can distinguish "the widget is gone" from
+/// "the command landed": the dead-letter half of the lossless guarantees.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TaskAbortReason {
+    /// The target widget had already been removed when the drain ran - the
+    /// teardown race that used to be swallowed by
+    /// [`TaskDrainReport::rejected`].
+    WidgetRemoved,
+    /// The target widget is live but refused the mutation (kind guard,
+    /// validated range, ...); the typed error is preserved for the
+    /// application.
+    Refused(GuiError),
 }
 
 /// Lifecycle notification for one background task, delivered to the UI
@@ -185,6 +251,24 @@ pub enum TaskEvent {
     Finished { task: TaskId },
     /// The task failed; `message` is app-defined (e.g. an I/O error).
     Failed { task: TaskId, message: String },
+    /// A queued widget command was aborted before it could apply
+    /// (ASYNC-009, B-527): its target was tombstoned by a teardown, or a
+    /// live target refused the mutation.
+    ///
+    /// One event is emitted per aborted command, in drain order, and the
+    /// same commands are counted by [`TaskDrainReport::rejected`]. This is
+    /// the dead-letter notification the lossless guarantees need: a worker
+    /// whose final commit lost its widget learns about it instead of facing
+    /// silence. Treat the first abort for a tombstoned widget as the signal
+    /// to stop that worker.
+    Aborted {
+        /// The widget the aborted command targeted.
+        widget_id: WidgetId,
+        /// Which command was aborted.
+        command: TaskCommandKind,
+        /// Why the command did not apply.
+        reason: TaskAbortReason,
+    },
 }
 
 /// Why a [`UiProxy`] post was not accepted.
