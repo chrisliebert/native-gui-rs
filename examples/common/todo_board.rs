@@ -12,8 +12,8 @@ use std::path::Path;
 
 use native_gui_rs::declarative::{DeclarativeUi, Node};
 use native_gui_rs::{
-    Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Theme, ThemeMode,
+    ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use taffy::style::FlexDirection;
 
@@ -48,12 +48,17 @@ impl Column {
         }
     }
 
-    /// Soft accent tint for the column background.
-    pub fn accent(self) -> Color {
-        match self {
-            Column::ToDo => Color::rgb(232, 240, 252), // soft blue
-            Column::InProgress => Color::rgb(252, 243, 224), // soft amber
-            Column::Done => Color::rgb(230, 245, 233), // soft green
+    /// Soft accent tint for the column background, resolved for the active
+    /// theme mode (DX-010: the dark palette keeps each column's hue but
+    /// drops the luminance so the tint reads as a surface, not a highlight).
+    pub fn accent(self, mode: ThemeMode) -> Color {
+        match (self, mode) {
+            (Column::ToDo, ThemeMode::Light) => Color::rgb(232, 240, 252), // soft blue
+            (Column::InProgress, ThemeMode::Light) => Color::rgb(252, 243, 224), // soft amber
+            (Column::Done, ThemeMode::Light) => Color::rgb(230, 245, 233), // soft green
+            (Column::ToDo, ThemeMode::Dark) => Color::rgb(0x2A, 0x33, 0x43), // deep blue
+            (Column::InProgress, ThemeMode::Dark) => Color::rgb(0x40, 0x38, 0x25), // deep amber
+            (Column::Done, ThemeMode::Dark) => Color::rgb(0x28, 0x3A, 0x2E), // deep green
         }
     }
 
@@ -185,6 +190,7 @@ impl ColumnWidgets {
 /// backends simple.
 pub struct Widgets {
     pub window: WidgetId,
+    pub title: WidgetId,
     pub input: WidgetId,
     pub add_button: WidgetId,
     pub clear_done_button: WidgetId,
@@ -279,13 +285,14 @@ pub struct TodoBoard {
 }
 
 /// One column of the board as a declarative node.
-fn column_node<'a>(col: Column, widgets: &'a mut ColumnWidgets) -> Node<'a> {
+fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -> Node<'a> {
+    let spacing = theme.spacing;
     let mut node = Node::new(WidgetKind::Container)
         .flex_direction(FlexDirection::Column)
         .flex_grow(1.0)
-        .padding(8.0)
-        .gap(6.0, 6.0)
-        .bg_color(col.accent());
+        .padding(spacing.md as f32)
+        .gap(spacing.md as f32, spacing.md as f32)
+        .bg_color(col.accent(theme.mode));
 
     node.children.push(
         Node::new(WidgetKind::Label)
@@ -295,7 +302,7 @@ fn column_node<'a>(col: Column, widgets: &'a mut ColumnWidgets) -> Node<'a> {
 
     let mut action_row = Node::new(WidgetKind::Container)
         .flex_direction(FlexDirection::Row)
-        .gap(4.0, 4.0);
+        .gap(spacing.sm as f32, spacing.sm as f32);
     action_row.children.push(
         Node::new(WidgetKind::Button)
             .text("←")
@@ -316,7 +323,7 @@ fn column_node<'a>(col: Column, widgets: &'a mut ColumnWidgets) -> Node<'a> {
     node.children.push(
         Node::new(WidgetKind::DataList)
             .flex_grow(1.0)
-            .bg_color(Color::rgb(255, 255, 255))
+            .bg_color(theme.colors.surface)
             .bind_id(&mut widgets.list),
     );
 
@@ -372,8 +379,17 @@ fn build_routes(widgets: &Widgets) -> Routes<BoardMessage> {
 impl TodoBoard {
     /// Builds the full widget skeleton and native menu on `ui`.
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
+        // DX-010 demo-styling contract: app-style pairs adopt the built-in
+        // theme at startup and take their flow spacing from its scale, so the
+        // same composition reads natively (dark chrome, consistent insets)
+        // on every backend and stays reproducible for captures.
+        ui.set_theme_mode(ThemeMode::Dark)?;
+        let theme = ui.theme().clone();
+        let spacing = theme.spacing;
+
         let mut widgets = Widgets {
             window: WidgetId(0),
+            title: WidgetId(0),
             input: WidgetId(0),
             add_button: WidgetId(0),
             clear_done_button: WidgetId(0),
@@ -400,17 +416,18 @@ impl TodoBoard {
 
         let mut root = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Column)
-            .padding(12.0)
-            .gap(10.0, 10.0);
+            .padding(spacing.lg as f32)
+            .gap(spacing.md as f32, spacing.md as f32);
 
         // Header: title, progress bar, percentage.
         let mut header = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Row)
-            .gap(10.0, 10.0);
+            .gap(spacing.md as f32, spacing.md as f32);
         header.children.push(
             Node::new(WidgetKind::Label)
                 .text("Task Board")
-                .flex_grow(1.0),
+                .flex_grow(1.0)
+                .bind_id(&mut widgets.title),
         );
         header.children.push(
             Node::new(WidgetKind::ProgressBar)
@@ -427,7 +444,7 @@ impl TodoBoard {
         // Add-task row.
         let mut add_row = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Row)
-            .gap(8.0, 8.0);
+            .gap(spacing.md as f32, spacing.md as f32);
         add_row.children.push(
             Node::new(WidgetKind::TextInput)
                 .flex_grow(1.0)
@@ -448,17 +465,17 @@ impl TodoBoard {
         // Board row: the three columns.
         let mut board_row = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Row)
-            .gap(10.0, 10.0)
+            .gap(spacing.md as f32, spacing.md as f32)
             .flex_grow(1.0);
         board_row
             .children
-            .push(column_node(Column::ToDo, &mut todo_widgets));
+            .push(column_node(Column::ToDo, &theme, &mut todo_widgets));
         board_row
             .children
-            .push(column_node(Column::InProgress, &mut in_progress_widgets));
+            .push(column_node(Column::InProgress, &theme, &mut in_progress_widgets));
         board_row
             .children
-            .push(column_node(Column::Done, &mut done_widgets));
+            .push(column_node(Column::Done, &theme, &mut done_widgets));
         root.children.push(board_row);
 
         // Status bar.
@@ -471,9 +488,28 @@ impl TodoBoard {
         window_node.children.push(root);
         ui.render(&mut window_node)?;
 
+        // Heading typography from the theme scale (portable across lanes;
+        // per-widget `ThemeOverride::Padding` stays out of the contract - it
+        // is a typed Win32/Cocoa refusal, so spacing uses container
+        // padding/gaps).
         widgets.todo = todo_widgets;
         widgets.in_progress = in_progress_widgets;
         widgets.done = done_widgets;
+
+        // Heading typography from the theme scale (portable across lanes;
+        // per-widget `ThemeOverride::Padding` stays out of the contract - it
+        // is a typed Win32/Cocoa refusal, so spacing uses container
+        // padding/gaps). Runs after the column ids are assigned.
+        ui.set_theme_override(
+            widgets.title,
+            ThemeOverride::FontSize(theme.typography.heading_size),
+        )?;
+        for col in Column::ALL {
+            ui.set_theme_override(
+                widgets.column(col).header,
+                ThemeOverride::FontSize(theme.typography.title_size),
+            )?;
+        }
 
         // Native menu (GTK PopoverMenuBar / Win32 menu bar).
         let menu = ui.create_menu()?;

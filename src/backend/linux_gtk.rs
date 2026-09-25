@@ -19,8 +19,8 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
+    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -446,6 +446,223 @@ fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
         .collect()
 }
 
+/// WINWIDGET-012 (B-563): column bookkeeping for one `ListView`.
+///
+/// The lane composes columns inside the shipped `gtk::ListBox` row contract
+/// (one row per record, so selection/activation/drag indexes are data-row
+/// indexes), one `gtk::SizeGroup` per column so the header and every row's
+/// cell share the column's width.
+struct NativeListColumns {
+    columns: Vec<ColumnSpec>,
+    groups: Vec<gtk::SizeGroup>,
+}
+
+/// Attaches the row drop target a list row needs when the widget accepts
+/// drops: the hit-tested target index is the row's position in the list box.
+fn wire_row_drop_target(
+    content: &impl IsA<gtk::Widget>,
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    let Some((events, target_widget)) = drop else {
+        return;
+    };
+    let drop_events = Rc::clone(events);
+    let target_widget = *target_widget;
+    let drop_target = gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+    drop_target.connect_drop(move |target, value, _x, _y| {
+        let Ok(text) = value.get::<String>() else {
+            return false;
+        };
+        let Some(source_indices) = deserialize_row_indices(&text) else {
+            return false;
+        };
+        let target_index = target
+            .widget()
+            .and_then(|content| content.parent())
+            .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
+            .map(|row| row.index() as usize)
+            .unwrap_or(0);
+        drop_events.borrow_mut().push_back(UiEvent::Dropped {
+            widget_id: target_widget,
+            target_index,
+            source_indices,
+        });
+        true
+    });
+    content.add_controller(drop_target);
+}
+
+/// Builds one row's content: the shipped single label, or a columned
+/// horizontal cell box joining the column size groups (B-563).
+fn new_row_content(
+    cells: &[String],
+    columns: &[ColumnSpec],
+    groups: &[gtk::SizeGroup],
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) -> gtk::Widget {
+    if columns.is_empty() {
+        let label = gtk::Label::new(Some(cells.first().map(String::as_str).unwrap_or_default()));
+        label.set_xalign(0.0);
+        wire_row_drop_target(&label, drop);
+        return label.upcast();
+    }
+
+    let cell_box = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    for (index, column) in columns.iter().enumerate() {
+        let text = cells.get(index).map(String::as_str).unwrap_or_default();
+        let label = gtk::Label::new(Some(text));
+        label.set_xalign(0.0);
+        label.set_hexpand(true);
+        if let Some(width) = column.width {
+            label.set_width_request(width);
+        }
+        if let Some(group) = groups.get(index) {
+            group.add_widget(&label);
+        }
+        cell_box.append(&label);
+    }
+    wire_row_drop_target(&cell_box, drop);
+    cell_box.upcast()
+}
+
+/// The cell texts one row content currently renders (B-563): a single cell
+/// for the shipped label rows, one per label for columned cell boxes.
+fn row_content_cells(content: &gtk::Widget) -> Vec<String> {
+    if let Some(label) = content.downcast_ref::<gtk::Label>() {
+        return vec![label.text().to_string()];
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut cells = Vec::new();
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
+                cells.push(label.text().to_string());
+            }
+            child = candidate.next_sibling();
+        }
+        return cells;
+    }
+    Vec::new()
+}
+
+/// The cell texts every row of the list currently renders, in order.
+///
+/// Only `GtkListBoxRow` children count: GTK reparents a row's header widget
+/// into the list's child list, so headers must be skipped or they would
+/// look like an extra empty row (B-563).
+fn row_contents(list: &gtk::ListBox) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut row = list.first_child();
+    while let Some(child) = row {
+        row = child.next_sibling();
+        let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() else {
+            continue;
+        };
+        let cells = list_row
+            .child()
+            .map(|content| row_content_cells(&content))
+            .unwrap_or_default();
+        rows.push(cells);
+    }
+    rows
+}
+
+/// Rewrites a row content's cells in place when the layout matches (B-563);
+/// returns `false` when the row has to be re-composed instead (a cell-count
+/// change, e.g. switching between the label and columned contracts).
+fn update_row_cells_in_place(content: &gtk::Widget, cells: &[String]) -> bool {
+    if let Some(label) = content.downcast_ref::<gtk::Label>() {
+        if let Some(text) = cells.first().filter(|_| cells.len() == 1) {
+            label.set_text(text);
+            return true;
+        }
+        return false;
+    }
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut labels = Vec::new();
+        let mut child = cell_box.first_child();
+        while let Some(candidate) = child {
+            if let Some(label) = candidate.downcast_ref::<gtk::Label>() {
+                labels.push(label.clone());
+            }
+            child = candidate.next_sibling();
+        }
+        if labels.len() != cells.len() {
+            return false;
+        }
+        for (label, cell) in labels.iter().zip(cells) {
+            label.set_text(cell);
+        }
+        return true;
+    }
+    false
+}
+
+/// Builds the column header strip: one label per column, joined to the same
+/// size groups as the cells so titles share the column widths (B-563).
+fn column_header_strip(columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) -> gtk::Box {
+    let strip = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    strip.add_css_class("heading");
+    for (index, column) in columns.iter().enumerate() {
+        let label = gtk::Label::new(Some(&column.title));
+        label.set_xalign(0.0);
+        label.set_hexpand(true);
+        label.add_css_class("heading");
+        if let Some(width) = column.width {
+            label.set_width_request(width);
+        }
+        if let Some(group) = groups.get(index) {
+            group.add_widget(&label);
+        }
+        strip.append(&label);
+    }
+    strip
+}
+
+/// Installs the list's header function (B-563): GTK only displays row
+/// headers for a list box that has one, and it re-runs the function when
+/// rows move, so the strip stays on the first row. `update_list_headers`
+/// then re-establishes the authoritative state after every row write.
+fn install_list_header_func(
+    list: &gtk::ListBox,
+    columns: Vec<ColumnSpec>,
+    groups: Vec<gtk::SizeGroup>,
+) {
+    list.set_header_func(move |row, _before| {
+        if row.index() == 0 && !columns.is_empty() {
+            row.set_header(Some(&column_header_strip(&columns, &groups)));
+        } else {
+            row.set_header(None::<&gtk::Widget>);
+        }
+    });
+}
+
+/// Rebuilds the column header above the first row (B-563). Headers are
+/// managed explicitly after every row write so splicing rows cannot leave
+/// one behind on the wrong row.
+fn update_list_headers(list: &gtk::ListBox, columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) {
+    let header = if columns.is_empty() {
+        None
+    } else {
+        Some(column_header_strip(columns, groups))
+    };
+
+    let mut row = list.first_child();
+    let mut index = 0usize;
+    while let Some(child) = row {
+        row = child.next_sibling();
+        let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() else {
+            continue;
+        };
+        if index == 0 {
+            list_row.set_header(header.as_ref());
+        } else if list_row.header().is_some() {
+            list_row.set_header(None::<&gtk::Widget>);
+        }
+        index += 1;
+    }
+}
+
 fn set_data_list_widget_items(
     list: &gtk::ListBox,
     items: &[String],
@@ -456,39 +673,200 @@ fn set_data_list_widget_items(
     }
 
     for item in items {
-        let label = gtk::Label::new(Some(item));
-        label.set_xalign(0.0);
-        if let Some((events, target_widget)) = drop.as_ref() {
-            // Each row is its own drop target, so the hit-tested target index
-            // is simply this row's position in the list box.
-            let drop_events = Rc::clone(events);
-            let target_widget = *target_widget;
-            let drop_target =
-                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
-            drop_target.connect_drop(move |target, value, _x, _y| {
-                let Ok(text) = value.get::<String>() else {
-                    return false;
-                };
-                let Some(source_indices) = deserialize_row_indices(&text) else {
-                    return false;
-                };
-                let target_index = target
-                    .widget()
-                    .and_then(|row_label| row_label.parent())
-                    .and_then(|parent| parent.downcast::<gtk::ListBoxRow>().ok())
-                    .map(|row| row.index() as usize)
-                    .unwrap_or(0);
-                drop_events.borrow_mut().push_back(UiEvent::Dropped {
-                    widget_id: target_widget,
-                    target_index,
-                    source_indices,
-                });
-                true
-            });
-            label.add_controller(drop_target);
-        }
-        list.append(&label);
+        let content = new_row_content(&[item.clone()], &[], &[], drop.as_ref());
+        list.append(&content);
     }
+}
+
+/// Splices row cell vectors into the list's existing rows (DX-009/B-569,
+/// WINWIDGET-012/B-563).
+///
+/// Keyed applies route through the plain population setter, so the lane
+/// splices instead of rebuilding: the longest common prefix and suffix stay
+/// untouched, the changed middle is rewritten in place (one reused row
+/// widget per position - the `updated`/`moved` case; a cell-count change
+/// recomposes just that row), and only the surplus tail of that run is
+/// inserted or removed. Rebuilding would drop every row widget, and with
+/// them the native selection and the scroll metrics the anchor capability
+/// observes.
+fn splice_list_rows(
+    list: &gtk::ListBox,
+    previous: &[Vec<String>],
+    rows: &[Vec<String>],
+    columns: &[ColumnSpec],
+    groups: &[gtk::SizeGroup],
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    let prefix = previous
+        .iter()
+        .zip(rows.iter())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let suffix = previous[prefix..]
+        .iter()
+        .rev()
+        .zip(rows[prefix..].iter().rev())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let old_middle = previous.len() - prefix - suffix;
+    let new_middle = rows.len() - prefix - suffix;
+    let reused = old_middle.min(new_middle);
+
+    let mut row = list.row_at_index(prefix as i32);
+    for offset in 0..reused {
+        let Some(current) = row else { break };
+        if let Some(content) = current.child() {
+            if !update_row_cells_in_place(&content, &rows[prefix + offset]) {
+                let replacement = new_row_content(&rows[prefix + offset], columns, groups, drop);
+                current.set_child(Some(&replacement));
+            }
+        }
+        row = current
+            .next_sibling()
+            .and_then(|next| next.downcast::<gtk::ListBoxRow>().ok());
+    }
+
+    if new_middle > old_middle {
+        // Insert the run behind the rewritten rows, before the retained
+        // suffix.
+        let mut position = (prefix + reused) as i32;
+        for cells in &rows[prefix + reused..prefix + new_middle] {
+            list.insert(&new_row_content(cells, columns, groups, drop), position);
+            position += 1;
+        }
+    } else if old_middle > new_middle {
+        // Drop the surplus run from the old middle; each removal shifts the
+        // following rows down, so the same index serves every removal.
+        for _ in 0..(old_middle - new_middle) {
+            if let Some(surplus) = list.row_at_index((prefix + reused) as i32) {
+                list.remove(&surplus);
+            }
+        }
+    }
+}
+
+/// The nearest `GtkScrolledWindow` ancestor of `widget`, if any (B-569):
+/// the scroll state the DX-009 anchor capability observes and drives.
+fn scrolled_ancestor(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    let mut current = widget.parent();
+    while let Some(parent) = current {
+        if let Some(scroller) = parent.downcast_ref::<gtk::ScrolledWindow>() {
+            return Some(scroller.clone());
+        }
+        current = parent.parent();
+    }
+    None
+}
+
+/// Maps a list's scrolled ancestor to the topmost visible row (B-569).
+///
+/// `compute_bounds` reports positions in rendered viewport space (the scroll
+/// translation is already applied), so the anchor is the first row whose
+/// bottom edge is still inside the viewport. `None` when the list has no
+/// scrolled ancestor to observe (the shared model then skips re-anchoring
+/// instead of guessing) or when it has no rows.
+fn list_visible_anchor(list: &gtk::ListBox) -> Option<usize> {
+    let scroller = scrolled_ancestor(list.upcast_ref())?;
+    // Half a pixel of slack so the row sitting exactly at the viewport edge
+    // - the row a re-anchor just scrolled to - counts as visible.
+    let slack = 0.5;
+    let mut row = list.first_child();
+    let mut index = 0usize;
+    while let Some(child) = row {
+        row = child.next_sibling();
+        if !child.is::<gtk::ListBoxRow>() {
+            // The list's child list also carries row headers (B-563); they
+            // are not rows and must not shift the anchor index.
+            continue;
+        }
+        let bottom = child
+            .compute_bounds(&scroller)
+            .map(|rect| f64::from(rect.y()) + f64::from(rect.height()));
+        if bottom.is_some_and(|bottom| bottom > slack) {
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Scrolls a list's scrolled ancestor so `index` is its topmost visible row
+/// (B-569), clamped to the adjustment's legal range.
+///
+/// The scroll is deferred to the next idle so it measures row bounds after
+/// GTK has run the relayout a row write queued - a synchronous measure can
+/// read the previous (or pre-layout placeholder) allocation and land the
+/// viewport on the wrong row. The row's rendered position is converted to a
+/// target value by adding the current scroll offset.
+fn scroll_list_to_row(list: &gtk::ListBox, index: usize) {
+    let list = list.clone();
+    gtk::glib::idle_add_local_once(move || scroll_list_to_row_now(&list, index));
+}
+
+fn scroll_list_to_row_now(list: &gtk::ListBox, index: usize) {
+    let Some(scroller) = scrolled_ancestor(list.upcast_ref()) else {
+        return;
+    };
+    let Some(row) = list.row_at_index(index as i32) else {
+        return;
+    };
+    let Some(bounds) = row.compute_bounds(&scroller) else {
+        return;
+    };
+    let adjustment = scroller.vadjustment();
+    let max = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+    let target = adjustment.value() + f64::from(bounds.y());
+    adjustment.set_value(target.clamp(adjustment.lower(), max));
+}
+
+/// Row height of the grid's cairo layout; the anchor math divides by it
+/// (B-569).
+const DATA_GRID_ROW_HEIGHT: f64 = 24.0;
+
+/// Topmost visible grid row from the scrolled ancestor's position (B-569).
+///
+/// `compute_bounds` reports the grid's position in rendered viewport space,
+/// so the first visible row is the offset of the viewport top inside the
+/// grid divided by the row height.
+fn grid_visible_anchor(grid: &NativeDataGrid) -> Option<usize> {
+    let scroller = scrolled_ancestor(grid.area.upcast_ref())?;
+    let row_count = grid
+        .model
+        .borrow()
+        .as_ref()
+        .map(|model| model.row_count())
+        .unwrap_or(0);
+    if row_count == 0 {
+        return None;
+    }
+    let top = grid
+        .area
+        .compute_bounds(&scroller)
+        .map(|rect| f64::from(rect.y()))
+        .unwrap_or(0.0);
+    let offset = (-top).max(0.0);
+    Some(((offset / DATA_GRID_ROW_HEIGHT).floor() as usize).min(row_count - 1))
+}
+
+/// Scrolls a grid's scrolled ancestor so `index` is its topmost visible row
+/// (B-569), clamped to the adjustment's legal range; deferred to the next
+/// idle for the same post-relayout reason as the list scroll.
+fn scroll_grid_to_row(grid: &NativeDataGrid, index: usize) {
+    let area = grid.area.clone();
+    gtk::glib::idle_add_local_once(move || {
+        let Some(scroller) = scrolled_ancestor(area.upcast_ref()) else {
+            return;
+        };
+        let top = area
+            .compute_bounds(&scroller)
+            .map(|rect| f64::from(rect.y()))
+            .unwrap_or(0.0);
+        let adjustment = scroller.vadjustment();
+        let max = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+        // Rendered top converted back to the value space, then the row offset.
+        let target = adjustment.value() + top + index as f64 * DATA_GRID_ROW_HEIGHT;
+        adjustment.set_value(target.clamp(adjustment.lower(), max));
+    });
 }
 
 /// Wires a `GtkListBox`'s selection signals into the shared event queue.
@@ -500,11 +878,16 @@ fn set_data_list_widget_items(
 /// contract). Capture-phase controllers arm the gate before GTK's own
 /// handlers run, so click selection and arrow-key navigation keep
 /// reporting; the gate is consumed by the next selection and cleared when
-/// focus leaves the list.
+/// focus leaves the list. B-572: the multiple-selection signal consumes the
+/// same gate, so `set_selected_indices` (which selects through the native
+/// widget) no longer echoes `MultiSelectionChanged` while a user's
+/// multi-select still reports; the echo counter covers any notification a
+/// backend write raises synchronously.
 fn wire_list_box_selection(
     list: &gtk::ListBox,
     widget_id: WidgetId,
     events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    echo_suppression: &Rc<Cell<usize>>,
 ) {
     let user_choice = Rc::new(Cell::new(false));
 
@@ -529,8 +912,9 @@ fn wire_list_box_selection(
     list.add_controller(focus);
 
     let selection_events = Rc::clone(events);
+    let row_gate = Rc::clone(&user_choice);
     list.connect_row_selected(move |_, row| {
-        if !user_choice.replace(false) {
+        if !row_gate.replace(false) {
             return;
         }
         let selected = row
@@ -552,17 +936,25 @@ fn wire_list_box_selection(
     });
 
     let multi_events = Rc::clone(events);
+    let multi_gate = Rc::clone(&user_choice);
+    let multi_echo = Rc::clone(echo_suppression);
     list.connect_selected_rows_changed(move |list| {
-        if list.selection_mode() == gtk::SelectionMode::Multiple {
-            let indices: Vec<usize> = list
-                .selected_rows()
-                .iter()
-                .map(|row| row.index() as usize)
-                .collect();
-            multi_events
-                .borrow_mut()
-                .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
+        if list.selection_mode() != gtk::SelectionMode::Multiple {
+            return;
         }
+        // B-572: a suppressed write (or a selection change no user
+        // interaction preceded) is not user intent and stays silent.
+        if multi_echo.get() > 0 || !multi_gate.replace(false) {
+            return;
+        }
+        let indices: Vec<usize> = list
+            .selected_rows()
+            .iter()
+            .map(|row| row.index() as usize)
+            .collect();
+        multi_events
+            .borrow_mut()
+            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
     });
 
     let activated_events = Rc::clone(events);
@@ -794,6 +1186,32 @@ fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
     })
 }
 
+/// Resolves one icon name to a file-backed theme hit (CAP-004d / B-581).
+///
+/// GTK answers a missing name with an `image-missing` fallback paintable, so
+/// a hit is only accepted when the paintables name is the requested one and
+/// the theme backs it with a file.
+fn theme_icon_path(
+    theme: &gtk::IconTheme,
+    name: &str,
+    pixels: u32,
+) -> Option<std::path::PathBuf> {
+    use gtk::gio::prelude::FileExt;
+
+    let paintable = theme.lookup_icon(
+        name,
+        &[],
+        pixels as i32,
+        1,
+        gtk::TextDirection::None,
+        gtk::IconLookupFlags::empty(),
+    );
+    if paintable.icon_name().as_deref() == Some(std::path::Path::new("image-missing")) {
+        return None;
+    }
+    paintable.file().and_then(|file| file.path())
+}
+
 /// Converts a gdk-pixbuf into the shared straight-alpha RGBA contract,
 /// scaling to the requested edge while preserving the aspect ratio
 /// (CAP-004d).
@@ -924,6 +1342,39 @@ fn apply_widget_position(widget: &NativeWidget, x: i32, y: i32) {
             native.set_margin_start(x.max(0));
             native.set_margin_top(y.max(0));
         }
+    }
+}
+
+/// Widget kinds that fill their parent box's cross axis, mirroring the Win32
+/// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
+/// widgets stretch across the box, every other kind keeps its natural cross
+/// size (GALLERY-005b/B-567 - a nested horizontal group's buttons were
+/// rendering as full-height ribbons because GTK's default is Fill).
+fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Container
+            | WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView
+    )
+}
+
+/// Applies the box cross-axis rule to one child (B-567): a non-filling child
+/// of a horizontal box is top-aligned at its natural height instead of
+/// stretching to the box's full height. Vertical boxes keep GTK's fill
+/// behaviour - the lane's committed captures and the shared hit-testing
+/// assume the wrapped layout there, and the Win32 divergence in that axis is
+/// tracked separately.
+fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind: WidgetKind) {
+    if box_child_fills_cross_axis(kind) {
+        return;
+    }
+    if content.orientation() == gtk::Orientation::Horizontal {
+        child.set_valign(gtk::Align::Start);
     }
 }
 
@@ -1316,6 +1767,14 @@ pub struct GtkBackend {
     /// re-shown windows keep their bridge, and a re-created surface gets a
     /// fresh one.
     display_bridges: HashMap<WidgetId, gtk::gdk::Surface>,
+    /// WINWIDGET-012 (B-563): column model and per-column size groups for
+    /// columned `ListView` widgets.
+    list_columns: HashMap<WidgetId, NativeListColumns>,
+    /// B-572: depth counter for the backend's own writes. While it is
+    /// non-zero, the selection/toggle bridges drop the notifications a
+    /// `set_*` call raises synchronously (the widget echoing the write
+    /// back), so programmatic setters match the silent Mock/Win32 recorders.
+    echo_suppression: Rc<Cell<usize>>,
 }
 
 impl GtkBackend {
@@ -1383,6 +1842,8 @@ impl GtkBackend {
             window_hosts: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
+            list_columns: HashMap::new(),
+            echo_suppression: Rc::new(Cell::new(0)),
         }
     }
 
@@ -1397,6 +1858,31 @@ impl GtkBackend {
             Some(detail) => Err(GuiError::Backend(format!(
                 "GTK application registration failed ({detail}); the window cannot be created"
             ))),
+        }
+    }
+
+    /// Runs `update` with the programmatic-echo suppression armed (B-572).
+    ///
+    /// The bridges are built to report native selection/toggle changes (the
+    /// user path). A `set_*` call also raises those same notifications - the
+    /// widget echoing the write back - which Mock/Win32 do not record as
+    /// events, so the backend's own writes run suppressed and any change
+    /// the user makes afterwards still reports.
+    fn without_echo(&self, update: impl FnOnce()) {
+        self.echo_suppression.set(self.echo_suppression.get() + 1);
+        update();
+        self.echo_suppression
+            .set(self.echo_suppression.get().saturating_sub(1));
+    }
+
+    /// The column model and per-column size groups of a columned list widget
+    /// (WINWIDGET-012/B-563); empty for lists on the shipped single-column
+    /// contract. Cloned, so the caller can compose rows while holding only
+    /// immutable backend state.
+    fn list_column_record(&self, widget_id: WidgetId) -> (Vec<ColumnSpec>, Vec<gtk::SizeGroup>) {
+        match self.list_columns.get(&widget_id) {
+            Some(record) => (record.columns.clone(), record.groups.clone()),
+            None => (Vec::new(), Vec::new()),
         }
     }
 
@@ -1444,6 +1930,21 @@ impl GtkBackend {
                     self.menu_parents.remove(&child_id);
                     self.drop_menu_subtree(child_id);
                 }
+            }
+        }
+    }
+
+    /// Re-applies the box cross-axis rule to a container's direct children
+    /// (B-567): a direction flip changes which axis is the cross axis, so
+    /// every child that must keep its natural cross size is re-aligned.
+    fn reflow_box_children_cross_alignment(&self, content: &gtk::Box) {
+        if content.orientation() != gtk::Orientation::Horizontal {
+            return;
+        }
+        for native in self.widgets.values() {
+            let child = native.widget();
+            if child.parent().as_ref() == Some(content.upcast_ref::<gtk::Widget>()) {
+                apply_box_child_cross_alignment(content, child, native.kind());
             }
         }
     }
@@ -1989,6 +2490,9 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
 impl Backend for GtkBackend {
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
+        // B-572: the selection/toggle bridges share the backend's
+        // programmatic-echo counter, so every write path is covered.
+        let echo_suppression = Rc::clone(&self.echo_suppression);
         let native = match spec.kind {
             WidgetKind::Window => {
                 // PERF-005b/B-540: a window for an unregistered application
@@ -2122,7 +2626,11 @@ impl Backend for GtkBackend {
                 }
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 radio.connect_toggled(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     events.borrow_mut().push_back(UiEvent::Toggled {
                         widget_id,
                         checked: value.is_active(),
@@ -2318,11 +2826,46 @@ impl Backend for GtkBackend {
             WidgetKind::ListView => {
                 let list = gtk::ListBox::new();
                 list.set_selection_mode(gtk::SelectionMode::Single);
-                let items = data_list_items(spec);
-                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
-                set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
-                wire_list_box_selection(&list, widget_id, &events);
+                let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
+                if spec.list_columns.is_empty() {
+                    let items = data_list_items(spec);
+                    set_data_list_widget_items(&list, &items, drop_config);
+                } else {
+                    // Creation-time column model (WINWIDGET-012/B-563):
+                    // render the spec's rows under its columns directly.
+                    let groups: Vec<gtk::SizeGroup> = spec
+                        .list_columns
+                        .iter()
+                        .map(|_| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal))
+                        .collect();
+                    let rows: Vec<Vec<String>> = if spec.list_rows.is_empty() {
+                        data_list_items(spec)
+                            .iter()
+                            .map(|text| vec![text.clone()])
+                            .collect()
+                    } else {
+                        spec.list_rows.clone()
+                    };
+                    splice_list_rows(
+                        &list,
+                        &[],
+                        &rows,
+                        &spec.list_columns,
+                        &groups,
+                        drop_config.as_ref(),
+                    );
+                    install_list_header_func(&list, spec.list_columns.clone(), groups.clone());
+                    update_list_headers(&list, &spec.list_columns, &groups);
+                    self.list_columns.insert(
+                        widget_id,
+                        NativeListColumns {
+                            columns: spec.list_columns.clone(),
+                            groups,
+                        },
+                    );
+                }
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::ListView(list)
             }
             WidgetKind::TreeView => {
@@ -2332,7 +2875,7 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
-                wire_list_box_selection(&list, widget_id, &events);
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
                 NativeWidget::TreeView(list)
             }
             WidgetKind::FileChooserDialog => {
@@ -2547,7 +3090,11 @@ impl Backend for GtkBackend {
                 let check = gtk::CheckButton::with_label(&label);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 check.connect_toggled(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     events.borrow_mut().push_back(UiEvent::Toggled {
                         widget_id,
                         checked: value.is_active(),
@@ -2565,7 +3112,11 @@ impl Backend for GtkBackend {
                 combo_box.set_selected(0);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
+                let suppressed = Rc::clone(&echo_suppression);
                 combo_box.connect_selected_notify(move |value| {
+                    if suppressed.get() > 0 {
+                        return;
+                    }
                     let selected = value
                         .selected_item()
                         .and_then(|item| item.downcast::<gtk::StringObject>().ok())
@@ -2592,7 +3143,7 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items, drop_config);
 
                 let widget_id = spec.id;
-                wire_list_box_selection(&list, widget_id, &events);
+                wire_list_box_selection(&list, widget_id, &events, &echo_suppression);
 
                 NativeWidget::DataList(list)
             }
@@ -3575,11 +4126,14 @@ impl Backend for GtkBackend {
 
         match widget {
             NativeWidget::Checkbox(value) => {
-                value.set_active(checked);
+                // B-572: silent like Mock/Win32 - only user toggles report.
+                self.without_echo(|| value.set_active(checked));
                 Ok(())
             }
             NativeWidget::RadioButton(value) => {
-                value.set_active(checked);
+                // The suppressed window also covers the group sibling GTK
+                // deactivates as part of the same write.
+                self.without_echo(|| value.set_active(checked));
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_checked")),
@@ -3663,7 +4217,9 @@ impl Backend for GtkBackend {
                 Ok(())
             }
             NativeWidget::ComboBox(combo_box) => {
-                combo_box.set_selected(index as u32);
+                // B-572: the drop-down bridge reports user picks; the
+                // backend's own write stays silent like Mock/Win32.
+                self.without_echo(|| combo_box.set_selected(index as u32));
                 Ok(())
             }
             NativeWidget::DataList(list)
@@ -3891,10 +4447,161 @@ impl Backend for GtkBackend {
 
         match widget {
             NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
-                set_data_list_widget_items(list, items, drop_config);
+                // DX-009/B-569: splice against what the rows currently render
+                // (cell-wise, B-563) so a keyed apply reuses row widgets
+                // instead of rebuilding and keeps the native selection and
+                // the scroll metrics the anchor capability observes.
+                let (columns, groups) = self.list_column_record(widget_id);
+                let previous = row_contents(list);
+                let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
+                splice_list_rows(list, &previous, &rows, &columns, &groups, drop_config.as_ref());
+                if !columns.is_empty() {
+                    update_list_headers(list, &columns, &groups);
+                }
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_data_list_items")),
+        }
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ListViewColumns)?;
+
+        let NativeWidget::ListView(list) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_list_columns"));
+        };
+        let list = list.clone();
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+
+        if columns.is_empty() {
+            // Empty columns return the widget to the shipped single-column
+            // row contract.
+            self.list_columns.remove(&widget_id);
+        } else {
+            let groups = columns
+                .iter()
+                .map(|_| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal))
+                .collect();
+            self.list_columns.insert(
+                widget_id,
+                NativeListColumns {
+                    columns: columns.to_vec(),
+                    groups,
+                },
+            );
+        }
+        let (column_model, groups) = self.list_column_record(widget_id);
+        install_list_header_func(&list, column_model.clone(), groups.clone());
+
+        // Re-compose every row under the new column layout, keeping the
+        // cell texts each row already renders.
+        let mut row = list.first_child();
+        while let Some(child) = row {
+            let next = child.next_sibling();
+            if let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() {
+                if let Some(content) = list_row.child() {
+                    let cells = row_content_cells(&content);
+                    let replacement =
+                        new_row_content(&cells, &column_model, &groups, drop_config.as_ref());
+                    list_row.set_child(Some(&replacement));
+                }
+            }
+            row = next;
+        }
+        update_list_headers(&list, &column_model, &groups);
+        Ok(())
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ListViewRows)?;
+
+        let NativeWidget::ListView(list) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_list_rows"));
+        };
+        let drop_config = self
+            .row_drop_targets
+            .contains(&widget_id)
+            .then(|| (Rc::clone(&self.events), widget_id));
+        let (column_model, groups) = self.list_column_record(widget_id);
+
+        let previous = row_contents(list);
+        splice_list_rows(
+            list,
+            &previous,
+            rows,
+            &column_model,
+            &groups,
+            drop_config.as_ref(),
+        );
+        if !column_model.is_empty() {
+            update_list_headers(list, &column_model, &groups);
+        }
+        Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ClearSelection)?;
+
+        match widget {
+            NativeWidget::DataList(list)
+            | NativeWidget::ListView(list)
+            | NativeWidget::TreeView(list) => {
+                list.unselect_all();
+                Ok(())
+            }
+            NativeWidget::DataGrid(grid) => {
+                grid.selection.borrow_mut().clear();
+                grid.area.queue_draw();
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("clear_selection")),
+        }
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                Ok(list_visible_anchor(list))
+            }
+            NativeWidget::DataGrid(grid) => Ok(grid_visible_anchor(grid)),
+            _ => Ok(None),
+        }
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataList(list) | NativeWidget::ListView(list) => {
+                scroll_list_to_row(list, index);
+                Ok(())
+            }
+            NativeWidget::DataGrid(grid) => {
+                scroll_grid_to_row(grid, index);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
         }
     }
 
@@ -4198,8 +4905,6 @@ impl Backend for GtkBackend {
     }
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
-        use gtk::gio::prelude::FileExt;
-
         let Some(display) = gtk::gdk::Display::default() else {
             return Err(crate::artprov::unsupported_native_icon(
                 role,
@@ -4208,19 +4913,19 @@ impl Backend for GtkBackend {
             ));
         };
         let theme = gtk::IconTheme::for_display(&display);
-        let paintable = theme.lookup_icon(
-            role.xdg_name(),
-            &[],
-            size.pixels() as i32,
-            1,
-            gtk::TextDirection::None,
-            gtk::IconLookupFlags::empty(),
-        );
-        let Some(path) = paintable.file().and_then(|file| file.path()) else {
+        // Modern themes (Adwaita 46 and later) ship several legacy role
+        // names only as `-symbolic` variants, so the exact name is tried
+        // first and the symbolic rendition second (B-581). Both load through
+        // gdk-pixbuf; the SVG loader rasterizes symbolic art at the
+        // requested edge.
+        let symbolic = format!("{}-symbolic", role.xdg_name());
+        let path = theme_icon_path(&theme, role.xdg_name(), size.pixels())
+            .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()));
+        let Some(path) = path else {
             return Err(crate::artprov::unsupported_native_icon(
                 role,
                 size,
-                "icon theme has no file-backed match",
+                "icon theme has neither the role name nor its symbolic fallback",
             ));
         };
         let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_size(
@@ -4377,6 +5082,10 @@ impl Backend for GtkBackend {
                 container
                     .content
                     .set_orientation(gtk_orientation(direction));
+                // B-567: a direction flip changes which axis is the cross
+                // axis, so the child alignment follows the new orientation.
+                let content = container.content.clone();
+                self.reflow_box_children_cross_alignment(&content);
                 Ok(())
             }
             NativeWidget::SplitPane(pane) => {
@@ -4707,7 +5416,12 @@ impl Backend for GtkBackend {
                 let host = self.ensure_window_host(parent, &window);
                 host.append(&child_native);
             }
-            Attach::Container(content) => content.append(&child_native),
+            Attach::Container(content) => {
+                content.append(&child_native);
+                // GALLERY-005b (B-567): leaves stop filling the cross axis of
+                // a horizontal box, matching the Win32 layout plan.
+                apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
+            }
             Attach::Tabs(notebook) => {
                 let position = notebook.n_pages() as usize;
                 let label = self
@@ -4801,6 +5515,8 @@ impl Backend for GtkBackend {
         self.window_hosts.remove(&widget_id);
         // INPUT-001a (B-532): the completion wiring goes with the widget.
         self.completions.remove(&widget_id);
+        // WINWIDGET-012 (B-563): the column record goes with the widget.
+        self.list_columns.remove(&widget_id);
         Ok(())
     }
 
@@ -6354,6 +7070,66 @@ mod tests {
         assert_eq!(buttons[2].tooltip_text(), None);
     }
 
+    /// CAP-004d / B-581 runtime evidence: the native tier resolves the
+    /// freedesktop names through the active icon theme for both DPI
+    /// variants; every served raster is non-empty at the requested edge, and
+    /// roles the installed theme cannot serve stay typed
+    /// `UnsupportedCapability` errors instead of fabricated art.
+    #[test]
+    fn native_stock_icons_resolve_through_the_icon_theme() {
+        let backend = backend();
+
+        // Names every freedesktop theme ships; the lane must serve these
+        // natively (the rest of the role set is theme-dependent).
+        let canonical = [
+            IconRole::Information,
+            IconRole::Warning,
+            IconRole::Error,
+            IconRole::Folder,
+            IconRole::NavigateBack,
+            IconRole::NavigateForward,
+        ];
+        for role in canonical {
+            let icon = backend
+                .native_stock_icon(role, IconSize::Large)
+                .unwrap_or_else(|err| panic!("{role:?}: {err:?}"));
+            assert_eq!(icon.source, IconSource::Native);
+            assert_eq!(icon.role, role);
+            assert_eq!(
+                (icon.width, icon.height),
+                (IconSize::Large.pixels(), IconSize::Large.pixels())
+            );
+            assert!(icon.has_visible_pixels(), "{role:?} decoded to an empty raster");
+        }
+
+        // The full role set must degrade honestly: a valid raster or the
+        // typed capability error — never a panic, an empty raster, or
+        // fabricated art.
+        let mut resolved = 0usize;
+        let mut refused = 0usize;
+        for role in IconRole::ALL {
+            for size in IconSize::ALL {
+                match backend.native_stock_icon(role, size) {
+                    Ok(icon) => {
+                        resolved += 1;
+                        assert_eq!(icon.source, IconSource::Native);
+                        assert_eq!((icon.width, icon.height), (size.pixels(), size.pixels()));
+                        assert!(
+                            icon.has_visible_pixels(),
+                            "{role:?}/{size:?} decoded to an empty raster"
+                        );
+                    }
+                    Err(GuiError::UnsupportedCapability(_)) => refused += 1,
+                    Err(other) => panic!("{role:?}/{size:?}: unexpected error {other:?}"),
+                }
+            }
+        }
+        eprintln!(
+            "B-581 GTK native tier: {resolved} resolved, {refused} typed refusals over {} role-size probes",
+            IconRole::ALL.len() * IconSize::ALL.len()
+        );
+    }
+
     /// B-391: every tool button carries hover tracking (enter/leave) and a
     /// button-3 context gesture, and the emitters queue the normalized events
     /// the Win32 lane's hot-item/context bridges also produce.
@@ -6633,9 +7409,12 @@ mod tests {
         }
     }
 
-    /// B-469: `ComboBox` is a `DropDown` over a `StringList` after the GTK
-    /// 4.10 migration, and `set_selected_index` still reports the selected
-    /// text and index through `UiEvent::SelectionChanged`.
+    /// B-469/B-572: `ComboBox` is a `DropDown` over a `StringList` after the
+    /// GTK 4.10 migration. The bridge reports the selection changes the
+    /// backend did not write (`SelectionChanged` with the selected text and
+    /// index), while `set_selected_index` writes the widget silently - the
+    /// programmatic echo behind B-473's interval-combo noise is gone, in
+    /// line with the Mock/Win32 recorders.
     #[test]
     fn combo_box_selection_reports_through_drop_down() {
         let mut backend = backend();
@@ -6647,14 +7426,111 @@ mod tests {
         );
 
         backend.set_selected_index(combo, 2).unwrap();
-        assert!(pumped_events(&mut backend).iter().any(|event| matches!(
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_selected_index must not echo SelectionChanged"
+        );
+        {
+            let NativeWidget::ComboBox(native) = backend.widgets.get(&combo).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.selected(), 2, "the programmatic write lands");
+        }
+
+        // The native path (a user pick) still reports.
+        {
+            let NativeWidget::ComboBox(native) = backend.widgets.get(&combo).unwrap() else {
+                panic!()
+            };
+            native.set_selected(1);
+        }
+        assert!(events(&mut backend).iter().any(|event| matches!(
             event,
             UiEvent::SelectionChanged {
                 widget_id,
                 selected: Some(text),
-                index: Some(2),
-            } if *widget_id == combo && text == "Gamma"
+                index: Some(1),
+            } if *widget_id == combo && text == "Beta"
         )));
+    }
+
+    /// B-572: the GTK lane's programmatic writes match the silent Mock/Win32
+    /// recorders - `set_selected_indices` (multi-selection lists),
+    /// `set_checked` (checkbox and radio, including the sibling a radio
+    /// switch deactivates) write native state without echoing
+    /// `MultiSelectionChanged`/`Toggled`. The native paths the bridges were
+    /// built for still report (`checkbox_signal_emits_toggled`, the combo
+    /// test above).
+    #[test]
+    fn programmatic_writes_stay_silent() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, None);
+        let list = create(&mut backend, 71, WidgetKind::DataList, None);
+        backend
+            .set_data_list_items(
+                list,
+                &["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()],
+            )
+            .unwrap();
+
+        // Multi-selection: the mode switch plus the native selects stay
+        // silent (the B-545 gate covers the row events).
+        backend.set_selected_indices(list, &[0, 2]).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_selected_indices must not echo MultiSelectionChanged"
+        );
+        {
+            let NativeWidget::DataList(native) = backend.widgets.get(&list).unwrap() else {
+                panic!()
+            };
+            assert_eq!(native.selection_mode(), gtk::SelectionMode::Multiple);
+            let selected: Vec<i32> = native
+                .selected_rows()
+                .iter()
+                .map(|row| row.index())
+                .collect();
+            assert_eq!(selected, vec![0, 2], "the programmatic write lands");
+        }
+
+        // Checkbox: the programmatic write is silent.
+        let check = create(&mut backend, 72, WidgetKind::Checkbox, Some("Check"));
+        backend.set_checked(check, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "set_checked must not echo Toggled"
+        );
+        {
+            let NativeWidget::Checkbox(native) = backend.widgets.get(&check).unwrap() else {
+                panic!()
+            };
+            assert!(native.is_active(), "the programmatic write lands");
+        }
+
+        // Radio pair: switching the group's checked member deactivates the
+        // sibling as part of the same programmatic write - still silent.
+        let first = create(&mut backend, 73, WidgetKind::RadioButton, Some("First"));
+        let second = create(&mut backend, 74, WidgetKind::RadioButton, Some("Second"));
+        backend.add_child(window, first).unwrap();
+        backend.add_child(window, second).unwrap();
+        backend.set_checked(first, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "the radio switch must not echo Toggled"
+        );
+        backend.set_checked(second, true).unwrap();
+        assert!(
+            events(&mut backend).is_empty(),
+            "the deactivated sibling must not echo Toggled either"
+        );
+        {
+            let NativeWidget::RadioButton(native) = backend.widgets.get(&first).unwrap() else {
+                panic!()
+            };
+            assert!(!native.is_active(), "the sibling switch lands");
+        }
     }
 
     /// DX-006b: the container gap maps to the GTK box spacing and the padding
@@ -7307,6 +8183,268 @@ mod tests {
         assert!(
             message.contains("registration"),
             "the message names the registration failure: {message}"
+        );
+    }
+
+    /// WINWIDGET-012 (B-563): the columned `ListView` composes columns
+    /// inside the shipped `ListBox` row contract - one row per record (so
+    /// row indexes stay data-row indexes for selection, keyed applies, and
+    /// the scroll anchor), a header above the first row, one cell per
+    /// column, and a return to the single-label contract when the columns
+    /// are cleared. The splice path is covered too: a cells update reuses
+    /// the row widgets instead of rebuilding them.
+    #[test]
+    fn columned_list_view_composes_headers_and_cells() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let id = create(&mut backend, 50, WidgetKind::ListView, None);
+        backend
+            .set_list_columns(
+                id,
+                &[
+                    ColumnSpec::new("Name").with_width(120),
+                    ColumnSpec::new("Size"),
+                ],
+            )
+            .expect("install columns");
+        backend
+            .set_list_rows(
+                id,
+                &[
+                    vec!["alpha".to_owned(), "1 KB".to_owned()],
+                    vec!["beta".to_owned(), "2 KB".to_owned()],
+                    vec!["gamma".to_owned(), "3 KB".to_owned()],
+                ],
+            )
+            .expect("install rows");
+
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!("the ListView keeps the composed ListBox contract");
+        };
+        let list = list.clone();
+
+        // One row per record: the header is not a row, so index math over
+        // the list still addresses the data. GTK keeps the header widget in
+        // the list's child list, so count real rows only.
+        let mut rows: Vec<gtk::ListBoxRow> = Vec::new();
+        let mut headers: Vec<Vec<String>> = Vec::new();
+        let mut child = list.first_child();
+        while let Some(candidate) = child {
+            if let Some(row) = candidate.downcast_ref::<gtk::ListBoxRow>() {
+                rows.push(row.clone());
+            } else {
+                headers.push(row_content_cells(&candidate));
+            }
+            child = candidate.next_sibling();
+        }
+        assert_eq!(rows.len(), 3, "one row per record");
+        assert_eq!(
+            headers,
+            vec![vec!["Name".to_owned(), "Size".to_owned()]],
+            "the header strip is attached in the list"
+        );
+        let mut rows: Vec<gtk::ListBoxRow> = Vec::new();
+        let mut child = list.first_child();
+        while let Some(candidate) = child {
+            if let Some(row) = candidate.downcast_ref::<gtk::ListBoxRow>() {
+                rows.push(row.clone());
+            }
+            child = candidate.next_sibling();
+        }
+
+        // The first row carries the column header strip; later rows do not.
+        let header = rows[0].header().expect("a header above the first row");
+        assert_eq!(row_content_cells(&header), vec!["Name", "Size"]);
+        assert!(rows[1].header().is_none(), "no header on the second row");
+
+        // Every row renders one label per column, in order.
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["alpha".to_owned(), "1 KB".to_owned()],
+                vec!["beta".to_owned(), "2 KB".to_owned()],
+                vec!["gamma".to_owned(), "3 KB".to_owned()],
+            ]
+        );
+
+        // Splice: a cell update reuses the row widget (selection and the
+        // scroll metrics survive a data change).
+        let before = rows[1].clone();
+        backend
+            .set_list_rows(
+                id,
+                &[
+                    vec!["alpha".to_owned(), "1 KB".to_owned()],
+                    vec!["beta".to_owned(), "9 KB".to_owned()],
+                    vec!["gamma".to_owned(), "3 KB".to_owned()],
+                ],
+            )
+            .expect("update one cell");
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!();
+        };
+        let reused = list.row_at_index(1).expect("row 1 survives the splice");
+        assert!(
+            reused == before,
+            "the splice reuses the row widget instead of rebuilding"
+        );
+        assert_eq!(
+            row_contents(list),
+            vec![
+                vec!["alpha".to_owned(), "1 KB".to_owned()],
+                vec!["beta".to_owned(), "9 KB".to_owned()],
+                vec!["gamma".to_owned(), "3 KB".to_owned()],
+            ]
+        );
+
+        // Clearing the columns returns the widget to the shipped label
+        // contract, and the plain population setter still applies.
+        backend.set_list_columns(id, &[]).expect("clear columns");
+        backend
+            .set_data_list_items(id, &["solo".to_owned()])
+            .expect("plain items over the cleared contract");
+        let NativeWidget::ListView(list) = backend.widgets.get(&id).expect("the list") else {
+            panic!();
+        };
+        let row = list.row_at_index(0).expect("the single row");
+        assert!(list.row_at_index(1).is_none(), "one row after the reset");
+        let content = row.child().expect("row content");
+        assert!(
+            content.downcast_ref::<gtk::Label>().is_some(),
+            "back to the shipped label contract"
+        );
+        assert_eq!(
+            content
+                .downcast_ref::<gtk::Label>()
+                .expect("label")
+                .text(),
+            "solo"
+        );
+        assert!(row.header().is_none(), "no header without columns");
+    }
+
+    /// GALLERY-005b (B-567): in a horizontal box a leaf keeps its natural
+    /// cross size. The `gui_widget_container_directions` tree attaches a
+    /// vertical and a horizontal group to a horizontal root: the groups fill
+    /// the root's height, and the horizontal group's leaf buttons must stay
+    /// compact instead of stretching into full-height ribbons (the Win32
+    /// `layout_plan` shape). Containers still fill, which the group height
+    /// itself proves - it is taller than its leaf buttons.
+    #[test]
+    fn horizontal_box_leaves_keep_their_natural_cross_size() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 60, WidgetKind::Window, Some("Directions"));
+        let root = create(&mut backend, 61, WidgetKind::Container, None);
+        backend
+            .set_container_direction(root, ContainerDirection::Horizontal)
+            .unwrap();
+        let vertical = create(&mut backend, 62, WidgetKind::Container, None);
+        backend
+            .set_container_direction(vertical, ContainerDirection::Vertical)
+            .unwrap();
+        let horizontal = create(&mut backend, 63, WidgetKind::Container, None);
+        backend
+            .set_container_direction(horizontal, ContainerDirection::Horizontal)
+            .unwrap();
+        // The vertical group carries the tall column, so the horizontal group
+        // fills its height - exactly the shape that rendered the ribbons.
+        let v_title = create(&mut backend, 64, WidgetKind::Label, Some("Vertical"));
+        let v_one = create(&mut backend, 65, WidgetKind::Button, Some("One"));
+        let v_two = create(&mut backend, 66, WidgetKind::Button, Some("Two"));
+        let h_title = create(&mut backend, 67, WidgetKind::Label, Some("Horizontal"));
+        let h_one = create(&mut backend, 68, WidgetKind::Button, Some("One"));
+        let h_two = create(&mut backend, 69, WidgetKind::Button, Some("Two"));
+
+        backend.add_child(window, root).unwrap();
+        backend.add_child(root, vertical).unwrap();
+        backend.add_child(root, horizontal).unwrap();
+        backend.add_child(vertical, v_title).unwrap();
+        backend.add_child(vertical, v_one).unwrap();
+        backend.add_child(vertical, v_two).unwrap();
+        backend.add_child(horizontal, h_title).unwrap();
+        backend.add_child(horizontal, h_one).unwrap();
+        backend.add_child(horizontal, h_two).unwrap();
+        backend.show(window).unwrap();
+
+        // The vertical group's leaves give the root its height: the
+        // horizontal group stretches to that height (containers fill), while
+        // the row's buttons must stay at their natural, compact height -
+        // the same height the vertical group's buttons render at. Waits for
+        // real allocations (a pre-layout placeholder reports near-zero
+        // heights for every widget and would satisfy a naive comparison).
+        assert!(
+            pump_until(&mut backend, |backend| {
+                let Some(group) = backend.widgets.get(&horizontal) else {
+                    return false;
+                };
+                let (Some(v_button), Some(h_button)) = (
+                    backend.widgets.get(&v_one),
+                    backend.widgets.get(&h_one),
+                ) else {
+                    return false;
+                };
+                let (v_height, h_height) =
+                    (v_button.widget().height(), h_button.widget().height());
+                v_height >= 20 && h_height >= 20 && group.widget().height() > v_height + 8
+            }),
+            "the layout never settled: group={:?} v_one={:?} h_one={:?}",
+            backend
+                .widgets
+                .get(&horizontal)
+                .map(|widget| widget.widget().height()),
+            backend
+                .widgets
+                .get(&v_one)
+                .map(|widget| widget.widget().height()),
+            backend
+                .widgets
+                .get(&h_one)
+                .map(|widget| widget.widget().height())
+        );
+
+        let group_height = backend
+            .widgets
+            .get(&horizontal)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        let v_height = backend
+            .widgets
+            .get(&v_one)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        let h_height = backend
+            .widgets
+            .get(&h_one)
+            .map(|widget| widget.widget().height())
+            .unwrap_or(0);
+        assert!(
+            group_height > h_height + 8,
+            "the group must be stretched by its taller sibling for this \
+             check: group {group_height}px vs button {h_height}px"
+        );
+        assert!(
+            (h_height - v_height).abs() <= 2,
+            "a nested horizontal group's leaf must keep its natural cross \
+             size (h_one {h_height}px vs the vertical group's {v_height}px, \
+             group {group_height}px)"
+        );
+
+        // A direction flip re-applies the rule: the flipped group keeps its
+        // children laid out under the new orientation.
+        backend
+            .set_container_direction(horizontal, ContainerDirection::Vertical)
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| {
+                let Some(button) = backend.widgets.get(&h_one) else {
+                    return false;
+                };
+                button.widget().height() > 0
+            }),
+            "the flipped group never settled"
         );
     }
 }

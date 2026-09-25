@@ -43,7 +43,8 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    ContainerDirection, TaskEvent, TaskToken, TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
+    ContainerDirection, IconRole, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem,
+    TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -99,6 +100,63 @@ fn format_epoch(secs: u64) -> String {
         year += 1;
     }
     format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// Stable tool ids for the file manager's navigation toolbar (NPC-008e,
+/// B-394): application-owned values, so a rebuilt tool list keeps pointing at
+/// the same commands.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_BACK: ToolId = ToolId(1);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_FORWARD: ToolId = ToolId(2);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_UP: ToolId = ToolId(3);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_HOME: ToolId = ToolId(4);
+
+/// Navigation tools for the file manager's `WidgetKind::Toolbar` (B-394,
+/// ARTPROV-UI-003): art-provider icons with word labels, replacing the
+/// arrow glyphs that fell back to tofu boxes on fonts without them (B-482).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn nav_toolbar_items() -> Vec<ToolbarItem> {
+    let tool = |id: ToolId, label: &str, role: IconRole, tooltip: &str| {
+        ToolbarItem::Tool(
+            ToolSpec::new(id, label)
+                .with_icon(role)
+                .with_tooltip(tooltip),
+        )
+    };
+    vec![
+        tool(TOOL_BACK, "Back", IconRole::NavigateBack, "Back"),
+        tool(
+            TOOL_FORWARD,
+            "Forward",
+            IconRole::NavigateForward,
+            "Forward",
+        ),
+        tool(TOOL_UP, "Up", IconRole::NavigateUp, "Up one folder"),
+        tool(TOOL_HOME, "Home", IconRole::Home, "Home folder"),
+    ]
 }
 
 /// `Type | Size | Modified` rows for the file grid, from the filtered
@@ -808,6 +866,14 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsFileManager").expect("create backend");
     let mut ui = Ui::new(backend);
 
+    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // theme at startup and take their shell spacing from the theme scale, so
+    // one composition reads natively on every backend and stays reproducible
+    // for captures.
+    ui.set_theme_mode(ThemeMode::Dark)
+        .expect("apply dark theme");
+    let spacing = ui.theme().spacing;
+
     // --- Shell widgets -------------------------------------------------
     let window = ui
         .create(WidgetKind::Window, Some("File Manager"))
@@ -822,11 +888,21 @@ fn main() {
         .expect("create tab bar");
     ui.set_container_direction(tab_bar, ContainerDirection::Horizontal)
         .expect("tab bar direction");
-    let toolbar = ui
+    // NPC-008e toolbar adoption (B-394): navigation is a real
+    // `WidgetKind::Toolbar` with stable tool ids instead of an ad-hoc button
+    // row. The path and filter inputs ride beside it in the same row - the
+    // shared toolbar model carries tools and separators, not embedded
+    // controls.
+    let toolbar_row = ui
         .create(WidgetKind::Container, None)
+        .expect("create toolbar row");
+    ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal)
+        .expect("toolbar row direction");
+    let toolbar = ui
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.toolbar_items = nav_toolbar_items();
+        })
         .expect("create toolbar");
-    ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
-        .expect("toolbar direction");
     // Breadcrumbs get their own row: the navigation row already carries four
     // buttons plus the path and filter fields, and cramming the crumb chain
     // into it pushed the last crumbs past the window edge (B-482).
@@ -877,16 +953,6 @@ fn main() {
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("create cancel button");
 
-    let back_btn = ui
-        .create(WidgetKind::Button, Some("←"))
-        .expect("back button");
-    let forward_btn = ui
-        .create(WidgetKind::Button, Some("→"))
-        .expect("forward button");
-    let up_btn = ui.create(WidgetKind::Button, Some("↑")).expect("up button");
-    let home_btn = ui
-        .create(WidgetKind::Button, Some("⌂"))
-        .expect("home button");
     let path_input = ui.create(WidgetKind::TextInput, None).expect("path input");
     let filter_input = ui
         .create(WidgetKind::TextInput, None)
@@ -894,7 +960,7 @@ fn main() {
 
     ui.attach(window, column).expect("attach column");
     ui.attach(column, tab_bar).expect("attach tab bar");
-    ui.attach(column, toolbar).expect("attach toolbar");
+    ui.attach(column, toolbar_row).expect("attach toolbar row");
     ui.attach(column, crumb_bar).expect("attach breadcrumb bar");
     ui.attach(column, search_banner).expect("attach search banner");
     ui.attach(search_banner, search_banner_label)
@@ -908,12 +974,9 @@ fn main() {
     ui.attach(column, cancel_btn).expect("attach cancel");
     ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.attach(column, status).expect("attach status");
-    ui.attach(toolbar, back_btn).expect("attach back");
-    ui.attach(toolbar, forward_btn).expect("attach forward");
-    ui.attach(toolbar, up_btn).expect("attach up");
-    ui.attach(toolbar, home_btn).expect("attach home");
-    ui.attach(toolbar, path_input).expect("attach path");
-    ui.attach(toolbar, filter_input).expect("attach filter");
+    ui.attach(toolbar_row, toolbar).expect("attach toolbar");
+    ui.attach(toolbar_row, path_input).expect("attach path");
+    ui.attach(toolbar_row, filter_input).expect("attach filter");
     ui.set_container_direction(left_col, ContainerDirection::Vertical)
         .expect("left column direction");
     ui.attach(left_col, places).expect("attach places");
@@ -923,6 +986,25 @@ fn main() {
     ui.attach(right_area, grid).expect("attach grid");
     ui.attach(right_area, grid2).expect("attach grid2");
     ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
+
+    // Window gutters and bar rhythm from the theme spacing scale (DX-010):
+    // the root column insets the whole shell, the bars space their controls.
+    ui.set_container_padding(column, spacing.lg)
+        .expect("column padding");
+    ui.set_container_gap(column, spacing.md)
+        .expect("column gap");
+    ui.set_container_gap(tab_bar, spacing.sm)
+        .expect("tab bar gap");
+    ui.set_container_gap(toolbar_row, spacing.sm)
+        .expect("toolbar row gap");
+    ui.set_container_gap(crumb_bar, spacing.sm)
+        .expect("crumb bar gap");
+    ui.set_container_gap(search_banner, spacing.sm)
+        .expect("search banner gap");
+    ui.set_container_gap(left_col, spacing.sm)
+        .expect("left column gap");
+    ui.set_container_gap(right_area, spacing.sm)
+        .expect("right area gap");
 
     // --- Menu bar ------------------------------------------------------
     // FS-312/GH-032: every PRD shortcut is registered on its menu item, so
@@ -1217,14 +1299,6 @@ fn main() {
                 UiEvent::Clicked { widget_id } => {
                     if widget_id == cancel_btn {
                         actions.push(Action::CancelTask);
-                    } else if widget_id == back_btn {
-                        actions.push(Action::Back);
-                    } else if widget_id == forward_btn {
-                        actions.push(Action::Forward);
-                    } else if widget_id == up_btn {
-                        actions.push(Action::Up);
-                    } else if widget_id == home_btn {
-                        actions.push(Action::Home);
                     } else if widget_id == search_banner_close {
                         actions.push(Action::ExitSearch);
                     } else if widget_id == dialog.ok {
@@ -1243,6 +1317,17 @@ fn main() {
                         crumbs_snapshot.iter().find(|(id, _)| *id == widget_id)
                     {
                         actions.push(Action::Navigate(path.clone()));
+                    }
+                }
+                UiEvent::ToolActivated { widget_id, tool_id } if widget_id == toolbar => {
+                    if tool_id == TOOL_BACK {
+                        actions.push(Action::Back);
+                    } else if tool_id == TOOL_FORWARD {
+                        actions.push(Action::Forward);
+                    } else if tool_id == TOOL_UP {
+                        actions.push(Action::Up);
+                    } else if tool_id == TOOL_HOME {
+                        actions.push(Action::Home);
                     }
                 }
                 UiEvent::SelectionChanged {

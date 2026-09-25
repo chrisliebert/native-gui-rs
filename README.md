@@ -399,7 +399,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 - `gui_taborder` — CAP-002 focus traversal over a small form: creation-order tab order that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides, with a live status line and focus-event log. Headless twin: `mock_taborder`.
 - `gui_keyboard` — CAP-002c keyboard/IME stream: focus the message field and watch `KeyDown` → `Char` → `KeyUp` ordering, `CompositionChanged` preedits, commits, and contract guards in the log and counters. Headless twin: `mock_keyboard`.
 - `gui_access` — CAP-001 accessibility inspector: every control carries an accessible name/description through the shared API, and the readout shows role, announced name, projected state, and action vocabulary — the Delete row flips live as the disable toggle drives `set_enabled`. Headless twin: `mock_access`.
-- `gui_artprov` — CAP-004d stock art provider: role icons resolved per DPI variant (small/large at 2x) and theme mode (light/dark), Light/Dark buttons that re-resolve every preview, and a native-tier probe that shows real system icons (Win32 `LoadImageW`, GTK icon theme, Cocoa `NSImageName*`) or the typed `UnsupportedCapability` message. Headless twin: `mock_artprov`.
+- `gui_artprov` — CAP-004d stock art provider: role icons resolved per DPI variant (small/large at 2x) and theme mode (light/dark), Light/Dark buttons that re-resolve every preview, and ten native-tier probes that show real system icons (Win32 `SHGetStockIconInfo` shell art plus the legacy `IDI_QUESTION` resource, GTK icon theme with symbolic fallbacks, Cocoa SF Symbols with `NSImageName*` fallbacks) or the typed `UnsupportedCapability` message. Headless twin: `mock_artprov`.
 
 ## Contributing
 

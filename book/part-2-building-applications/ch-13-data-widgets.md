@@ -10,7 +10,7 @@ large data sets honest.
 **In this chapter:**
 
 - The data widget family and when to reach for each.
-- Row content APIs: items, rows, and virtual models.
+- Row content APIs: items, columns, keyed rows, and virtual models.
 - Selection: single, multi, activation, and identity rules.
 - Trees: `TreeItem` and the indented-rows first cut.
 - Grids: attributes, editors, renderers, spans — and the `DataGridModel` trait.
@@ -57,6 +57,19 @@ when the data changed (below).
 
 ![DataList widget with selection on Windows](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)
 *Figure 13.2: The DataList widget rendering homogeneous list items on Windows Win32 (gui_widget_data_list).*
+
+### Columns and keyed updates
+
+Two newer shared-model paths build on the same write. A `ListView` spec can carry
+**columns** (`ColumnSpec`: title plus optional width) and a matching `list_rows`
+matrix — an empty column list keeps the shipped single-column contract, missing
+trailing cells render empty, and extras are ignored (`B-528`). **Keyed updates**
+run the other way: `Ui::set_rows_keyed` diffs a keyed `RowSet` (`RowKey`
+identity), forwards only the changed rows, and returns a `RowDelta`; the
+companion reads `clear_selection`, `visible_anchor`, and `selected_row_key` keep
+selection and scroll position observable across the patch (`B-396`). `MockBackend`
+is the reference for both contracts; native mappings land per lane and are tracked
+in the backlog (`B-562`–`B-564`, `B-568`–`B-570`).
 
 ### Trees
 

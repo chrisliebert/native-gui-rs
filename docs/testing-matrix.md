@@ -86,6 +86,19 @@ bash scripts/verify_screenshot_manifest.sh              # L4 verify
 
 Windows/macOS cells are CI-only on this machine; run their equivalents on the native OS.
 
+### Stale example processes (LNK1104 class)
+
+A `gui_*` example left running holds `target\debug\examples\<name>.exe` and makes the next link step fail with `LNK1104: cannot open file` (B-481). The walkthrough runners (`scripts/run_widget_examples.sh`, `run_widget_examples_headless.sh`, `run_mock_widget_examples.sh`) and the Windows capture script tear down every example they spawn on all exit paths — normal completion, a failing example, Ctrl+C, SIGTERM/HUP — so an interrupted run no longer leaves one behind (B-566).
+
+Recover a process that survived anyway (an editor stop button, a killed shell):
+
+```powershell
+powershell -NoProfile -File scripts\check_stale_target_processes.ps1          # report; exits 1 while blocked
+powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill    # stop example blockers, keep editor servers
+```
+
+The checker reports every process whose executable lives under `target/`, classifies it (example, editor server, other), and spares editor-spawned `ngrs-mcp` servers unless `-IncludeEditorServers` is also passed. On WSL/Linux the equivalents are `pkill -f 'target/debug/examples'` or `fuser -k` on the binary path; then re-run the blocked link step.
+
 ## App-style example coverage
 
 App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` twins run under default features in CI via `scripts/run_mock_widget_examples.sh`; the `gui_*` entries run in L3 via the native run scripts.
@@ -121,6 +134,45 @@ and round-trip the result through `.ngrs-design.json`. The focused checks are:
 cargo check --example gui_wysiwyg_editor --features gtk-backend
 cargo run --example mock_wysiwyg_editor
 ```
+
+### Builder capture evidence (PLAN-011 / B-302)
+
+The builder (`gui_wysiwyg_editor`) owes a per-release evidence pair (builder
+plan Bet 5): an editor plus preview screenshot on every lane that can run it,
+refreshed with the release and view-checked against the polish registry
+(`docs/wysiwyg-builder-five-year-plan.md` section 6.3). Editor captures are the
+standard lane cells and refresh like any other app:
+
+```bash
+# Windows (native; the script builds with the backend feature itself)
+powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor
+# Linux (Xvfb; on the project's WSL lane export CARGO_TARGET_DIR=/root/ngrs-target first)
+bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor
+```
+
+macOS stays Mac-gated until the capture lane lands (B-441/B-448 family).
+
+The preview window (`View > Run Preview` opens a second native window rendered
+from the same design) has no capture hook yet. A scripted run can open and
+capture it: on Win32, walk the menu bar for the item whose label contains
+`Run Preview` and post its `WM_COMMAND` (posting a `File > Templates` entry
+first seeds a non-empty design so the preview shows real content); on GTK the
+`View` popup is a real X window (`Run Preview` is its first item) reachable
+with coordinate clicks. Both routes were proven in scratch probes on
+2026-09-25; runner support is B-577. Until it lands, capture the preview
+window manually on each lane and keep the pair with the release evidence.
+
+Viewer checks before signing a release (apply to both captures):
+
+- every workspace pane is present (palette, tree, canvas, inspector, tab strip) and none is clipped or collapsed (shell-layout registry item, closed on Win32 by B-252);
+- text is not cut off at pane or window edges and panes do not overlap;
+- themed foreground/background pairs stay token-correct (contrast registry item B-253);
+- the frame matches the current example (workspace chrome, tab count, status line `n node(s)`) rather than a pre-release state (stale-screenshot item B-254);
+- finish with `bash scripts/verify_screenshot_manifest.sh` and `python scripts/update_screenshot_gallery.py --verify`.
+
+Current evidence: editor cells re-captured 2026-09-25 (L6, B-302) on the
+Windows and Linux lanes; the preview half is captured per release until
+B-577 lands.
 
 The controls-lab pair covers catalog filtering (search + category), row selection,
 preview state changes (text/value/enabled/visible), event-log formatting, and
@@ -321,6 +373,7 @@ Rules:
 - Every `screenshot` path must resolve to an existing PNG.
 - Every image reference in the [Screenshot Gallery](screenshot-gallery.md) must resolve to a manifest entry.
 - `scripts/verify_screenshot_manifest.sh` enforces all three and exits non-zero on any mismatch.
+- Content drift (a capture that still exists but no longer matches its blessed baseline) is enforced separately by the [Visual Regression Policy](visual-regression.md) and the `visual-regression` CI job (`scripts/visual_regression.py`).
 
 ## How to add a feature screenshot
 

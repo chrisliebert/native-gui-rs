@@ -11,7 +11,7 @@
 mod wizard_core;
 
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind};
 use wizard_core::{Page, Plan, WizardState};
 
 /// Widget ids created by [`build_widgets`].
@@ -62,6 +62,21 @@ impl WizardApp {
 
 /// Builds the widget tree; returns the ids the event loop works with.
 fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<Ids> {
+    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // theme at startup and take their shell insets and rhythm from the theme
+    // spacing scale, so the layout reads natively on every backend.
+    ui.set_theme_mode(ThemeMode::Dark)?;
+    let theme = ui.theme().clone();
+    let spacing = theme.spacing;
+    let margin = spacing.xl; // window gutter
+    let content_width = 720 - 2 * margin;
+    let title_height = 34;
+    let page_top = spacing.md + title_height + spacing.md;
+    let nav_y = page_top + 360 + spacing.lg;
+    let cancel_x = 720 - margin - 100;
+    let next_x = cancel_x - spacing.md - 100;
+    let back_x = next_x - spacing.md - 100;
+
     let window = ui
         .create(WidgetKind::Window, Some("Setup Wizard"))
         .expect("window should be created");
@@ -71,16 +86,25 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Label, Some(state.page().title()))
         .expect("title should be created");
     ui.attach(window, title).expect("attach title");
-    ui.set_position(title, 20, 12).expect("position title");
-    ui.set_size(title, 680, 28).expect("size title");
+    ui.set_position(title, margin, spacing.md)
+        .expect("position title");
+    ui.set_size(title, content_width, title_height)
+        .expect("size title");
+    ui.set_theme_override(
+        title,
+        ThemeOverride::FontSize(theme.typography.heading_size),
+    )
+    .expect("title typography");
 
     // --- Details page -------------------------------------------------------
     let details = ui
         .create(WidgetKind::Container, None)
         .expect("details page should be created");
     ui.attach(window, details).expect("attach details page");
-    ui.set_position(details, 20, 50).expect("position details");
-    ui.set_size(details, 680, 360).expect("size details");
+    ui.set_position(details, margin, page_top)
+        .expect("position details");
+    ui.set_size(details, content_width, 360)
+        .expect("size details");
 
     let name_label = ui
         .create(WidgetKind::Label, Some("Name"))
@@ -121,9 +145,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("plan page should be created");
     ui.attach(window, plan_page).expect("attach plan page");
-    ui.set_position(plan_page, 20, 50)
+    ui.set_position(plan_page, margin, page_top)
         .expect("position plan page");
-    ui.set_size(plan_page, 680, 360).expect("size plan page");
+    ui.set_size(plan_page, content_width, 360)
+        .expect("size plan page");
 
     let plan_label = ui
         .create(WidgetKind::Label, Some("Plan"))
@@ -154,8 +179,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("billing page should be created");
     ui.attach(window, billing).expect("attach billing page");
-    ui.set_position(billing, 20, 50).expect("position billing");
-    ui.set_size(billing, 680, 360).expect("size billing");
+    ui.set_position(billing, margin, page_top).expect("position billing");
+    ui.set_size(billing, content_width, 360).expect("size billing");
 
     let card_label = ui
         .create(WidgetKind::Label, Some("Card number"))
@@ -179,8 +204,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("review page should be created");
     ui.attach(window, review).expect("attach review page");
-    ui.set_position(review, 20, 50).expect("position review");
-    ui.set_size(review, 680, 360).expect("size review");
+    ui.set_position(review, margin, page_top).expect("position review");
+    ui.set_size(review, content_width, 360).expect("size review");
 
     let summary_rows = state.summary();
     let mut summary_ids = [WidgetId(0); 4];
@@ -209,8 +234,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("done page should be created");
     ui.attach(window, done).expect("attach done page");
-    ui.set_position(done, 20, 50).expect("position done page");
-    ui.set_size(done, 680, 360).expect("size done page");
+    ui.set_position(done, margin, page_top).expect("position done page");
+    ui.set_size(done, content_width, 360).expect("size done page");
 
     let done_label = ui
         .create(WidgetKind::Label, Some("Setup complete."))
@@ -232,7 +257,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Button, Some("Back"))
         .expect("back button should be created");
     ui.attach(window, back).expect("attach back button");
-    ui.set_position(back, 380, 430)
+    ui.set_position(back, back_x, nav_y)
         .expect("position back button");
     ui.set_size(back, 100, 32).expect("size back button");
 
@@ -240,7 +265,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Button, Some("Next"))
         .expect("next button should be created");
     ui.attach(window, next).expect("attach next button");
-    ui.set_position(next, 490, 430)
+    ui.set_position(next, next_x, nav_y)
         .expect("position next button");
     ui.set_size(next, 100, 32).expect("size next button");
 
@@ -248,7 +273,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button should be created");
     ui.attach(window, cancel).expect("attach cancel button");
-    ui.set_position(cancel, 600, 430)
+    ui.set_position(cancel, cancel_x, nav_y)
         .expect("position cancel button");
     ui.set_size(cancel, 100, 32).expect("size cancel button");
 
@@ -256,9 +281,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Label, Some(""))
         .expect("status label should be created");
     ui.attach(window, status).expect("attach status label");
-    ui.set_position(status, 20, 470)
+    ui.set_position(status, margin, nav_y + 32 + spacing.md)
         .expect("position status label");
-    ui.set_size(status, 680, 24).expect("size status label");
+    ui.set_size(status, content_width, 24)
+        .expect("size status label");
 
     let ids = Ids {
         window,

@@ -34,12 +34,12 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.7 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 7.2 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 8.1 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.8 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 6.9 | polished* |
-| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 7.8 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 7.0 | polished* |
+| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.2 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.9 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 5.2 | polished* |
@@ -87,21 +87,25 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.9 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.1 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 2.2 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.1 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-09-24 (after the Pass 69 doctoral defense applied remediations —
-the Re-Entrancy Isolation Theorem in Chapter 4, the Backpressure Taxonomy in Chapter 15,
-and the formal Contract Invariants and Operational Semantics in Chapter 17; earlier the
-Pass 68 FS-313 background-transfer sync in Chapter 29, the Pass 67 FS-312 keyboard-contract sync,
-and earlier polish passes):
+Measured 2026-09-25 (after the Pass 70 maintenance sync — the ch-12 plural-family
+wording for the Polish/East-Slavic split (`B-560`), the ch-08 imperative-size and
+Win32 DPI-awareness updates (`B-552`/`B-559`), and the ch-13 column/keyed-row
+documentation (`B-528`/`B-396`); earlier the Pass 69 doctoral defense applied
+remediations — the Re-Entrancy Isolation Theorem in Chapter 4, the Backpressure
+Taxonomy in Chapter 15, and the formal Contract Invariants and Operational
+Semantics in Chapter 17; earlier the Pass 68 FS-313 background-transfer sync in
+Chapter 29 and the Pass 67 FS-312 keyboard-contract sync):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-78,641 words ≈ **262.1 pages** (`python scripts/check_book.py --pages` is
-authoritative).
+79,778 words ≈ **265.9 pages** (`python scripts/check_book.py --pages` is
+authoritative). The section totals and the touched chapter rows are resynced to
+this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
 maintenance cycles (B-377); the per-chapter gap is the Target-vs-Current column
@@ -110,14 +114,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 35.6 |
-| Part II | 138 | 84.0 |
-| Part III | 104 | 48.2 |
-| Part IV | 68 | 32.4 |
+| Part I | 68 | 36.2 |
+| Part II | 138 | 85.7 |
+| Part III | 104 | 48.0 |
+| Part IV | 68 | 33.0 |
 | Part V | 74 | 29.0 |
-| Part VI | 26 | 11.1 |
-| Appendices | 35 | 14.9 |
-| **Total** | **523** | **262.1** |
+| Part VI | 26 | 11.3 |
+| Appendices | 35 | 15.0 |
+| **Total** | **523** | **265.9** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

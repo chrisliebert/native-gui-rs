@@ -29,6 +29,15 @@
 //!    boxes, progress bars, track bars, and friends, and restores the
 //!    modern system font. It also registers the `SysLink` window class.
 //!
+//! 3. Per-Monitor v2 DPI awareness (`dpiAware` = `true/pm` plus
+//!    `dpiAwareness` = `PerMonitorV2`, via `/MANIFESTINPUT`). Why: without a
+//!    declaration Windows runs the process DPI-unaware, so `GetDpiForWindow`
+//!    reports the virtualized 96, the lane's DPI-scaled metrics never scale,
+//!    and scaled displays get a bitmap-stretched (blurry) app - the
+//!    WINDPI-001 gap filed as backlog B-559. Test binaries and downstream
+//!    apps carry no manifest, so `Win32Backend::new` also declares the same
+//!    context at runtime.
+//!
 //! Scope and safety:
 //! * Only for `target_os = "windows"` with `target_env = "msvc"`, because
 //!   `/MANIFEST*` are MSVC `link.exe` options; MinGW/GNU and non-Windows
@@ -57,6 +66,12 @@ const MANIFEST_INPUT: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone=
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*" />
     </dependentAssembly>
   </dependency>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{e2011457-1546-43c5-a5fe-008deee3d3f0}" />
