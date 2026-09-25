@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::access::AccessibilitySpec;
+use crate::artprov::IconRole;
 use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDialogData};
 use crate::toolbar::{ToolbarItem, ToolbarOrientation};
@@ -158,6 +159,9 @@ pub enum WidgetProperty {
     ImageSource,
     /// Image scaling mode (`Image`).
     ImageFit,
+    /// Button art: optional stock-art role rendered beside the label
+    /// (`Button`, `FileChooserDialog`; ARTPROV-UI-005).
+    ButtonIcon,
     /// File chooser pick mode (`FileChooserDialog`).
     FileChooserMode,
     /// Colour-dialog preferences (`ColorDialog`).
@@ -239,6 +243,7 @@ impl WidgetProperty {
         WidgetProperty::AlertLevel,
         WidgetProperty::ImageSource,
         WidgetProperty::ImageFit,
+        WidgetProperty::ButtonIcon,
         WidgetProperty::FileChooserMode,
         WidgetProperty::ColorDialogData,
         WidgetProperty::FontDialogData,
@@ -310,6 +315,9 @@ impl WidgetProperty {
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
+            WidgetProperty::ButtonIcon => {
+                &[WidgetKind::Button, WidgetKind::FileChooserDialog]
+            }
             WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
             WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
             WidgetProperty::FontDialogData => &[WidgetKind::FontDialog],
@@ -382,6 +390,7 @@ impl WidgetProperty {
             WidgetProperty::AlertLevel => "set_alert_level",
             WidgetProperty::ImageSource => "set_image_source",
             WidgetProperty::ImageFit => "set_image_fit",
+            WidgetProperty::ButtonIcon => "set_icon",
             WidgetProperty::FileChooserMode => "set_file_chooser_mode",
             WidgetProperty::ColorDialogData => "set_color_dialog_data",
             WidgetProperty::FontDialogData => "set_font_dialog_data",
@@ -974,6 +983,9 @@ pub struct WidgetSpec {
     pub image_source: Option<String>,
     /// How the image scales into its widget bounds (PG-102).
     pub image_fit: ImageFit,
+    /// Optional stock-art icon role rendered beside the button label
+    /// (ARTPROV-UI-005): `Button` and `FileChooserDialog` only.
+    pub icon: Option<IconRole>,
     /// What the file chooser dialog lets the user pick (PG-103).
     pub file_chooser_mode: FileChooserMode,
     /// Optional date metadata (`YYYY-MM-DD`).
@@ -1054,6 +1066,7 @@ impl WidgetSpec {
             file_drop_target: false,
             image_source: None,
             image_fit: ImageFit::default(),
+            icon: None,
             file_chooser_mode: FileChooserMode::default(),
             date_value: None,
             link_url: None,
