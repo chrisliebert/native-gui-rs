@@ -3,9 +3,9 @@ use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
     AccessibilityState, AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData,
     ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
-    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, Theme, ThemeCapabilities, ThemeMode,
-    ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui,
-    UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, TaskCommand, TaskEvent, Theme,
+    ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
+    ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -1225,6 +1225,59 @@ fn functional_modal_loop_models_a_confirm_dialog_reentrantly() {
         order,
         ["dialog-confirmed", "queued-click"],
         "the queued click drains only after the modal loop closes"
+    );
+}
+
+#[test]
+fn functional_task_aborts_surface_after_widget_teardown() {
+    use native_gui_rs::async_ui::{TaskAbortReason, TaskCommandKind};
+    use std::time::Duration;
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let doomed = ui.create(WidgetKind::Label, Some("doomed")).unwrap();
+    let proxy = ui.task_proxy();
+    let token = proxy.start_task();
+
+    // A worker commits through the lossless path while the UI thread tears
+    // the widget down: the bounded send still succeeds, and the UI thread
+    // must surface an abort instead of swallowing the commit (ASYNC-009).
+    let worker_proxy = proxy.clone();
+    let worker_token = token.clone();
+    let worker = std::thread::spawn(move || {
+        worker_proxy
+            .send_lossless(
+                TaskCommand::SetText {
+                    widget_id: doomed,
+                    text: "final".to_owned(),
+                },
+                Duration::from_secs(5),
+            )
+            .expect("the lossless send is accepted by the bounded queue");
+        worker_proxy
+            .finish_lossless(&worker_token, Duration::from_secs(5))
+            .expect("the completion token still lands");
+    });
+
+    ui.remove(doomed).expect("tear the widget down mid-flight");
+    worker.join().expect("worker thread");
+
+    let report = ui.drain_task_commands();
+    assert_eq!(report.applied, 1, "only the lifecycle token applies");
+    assert_eq!(report.rejected, 1, "the tombstoned commit is rejected");
+
+    let events: Vec<UiEvent> = std::iter::from_fn(|| ui.poll_event().expect("poll")).collect();
+    assert_eq!(
+        events,
+        vec![
+            UiEvent::Task(TaskEvent::Aborted {
+                widget_id: doomed,
+                command: TaskCommandKind::SetText,
+                reason: TaskAbortReason::WidgetRemoved,
+            }),
+            UiEvent::Task(TaskEvent::Finished { task: token.id() }),
+        ],
+        "no lossless token is silently dropped: the abort precedes the completion"
     );
 }
 

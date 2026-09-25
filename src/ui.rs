@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use crate::access::AccessibilitySpec;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
 use crate::async_ui::{
-    TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
+    TaskAbortReason, TaskCommand, TaskDrainReport, TaskEvent, UiProxy,
+    DEFAULT_TASK_QUEUE_CAPACITY,
 };
 use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
@@ -2253,9 +2254,11 @@ impl<B: Backend> Ui<B> {
     ///
     /// Widget commands go through the same `set_*` paths as direct calls, so
     /// shared specs and native widgets stay in sync; a command for a removed
-    /// widget counts as rejected instead of panicking. Lifecycle commands
-    /// queue `UiEvent::Task` notifications for the next `wait_event` /
-    /// `poll_event` call. The event functions call this automatically; call
+    /// widget is rejected instead of panicking and emits a
+    /// [`TaskEvent::Aborted`] dead-letter notification, so a teardown race
+    /// can never swallow a worker's commit silently (ASYNC-009). Lifecycle
+    /// commands queue `UiEvent::Task` notifications for the next `wait_event`
+    /// / `poll_event` call. The event functions call this automatically; call
     /// it directly before screenshots or assertions.
     pub fn drain_task_commands(&mut self) -> TaskDrainReport {
         let mut report = TaskDrainReport::default();
@@ -2268,52 +2271,58 @@ impl<B: Backend> Ui<B> {
         }
 
         for command in queued {
-            match command {
+            match &command {
                 TaskCommand::SetText { widget_id, text } => {
-                    let result = self.set_text(widget_id, &text);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_text(*widget_id, text);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetValue { widget_id, value } => {
-                    let result = self.set_value(widget_id, value);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_value(*widget_id, *value);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetChecked { widget_id, checked } => {
-                    let result = self.set_checked(widget_id, checked);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_checked(*widget_id, *checked);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetEnabled { widget_id, enabled } => {
-                    let result = self.set_enabled(widget_id, enabled);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_enabled(*widget_id, *enabled);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetVisible { widget_id, visible } => {
-                    let result = if visible {
-                        self.show(widget_id)
+                    let result = if *visible {
+                        self.show(*widget_id)
                     } else {
-                        self.hide(widget_id)
+                        self.hide(*widget_id)
                     };
-                    Self::note_task_outcome(result, &mut report);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetDataListItems { widget_id, items } => {
-                    let result = self.set_data_list_items(widget_id, &items);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_data_list_items(*widget_id, items);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::SetDataGridRows { widget_id, rows } => {
-                    let result = self.set_data_grid_rows(widget_id, &rows);
-                    Self::note_task_outcome(result, &mut report);
+                    let result = self.set_data_grid_rows(*widget_id, rows);
+                    self.note_task_outcome(&command, result, &mut report);
                 }
                 TaskCommand::Progress { task, value } => {
                     self.pending_events
-                        .push_back(UiEvent::Task(TaskEvent::Progress { task, value }));
+                        .push_back(UiEvent::Task(TaskEvent::Progress {
+                            task: *task,
+                            value: *value,
+                        }));
                     report.applied += 1;
                 }
                 TaskCommand::Finished { task } => {
                     self.pending_events
-                        .push_back(UiEvent::Task(TaskEvent::Finished { task }));
+                        .push_back(UiEvent::Task(TaskEvent::Finished { task: *task }));
                     report.applied += 1;
                 }
                 TaskCommand::Failed { task, message } => {
                     self.pending_events
-                        .push_back(UiEvent::Task(TaskEvent::Failed { task, message }));
+                        .push_back(UiEvent::Task(TaskEvent::Failed {
+                            task: *task,
+                            message: message.clone(),
+                        }));
                     report.applied += 1;
                 }
             }
@@ -2322,10 +2331,33 @@ impl<B: Backend> Ui<B> {
         report
     }
 
-    fn note_task_outcome(result: GuiResult<()>, report: &mut TaskDrainReport) {
+    /// Records one command's outcome, emitting the dead-letter event for
+    /// widget commands that did not apply (ASYNC-009, B-527): counting them
+    /// in `rejected` alone hid teardown races from applications.
+    fn note_task_outcome(
+        &mut self,
+        command: &TaskCommand,
+        result: GuiResult<()>,
+        report: &mut TaskDrainReport,
+    ) {
         match result {
             Ok(()) => report.applied += 1,
-            Err(_) => report.rejected += 1,
+            Err(error) => {
+                report.rejected += 1;
+                if let Some((widget_id, kind)) = command.widget_target() {
+                    let reason = if self.widgets.contains_key(&widget_id) {
+                        TaskAbortReason::Refused(error)
+                    } else {
+                        TaskAbortReason::WidgetRemoved
+                    };
+                    self.pending_events
+                        .push_back(UiEvent::Task(TaskEvent::Aborted {
+                            widget_id,
+                            command: kind,
+                            reason,
+                        }));
+                }
+            }
         }
     }
 
@@ -5285,7 +5317,7 @@ mod tests {
 
     #[test]
     fn drain_rejects_commands_for_removed_widgets() {
-        use crate::async_ui::TaskDrainReport;
+        use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
 
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -5315,6 +5347,78 @@ mod tests {
             Some("kept")
         );
         assert!(ui.widget(doomed).is_none());
+
+        // ASYNC-009 (B-527): the rejection is never silent - the aborted
+        // command surfaces as a dead-letter event instead.
+        let event = ui.poll_event().expect("poll").expect("abort event");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Aborted {
+                widget_id: doomed,
+                command: TaskCommandKind::SetText,
+                reason: TaskAbortReason::WidgetRemoved,
+            })
+        );
+        assert!(
+            ui.poll_event().expect("poll").is_none(),
+            "exactly one dead-letter event per aborted command"
+        );
+    }
+
+    #[test]
+    fn drain_reports_live_refusals_and_keeps_aborts_in_post_order() {
+        use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("plain"))
+            .expect("label should be created");
+        let doomed = ui
+            .create(WidgetKind::Label, Some("doomed"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+
+        // A live target refuses `set_checked` on a Label; a tombstoned target
+        // refuses the final commit; the completion token follows both.
+        proxy.set_checked(label, true).expect("post");
+        ui.remove(doomed).expect("remove should succeed");
+        proxy.set_text(doomed, "final").expect("post");
+        proxy
+            .finish_lossless(&token, std::time::Duration::from_secs(1))
+            .expect("post");
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 1,
+                rejected: 2,
+            }
+        );
+        assert_eq!(ui.widget(label).and_then(|spec| spec.checked), None);
+
+        // Post order: live refusal, tombstone, lifecycle token - nothing is
+        // dropped or reordered.
+        let events: Vec<UiEvent> = std::iter::from_fn(|| ui.poll_event().expect("poll")).collect();
+        assert_eq!(
+            events,
+            vec![
+                UiEvent::Task(TaskEvent::Aborted {
+                    widget_id: label,
+                    command: TaskCommandKind::SetChecked,
+                    reason: TaskAbortReason::Refused(GuiError::UnsupportedWidget("set_checked")),
+                }),
+                UiEvent::Task(TaskEvent::Aborted {
+                    widget_id: doomed,
+                    command: TaskCommandKind::SetText,
+                    reason: TaskAbortReason::WidgetRemoved,
+                }),
+                UiEvent::Task(TaskEvent::Finished { task: token.id() }),
+            ]
+        );
     }
 
     #[test]
