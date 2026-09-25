@@ -289,7 +289,7 @@ the site and, if user-visible, a note in `docs/widget-reference.md`.**
    (`.github/workflows/ci.yml`) to see what gets compiled and tested beyond your
    host.
 
-*Sources:* `src/backend/windows_win32.rs`, `docs/backend-development.md`,
+*Sources:* `src/backend/windows_win32.rs`, `docs/guides/backend-development.md`,
 `scripts/capture_windows_screenshots.ps1`, `.github/workflows/ci.yml`.
 
 **Next:** [Chapter 20 — GTK4: Real Controls on Linux](ch-20-gtk-backend.md) →

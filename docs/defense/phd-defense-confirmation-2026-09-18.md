@@ -551,7 +551,7 @@ The committee issues two mandatory revisions that must be resolved before the de
    - Run Miri on the core library (0-unsafe core should be Miri-clean)
    - Run AddressSanitizer on the Win32 and GTK backends
    - Run UndefinedBehaviorSanitizer on the GTK backend
-   - Publish results in `docs/benchmark-results.md` or a new `docs/safety-evidence.md`
+   - Publish results in `docs/benchmarks/benchmark-results.md` or a new `docs/quality/safety-evidence.md`
 
 ### Recommended Revisions (non-blocking)
 

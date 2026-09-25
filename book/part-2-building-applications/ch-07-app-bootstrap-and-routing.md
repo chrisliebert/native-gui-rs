@@ -87,7 +87,7 @@ only step 1 differs, and it is compiled once per build.
 
 > **Honesty.** `run` drives a *blocking* desktop event loop. Mobile hosts are a
 > documented future architecture with host-driven lifecycle instead
-> (`docs/mobile-platform-five-year-plan.md`); do not design shared code around
+> (`docs/platforms/mobile-platform-five-year-plan.md`); do not design shared code around
 > `App::update` for mobile targets yet.
 
 ## Typed routing with `Routes<M>`

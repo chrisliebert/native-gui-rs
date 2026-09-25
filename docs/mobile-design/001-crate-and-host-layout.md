@@ -7,7 +7,7 @@
 >
 > **Backlog row:** `B-132` — MOB-DESIGN-001 mobile crate and host-project layout RFC.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 ("Shared
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 ("Shared
 > architecture target" and "What 'portable mobile' means" items 4-5), section 3
 > (Bet 1 substrate), section 5 (strategic debt: generated bindings only after both
 > prototypes expose the ABI), section 6 (NOT-doing items 2, 4, 6), section 7
@@ -50,7 +50,7 @@ the portable prelude.
 | # | Decision | Rationale |
 |---|----------|-----------|
 | D1 | `src/mobile/` is the **portable substrate**: lifecycle state types, viewport metrics, capabilities, resource handles, `UiHost`/`Application`, and the Mock simulator. It has **zero platform dependencies** and is compiled **by default** (no feature flag). | B-140 acceptance requires lifecycle/proxy edge cases to run in default-feature CI with no Android/iOS SDKs; plain data types add no compile cost or platform coupling. Rejected alternative: a default-off `mobile` feature (would force mobile test lanes to add a feature and split every `#[cfg]`). |
-| D2 | `src/backend/android.rs` and `src/backend/ios.rs` are the host backends. They are gated `cfg(all(target_os = "android", feature = "android-backend"))` and `cfg(all(target_os = "ios", feature = "ios-backend"))`, mirroring the existing `linux_gtk`/`windows_win32`/`macos_cocoa` pattern. | Matches the established backend conventions in `src/backend/mod.rs` and `docs/backend-development.md`; a backend module only ever compiles for its own OS **with** its feature. |
+| D2 | `src/backend/android.rs` and `src/backend/ios.rs` are the host backends. They are gated `cfg(all(target_os = "android", feature = "android-backend"))` and `cfg(all(target_os = "ios", feature = "ios-backend"))`, mirroring the existing `linux_gtk`/`windows_win32`/`macos_cocoa` pattern. | Matches the established backend conventions in `src/backend/mod.rs` and `docs/guides/backend-development.md`; a backend module only ever compiles for its own OS **with** its feature. |
 | D3 | Cargo features: `android-backend` and `ios-backend`, each pulling only target-gated optional dependencies. No feature gates the substrate. | Feature names follow `gtk-backend`/`windows-backend`/`cocoa-backend`. Never enable both new features on one host (same rule as today's two desktop backends). |
 | D4 | Mobile platform crates (`jni`, NDK crates, `objc2*`) appear **only** under `[target.'cfg(target_os = "…")'.dependencies]` and only via their feature. Desktop feature graphs must never contain them. | Row B-132 must-have; disconfirmed per §11 with `cargo metadata`. |
 | D5 | Kotlin/Java glue lives only under `mobile/android/**`; Swift/Objective-C glue only under `mobile/apple/**`. No Kotlin/Java/Swift/ObjC file may live under `src/`, `examples/`, or `mobile/reference/`. | Plan section 2 "host-private" rule; keeps review scopes clean. |

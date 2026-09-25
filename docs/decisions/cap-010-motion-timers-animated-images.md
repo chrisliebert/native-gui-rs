@@ -4,8 +4,8 @@
 - **Status:** **design contract landed 2026-09-25 - implementation NOT started.** This document
   is the acceptance contract an implementation row must satisfy. Names introduced in section 3
   do not exist in `src/` yet unless section 2 lists them as shipped.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`animate`; detail row at line 120, summary
-  row at line 96), `docs/product-improvements-roadmap.md` (M12, lines 30/73),
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`animate`; detail row at line 120, summary
+  row at line 96), `docs/roadmaps/product-improvements-roadmap.md` (M12, lines 30/73),
   `src/async_ui.rs` (B-149 proxy/wake), `src/ui.rs` (event loop, canvas setters),
   `src/events.rs`, `src/error.rs`, `src/backend/mock.rs` (5 ms condvar park, B-520 modal
   loops), `src/backend/linux_gtk.rs` / `src/backend/windows_win32.rs` /

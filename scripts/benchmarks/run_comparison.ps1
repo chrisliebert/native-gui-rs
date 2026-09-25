@@ -464,13 +464,13 @@ standalone crates and are deliberately outside the native-gui-rs workspace, so
 On non-Windows hosts the script still regenerates the binary-size column and
 marks window-based cells `not-run (window measurement is Windows-only)`; GTK /
 Cocoa numbers for the native-gui-rs lane belong to those platforms' own lanes,
-matching the per-lane evidence rules in `docs/benchmark-results.md`.
+matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
 
 ## What this does *not* claim
 
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
   are only meaningful inside each framework's own event model. The
-  native-gui-rs side lives in `docs/benchmark-results.md` (B-326).
+  native-gui-rs side lives in `docs/benchmarks/benchmark-results.md` (B-326).
 - Electron runtime + minimal app are measured in the section above (B-357,
   landed 2026-09-25). Electron packaging beyond npm (electron-builder/forge
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay

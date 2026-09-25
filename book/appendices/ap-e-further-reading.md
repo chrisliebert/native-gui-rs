@@ -6,35 +6,35 @@ The docs map is `docs/README.md`; it states the source-of-truth rules and every
 maintained entry point. The parts of it this book draws on most:
 
 **Start here**
-- `docs/tutorial.md` — the guided version of Part I's first app.
-- `docs/cookbook.md` — task recipes with code (bootstrap, routing, dialogs,
+- `docs/guides/tutorial.md` — the guided version of Part I's first app.
+- `docs/guides/cookbook.md` — task recipes with code (bootstrap, routing, dialogs,
   persistence, background work, menus, theming, accessibility).
 - `docs/example-gallery.md` — text index of runnable examples and their
   headless twins (screenshots live in the gallery).
 - `docs/widget-reference.md` — the canonical per-widget reference (Appendix A's
   source).
-- `docs/test-plan.md`, `docs/testing-matrix.md` — test levels, lanes, and live
+- `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md` — test levels, lanes, and live
   status (Chapter 24).
 
 **Design and architecture**
-- `docs/backend-development.md` — the maintainer's guide to the lanes (Chapters
+- `docs/guides/backend-development.md` — the maintainer's guide to the lanes (Chapters
   19–21's source).
 - `docs/widget-expansion-roadmap.md` — doc-first designs for new widgets and
   capabilities (Chapter 23).
-- `docs/canvas-api-rfc.md` — the drawing model (Chapter 14).
-- `docs/wysiwyg-editor-design.md` + `docs/wysiwyg-coverage.md` — the builder
+- `docs/design/canvas-api-rfc.md` — the drawing model (Chapter 14).
+- `docs/design/wysiwyg-editor-design.md` + `docs/design/wysiwyg-coverage.md` — the builder
   (Chapter 32).
-- `docs/advanced-controls-five-year-plan.md`, `docs/advanced-controls-test-plan.md`,
+- `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
   `docs/spikes/advanced-control-architecture-rfc.md` — the advanced program
   (Chapter 28).
-- `docs/mobile-platform-five-year-plan.md`, `docs/five-year-concurrent-execution-plan.md`,
-  `docs/wysiwyg-builder-five-year-plan.md` — the horizon documents (Chapter 35).
+- `docs/platforms/mobile-platform-five-year-plan.md`, `docs/roadmaps/five-year-concurrent-execution-plan.md`,
+  `docs/roadmaps/wysiwyg-builder-five-year-plan.md` — the horizon documents (Chapter 35).
 - `plan/infrastructure-testing-matrix-1.md` — matrix cells and test levels.
 
 **Product and evidence**
-- `prd.md` + feature PRDs (`docs/prd-file-manager.md`, `prd-paint-app.md`,
-  `prd-photo-gallery.md`) — scope and acceptance criteria (Part V).
-- `docs/benchmark-results.md`, `docs/benchmarks/comparison.md` — performance
+- `prd.md` + feature PRDs (`docs/prds/prd-file-manager.md`, `docs/prds/prd-paint-app.md`,
+  `docs/prds/prd-photo-gallery.md`) — scope and acceptance criteria (Part V).
+- `docs/benchmarks/benchmark-results.md`, `docs/benchmarks/comparison.md` — performance
   evidence with regeneration commands (Chapter 26).
 - `docs/screenshot-gallery.md` — the single visual gallery
   (Chapter 25).
@@ -45,7 +45,7 @@ maintained entry point. The parts of it this book draws on most:
 - `docs/defense/prd-critical-analysis.md`, `docs/defense/notepad-calculator-defense-analysis.md`,
   `docs/defense/phd-defense-review-board-remediation.md` — findings and remediations that
   Chapters 6 and 27 cite.
-- `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`
+- `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`
   — toolkit coverage maps (Chapter 33).
 
 ## The book's own sources

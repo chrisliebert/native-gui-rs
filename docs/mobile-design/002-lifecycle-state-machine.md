@@ -6,7 +6,7 @@
 > **Backlog row:** `B-133` — MOB-DESIGN-002 lifecycle state machine and callback
 > contract.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 (pillar P1,
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 (pillar P1,
 > the "Shared architecture target" sketch, MOB-C01/MOB-C02), section 3 (Bet 1
 > success and kill criteria), section 4 (critical path: lifecycle RFC before any
 > widget work), section 8 (Y1 Q1-Q4 gates), section 10 (Recommendation 1).

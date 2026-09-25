@@ -6,7 +6,7 @@
 //! state), the versioned ratings/settings store, and the tile-grid math —
 //! never a `Ui` or a backend type, so every rule is unit-testable headlessly.
 //!
-//! Design: `docs/prd-photo-gallery.md` sections 7.2-7.5. The shell (PG-112)
+//! Design: `docs/prds/prd-photo-gallery.md` sections 7.2-7.5. The shell (PG-112)
 //! and the full walkthrough (PG-114) consume this module.
 
 #![allow(dead_code)]

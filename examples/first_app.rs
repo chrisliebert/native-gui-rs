@@ -1,4 +1,4 @@
-//! The tutorial's "first app in about 30 lines" (DX-008, `docs/tutorial.md`).
+//! The tutorial's "first app in about 30 lines" (DX-008, `docs/guides/tutorial.md`).
 //!
 //! One `main`, no `#[cfg]`, no direct backend construction: [`app::run`]
 //! selects the compile-time backend and owns the event loop. The button is

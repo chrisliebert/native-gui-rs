@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Automated Mobile (Android & iOS) Screenshot Capture Harness for native-gui-rs.
 # Captures mobile host UI views via ADB screencap and xcrun simctl io screenshot.
-# Reference: docs/mobile-platform-five-year-plan.md (B-106 - B-117)
+# Reference: docs/platforms/mobile-platform-five-year-plan.md (B-106 - B-117)
 
 set -euo pipefail
 
@@ -15,7 +15,7 @@ usage() {
 Usage: scripts/capture_mobile_screenshots.sh <android|ios> [options]
 
 Captures screenshot artifacts from running Android emulator or iOS simulator instances.
-Tied to future mobile milestones (docs/mobile-platform-five-year-plan.md).
+Tied to future mobile milestones (docs/platforms/mobile-platform-five-year-plan.md).
 
 Options:
   --example <name>   Capture a specific example

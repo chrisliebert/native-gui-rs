@@ -253,7 +253,7 @@ Use this quick index to jump directly to a widget section.
 - Key options: `text`, `size`, `position`, `background_color`, `icon` (optional `IconRole`).
 - Common APIs: `Ui::set_text(...)`, `Ui::set_icon(...)`.
 - Events: `UiEvent::Clicked`.
-- Icon (ARTPROV-UI-005, B-586): `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `BM_SETIMAGE` icon, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
+- Icon (ARTPROV-UI-005, B-586): `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `Button_SetImageList` image list, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
 - Example: `examples/gui_widget_button.rs`
 
 ### RadioButton

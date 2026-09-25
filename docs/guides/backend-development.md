@@ -6,10 +6,10 @@ the **Mock** backend that serves as the semantic reference. It documents the
 internal architecture, the unsafe FFI boundaries, the per-platform quirks that
 bite in practice, and the verification lanes you can run from any host.
 
-Related reading: `CONTRIBUTING.md` (workflow), `docs/test-plan.md` (test
-levels), `docs/testing-matrix.md` (platform matrix), the `add-widget` skill
+Related reading: `CONTRIBUTING.md` (workflow), `docs/quality/test-plan.md` (test
+levels), `docs/quality/testing-matrix.md` (platform matrix), the `add-widget` skill
 (porting a widget across backends), the `cocoa-backend` and `macos-verify`
-skills (macOS-specific work), `docs/canvas-api-rfc.md` (drawing model).
+skills (macOS-specific work), `docs/design/canvas-api-rfc.md` (drawing model).
 
 ## 1. The shared seam
 

@@ -6,7 +6,7 @@
   per the wave-4 L5 lane scope (the row's hygiene note asked for a doc-first contract; the
   roadmaps belong to other lanes this wave). No API named here exists in `src/` yet unless
   section 2 says it does.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`popup`, `splash`, `shaped`; summary rows at
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`popup`, `splash`, `shaped`; summary rows at
   lines 94-96 and detail rows at lines 167/179/182), `src/ui.rs`, `src/widgets.rs`,
   `src/events.rs`, `src/error.rs`, `src/displays.rs`, `src/focus.rs`, `src/async_ui.rs`,
   `src/backend/mock.rs` (TEST-006/B-520 modal-loop machinery), `docs/backlog.md`

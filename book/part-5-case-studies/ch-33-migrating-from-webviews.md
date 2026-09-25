@@ -65,7 +65,7 @@ flowchart TB
   end
 ```
 
-*Figure 33.1: Webview shell versus native controls — the engine process, JS runtime, and IPC bridge disappear when the UI is the platform's own controls (architecture from docs/the-webview-tax.md; the footprint rows this chapter quotes live there and in docs/benchmarks/comparison.md).*
+*Figure 33.1: Webview shell versus native controls — the engine process, JS runtime, and IPC bridge disappear when the UI is the platform's own controls (architecture from docs/audits/the-webview-tax.md; the footprint rows this chapter quotes live there and in docs/benchmarks/comparison.md).*
 
 The diagram is one half of the comparison; the other is what the runtime costs at
 rest. The reference run measures bare windows — identical empty widget graphs, so
@@ -83,7 +83,7 @@ gantt
     iced 130 : a4, 0, 130
 ```
 
-*Figure 33.2: Bare-window working-set footprints (native-gui-rs 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
+*Figure 33.2: Bare-window working-set footprints (native-gui-rs 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/audits/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
 
 ## The audits as migration maps
 
@@ -199,12 +199,12 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
 2. Migrate the screen's *logic* only (step 1 of the plan) in a scratch branch: core
    module + unit tests, no UI. Measure how much behavior was hiding in event
    handlers.
-3. Read `docs/qt-sample-audit.md` or `docs/wxwidgets-sample-audit.md` end to end and
+3. Read `docs/audits/qt-sample-audit.md` or `docs/audits/wxwidgets-sample-audit.md` end to end and
    note two *Composable* verdicts: they are the honest cost center of migration
    plans, and worth quoting in your own estimates.
 
-*Sources:* `docs/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
-`docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`,
+*Sources:* `docs/audits/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
+`docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`,
 `docs/example-gallery.md`. Tracker rows behind this chapter: `B-357` (the
 Electron packaging cells — still pending).
 

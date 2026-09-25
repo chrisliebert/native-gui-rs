@@ -41,7 +41,7 @@ cargo bench --features bench --bench event_dispatch
 cargo bench --bench memory_footprint  # no criterion surface, no feature needed
 ```
 
-`docs/benchmark-results.md` records measured runs with their budgets and verdicts —
+`docs/benchmarks/benchmark-results.md` records measured runs with their budgets and verdicts —
 the numbers live next to the methodology, and the methodology includes the host.
 That file is the canonical performance evidence (part of the project's benchmark
 workstream).
@@ -60,7 +60,7 @@ reference host, 2026-09-14): **0.66–0.67 MiB executable, ≈16.3–16.8 MiB wo
 (≈2.4 MiB private commit)**. The range reflects two documented runs of the same
 protocol on the same host family: the comparison run in
 `docs/benchmarks/comparison.md` (0.67 MiB / 16.84 MiB) and the adjacent measurement
-recorded in `docs/benchmark-results.md` (0.66 MiB / 16.31 MiB) — both carry their
+recorded in `docs/benchmarks/benchmark-results.md` (0.66 MiB / 16.31 MiB) — both carry their
 hosts and dates, and both regenerate with the scripts below. Chapter 1 puts those
 beside the comparator frameworks;
 this chapter is about how to trust them.
@@ -216,7 +216,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
 ## Try it
 
 1. Run `cargo bench --features bench --bench event_dispatch` and `--bench layout_computation`, then
-   read `docs/benchmark-results.md` and compare your machine's numbers (with a note
+   read `docs/benchmarks/benchmark-results.md` and compare your machine's numbers (with a note
    that the host differs — that is the discipline).
 2. Run the memory and binary-size scripts on your platform for a bare example and
    record the protocol you used in a file next to the result.
@@ -224,7 +224,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
    re-runs per frame) and write the budget you would add for it — envelope or slope
    — and the test that would enforce it.
 
-*Sources:* `benches/*.rs`, `docs/benchmark-results.md`,
+*Sources:* `benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
 `Cargo.toml` (bench registrations). Tracker rows behind this chapter:

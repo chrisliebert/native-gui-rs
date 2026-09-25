@@ -28,7 +28,7 @@ contributor's guide, not a feature tour.
 | Widget coverage | The core mapping (window, button, text-field path) builds and runs on real hardware — every `gui_*` example launches (B-440) — with full per-widget parity tracked lane-by-lane in the roadmap and backlog |
 | Evidence level | `MATRIX-007` runs compile checks plus the headless unit/bridge suite in the `cocoa-macos` CI cell (B-463); live smoke and screenshot work on real hardware is landing (B-441/B-446/B-448) and will raise the cell when it is evidenced |
 | Parity gate membership | **Not yet** part of the Mock + GTK4 + Win32 "done" gate (`CONTRIBUTING.md`); macOS is a separate, actively developed lane |
-| Documentation | `docs/macos.md` (requirements, design, test plan, runbook, bounty) |
+| Documentation | `docs/platforms/macos.md` (requirements, design, test plan, runbook, bounty) |
 
 The repository's convention for this lane is deliberate: **no claims the matrix does
 not show.** When this chapter says "AppKit maps a button to `NSButton`," it means the
@@ -161,14 +161,14 @@ show you the evidence, and this chapter should be rewritten to say so.
 
 1. Run the cross-target check for the lane from your machine and read the warning
    stream: separate deprecation noise from real warnings and note which is which.
-2. Open `docs/macos.md` and find the acceptance criteria for one widget
+2. Open `docs/platforms/macos.md` and find the acceptance criteria for one widget
    of your choice. Then find its backlog row and read the current status.
 3. Compare the Cocoa design's event strategy to the GTK chapter's queueing
    discipline. Identify two mechanics that differ (run loop ownership, delegate
    threading) and two that are deliberately identical (queueing, kind-guarded
    setters).
 
-*Sources:* `src/backend/macos_cocoa.rs`, `docs/macos.md`,
+*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`,
 `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md` (`MATRIX-007`, B-150,
 B-152).
 

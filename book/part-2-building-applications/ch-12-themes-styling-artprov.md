@@ -205,12 +205,31 @@ let icon = if art.native_stock_icons {
 
 ### Putting icons into a UI
 
-Icons are pixels, not widgets — and the shared model has two pixel paths. For an
+Icons are pixels, not widgets — and the shared model has three pixel paths. For an
 `Image` widget, `StockIcon::to_bmp` materializes the icon into a bitmap the
 `Image` widget can display (until typed image resources accept pixels directly).
 For custom-drawn surfaces, Chapter 14's canvas is the other path. The repository's
 `gui_artprov` and `mock_artprov` examples show the full round trip, including the
 per-theme rendering checks.
+
+Buttons take the third path: `Ui::set_icon(widget_id, Some(role))` renders a role
+beside a `Button` or `FileChooserDialog` label — and `None` clears it. The role is
+model data (`WidgetSpec.icon`, guarded by the `ButtonIcon` applicability row), so
+every lane composes it natively: GTK builds an image-plus-label child (and
+recomposes it when the label changes), Win32 attaches the DPI-scaled raster as a
+one-image `ILC_COLOR32` list through `Button_SetImageList` (the v6 mapping that
+keeps the caption, with a typed refusal where the control cannot draw one), and
+Cocoa resolves the role through the same SF-Symbols/named-asset path as
+`native_stock_icon` onto `NSButton.image`. The icon is always additive — the label stays the accessible
+name — a wrong kind reports the typed `UnsupportedWidget("set_icon")` instead of
+dropping the call, and a role AppKit cannot resolve fails with the same typed
+capability error as `native_stock_icon`.
+
+```rust
+// The notepad's file row: native art on the two most common actions.
+ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
+ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
+```
 
 ## Localization: the i18n model
 

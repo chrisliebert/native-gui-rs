@@ -172,8 +172,8 @@ If you are evaluating GUI libraries for your next Rust desktop application, do n
 
 Evaluate `native-gui-rs` through its concrete verification artifacts:
 
-1. **Inspect the Testing Matrix:** Read [`docs/testing-matrix.md`](../../docs/testing-matrix.md) to review our L0 through L4 verification taxonomy across all platforms.
-2. **Review the Benchmarks:** Examine [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) and [`docs/benchmark-results.md`](../../docs/benchmark-results.md) for hardware protocols, reproduction commands, and memory disambiguation.
+1. **Inspect the Testing Matrix:** Read [`docs/quality/testing-matrix.md`](../../docs/quality/testing-matrix.md) to review our L0 through L4 verification taxonomy across all platforms.
+2. **Review the Benchmarks:** Examine [`docs/benchmarks/comparison.md`](../../docs/benchmarks/comparison.md) and [`docs/benchmarks/benchmark-results.md`](../../docs/benchmarks/benchmark-results.md) for hardware protocols, reproduction commands, and memory disambiguation.
 3. **Read the Architecture:** Browse [*The Native Contract*](../../book/README.md) to inspect our design decisions, error handling conventions, and platform boundary contracts.
 4. **Try the Starter Template:** Clone the repository and inspect `starter-template/`, which demonstrates the minimal setup required for a production binary.
 

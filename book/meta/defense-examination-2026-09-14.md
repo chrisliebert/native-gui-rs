@@ -107,7 +107,7 @@ pass. Accepted with a scheduled remediation, not a waiver.
 **Assessment.** The bare-window figures appear in Chapter 1 (0.67 MiB / 415.4 ms /
 16.84 MiB, comparison run dated 2026-09-14) and Chapter 26 (0.66–0.67 MiB /
 ≈16.3–16.8 MiB working set) — both traceable to `docs/benchmarks/comparison.md` and
-`docs/benchmark-results.md`, which record host, protocol, and regeneration commands.
+`docs/benchmarks/benchmark-results.md`, which record host, protocol, and regeneration commands.
 *Finding BD-06 (Minor):* the pairing reads as two claims; a canonical cross-note is
 needed. **Remediation R-4** adds it.
 

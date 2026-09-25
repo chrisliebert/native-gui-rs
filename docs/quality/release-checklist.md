@@ -6,7 +6,7 @@ Use this checklist before tagging a release.
 - [ ] Confirm target version in `Cargo.toml`.
 - [ ] Update `CHANGELOG.md` (`[Unreleased]` -> release version/date).
 - [ ] Verify README/docs reflect current APIs and examples.
-- [ ] **Claim-evidence review (IRB-001):** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/testing-matrix.md` and the evidence recorded in `docs/backlog.md`: macOS claims never exceed the evidence `MATRIX-007` records (compile plus the headless unit/bridge suite; live runtime evidence where it exists) plus the captures that actually exist, Android/iOS stay *planned* until their programs land, and gallery copy marks pending cells instead of implying full coverage.
+- [ ] **Claim-evidence review (IRB-001):** every public claim touched by this release names its evidence level (Mock test, compile-only, native smoke, screenshot, AT runtime, or GA parity). Cross-check support wording against the statuses in `docs/quality/testing-matrix.md` and the evidence recorded in `docs/backlog.md`: macOS claims never exceed the evidence `MATRIX-007` records (compile plus the headless unit/bridge suite; live runtime evidence where it exists) plus the captures that actually exist, Android/iOS stay *planned* until their programs land, and gallery copy marks pending cells instead of implying full coverage.
 - [ ] If adding new widget families, update `docs/widget-expansion-roadmap.md` before code/examples/tests.
 - [ ] Update `ADOPTERS.md` if new production adopters are known (PRD metric 7.2).
 
@@ -29,8 +29,8 @@ Use this checklist before tagging a release.
 
 ### Builder evidence (PLAN-011 / B-302)
 - [ ] Refresh the builder's editor captures on every lane you can run: `powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor` (Windows) and `bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor` (Linux/Xvfb); macOS stays Mac-gated.
-- [ ] Capture the builder preview on each lane (`View > Run Preview` opens a second window) and keep the editor + preview pair with the release evidence; runner support for a scripted preview capture is B-577 (procedure: `docs/testing-matrix.md`, "Builder capture evidence").
-- [ ] View-check every builder capture against the polish registry (`docs/wysiwyg-builder-five-year-plan.md` section 6.3): panes visible/resizable/DPI-correct, token-correct contrast, no stale frame.
+- [ ] Capture the builder preview on each lane (`View > Run Preview` opens a second window) and keep the editor + preview pair with the release evidence; runner support for a scripted preview capture is B-577 (procedure: `docs/quality/testing-matrix.md`, "Builder capture evidence").
+- [ ] View-check every builder capture against the polish registry (`docs/roadmaps/wysiwyg-builder-five-year-plan.md` section 6.3): panes visible/resizable/DPI-correct, token-correct contrast, no stale frame.
 - [ ] `python scripts/update_screenshot_gallery.py --verify` after the builder captures.
 
 ## 3) Feature spot-checks

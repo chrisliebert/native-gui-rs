@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-07
 **Scope:** `examples/gui_notepad.rs`, `examples/gui_calculator.rs`, and their surrounding conventions
-**Method:** defense-style critical review — every claim below is reproducible from source citations, a fresh build/test baseline, and the project's own contract documents (`prd.md`, `AGENTS.md`, `docs/test-plan.md`).
+**Method:** defense-style critical review — every claim below is reproducible from source citations, a fresh build/test baseline, and the project's own contract documents (`prd.md`, `AGENTS.md`, `docs/quality/test-plan.md`).
 **Status of this document:** analysis + plan only. Remediations are tracked as backlog items B-033–B-038, B-052, B-186 and B-187 (see §6); IDs were renumbered on 2026-09-07 after repeated collisions with concurrent file-manager sprint rows (which use B-039…B-049), and again on 2026-09-12 (R-01 B-039→B-186, R-03 B-050→B-187) to resolve renewed collisions with the file-manager FS-201/FS-304b rows, which retain B-039/B-050.
 
 ## 1. Verdict
@@ -52,7 +52,7 @@ There is no parser, evaluator, or operand stack anywhere in the file. The exampl
 
 ### N-03 (High) — No headless counterparts; PRD pairing metric violated
 
-PRD §7.1: "Every `gui_*` example has a matching `mock_*` counterpart." `AGENTS.md`: "App examples share a backend-agnostic core in `examples/common/` … with thin native (`gui_*`) and headless (`mock_*`) entry points." Precedents exist and are recent: `gui_todo_board`/`mock_todo_board` (B-010) and `gui_file_manager`/`mock_file_manager` (B-023). Notepad and calculator ship native-only. (Note: `docs/test-plan.md` line 31 claims mock binaries were removed, which is stale relative to these precedents and PRD §7.1 — worth fixing in B-038.)
+PRD §7.1: "Every `gui_*` example has a matching `mock_*` counterpart." `AGENTS.md`: "App examples share a backend-agnostic core in `examples/common/` … with thin native (`gui_*`) and headless (`mock_*`) entry points." Precedents exist and are recent: `gui_todo_board`/`mock_todo_board` (B-010) and `gui_file_manager`/`mock_file_manager` (B-023). Notepad and calculator ship native-only. (Note: `docs/quality/test-plan.md` line 31 claims mock binaries were removed, which is stale relative to these precedents and PRD §7.1 — worth fixing in B-038.)
 
 ### N-04 (High) — App logic is untestable by construction
 
@@ -90,7 +90,7 @@ Both apps implement the same `dispatch_events` + 16 ms sleep busy loop — the e
 
 ### N-11 (Low) — Docs/scripts coverage gaps
 
-`gui_notepad` appears in no README section and no run script; `docs/testing-matrix.md` tracks only the 29 `gui_widget_*` examples, so app examples have no matrix cell at all. GH-018's "docs, examples, parity gates in sync" applies.
+`gui_notepad` appears in no README section and no run script; `docs/quality/testing-matrix.md` tracks only the 29 `gui_widget_*` examples, so app examples have no matrix cell at all. GH-018's "docs, examples, parity gates in sync" applies.
 
 ### N-12 (Low) — Hygiene
 
@@ -128,7 +128,7 @@ Ordered by dependency; each maps to a backlog item filed this session.
 | R-05 | Notepad file-flow hardening: New/Save As, dirty tracking + unsaved-changes `AlertDialog` prompt, status label replacing stdout/stderr, bounded/off-thread I/O per GH-016 | N-05, N-06, N-07 | B-035 |
 | R-06 | Calculator UX: `Ui::copy_to_clipboard`/`paste_from_clipboard` (GH-008), real About dialog, transient messages moved out of the display | N-07, N-08 | B-036 |
 | R-07 | Notepad → `Ui::set_layout_root`, drop manual resize plumbing | N-09 | B-037 |
-| R-08 | Docs/scripts sync: `gui_notepad` into README + run scripts, app-example rows in `docs/testing-matrix.md`, fix the stale test-plan claim; adopt the B-014 runner when it lands | N-11, N-12 | B-038 |
+| R-08 | Docs/scripts sync: `gui_notepad` into README + run scripts, app-example rows in `docs/quality/testing-matrix.md`, fix the stale test-plan claim; adopt the B-014 runner when it lands | N-11, N-12 | B-038 |
 
 Dependencies and cross-links: R-05's off-thread I/O is easiest once the GH-016 async bridge exists, but a bounded synchronous read with a status label is acceptable interim; B-014 (event-loop helper) is a dependency only for R-08's cleanup. B-019 (`app_data_dir`) should be adopted by the notepad core if any persistence is added.
 
@@ -138,4 +138,4 @@ Dependencies and cross-links: R-05's off-thread I/O is easiest once the GH-016 a
 2. `cargo test` — new core unit tests visible in the lib/integration counts; the two mock walkthroughs run under default features.
 3. `cargo run --example mock_notepad` and `cargo run --example mock_calculator` — exit 0 headless.
 4. L3: `bash scripts/run_widget_examples_headless.sh` once `xvfb-run` is available (and CI); Win32 compile verified by the Windows CI job.
-5. Doc sync check: `grep -r "gui_notepad" README.md scripts/ docs/testing-matrix.md` returns matches in all three.
+5. Doc sync check: `grep -r "gui_notepad" README.md scripts/ docs/quality/testing-matrix.md` returns matches in all three.

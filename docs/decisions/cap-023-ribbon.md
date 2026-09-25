@@ -6,7 +6,7 @@
   met** on either count today, and is stated explicitly in section 6. If demand ever arrives,
   the first admissible answer is a *composed* pattern (Tabs pages + grouped Toolbars + one
   command enum), not new chrome; a first-class model requires the full gate.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `docs/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
   B-390-B-394), `src/toolbar.rs`, `src/events.rs`, `src/menus.rs`, `src/routes.rs`, `ADOPTERS.md`.
@@ -157,7 +157,7 @@ example, or dependency lands from this decision.
 
 ## 8. References
 
-- `docs/wxwidgets-sample-audit.md` - `ribbon` disposition row and capability register entry
+- `docs/audits/wxwidgets-sample-audit.md` - `ribbon` disposition row and capability register entry
   (B-176 gate wording).
 - `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
   `ribbon` sample scope (pages/panels/galleries/key tips via generic renderers); Defer

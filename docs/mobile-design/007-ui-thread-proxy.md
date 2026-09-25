@@ -5,7 +5,7 @@
 | Item | B-138 (MOB-DESIGN-007) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` section 2 (pillars P1/P3, "Shared architecture target"), MOB-C09 in the capability manifest, Bet 1, section 5 (stable widget IDs vs host recreation), section 8 (Y1 Q3 gate) |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` section 2 (pillars P1/P3, "Shared architecture target"), MOB-C09 in the capability manifest, Bet 1, section 5 (stable widget IDs vs host recreation), section 8 (Y1 Q3 gate) |
 | Depends on | B-149 (landed desktop `UiProxy`), B-069/B-359 (landed `OperationId` substrate), B-133/B-134 (L7 contracts, read-only), B-135 (`ViewportMetrics`), B-136 (`PlatformCapabilities`), B-137 (`ResourceHandle`) |
 | Related rows | B-139 (bridge ABI), B-140 (Mock mobile host), B-141/B-142 (host plans), B-143 (conformance manifest) |
 

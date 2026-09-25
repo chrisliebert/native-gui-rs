@@ -243,7 +243,7 @@ cargo run --release --features windows-backend --example gui_widget_window   # W
 cargo run --release --features gtk-backend --example gui_widget_window       # Linux
 ```
 
-*Sources:* `docs/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
-`docs/benchmark-results.md`, `README.md`.
+*Sources:* `docs/audits/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
+`docs/benchmarks/benchmark-results.md`, `README.md`.
 
 **Next:** [Chapter 2 — The Rust GUI Landscape](ch-02-rust-gui-landscape.md) →

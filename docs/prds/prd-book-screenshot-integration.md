@@ -8,7 +8,7 @@
 - **Version**: 1.0
 - **Date**: 2026-09-15
 - **Epic**: Book Visual Grounding (`B-416`–`B-426` in `docs/backlog.md`)
-- **User Story Range**: `GH-062`–`GH-072` (continuing from `prd.md`, `docs/prd-file-manager.md`, `docs/prd-photo-gallery.md`, and `docs/prd-paint-app.md`)
+- **User Story Range**: `GH-062`–`GH-072` (continuing from `prd.md`, `docs/prds/prd-file-manager.md`, `docs/prds/prd-photo-gallery.md`, and `docs/prds/prd-paint-app.md`)
 
 ### 1.2 Product Summary
 
@@ -74,7 +74,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 | Part / Chapter | Topic / Anchor | Primary Screenshot Assets | Figure Concept / Description |
 |---|---|---|---|
 | **Front Matter** | Preface & Reading Paths | `docs/screenshots/blog/desktop-composition.png` | Overview of the full native-gui-rs application suite |
-| **Ch 1: Why Native** | Native vs Webview footprint | `docs/screenshots/blog/native-window.png`, `the-webview-tax.md` | Clean native window frame vs bloated browser chrome |
+| **Ch 1: Why Native** | Native vs Webview footprint | `docs/screenshots/blog/native-window.png`, `docs/audits/the-webview-tax.md` | Clean native window frame vs bloated browser chrome |
 | **Ch 2: Rust GUI Landscape** | Architecture Comparison | `docs/screenshots/blog/architecture-diagram.png` | Layered comparison of retained, immediate, and native models |
 | **Ch 3: Hello, Window** | First App / Counter | `docs/screenshots/windows/widgets/gui_widget_window.png`, `gui_widget_button.png` | Minimal runnable window with interactive button & label |
 | **Ch 4: Architecture** | One Model, Four Lanes | `docs/screenshots/blog/architecture-diagram.png` | Shared UI layer dispatching to Win32, GTK4, Cocoa, and Mock |
@@ -194,7 +194,7 @@ The Epic is broken into 11 distinct backlog work items (`B-416`–`B-426` in `do
 
 | Backlog ID | Priority | Phase / Scope | Target User Stories | Key Deliverables |
 |---|---|---|---|---|
-| **B-416** | P1 | **Epic: Book Screenshot Integration** | `GH-062`–`GH-072` | Master Epic design & tracking in `docs/prd-book-screenshot-integration.md` |
+| **B-416** | P1 | **Epic: Book Screenshot Integration** | `GH-062`–`GH-072` | Master Epic design & tracking in `docs/prds/prd-book-screenshot-integration.md` |
 | **B-417** | P1 | **Tooling: Image Link & Caption Validator** | `GH-062`, `GH-063` | Update `scripts/check_book.py` with image path validation & self-test suite |
 | **B-418** | P1 | **Style Guide & Editorial Standards** | `GH-062` | Update `book/meta/STYLE.md` with image/figure conventions & caption grammar |
 | **B-419** | P1 | **Part I Foundations Integration** | `GH-064` | Embed screenshots & figures in Ch 1–5 (`ch-01` to `ch-05`) |

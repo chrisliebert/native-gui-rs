@@ -46,7 +46,7 @@ Two properties of this scale matter:
 
 ## The cells
 
-`plan/infrastructure-testing-matrix-1.md` defines the cells; `docs/testing-matrix.md`
+`plan/infrastructure-testing-matrix-1.md` defines the cells; `docs/quality/testing-matrix.md`
 is the canonical live matrix once implemented. The named cells:
 
 | Cell | Lane | What runs | Typical trigger |
@@ -176,7 +176,7 @@ runner, and a home in the evidence records.
 
 - Levels `L0–L4` grade claims from compile-check to captured screenshot; every claim
   names its rung.
-- Cells `MATRIX-001`…`MATRIX-007` bind lanes to activities; `docs/testing-matrix.md`
+- Cells `MATRIX-001`…`MATRIX-007` bind lanes to activities; `docs/quality/testing-matrix.md`
   holds the live status.
 - One script per lane/activity; the headless GTK smoke (Xvfb + timeouts) and the
   Mock walkthroughs are the workhorses.
@@ -199,8 +199,8 @@ runner, and a home in the evidence records.
    one thing CI does that your host cannot — and note the `macos-verify` command
    that gets you closest.
 
-*Sources:* `plan/infrastructure-testing-matrix-1.md`, `docs/testing-matrix.md`,
-`docs/test-plan.md`, `scripts/*`, `.github/workflows/ci.yml`, `.config/nextest.toml`,
+*Sources:* `plan/infrastructure-testing-matrix-1.md`, `docs/quality/testing-matrix.md`,
+`docs/quality/test-plan.md`, `scripts/*`, `.github/workflows/ci.yml`, `.config/nextest.toml`,
 `.github/skills/test-matrix/SKILL.md`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

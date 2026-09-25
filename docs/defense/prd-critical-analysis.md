@@ -4,7 +4,7 @@ A thesis-defense style review of `prd.md` (version 1.1, as amended through 2026-
 
 ## Method
 
-- Claims in `prd.md` were cross-checked against the codebase (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `Cargo.toml`), the docs set (`docs/product-improvements-roadmap.md`, `docs/wysiwyg-editor-design.md`, `docs/prd-file-manager.md`, `docs/testing-matrix.md`), and the plan set (`plan/infrastructure-testing-matrix-1.md`).
+- Claims in `prd.md` were cross-checked against the codebase (`src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `Cargo.toml`), the docs set (`docs/roadmaps/product-improvements-roadmap.md`, `docs/design/wysiwyg-editor-design.md`, `docs/prds/prd-file-manager.md`, `docs/quality/testing-matrix.md`), and the plan set (`plan/infrastructure-testing-matrix-1.md`).
 - Each finding must have a citation, a severity, and a remediation that changes the document or the plan.
 - The review was rerun after remediation; the applied fixes are recorded in the remediation table.
 
@@ -34,7 +34,7 @@ Section 4 states `WidgetSpec` "serializes with serde" and GH-001 requires "Widge
 
 ### F-03 Estimate arithmetic and Phase 3 under-scoping (Critical)
 
-Phase durations are 8 (Phase 1) + 8 (Phase 2) + 10 (Phase 3) + 6 (Phase 4) = 32 weeks, but 9.1 states "about 30 weeks". Independently, `docs/wysiwyg-editor-design.md` sequences M16 alone at about 10 weeks, yet Phase 3 bundles M8 + M9 + M10 + M16 into 10 weeks. Phase 3 is under-estimated by roughly its largest milestone.
+Phase durations are 8 (Phase 1) + 8 (Phase 2) + 10 (Phase 3) + 6 (Phase 4) = 32 weeks, but 9.1 states "about 30 weeks". Independently, `docs/design/wysiwyg-editor-design.md` sequences M16 alone at about 10 weeks, yet Phase 3 bundles M8 + M9 + M10 + M16 into 10 weeks. Phase 3 is under-estimated by roughly its largest milestone.
 
 ### F-04 Non-goal contradicts shipped API surface (Major)
 
@@ -66,7 +66,7 @@ No release criteria or definition of done for 1.0; no semver/deprecation policy;
 
 ### F-09 Governance gaps (Major)
 
-The PRD remained "Version 1.0" through five substantive revisions (macOS reframing, GH-035, M16, estimate changes); it has no date, no reviewer, and no pointer to this review. The GH numbering split (GH-020–GH-034 in `docs/prd-file-manager.md`, GH-035 in `prd.md`) is only protected by a prose note, which is fragile under concurrent authoring.
+The PRD remained "Version 1.0" through five substantive revisions (macOS reframing, GH-035, M16, estimate changes); it has no date, no reviewer, and no pointer to this review. The GH numbering split (GH-020–GH-034 in `docs/prds/prd-file-manager.md`, GH-035 in `prd.md`) is only protected by a prose note, which is fragile under concurrent authoring.
 
 ### F-10 Underived thresholds (Minor)
 
@@ -84,9 +84,9 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 | R-02 | F-02 | Remove the false serde claim; state the actual M8/M9 plan and the M16.1 serde derives on metadata enums | Applied |
 | R-03 | F-03 | Recompute: Phase 3 to about 12 weeks; total to about 34 weeks; update the design doc buffer line | Applied |
 | R-04 | F-04 | Amend 2.3 with an explicit exception for typed native-handle wrappers such as `VulkanCanvasHandle` | Applied |
-| R-05 | F-05 | Define parity coverage via `docs/testing-matrix.md` cells; add measurement protocols; introduce `ADOPTERS.md` as the tracking artifact | Applied |
+| R-05 | F-05 | Define parity coverage via `docs/quality/testing-matrix.md` cells; add measurement protocols; introduce `ADOPTERS.md` as the tracking artifact | Applied |
 | R-06 | F-06 | Rewrite GH-006, GH-013, GH-017, GH-019 criteria to be observable and CI-checkable | Applied |
-| R-07 | F-07 | Add 7.4 release criteria; add performance budgets to 8.3; scope localization; reference the accessibility checklist in `docs/test-plan.md` | Applied |
+| R-07 | F-07 | Add 7.4 release criteria; add performance budgets to 8.3; scope localization; reference the accessibility checklist in `docs/quality/test-plan.md` | Applied |
 | R-08 | F-08 | Add the story map to section 10; record capacity and dependency notes in the roadmap and backlog | Applied; capacity decision recorded in `prd.md` 9.2 |
 | R-09 | F-09 | Bump PRD to version 1.1 with date and review pointer | Applied |
 | R-10 | F-10 | Tie GH-005's example count to tier coverage and derive the remaining thresholds in their owning docs | Applied (2026-09-07) |
@@ -94,10 +94,10 @@ The narrative claims "roughly fifty lines of code" with no linked example, and m
 
 ### Follow-ups resolved in this revision
 
-- Threshold derivations: 10 examples (`docs/macos.md`), 15 snapshot widgets (`docs/product-improvements-roadmap.md`), 200 history entries (`docs/wysiwyg-editor-design.md` 4.5).
+- Threshold derivations: 10 examples (`docs/platforms/macos.md`), 15 snapshot widgets (`docs/roadmaps/product-improvements-roadmap.md`), 200 history entries (`docs/design/wysiwyg-editor-design.md` 4.5).
 - Capacity decision: `prd.md` 9.2 now sequences the primary engineer's epics — the macOS backend first, then the WYSIWYG editor — while the already-active file-manager workstreams continue in parallel via contributors; shared library gaps (canvas and drag-and-drop events) are designed once and consumed by both.
-- `ADOPTERS.md` created and added to `docs/release-checklist.md`.
-- Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/wysiwyg-editor-design.md`.
+- `ADOPTERS.md` created and added to `docs/quality/release-checklist.md`.
+- Backlog ID hygiene: duplicated `B-xxx` IDs renumbered (mapping in `docs/backlog.md` B-030); cross-references updated in `plan/file-manager-sprint-1.md` and `docs/design/wysiwyg-editor-design.md`.
 
 ## Verification protocol
 

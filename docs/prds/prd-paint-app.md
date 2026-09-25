@@ -15,7 +15,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`), 
 
 This epic delivers a **Paint application** in the spirit of Microsoft Paint: open an existing image, edit it with familiar tools, and save the result — on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn widget chrome.
 
-The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
+The product is deliberately **raster-first**: the document is an RGBA8 pixel buffer, exactly like MS Paint's canvas, and every tool mutates pixels through a backend-agnostic engine in `examples/common/` (`paint_core.rs`). Rendering and input ride on the library's Canvas program (`docs/design/canvas-api-rfc.md`): the document is displayed as a Canvas image resource and edited through Canvas pointer events, with the image never re-uploaded wholesale during a stroke — only committed changes and damage rectangles are.
 
 The application ships as a paired native and headless example (`gui_paint` + `mock_paint`). The engine, tools, history, file I/O, and the complete open-edit-save loop are unit-testable and CI-testable through the Mock backend with no display, because all pixel semantics live in the shared core and not in backend code.
 

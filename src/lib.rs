@@ -38,7 +38,7 @@
 //! # }
 //! ```
 //!
-//! For full platform examples, see the `examples/` directory and `docs/tutorial.md`.
+//! For full platform examples, see the `examples/` directory and `docs/guides/tutorial.md`.
 
 pub mod access;
 pub mod advanced;

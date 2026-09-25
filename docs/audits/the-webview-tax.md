@@ -23,7 +23,7 @@ Let's look at the memory profile of a simple "Hello World" application:
 
 *native-gui-rs figures are measured (2026-09-13, single-window release build on
 Windows 11 ARM64: 16.31 MiB working set / 2.44 MiB private commit, 0.66 MiB
-binary); see [benchmark-results.md](benchmark-results.md). Electron/Tauri
+binary); see [benchmark-results.md](../benchmarks/benchmark-results.md). Electron/Tauri
 figures are vendor estimates for comparable minimal apps, and the working-set
 metric is used consistently across rows.*
 

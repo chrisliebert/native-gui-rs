@@ -110,13 +110,13 @@ One gallery plus two text companions, each for a different reader:
 |---|---|---|
 | `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
 | `docs/example-gallery.md` | Browsers | Text-only index of runnable examples and their headless twins |
-| `docs/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
+| `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
 `scripts/update_screenshot_gallery.py` regenerates the gallery and the examples
 index from the manifest, so both are derived artifacts — editing them by hand is
 how drift starts. Screenshots live in exactly one document; the gallery marks a
 missing capture (`Pending Capture`) separately from backend maturity
-(`In Development (Cocoa)`). Use `docs/testing-matrix.md` for support claims, and
+(`In Development (Cocoa)`). Use `docs/quality/testing-matrix.md` for support claims, and
 use the gallery only to choose an example or inspect committed visual evidence.
 The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 (`screenshots/brand/`) are *authored*, not generated; they are explicitly excluded
@@ -205,7 +205,7 @@ let a stale image speak for current code.
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.
 - The gallery and the examples index are generated from the manifest; blog/brand
-  assets are authored and excluded; `docs/testing-matrix.md` remains the canonical
+  assets are authored and excluded; `docs/quality/testing-matrix.md` remains the canonical
   status source.
 - Human review (the `gallery-review` workflow) sweeps lanes for defect classes and
   re-captures suspects to separate stale assets from real bugs.
@@ -227,7 +227,7 @@ let a stale image speak for current code.
 *Sources:* `scripts/capture_gui_widget_screenshots.sh`,
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
-`docs/example-gallery.md`, `docs/testing-matrix.md`,
+`docs/example-gallery.md`, `docs/quality/testing-matrix.md`,
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →

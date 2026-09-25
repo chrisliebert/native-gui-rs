@@ -26,19 +26,19 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.9 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 9.4 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 10.2 | polished* |
 
 ## Part II — Building Applications
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.7 | polished* |
+| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.9 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 8.1 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.8 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 7.0 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 7.7 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.2 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.9 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
@@ -94,7 +94,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
-Measured 2026-09-25 (after the Pass 70 maintenance sync — the ch-12 plural-family
+Measured 2026-09-25 (after the Pass 72 button-icon sync — the `Ui::set_icon`
+contract in Chapters 5/6/12 and Appendix A (`B-586`) — and the Pass 70
+maintenance sync — the ch-12 plural-family
 wording for the Polish/East-Slavic split (`B-560`), the ch-08 imperative-size and
 Win32 DPI-awareness updates (`B-552`/`B-559`), and the ch-13 column/keyed-row
 documentation (`B-528`/`B-396`); earlier the Pass 69 doctoral defense applied
@@ -103,7 +105,7 @@ Taxonomy in Chapter 15, and the formal Contract Invariants and Operational
 Semantics in Chapter 17; earlier the Pass 68 FS-313 background-transfer sync in
 Chapter 29 and the Pass 67 FS-312 keyboard-contract sync):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-79,778 words ≈ **265.9 pages** (`python scripts/check_book.py --pages` is
+80,114 words ≈ **267.0 pages** (`python scripts/check_book.py --pages` is
 authoritative). The section totals and the touched chapter rows are resynced to
 this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -114,14 +116,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 36.2 |
-| Part II | 138 | 85.7 |
+| Part I | 68 | 36.4 |
+| Part II | 138 | 86.6 |
 | Part III | 104 | 48.0 |
 | Part IV | 68 | 33.0 |
 | Part V | 74 | 29.0 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 15.0 |
-| **Total** | **523** | **265.9** |
+| **Total** | **523** | **267.0** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

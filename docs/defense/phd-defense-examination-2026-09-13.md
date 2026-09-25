@@ -514,7 +514,7 @@ quadrantChart
 
 ### Comparison to Established C/C++ Frameworks
 
-The comparative toolkit audits ([wxwidgets-sample-audit.md](../wxwidgets-sample-audit.md), [qt-sample-audit.md](../qt-sample-audit.md), [gtk-sample-audit.md](../gtk-sample-audit.md)) provide honest benchmarking:
+The comparative toolkit audits ([wxwidgets-sample-audit.md](../audits/wxwidgets-sample-audit.md), [qt-sample-audit.md](../audits/qt-sample-audit.md), [gtk-sample-audit.md](../audits/gtk-sample-audit.md)) provide honest benchmarking:
 
 - **wxWidgets** (30+ years): 300+ samples, 80+ control types. `native-gui-rs` covers ~27 widget kinds — roughly 30% of wxWidgets' vocabulary, but the most commonly used 80%.
 - **Qt** (29 years): 600+ examples, deep platform integration. `native-gui-rs` is not a Qt competitor in breadth but offers Rust's memory safety guarantees and zero-dependency headless testing.

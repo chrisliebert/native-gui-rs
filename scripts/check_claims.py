@@ -2,7 +2,7 @@
 """Validate the claim-to-evidence ledger (`docs/claim-evidence-ledger.md`).
 
 Structural guard for RBE-004 / B-465, complementing the manual claim-evidence
-review step in `docs/release-checklist.md` (IRB-001 / B-427). It enforces:
+review step in `docs/quality/release-checklist.md` (IRB-001 / B-427). It enforces:
 
   * seven data cells per ledger row, unique `CL-nnn` ids;
   * the evidence-level and status vocabularies documented in the ledger;

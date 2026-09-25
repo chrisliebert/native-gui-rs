@@ -237,10 +237,10 @@ Execution records for the 2026-09-24 to 2026-09-25 dispatch window are collected
 
 | Program | Strategy | Backlog | Test source |
 |---|---|---|---|
-| Desktop v1 | `prd.md`, `docs/product-improvements-roadmap.md` | M1-M16 and current desktop rows | `docs/test-plan.md`, `docs/testing-matrix.md` |
-| Canvas | `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` | B-118-B-131 | Canvas section of `docs/test-plan.md` |
-| Advanced controls | `docs/advanced-controls-five-year-plan.md` | B-067-B-100 | `docs/advanced-controls-test-plan.md` |
-| Mobile | `docs/mobile-platform-five-year-plan.md` | B-101-B-117 and B-132-B-143 | `docs/test-plan.md`, planned mobile matrix |
+| Desktop v1 | `prd.md`, `docs/roadmaps/product-improvements-roadmap.md` | M1-M16 and current desktop rows | `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md` |
+| Canvas | `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` | B-118-B-131 | Canvas section of `docs/quality/test-plan.md` |
+| Advanced controls | `docs/roadmaps/advanced-controls-five-year-plan.md` | B-067-B-100 | `docs/quality/advanced-controls-test-plan.md` |
+| Mobile | `docs/platforms/mobile-platform-five-year-plan.md` | B-101-B-117 and B-132-B-143 | `docs/quality/test-plan.md`, planned mobile matrix |
 
 Backlog IDs remain the execution source of truth. This plan supplies sequencing and concurrency boundaries; it does not authorize an agent to bypass the claiming rules or edit a file owned by another active lane.
 
@@ -286,7 +286,7 @@ From the wave-3 and wave-4 house rules, which remain binding for later lanes:
 - Only one lane per wave runs screenshot-capture tools (wave 3 and wave 4 L6);
   every other lane records capture needs in its row instead.
 - `Cargo.toml` edits were pinned to L1 for wave 4; shared docs
-  (`docs/widget-reference.md`, `docs/testing-matrix.md`,
+  (`docs/widget-reference.md`, `docs/quality/testing-matrix.md`,
   `docs/claim-evidence-ledger.md`, `README.md`, `CHANGELOG.md`) are edited
   minimally, re-read immediately before editing, and never rewritten whole.
 - `docs/backlog.md` is a coordination surface: claims and status updates go

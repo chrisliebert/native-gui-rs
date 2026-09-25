@@ -50,7 +50,7 @@ binaries running on the two gate lanes.
 ## The matrix: cells and levels
 
 The testing plan (`plan/infrastructure-testing-matrix-1.md`) defines seven cells; the
-live status lives in `docs/testing-matrix.md`, which is the canonical source once the
+live status lives in `docs/quality/testing-matrix.md`, which is the canonical source once the
 plan is fully implemented. The cells you will hear named:
 
 | Cell | What it runs | Where |
@@ -163,15 +163,15 @@ process artifact this project has to offer:
 
 ## Try it
 
-1. Open `docs/testing-matrix.md` and find the row for a widget you have used in Part
+1. Open `docs/quality/testing-matrix.md` and find the row for a widget you have used in Part
    II. State its evidence tier per lane in one sentence, using the grammar above.
 2. Search the codebase for `UnsupportedCapability` and list five distinct names it
    carries. For each, identify which chapter in this book describes the feature.
 3. Draft (for your own project) a five-line parity policy using the five steps
    above. Compare it with `CONTRIBUTING.md`'s checklist; note what you left out.
 
-*Sources:* `docs/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
-`docs/test-plan.md`, `CONTRIBUTING.md`, `AGENTS.md`, `src/access.rs`, `src/theme.rs`,
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
+`docs/quality/test-plan.md`, `CONTRIBUTING.md`, `AGENTS.md`, `src/access.rs`, `src/theme.rs`,
 `src/focus.rs`, `src/artprov.rs`.
 
 **Next:** [Chapter 23 — Porting a Widget End to End](ch-23-porting-a-widget.md) →

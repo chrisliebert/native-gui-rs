@@ -98,7 +98,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
 /// `WidgetSpec` is a flat struct, so a property that only makes sense for some
 /// kinds (say `range` on a `Slider`) is rejected at runtime with
 /// [`GuiError::UnsupportedWidget`]. This enum single-sources those rejections —
-/// ADR decision 1-2 in `docs/adr-widgetspec-typing.md`: every `Ui::set_*` guard
+/// ADR decision 1-2 in `docs/decisions/adr-widgetspec-typing.md`: every `Ui::set_*` guard
 /// and backend kind guard asks [`WidgetProperty::supports`] (through
 /// [`WidgetSpec::ensure_property`]) instead of repeating `matches!` lists, and
 /// the table-driven guard-matrix test asserts that every setter rejects every
@@ -315,9 +315,7 @@ impl WidgetProperty {
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
-            WidgetProperty::ButtonIcon => {
-                &[WidgetKind::Button, WidgetKind::FileChooserDialog]
-            }
+            WidgetProperty::ButtonIcon => &[WidgetKind::Button, WidgetKind::FileChooserDialog],
             WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
             WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
             WidgetProperty::FontDialogData => &[WidgetKind::FontDialog],
@@ -523,7 +521,7 @@ pub struct CanvasRect {
 /// the backend, and a paint property is cheap. Backends composite it over the
 /// canvas background and clip it to the widget; the retained scene draws on
 /// top. Full typed image resources with source rectangles and sampling remain
-/// B-125's scope (`docs/canvas-api-rfc.md`, superseding note).
+/// B-125's scope (`docs/design/canvas-api-rfc.md`, superseding note).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanvasSurface {
     width: u32,
@@ -1718,31 +1716,32 @@ mod tests {
             WidgetProperty::AlertLevel => 18,
             WidgetProperty::ImageSource => 19,
             WidgetProperty::ImageFit => 20,
-            WidgetProperty::FileChooserMode => 21,
-            WidgetProperty::ColorDialogData => 22,
-            WidgetProperty::FontDialogData => 23,
-            WidgetProperty::ToolbarItems => 24,
-            WidgetProperty::ToolbarOrientation => 25,
-            WidgetProperty::DateValue => 26,
-            WidgetProperty::LinkUrl => 27,
-            WidgetProperty::TextSelection => 28,
-            WidgetProperty::TextCompletion => 29,
-            WidgetProperty::ContainerDirection => 30,
-            WidgetProperty::ContainerScroll => 31,
-            WidgetProperty::ContainerGap => 32,
-            WidgetProperty::ContainerPadding => 33,
-            WidgetProperty::CanvasScene => 34,
-            WidgetProperty::CanvasSurface => 35,
-            WidgetProperty::CloseGuard => 36,
-            WidgetProperty::LayoutRoot => 37,
-            WidgetProperty::WindowCallback => 38,
-            WidgetProperty::VulkanCanvasHandle => 39,
-            WidgetProperty::DrawDemoCube => 40,
-            WidgetProperty::CopyToClipboard => 41,
-            WidgetProperty::PasteFromClipboard => 42,
-            WidgetProperty::KeyedRows => 43,
-            WidgetProperty::ClearSelection => 44,
-            WidgetProperty::VisibleAnchor => 45,
+            WidgetProperty::ButtonIcon => 21,
+            WidgetProperty::FileChooserMode => 22,
+            WidgetProperty::ColorDialogData => 23,
+            WidgetProperty::FontDialogData => 24,
+            WidgetProperty::ToolbarItems => 25,
+            WidgetProperty::ToolbarOrientation => 26,
+            WidgetProperty::DateValue => 27,
+            WidgetProperty::LinkUrl => 28,
+            WidgetProperty::TextSelection => 29,
+            WidgetProperty::TextCompletion => 30,
+            WidgetProperty::ContainerDirection => 31,
+            WidgetProperty::ContainerScroll => 32,
+            WidgetProperty::ContainerGap => 33,
+            WidgetProperty::ContainerPadding => 34,
+            WidgetProperty::CanvasScene => 35,
+            WidgetProperty::CanvasSurface => 36,
+            WidgetProperty::CloseGuard => 37,
+            WidgetProperty::LayoutRoot => 38,
+            WidgetProperty::WindowCallback => 39,
+            WidgetProperty::VulkanCanvasHandle => 40,
+            WidgetProperty::DrawDemoCube => 41,
+            WidgetProperty::CopyToClipboard => 42,
+            WidgetProperty::PasteFromClipboard => 43,
+            WidgetProperty::KeyedRows => 44,
+            WidgetProperty::ClearSelection => 45,
+            WidgetProperty::VisibleAnchor => 46,
         }
     }
 

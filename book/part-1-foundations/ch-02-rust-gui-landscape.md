@@ -101,8 +101,8 @@ precisely: there is a reference implementation of the semantics to point at.
 A library's real vocabulary is visible in what its example suite can build. The
 project treats established sample suites — wxWidgets's widget showcase, Qt's
 examples, the GTK4 demo applications — as coverage benchmarks, and audits itself
-against them in `docs/wxwidgets-sample-audit.md`, `docs/qt-sample-audit.md`, and
-`docs/gtk-sample-audit.md`. The audits classify every sample family as *Covered*,
+against them in `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, and
+`docs/audits/gtk-sample-audit.md`. The audits classify every sample family as *Covered*,
 *Composable* (buildable from existing primitives), *Blocked* (needs a library
 capability), or *Out of scope*, with the reason recorded.
 
@@ -123,7 +123,7 @@ A landscape chapter must end with fences, because "framework that does a bit of
 everything" is how projects lose their identity.
 
 - **Not a mobile toolkit today.** Android and iOS are a documented v2+ program with
-  host-driven lifecycle semantics (`docs/mobile-platform-five-year-plan.md`). Desktop
+  host-driven lifecycle semantics (`docs/platforms/mobile-platform-five-year-plan.md`). Desktop
   code written against this library does not automatically become a mobile app, and
   the book does not pretend otherwise.
 - **Not a web toolkit.** There is no HTML story and no browser target. If the web is
@@ -174,15 +174,15 @@ choice less intimidating than it used to be — not to claim it is always correc
 
 1. Open the examples index (`docs/example-gallery.md`) and find the three examples closest to your product.
    Run each one with your platform's feature flag.
-2. Read one of the sample audits (`docs/wxwidgets-sample-audit.md` is the deepest)
+2. Read one of the sample audits (`docs/audits/wxwidgets-sample-audit.md` is the deepest)
    and find a family classified *Blocked* or *Composable*. Search
    `docs/backlog.md` for its follow-up item — every one should exist.
 3. Write down the three screens that define your application, then answer for each:
    OS-faithful or pixel-custom? The answer decides the family more reliably than any
    feature matrix.
 
-*Sources:* `docs/benchmarks/comparison.md`, `docs/wxwidgets-sample-audit.md`,
-`docs/qt-sample-audit.md`, `docs/gtk-sample-audit.md`, `docs/example-gallery.md`,
-`docs/mobile-platform-five-year-plan.md`, `Cargo.toml`.
+*Sources:* `docs/benchmarks/comparison.md`, `docs/audits/wxwidgets-sample-audit.md`,
+`docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, `docs/example-gallery.md`,
+`docs/platforms/mobile-platform-five-year-plan.md`, `Cargo.toml`.
 
 **Next:** [Chapter 3 — Hello, Window](ch-03-hello-window.md) →

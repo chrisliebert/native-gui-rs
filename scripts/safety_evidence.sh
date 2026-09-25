@@ -16,7 +16,7 @@
 # UBSan is deliberately absent: rustc's `-Zsanitizer` supports address, cfi,
 # kcfi, leak, memory, and thread — not `undefined`. UB coverage on the Rust side
 # is Miri's job; this script says so instead of silently skipping the lane
-# (docs/safety-evidence.md records the finding and the substitute).
+# (docs/quality/safety-evidence.md records the finding and the substitute).
 #
 # Usage:
 #   scripts/safety_evidence.sh miri|asan-win32|asan-gtk|lsan-gtk|tsan-async
@@ -29,7 +29,7 @@
 # standard library too and therefore need `rustup component add rust-src
 # --toolchain nightly` plus `-Zbuild-std` (`host_triple` below resolves the
 # target from the nightly toolchain). Results and findings are recorded in
-# `docs/safety-evidence.md`.
+# `docs/quality/safety-evidence.md`.
 
 set -euo pipefail
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-12  
 **Scope:** Architecture, unsafe FFI boundaries, concurrency and event-loop invariants, cross-platform abstraction parity, and testing matrix verification across `native-gui-rs`  
-**Method:** Academic dissertation defense committee review — every finding is reproducible from source citations, verified against formal contracts (`prd.md`, `AGENTS.md`, `docs/backend-development.md`, `docs/test-plan.md`), and mapped to actionable remediation.  
+**Method:** Academic dissertation defense committee review — every finding is reproducible from source citations, verified against formal contracts (`prd.md`, `AGENTS.md`, `docs/guides/backend-development.md`, `docs/quality/test-plan.md`), and mapped to actionable remediation.  
 **Review Board Committee:**
 - **Committee Chair:** Dr. of Software Architecture & Programming Languages (Abstractions, API purity, and declarative state ergonomics)
 - **Examiner 1:** Dr. of Operating Systems & Systems Programming (Win32, GTK4, Cocoa FFI boundaries, ABI stability, and memory safety)

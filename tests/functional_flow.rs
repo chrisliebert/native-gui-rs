@@ -1652,6 +1652,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::AlertLevel => |ui, id| ui.set_alert_level(id, AlertLevel::Info),
         WidgetProperty::ImageSource => |ui, id| ui.set_image_source(id, "asset.png"),
         WidgetProperty::ImageFit => |ui, id| ui.set_image_fit(id, ImageFit::Contain),
+        WidgetProperty::ButtonIcon => |ui, id| ui.set_icon(id, Some(IconRole::Save)),
         WidgetProperty::FileChooserMode => {
             |ui, id| ui.set_file_chooser_mode(id, FileChooserMode::OpenFile)
         }

@@ -6,9 +6,9 @@
   *reviewed* provider crate (not bespoke per-platform FFI), with a test-only Mock provider, no
   plaintext fallback, and no silent no-ops. Implementation may not start until a dedicated
   security review accepts the threat model and rules below.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`secretstore` row),
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`secretstore` row),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
-  `book/part-2-building-applications/ch-16-persistence-settings.md`, `docs/safety-evidence.md`,
+  `book/part-2-building-applications/ch-16-persistence-settings.md`, `docs/quality/safety-evidence.md`,
   `docs/backlog.md` (B-268 echo-modes context), `src/error.rs`, `src/async_ui.rs`, `src/ui.rs`.
 
 ## 1. Problem statement
@@ -44,7 +44,7 @@ strategy - and answer whether the library ships this as an optional capability a
   extension contracts) and the RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
   define how the project ships optional, provider-backed capabilities without growing the
   baseline.
-- **Safety posture matters here.** The safety boundary (`docs/safety-evidence.md`) is
+- **Safety posture matters here.** The safety boundary (`docs/quality/safety-evidence.md`) is
   "zero `unsafe` in the shared core and Mock; all FFI confined to backends". A secret store
   that stays in the shared core must therefore sit on safe provider crates; bespoke FFI would
   import a new unsafe surface into a security-critical path - a strong argument against
@@ -166,7 +166,7 @@ fallback and **never** a silent success.
   the Windows lane; Secret Service round-trip on the Linux lane *where a keyring daemon is
   available* (if CI cannot provide one, record the exclusion rather than papering over it);
   Keychain round-trip on the macOS lane with the documented prompt behavior. Each lane states
-  exactly what it could not run (the `docs/safety-evidence.md` convention).
+  exactly what it could not run (the `docs/quality/safety-evidence.md` convention).
 - **Security review artifact.** The entry gate: a review that walks sections 3-5 against the
   chosen provider crate(s) and the concrete design; its findings are recorded, and acceptance
   is required before implementation starts.
@@ -232,12 +232,12 @@ by the model and rules above; no code, dependency, or example is added by this d
 
 ## 12. References
 
-- `docs/wxwidgets-sample-audit.md` - `secretstore` row and capability register entry (B-174).
+- `docs/audits/wxwidgets-sample-audit.md` - `secretstore` row and capability register entry (B-174).
 - `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
   `secretstore` sample scope (fail explicitly without a native backend); recommendation 12
   ("application example using a mature credential-store crate and capability errors, not as a
   mandatory GUI backend method").
 - `book/part-2-building-applications/ch-16-persistence-settings.md` - "no keychain yet" rule.
-- `docs/safety-evidence.md` - safety boundary and lane evidence conventions.
+- `docs/quality/safety-evidence.md` - safety boundary and lane evidence conventions.
 - `src/error.rs` (`UnsupportedCapability`), `src/advanced.rs` + `docs/spikes/advanced-control-architecture-rfc.md`
   (optional capability pattern), `src/ui.rs` (confirm dialogs).

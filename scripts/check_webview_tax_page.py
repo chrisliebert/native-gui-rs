@@ -8,8 +8,8 @@ never depend on a remote asset. This checker enforces all three.
 
 Sources of truth:
 - `docs/benchmarks/comparison.md`  - measured rows (native-gui-rs, egui, iced, Tauri)
-- `docs/the-webview-tax.md`        - Electron vendor estimates + the native 2026-09-13 sample
-- `docs/benchmark-results.md`      - the native footprint notes the page cites
+- `docs/audits/the-webview-tax.md`        - Electron vendor estimates + the native 2026-09-13 sample
+- `docs/benchmarks/benchmark-results.md`      - the native footprint notes the page cites
 
 Usage:
     python scripts/check_webview_tax_page.py [--root .]
@@ -30,8 +30,8 @@ from pathlib import Path
 
 PAGE_REL = "docs/business/webview-tax-calculator.html"
 COMPARISON_REL = "docs/benchmarks/comparison.md"
-ESSAY_REL = "docs/the-webview-tax.md"
-RESULTS_REL = "docs/benchmark-results.md"
+ESSAY_REL = "docs/audits/the-webview-tax.md"
+RESULTS_REL = "docs/benchmarks/benchmark-results.md"
 
 DEFAULT_SESSIONS = 250
 GiB = 1024
@@ -221,7 +221,7 @@ def check_page(
     essay = parse_essay_electron(essay_text)
     electron = frameworks.get("electron")
     if "electron" not in essay:
-        issues.append("docs/the-webview-tax.md no longer carries the Electron estimate row")
+        issues.append("docs/audits/the-webview-tax.md no longer carries the Electron estimate row")
     elif electron:
         ram, bundle = essay["electron"]
         if float(electron["ramMiB"]) != ram or float(electron["bundleMiB"]) != bundle:
@@ -246,7 +246,7 @@ def check_page(
             if needle not in page_visible:
                 issues.append(f"page no longer cites the native measured sample value {needle}")
         if not re.search(r"\d+\.\d+ MiB working set", results_text):
-            issues.append("docs/benchmark-results.md no longer documents the working-set sample")
+            issues.append("docs/benchmarks/benchmark-results.md no longer documents the working-set sample")
 
     # 6. Static fallback cells equal what the page's own script computes.
     cells = extract_data_cells(page_text)

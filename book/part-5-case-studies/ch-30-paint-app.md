@@ -26,7 +26,7 @@ library.**
 examples/common/…             the document model and tool state (pure Rust)
 examples/gui_paint.rs         native shell: toolbar, canvas, status
 examples/mock_paint.rs        headless walkthrough of the model
-docs/prd-paint-app.md         user stories, tool/UX specification, engine architecture
+docs/prds/prd-paint-app.md         user stories, tool/UX specification, engine architecture
 ```
 
 The PRD frames the deliverables the same way the other case studies do: tools and
@@ -84,7 +84,7 @@ codec. That is a deliberate architectural line, visible in the manifest's commen
 
 ```toml
 # Paint engine and (planned) photo-gallery thumbnails: example-level codec
-# dependency only; the library itself stays codec-free. See docs/prd-paint-app.md.
+# dependency only; the library itself stays codec-free. See docs/prds/prd-paint-app.md.
 image = { version = "0.25", default-features = false, features = [...] }
 ```
 
@@ -159,8 +159,8 @@ Two testing patterns from the paint core are worth naming:
    including undo — without touching the canvas APIs. If your change needs a GUI
    tweak to test, the core boundary has leaked; find the leak.
 
-*Sources:* `docs/prd-paint-app.md`, `examples/gui_paint.rs`,
+*Sources:* `docs/prds/prd-paint-app.md`, `examples/gui_paint.rs`,
 `examples/mock_paint.rs`, `Cargo.toml` (codec policy comment),
-`docs/canvas-api-rfc.md`.
+`docs/design/canvas-api-rfc.md`.
 
 **Next:** [Chapter 31 — Case Study: A Photo Gallery](ch-31-photo-gallery.md) →

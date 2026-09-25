@@ -10,10 +10,10 @@ expands each layer of the shared API:
 - native file chooser and alert dialogs
 - window and menu callbacks
 
-The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Android and iOS are future v2+ targets: their hosts will drive lifecycle callbacks rather than using the desktop blocking event loop shown here. See the [mobile platform plan](mobile-platform-five-year-plan.md) before designing shared code for those targets.
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Android and iOS are future v2+ targets: their hosts will drive lifecycle callbacks rather than using the desktop blocking event loop shown here. See the [mobile platform plan](../platforms/mobile-platform-five-year-plan.md) before designing shared code for those targets.
 
 For the full documentation map and source-of-truth rules, see
-[docs/README.md](README.md).
+[docs/README.md](../README.md).
 
 ## Prerequisites
 
@@ -91,7 +91,7 @@ cargo run --example first_app   # Mock lane: builds the graph and exits
 
 ### Wire the same app into your own crate
 
-The template in [`starter-template/`](../starter-template/) is this app plus
+The template in [`starter-template/`](../../starter-template) is this app plus
 project scaffolding. Its manifest is the pattern to copy:
 
 ```toml
@@ -323,15 +323,15 @@ cargo run --features gtk-backend --example gui_paint
 cargo run --example mock_paint
 ```
 
-The [examples index](example-gallery.md) maps each workflow to its native and
-Mock entry point. The [widget reference](widget-reference.md) documents the
-shared setters and events; the [testing matrix](testing-matrix.md) shows which
+The [examples index](../example-gallery.md) maps each workflow to its native and
+Mock entry point. The [widget reference](../widget-reference.md) documents the
+shared setters and events; the [testing matrix](../quality/testing-matrix.md) shows which
 commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 ## Complete runnable references
 
 - First app from this tutorial: `examples/first_app.rs`
-- Project scaffold built on the same APIs: [`starter-template/`](../starter-template/)
+- Project scaffold built on the same APIs: [`starter-template/`](../../starter-template)
 - Background color demo (all widget kinds): `examples/gui_widget_background_colors.rs`
 - Multi-widget baseline demo: `examples/gui_multi_widget.rs`
 - Vulkan canvas host demo: `examples/gui_widget_vulkan_canvas.rs`
@@ -428,9 +428,9 @@ If you use `WidgetKind::VulkanCanvas`, call `Ui::vulkan_canvas_handle(canvas_id)
 ## Next steps
 
 - [Cookbook](cookbook.md) — copy-paste recipes for dialogs, persistence, background work, menus, and theming.
-- [Widget reference](widget-reference.md) — every widget, setter, and event with backend notes.
-- [Examples index](example-gallery.md) — runnable app, API, and widget examples, with their headless twins.
-- [Testing matrix](testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
+- [Widget reference](../widget-reference.md) — every widget, setter, and event with backend notes.
+- [Examples index](../example-gallery.md) — runnable app, API, and widget examples, with their headless twins.
+- [Testing matrix](../quality/testing-matrix.md) — which commands belong to compile, Mock, native-smoke, and screenshot validation.
 
 - `VulkanCanvasHandle::Win32 { hwnd, hinstance }`: use `vk::Win32SurfaceCreateInfoKHR`.
 - `VulkanCanvasHandle::Wayland { surface, display }`: use `vk::WaylandSurfaceCreateInfoKHR`.

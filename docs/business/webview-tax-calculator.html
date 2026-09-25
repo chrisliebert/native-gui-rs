@@ -110,9 +110,9 @@
       sources written into this page.
     </p>
     <p class="hint" role="note">
-      Essay: <a href="../the-webview-tax.md">The Webview Tax</a> ·
+      Essay: <a href="../audits/the-webview-tax.md">The Webview Tax</a> ·
       protocol &amp; raw table: <a href="../benchmarks/comparison.md">framework comparison</a> ·
-      footprint notes: <a href="../benchmark-results.md">benchmark results</a>
+      footprint notes: <a href="../benchmarks/benchmark-results.md">benchmark results</a>
     </p>
   </header>
 
@@ -164,7 +164,7 @@
             <td class="num" data-cell="bundle-electron">&#8776;120 MB</td>
             <td class="num" data-cell="bundletotal-electron">29.3 GiB</td>
             <td class="num">not measured</td>
-            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../the-webview-tax.md">essay</a>); measured cells pending B-357</td>
+            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../audits/the-webview-tax.md">essay</a>); measured cells pending B-357</td>
           </tr>
           <tr>
             <td>Tauri 2 (WebView2)</td>
@@ -189,7 +189,7 @@
       <p class="hint">
         RAM column uses the working-set metric for every row. Electron and Tauri&nbsp;(WebKit)
         additionally carry vendor estimate rows (&#8776;50&nbsp;MB / &#8776;10&nbsp;MB for Tauri) in the
-        <a href="../the-webview-tax.md">essay</a>; this page's comparator for Tauri is the measured
+        <a href="../audits/the-webview-tax.md">essay</a>; this page's comparator for Tauri is the measured
         Windows WebView2 build above.
       </p>
     </div>
@@ -229,7 +229,7 @@
         Same measurement protocol (<a href="../benchmarks/comparison.md">comparison.md</a>, 2026-09-14).
         Custom renderers draw their own pixels, so they pay a GPU-path memory cost but no webview tax —
         the trade-off they carry instead is native fidelity, covered in the
-        <a href="../the-webview-tax.md">essay</a>.
+        <a href="../audits/the-webview-tax.md">essay</a>.
       </p>
     </div>
   </section>
@@ -241,7 +241,7 @@
         widgets beyond a default window, so the comparison isolates the architecture, not application work.</li>
       <li><strong>Working set, not private commit.</strong> The same metric is used for every row. The
         native-gui-rs 2026-09-13 sample recorded all three readings: 16.31 MiB working set,
-        2.44 MiB private commit, and a 0.66 MiB binary (<a href="../benchmark-results.md">benchmark-results.md</a>).</li>
+        2.44 MiB private commit, and a 0.66 MiB binary (<a href="../benchmarks/benchmark-results.md">benchmark-results.md</a>).</li>
       <li><strong>Measured rows</strong> come from <code>scripts/benchmarks/run_comparison.ps1</code>,
         Windows 11 ARM64 (Qualcomm 12-core), 2026-09-14: time-to-window is the median of 5 cold
         launches; working set is sampled 3 s after the window appears.</li>
@@ -283,7 +283,7 @@
       "bundleMiB": 120,
       "ttwMs": null,
       "evidence": "vendor-estimate",
-      "source": "docs/the-webview-tax.md"
+      "source": "docs/audits/the-webview-tax.md"
     },
     {
       "id": "tauri",

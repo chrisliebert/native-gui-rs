@@ -237,7 +237,7 @@ jobs:
   # RBE-001 / B-462: Miri interprets the core + Mock unit tests and is the UB
   # oracle for the Rust side of the safety boundary (the native FFI lanes are
   # covered by the sanitizer lanes in scripts/safety_evidence.sh; see
-  # docs/safety-evidence.md for the recorded results and the UBSan finding).
+  # docs/quality/safety-evidence.md for the recorded results and the UBSan finding).
   safety-miri:
     name: safety-miri
     runs-on: ubuntu-latest
@@ -287,7 +287,7 @@ jobs:
   # committed captures under docs/screenshots/<lane>/ against the baselines in
   # docs/screenshots/baselines/ with a stdlib-only pHash plus an exact
   # dimension gate. Policy, thresholds, update review, and per-platform
-  # exceptions live in docs/visual-regression.md, and the self-test pins that
+  # exceptions live in docs/quality/visual-regression.md, and the self-test pins that
   # document's threshold table to the checker constants before comparing.
   visual-regression:
     name: visual-regression

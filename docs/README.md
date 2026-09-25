@@ -2,7 +2,7 @@
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
-Related material is grouped into subfolders: `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence), `roadmaps/` (product, advanced-controls, WYSIWYG, and concurrent-execution plans), `platforms/` (macOS and mobile strategy), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), `mobile-design/`, and `defense/` (defense and review archive).
 
 ---
 
@@ -14,8 +14,8 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 |---|---|---|
 | **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget. Windows, Linux, and macOS captures where they exist, pending cells marked; the Android and iOS lanes are planned, not captured. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
-| **[Testing Matrix](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
-| **[Visual Regression Policy](visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
+| **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
+| **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
 
 ```bash
 # Regenerate the gallery, manifests, and the generated index tables after new captures:
@@ -26,29 +26,29 @@ python scripts/update_screenshot_gallery.py
 
 ## 🚀 Developer Guides & Core Reference
 
-- [Tutorial](tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
-- [Cookbook](cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
+- [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
+- [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
 - [Widget Reference](widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
-- [Backend Development Guide](backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
-- [Release Checklist](release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
+- [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
+- [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
 - [Claim-to-Evidence Ledger](claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
 
 ## 📐 Architecture, RFCs & Design Specifications
 
-- [Architecture Invariants](architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
+- [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
-- [Canvas API RFC](canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
+- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
-- [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
-- [WYSIWYG Editor Design](wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
-- [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
-- [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
-- [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, advanced controls, and mobile.
-- [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
+- [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
+- [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
+- [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
+- [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
+- [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, advanced controls, and mobile.
+- [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
 - [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).
-- [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) — Host-driven Android (View) and iOS (UIKit) architecture, semantic profiles, package boundaries, and mobile release gates (v2+).
+- [Mobile Platform Five-Year Plan](platforms/mobile-platform-five-year-plan.md) — Host-driven Android (View) and iOS (UIKit) architecture, semantic profiles, package boundaries, and mobile release gates (v2+).
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
 - [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
@@ -59,43 +59,43 @@ python scripts/update_screenshot_gallery.py
 
 ## 📋 Product Requirements Documents (PRDs)
 
-- [File Manager PRD](prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
-- [Paint App PRD](prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
-- [Photo Gallery PRD](prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
-- [Book Screenshot Integration PRD](prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
+- [File Manager PRD](prds/prd-file-manager.md) — Dual-pane file manager application specifications and acceptance criteria (`GH-020`–`GH-034`).
+- [Paint App PRD](prds/prd-paint-app.md) — MS Paint-style raster drawing editor specifications, tool semantics, and Canvas integration (`GH-050`–`GH-061`).
+- [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
+- [Book Screenshot Integration PRD](prds/prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
 
 ---
 
 ## 🍎 macOS Subsystem (Cocoa)
 
-- [macOS (Cocoa) Backend](macos.md) — The single macOS document: requirements (`GH-005`), detailed design and implementation status, test plan, contributor runbook (host setup, cross-target checks, smoke order, table-bridge checklist), and the backend bounty.
+- [macOS (Cocoa) Backend](platforms/macos.md) — The single macOS document: requirements (`GH-005`), detailed design and implementation status, test plan, contributor runbook (host setup, cross-target checks, smoke order, table-bridge checklist), and the backend bounty.
 
 ---
 
 ## 📊 Audits, Benchmarks & Industry Comparisons
 
-- [Benchmark Results](benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
+- [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui-rs` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
-- [The Webview Tax](the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
-- [wxWidgets Sample Audit](wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
-- [Qt Sample Audit](qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
-- [GTK Sample Audit](gtk-sample-audit.md) — gtk4-demo, gtk-rs, and GNOME application sample audit and disposition analysis.
+- [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
+- [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
+- [Qt Sample Audit](audits/qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
+- [GTK Sample Audit](audits/gtk-sample-audit.md) — gtk4-demo, gtk-rs, and GNOME application sample audit and disposition analysis.
 
 ---
 
 ## 🧪 Testing & Quality Assurance
 
-- [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
-- [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
-- [Visual Regression Policy](visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions (B-329 / B-429, DEFENSE-004 / IRB-003).
-- [Safety Evidence](safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
-- [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
+- [Test Plan](quality/test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
+- [Testing Matrix](quality/testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Visual Regression Policy](quality/visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions (B-329 / B-429, DEFENSE-004 / IRB-003).
+- [Safety Evidence](quality/safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
+- [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
 ---
 
 ## 📜 Reviews, Defense & Project History
 
-- [Project Timeline](project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
+- [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 - The defense and review archive lives in `defense/`:
   - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
   - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the native-gui-rs architecture.
@@ -122,8 +122,8 @@ python scripts/update_screenshot_gallery.py
 ## ⚡ Active Coordination & Roadmaps
 
 - [Backlog](backlog.md) — Single shared coordination log for all active and completed engineering tasks across all agents.
-- [User Stories](user-stories.md) — Personas, user stories, and acceptance criteria.
-- [Product Improvements Roadmap](product-improvements-roadmap.md) — Milestone sequencing and PRD story tracking.
+- [User Stories](prds/user-stories.md) — Personas, user stories, and acceptance criteria.
+- [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) — Milestone sequencing and PRD story tracking.
 
 ---
 
@@ -144,64 +144,64 @@ python scripts/update_screenshot_gallery.py
 
 | Document | Category | Summary |
 |---|---|---|
-| [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
+| [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) | Architecture | Flat struct vs. per-kind typed specs decision record |
 | [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) | Spikes / RFC | Contract specification for PropertyGrid, StyledText, and WebView |
-| [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
-| [Advanced Controls Test Plan](advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
+| [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
+| [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
-| [Architecture Invariants](architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants, cross-linked to the book |
-| [Backend Development Guide](backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
+| [Architecture Invariants](reference/architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants, cross-linked to the book |
+| [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
-| [Benchmark Results](benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
+| [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
-| [Canvas API RFC](canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
+| [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
-| [Cookbook](cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
+| [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
 | [Examples Index](example-gallery.md) | Galleries | Text index of runnable examples and their headless twins |
-| [File Manager PRD](prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
-| [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
+| [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
+| [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for native-gui-rs vs egui, iced, and Tauri |
-| [GTK Sample Audit](gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
+| [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
 | [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
 | [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
-| [macOS (Cocoa) Backend](macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
+| [macOS (Cocoa) Backend](platforms/macos.md) | macOS | Requirements, design, test plan, runbook, and bounty in one document |
 | [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
 | [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
-| [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
+| [Mobile Platform Five-Year Plan](platforms/mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
-| [Paint App PRD](prd-paint-app.md) | PRDs | Raster paint editor product requirements |
+| [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
 | [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) | Reviews | Follow-up doctoral re-examination record |
 | [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) | Reviews | Dissertation review board findings and remediation plan |
-| [Photo Gallery PRD](prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
+| [Photo Gallery PRD](prds/prd-photo-gallery.md) | PRDs | Photo browser and lighttable product requirements |
 | [PRD Critical Analysis](defense/prd-critical-analysis.md) | Reviews | Critical analysis of the v1.0 PRD |
-| [PRD: Book Screenshot Integration](prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
-| [Product Improvements Roadmap](product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
-| [Project Timeline](project-timeline.md) | Reviews | Historical timeline of delivered milestones |
-| [Qt Sample Audit](qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
-| [Release Checklist](release-checklist.md) | Guides | Release verification checklist and finalization steps |
-| [Safety Evidence](safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
+| [PRD: Book Screenshot Integration](prds/prd-book-screenshot-integration.md) | PRDs | PRD for visual grounding across The Native Contract |
+| [Product Improvements Roadmap](roadmaps/product-improvements-roadmap.md) | Coordination | Milestone sequencing and feature backlog map |
+| [Project Timeline](roadmaps/project-timeline.md) | Reviews | Historical timeline of delivered milestones |
+| [Qt Sample Audit](audits/qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
+| [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
+| [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
 | [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
-| [Test Plan](test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
-| [Testing Matrix](testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
-| [The Webview Tax](the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
+| [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
+| [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
+| [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
 | [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui-rs fleet calculator backed by the measured comparison table (B-193) |
-| [Tutorial](tutorial.md) | Guides | Getting started tutorial building your first app |
-| [User Stories](user-stories.md) | Coordination | Product user stories and personas |
-| [Visual Regression Policy](visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
+| [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
+| [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
+| [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
-| [wxWidgets Sample Audit](wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
-| [WYSIWYG Builder Five-Year Plan](wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
-| [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
-| [WYSIWYG Editor Design](wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
+| [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |
+| [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) | Strategy | Long-range strategy for the visual GUI designer |
+| [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) | Architecture | Per-widget ingestion status in the visual designer |
+| [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) | Architecture | Visual editor detailed design specification |
 
 ---
 
@@ -209,10 +209,10 @@ python scripts/update_screenshot_gallery.py
 
 1. Current API behavior is defined by `src/`, then documented in `widget-reference.md`.
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
-3. CI cells, capture status, and release evidence live in `testing-matrix.md`.
+3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `example-gallery.md` (generated tables, no images).
-6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
+6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `docs/platforms/mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
 

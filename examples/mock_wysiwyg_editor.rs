@@ -18,7 +18,7 @@ fn main() {
     // Ledger generator (PLAN-006, B-297): rewrite the checked-in coverage
     // markdown from the table (run from the workspace root).
     if std::env::args().any(|arg| arg == "--coverage") {
-        let path = std::path::Path::new("docs/wysiwyg-coverage.md");
+        let path = std::path::Path::new("docs/design/wysiwyg-coverage.md");
         std::fs::write(path, wysiwyg_editor::coverage::markdown()).expect("write coverage ledger");
         println!("wrote {}", path.display());
         return;

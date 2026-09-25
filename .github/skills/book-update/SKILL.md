@@ -34,7 +34,7 @@ plumbing, backlog bookkeeping).
 3. **Update the chapters.** For each affected chapter:
    - fix prose, tables, and code samples against the current API (signatures, names,
      feature gates — verify against `src/`, never guess);
-   - update capability status honestly (mirror `docs/testing-matrix.md` and
+   - update capability status honestly (mirror `docs/quality/testing-matrix.md` and
      `docs/backlog.md`); never claim parity the matrix does not show;
    - add or adjust **Platform note** / **Honesty** callouts where behavior differs;
    - keep samples under ~40 lines and point long programs at the `examples/` file.

@@ -56,7 +56,7 @@ flags again), not every frame.
 > **Honesty.** GDI's limitations are *declared, not hidden*: a Win32 scene containing
 > `CanvasPrimitive::Image` is rejected with
 > `UnsupportedWidget("canvas_image")` rather than silently dropping the image
-> (`docs/backend-development.md`). If your design needs images on every lane today,
+> (`docs/guides/backend-development.md`). If your design needs images on every lane today,
 > check the matrix before committing; the WYSIWYG builder's scene usage
 > (Chapter 32) is the living reference for what ships where.
 
@@ -88,7 +88,7 @@ Design notes straight from the source:
 This is the interface the paint program uses for its committed strokes while the
 in-progress stroke lives in the scene (Chapter 30), and it is the seam where a full
 typed image-resource system (source rectangles, sampling) is planned — tracked in
-`docs/canvas-api-rfc.md` (`B-125` scope).
+`docs/design/canvas-api-rfc.md` (`B-125` scope).
 
 The trait defaults keep lanes honest here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
@@ -209,6 +209,6 @@ designed so you never pay one before you need it.
 *Sources:* `src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
 `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
 `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
-`docs/canvas-api-rfc.md`, `docs/prd-paint-app.md`, `README.md` (ash sketch).
+`docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`, `README.md` (ash sketch).
 
 **Next:** [Chapter 15 — Background Work and Async UI](ch-15-background-work.md) →
