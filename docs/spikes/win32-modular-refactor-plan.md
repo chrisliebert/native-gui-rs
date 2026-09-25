@@ -4,7 +4,7 @@
 this document.** It defines the module boundaries, the extraction sequence, and
 the file-size trigger that will start the work. Backlog: `B-415` (PhD
 re-examination 2026-09-16, Prof. Tanaka Q1.3). Companion guidance:
-`docs/backend-development.md` and the AGENTS.md platform-work convention.
+`docs/guides/backend-development.md` and the AGENTS.md platform-work convention.
 
 ## Why
 
@@ -108,7 +108,7 @@ monotonically) and a grep proving no moved item changed `cfg` gating.
 
 Until the trigger fires, the file is cold storage: no speculative extraction.
 When it fires, claim a backlog row per step (seven rows), land them in
-sequence, and update `docs/backend-development.md` §3, AGENTS.md's
+sequence, and update `docs/guides/backend-development.md` §3, AGENTS.md's
 one-file-per-lane phrasing, and Chapter 19's structure paragraph in the same
 session as step 1.
 
@@ -131,5 +131,5 @@ session as step 1.
 | Contributor confusion mid-refactor | The root file's module block is the map; CONTRIBUTING gets a one-paragraph note when step 1 lands |
 
 *Sources:* `src/backend/windows_win32.rs` (measured 2026-09-24),
-`docs/backend-development.md`, `docs/backlog.md` (`B-415`),
+`docs/guides/backend-development.md`, `docs/backlog.md` (`B-415`),
 `docs/defense/phd-defense-reexamination-2026-09-16.md`.

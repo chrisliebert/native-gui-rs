@@ -1116,7 +1116,7 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
         }
 
         // Fields without a library setter yet (documented in
-        // docs/wysiwyg-coverage.md); the preview skips them too.
+        // docs/design/wysiwyg-coverage.md); the preview skips them too.
         if node.props.group_name.is_some() {
             warnings.push(format!(
                 "node {id} ({kind}): `groupName` has no library setter; skipped (the preview skips it too)"

@@ -4,8 +4,8 @@
 //! (Win32, GTK4, or Cocoa) behind the matching Cargo feature and falls back
 //! to the headless Mock backend when no feature is enabled.
 //!
-//! Read `docs/tutorial.md` for the guided version of this code and
-//! `docs/cookbook.md` for dialogs, persistence, background work, menus,
+//! Read `docs/guides/tutorial.md` for the guided version of this code and
+//! `docs/guides/cookbook.md` for dialogs, persistence, background work, menus,
 //! accessibility, and theming recipes.
 
 use native_gui_rs::prelude::*;

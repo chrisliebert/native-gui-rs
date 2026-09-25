@@ -3,8 +3,8 @@
 Status: research complete — proposals filed as DX-002 … DX-009 in `docs/backlog.md`.
 Date: 2026-09-13 · Backlog: **B-246** · Prototype: `examples/dx_api_prototype.rs`
 
-Related: `docs/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
-`docs/widget-expansion-roadmap.md` (doc-first rule), `docs/tutorial.md`,
+Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
+`docs/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
 `examples/common/platform_backend.rs`, `src/state.rs`, `src/declarative.rs`,
 `src/ui.rs`, `src/async_ui.rs`.
 
@@ -76,7 +76,7 @@ Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `e
 | `GuiResult<` references in `src/ui.rs` | 128 | regex count |
 | `UiEvent` variants | 32 | `src/events.rs` |
 | Library surface | 20 files, 22,104 lines, 240 `pub fn` | `Get-ChildItem src -Recurse` |
-| `docs/tutorial.md` | 283 lines | length |
+| `docs/guides/tutorial.md` | 283 lines | length |
 
 Qualitative method: read the flagship application pair (`gui_todo_board` + `examples/common/todo_board.rs`),
 the declarative surfaces (`src/declarative.rs`), the state module (`src/state.rs`), the event and
@@ -220,7 +220,7 @@ shortcut parsing exists but presentation is per-backend (B-218).
 
 **Evidence.** Each app re-implements: data-dir resolution, seeded first run, versioned/atomic
 persistence, debounced save, dirty title, close handling (`gui_todo_board` ~90 lines of it).
-`docs/tutorial.md` is 283 lines and teaches imperative plumbing. There is no `prelude`, no
+`docs/guides/tutorial.md` is 283 lines and teaches imperative plumbing. There is no `prelude`, no
 cookbook page, and `starter-template/` predates the recent API growth (theme, focus, async,
 i18n). The product roadmap's M8 row still says “Planned” although `ui!` shipped in B-151.
 

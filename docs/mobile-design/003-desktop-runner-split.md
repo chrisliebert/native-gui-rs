@@ -6,7 +6,7 @@
 > **Backlog row:** `B-134` — MOB-DESIGN-003 desktop runner split and compatibility
 > RFC.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 (pillar P1
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 (pillar P1
 > and the "Shared architecture target" sketch with `DesktopEventSource`),
 > section 3 (Bet 1: "desktop examples remain source-compatible"), section 6
 > (NOT-doing items 2/4/6 for the trait boundary), section 8 (Y1 Q1/Y1 Q4 gates:
@@ -41,7 +41,7 @@ mobile host types cannot accidentally satisfy the desktop blocking runner.
 | D5 | `UiProxy` stays the only cross-thread channel (existing `src/async_ui.rs`). Neither new trait adds `Send`/`Sync` bounds; `UiHost` is `!Send + !Sync` by construction plus a runtime UI-thread assertion (§6). | The plan's MOB-C09 keeps background work behind the sendable proxy; native hosts must never be touched off the UI thread. |
 | D6 | `Backend` keeps `wake_handle()` unchanged (default `None`). Mobile backends may later return a closure that schedules a UI-thread pump; B-138 owns that contract. | No trait surgery needed for the wake path; `Ui` already treats it as optional. |
 | D7 | The `Ui` task drain (`drain_task_commands`, today a private step inside `poll_event`) becomes independently callable at `pub(crate)` scope so `UiHost` can service `UiProxy` completions **without** a `DesktopEventSource`. | Without this, mobile could not drain background completions at all; B-138's whole contract depends on it. |
-| D8 | Migration lands in one change set with a `CHANGELOG.md` entry and a `docs/backend-development.md` §10 expansion record (two traits, two refusal rows). | Repo conventions: backend surface changes are recorded where backend authors look. |
+| D8 | Migration lands in one change set with a `CHANGELOG.md` entry and a `docs/guides/backend-development.md` §10 expansion record (two traits, two refusal rows). | Repo conventions: backend surface changes are recorded where backend authors look. |
 | D9 | `app::run`/`App<B>` are unchanged; the mobile entry point is `UiHost` (002). Desktop and mobile deliberately share the `App` trait, not the runner. | "One runner shape" from the backlog coordination note means one *application* shape: `build`/`update`/`finish` + `lifecycle` on mobile; the process-level driver stays platform-owned. |
 | D10 | This is a pre-1.0 breaking change for external `Backend` implementors, accepted and documented in the migration section. | crate version is 0.1.x; the plan sequences it in the substrate phase, before any mobile widget row (Y1 Q1-Q2), so nothing else is destabilized. |
 

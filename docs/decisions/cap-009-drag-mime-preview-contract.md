@@ -4,7 +4,7 @@
 - **Status:** **design contract landed 2026-09-25 - implementation NOT started.** This document
   is the acceptance contract an implementation row must satisfy. Names introduced in section 3
   do not exist in `src/` yet unless section 2 lists them as shipped.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`dnd` remainder, `dragimag`; summary rows
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`dnd` remainder, `dragimag`; summary rows
   at lines 81/95 and detail rows at 136/138), `src/ui.rs` (drag/drop accessors, clipboard),
   `src/events.rs`, `src/widgets.rs` (`RowDrag`, `file_drop_target`), `src/error.rs`,
   `src/backend/linux_gtk.rs` (DragSource/DropTarget wiring), `src/backend/windows_win32.rs`

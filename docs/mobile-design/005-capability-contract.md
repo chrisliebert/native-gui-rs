@@ -6,7 +6,7 @@
 > **Backlog row:** `B-136` — MOB-DESIGN-005 capability and unsupported-result
 > contract.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 1 ("What
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 1 ("What
 > 'portable mobile' means" items 1-3), section 2 (pillar P2; the "Mobile semantic
 > profile" table; MOB-C01-C12), section 5 ("identical API vs native convention"
 > tension), section 8 (Y1 Q4 "capability snapshots" gate), section 10

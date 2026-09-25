@@ -3,7 +3,7 @@
 A minimal cross-platform application built with [native-gui-rs](../README.md):
 one `main`, no `#[cfg]`, and no backend types in application code. `app::run`
 selects the compile-time backend and owns the event loop, and the counter
-example wires its button through typed [`Routes`](../docs/cookbook.md#route-events-to-typed-messages)
+example wires its button through typed [`Routes`](../docs/guides/cookbook.md#route-events-to-typed-messages)
 messages instead of matching raw events.
 
 ## Create a project
@@ -38,8 +38,8 @@ the native window without changing the app code.
 
 ## Next steps
 
-- [Tutorial](../docs/tutorial.md) — the guided build-up of this code.
-- [Cookbook](../docs/cookbook.md) — dialogs, persistence, background work,
+- [Tutorial](../docs/guides/tutorial.md) — the guided build-up of this code.
+- [Cookbook](../docs/guides/cookbook.md) — dialogs, persistence, background work,
   menus, theming, accessibility.
 - [Widget reference](../docs/widget-reference.md) — every widget, setter, and
   event.

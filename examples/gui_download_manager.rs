@@ -19,7 +19,7 @@ use download_manager_core::{
 };
 use native_gui_rs::app::{self, App, AppFlow};
 use native_gui_rs::{
-    Backend, GuiError, GuiResult, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::path::PathBuf;
 
@@ -142,6 +142,9 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         ui.attach(window, retry)?;
         ui.set_position(retry, 126, 160)?;
         ui.set_size(retry, 110, 28)?;
+        // ARTPROV-UI-005 (B-586): the retry action carries the stock
+        // refresh art; Download/Cancel have no shipped role describing them.
+        ui.set_icon(retry, Some(IconRole::Refresh))?;
 
         let history_label = ui.create(
             WidgetKind::Label,

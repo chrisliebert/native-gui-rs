@@ -8,7 +8,7 @@
 - Version: 1.1
 - Date: 2026-09-07
 - Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
-- User story IDs continue in feature-level PRDs such as `docs/prd-file-manager.md` (`GH-020`–`GH-034`); new stories in this document continue from `GH-035`.
+- User story IDs continue in feature-level PRDs such as `docs/prds/prd-file-manager.md` (`GH-020`–`GH-034`); new stories in this document continue from `GH-035`.
 
 ### 1.2 Product summary
 
@@ -16,7 +16,7 @@
 
 The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
 
-This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/product-improvements-roadmap.md` (M1–M16). Android and iOS are a separate v2+ platform program documented in `docs/mobile-platform-five-year-plan.md`; that plan does not change this PRD's v1 scope.
+This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/roadmaps/product-improvements-roadmap.md` (M1–M16). Android and iOS are a separate v2+ platform program documented in `docs/platforms/mobile-platform-five-year-plan.md`; that plan does not change this PRD's v1 scope.
 
 ## 2. Goals
 
@@ -46,7 +46,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 Mobile is intentionally outside v1, but future Android and iOS work must preserve the portable widget-building surface without pretending that mobile has a desktop event loop. The mobile plan introduces a host-driven lifecycle contract for Activity/scene attach, detach, resume, suspend, restoration, and UI-thread dispatch. Desktop backends retain the blocking `DesktopEventSource` behavior used by `Ui::run_until_closed`; mobile hosts deliver lifecycle and translated control events from the OS-owned loop.
 
-Mobile support is scenario-based rather than widget-count-based. Each capability is classified as portable, adapted to mobile conventions, or capability-gated with an explicit unsupported result. Kotlin/Java and Swift/Objective-C hosts remain private to packaging and native bridges; shared Rust application code must not depend on `Activity`, `UIView`, JNI, or Objective-C pointers. See the [mobile platform five-year plan](docs/mobile-platform-five-year-plan.md) and backlog B-101 through B-117.
+Mobile support is scenario-based rather than widget-count-based. Each capability is classified as portable, adapted to mobile conventions, or capability-gated with an explicit unsupported result. Kotlin/Java and Swift/Objective-C hosts remain private to packaging and native bridges; shared Rust application code must not depend on `Activity`, `UIView`, JNI, or Objective-C pointers. See the [mobile platform five-year plan](docs/platforms/mobile-platform-five-year-plan.md) and backlog B-101 through B-117.
 
 ## 3. User personas
 
@@ -129,7 +129,7 @@ Mobile support is scenario-based rather than widget-count-based. Each capability
 ### 5.1 Entry points & first-time user flow
 
 - Install with `cargo add native-gui-rs`; the crate has no default backend features, so the Mock backend is always available.
-- Follow `docs/tutorial.md` to create a window with a button in minutes.
+- Follow `docs/guides/tutorial.md` to create a window with a button in minutes.
 - Run `cargo run --example mock_demo` for an immediate headless demo, then browse `examples/` for per-widget native and mock pairs.
 
 ### 5.2 Core experience
@@ -164,9 +164,9 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 
 ### 7.1 User-centric metrics
 
-- Time from `cargo add native-gui-rs` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/tutorial.md` on a clean machine per OS.
+- Time from `cargo add native-gui-rs` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
 - All 26 widgets available through the same API on every shipped backend.
-- Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
+- Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/quality/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
 
 ### 7.2 Business metrics
 
@@ -180,7 +180,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 - `cargo check --examples` passes for every example pair (62 examples today; the ratio of passing examples, not the count, is the gate).
 - The macOS backend runs at least 10 native examples covering every Tier 1 and Tier 2 widget kind.
 - The test suite grows with every widget from the current baseline of 37 library tests and 3 functional flow scenarios.
-- Parity coverage — the share of (widget x capability) cells marked passing in `docs/testing-matrix.md` across Mock, GTK, Win32, and Cocoa — reaches 100% for P0 cells and at least 90% overall.
+- Parity coverage — the share of (widget x capability) cells marked passing in `docs/quality/testing-matrix.md` across Mock, GTK, Win32, and Cocoa — reaches 100% for P0 cells and at least 90% overall.
 - Every new unsafe block is isolated in backend modules and documented, with a CI test asserting no panic crosses an FFI boundary.
 
 ### 7.4 Release criteria for v1.0
@@ -200,7 +200,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 - Backends: `src/backend/mock.rs` (always compiled), `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs` (in development).
 - Feature flags in `Cargo.toml`: `default = []`, `gtk-backend`, `windows-backend`, `vulkan-demo`, and `cocoa-backend`, with OS-target gates keeping native backends mutually exclusive.
 - Tooling: `.github/workflows/ci.yml`, `scripts/run_mock_widget_examples.sh`, `scripts/capture_gui_widget_screenshots.sh`, and `plan/infrastructure-testing-matrix-1.md`.
-- Feature-level PRDs: `docs/prd-file-manager.md` (GH-020–GH-034) and `docs/wysiwyg-editor-design.md` (M16, GH-035).
+- Feature-level PRDs: `docs/prds/prd-file-manager.md` (GH-020–GH-034) and `docs/design/wysiwyg-editor-design.md` (M16, GH-035).
 - macOS dependencies: `cocoa` 0.26.1 and `objc` 0.2, gated to macOS targets.
 
 ### 8.2 Data storage & privacy
@@ -214,7 +214,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 - Rendering and event handling must not block the UI thread; the async bridge marshals background results onto the UI thread.
 - Data widgets accept batch updates so large tables avoid per-cell API churn.
 - Property changes update `WidgetSpec` metadata and are applied on the next backend sync.
-- Performance budgets: individual widget graph mutations complete in under 100 us on Mock with 10,000 nodes, and `poll_event` dispatch completes in under 1 ms; enforced by CI benchmarks. Measured 2026-09-13 (`benches/`, backlog B-326): mutations 26-103 ns, `poll_event` 60-93 ns, flat 10,000-node tree construction 28-40 ms, layout 1.2-1.3 ms per pass — budgets validated with ~1,000x margin; results in `docs/benchmark-results.md`.
+- Performance budgets: individual widget graph mutations complete in under 100 us on Mock with 10,000 nodes, and `poll_event` dispatch completes in under 1 ms; enforced by CI benchmarks. Measured 2026-09-13 (`benches/`, backlog B-326): mutations 26-103 ns, `poll_event` 60-93 ns, flat 10,000-node tree construction 28-40 ms, layout 1.2-1.3 ms per pass — budgets validated with ~1,000x margin; results in `docs/benchmarks/benchmark-results.md`.
 
 ### 8.4 Potential challenges
 
@@ -248,7 +248,7 @@ A Rust developer picks native-gui-rs for a small desktop tool. She defines one w
 
 ## 10. User stories
 
-GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milestones, priorities, and statuses.
+GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns milestones, priorities, and statuses.
 
 | Story | Milestone | Priority | Status |
 |---|---|---|---|
@@ -408,7 +408,7 @@ GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milest
   - Every interactive widget exposes an assistive label.
   - Focus traverses the widget graph in container order.
   - Keyboard-only navigation works across all key widget classes on each native backend.
-  - Conformance is checked against the accessibility checklist owned by `docs/test-plan.md` on every native backend.
+  - Conformance is checked against the accessibility checklist owned by `docs/quality/test-plan.md` on every native backend.
 
 ### 10.15. Localize text and formats
 
@@ -467,4 +467,4 @@ GH-020–GH-034 live in `docs/prd-file-manager.md`. The story map assigns milest
   - Widgets drag onto a canvas from a palette and snap into containers.
   - A property inspector edits widget metadata (`WidgetSpec` fields) with live preview.
   - Designs save and load as the same JSON format the core library round-trips, and import into app code without changes.
-  - The editor follows the detailed design in `docs/wysiwyg-editor-design.md`.
+  - The editor follows the detailed design in `docs/design/wysiwyg-editor-design.md`.

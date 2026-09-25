@@ -197,7 +197,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 
 ## Superseding note: PA-101a full-canvas raster surface (2026-09-13, B-272)
 
-The paint application (`docs/prd-paint-app.md`) needs one capability before
+The paint application (`docs/prds/prd-paint-app.md`) needs one capability before
 B-122/B-124/B-125 can generalize it: display an application-owned RGBA buffer
 on a Canvas and replace it as the document changes. Per the change policy at
 the top of this document, B-272 records the superseding, additive extension

@@ -3,12 +3,12 @@
 > **Status:** RFC complete, design only. No mobile code exists; nothing in this
 > document is shipped behavior. Substrate implementation is gated by B-105
 > (§9) and the B-102 research-only capacity decision
-> ([mobile-platform-five-year-plan.md](../mobile-platform-five-year-plan.md)
+> ([mobile-platform-five-year-plan.md](../platforms/mobile-platform-five-year-plan.md)
 > section 7).
 >
 > **Backlog row:** `B-103` — MOB-002 mobile application and lifecycle RFC.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` sections 1-2 (vision,
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` sections 1-2 (vision,
 > pillars P1-P3, the "Shared architecture target" sketch) and MOB-C01, MOB-C02,
 > MOB-C03, MOB-C09; section 4 (critical path: lifecycle RFC before any mobile
 > widget work); section 8 (Y1 Q1/Y1 Q2 gate wording); section 10
@@ -268,7 +268,7 @@ frozen in [003](003-desktop-runner-split.md) §7:
 | Mock tests / `functional_flow.rs` / benches | none | `MockBackend` implements both |
 
 Sequencing: the split lands **before** any mobile widget work, in one change
-set with a `CHANGELOG.md` entry and the `docs/backend-development.md` record
+set with a `CHANGELOG.md` entry and the `docs/guides/backend-development.md` record
 ([003](003-desktop-runner-split.md) D8); positive and negative compile
 fixtures pin both directions ([003](003-desktop-runner-split.md) §9).
 

@@ -5,7 +5,7 @@ Compares the committed captures under ``docs/screenshots/<lane>/`` against
 blessed baselines stored under ``docs/screenshots/baselines/<lane>.json`` using
 a perceptual hash (pHash-DCT, 64 bits) plus an exact-dimension gate. The policy
 - threat model, thresholds, update review flow, artifact retention, and
-per-platform exceptions - lives in ``docs/visual-regression.md``; ``--self-test``
+per-platform exceptions - lives in ``docs/quality/visual-regression.md``; ``--self-test``
 parses that document's policy table and fails when the numbers drift, so the
 policy and this tool cannot disagree silently.
 
@@ -55,12 +55,12 @@ ALGORITHM = "phash-dct-64-g32"
 GRAY_SIDE = 32
 LOW_FREQ = 8
 HASH_BITS = LOW_FREQ * LOW_FREQ
-POLICY_DOC = ROOT / "docs" / "visual-regression.md"
+POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 
 # ---------------------------------------------------------------------------
 # Threshold policy (B-329 / B-429).
 #
-# These numbers MUST match the policy table in docs/visual-regression.md.
+# These numbers MUST match the policy table in docs/quality/visual-regression.md.
 # `--self-test` parses that table and fails when they drift, and CI runs the
 # self-test before the comparison, so the document is the reviewed source of
 # truth while the constants are the machine-enforced copy.
@@ -69,7 +69,7 @@ BLOCKING_LANES = ("linux", "windows")
 LANE_THRESHOLDS = {"linux": 6, "windows": 6}
 
 # Per-platform exceptions. Rationale, reviewer, and re-instatement steps live
-# in docs/visual-regression.md; `--self-test` asserts each lane is named there.
+# in docs/quality/visual-regression.md; `--self-test` asserts each lane is named there.
 EXEMPT_LANES = {
     "macos": "capture set pending stabilization (B-441/B-447); re-instate with --update --lanes macos",
     "blog": "marketing composites, no automated capture pipeline (B-344)",
@@ -528,7 +528,7 @@ def _write_report(
         f"- Result: **{'PASS' if overall == 'pass' else 'FAIL'}** "
         f"({failures} failure(s) of {total} compared capture(s))",
         f"- Thresholds: {threshold_note}",
-        f"- Policy: `docs/visual-regression.md`; tool: `{TOOL}`",
+        f"- Policy: `docs/quality/visual-regression.md`; tool: `{TOOL}`",
         "",
     ]
     for lane in lane_reports:
@@ -550,7 +550,7 @@ def _write_report(
         lines.append("")
     lines.append(
         "> Blessing a new baseline is a reviewed change: see the update review flow in "
-        "`docs/visual-regression.md`."
+        "`docs/quality/visual-regression.md`."
     )
     md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return md_path, json_path
@@ -910,7 +910,7 @@ def _print_human(lane_reports: List[Dict[str, Any]], totals: Dict[str, int]) -> 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Compare screenshot captures against blessed pHash baselines "
-        "(policy: docs/visual-regression.md)"
+        "(policy: docs/quality/visual-regression.md)"
     )
     parser.add_argument(
         "--screenshots-dir",
@@ -1006,7 +1006,7 @@ def _run(args: argparse.Namespace) -> int:
         if not baseline_path.is_file():
             raise VisualRegressionError(
                 f"no baseline for lane '{lane}' at {baseline_path}; "
-                "bless one with --update after review (see docs/visual-regression.md)"
+                "bless one with --update after review (see docs/quality/visual-regression.md)"
             )
         baseline = load_baseline(baseline_path)
         threshold = args.threshold

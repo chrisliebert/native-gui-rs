@@ -6,10 +6,10 @@
   already-gated optional WebView program as the HTML-class complement. Arbitrary HTML never
   becomes a baseline dependency, never enters list/grid cells, and no bespoke HTML engine is
   built.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`help`, `html`, `htlbox`, `vscroll` rows),
-  `docs/advanced-controls-five-year-plan.md` (Bet 4, W1-W12), `docs/backlog.md` (B-084-B-090,
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`help`, `html`, `htlbox`, `vscroll` rows),
+  `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4, W1-W12), `docs/backlog.md` (B-084-B-090,
   B-125, B-126, B-128, B-149, B-170), `docs/widget-expansion-roadmap.md`,
-  `docs/product-improvements-roadmap.md`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`,
+  `docs/roadmaps/product-improvements-roadmap.md`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`,
   `src/artprov.rs`, `src/routes.rs`, `docs/widget-reference.md`, example sources.
 
 ## 1. Problem statement
@@ -51,7 +51,7 @@ the baseline crate?
 - The optional WebView program is a **separate, fully specified, gated** effort: groups W1-W12
   with its own entry gate (B-085: three written adopter use cases, "no webview shell"
   positioning, threat model, provider embeds, default-deny policy) and kill criteria in
-  `docs/advanced-controls-five-year-plan.md` (Bet 4). Its success criteria already name a
+  `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4). Its success criteria already name a
   "documentation-browser" example - i.e. help/content viewing is one of WebView's intended
   adoption scenarios, not a reason to front-run it.
 - Document printing for help/content is owned by CAP-017 (B-170, gated on B-128); its row
@@ -152,13 +152,13 @@ no capability is claimed by the decision itself.
 
 **WebView side (Tier 2) keeps its existing kill criteria unchanged** - deferred if fewer than
 three credible adopters, no maintainer path, or default-deny policy cannot be enforced
-(`docs/advanced-controls-five-year-plan.md`, Bet 4).
+(`docs/roadmaps/advanced-controls-five-year-plan.md`, Bet 4).
 
 ## 9. References
 
-- `docs/wxwidgets-sample-audit.md` - `help`, `html`, `htlbox`, `vscroll`, `webview` rows;
+- `docs/audits/wxwidgets-sample-audit.md` - `help`, `html`, `htlbox`, `vscroll`, `webview` rows;
   "Capabilities newly tracked" table (B-164 entry condition).
-- `docs/advanced-controls-five-year-plan.md` - Bet 4 (WebView), W1-W12, entry/kill criteria;
+- `docs/roadmaps/advanced-controls-five-year-plan.md` - Bet 4 (WebView), W1-W12, entry/kill criteria;
   Year-4 documentation-browser scenario.
 - `docs/backlog.md` - B-084-B-090 (WebView), B-125 (images), B-126 (Canvas text), B-128
   (export), B-149 (UiProxy), B-170 (printing).

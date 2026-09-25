@@ -15,7 +15,7 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
 - 🍎 **macOS** — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)
 
-Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
+Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such (Android and iOS appear as planned lanes only).
 
@@ -176,7 +176,7 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 
 ### 5) Follow the tutorial
 
-- [Tutorial](docs/tutorial.md)
+- [Tutorial](docs/guides/tutorial.md)
 
 ## Architecture
 
@@ -311,7 +311,7 @@ flowchart TB
     UI -->|"constructed with"| BE
 ```
 
-The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
+The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
 
 ## How native-gui-rs compares
 
@@ -322,7 +322,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 | Looks 100% native | ✅ out of the box | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | Headless / CI test backend | ✅ built-in `Mock` | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
-| Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmark-results.md)) | Small | Small | Small | Ships a webview |
+| Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview |
 
 **The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
@@ -383,7 +383,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 - `gui_calculator`
 - `gui_notepad` — minimal notepad clone (backend-agnostic document core, File/Edit menus, open/save, undo/redo, find & replace, recent files). Headless twin: `mock_notepad`.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
-- `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prd-file-manager.md`; headless twin: `mock_file_manager`.
+- `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prds/prd-file-manager.md`; headless twin: `mock_file_manager`.
 - `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
@@ -408,7 +408,7 @@ The [Mobile Platform Five-Year Plan](docs/mobile-platform-five-year-plan.md) def
 Start here:
 
 - `CONTRIBUTING.md` for workflow and validation checks.
-- `docs/product-improvements-roadmap.md` for milestone-level implementation plans.
+- `docs/roadmaps/product-improvements-roadmap.md` for milestone-level implementation plans.
 - `docs/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
@@ -418,13 +418,13 @@ Start here:
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
 - 🐛 **Report & fix issues** — cross-platform regressions are the most valuable fixes.
 
-We follow the **doc-first** workflow: design the widget in the roadmap, then implement across backends with examples and tests. Read `docs/test-plan.md` and `docs/tutorial.md` to get up to speed.
+We follow the **doc-first** workflow: design the widget in the roadmap, then implement across backends with examples and tests. Read `docs/quality/test-plan.md` and `docs/guides/tutorial.md` to get up to speed.
 
 ### Sponsorships & funding
 
 This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship, consider supporting sustainable development:
 
-- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/macos.md#backend-bounty) to contribute or sponsor.
+- 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/platforms/macos.md#backend-bounty) to contribute or sponsor.
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
 - 🏢 **Corporate sponsors** can help prioritize specific widgets, and long-term API stability. See `docs/business/marketing-launch-kit.md` for sponsor outreach copy.
 
@@ -496,7 +496,7 @@ cargo test
 cargo nextest run --profile ci
 ```
 
-This runs the Mock-backend unit and functional tests that cover every widget kind (see `docs/testing-matrix.md`).
+This runs the Mock-backend unit and functional tests that cover every widget kind (see `docs/quality/testing-matrix.md`).
 
 ### Automated screenshots for docs
 
@@ -641,7 +641,7 @@ CI runs a platform/backend matrix on GitHub Actions (see [`.github/workflows/ci.
 - Tests run with `cargo nextest`; JUnit XML is published as per-cell check annotations on pull requests.
 - The GTK cell compiles and runs the GTK backend, runs every `gui_*` example headlessly, captures one screenshot per widget, and validates the screenshot manifest.
 - Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check (Rust 1.88, the crate's `rust-version`).
-- Full details and the per-widget screenshot gallery: [`docs/testing-matrix.md`](docs/testing-matrix.md).
+- Full details and the per-widget screenshot gallery: [`docs/quality/testing-matrix.md`](docs/quality/testing-matrix.md).
 
 ## Contributing
 
@@ -678,11 +678,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 ## Additional docs
 
 - [Changelog](CHANGELOG.md)
-- [Tutorial](docs/tutorial.md)
-- [User Stories](docs/user-stories.md)
-- [Test Plan](docs/test-plan.md)
+- [Tutorial](docs/guides/tutorial.md)
+- [User Stories](docs/prds/user-stories.md)
+- [Test Plan](docs/quality/test-plan.md)
 - [Widget Reference](docs/widget-reference.md)
 - [Screenshot Gallery](docs/screenshot-gallery.md)
 - [Examples Index](docs/example-gallery.md)
 - [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
-- [Release Checklist](docs/release-checklist.md)
+- [Release Checklist](docs/quality/release-checklist.md)

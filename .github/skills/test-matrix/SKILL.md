@@ -11,7 +11,7 @@ Determines which platform/backend matrix cells apply to the machine we are on, r
 ## Source of truth
 
 - Today: `plan/infrastructure-testing-matrix-1.md` (canonical matrix `MATRIX-001`…`MATRIX-007`, test-level taxonomy `L0`–`L4`, implementation tasks `TASK-001`…`TASK-026`).
-- Once created (TASK-001): `docs/testing-matrix.md`. Prefer it when it exists; the plan file stays the fallback.
+- Once created (TASK-001): `docs/quality/testing-matrix.md`. Prefer it when it exists; the plan file stays the fallback.
 
 ## Step 1 — Detect platform
 
@@ -29,7 +29,7 @@ for c in cargo nextest xvfb-run pkg-config magick convert timeout pwsh; do
   command -v "$c" >/dev/null 2>&1 && echo "$c=yes" || echo "$c=no"
 done
 pkg-config --exists gtk4 && echo gtk4=yes || echo gtk4=no
-for f in .config/nextest.toml docs/testing-matrix.md \
+for f in .config/nextest.toml docs/quality/testing-matrix.md \
          scripts/run_widget_examples_headless.sh \
          scripts/capture_gui_widget_screenshots.sh \
          scripts/verify_screenshot_manifest.sh; do
@@ -90,7 +90,7 @@ Apply these rules in priority order and state the result:
    - Linux GTK L3/L4: `sudo apt-get install -y xvfb imagemagick` (and create `scripts/run_widget_examples_headless.sh` per TASK-013).
 2. **Any runnable level failed** → next action is fixing that cell; report the failing command and its error.
 3. **All runnable levels pass** → next action is the plan's earliest unfinished task that is now unblocked:
-   - If `docs/testing-matrix.md` is missing → `TASK-001` (create the canonical matrix doc + gallery).
+   - If `docs/quality/testing-matrix.md` is missing → `TASK-001` (create the canonical matrix doc + gallery).
    - Then `TASK-013`/`TASK-014`/`TASK-015` (headless runner, manifest capture, manifest verify) and `TASK-018` (`.config/nextest.toml`) before the local matrix is fully reproducible.
    - Then `TASK-023`/`TASK-026` (local parity script + PR exercising all seven CI cells).
 4. **Cross-OS cells remain** → they can only be verified by CI (`windows-latest`, `macos-latest`); the next action is the workflow rewrite (`TASK-010`) or a PR (`TASK-026`) if the workflow already exists.

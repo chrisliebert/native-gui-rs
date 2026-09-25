@@ -64,7 +64,7 @@ a widget does not break that assumption; bypassing the model does.
 ## Backend work
 
 Touching the Win32, GTK4, or Cocoa backends? Start with
-`docs/backend-development.md` for the internal architecture, unsafe FFI
+`docs/guides/backend-development.md` for the internal architecture, unsafe FFI
 boundary rules, per-platform quirks, and the verification lanes — including the
 cross-compile checks you can run without a Mac.
 

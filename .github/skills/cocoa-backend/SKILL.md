@@ -10,11 +10,11 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 
 ## Source of truth
 
-- `docs/macos.md` — the single macOS/Cocoa document: requirements (GH-005),
+- `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements (GH-005),
   detailed design and `WidgetKind` → AppKit table, test plan, contributor
   runbook, and bounty.
 - `prd.md` (GH-005, M1) and `docs/backlog.md` (COCOA items B-178…B-181 under epic B-150; B-152 contributor guide).
-- `docs/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
+- `docs/quality/testing-matrix.md` — `MATRIX-007` Cocoa cell (CI-only, currently L0 compile).
 
 ## Current state (verified 2026-09-18)
 
@@ -36,7 +36,7 @@ Builds out the `cocoa-backend` so it reaches parity with Mock, GTK4, and Win32. 
 3. **`src/backend/macos_cocoa.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`src/backend/windows_win32.rs`).
 4. **`examples/common/platform_backend.rs`** — done in B-440: the macOS arm selects `MacosBackend` and drives the AppKit pump via `Ui::run_until_closed`; keep it aligned when the backend API changes.
 5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
-6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/macos.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
+6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/platforms/macos.md` when mappings change, and follow `add-widget` for README/`docs/widget-reference.md` parity bookkeeping.
 
 ## Implementing the `Backend` trait (`src/ui.rs`)
 
@@ -116,12 +116,12 @@ Everything the next Mac session needs is pre-staged; run it from Terminal.app
 1. **Baseline + verification (B-443/B-150):** `git status --short`,
    `python scripts/check_backlog.py`, `cargo test`,
    `cargo build --features cocoa-backend --examples`, full
-   `cargo test --features cocoa-backend`, and the clippy lane from `docs/macos.md`
+   `cargo test --features cocoa-backend`, and the clippy lane from `docs/platforms/macos.md`
    section 3; record versions and exit codes.
-2. **Table-bridge smoke (B-200):** follow the checklist in `docs/macos.md`
+2. **Table-bridge smoke (B-200):** follow the checklist in `docs/platforms/macos.md`
    section 5 for ListView/DataList/TreeView/DataGrid.
 3. **Screenshot re-captures (B-441/B-446/B-447/B-448):** re-capture the 18
-   defective assets and verify the gallery — exact loop in `docs/macos.md`
+   defective assets and verify the gallery — exact loop in `docs/platforms/macos.md`
    section 6.
 4. **Optional:** B-392 (Cocoa `Toolbar` still returns `UnsupportedWidget`),
    B-442 (autoclose hooks), B-189 (context menus).

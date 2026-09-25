@@ -31,7 +31,7 @@ use native_gui_rs::declarative::{
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    Backend, Color, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -369,6 +369,14 @@ fn main() {
 
     ui.render(&mut app)
         .expect("failed to render declarative UI");
+
+    // ARTPROV-UI-005 (B-586): the file row shows native art from the stock
+    // provider beside its labels, so Open/Save read like the OS file actions
+    // they are. Save As stays text-only because no shipped role describes it.
+    ui.set_icon(open_btn, Some(IconRole::Open))
+        .expect("open icon");
+    ui.set_icon(save_btn, Some(IconRole::Save))
+        .expect("save icon");
 
     // Add a basic menu bar as well
     let menu_id = ui.create_menu().expect("create menu");

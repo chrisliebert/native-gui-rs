@@ -2,9 +2,9 @@
 
 > **Date:** 2026-09-13 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
-> **Scope note:** This is a long-range improvement strategy for the WYSIWYG visual designer (GH-035 / M16), not a commitment that overrides current v1 priorities. The v1 design in [WYSIWYG Editor Design](wysiwyg-editor-design.md) (rev r5) remains the implementation baseline for M16.2-M16.4; this plan starts where that design hands off and covers feature ingestion, UI/UX quality, and productization across five years.
+> **Scope note:** This is a long-range improvement strategy for the WYSIWYG visual designer (GH-035 / M16), not a commitment that overrides current v1 priorities. The v1 design in [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md) (rev r5) remains the implementation baseline for M16.2-M16.4; this plan starts where that design hands off and covers feature ingestion, UI/UX quality, and productization across five years.
 >
-> **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for agent lanes and file ownership (builder work runs in the W4 adopter lane plus W10 example/docs lanes). The [Advanced Controls five-year plan](advanced-controls-five-year-plan.md) owns PropertyGrid/ StyledText engineering and schedules the inspector migration; the [Mobile Platform five-year plan](mobile-platform-five-year-plan.md) is explicitly out of scope here.
+> **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for agent lanes and file ownership (builder work runs in the W4 adopter lane plus W10 example/docs lanes). The [Advanced Controls five-year plan](advanced-controls-five-year-plan.md) owns PropertyGrid/ StyledText engineering and schedules the inspector migration; the [Mobile Platform five-year plan](../platforms/mobile-platform-five-year-plan.md) is explicitly out of scope here.
 >
 > **Capacity note:** Engineering owned by other programs (PropertyGrid, StyledText, the Canvas drawing program B-118-B-131, native accessibility/ theming mappings, mobile) is **not counted** in this plan's investment totals. Only builder-side integration, UX, quality, and release work is counted.
 
@@ -35,7 +35,7 @@ The plan requires **6.5 planned engineer-years** across five bets, delivered by 
 | Check | Result | Consequence |
 |---|---|---|
 | Problem defined | Pass | GH-035 promises palette, drag-and-drop canvas, inspector, live preview, and JSON round-trip; the current shell has all five in first-cut form but incomplete interaction, no auto-refresh, and no export |
-| Product baseline known | Pass | `docs/wysiwyg-editor-design.md` r5, backlog split B-054-B-060 (B-055/B-057/B-058/B-059/B-060 done; B-056 claimed but stale), Mock walkthrough with 11 scenarios, gallery captures on Win32/Linux |
+| Product baseline known | Pass | `docs/design/wysiwyg-editor-design.md` r5, backlog split B-054-B-060 (B-055/B-057/B-058/B-059/B-060 done; B-056 claimed but stale), Mock walkthrough with 11 scenarios, gallery captures on Win32/Linux |
 | Market/customer evidence | Partial | Internal adopters only: file manager, batch apps, and the PRDs reuse the same core patterns; no external design-tool user research exists (T6). Treat demand for code generation and components as unvalidated until the Year 2 disconfirming check |
 | Resource constraints known | Pass | PRD records one engineer plus part-time review; the reference team for this plan is 2.0 FTE plus reviewers, additive to the advanced-controls/mobile reference teams |
 | Company strategy alignment | Partial | GH-035 is P1 in `prd.md`, but the editor is a local example app, not a commercial product; quality investment must pay back through library dogfooding, app-team adoption, and marketing credibility |
@@ -94,7 +94,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - An **inspector adapter layer** that can project the document into either the hand-built inspector (today) or PropertyGrid (B-071-B-076) without changing the document model.
 - An **asset registry** for images, fonts, and icons backed by the library's typed image resources once the Canvas program (B-118-B-131) stabilizes (B-125/B-126/B-128).
 - A **code-export module** (v2 per the design doc's open questions) emitting idiomatic `Ui`/`ui!` code for the covered capability set, with compile-tested golden outputs.
-- A **coverage ledger** (`docs/wysiwyg-coverage.md`, generated) proving palette/inspector/scene/preview/scenario coverage per `WidgetKind`, with a Mock test failing when the ledger drifts.
+- A **coverage ledger** (`docs/design/wysiwyg-coverage.md`, generated) proving palette/inspector/scene/preview/scenario coverage per `WidgetKind`, with a Mock test failing when the ledger drifts.
 - A **settings and recovery store** under `Ui::app_data_dir()` (window state B-269, recent files, autosave journal), never CWD-relative.
 
 ---
@@ -152,7 +152,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 - **Hypothesis:** A lightweight governance layer (quarterly quality report, coverage ledger, evidence requirements, migration/release notes) keeps the other four bets honest without adding process drag.
 - **Confidence:** H - the repo already has release-checklists, generated galleries, and a test matrix; the ledger and report are the missing pieces (T1).
 - **Investment:** 0.8 planned engineer-years.
-- **Success criteria:** `docs/wysiwyg-coverage.md` generated and drift-checked in CI; a one-page quarterly quality report (metrics vs targets, defect burn-down, evidence links); release-checklist entries for builder artifacts; migration notes for every JSON schema change; screenshots regenerated per release lane.
+- **Success criteria:** `docs/design/wysiwyg-coverage.md` generated and drift-checked in CI; a one-page quarterly quality report (metrics vs targets, defect burn-down, evidence links); release-checklist entries for builder artifacts; migration notes for every JSON schema change; screenshots regenerated per release lane.
 - **Kill criteria:** If the report or ledger consistently lags two quarters behind reality, replace it with a checklist item rather than maintaining ceremony.
 - **Key assumption:** Evidence generation can reuse the existing capture scripts and `gallery-review` skill rather than building a parallel pipeline.
 
@@ -190,7 +190,7 @@ Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene,
 
 ### 4.3 Coverage ledger
 
-`docs/wysiwyg-coverage.md` is generated from the core's support tables (palette, scene, inspector, preview) and checked by a Mock unit test in the same style as `every_widget_kind_has_a_builder` (B-015): adding a `WidgetKind` without builder support fails `cargo test` with the missing-capability names. Target: Year 1 Q4.
+`docs/design/wysiwyg-coverage.md` is generated from the core's support tables (palette, scene, inspector, preview) and checked by a Mock unit test in the same style as `every_widget_kind_has_a_builder` (B-015): adding a `WidgetKind` without builder support fails `cargo test` with the missing-capability names. Target: Year 1 Q4.
 
 ### 4.4 Pipeline flow
 
@@ -440,7 +440,7 @@ Filed 2026-09-13 at user request: the program epic is **B-292**, and these follo
 2. B-294 (`PLAN-003`) - autosave/journal + recovery UI in the editor shell. **Landed 2026-09-24**: versioned journal (`examples/common/wysiwyg_editor/journal.rs`) with atomic last-good writes, at-rest flushing, the launch Recover/Discard/Later prompt, the dirty guard on New/Open/Exit, and five kill-test scenarios in `mock_wysiwyg_editor` (16 → 21); the work also exposed and fixed the sibling-`z` save regression (two placements shared `z: 0`, failing validation on save).
 3. B-295 (`PLAN-004`) - preview auto-refresh via diffed `set_*` operations (design doc v2 item).
 4. B-296 (`PLAN-005`) - multi-document tabs + recent design list (design doc v2 item).
-5. B-297 (`PLAN-006`) - `docs/wysiwyg-coverage.md` generator + drift test (P1).
+5. B-297 (`PLAN-006`) - `docs/design/wysiwyg-coverage.md` generator + drift test (P1).
 6. B-298 (`PLAN-007`) - code-export skeleton behind the Bet 4 gate (gated on the Year 2 Q2 disconfirming check).
 7. B-299 (`PLAN-008`) - first-run template/onboarding gallery.
 8. B-300 (`PLAN-009`) - component/symbol design spike (gated on the adopter check).
@@ -494,16 +494,16 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 
 ### Repository evidence
 
-- [PRD](../prd.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
-- [WYSIWYG Editor Design](wysiwyg-editor-design.md): architecture, interaction contract, JSON schema, testing strategy, v2 open questions - T1 baseline, reviewed 2026-09-13.
-- [Backlog](backlog.md): B-029 epic, B-054-B-060 history, B-056 stale claim, B-071-B-076 PropertyGrid, B-118-B-131 Canvas program, B-201-B-203 canvas truth, B-204-B-208/B-221-B-228 a11y/focus, B-229-B-232 theming, B-256-B-263 DX, B-264-B-278 single-capability rows, B-252-B-254 gallery defects - T1 working log, reviewed 2026-09-13.
+- [PRD](../../prd.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
+- [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md): architecture, interaction contract, JSON schema, testing strategy, v2 open questions - T1 baseline, reviewed 2026-09-13.
+- [Backlog](../backlog.md): B-029 epic, B-054-B-060 history, B-056 stale claim, B-071-B-076 PropertyGrid, B-118-B-131 Canvas program, B-201-B-203 canvas truth, B-204-B-208/B-221-B-228 a11y/focus, B-229-B-232 theming, B-256-B-263 DX, B-264-B-278 single-capability rows, B-252-B-254 gallery defects - T1 working log, reviewed 2026-09-13.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md): PropertyGrid migration gate, capability manifests, capacity conventions - T1 companion strategy, reviewed 2026-09-13.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md): W4 adopter lane, file ownership, sprint shape - T1 execution model, reviewed 2026-09-13.
 - [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-09-13.
-- [Widget Expansion Roadmap](widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
-- [Testing Matrix](testing-matrix.md), [Test Plan](test-plan.md), [Backend Development](backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
+- [Widget Expansion Roadmap](../widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
+- [Testing Matrix](../quality/testing-matrix.md), [Test Plan](../quality/test-plan.md), [Backend Development](../guides/backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
 - `examples/common/wysiwyg_editor/`, `examples/gui_wysiwyg_editor.rs`, `examples/mock_wysiwyg_editor.rs` - T1 implementation, reviewed 2026-09-13.
-- [Gallery Review skill](../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
+- [Gallery Review skill](../../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
 
 ### External references
 

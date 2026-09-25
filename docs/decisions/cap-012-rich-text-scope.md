@@ -4,16 +4,16 @@
 - **Status:** decision recorded 2026-09-25 - rich-document *editing* is **explicitly delegated** to a
   document-model crate; `native-gui-rs` keeps the presentation, export, and (capability-gated)
   printing substrate only. No rich-document widget family is committed.
-- **Sources read:** `prd.md`, `docs/product-improvements-roadmap.md`,
-  `docs/advanced-controls-five-year-plan.md`, `docs/advanced-controls-test-plan.md`,
-  `docs/widget-expansion-roadmap.md`, `docs/wxwidgets-sample-audit.md`, `docs/backlog.md`
+- **Sources read:** `prd.md`, `docs/roadmaps/product-improvements-roadmap.md`,
+  `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
+  `docs/widget-expansion-roadmap.md`, `docs/audits/wxwidgets-sample-audit.md`, `docs/backlog.md`
   (rows B-077-B-083, B-126, B-128, B-164, B-170), `src/widgets.rs`, `src/ui.rs`, `src/advanced.rs`.
 
 ## 1. Problem statement
 
 The wxWidgets `richtext` sample class covers a full document editor: character and paragraph
 styles, images, bullet lists, tables, style sheets, undo/redo, load/save/export, and printing
-(`docs/wxwidgets-sample-audit.md`, disposition row `richtext` -> **API first**). The audit
+(`docs/audits/wxwidgets-sample-audit.md`, disposition row `richtext` -> **API first**). The audit
 already records the entry condition: *"Scope decision on top of B-077 before any example"* and
 *"do not fake rich text with `TextArea`"*.
 
@@ -46,7 +46,7 @@ expect, and what the library must never half-ship.
   undo/save points, search/replace, clipboard/commands, EOL/indentation, view control, named
   style definitions, lexing, events, margins/markers, indicators, folding, completion, call
   tips, advanced selection, shared documents/large files, and production quality
-  (`docs/advanced-controls-five-year-plan.md`; per-group rows B-079-B-083 in `docs/backlog.md`).
+  (`docs/roadmaps/advanced-controls-five-year-plan.md`; per-group rows B-079-B-083 in `docs/backlog.md`).
 - S8 "style definitions" means lexer-oriented character spans (font/color/weight/italic/
   underline, style IDs and spans). It has **no** paragraph model, no numbering/bullets, no
   tables, no inline images, and no pagination; Scintilla's document model cannot express them.
@@ -80,7 +80,7 @@ expect, and what the library must never half-ship.
   and no adopter evidence in the repository (no open row cites an adopter of document editing).
 - The PRD (v1.0) lists 26 widget kinds and user stories around text entry, localization,
   clipboard, and notepad-class editing; it contains no document-formatting or rich-text user
-  story. The `docs/gtk-sample-audit.md` and `docs/qt-sample-audit.md` rows note the same:
+  story. The `docs/audits/gtk-sample-audit.md` and `docs/audits/qt-sample-audit.md` rows note the same:
   plain-text editing is covered; rich text is flagged **API first** pending this decision.
 
 ## 3. Options and trade-offs
@@ -170,10 +170,10 @@ continues to describe plain-text behavior only.
 
 ## 8. References
 
-- `docs/wxwidgets-sample-audit.md` - `richtext`, `stc`, `text`, `html`/`htlbox` disposition rows.
-- `docs/advanced-controls-five-year-plan.md` - Bet 3 (StyledText), S1-S18 manifest, capacity
+- `docs/audits/wxwidgets-sample-audit.md` - `richtext`, `stc`, `text`, `html`/`htlbox` disposition rows.
+- `docs/roadmaps/advanced-controls-five-year-plan.md` - Bet 3 (StyledText), S1-S18 manifest, capacity
   gate, kill criteria.
-- `docs/advanced-controls-test-plan.md` - section 8 (StyledText cases), section 5 (feature
+- `docs/quality/advanced-controls-test-plan.md` - section 8 (StyledText cases), section 5 (feature
   matrix: `styled-text` optional, default features clean).
 - `docs/spikes/advanced-control-architecture-rfc.md` - family features and extension-trait
   pattern.

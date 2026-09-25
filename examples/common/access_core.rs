@@ -18,8 +18,8 @@
 #![allow(dead_code)]
 
 use native_gui_rs::{
-    AccessibilityState, Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    AccessibilityState, Backend, ContainerDirection, GuiError, GuiResult, IconRole, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 /// Widgets created by [`AccessDemo::build`].
@@ -175,6 +175,9 @@ impl AccessDemo {
         ui.attach(root, save_button)?;
         ui.set_position(save_button, 150, 274)?;
         ui.set_size(save_button, 150, 30)?;
+        // ARTPROV-UI-005 (B-586): the action buttons carry stock art beside
+        // their labels.
+        ui.set_icon(save_button, Some(IconRole::Save))?;
         apply_metadata(
             ui,
             save_button,
@@ -186,6 +189,7 @@ impl AccessDemo {
         ui.attach(root, delete_button)?;
         ui.set_position(delete_button, 320, 274)?;
         ui.set_size(delete_button, 150, 30)?;
+        ui.set_icon(delete_button, Some(IconRole::Delete))?;
         ui.set_enabled(delete_button, false)?;
         apply_metadata(
             ui,

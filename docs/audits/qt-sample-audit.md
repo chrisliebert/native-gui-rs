@@ -3,7 +3,7 @@
 This audit compares the upstream Qt widget-level example catalog and the
 widget-relevant Qt Essentials application examples with the portable surface and
 examples in `native-gui-rs`. It follows the method of
-[`wxwidgets-sample-audit.md`](wxwidgets-sample-audit.md) and is a source of
+[`docs/audits/wxwidgets-sample-audit.md`](wxwidgets-sample-audit.md) and is a source of
 ideas, not a goal to copy Qt class-for-class: an example is worth adding when it
 teaches a portable workflow, exposes a real API gap, or strengthens backend
 conformance.

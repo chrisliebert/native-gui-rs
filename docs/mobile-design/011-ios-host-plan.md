@@ -5,7 +5,7 @@
 | Item | B-142 (MOB-DESIGN-011) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` Bet 3 (UIKit after the contract survives an early spike), section 4 (sequencing), section 8 gates Y3 Q4-Y4 Q4 |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` Bet 3 (UIKit after the contract survives an early spike), section 4 (sequencing), section 8 gates Y3 Q4-Y4 Q4 |
 | Depends on | B-132/001 (`mobile/apple/` layout, XCFramework policy), B-133/002 (lifecycle state machine), B-134/003 (`MobileHostBackend`), B-135/004 (viewport), B-136/005 (capability IDs), B-137/006 (resources), B-138/007 (proxy), B-139/008 (bridge ABI incl. the section 3.6 RPC surface), B-140/009 (simulator) |
 | Related rows | B-105 (spike slice), B-113 (implements this plan), B-114 (widget catalog), B-115 (services), B-116 (beta/GA), B-143 (manifest scenarios) |
 

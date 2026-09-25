@@ -5,7 +5,7 @@
 | Item | B-139 (MOB-DESIGN-008) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` section "Local hypothesis and disconfirming check" (B-105 spike), "What portable mobile means" rule 4 (host-private), section 5 strategic debt (hand-written glue first; generated bindings only after both prototypes), Bet 2 key assumption (thin JNI host) |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` section "Local hypothesis and disconfirming check" (B-105 spike), "What portable mobile means" rule 4 (host-private), section 5 strategic debt (hand-written glue first; generated bindings only after both prototypes), Bet 2 key assumption (thin JNI host) |
 | Depends on | B-132 (crate/package layout, L7), B-133 (lifecycle state machine, L7), B-138 (proxy and operation IDs, this lane), B-137 (resource handles, L7), B-069 (`OperationId`/`DecisionToken`) |
 | Related rows | B-105 (dual-host spike implements the v1 subset), B-140 (simulates the same buffers), B-141/B-142 (host plans realize the platform sides), B-143 (conformance scenarios) |
 

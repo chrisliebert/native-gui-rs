@@ -5,7 +5,7 @@
 | Item | B-140 (MOB-DESIGN-009) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` MOB-C01-C12, section 8 (Y1 Q3 "Mock lifecycle" gate), Bet 4 (conformance as product work) |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` MOB-C01-C12, section 8 (Y1 Q3 "Mock lifecycle" gate), Bet 4 (conformance as product work) |
 | Depends on | B-133/002 (lifecycle state machine + F1-F11), B-132/001 (`src/mobile/mock_host.rs`, default-CI substrate), B-138/007 (proxy + S-001...S-014), B-135 (`ViewportMetrics`), B-136 (`PlatformCapabilities`), B-137 (`ResourceHandle`), B-134 (backend host hooks) |
 | Related rows | B-106 (conformance substrate consumes the simulator), B-141/B-142 (host behavior parity), B-143 (manifest scenario IDs) |
 

@@ -47,7 +47,7 @@ PROJECT_NAME = "starter-check"
 TUTORIAL_SAMPLE_BUDGET = 30
 MOCK_BANNER = "built on the Mock backend"
 
-# Heading that must stay in `docs/cookbook.md` for DX-008's recipe coverage.
+# Heading that must stay in `docs/guides/cookbook.md` for DX-008's recipe coverage.
 COOKBOOK_SECTIONS = (
     "## Dialogs",
     "## Menus",
@@ -58,8 +58,8 @@ COOKBOOK_SECTIONS = (
 GALLERY_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
-TUTORIAL = Path("docs/tutorial.md")
-COOKBOOK = Path("docs/cookbook.md")
+TUTORIAL = Path("docs/guides/tutorial.md")
+COOKBOOK = Path("docs/guides/cookbook.md")
 GALLERY = Path("docs/example-gallery.md")
 
 DEPENDENCY_PIN = re.compile(

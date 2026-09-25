@@ -1,6 +1,6 @@
 # File Manager Sprint Plan — Sprint 1 (Phase 1: Browsing Core)
 
-Sprint plan for the file manager epic (`docs/prd-file-manager.md`, backlog epic `B-022`). Sprint 1 delivers the P0 scope; Sprint 2 covers P1 (Phase 2) and Sprint 3 covers P2 (Phase 3).
+Sprint plan for the file manager epic (`docs/prds/prd-file-manager.md`, backlog epic `B-022`). Sprint 1 delivers the P0 scope; Sprint 2 covers P1 (Phase 2) and Sprint 3 covers P2 (Phase 3).
 
 ## 1. Sprint goal
 
@@ -8,7 +8,7 @@ Ship a daily-usable v0.1 file manager on GTK4 (Linux) and Win32 (Windows) plus a
 
 ## 2. Inputs
 
-- PRD: `docs/prd-file-manager.md` (approved 2026-09-07), stories `GH-020`–`GH-034`.
+- PRD: `docs/prds/prd-file-manager.md` (approved 2026-09-07), stories `GH-020`–`GH-034`.
 - Backlog: `docs/backlog.md` — epic `B-022`, workstreams `B-023`–`B-028` (claiming rules at the bottom of that file).
 - Conventions: `AGENTS.md` (Mock-first parity, `gui_*`/`mock_*` example pairs, shared app core in `examples/common/`).
 

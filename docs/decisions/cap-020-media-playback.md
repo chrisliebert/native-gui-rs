@@ -5,8 +5,8 @@
   media dependency enters any feature set, and the `mediaplayer` class stays unported. A bounded
   evaluation surface and explicit kill criteria are recorded below so a future spike starts from
   evidence, not from scratch. Implementation may only start through the revisit gate in section 7.
-- **Sources read:** `docs/wxwidgets-sample-audit.md` (`mediaplayer`, `sound` rows),
-  `docs/gtk-sample-audit.md`, `docs/qt-sample-audit.md`,
+- **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`mediaplayer`, `sound` rows),
+  `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md`,
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `docs/backlog.md` (B-160, B-163, B-173), `src/advanced.rs`, `src/error.rs`, `src/events.rs`,
   `src/async_ui.rs`, `ADOPTERS.md`.
@@ -33,8 +33,8 @@ state explicit kill criteria for ever entering implementation.
 - **No adopters at all.** `ADOPTERS.md` records "None yet" for the whole project. There is no
   named user of any backend asking for playback.
 - **Three external audits all park it behind the same row.** `mediaplayer`/Video Player/Multimedia
-  Player are **API first** in `docs/wxwidgets-sample-audit.md`, `docs/gtk-sample-audit.md`, and
-  `docs/qt-sample-audit.md`, each pointing at B-173 as the unblocking condition.
+  Player are **API first** in `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, and
+  `docs/audits/qt-sample-audit.md`, each pointing at B-173 as the unblocking condition.
 - **The upstream catalog research already recommends deferral.** The 2026-09-12 research note
   classifies "Native media player (`mediaplayer`, `sound`)" as *Defer*: "codec/runtime
   distribution and backend mismatch are disproportionate to the current product focus."
@@ -160,11 +160,11 @@ feature, or example is added by this decision.
 
 ## 9. References
 
-- `docs/wxwidgets-sample-audit.md` - `mediaplayer` and `sound` rows; "Capabilities newly
+- `docs/audits/wxwidgets-sample-audit.md` - `mediaplayer` and `sound` rows; "Capabilities newly
   tracked" entry for B-173.
 - `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
   `mediaplayer` sample scope; Defer recommendation (line 257).
-- `docs/gtk-sample-audit.md`, `docs/qt-sample-audit.md` - video/multimedia player entries.
+- `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md` - video/multimedia player entries.
 - `docs/backlog.md` - B-160 (notification sound), B-163 (timers/motion), B-149 (UiProxy).
 - `src/advanced.rs` (optional family pattern), `src/error.rs` (`UnsupportedCapability`),
   `src/async_ui.rs` (proxy), `src/events.rs` (`UiEvent` vocabulary).

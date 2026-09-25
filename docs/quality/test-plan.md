@@ -1,6 +1,6 @@
 # Test Plan
 
-Navigation: [documentation map](README.md) | [testing matrix](testing-matrix.md) | [widget reference](widget-reference.md) | [drawing API](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](mobile-platform-five-year-plan.md)
+Navigation: [documentation map](../README.md) | [testing matrix](testing-matrix.md) | [widget reference](../widget-reference.md) | [drawing API](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | [advanced controls](advanced-controls-test-plan.md) | [mobile platform plan](../platforms/mobile-platform-five-year-plan.md)
 
 ## Scope
 
@@ -38,9 +38,9 @@ Pre-implementation spec reference: `docs/widget-expansion-roadmap.md` defines re
 
 The dedicated [advanced-controls test plan](advanced-controls-test-plan.md) extends this L0-L4 taxonomy with capability-level conformance, security, accessibility, performance, and soak gates for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar.
 
-The [drawing API migration spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
+The [drawing API migration spike](../spikes/architecture-drawing-api-wxwidgets-migration-spike.md) extends the same taxonomy with retained-scene lifecycle, deterministic reference pixels, native damage/DPI evidence, resource ownership, robustness, performance, and accessibility gates for `WidgetKind::Canvas`. Backlog epic B-118 tracks delivery.
 
-The [mobile platform plan](mobile-platform-five-year-plan.md) defines a future mobile test profile. Mobile adds host lifecycle, graph restoration, density/safe-area/keyboard metrics, IME, document-resource handles, UI-thread dispatch, accessibility, emulator/simulator, and physical-device gates. These are planned Mock/Android/iOS cells, not current desktop L0-L4 coverage. The existing `run_until_closed` and blocking `wait_event` tests remain desktop-runner tests.
+The [mobile platform plan](../platforms/mobile-platform-five-year-plan.md) defines a future mobile test profile. Mobile adds host lifecycle, graph restoration, density/safe-area/keyboard metrics, IME, document-resource handles, UI-thread dispatch, accessibility, emulator/simulator, and physical-device gates. These are planned Mock/Android/iOS cells, not current desktop L0-L4 coverage. The existing `run_until_closed` and blocking `wait_event` tests remain desktop-runner tests.
 
 ### 1) Unit tests (`src/**/*.rs`)
 
@@ -181,7 +181,7 @@ Required checks:
 - Compile a recorder-based drawing function once against Mock and every native
   backend without changing its signature.
 - Compile default-feature examples and platform-feature examples using the
-  canonical commands in `docs/testing-matrix.md`.
+  canonical commands in `docs/quality/testing-matrix.md`.
 - Reject a public API prototype that exposes a borrowed native context in the
   portable tier or permits painting arbitrary standard controls.
 - Compile-test kind guards, capability-query examples, typed renderer errors,
@@ -333,7 +333,7 @@ The expanded drawing API is portable only when:
 6. Text measurement and drawing use the same layout engine per backend.
 7. Image/text/native resources and renderer errors pass lifecycle tests.
 8. The wxWidgets migration scenarios and WYSIWYG consumer use only shared APIs.
-9. `docs/testing-matrix.md`, screenshot manifests, examples, migration docs, and
+9. `docs/quality/testing-matrix.md`, screenshot manifests, examples, migration docs, and
    the release checklist contain the resulting evidence.
 
 Current known gaps are expected failures, not waivers: GTK injects editor-specific
@@ -352,7 +352,7 @@ every lane (`miri`, `asan-win32`, `asan-gtk`, `lsan-gtk`, `tsan-async`, and `all
 which runs what the current host can and names what it skips); results, hosts,
 commands, and the recorded findings — including that rustc exposes no UBSan mode,
 for which Miri is the substitute — live in
-[docs/safety-evidence.md](safety-evidence.md).
+[docs/quality/safety-evidence.md](safety-evidence.md).
 
 ## Regression checklist
 

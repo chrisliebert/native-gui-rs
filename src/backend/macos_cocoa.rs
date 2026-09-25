@@ -122,6 +122,9 @@ const ACTION_KIND_ALERT: u64 = 4;
 /// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
 /// identifier, not from ivars.
 const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
+/// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
+/// (ARTPROV-UI-005).
+const NS_IMAGE_LEFT: u64 = 1;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -5372,6 +5375,35 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::ButtonIcon)?;
+        unsafe {
+            match icon {
+                Some(role) => {
+                    let Some(image) = cocoa_stock_image(role) else {
+                        return Err(crate::artprov::unsupported_native_icon(
+                            role,
+                            IconSize::Small,
+                            "no AppKit SF Symbol or NSImageName asset for this role",
+                        ));
+                    };
+                    // Keep the button title visible beside the art: the icon
+                    // is additive, like the GTK/Win32 mappings.
+                    let _: () = msg_send![view, setImagePosition: NS_IMAGE_LEFT];
+                    let _: () = msg_send![view, setImage: image];
+                }
+                None => {
+                    let _: () = msg_send![view, setImage: nil];
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
         let (view, kind) = {
             let entry = self.native(widget_id)?;
@@ -6332,7 +6364,7 @@ mod tests {
     /// Setter kind-guards answer exactly the shared `WidgetProperty`
     /// applicability matrix: supported pairs pass, every other pair is
     /// refused with the typed `UnsupportedWidget(operation)` error, and no
-    /// pair panics (`docs/macos.md` "Trait Implementation" contract).
+    /// pair panics (`docs/platforms/macos.md` "Trait Implementation" contract).
     #[test]
     fn setter_guards_match_the_shared_applicability_matrix() {
         for &property in WidgetProperty::ALL {

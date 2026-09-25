@@ -4,7 +4,7 @@
 >
 > **Scope note:** This is a v2+ companion to the desktop v1 roadmap. It does not change the `prd.md` decision that Android and iOS are out of scope for v1. Delivery dates assume the dedicated capacity in section 7 and do not reuse capacity already assigned to the advanced-controls program.
 >
-> **Execution note:** Quarterly mobile workstreams, sprint packaging, file ownership, and cross-program concurrency are maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md). This strategy defines mobile outcomes and gates; the execution plan defines how agents work in parallel.
+> **Execution note:** Quarterly mobile workstreams, sprint packaging, file ownership, and cross-program concurrency are maintained in the [Five-Year Concurrent Execution Plan](../roadmaps/five-year-concurrent-execution-plan.md). This strategy defines mobile outcomes and gates; the execution plan defines how agents work in parallel.
 
 ---
 
@@ -44,7 +44,7 @@ The funded reference program is two dedicated engineering FTE equivalents over f
 - `Backend` combines widget operations with blocking `poll_event` and `wait_event`, and `Ui::run_until_closed` assumes a desktop-owned window lifetime (`../src/ui.rs`, T1).
 - Platform modules and Cargo dependencies only cover Mock, GTK, Win32, and a partial Cocoa implementation (`../src/backend/mod.rs`, `../Cargo.toml`, T1).
 - The v1 PRD explicitly excludes iOS, tvOS, Android, and WASM, so mobile requires a future-scope decision rather than silent v1 expansion (`../prd.md`, T1).
-- The product roadmap already identifies the async bridge, accessibility, DPI, and threading contract as unfinished foundations; mobile depends on all four (`product-improvements-roadmap.md`, T1).
+- The product roadmap already identifies the async bridge, accessibility, DPI, and threading contract as unfinished foundations; mobile depends on all four (`docs/roadmaps/product-improvements-roadmap.md`, T1).
 - Rust publishes ARM64 Android, ARM64 iOS, and ARM64 iOS Simulator standard libraries as Tier 2 targets without host tools. This validates cross-compilation availability, not GUI integration or runtime quality (Rust Compiler Platform Support, T3).
 
 ### Local hypothesis and disconfirming check
@@ -485,13 +485,13 @@ Splitting desktop event sources from mobile hosts may create two application mod
 
 | Evidence tier | Source | Use in this strategy |
 |---|---|---|
-| T1 | [`src/ui.rs`](../src/ui.rs), repository state on 2026-09-12 | Current backend, blocking event, `Ui`, and runner contracts |
-| T1 | [`src/widgets.rs`](../src/widgets.rs), repository state on 2026-09-12 | Retained widget graph, portable kinds, metadata, and IDs |
-| T1 | [`src/events.rs`](../src/events.rs), repository state on 2026-09-12 | Existing normalized event vocabulary and missing lifecycle events |
-| T1 | [`Cargo.toml`](../Cargo.toml) and [`src/backend/mod.rs`](../src/backend/mod.rs), repository state on 2026-09-12 | Current platform features, dependencies, and backend coverage |
-| T1 | [`prd.md`](../prd.md), version 1.1 | v1 mobile non-goal, product promise, and current staffing constraint |
-| T1 | [`product-improvements-roadmap.md`](product-improvements-roadmap.md), repository state on 2026-09-12 | Async, accessibility, DPI, threading, macOS, and testing prerequisites |
-| T1 | [`advanced-controls-five-year-plan.md`](advanced-controls-five-year-plan.md), 2026-09-12 | Existing long-range capacity commitments and capability/conformance precedent |
+| T1 | [`src/ui.rs`](../../src/ui.rs), repository state on 2026-09-12 | Current backend, blocking event, `Ui`, and runner contracts |
+| T1 | [`src/widgets.rs`](../../src/widgets.rs), repository state on 2026-09-12 | Retained widget graph, portable kinds, metadata, and IDs |
+| T1 | [`src/events.rs`](../../src/events.rs), repository state on 2026-09-12 | Existing normalized event vocabulary and missing lifecycle events |
+| T1 | [`Cargo.toml`](../../Cargo.toml) and [`src/backend/mod.rs`](../../src/backend/mod.rs), repository state on 2026-09-12 | Current platform features, dependencies, and backend coverage |
+| T1 | [`prd.md`](../../prd.md), version 1.1 | v1 mobile non-goal, product promise, and current staffing constraint |
+| T1 | [`docs/roadmaps/product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md), repository state on 2026-09-12 | Async, accessibility, DPI, threading, macOS, and testing prerequisites |
+| T1 | [`docs/roadmaps/advanced-controls-five-year-plan.md`](../roadmaps/advanced-controls-five-year-plan.md), 2026-09-12 | Existing long-range capacity commitments and capability/conformance precedent |
 | T3 | Rust Compiler Platform Support, <https://doc.rust-lang.org/rustc/platform-support.html>, accessed 2026-09-12 | Android and Apple target availability; target support is necessary but not evidence of GUI readiness |
 | T3 | Android Activity Lifecycle, <https://developer.android.com/guide/components/activities/activity-lifecycle>, accessed 2026-09-12 | OS-owned Activity lifecycle and recreation constraints |
 | T3 | Android JNI Tips, <https://developer.android.com/training/articles/perf-jni>, accessed 2026-09-12 | JNI ownership, thread, and reference-lifetime constraints |

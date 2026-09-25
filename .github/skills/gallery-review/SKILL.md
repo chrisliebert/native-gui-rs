@@ -16,7 +16,7 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 | `docs/screenshots/widgets/manifest.json` | Legacy GTK widget manifest for `verify_screenshot_manifest.sh`. **Generated** |
 | `docs/screenshot-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
 | `docs/example-gallery.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
-| `docs/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |
+| `docs/quality/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |
 | `scripts/update_screenshot_gallery.py` | Generator/verifier (`--verify`, `--stats`) |
 | `scripts/capture_windows_screenshots.ps1` | Win32 lane capture (window-scoped, never desktop) |
 | `scripts/capture_linux_screenshots.sh`, `scripts/capture_gui_widget_screenshots.sh` | GTK lane (Xvfb) |

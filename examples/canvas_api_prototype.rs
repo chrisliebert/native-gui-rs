@@ -1,7 +1,7 @@
 //! Backend-free compile prototype for the frozen Canvas API (B-120 / DRAW-002).
 //!
 //! This file deliberately owns **no public crate API**: it fixes the vocabulary
-//! from `docs/canvas-api-rfc.md` in compilable code so the implementation rows
+//! from `docs/design/canvas-api-rfc.md` in compilable code so the implementation rows
 //! (B-121–B-131) can adopt it without a parallel design. The prototype uses
 //! owned `f32` geometry, validates synchronously at record time, and keeps
 //! resources (`ImageId`, `TextLayoutId`) as opaque ids owned by `Ui` later.

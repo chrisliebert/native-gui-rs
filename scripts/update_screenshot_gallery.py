@@ -89,7 +89,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "File Manager",
         "category": "application",
         "description": "Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar.",
-        "widget_doc": "prd-file-manager.md",
+        "widget_doc": "prds/prd-file-manager.md",
     },
     "gui_notepad": {
         "title": "Notepad",
@@ -101,13 +101,13 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Paint",
         "category": "application",
         "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
-        "widget_doc": "prd-paint-app.md",
+        "widget_doc": "prds/prd-paint-app.md",
     },
     "gui_photo_gallery": {
         "title": "Photo Gallery",
         "category": "application",
         "description": "Keyboard-first photo lighttable: scan a folder into a paged thumbnail grid, filter/search/sort, rate and favorite photos, open a full-area viewer or slideshow, with a live inspector and a versioned local ratings store.",
-        "widget_doc": "prd-photo-gallery.md",
+        "widget_doc": "prds/prd-photo-gallery.md",
     },
     "gui_calculator": {
         "title": "Calculator",
@@ -119,7 +119,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "WYSIWYG Designer",
         "category": "application",
         "description": "Visual UI designer built directly on native-gui-rs with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization.",
-        "widget_doc": "wysiwyg-editor-design.md",
+        "widget_doc": "design/wysiwyg-editor-design.md",
     },
     "gui_controls_lab": {
         "title": "Controls Lab",
@@ -510,7 +510,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("platform lanes — captured where evidence exists and marked pending, in development, or")
     lines.append("planned otherwise.")
     lines.append("Runnable-example details live in the [Examples Index](example-gallery.md); CI status and")
-    lines.append("capture procedures live in the [Testing Matrix](testing-matrix.md).")
+    lines.append("capture procedures live in the [Testing Matrix](quality/testing-matrix.md).")
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
     lines.append("")

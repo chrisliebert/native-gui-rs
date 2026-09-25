@@ -68,7 +68,7 @@ The gap is real and is a scope mismatch, not an absence of awareness. B-335 pred
 
 The safety profile is strong by inspection — 0 unsafe in core, 510 total (366 Win32, 137 Cocoa, 7 GTK) — but it has not been validated by formal tools. The 366 Win32 unsafe blocks and 137 Cocoa unsafe blocks are FFI boundaries that could harbor memory-safety bugs visible only under sanitizer instrumentation. A dissertation that claims a safety quarantine should be able to demonstrate it empirically, not merely by inspection.
 
-**Finding RBE-001 (Mandatory):** File a P1 backlog item that supersedes B-335's scope: run Miri on the core library and the Mock backend, run AddressSanitizer on the Win32 and GTK backends, run UndefinedBehaviorSanitizer and LeakSanitizer on the GTK backend, and run ThreadSanitizer on the `UiProxy` async path. Publish the results in `docs/safety-evidence.md`. **Filed as B-462.**
+**Finding RBE-001 (Mandatory):** File a P1 backlog item that supersedes B-335's scope: run Miri on the core library and the Mock backend, run AddressSanitizer on the Win32 and GTK backends, run UndefinedBehaviorSanitizer and LeakSanitizer on the GTK backend, and run ThreadSanitizer on the `UiProxy` async path. Publish the results in `docs/quality/safety-evidence.md`. **Filed as B-462.**
 
 **Score: Adequate (3/5).** The safety boundary is architecturally sound but empirically unvalidated.
 
@@ -183,7 +183,7 @@ Yes. B-329 and B-429 correctly scope the visual-regression diffing work (blessed
 
 ### Mandatory (blocking for release readiness)
 
-1. **B-462 — Formal safety evidence (Miri + sanitizers).** Run Miri on the core library and the Mock backend; run AddressSanitizer on the Win32 and GTK backends; run UndefinedBehaviorSanitizer and LeakSanitizer on the GTK backend; run ThreadSanitizer on the `UiProxy` async path. Publish results in `docs/safety-evidence.md`. Supersedes B-335's scope.
+1. **B-462 — Formal safety evidence (Miri + sanitizers).** Run Miri on the core library and the Mock backend; run AddressSanitizer on the Win32 and GTK backends; run UndefinedBehaviorSanitizer and LeakSanitizer on the GTK backend; run ThreadSanitizer on the `UiProxy` async path. Publish results in `docs/quality/safety-evidence.md`. Supersedes B-335's scope.
 
 2. **B-463 — Cocoa headless (L2) test infrastructure.** Establish a CI-runnable harness that executes the Cocoa backend's `#[cfg(test)]` suite (widget creation, setter validation, signal-to-`UiEvent` translation) without a full macOS desktop session, mirroring the GTK Xvfb pattern.
 

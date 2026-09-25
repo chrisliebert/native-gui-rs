@@ -73,21 +73,21 @@ use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    ImageList_Add, ImageList_Create, ImageList_Destroy, BTNS_AUTOSIZE, BTNS_BUTTON, BTNS_CHECK,
-    BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, CCS_VERT, DATETIMEPICK_CLASSW,
-    DRAWITEMSTRUCT, DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT,
-    GDT_VALID, HIMAGELIST, ILC_COLOR32, ILC_MASK, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM,
-    NMTOOLBARW, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON,
-    TBM_SETLINESIZE, TBM_SETPOS, TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW, TBN_HOTITEMCHANGE,
-    TBSTATE_CHECKED, TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE, TBSTYLE_FLAT,
-    TBSTYLE_LIST, TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE,
-    TB_BUTTONCOUNT, TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST,
-    TB_SETIMAGELIST, TCIF_TEXT, TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT,
-    TCM_GETITEMRECT, TCM_INSERTITEMW, TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE,
-    TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW, TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE,
-    TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY,
-    UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT,
-    UPDOWN_CLASSW,
+    ImageList_Add, ImageList_Create, ImageList_Destroy, BCM_SETIMAGELIST, BTNS_AUTOSIZE,
+    BTNS_BUTTON, BTNS_CHECK, BTNS_DROPDOWN, BTNS_GROUP, BTNS_SEP, BTNS_SHOWTEXT, BUTTON_IMAGELIST,
+    BUTTON_IMAGELIST_ALIGN_LEFT, CCS_VERT, DATETIMEPICK_CLASSW, DRAWITEMSTRUCT, DTM_GETSYSTEMTIME,
+    DTM_SETSYSTEMTIME, DTN_DATETIMECHANGE, DTS_SHORTDATEFORMAT, GDT_VALID, HIMAGELIST, ILC_COLOR32,
+    ILC_MASK, I_IMAGENONE, NMHDR, NMTBGETINFOTIPW, NMTBHOTITEM, NMTOOLBARW, ODS_DISABLED,
+    ODS_FOCUS, ODS_SELECTED, ODT_BUTTON, ODT_STATIC, TBBUTTON, TBM_SETLINESIZE, TBM_SETPOS,
+    TBM_SETRANGE, TBN_DROPDOWN, TBN_GETINFOTIPW, TBN_HOTITEMCHANGE, TBSTATE_CHECKED,
+    TBSTATE_ENABLED, TBSTATE_HIDDEN, TBSTATE_INDETERMINATE, TBSTYLE_FLAT, TBSTYLE_LIST,
+    TBSTYLE_TOOLTIPS, TBS_HORZ, TB_ADDBUTTONS, TB_ADDSTRINGW, TB_AUTOSIZE, TB_BUTTONCOUNT,
+    TB_BUTTONSTRUCTSIZE, TB_CHECKBUTTON, TB_DELETEBUTTON, TB_HITTEST, TB_SETIMAGELIST, TCIF_TEXT,
+    TCITEMW, TCM_DELETEITEM, TCM_GETCURSEL, TCM_GETITEMCOUNT, TCM_GETITEMRECT, TCM_INSERTITEMW,
+    TCM_SETCURSEL, TCM_SETITEMW, TCN_SELCHANGE, TOOLBARCLASSNAMEW, TOOLTIPS_CLASSW,
+    TRACKBAR_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ACTIVATE, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH,
+    TTM_SETTOOLINFOW, TTS_ALWAYSTIP, TTTOOLINFOW, UDM_SETBUDDY, UDM_SETPOS32, UDM_SETRANGE32,
+    UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT, UPDOWN_CLASSW,
 };
 use windows::Win32::UI::Controls::{
     LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
@@ -295,6 +295,47 @@ fn toolbar_icon_bitmap(icon: &StockIcon) -> GuiResult<HBITMAP> {
         target[source + 3] = icon.pixels[source + 3];
     }
     Ok(bitmap)
+}
+
+/// Builds a one-image `ILC_COLOR32` image list for a button icon
+/// (ARTPROV-UI-005), reusing the B-483 premultiplied-alpha DIB path.
+///
+/// `Button_SetImageList` draws these cells at the left of a themed push
+/// button with the caption beside them, which is why the Win32 mapping is an
+/// image list rather than `BM_SETIMAGE` (measured: the `BS_ICON`-style
+/// attach hides the label).
+fn button_icon_list(icon: &StockIcon) -> GuiResult<HIMAGELIST> {
+    let edge = icon.width.max(1) as i32;
+    let list = unsafe {
+        seed_creation_sentinel();
+        ImageList_Create(edge, edge, ILC_COLOR32 | ILC_MASK, 1, 1)
+    };
+    if list.0 == 0 {
+        return Err(creation_failure("ImageList_Create", unsafe {
+            GetLastError().0
+        }));
+    }
+    let hbitmap = match toolbar_icon_bitmap(icon) {
+        Ok(bitmap) => bitmap,
+        Err(error) => {
+            destroy_image_list(Some(list));
+            return Err(error);
+        }
+    };
+    let added = unsafe {
+        seed_creation_sentinel();
+        ImageList_Add(list, hbitmap, None)
+    };
+    unsafe {
+        let _ = DeleteObject(HGDIOBJ(hbitmap.0));
+    }
+    if added < 0 {
+        destroy_image_list(Some(list));
+        return Err(creation_failure("ImageList_Add", unsafe {
+            GetLastError().0
+        }));
+    }
+    Ok(list)
 }
 
 /// Releases a toolbar icon image list created by `apply_toolbar_items`.
@@ -912,6 +953,10 @@ pub struct Win32Backend {
     /// reused inside a session, so a stale notification cannot name a tool
     /// that has since been replaced.
     next_toolbar_command: u16,
+    /// ARTPROV-UI-005 (B-586): the image list currently attached to an
+    /// icon-capable button (`Button`/`FileChooserDialog`), owned here so a
+    /// replace or removal can destroy the previous list.
+    button_icons: HashMap<WidgetId, HIMAGELIST>,
     hinstance: HINSTANCE,
     class_name: Vec<u16>,
     last_window_hwnd: Option<HWND>,
@@ -1055,6 +1100,7 @@ impl Win32Backend {
                 toolbars: HashMap::new(),
                 toolbar_commands: HashMap::new(),
                 next_toolbar_command: 20_000,
+                button_icons: HashMap::new(),
                 hinstance: hinstance.into(),
                 class_name: class_name_w,
                 last_window_hwnd: None,
@@ -4274,6 +4320,18 @@ impl Backend for Win32Backend {
                 self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
             }
 
+            if let Some(role) = spec.icon {
+                if matches!(
+                    spec.kind,
+                    WidgetKind::Button | WidgetKind::FileChooserDialog
+                ) {
+                    // ARTPROV-UI-005 (B-586): a declarative icon applies
+                    // after registration like the other creation-time spec
+                    // fields.
+                    self.set_icon(spec.id, Some(role))?;
+                }
+            }
+
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
             }
@@ -5978,6 +6036,102 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ButtonIcon)?;
+        let hwnd = widget.hwnd;
+
+        // Resolve the raster before touching any handle so a failed build
+        // leaves the previous icon attached and owned (B-539's creation-
+        // failure mapping covers the constructor paths).
+        let prepared = icon
+            .map(|role| {
+                let scale = (data_grid_window_dpi(hwnd) / 96).clamp(1, 4);
+                let mode = self
+                    .theme
+                    .as_ref()
+                    .map(|theme| theme.mode)
+                    .unwrap_or(ThemeMode::Light);
+                let raster = crate::artprov::render_stock_icon(role, IconSize::Small, mode, scale);
+                button_icon_list(&raster)
+            })
+            .transpose()?;
+
+        let previous = self.button_icons.remove(&widget_id);
+        let applied = unsafe {
+            match prepared {
+                Some(list) => {
+                    // `Button_SetImageList` draws the image *beside* the label
+                    // on a standard themed push button. The plain
+                    // `BM_SETIMAGE` route was measured on this host to hide
+                    // the caption (the image only sticks with `BS_ICON`,
+                    // which suppresses the text), so the v6 image-list API is
+                    // the mapping that keeps the icon additive.
+                    let mut image_list = BUTTON_IMAGELIST {
+                        himl: list,
+                        margin: RECT {
+                            left: 2,
+                            top: 0,
+                            right: 2,
+                            bottom: 0,
+                        },
+                        uAlign: BUTTON_IMAGELIST_ALIGN_LEFT,
+                    };
+                    let answer = SendMessageW(
+                        hwnd,
+                        BCM_SETIMAGELIST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                    );
+                    if answer.0 == 0 {
+                        // Without a ComCtl32 v6 activation context the
+                        // control cannot draw an image list; refuse with the
+                        // typed capability error instead of dropping the art
+                        // (the previous icon, if any, stays attached).
+                        destroy_image_list(Some(list));
+                        false
+                    } else {
+                        self.button_icons.insert(widget_id, list);
+                        true
+                    }
+                }
+                None => {
+                    // An empty list detaches the image; the caption stays.
+                    let mut image_list = BUTTON_IMAGELIST::default();
+                    let _ = SendMessageW(
+                        hwnd,
+                        BCM_SETIMAGELIST,
+                        Some(WPARAM(0)),
+                        Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+                    );
+                    true
+                }
+            }
+        };
+        unsafe {
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        match applied {
+            true => {
+                // The control no longer references the previous list once the
+                // new image (or none) has been applied.
+                if let Some(previous) = previous {
+                    destroy_image_list(Some(previous));
+                }
+                Ok(())
+            }
+            false => {
+                // Restore ownership of the still-attached previous list.
+                if let Some(previous) = previous {
+                    self.button_icons.insert(widget_id, previous);
+                }
+                Err(GuiError::UnsupportedCapability("button_icons".to_owned()))
+            }
+        }
+    }
+
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6348,6 +6502,11 @@ impl Backend for Win32Backend {
         // with the control.
         if let Some(state) = self.toolbars.remove(&widget_id) {
             destroy_image_list(state.image_list);
+        }
+        // ARTPROV-UI-005 (B-586): a button's attached icon image list is
+        // owned by the backend.
+        if let Some(list) = self.button_icons.remove(&widget_id) {
+            destroy_image_list(Some(list));
         }
         self.toolbar_commands
             .retain(|_, (owner, _)| *owner != widget_id);
@@ -13168,6 +13327,63 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// A thread-local ComCtl32 v6 activation context created from a temporary
+    /// manifest (ARTPROV-UI-005, B-586).
+    ///
+    /// `Button_SetImageList` exists only in the v6 common controls; a libtest
+    /// binary embeds no manifest, so a runtime test that exercises the icon
+    /// path activates the assembly itself. Deactivates and releases on drop,
+    /// and removes the temporary manifest.
+    struct ComctlV6Context {
+        handle: windows::Win32::Foundation::HANDLE,
+        cookie: usize,
+        manifest: std::path::PathBuf,
+    }
+
+    impl Drop for ComctlV6Context {
+        fn drop(&mut self) {
+            use windows::Win32::System::ApplicationInstallationAndServicing::{
+                DeactivateActCtx, ReleaseActCtx,
+            };
+            unsafe {
+                let _ = DeactivateActCtx(0, self.cookie);
+                ReleaseActCtx(self.handle);
+            }
+            let _ = std::fs::remove_file(&self.manifest);
+        }
+    }
+
+    fn activate_comctl_v6(name: &str) -> ComctlV6Context {
+        use windows::Win32::System::ApplicationInstallationAndServicing::{
+            ActivateActCtx, CreateActCtxW, ACTCTXW,
+        };
+
+        let manifest_path = std::env::temp_dir().join(format!("ngrs_{name}.manifest"));
+        let manifest = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
+    </dependentAssembly>
+  </dependency>
+</assembly>"#;
+        std::fs::write(&manifest_path, manifest).expect("write v6 manifest");
+        let path_wide = to_wide(&manifest_path.to_string_lossy());
+        let actctx = ACTCTXW {
+            cbSize: size_of::<ACTCTXW>() as u32,
+            lpSource: PCWSTR(path_wide.as_ptr()),
+            ..Default::default()
+        };
+        let handle = unsafe { CreateActCtxW(&actctx) }.expect("CreateActCtxW");
+        let mut cookie = 0usize;
+        unsafe { ActivateActCtx(Some(handle), &mut cookie) }.expect("ActivateActCtx");
+        ComctlV6Context {
+            handle,
+            cookie,
+            manifest: manifest_path,
+        }
+    }
+
     /// ADV-002b runtime evidence: the hosting hook works on a real window,
     /// capabilities are honest, model binding allocates a `Ui` operation id,
     /// and a batch commit applies coalesced values plus one real
@@ -17491,6 +17707,115 @@ mod tests {
         assert!(
             !ui.backend().toolbars.contains_key(&toolbar),
             "removal drops the recorded toolbar state"
+        );
+    }
+
+    /// ARTPROV-UI-005 (B-586) runtime evidence: a live button carries the
+    /// art-provider icon through an image list (`BCM_GETIMAGELIST`), which is
+    /// the mapping that keeps the caption visible (`Button_SetImageList`; the
+    /// `BM_SETIMAGE` route was measured to need `BS_ICON`, which hides the
+    /// label). Replacing attaches a fresh list, clearing detaches it, the
+    /// backend tracks ownership throughout, and `FileChooserDialog` buttons
+    /// share the mapping.
+    ///
+    /// The scenario runs under a thread-local ComCtl32 v6 activation context:
+    /// `Button_SetImageList` is a v6 API, and a libtest binary embeds no
+    /// manifest (B-559's manifest covers examples/bins only), so without the
+    /// context the lane would answer its honest
+    /// `UnsupportedCapability("button_icons")` refusal instead.
+    #[test]
+    fn button_icons_attach_replace_and_detach_native_handles() {
+        use windows::Win32::UI::Controls::{ImageList_GetImageCount, BCM_GETIMAGELIST};
+
+        let _guard = native_test_guard();
+        let _v6 = activate_comctl_v6("b586_button_icons");
+
+        let backend = Win32Backend::new("NgrsButtonIcons").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Button icons"))
+            .expect("window should be created");
+        let button = ui
+            .create(WidgetKind::Button, Some("Save"))
+            .expect("button should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.show(window).expect("show should succeed");
+
+        let hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        let attached = |hwnd: HWND| unsafe {
+            let mut image_list = BUTTON_IMAGELIST::default();
+            let answer = SendMessageW(
+                hwnd,
+                BCM_GETIMAGELIST,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut image_list as *mut BUTTON_IMAGELIST as isize)),
+            );
+            if answer.0 == 0 {
+                0
+            } else {
+                image_list.himl.0 as isize
+            }
+        };
+        let tracked = |ui: &Ui<Win32Backend>, widget_id: WidgetId| {
+            ui.backend()
+                .button_icons
+                .get(&widget_id)
+                .map(|list| list.0 as isize)
+                .unwrap_or_default()
+        };
+
+        assert_eq!(attached(hwnd), 0, "no icon before set_icon");
+
+        ui.set_icon(button, Some(IconRole::Save))
+            .expect("save icon applies");
+        let first = attached(hwnd);
+        assert_ne!(first, 0, "the button reports an attached image list");
+        assert_eq!(
+            first,
+            tracked(&ui, button),
+            "the backend owns the attached list"
+        );
+        assert_eq!(
+            unsafe { ImageList_GetImageCount(HIMAGELIST(first)) },
+            1,
+            "the list carries exactly the one icon"
+        );
+
+        ui.set_icon(button, Some(IconRole::Open))
+            .expect("replace applies");
+        let second = attached(hwnd);
+        assert_ne!(second, 0, "the replacement keeps an icon attached");
+        assert_ne!(second, first, "the replacement is a fresh list");
+        assert_eq!(second, tracked(&ui, button));
+
+        ui.set_icon(button, None).expect("clear detaches");
+        assert_eq!(attached(hwnd), 0, "clearing detaches the image list");
+        assert!(
+            !ui.backend().button_icons.contains_key(&button),
+            "clearing drops the tracked list"
+        );
+
+        // File chooser buttons are the second icon-capable kind.
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open File..."))
+            .expect("chooser should be created");
+        ui.attach(window, chooser).expect("attach chooser");
+        ui.set_icon(chooser, Some(IconRole::Open))
+            .expect("chooser icons apply");
+        let chooser_hwnd = ui.backend().widgets.get(&chooser).expect("chooser").hwnd;
+        assert_ne!(
+            attached(chooser_hwnd),
+            0,
+            "file chooser buttons carry the icon too"
+        );
+
+        // The remaining kind is refused with the shared operation name.
+        let label = ui
+            .create(WidgetKind::Label, Some("status"))
+            .expect("label should be created");
+        assert_eq!(
+            ui.backend_mut().set_icon(label, Some(IconRole::Save)),
+            Err(GuiError::UnsupportedWidget("set_icon"))
         );
     }
 

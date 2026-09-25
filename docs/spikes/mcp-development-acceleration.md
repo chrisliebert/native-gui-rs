@@ -4,10 +4,10 @@ Status: research complete — proposals filed as MCP-001 … MCP-005 in `docs/ba
 Date: 2026-09-13 · Backlog: **B-280** · Prototype: `examples/mcp_stdio_prototype.rs`
 
 Related: `docs/spikes/app-authoring-dx-research.md` (DX-001),
-`plan/infrastructure-testing-matrix-1.md` (MATRIX/L levels), `docs/testing-matrix.md`,
+`plan/infrastructure-testing-matrix-1.md` (MATRIX/L levels), `docs/quality/testing-matrix.md`,
 `.github/skills/add-widget/SKILL.md`, `.github/skills/test-matrix/SKILL.md`,
-`.github/skills/gallery-review/SKILL.md`, `.vscode/mcp.json`, `docs/wysiwyg-editor-design.md`,
-`docs/wysiwyg-builder-five-year-plan.md` (PLAN-001).
+`.github/skills/gallery-review/SKILL.md`, `.vscode/mcp.json`, `docs/design/wysiwyg-editor-design.md`,
+`docs/roadmaps/wysiwyg-builder-five-year-plan.md` (PLAN-001).
 
 ## 1. Executive summary
 
@@ -104,7 +104,7 @@ Tools:
   returning file + heading + excerpt, so answers cite sources.
 
 Data sources: `src/widgets.rs`, `src/ui.rs`, `src/events.rs`, `docs/widget-reference.md`,
-`docs/widget-expansion-roadmap.md`, `docs/testing-matrix.md`.
+`docs/widget-expansion-roadmap.md`, `docs/quality/testing-matrix.md`.
 
 ### T2 — Backlog coordination (read + mutate, serialized)
 
@@ -133,7 +133,7 @@ or maintain a JSON index and generate the markdown. Either way the validator mus
 
 Today each agent re-derives which lanes apply (Mock tests; `cargo check --examples`;
 `--features windows-backend`; GTK lib/example checks; cocoa cross-target; mock walkthroughs;
-screenshot/gallery verification) from the `test-matrix` skill and `docs/testing-matrix.md`.
+screenshot/gallery verification) from the `test-matrix` skill and `docs/quality/testing-matrix.md`.
 
 Tools:
 

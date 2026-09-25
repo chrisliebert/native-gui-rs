@@ -1770,6 +1770,11 @@ pub struct GtkBackend {
     /// WINWIDGET-012 (B-563): column model and per-column size groups for
     /// columned `ListView` widgets.
     list_columns: HashMap<WidgetId, NativeListColumns>,
+    /// ARTPROV-UI-005 (B-586): label text per icon-capable button, so
+    /// `set_text` can recompose the child without losing the icon half.
+    button_labels: HashMap<WidgetId, String>,
+    /// ARTPROV-UI-005 (B-586): stock-art role per icon-capable button.
+    button_icons: HashMap<WidgetId, IconRole>,
     /// B-572: depth counter for the backend's own writes. While it is
     /// non-zero, the selection/toggle bridges drop the notifications a
     /// `set_*` call raises synchronously (the widget echoing the write
@@ -1843,6 +1848,8 @@ impl GtkBackend {
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
             list_columns: HashMap::new(),
+            button_labels: HashMap::new(),
+            button_icons: HashMap::new(),
             echo_suppression: Rc::new(Cell::new(0)),
         }
     }
@@ -1859,6 +1866,49 @@ impl GtkBackend {
                 "GTK application registration failed ({detail}); the window cannot be created"
             ))),
         }
+    }
+
+    /// Recomposes an icon-capable button's child from its recorded halves
+    /// (ARTPROV-UI-005, B-586).
+    ///
+    /// A `GtkButton` has one child slot, so Win32's "attach an image beside
+    /// the text" is a child rebuild here: `set_icon`/`set_text` call this so
+    /// neither half can overwrite the other. The icon resolves through the
+    /// portable art provider for the theme active at set time, matching the
+    /// B-483 toolbar contract.
+    fn refresh_button_presentation(&self, widget_id: WidgetId) -> GuiResult<()> {
+        let button = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(button) | NativeWidget::FileChooserDialog(button)) => button,
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+        let label = self
+            .button_labels
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        match self.button_icons.get(&widget_id) {
+            Some(role) => {
+                let mode = self
+                    .theme
+                    .as_ref()
+                    .map(|theme| theme.mode)
+                    .unwrap_or(ThemeMode::Light);
+                let image = toolbar_icon_image(*role, mode)?;
+                let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+                row.append(&image);
+                row.append(&gtk::Label::new(Some(&label)));
+                button.set_child(Some(&row));
+            }
+            None => {
+                // Restore the plain label presentation the widget was
+                // created with (`set_label` rebuilds the default label child
+                // once the custom child is cleared).
+                button.set_child(gtk::Widget::NONE);
+                button.set_label(&label);
+            }
+        }
+        Ok(())
     }
 
     /// Runs `update` with the programmatic-echo suppression armed (B-572).
@@ -2609,6 +2659,9 @@ impl Backend for GtkBackend {
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((72, 48));
                 button.set_size_request(width, height);
+                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // `set_text` recompose the child from both halves.
+                self.button_labels.insert(spec.id, label);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 button.connect_clicked(move |_| {
@@ -2886,6 +2939,9 @@ impl Backend for GtkBackend {
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((180, 40));
                 button.set_size_request(width, height);
+                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // `set_text` recompose the child from both halves.
+                self.button_labels.insert(spec.id, label);
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
@@ -3654,6 +3710,16 @@ impl Backend for GtkBackend {
             // Compose the native buttons from the declarative rows (B-435).
             self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
         }
+        if let Some(role) = spec.icon {
+            if matches!(
+                spec.kind,
+                WidgetKind::Button | WidgetKind::FileChooserDialog
+            ) {
+                // ARTPROV-UI-005 (B-586): a declarative icon applies after
+                // registration like the other creation-time spec fields.
+                self.set_icon(spec.id, Some(role))?;
+            }
+        }
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
             // INPUT-001a (B-532): a declarative completion list applies after
             // registration like the other creation-time spec fields.
@@ -3991,14 +4057,24 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        // ARTPROV-UI-005 (B-586): an icon-capable button owns a composed
+        // child, so the label update rebuilds the presentation from the
+        // recorded halves instead of replacing the icon child.
+        let icon_capable = matches!(
+            widget,
+            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)
+        );
+        if icon_capable {
+            self.button_labels.insert(widget_id, text.to_owned());
+            return self.refresh_button_presentation(widget_id);
+        }
+
         match widget {
             NativeWidget::Window(value) => value.set_title(Some(text)),
             NativeWidget::Label(value) => value.set_label(text),
-            NativeWidget::Button(value) => value.set_label(text),
             NativeWidget::RadioButton(value) => value.set_label(Some(text)),
             NativeWidget::DatePicker(value) => value.button.set_label(text),
             NativeWidget::LinkLabel(value) => value.set_label(text),
-            NativeWidget::FileChooserDialog(value) => value.set_label(text),
             NativeWidget::AlertDialog(value) => value.set_label(text),
             NativeWidget::TextInput(value) => value.set_text(text),
             NativeWidget::TextArea(value) => value.buffer().set_text(text),
@@ -4008,6 +4084,10 @@ impl Backend for GtkBackend {
                     return Err(GuiError::UnsupportedWidget("set_text"));
                 };
                 frame.set_label(Some(text));
+            }
+            // Icon-capable buttons returned above (ARTPROV-UI-005).
+            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_) => {
+                unreachable!("icon-capable buttons recompose above")
             }
             NativeWidget::ComboBox(_)
             | NativeWidget::ProgressBar(_)
@@ -5015,6 +5095,23 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)) => {}
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
+        match icon {
+            Some(role) => {
+                self.button_icons.insert(widget_id, role);
+            }
+            None => {
+                self.button_icons.remove(&widget_id);
+            }
+        }
+        self.refresh_button_presentation(widget_id)
+    }
+
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -5517,6 +5614,10 @@ impl Backend for GtkBackend {
         self.completions.remove(&widget_id);
         // WINWIDGET-012 (B-563): the column record goes with the widget.
         self.list_columns.remove(&widget_id);
+        // ARTPROV-UI-005 (B-586): the button presentation record dies with
+        // the widget too.
+        self.button_labels.remove(&widget_id);
+        self.button_icons.remove(&widget_id);
         Ok(())
     }
 
@@ -6867,6 +6968,114 @@ mod tests {
         };
         let frame = container.label_frame.as_ref().expect("group box frame");
         assert_eq!(frame.label().as_deref(), Some("After"));
+    }
+
+    /// ARTPROV-UI-005 (B-586): `set_icon` composes the portable art-provider
+    /// image beside the label child, `set_text` recomposes without losing the
+    /// art, clearing restores the plain label presentation, and other kinds
+    /// are refused with the shared operation name.
+    #[test]
+    fn button_icons_compose_the_child_and_survive_text_updates() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let button = create(&mut backend, 93, WidgetKind::Button, Some("Save"));
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            assert_eq!(view.label().as_deref(), Some("Save"));
+        }
+
+        backend.set_icon(button, Some(IconRole::Save)).unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            let row = view
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("icon composition is a box row");
+            let mut children = Vec::new();
+            let mut slot = row.first_child();
+            while let Some(widget) = slot {
+                slot = widget.next_sibling();
+                children.push(widget);
+            }
+            assert_eq!(children.len(), 2, "image + label");
+            assert!(
+                children[0].downcast_ref::<gtk::Image>().is_some(),
+                "the art stands first"
+            );
+            assert_eq!(
+                children[1]
+                    .downcast_ref::<gtk::Label>()
+                    .map(|label| label.text().to_string()),
+                Some("Save".to_owned())
+            );
+        }
+
+        // A text update recomposes with the art retained.
+        backend.set_text(button, "Save all").unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            let row = view
+                .child()
+                .and_then(|child| child.downcast::<gtk::Box>().ok())
+                .expect("the composition survives the text update");
+            let mut last_label = None;
+            let mut slot = row.first_child();
+            while let Some(widget) = slot {
+                slot = widget.next_sibling();
+                if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+                    last_label = Some(label.text().to_string());
+                }
+            }
+            assert_eq!(last_label, Some("Save all".to_owned()));
+        }
+
+        // Clearing restores the plain label presentation.
+        backend.set_icon(button, None).unwrap();
+        {
+            let NativeWidget::Button(view) = backend.widgets.get(&button).unwrap() else {
+                panic!("button");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                    .is_none(),
+                "no composition remains"
+            );
+            assert_eq!(view.label().as_deref(), Some("Save all"));
+        }
+
+        // File chooser buttons share the mapping; other kinds are refused.
+        let chooser = create(
+            &mut backend,
+            94,
+            WidgetKind::FileChooserDialog,
+            Some("Open File..."),
+        );
+        backend.set_icon(chooser, Some(IconRole::Open)).unwrap();
+        {
+            let NativeWidget::FileChooserDialog(view) = backend.widgets.get(&chooser).unwrap()
+            else {
+                panic!("chooser");
+            };
+            assert!(
+                view.child()
+                    .and_then(|child| child.downcast::<gtk::Box>().ok())
+                    .is_some(),
+                "file chooser buttons compose the art too"
+            );
+        }
+        let label = create(&mut backend, 95, WidgetKind::Label, Some("status"));
+        assert_eq!(
+            backend.set_icon(label, Some(IconRole::Save)).unwrap_err(),
+            GuiError::UnsupportedWidget("set_icon")
+        );
     }
 
     fn create_toolbar(

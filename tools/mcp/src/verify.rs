@@ -451,7 +451,7 @@ struct PathRule {
 
 /// The rules, applied in order; every match contributes its lanes.
 ///
-/// Mirrors `.github/skills/test-matrix/SKILL.md` and `docs/testing-matrix.md`:
+/// Mirrors `.github/skills/test-matrix/SKILL.md` and `docs/quality/testing-matrix.md`:
 /// Mock first, then the native lanes the path actually touches, then the
 /// repository-hygiene checkers for docs, screenshots, and tooling.
 static PATH_RULES: &[PathRule] = &[
@@ -516,7 +516,7 @@ static PATH_RULES: &[PathRule] = &[
         reason: "capture changes must keep the manifest and generated galleries honest",
     },
     PathRule {
-        prefixes: &["docs/testing-matrix.md", "docs/widget-reference.md"],
+        prefixes: &["docs/quality/testing-matrix.md", "docs/widget-reference.md"],
         suffixes: &[],
         lanes: &["example_coverage"],
         reason: "widget-surface docs are checked against the example wiring",

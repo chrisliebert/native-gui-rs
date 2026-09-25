@@ -11,7 +11,7 @@ The point is the rule the PhD review board asked for: a claim may carry
 Claims that are ahead of their evidence must say so — `partial`,
 `in-development`, or `planned` — and name the open items that close the gap.
 This is a structural guard, not a natural-language proof: the reviewer still
-reads the claim, and the release checklist (`docs/release-checklist.md`) keeps
+reads the claim, and the release checklist (`docs/quality/release-checklist.md`) keeps
 the manual step.
 
 ## Policy
@@ -35,27 +35,28 @@ the manual step.
 
 | ID | Claim | Public surface | Evidence level | Proving evidence | Status | Open items |
 |---|---|---|---|---|---|---|
-| CL-001 | Windows backend uses real Win32 controls via `windows-rs` | `README.md`, `docs/testing-matrix.md` | native-smoke | `src/backend/windows_win32.rs`, `scripts/capture_windows_screenshots.ps1` | supported | — |
-| CL-002 | Linux backend uses real GTK4 controls via `gtk4-rs` | `README.md`, `docs/testing-matrix.md` | native-smoke | `src/backend/linux_gtk.rs`, `scripts/capture_linux_screenshots.sh` | supported | — |
-| CL-003 | Headless Mock backend for deterministic tests and CI | `README.md`, `docs/testing-matrix.md` | mock-test | `src/backend/mock.rs`, `tests/functional_flow.rs` | supported | — |
-| CL-004 | macOS Cocoa backend exists and is in active development | `README.md`, `docs/macos.md` | mock-test | `src/backend/macos_cocoa.rs` (headless unit/bridge suite in the `cocoa-macos` CI cell, B-463), `docs/macos.md` | in-development | `B-150`, `B-200`, `B-441`, `B-443` |
-| CL-005 | Android and iOS are not supported backends today; planned v2+ program | `README.md`, `docs/mobile-platform-five-year-plan.md` | planned | `docs/mobile-platform-five-year-plan.md` | planned | `B-101` |
+| CL-001 | Windows backend uses real Win32 controls via `windows-rs` | `README.md`, `docs/quality/testing-matrix.md` | native-smoke | `src/backend/windows_win32.rs`, `scripts/capture_windows_screenshots.ps1` | supported | — |
+| CL-002 | Linux backend uses real GTK4 controls via `gtk4-rs` | `README.md`, `docs/quality/testing-matrix.md` | native-smoke | `src/backend/linux_gtk.rs`, `scripts/capture_linux_screenshots.sh` | supported | — |
+| CL-003 | Headless Mock backend for deterministic tests and CI | `README.md`, `docs/quality/testing-matrix.md` | mock-test | `src/backend/mock.rs`, `tests/functional_flow.rs` | supported | — |
+| CL-004 | macOS Cocoa backend exists and is in active development | `README.md`, `docs/platforms/macos.md` | mock-test | `src/backend/macos_cocoa.rs` (headless unit/bridge suite in the `cocoa-macos` CI cell, B-463), `docs/platforms/macos.md` | in-development | `B-150`, `B-200`, `B-441`, `B-443` |
+| CL-005 | Android and iOS are not supported backends today; planned v2+ program | `README.md`, `docs/platforms/mobile-platform-five-year-plan.md` | planned | `docs/platforms/mobile-platform-five-year-plan.md` | planned | `B-101` |
 | CL-006 | Screenshot gallery covers every example with per-lane cells, pending cells marked | `README.md`, `docs/screenshot-gallery.md` | screenshot | `docs/screenshot-gallery.md`, `scripts/update_screenshot_gallery.py` | partial | `B-438`, `B-447`, `B-449`, `B-450` |
 | CL-007 | Portable ColorDialog: shared RGBA data, events, deterministic Mock injection | `README.md`, `docs/widget-reference.md` | mock-test | `src/pickers.rs`, `docs/widget-reference.md` | partial | `B-095` |
 | CL-008 | Portable FontDialog: shared data, events, deterministic Mock injection | `README.md` | mock-test | `src/pickers.rs` | partial | `B-097` |
 | CL-009 | Portable toolbar with stable ids, art-provider tool icons, and the native Win32/GTK compositions | `README.md`, `docs/widget-reference.md` | native-smoke | `src/toolbar.rs`, `src/artprov.rs`, `examples/gui_widget_toolbar.rs` | partial | `B-392`, `B-394` |
-| CL-010 | Desktop accessibility semantics across backends (CAP-001) | `docs/testing-matrix.md`, `docs/cookbook.md` | runtime-at | `src/access.rs`, `docs/testing-matrix.md` | partial | `B-205`, `B-207` |
-| CL-011 | Theming and art provider with native application (CAP-004) | `docs/cookbook.md`, `docs/testing-matrix.md` | screenshot | `src/theme.rs`, `docs/screenshots/windows/widgets/gui_widget_theme.png` | partial | `B-230`, `B-231` |
-| CL-012 | Focus, tab order, and keyboard input contract (CAP-002) | `docs/cookbook.md`, `docs/widget-reference.md` | native-smoke | `src/focus.rs`, `examples/gui_taborder.rs` | partial | `B-224`, `B-225` |
+| CL-010 | Desktop accessibility semantics across backends (CAP-001) | `docs/quality/testing-matrix.md`, `docs/guides/cookbook.md` | runtime-at | `src/access.rs`, `docs/quality/testing-matrix.md` | partial | `B-205`, `B-207` |
+| CL-011 | Theming and art provider with native application (CAP-004) | `docs/guides/cookbook.md`, `docs/quality/testing-matrix.md` | screenshot | `src/theme.rs`, `docs/screenshots/windows/widgets/gui_widget_theme.png` | partial | `B-230`, `B-231` |
+| CL-012 | Focus, tab order, and keyboard input contract (CAP-002) | `docs/guides/cookbook.md`, `docs/widget-reference.md` | native-smoke | `src/focus.rs`, `examples/gui_taborder.rs` | partial | `B-224`, `B-225` |
 | CL-013 | Display and monitor metrics (CAP-005) | `docs/widget-reference.md` | native-smoke | `src/displays.rs`, `src/backend/linux_gtk.rs` | partial | `B-537` |
-| CL-014 | Advanced controls program (PropertyGrid, StyledText, optional WebView) | `docs/advanced-controls-five-year-plan.md` | planned | `src/advanced.rs`, `docs/advanced-controls-five-year-plan.md` | planned | `B-071`, `B-077`, `B-084` |
-| CL-015 | Footprint measured at 0.7 MB binary / 16 MB RSS, no browser runtime | `README.md` | measured | `docs/benchmark-results.md` | partial | `B-343` |
+| CL-014 | Advanced controls program (PropertyGrid, StyledText, optional WebView) | `docs/roadmaps/advanced-controls-five-year-plan.md` | planned | `src/advanced.rs`, `docs/roadmaps/advanced-controls-five-year-plan.md` | planned | `B-071`, `B-077`, `B-084` |
+| CL-015 | Footprint measured at 0.7 MB binary / 16 MB RSS, no browser runtime | `README.md` | measured | `docs/benchmarks/benchmark-results.md` | partial | `B-343` |
 | CL-016 | VulkanCanvas provides a native GPU host surface beside ordinary controls | `README.md` | native-smoke | `src/widgets.rs`, `examples/gui_vulkan_paint.rs` | partial | `B-436` |
 | CL-017 | App-style example pairs ship for file manager, paint, photo gallery, and WYSIWYG | `README.md`, `docs/example-gallery.md` | screenshot | `examples/gui_file_manager.rs`, `docs/screenshots/windows/apps/gui_file_manager.png` | partial | `B-338`, `B-448` |
 | CL-018 | *The Native Contract* documents the shared contract and its maintenance | `book/README.md`, `docs/README.md` | measured | `book/SUMMARY.md`, `scripts/check_book.py` | partial | `B-377` |
 | CL-019 | File-manager keyboard contract: text-selection API, menu access keys, and the text-editing accelerator exception (FS-312) | `docs/widget-reference.md`, `examples/gui_file_manager.rs` | native-smoke | `src/backend/windows_win32.rs`, `examples/common/file_manager_ops.rs`, `docs/widget-expansion-roadmap.md` | partial | `B-498` |
 | CL-020 | Columned `ListView` shared model: `ColumnSpec` headers with optional widths plus `list_rows` cells, with Mock semantics, tests, and a headless walkthrough | `docs/widget-reference.md`, `examples/mock_widget_list_view.rs` | mock-test | `src/widgets.rs`, `src/ui.rs`, `examples/mock_widget_list_view.rs` | partial | `B-562`, `B-563` |
 | CL-021 | Stock art provider native tier across the role set: Win32 shell stock icons plus the legacy question resource, GTK icon-theme resolution with symbolic fallbacks, and Cocoa SF Symbols with named-asset fallbacks | `README.md`, `docs/widget-reference.md` | native-smoke | `src/artprov.rs`, `src/backend/linux_gtk.rs`, `examples/common/artprov_core.rs` | partial | `B-584` |
+| CL-022 | Buttons and file-chooser buttons render art-provider icons beside their labels: `WidgetSpec.icon` + `Ui::set_icon` with the `WidgetProperty::ButtonIcon` applicability guard, native compositing on GTK/Win32/Cocoa, and example adoption (notepad Open/Save, calendar planner, preferences, access, download manager) | `docs/widget-reference.md`, `examples/gui_notepad.rs` | native-smoke | `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/widgets.rs`, `src/ui.rs` | partial | `B-583` |
 
 ## Maintenance
 
@@ -65,4 +66,4 @@ the manual step.
 - Move a row to `supported` only when its evidence level is runtime-backed and
   the open items are closed and delisted.
 - The guard checks structure and resolvable artifacts; wording is reviewed
-  manually via the claim-evidence step in `docs/release-checklist.md`.
+  manually via the claim-evidence step in `docs/quality/release-checklist.md`.
