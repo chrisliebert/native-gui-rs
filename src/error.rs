@@ -14,6 +14,25 @@ pub enum GuiError {
     /// as a programming error.
     UnsupportedCapability(String),
     Backend(String),
+    /// The OS or backend refused an allocation due to resource pressure
+    /// (e.g. GDI handles, window limits, canvas size limits).
+    ResourceExhausted {
+        operation: &'static str,
+        code: Option<u32>,
+    },
+}
+
+impl GuiError {
+    /// Returns true if this error represents a resource exhaustion failure,
+    /// either via the typed `ResourceExhausted` variant or a fallback
+    /// `Backend` string containing "OS resources exhausted".
+    pub fn is_resource_exhaustion(&self) -> bool {
+        match self {
+            GuiError::ResourceExhausted { .. } => true,
+            GuiError::Backend(msg) => msg.contains("OS resources exhausted"),
+            _ => false,
+        }
+    }
 }
 
 impl Display for GuiError {
@@ -31,6 +50,13 @@ impl Display for GuiError {
                 write!(f, "Unsupported capability: {capability}")
             }
             GuiError::Backend(msg) => write!(f, "Backend error: {msg}"),
+            GuiError::ResourceExhausted { operation, code } => {
+                if let Some(c) = code {
+                    write!(f, "OS resources exhausted during {operation}: code {c}")
+                } else {
+                    write!(f, "OS resources exhausted during {operation}")
+                }
+            }
         }
     }
 }
@@ -38,3 +64,15 @@ impl Display for GuiError {
 impl std::error::Error for GuiError {}
 
 pub type GuiResult<T> = Result<T, GuiError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_resource_exhaustion_matches_typed_and_fallback() {
+        assert!(GuiError::ResourceExhausted { operation: "test", code: None }.is_resource_exhaustion());
+        assert!(GuiError::Backend("OS resources exhausted: GDI limit".into()).is_resource_exhaustion());
+        assert!(!GuiError::Backend("other error".into()).is_resource_exhaustion());
+    }
+}
