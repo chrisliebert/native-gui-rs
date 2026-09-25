@@ -109,7 +109,7 @@ One gallery plus two text companions, each for a different reader:
 | Document | Audience | Content |
 |---|---|---|
 | `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
-| `docs/example-gallery.md` | Browsers | Text-only index of runnable examples and their headless twins |
+| `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
 `scripts/update_screenshot_gallery.py` regenerates the gallery and the examples
@@ -227,7 +227,7 @@ let a stale image speak for current code.
 *Sources:* `scripts/capture_gui_widget_screenshots.sh`,
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
-`docs/example-gallery.md`, `docs/quality/testing-matrix.md`,
+`docs/examples-index.md`, `docs/quality/testing-matrix.md`,
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →

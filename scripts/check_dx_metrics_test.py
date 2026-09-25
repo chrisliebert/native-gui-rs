@@ -91,20 +91,20 @@ class TutorialTests(unittest.TestCase):
 class SurfaceTests(unittest.TestCase):
     def test_complete_surfaces_pass(self) -> None:
         cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS)
-        gallery = check_dx_metrics.GALLERY_SECTION
-        self.assertEqual(check_dx_metrics.scan_surfaces(cookbook, gallery), [])
+        examples_index = check_dx_metrics.EXAMPLES_INDEX_SECTION
+        self.assertEqual(check_dx_metrics.scan_surfaces(cookbook, examples_index), [])
 
     def test_missing_cookbook_section_is_flagged(self) -> None:
         cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS[:-1])
         issues = check_dx_metrics.scan_surfaces(
-            cookbook, check_dx_metrics.GALLERY_SECTION
+            cookbook, check_dx_metrics.EXAMPLES_INDEX_SECTION
         )
         self.assertEqual(len(issues), 1, issues)
         self.assertIn("Theming", issues[0])
 
-    def test_missing_gallery_section_is_flagged(self) -> None:
+    def test_missing_examples_index_section_is_flagged(self) -> None:
         cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS)
-        issues = check_dx_metrics.scan_surfaces(cookbook, "# Gallery\n")
+        issues = check_dx_metrics.scan_surfaces(cookbook, "# Not the examples index\n")
         self.assertEqual(len(issues), 1, issues)
         self.assertIn("before and after", issues[0])
 

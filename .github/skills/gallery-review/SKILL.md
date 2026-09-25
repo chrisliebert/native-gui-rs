@@ -15,7 +15,7 @@ Reviews the shared screenshot matrix for defects, separates stale assets from cu
 | `docs/screenshots/manifest.json` | Machine manifest: per-example × per-platform status, path, size. **Generated** |
 | `docs/screenshots/widgets/manifest.json` | Legacy GTK widget manifest for `verify_screenshot_manifest.sh`. **Generated** |
 | `docs/screenshot-gallery.md` | The single screenshot gallery: canonical 5-platform matrix. **Generated** |
-| `docs/example-gallery.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
+| `docs/examples-index.md` | Text-only examples index; generated twin tables between HTML comment markers. **Generated** |
 | `docs/quality/testing-matrix.md` | Canonical live test matrix + capture procedures. Hand-maintained |
 | `scripts/update_screenshot_gallery.py` | Generator/verifier (`--verify`, `--stats`) |
 | `scripts/capture_windows_screenshots.ps1` | Win32 lane capture (window-scoped, never desktop) |
@@ -150,7 +150,7 @@ python scripts/update_screenshot_gallery.py --verify # must exit 0
 bash scripts/verify_screenshot_manifest.sh           # legacy GTK manifest contract (Linux/CI)
 ```
 
-`docs/screenshot-gallery.md` is the single visual gallery and `docs/example-gallery.md` is its text-only examples index; both are consumed by the README and release material — keep them generator-clean.
+`docs/screenshot-gallery.md` is the single visual gallery and `docs/examples-index.md` is its text-only examples index; both are consumed by the README and release material — keep them generator-clean.
 
 ## Known recurring defect families
 

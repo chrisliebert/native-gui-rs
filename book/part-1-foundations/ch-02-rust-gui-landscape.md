@@ -114,7 +114,7 @@ actually exercise.
 
 When you evaluate the library for your own project, run the same exercise in
 reverse: take the three screens that define your application, then grep the examples
-index (`docs/example-gallery.md`) and the widget reference for the primitives they
+index (`docs/examples-index.md`) and the widget reference for the primitives they
 need. The audits are the project doing that work for the ecosystems it came from.
 
 ## What the library deliberately is not
@@ -172,7 +172,7 @@ choice less intimidating than it used to be — not to claim it is always correc
 
 ## Try it
 
-1. Open the examples index (`docs/example-gallery.md`) and find the three examples closest to your product.
+1. Open the examples index (`docs/examples-index.md`) and find the three examples closest to your product.
    Run each one with your platform's feature flag.
 2. Read one of the sample audits (`docs/audits/wxwidgets-sample-audit.md` is the deepest)
    and find a family classified *Blocked* or *Composable*. Search
@@ -182,7 +182,7 @@ choice less intimidating than it used to be — not to claim it is always correc
    feature matrix.
 
 *Sources:* `docs/benchmarks/comparison.md`, `docs/audits/wxwidgets-sample-audit.md`,
-`docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, `docs/example-gallery.md`,
+`docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, `docs/examples-index.md`,
 `docs/platforms/mobile-platform-five-year-plan.md`, `Cargo.toml`.
 
 **Next:** [Chapter 3 — Hello, Window](ch-03-hello-window.md) →

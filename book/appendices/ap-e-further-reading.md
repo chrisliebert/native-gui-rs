@@ -9,7 +9,7 @@ maintained entry point. The parts of it this book draws on most:
 - `docs/guides/tutorial.md` — the guided version of Part I's first app.
 - `docs/guides/cookbook.md` — task recipes with code (bootstrap, routing, dialogs,
   persistence, background work, menus, theming, accessibility).
-- `docs/example-gallery.md` — text index of runnable examples and their
+- `docs/examples-index.md` — text index of runnable examples and their
   headless twins (screenshots live in the gallery).
 - `docs/widget-reference.md` — the canonical per-widget reference (Appendix A's
   source).

@@ -105,7 +105,7 @@ Taxonomy in Chapter 15, and the formal Contract Invariants and Operational
 Semantics in Chapter 17; earlier the Pass 68 FS-313 background-transfer sync in
 Chapter 29 and the Pass 67 FS-312 keyboard-contract sync):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-80,114 words ≈ **267.0 pages** (`python scripts/check_book.py --pages` is
+80,129 words ≈ **267.1 pages** (`python scripts/check_book.py --pages` is
 authoritative). The section totals and the touched chapter rows are resynced to
 this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -123,7 +123,7 @@ above.
 | Part V | 74 | 29.0 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 15.0 |
-| **Total** | **523** | **267.0** |
+| **Total** | **523** | **267.1** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

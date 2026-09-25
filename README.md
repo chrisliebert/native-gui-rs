@@ -330,7 +330,7 @@ The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-pl
 ## Visual gallery and examples
 
 - **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked; the Android and iOS lanes are planned, not captured.
-- **[Examples Index](docs/example-gallery.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
+- **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
 
 ### Widget basics
@@ -684,6 +684,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.p
 - [Test Plan](docs/quality/test-plan.md)
 - [Widget Reference](docs/widget-reference.md)
 - [Screenshot Gallery](docs/screenshot-gallery.md)
-- [Examples Index](docs/example-gallery.md)
+- [Examples Index](docs/examples-index.md)
 - [Widget Expansion Roadmap](docs/widget-expansion-roadmap.md)
 - [Release Checklist](docs/quality/release-checklist.md)
