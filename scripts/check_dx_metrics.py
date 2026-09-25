@@ -55,12 +55,12 @@ COOKBOOK_SECTIONS = (
     "## Background work",
     "## Theming",
 )
-GALLERY_SECTION = "## Authoring styles: before and after"
+EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
-GALLERY = Path("docs/example-gallery.md")
+EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
     r'native-gui-rs = \{ version = "[^"]+", default-features = false \}'
@@ -123,14 +123,14 @@ def scan_tutorial(markdown: str) -> list[str]:
     return issues
 
 
-def scan_surfaces(cookbook: str, gallery: str) -> list[str]:
-    """DX-008 surface checks: cookbook recipes and the gallery before/after entry."""
+def scan_surfaces(cookbook: str, examples_index: str) -> list[str]:
+    """DX-008 surface checks: cookbook recipes and the examples-index before/after entry."""
     issues: list[str] = []
     for heading in COOKBOOK_SECTIONS:
         if heading not in cookbook:
             issues.append(f"{COOKBOOK}: missing recipe section {heading!r}")
-    if GALLERY_SECTION not in gallery:
-        issues.append(f"{GALLERY}: missing {GALLERY_SECTION!r} section")
+    if EXAMPLES_INDEX_SECTION not in examples_index:
+        issues.append(f"{EXAMPLES_INDEX}: missing {EXAMPLES_INDEX_SECTION!r} section")
     return issues
 
 
@@ -177,9 +177,9 @@ def check_static(repo_root: Path) -> tuple[list[str], list[str]]:
     main_rs = repo_root / MAIN_RS
     tutorial = repo_root / TUTORIAL
     cookbook = repo_root / COOKBOOK
-    gallery = repo_root / GALLERY
+    examples_index = repo_root / EXAMPLES_INDEX
 
-    for path in (main_rs, tutorial, cookbook, gallery):
+    for path in (main_rs, tutorial, cookbook, examples_index):
         if not path.exists():
             issues.append(f"missing required file: {path.relative_to(repo_root)}")
     if issues:
@@ -189,7 +189,7 @@ def check_static(repo_root: Path) -> tuple[list[str], list[str]]:
     issues += scan_tutorial(tutorial.read_text(encoding="utf-8"))
     issues += scan_surfaces(
         cookbook.read_text(encoding="utf-8"),
-        gallery.read_text(encoding="utf-8"),
+        examples_index.read_text(encoding="utf-8"),
     )
     return issues, warnings
 

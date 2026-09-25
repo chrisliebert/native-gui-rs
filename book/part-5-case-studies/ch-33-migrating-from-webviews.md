@@ -205,7 +205,7 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
 
 *Sources:* `docs/audits/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
 `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`,
-`docs/example-gallery.md`. Tracker rows behind this chapter: `B-357` (the
+`docs/examples-index.md`. Tracker rows behind this chapter: `B-357` (the
 Electron packaging cells — still pending).
 
 **Next:** [Part VI — Contributing and the Future](../part-6-contributing-and-future/00-part-intro.md) →

@@ -1,5 +1,22 @@
 # Polish Log
 
+## Pass 73 — Examples index renamed (B-591, 2026-09-25)
+
+- Scope: `book/appendices/ap-e-further-reading.md`,
+  `book/part-1-foundations/ch-02-rust-gui-landscape.md`,
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/part-5-case-studies/ch-33-migrating-from-webviews.md`,
+  `book/meta/SOURCES.md`.
+- Changes: the runnable-examples page moved from `docs/example-gallery.md` to
+  `docs/examples-index.md` (matching its established "Examples Index" title);
+  the chapter references above and the Chapter 25 companion table now use the
+  new path. Historical entries in this log keep the old name by design. No
+  prose, figure, or page-count changes.
+- Verification: `python scripts/check_book.py` 0 issues; `python
+  scripts/check_mojibake.py` clean; `git diff --check` clean.
+- Trigger: B-591 (user request: the `example-gallery` filename clashed with the
+  visual screenshot gallery).
+
 ## Pass 72 — Button icons (B-586, 2026-09-25)
 
 - Scope: `book/part-1-foundations/ch-05-widget-model.md`,

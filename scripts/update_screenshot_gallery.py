@@ -6,7 +6,7 @@ Maintains:
   - docs/screenshots/widgets/manifest.json (legacy GTK widget manifest)
   - docs/screenshot-gallery.md (the single screenshot gallery: one
     5-platform visual matrix for every app, demo, and core widget)
-  - docs/example-gallery.md (text-only runnable-example index tables, generated
+  - docs/examples-index.md (text-only runnable-example index tables, generated
     in place between HTML comment markers; this file embeds no screenshots)
 
 Supported platforms:
@@ -71,7 +71,7 @@ PLATFORMS = [
 ]
 
 # Generated examples-index tables: marker name -> manifest category.
-GALLERY_SECTIONS = {
+INDEX_SECTIONS = {
     "app-examples": "application",
     "demo-examples": "demo",
     "widget-examples": "widget",
@@ -83,7 +83,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "TODO Board",
         "category": "application",
         "description": "Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
     "gui_file_manager": {
         "title": "File Manager",
@@ -95,7 +95,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Notepad",
         "category": "application",
         "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
     "gui_paint": {
         "title": "Paint",
@@ -113,7 +113,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Calculator",
         "category": "application",
         "description": "Arithmetic and scientific calculation engine with button grid layout, memory registers, keyboard input, and transient status display.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
     "gui_wysiwyg_editor": {
         "title": "WYSIWYG Designer",
@@ -125,19 +125,19 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Controls Lab",
         "category": "application",
         "description": "Searchable, categorized browser of the shared widget set with a live preview, inspector controls, a reset action, and an event log.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
     "gui_preferences": {
         "title": "Preferences",
         "category": "application",
         "description": "Tabbed settings dialog with a collapsible advanced section, defaults/reset/revert, per-field validation, dirty tracking, and versioned persistence.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
     "gui_wizard": {
         "title": "Setup Wizard",
         "category": "application",
         "description": "Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard.",
-        "widget_doc": "example-gallery.md#app-style-applications",
+        "widget_doc": "examples-index.md#app-style-applications",
     },
 
     # Demonstrations & Composite Patterns
@@ -145,49 +145,49 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Multi-Widget Baseline",
         "category": "demo",
         "description": "Composite window demonstrating multiple core controls assembled in one responsive native layout.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_spin_control": {
         "title": "Spin Control Pattern",
         "category": "demo",
         "description": "Composite speed and numeric controller combining checkboxes, sliders, and spin boxes with bidirectional data flow.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_declarative_demo": {
         "title": "Declarative UI Demo",
         "category": "demo",
         "description": "Declarative macro and tree construction syntax showcasing reactive state bindings and clean UI hierarchies.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_event_dispatch": {
         "title": "Event Dispatch & Layout",
         "category": "demo",
         "description": "Demonstration of manual event loop polling, custom event emission, resize notifications, and layout recomputation.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_menu_example": {
         "title": "Native Menus & Shortcuts",
         "category": "demo",
         "description": "Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_vulkan_paint": {
         "title": "Vulkan Paint Surface",
         "category": "demo",
         "description": "High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_background_tasks": {
         "title": "Background Tasks",
         "category": "demo",
         "description": "Worker-thread jobs reporting typed progress through a `UiProxy`, drained by the UI thread's event loop with cooperative cancellation.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_process_monitor": {
         "title": "Process Monitor",
         "category": "demo",
         "description": "Spawn a child process and stream its stdout/stderr through `UiProxy`: a capped log tail, running/exited/cancelled status lines, and cooperative cancellation that kills and reaps the child.",
-        "widget_doc": "example-gallery.md#application-and-api-demonstrations",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_taborder": {
         "title": "Tab Order",
@@ -509,7 +509,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("every application, demonstration, and core widget, with per-lane cells for the five target")
     lines.append("platform lanes — captured where evidence exists and marked pending, in development, or")
     lines.append("planned otherwise.")
-    lines.append("Runnable-example details live in the [Examples Index](example-gallery.md); CI status and")
+    lines.append("Runnable-example details live in the [Examples Index](examples-index.md); CI status and")
     lines.append("capture procedures live in the [Testing Matrix](quality/testing-matrix.md).")
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
@@ -653,7 +653,7 @@ def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
     the screenshot gallery owns all visuals, and these tables own the runnable
     example names, their headless twins, and links to the source files.
     """
-    category = GALLERY_SECTIONS[section]
+    category = INDEX_SECTIONS[section]
     if category == "application":
         lines = ["| Application | Native example | Headless twin |", "|---|---|---|"]
     else:
@@ -675,9 +675,9 @@ def generate_gallery_section(manifest: Dict[str, Any], section: str) -> str:
     return "\n".join(lines)
 
 
-def generate_example_gallery_sections(manifest: Dict[str, Any]) -> Dict[str, str]:
-    """Render every generated example-gallery table keyed by marker name."""
-    return {name: generate_gallery_section(manifest, name) for name in GALLERY_SECTIONS}
+def generate_examples_index_sections(manifest: Dict[str, Any]) -> Dict[str, str]:
+    """Render every generated examples-index table keyed by marker name."""
+    return {name: generate_gallery_section(manifest, name) for name in INDEX_SECTIONS}
 
 
 def apply_generated_sections(text: str, sections: Dict[str, str]) -> Tuple[str, List[str]]:
@@ -715,7 +715,7 @@ def generate_legacy_widget_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
 def verify_gallery_and_manifest(
     manifest: Dict[str, Any],
     gallery_md_path: Path,
-    example_gallery_md_path: Optional[Path] = None,
+    examples_index_md_path: Optional[Path] = None,
 ) -> List[str]:
     """Verify that all referenced screenshots exist on disk and meet size criteria."""
     errors = []
@@ -738,12 +738,12 @@ def verify_gallery_and_manifest(
     if not gallery_md_path.is_file():
         errors.append(f"Gallery markdown file missing: {gallery_md_path}")
 
-    if example_gallery_md_path is not None:
-        if not example_gallery_md_path.is_file():
-            errors.append(f"Examples index markdown file missing: {example_gallery_md_path}")
+    if examples_index_md_path is not None:
+        if not examples_index_md_path.is_file():
+            errors.append(f"Examples index markdown file missing: {examples_index_md_path}")
         else:
-            text = example_gallery_md_path.read_text(encoding="utf-8")
-            for name in GALLERY_SECTIONS:
+            text = examples_index_md_path.read_text(encoding="utf-8")
+            for name in INDEX_SECTIONS:
                 if (
                     f"<!-- BEGIN GENERATED:{name} -->" not in text
                     or f"<!-- END GENERATED:{name} -->" not in text
@@ -761,7 +761,7 @@ def verify_gallery_and_manifest(
                     errors.append(f"Examples index is missing the heading '{heading}'")
             # Every generated source link must resolve.
             for rel_path in re.findall(r"\]\((\.\./examples/[^)\s]+\.rs)\)", text):
-                if not (example_gallery_md_path.parent / rel_path).resolve().is_file():
+                if not (examples_index_md_path.parent / rel_path).resolve().is_file():
                     errors.append(f"Examples index references a missing example: {rel_path}")
 
     return errors
@@ -773,7 +773,7 @@ def main():
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-gallery.md", help="Output path for gallery markdown")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
-    parser.add_argument("--example-gallery-out", type=Path, default=DOCS_DIR / "example-gallery.md", help="Output path for the examples index markdown")
+    parser.add_argument("--examples-index-out", type=Path, default=DOCS_DIR / "examples-index.md", help="Output path for the examples index markdown")
     args = parser.parse_args()
 
     examples = discover_examples()
@@ -809,9 +809,9 @@ def main():
     print(f"Wrote matrix gallery document to {args.gallery_out}")
 
     # Refresh the generated text-only index tables in the examples index
-    if args.example_gallery_out.is_file():
-        original = args.example_gallery_out.read_text(encoding="utf-8")
-        sections = generate_example_gallery_sections(manifest_data)
+    if args.examples_index_out.is_file():
+        original = args.examples_index_out.read_text(encoding="utf-8")
+        sections = generate_examples_index_sections(manifest_data)
         updated, missing = apply_generated_sections(original, sections)
         if missing:
             print(
@@ -819,15 +819,15 @@ def main():
                 file=sys.stderr,
             )
         if updated != original:
-            args.example_gallery_out.write_text(updated, encoding="utf-8")
-            print(f"Updated generated examples-index tables in {args.example_gallery_out}")
+            args.examples_index_out.write_text(updated, encoding="utf-8")
+            print(f"Updated generated examples-index tables in {args.examples_index_out}")
         else:
-            print(f"Examples-index tables already up to date in {args.example_gallery_out}")
+            print(f"Examples-index tables already up to date in {args.examples_index_out}")
     else:
-        print(f"Examples index not found at {args.example_gallery_out}; skipped", file=sys.stderr)
+        print(f"Examples index not found at {args.examples_index_out}; skipped", file=sys.stderr)
 
     if args.verify:
-        errors = verify_gallery_and_manifest(manifest_data, args.gallery_out, args.example_gallery_out)
+        errors = verify_gallery_and_manifest(manifest_data, args.gallery_out, args.examples_index_out)
         if errors:
             print("Verification failed with errors:", file=sys.stderr)
             for err in errors:
