@@ -36,8 +36,10 @@ python scripts/update_screenshot_gallery.py
 
 ## 📐 Architecture, RFCs & Design Specifications
 
+- [Architecture Invariants](architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
+- [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
 - [ADR: WidgetSpec Typing](adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
 - [WYSIWYG Editor Design](wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
@@ -145,12 +147,14 @@ python scripts/update_screenshot_gallery.py
 | [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md) | Strategy | 2026-2031 strategy for complex native controls |
 | [Advanced Controls Test Plan](advanced-controls-test-plan.md) | Testing | Validation and safety gates for advanced controls |
 | [App-Authoring DX Research](spikes/app-authoring-dx-research.md) | Spikes / RFC | Developer experience audit and high-level authoring roadmap |
+| [Architecture Invariants](architecture.md) | Architecture | Digest of the FFI ownership and coordinate-space invariants, cross-linked to the book |
 | [Backend Development Guide](backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
 | [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
+| [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
 | [Cookbook](cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |

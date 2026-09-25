@@ -174,12 +174,14 @@ fn main() {
         meta_label: WidgetId,
         stars_label: WidgetId,
         favorite_check: WidgetId,
-        counts_label: WidgetId,
+        counts_labels: &[WidgetId],
         cache: &ThumbnailCache,
         pool: &ThumbnailPool,
         generation: u64,
     ) {
-        let _ = ui.set_text(counts_label, &state.filter_counts_summary(ratings));
+        for (label, line) in counts_labels.iter().zip(state.filter_counts_lines(ratings)) {
+            let _ = ui.set_text(*label, &line);
+        }
         let Some(info) = state.inspector(ratings) else {
             let _ = ui.set_text(name_label, "No selection");
             let _ = ui.set_text(path_label, "");
@@ -349,20 +351,36 @@ fn main() {
     let root = ui.create(WidgetKind::Container, None).expect("create root");
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("root direction");
-    let split = ui
-        .create(WidgetKind::SplitPane, None)
-        .expect("create split");
+    // The main row is a plain horizontal container, not a `SplitPane`
+    // (B-473): the GTK split pane opens with a ~50 px divider and never
+    // re-clamps it to the sidebar's size request, so the places/tree column
+    // collapsed to a clipped sliver in every Linux capture. A fixed-width
+    // sidebar renders the same on every lane; the library-side split-ratio
+    // parity work is tracked separately.
+    let main_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("create main row");
+    ui.set_container_direction(main_row, ContainerDirection::Horizontal)
+        .expect("main row direction");
     let left = ui
         .create(WidgetKind::Container, None)
         .expect("create left column");
     ui.set_container_direction(left, ContainerDirection::Vertical)
         .expect("left direction");
+    ui.set_size(left, 210, 620).expect("sidebar size");
     let places_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create places");
     let collections = ui
         .create(WidgetKind::TreeView, None)
         .expect("create collections tree");
+    // Sidebar geometry (B-473): a GTK box gives the column only its minimum
+    // width, so without explicit size requests the places/tree column
+    // collapsed to a clipped sliver in the Linux captures. 210 px keeps the
+    // column inside the 1100 px window alongside the grid and inspector.
+    ui.set_size(places_list, 210, 170).expect("places size");
+    ui.set_size(collections, 210, 330)
+        .expect("collections size");
     let right = ui
         .create(WidgetKind::Container, None)
         .expect("create right column");
@@ -378,6 +396,12 @@ fn main() {
         .expect("create inspector");
     ui.set_container_direction(inspector, ContainerDirection::Vertical)
         .expect("inspector direction");
+    // Inspector column geometry (B-461): the lane budget inside the 1100 px
+    // window is sidebar 210 + gap + grid 640 + gap + inspector 226, so the
+    // column and its controls stay inside the client area instead of spilling
+    // past the right window edge (the pre-fix layout clipped the rating
+    // buttons and the counts line there).
+    ui.set_size(inspector, 226, 620).expect("inspector size");
     let toolbar = ui
         .create(WidgetKind::Container, None)
         .expect("create toolbar");
@@ -388,6 +412,15 @@ fn main() {
         .expect("create controls row");
     ui.set_container_direction(controls, ContainerDirection::Horizontal)
         .expect("controls direction");
+    // Two control rows (B-461): search + filter and sort + descending. One
+    // combined row measured ~824 px, which pushed the whole right column (and
+    // the inspector behind it) past the client area; split, the widest row
+    // stays under the grid width so every pane fits the 1100 px window.
+    let controls_sort = ui
+        .create(WidgetKind::Container, None)
+        .expect("create sort controls row");
+    ui.set_container_direction(controls_sort, ContainerDirection::Horizontal)
+        .expect("sort controls direction");
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
         .expect("grid direction");
@@ -421,7 +454,7 @@ fn main() {
     let inspector_preview = ui
         .create(WidgetKind::Image, None)
         .expect("create inspector preview");
-    ui.set_size(inspector_preview, 320, 240)
+    ui.set_size(inspector_preview, 200, 150)
         .expect("preview size");
     ui.set_image_fit(inspector_preview, ImageFit::Contain)
         .expect("preview fit");
@@ -442,11 +475,21 @@ fn main() {
     let selected_stars = ui
         .create(WidgetKind::Label, Some(""))
         .expect("create selected stars");
-    let rating_row = ui
-        .create(WidgetKind::Container, None)
-        .expect("create rating row");
-    ui.set_container_direction(rating_row, ContainerDirection::Horizontal)
-        .expect("rating row direction");
+    let rating_rows: Vec<WidgetId> = (0..3)
+        .map(|_| {
+            let row = ui
+                .create(WidgetKind::Container, None)
+                .expect("create rating row");
+            ui.set_container_direction(row, ContainerDirection::Horizontal)
+                .expect("rating row direction");
+            ui.set_container_gap(row, 4).expect("rating row gap");
+            row
+        })
+        .collect();
+    // Compact rating keypad (B-461): the Win32 layout sizes the inspector
+    // column from its widest child row, so the five stars and Clear sit in
+    // three two-button rows (1 2 / 3 4 / 5 Clear) that fit the narrow column
+    // instead of one wide row that pushed the pane past the window edge.
     let rate_buttons: Vec<WidgetId> = (1..=5u8)
         .map(|value| {
             let button = ui
@@ -457,7 +500,8 @@ fn main() {
                 &format!("Rate {value} star{}", if value == 1 { "" } else { "s" }),
             )
             .expect("rate button name");
-            ui.attach(rating_row, button).expect("attach rate button");
+            ui.attach(rating_rows[(value as usize - 1) / 2], button)
+                .expect("attach rate button");
             button
         })
         .collect();
@@ -471,17 +515,27 @@ fn main() {
         .expect("create favorite");
     ui.set_accessible_name(favorite_check, "Favorite")
         .expect("favorite name");
-    let counts_label = ui
-        .create(WidgetKind::Label, Some(""))
-        .expect("create filter counts");
-    ui.set_accessible_name(counts_label, "Filter counts")
-        .expect("counts name");
+    // Three single-line counts labels (B-461): each fits the narrow column
+    // (the Win32 label measurement is single-line, so a multiline label would
+    // clip); together they carry the same totals as the old wide line.
+    let counts_labels: Vec<WidgetId> = (0..3)
+        .map(|_| {
+            let label = ui
+                .create(WidgetKind::Label, Some(""))
+                .expect("create filter counts");
+            ui.set_size(label, 200, 24).expect("counts size");
+            ui.set_accessible_name(label, "Filter counts")
+                .expect("counts name");
+            label
+        })
+        .collect();
     let interval_combo = ui
         .create(
             WidgetKind::ComboBox,
             Some(&shell::slideshow_interval_label()),
         )
         .expect("create interval combo");
+    ui.set_size(interval_combo, 200, 28).expect("interval size");
     ui.set_accessible_name(interval_combo, "Slideshow interval")
         .expect("interval name");
     let loop_check = ui
@@ -577,16 +631,19 @@ fn main() {
         .expect("create descending");
 
     ui.attach(window, root).expect("attach root");
-    ui.attach(root, split).expect("attach split");
+    ui.attach(root, main_row).expect("attach main row");
     ui.attach(root, status).expect("attach status");
-    ui.attach(split, left).expect("attach left");
-    ui.attach(split, content_row).expect("attach content row");
+    ui.attach(main_row, left).expect("attach left");
+    ui.attach(main_row, content_row)
+        .expect("attach content row");
     ui.attach(content_row, right).expect("attach right column");
     ui.attach(content_row, inspector).expect("attach inspector");
     ui.attach(left, places_list).expect("attach places");
     ui.attach(left, collections).expect("attach collections");
     ui.attach(right, toolbar).expect("attach toolbar");
     ui.attach(right, controls).expect("attach controls");
+    ui.attach(right, controls_sort)
+        .expect("attach sort controls");
     ui.attach(right, grid).expect("attach grid");
     ui.attach(inspector, inspector_title)
         .expect("attach inspector title");
@@ -600,12 +657,16 @@ fn main() {
         .expect("attach selected meta");
     ui.attach(inspector, selected_stars)
         .expect("attach selected stars");
-    ui.attach(inspector, rating_row).expect("attach rating row");
-    ui.attach(rating_row, clear_rating)
+    for row in &rating_rows {
+        ui.attach(inspector, *row).expect("attach rating row");
+    }
+    ui.attach(rating_rows[2], clear_rating)
         .expect("attach clear rating");
     ui.attach(inspector, favorite_check)
         .expect("attach favorite");
-    ui.attach(inspector, counts_label).expect("attach counts");
+    for label in &counts_labels {
+        ui.attach(inspector, *label).expect("attach counts");
+    }
     ui.attach(inspector, interval_combo)
         .expect("attach interval");
     ui.attach(inspector, loop_check).expect("attach loop");
@@ -635,8 +696,9 @@ fn main() {
     ui.attach(toolbar, page_label).expect("attach page label");
     ui.attach(controls, search).expect("attach search");
     ui.attach(controls, filter_combo).expect("attach filter");
-    ui.attach(controls, sort_combo).expect("attach sort");
-    ui.attach(controls, descending).expect("attach descending");
+    ui.attach(controls_sort, sort_combo).expect("attach sort");
+    ui.attach(controls_sort, descending)
+        .expect("attach descending");
 
     // --- Menu bar ------------------------------------------------------
     let menu = ui.create_menu().expect("create menu");
@@ -767,6 +829,11 @@ fn main() {
     );
     let thumb_signal = pool.signal().id();
     let mut generation: u64 = 1;
+    // The pool starts at generation 0; adopt the shell's first generation so
+    // the initial batch of thumbnails drains as fresh (B-473) instead of
+    // being discarded as stale - `fresh_results` drops older generations and
+    // the grid would stay hidden while the status line counted the photos.
+    pool.set_generation(generation);
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tiles.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
     let mut viewed_photo: Option<PhotoId> = None;
@@ -878,7 +945,7 @@ fn main() {
         selected_meta,
         selected_stars,
         favorite_check,
-        counts_label,
+        &counts_labels,
         &cache,
         &pool,
         generation,
@@ -899,16 +966,15 @@ fn main() {
         .expect("register close callback");
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
-    // TEMP EXPERIMENT A: steer initial focus to the search input.
+    // Deterministic startup focus (B-473): GTK hands the initial keyboard
+    // focus to the first focusable widget, and a single-selection list box
+    // selects its first row when it gains focus. Left alone, the places list
+    // receives that focus, emits a `SelectionChanged` shaped exactly like a
+    // user click, and the app immediately navigates away from the folder it
+    // just scanned. Steering focus to the search input first keeps the
+    // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
     ui.show(window).expect("show window");
-
-    let trace = std::env::var_os("NGRS_GALLERY_TRACE").is_some();
-    if trace {
-        eprintln!(
-            "[gallery] window={window:?} places_list={places_list:?} collections={collections:?} search={search:?} filter={filter_combo:?} sort={sort_combo:?} interval={interval_combo:?} descending={descending:?} favorite={favorite_check:?} loop_check={loop_check:?} open_chooser={open_chooser:?}"
-        );
-    }
 
     while !should_exit.get() {
         let pending_loop = Rc::clone(&pending);
@@ -916,9 +982,6 @@ fn main() {
         let tiles_snapshot = tiles.clone();
         let rate_buttons_snapshot = rate_buttons.clone();
         ui.dispatch_events(|event| {
-            if trace {
-                eprintln!("[gallery] {event:?}");
-            }
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {
@@ -1386,7 +1449,7 @@ fn main() {
                 selected_meta,
                 selected_stars,
                 favorite_check,
-                counts_label,
+                &counts_labels,
                 &cache,
                 &pool,
                 generation,

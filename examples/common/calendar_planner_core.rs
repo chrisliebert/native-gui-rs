@@ -282,4 +282,36 @@ mod tests {
         assert_eq!(planner.appointments()[0].notes, "notes");
         assert!(planner.set_selected_date("tomorrow").is_err());
     }
+
+    /// PERSIST-002 (B-516): the temp + rename commit must leave the previous
+    /// file untouched when the write fails, and leave no temp litter on a
+    /// successful save.
+    #[test]
+    fn save_is_atomic_and_a_failed_save_keeps_the_previous_file() {
+        let dir = std::env::temp_dir().join(format!("ngrs_planner_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("calendar.tsv");
+
+        let mut planner = CalendarPlanner::default();
+        planner.add("Standup", "team").unwrap();
+        planner.save_to(&path).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("Standup"));
+
+        // Block the atomic temp slot with a directory: the save fails and
+        // the previous file is untouched.
+        let temporary = path.with_extension("tsv.tmp");
+        std::fs::create_dir(&temporary).unwrap();
+        planner.add("Review", "notes").unwrap();
+        assert!(planner.save_to(&path).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+        std::fs::remove_dir(&temporary).unwrap();
+
+        planner.save_to(&path).unwrap();
+        let updated = std::fs::read_to_string(&path).unwrap();
+        assert!(updated.contains("Review"));
+        assert!(!temporary.exists(), "no temp file survives a successful save");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -21,6 +21,34 @@ use native_gui_rs::{
     WidgetKind,
 };
 
+/// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
+/// rename that publishes the file stays in the same directory
+/// (PERSIST-002, B-516).
+fn temp_sibling(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".tmp");
+    PathBuf::from(name)
+}
+
+/// Atomically writes `bytes` to `path`: a sibling `.tmp` file is written
+/// first and renamed over the target, so a failure or panic mid-write can
+/// never corrupt an existing file (PERSIST-002, B-516). The temp file is
+/// cleaned up on every failure path.
+fn write_bmp_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let temporary = temp_sibling(path);
+    if let Err(error) = std::fs::write(&temporary, bytes) {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(error);
+    }
+    match std::fs::rename(&temporary, path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = std::fs::remove_file(&temporary);
+            Err(error)
+        }
+    }
+}
+
 /// DPI scale used for the preview rasters: small resolves to 32 px and large
 /// to 64 px, so the capture shows real scale-factor output instead of a
 /// stretched bitmap.
@@ -414,7 +442,7 @@ impl ArtprovDemo {
             icon.mode.as_str(),
             icon.scale
         ));
-        std::fs::write(&path, icon.to_bmp(background))
+        write_bmp_atomic(&path, &icon.to_bmp(background))
             .map_err(|error| GuiError::Backend(format!("cannot write {path:?}: {error}")))?;
         self.written.push(path.clone());
         Ok(path)
@@ -425,4 +453,39 @@ impl ArtprovDemo {
 /// paths under the app-data directory.
 fn path_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(name: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        std::env::temp_dir().join(format!("ngrs_artprov_{nanos}_{name}"))
+    }
+
+    /// PERSIST-002 (B-516): a failed write must leave the pre-existing file
+    /// intact and must not leave the partial temp file behind.
+    #[test]
+    fn atomic_write_preserves_the_existing_file_on_failure() {
+        let path = temp_path("icon.bmp");
+        std::fs::write(&path, b"old bytes").unwrap();
+
+        // Block the atomic temp slot with a directory so the write fails
+        // before the rename could touch the target.
+        let temporary = temp_sibling(&path);
+        std::fs::create_dir(&temporary).unwrap();
+        assert!(write_bmp_atomic(&path, b"new bytes").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old bytes");
+
+        std::fs::remove_dir(&temporary).unwrap();
+        write_bmp_atomic(&path, b"new bytes").expect("unblocked write");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new bytes");
+        assert!(!temporary.exists(), "no temp file survives a successful write");
+        let _ = std::fs::remove_file(&path);
+    }
 }
