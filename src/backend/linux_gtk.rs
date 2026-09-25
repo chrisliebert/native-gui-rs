@@ -267,6 +267,12 @@ fn gtk_orientation(direction: ContainerDirection) -> gtk::Orientation {
     }
 }
 
+/// B-546: maps the portable 0..=100 `split_ratio` percentage onto the pixel
+/// position `GtkPaned` expects for an allocated extent.
+fn split_position(ratio_percent: i32, extent: i32) -> i32 {
+    (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
+}
+
 fn gtk_toolbar_orientation(orientation: ToolbarOrientation) -> gtk::Orientation {
     match orientation {
         ToolbarOrientation::Horizontal => gtk::Orientation::Horizontal,
@@ -483,6 +489,90 @@ fn set_data_list_widget_items(
         }
         list.append(&label);
     }
+}
+
+/// Wires a `GtkListBox`'s selection signals into the shared event queue.
+///
+/// B-545: GTK selects the first focusable row when the list gains keyboard
+/// focus, and `select_row` echoes programmatic changes; neither is a user
+/// choice, so only selection changes that a pointer or key press preceded
+/// are reported (matching the Mock/Win32 silent `set_selected_index`
+/// contract). Capture-phase controllers arm the gate before GTK's own
+/// handlers run, so click selection and arrow-key navigation keep
+/// reporting; the gate is consumed by the next selection and cleared when
+/// focus leaves the list.
+fn wire_list_box_selection(
+    list: &gtk::ListBox,
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+) {
+    let user_choice = Rc::new(Cell::new(false));
+
+    let press_gate = Rc::clone(&user_choice);
+    let click = gtk::GestureClick::new();
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(move |_, _, _, _| press_gate.set(true));
+    list.add_controller(click);
+
+    let key_gate = Rc::clone(&user_choice);
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(move |_, _, _, _| {
+        key_gate.set(true);
+        gtk::glib::Propagation::Proceed
+    });
+    list.add_controller(keys);
+
+    let focus_gate = Rc::clone(&user_choice);
+    let focus = gtk::EventControllerFocus::new();
+    focus.connect_leave(move |_| focus_gate.set(false));
+    list.add_controller(focus);
+
+    let selection_events = Rc::clone(events);
+    list.connect_row_selected(move |_, row| {
+        if !user_choice.replace(false) {
+            return;
+        }
+        let selected = row
+            .as_ref()
+            .and_then(|value| value.child())
+            .and_then(|child| child.downcast::<gtk::Label>().ok())
+            .map(|label| label.text().to_string());
+        let index = row.as_ref().and_then(|value| {
+            let row_index = value.index();
+            (row_index >= 0).then_some(row_index as usize)
+        });
+        selection_events
+            .borrow_mut()
+            .push_back(UiEvent::SelectionChanged {
+                widget_id,
+                selected,
+                index,
+            });
+    });
+
+    let multi_events = Rc::clone(events);
+    list.connect_selected_rows_changed(move |list| {
+        if list.selection_mode() == gtk::SelectionMode::Multiple {
+            let indices: Vec<usize> = list
+                .selected_rows()
+                .iter()
+                .map(|row| row.index() as usize)
+                .collect();
+            multi_events
+                .borrow_mut()
+                .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
+        }
+    });
+
+    let activated_events = Rc::clone(events);
+    list.connect_row_activated(move |_, row| {
+        let index = row.index();
+        activated_events.borrow_mut().push_back(UiEvent::Activated {
+            widget_id,
+            index: (index >= 0).then_some(index as usize),
+        });
+    });
 }
 
 fn serialize_row_indices(indices: &[usize]) -> String {
@@ -1828,7 +1918,16 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
     let texture = gtk::gdk::Texture::from_filename(source)
         .map_err(|error| GuiError::Backend(format!("failed to load image {source}: {error}")))?;
     picture.set_paintable(Some(&texture));
-    picture.set_can_shrink(false);
+    // B-547: an explicit app size request (`Ui::set_size`) must win over the
+    // natural-size pin - the request is the picture's floor instead, which
+    // keeps B-459's no-collapse guarantee (nonzero minimum) while letting a
+    // 160x120 request shrink a 320x240 thumbnail into the tile. Pictures
+    // without an explicit request keep the pinned natural size.
+    if picture.width_request() > 0 || picture.height_request() > 0 {
+        picture.set_can_shrink(true);
+    } else {
+        picture.set_can_shrink(false);
+    }
     Ok(())
 }
 
@@ -1977,8 +2076,27 @@ impl Backend for GtkBackend {
                     .container_direction
                     .unwrap_or(ContainerDirection::Horizontal);
                 let paned = gtk::Paned::new(gtk_orientation(direction));
-                let ratio = spec.split_ratio.unwrap_or(50) as i32;
-                paned.set_position(ratio.max(0));
+                // `split_ratio` is the portable 0..=100 percentage
+                // (`WidgetSpec::split_ratio`), but `GtkPaned::position` is a
+                // pixel offset and the paned has no allocation at creation
+                // time. Applying the raw ratio as pixels opened the divider
+                // at 50 px and collapsed the first pane (B-546), so defer:
+                // the first frame the paned has a real extent, place the
+                // divider at that share of the allocation (GTK clamps the
+                // result to the children's minimum sizes). Afterwards the
+                // divider follows the user's drags.
+                let ratio = i32::from(spec.split_ratio.unwrap_or(50).min(100));
+                paned.add_tick_callback(move |paned, _clock| {
+                    let extent = match paned.orientation() {
+                        gtk::Orientation::Horizontal => paned.width(),
+                        _ => paned.height(),
+                    };
+                    if extent <= 0 {
+                        return gtk::glib::ControlFlow::Continue;
+                    }
+                    paned.set_position(split_position(ratio, extent));
+                    gtk::glib::ControlFlow::Break
+                });
                 NativeWidget::SplitPane(paned)
             }
             WidgetKind::Label => NativeWidget::Label(gtk::Label::new(spec.text.as_deref())),
@@ -2204,46 +2322,7 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
-                let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
-                    let selected = row
-                        .as_ref()
-                        .and_then(|value| value.child())
-                        .and_then(|child| child.downcast::<gtk::Label>().ok())
-                        .map(|label| label.text().to_string());
-                    let index = row.as_ref().and_then(|value| {
-                        let row_index = value.index();
-                        (row_index >= 0).then_some(row_index as usize)
-                    });
-                    selection_events
-                        .borrow_mut()
-                        .push_back(UiEvent::SelectionChanged {
-                            widget_id,
-                            selected,
-                            index,
-                        });
-                });
-                let multi_events = Rc::clone(&events);
-                list.connect_selected_rows_changed(move |list| {
-                    if list.selection_mode() == gtk::SelectionMode::Multiple {
-                        let indices: Vec<usize> = list
-                            .selected_rows()
-                            .iter()
-                            .map(|row| row.index() as usize)
-                            .collect();
-                        multi_events
-                            .borrow_mut()
-                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
-                    }
-                });
-                let activated_events = Rc::clone(&events);
-                list.connect_row_activated(move |_, row| {
-                    let index = row.index();
-                    activated_events.borrow_mut().push_back(UiEvent::Activated {
-                        widget_id,
-                        index: (index >= 0).then_some(index as usize),
-                    });
-                });
+                wire_list_box_selection(&list, widget_id, &events);
                 NativeWidget::ListView(list)
             }
             WidgetKind::TreeView => {
@@ -2253,42 +2332,7 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
                 let widget_id = spec.id;
-                let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
-                    let selected = row
-                        .and_then(|value| value.child())
-                        .and_then(|child| child.downcast::<gtk::Label>().ok())
-                        .map(|label| label.text().to_string());
-                    let index = row.map(|value| value.index() as usize);
-                    selection_events
-                        .borrow_mut()
-                        .push_back(UiEvent::SelectionChanged {
-                            widget_id,
-                            selected,
-                            index,
-                        });
-                });
-                let multi_events = Rc::clone(&events);
-                list.connect_selected_rows_changed(move |list| {
-                    if list.selection_mode() == gtk::SelectionMode::Multiple {
-                        let indices: Vec<usize> = list
-                            .selected_rows()
-                            .iter()
-                            .map(|row| row.index() as usize)
-                            .collect();
-                        multi_events
-                            .borrow_mut()
-                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
-                    }
-                });
-                let activated_events = Rc::clone(&events);
-                list.connect_row_activated(move |_, row| {
-                    let index = row.index();
-                    activated_events.borrow_mut().push_back(UiEvent::Activated {
-                        widget_id,
-                        index: (index >= 0).then_some(index as usize),
-                    });
-                });
+                wire_list_box_selection(&list, widget_id, &events);
                 NativeWidget::TreeView(list)
             }
             WidgetKind::FileChooserDialog => {
@@ -2548,48 +2592,7 @@ impl Backend for GtkBackend {
                 set_data_list_widget_items(&list, &items, drop_config);
 
                 let widget_id = spec.id;
-                let selection_events = Rc::clone(&events);
-                list.connect_row_selected(move |_, row| {
-                    let selected = row
-                        .as_ref()
-                        .and_then(|value| value.child())
-                        .and_then(|child| child.downcast::<gtk::Label>().ok())
-                        .map(|label| label.text().to_string());
-                    let index = row.as_ref().and_then(|value| {
-                        let row_index = value.index();
-                        (row_index >= 0).then_some(row_index as usize)
-                    });
-                    selection_events
-                        .borrow_mut()
-                        .push_back(UiEvent::SelectionChanged {
-                            widget_id,
-                            selected,
-                            index,
-                        });
-                });
-
-                let multi_events = Rc::clone(&events);
-                list.connect_selected_rows_changed(move |list| {
-                    if list.selection_mode() == gtk::SelectionMode::Multiple {
-                        let indices: Vec<usize> = list
-                            .selected_rows()
-                            .iter()
-                            .map(|row| row.index() as usize)
-                            .collect();
-                        multi_events
-                            .borrow_mut()
-                            .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
-                    }
-                });
-
-                let activated_events = Rc::clone(&events);
-                list.connect_row_activated(move |_, row| {
-                    let index = row.index();
-                    activated_events.borrow_mut().push_back(UiEvent::Activated {
-                        widget_id,
-                        index: (index >= 0).then_some(index as usize),
-                    });
-                });
+                wire_list_box_selection(&list, widget_id, &events);
 
                 NativeWidget::DataList(list)
             }
@@ -3825,6 +3828,12 @@ impl Backend for GtkBackend {
             return Ok(());
         }
 
+        // B-547: on an image the explicit size is the floor; keep the picture
+        // shrinkable so a loaded texture's natural size cannot override the
+        // request (B-459's no-collapse protection is the request itself).
+        if let NativeWidget::Image(picture) = widget {
+            picture.set_can_shrink(true);
+        }
         widget.widget().set_size_request(width, height);
         Ok(())
     }
@@ -5378,6 +5387,84 @@ mod tests {
         assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
     }
 
+    /// B-547: an explicit `set_size` on an image must win over the texture's
+    /// natural size - the gallery requests 160x120 tiles for 320x240
+    /// thumbnails, and the natural-size pin (B-459) made every tile render at
+    /// natural size and overflow the grid. The test mirrors the gallery's
+    /// scrolled grid (a vertical container with horizontal scroll).
+    #[test]
+    fn image_explicit_size_beats_the_natural_size_pin() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Tiles"));
+        backend.set_size(window, 720, 320).unwrap();
+        let grid = create(&mut backend, 76, WidgetKind::Container, None);
+        backend
+            .set_container_direction(grid, ContainerDirection::Vertical)
+            .unwrap();
+        backend.set_container_scroll(grid, false, true).unwrap();
+        backend.add_child(window, grid).unwrap();
+        let row = create(&mut backend, 71, WidgetKind::Container, None);
+        backend
+            .set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        backend.add_child(grid, row).unwrap();
+        let mut tiles = Vec::new();
+        for index in 0..4 {
+            let tile = create(&mut backend, 72 + index, WidgetKind::Image, None);
+            backend.set_size(tile, 160, 120).unwrap();
+            backend.add_child(row, tile).unwrap();
+            tiles.push(tile);
+        }
+        let source = format!("{}/examples/assets/image.png", env!("CARGO_MANIFEST_DIR"));
+        for tile in &tiles {
+            backend.set_image_source(*tile, &source).unwrap();
+        }
+        backend.show(window).unwrap();
+
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&tiles[3]),
+                    Some(NativeWidget::Image(picture)) if picture.width() > 0
+                )
+            }),
+            "the tiles allocate under Xvfb"
+        );
+        for tile in &tiles {
+            let NativeWidget::Image(picture) = backend.widgets.get(tile).unwrap() else {
+                panic!()
+            };
+            assert!(
+                picture.can_shrink(),
+                "an explicit request keeps the picture shrinkable"
+            );
+            // The request is the floor: the 320x240 texture no longer pins
+            // the minimum, so containers may shrink the tile to fit.
+            assert_eq!(
+                picture.measure(gtk::Orientation::Horizontal, -1).0,
+                160,
+                "the horizontal minimum is the explicit request"
+            );
+            assert_eq!(
+                picture.measure(gtk::Orientation::Vertical, -1).0,
+                120,
+                "the vertical minimum is the explicit request"
+            );
+            // With the natural-size pin the tile kept the texture's 320x240
+            // allocation and the row overflowed the window; now it stays
+            // within its 4-column share of the 720 px window (the row
+            // distributes the spare pixels evenly, hence the small slack).
+            assert!(
+                picture.width() <= 182 && picture.height() <= 122,
+                "the tile fits its share of the row (got {}x{})",
+                picture.width(),
+                picture.height()
+            );
+        }
+    }
+
     /// B-472/B-225 GTK evidence: a commit on a bridge-wired IM context
     /// reports exactly one `UiEvent::Char` per commit, with control
     /// characters filtered out (the documented CAP-002c contract).
@@ -6388,6 +6475,63 @@ mod tests {
             panic!()
         };
         assert_eq!(pane.orientation(), gtk::Orientation::Vertical);
+    }
+
+    #[test]
+    fn split_position_maps_the_percentage_onto_the_extent() {
+        assert_eq!(split_position(30, 600), 180);
+        assert_eq!(split_position(0, 860), 0);
+        assert_eq!(split_position(100, 860), 860);
+        assert_eq!(split_position(50, 1), 0);
+        assert_eq!(split_position(100, 1_000_000), 1_000_000);
+    }
+
+    /// B-546: `split_ratio` is the portable 0..=100 percentage. The GTK lane
+    /// used to apply it as a raw pixel offset, so an unset ratio opened the
+    /// divider at 50 px and collapsed the first pane; the ratio must land as
+    /// a share of the paned's real allocation instead.
+    #[test]
+    fn split_pane_ratio_lands_at_a_percentage_of_the_allocation() {
+        let mut backend = backend();
+        let window = create(&mut backend, 62, WidgetKind::Window, Some("Split"));
+        backend.set_size(window, 600, 320).unwrap();
+        let mut spec = WidgetSpec::new(WidgetId(63), WidgetKind::SplitPane);
+        spec.split_ratio = Some(30);
+        backend.create_widget(&spec).unwrap();
+        let split = spec.id;
+        let first = create(&mut backend, 64, WidgetKind::Label, Some("Left"));
+        let second = create(&mut backend, 65, WidgetKind::Label, Some("Right"));
+        backend.add_child(window, split).unwrap();
+        backend.add_child(split, first).unwrap();
+        backend.add_child(split, second).unwrap();
+        backend.show(window).unwrap();
+
+        assert!(
+            pump_until(&mut backend, |backend| {
+                matches!(
+                    backend.widgets.get(&split),
+                    Some(NativeWidget::SplitPane(paned))
+                        if paned.width() > 0
+                            && (paned.position() - split_position(30, paned.width())).abs() <= 2
+                )
+            }),
+            "the divider lands at 30% of the paned allocation"
+        );
+        let NativeWidget::SplitPane(paned) = backend.widgets.get(&split).unwrap() else {
+            panic!()
+        };
+        assert!(
+            paned.width() >= 300,
+            "the smoke window keeps its default width (got {})",
+            paned.width()
+        );
+        let expected = split_position(30, paned.width());
+        assert!(
+            (paned.position() - expected).abs() <= 2,
+            "the divider lands at 30% of {} px (expected {expected} px, got {} px)",
+            paned.width(),
+            paned.position()
+        );
     }
 
     #[test]

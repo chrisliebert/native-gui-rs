@@ -77,11 +77,13 @@ public class NgrsBenchWin32 {
 }
 
 function Measure-TimeToWindow {
-    param([string]$ExePath, [string]$Title, [int]$Runs)
+    param([string]$ExePath, [string]$Title, [int]$Runs, [string[]]$ArgumentList = @())
     $samples = @()
     for ($i = 0; $i -lt $Runs; $i++) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $proc = Start-Process -FilePath $ExePath -WorkingDirectory (Split-Path $ExePath) -PassThru
+        $startArgs = @{ FilePath = $ExePath; WorkingDirectory = (Split-Path $ExePath); PassThru = $true }
+        if ($ArgumentList.Count -gt 0) { $startArgs['ArgumentList'] = $ArgumentList }
+        $proc = Start-Process @startArgs
         $found = $false
         while ($sw.Elapsed.TotalSeconds -lt 20) {
             if ($proc.HasExited) { break }
@@ -103,9 +105,27 @@ function Measure-TimeToWindow {
     }
 }
 
+function Get-DescendantProcessIds {
+    param([int]$RootPid, $AllProcesses)
+    $result = @()
+    $queue = @($RootPid)
+    while ($queue.Count -gt 0) {
+        $current = $queue[0]
+        $queue = @($queue | Select-Object -Skip 1)
+        $children = @($AllProcesses | Where-Object { $_.ParentProcessId -eq $current })
+        foreach ($child in $children) {
+            $result += [int]$child.ProcessId
+            $queue += [int]$child.ProcessId
+        }
+    }
+    return $result
+}
+
 function Measure-WorkingSet {
-    param([string]$ExePath, [string]$Title)
-    $proc = Start-Process -FilePath $ExePath -WorkingDirectory (Split-Path $ExePath) -PassThru
+    param([string]$ExePath, [string]$Title, [string[]]$ArgumentList = @(), [switch]$TreeWorkingSet)
+    $startArgs = @{ FilePath = $ExePath; WorkingDirectory = (Split-Path $ExePath); PassThru = $true }
+    if ($ArgumentList.Count -gt 0) { $startArgs['ArgumentList'] = $ArgumentList }
+    $proc = Start-Process @startArgs
     $found = $false
     $deadline = (Get-Date).AddSeconds(20)
     while ((Get-Date) -lt $deadline) {
@@ -122,8 +142,23 @@ function Measure-WorkingSet {
     $proc.Refresh()
     $working = $proc.WorkingSet64
     $peak = $proc.PeakWorkingSet64
+    $tree = $null
+    $children = 0
+    if ($TreeWorkingSet) {
+        # Electron's renderer/GPU children live outside the launched process;
+        # sum them so the cell can state the honest runtime floor too.
+        $all = Get-CimInstance Win32_Process
+        $descendants = @(Get-DescendantProcessIds -RootPid $proc.Id -AllProcesses $all)
+        $children = $descendants.Count
+        $descendantBytes = [long]0
+        foreach ($descendantPid in $descendants) {
+            $child = $all | Where-Object { $_.ProcessId -eq $descendantPid } | Select-Object -First 1
+            if ($null -ne $child) { $descendantBytes += [long]$child.WorkingSetSize }
+        }
+        $tree = $working + $descendantBytes
+    }
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-    return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak }
+    return [pscustomobject]@{ working_set_bytes = $working; peak_working_set_bytes = $peak; tree_working_set_bytes = $tree; child_count = $children }
 }
 
 # --- Targets ----------------------------------------------------------------
@@ -207,6 +242,125 @@ foreach ($target in $targets) {
     $results += [pscustomobject]@{ name = $target.name; status = $status; size = $size; ttw = $ttw; ws = $ws; note = $target.note; runtime = $target.runtime }
 }
 
+# --- Webview comparator cells (B-357) --------------------------------------
+# Electron and the package-level Tauri cell are measured with the same protocol
+# (time-to-window median, post-show working set) but reported separately:
+# Electron ships an npm runtime plus an app payload instead of a single release
+# exe, and the Tauri package cell is the produced installer. Cells that cannot
+# be exercised are `not-run` with the reason - never estimated.
+
+$webview = @()
+
+# Electron (apps/electron-min): npm runtime + minimal app.
+$electronApp = Join-Path $root 'scripts\benchmarks\apps\electron-min'
+$electronDist = Join-Path $electronApp 'node_modules\electron\dist'
+$electronExe = Join-Path $electronDist 'electron.exe'
+$npmAvailable = $null -ne (Get-Command npm -ErrorAction SilentlyContinue)
+
+if (-not (Test-Path $electronExe) -and -not $SkipBuild) {
+    if ($npmAvailable) {
+        Write-Host '== Electron (npm install) =='
+        Push-Location $electronApp
+        try { & npm install --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+    }
+}
+
+if (Test-Path $electronExe) {
+    $runtimeBytes = [long](Get-ChildItem $electronDist -Recurse -File | Measure-Object Length -Sum).Sum
+    $payloadBytes = [long]0
+    foreach ($file in @('main.js', 'index.html', 'package.json')) {
+        $path = Join-Path $electronApp $file
+        if (Test-Path $path) { $payloadBytes += (Get-Item $path).Length }
+    }
+    $exeBytes = (Get-Item $electronExe).Length
+    $electronArgs = @('"' + $electronApp + '"')
+    $ttw = $null
+    $ws = $null
+    $status = 'measured'
+    if ($isWindowsHost) {
+        $ttw = Measure-TimeToWindow -ExePath $electronExe -Title 'Benchmark Comparator' -Runs $Runs -ArgumentList $electronArgs
+        $ws = Measure-WorkingSet -ExePath $electronExe -Title 'Benchmark Comparator' -ArgumentList $electronArgs -TreeWorkingSet
+        if ($null -eq $ttw -or $null -eq $ws) { $status = 'measured (window not found)' }
+        Write-Host '== Electron =='
+        Write-Host ("  runtime unpacked={0} MiB, exe={1} MiB" -f (Format-MiB $runtimeBytes), (Format-MiB $exeBytes))
+        Write-Host ("  time-to-window median={0} ms" -f $ttw.median_ms)
+    } else {
+        $status = 'size-only (window measurement is Windows-only)'
+    }
+    $webview += [pscustomobject]@{
+        name = 'Electron'
+        status = $status
+        runtime_bytes = $runtimeBytes
+        payload_bytes = $payloadBytes
+        exe_bytes = $exeBytes
+        ttw = $ttw
+        ws = $ws
+        note = 'electron npm runtime + minimal app (apps/electron-min)'
+        runtime = 'Chromium/Node runtime included in the npm package'
+    }
+} else {
+    $reason = if ($npmAvailable) { 'not-run (no npm install; re-run without -SkipBuild)' } else { 'not-run (npm/Node.js unavailable on this host)' }
+    $webview += [pscustomobject]@{
+        name = 'Electron'
+        status = $reason
+        runtime_bytes = $null
+        payload_bytes = $null
+        exe_bytes = $null
+        ttw = $null
+        ws = $null
+        note = 'electron npm runtime + minimal app (apps/electron-min)'
+        runtime = 'Chromium/Node runtime included in the npm package'
+    }
+}
+
+# Tauri package cell (apps/tauri-min): the NSIS installer produced by the
+# tauri CLI, sized like the Electron cells. Excludes the WebView2 prerequisite.
+$tauriDir = Join-Path $root 'scripts\benchmarks\apps\tauri-min'
+$nsisDir = Join-Path $tauriDir 'target\release\bundle\nsis'
+$npxAvailable = $null -ne (Get-Command npx -ErrorAction SilentlyContinue)
+
+if (-not $SkipBuild -and $npxAvailable) {
+    Write-Host '== Tauri bundling (npx @tauri-apps/cli build --bundles nsis) =='
+    Push-Location $tauriDir
+    try {
+        & npx --yes '@tauri-apps/cli@2' build --bundles nsis
+        if ($LASTEXITCODE -ne 0) { Write-Host "  tauri bundling exited $LASTEXITCODE" }
+    } finally { Pop-Location }
+}
+
+$installers = @()
+if (Test-Path $nsisDir) {
+    $installers = @(Get-ChildItem $nsisDir -File -Filter '*.exe' | Sort-Object LastWriteTime -Descending)
+}
+if ($installers.Count -gt 0) {
+    $installer = $installers[0]
+    $webview += [pscustomobject]@{
+        name = 'Tauri (package)'
+        status = 'measured'
+        runtime_bytes = $installer.Length
+        payload_bytes = $null
+        exe_bytes = $null
+        ttw = $null
+        ws = $null
+        note = "NSIS installer $($installer.Name) (excludes the WebView2 system prerequisite)"
+        runtime = 'WebView2 (system prerequisite, not bundled)'
+    }
+    Write-Host "== Tauri (package) ==`n  installer=$($installer.Name) $($installer.Length) bytes"
+} else {
+    $reason = if (-not $npxAvailable) { 'not-run (npx/Node.js unavailable on this host)' } elseif ($SkipBuild) { 'not-run (no bundle artifact; re-run without -SkipBuild)' } else { 'error (tauri bundling produced no installer)' }
+    $webview += [pscustomobject]@{
+        name = 'Tauri (package)'
+        status = $reason
+        runtime_bytes = $null
+        payload_bytes = $null
+        exe_bytes = $null
+        ttw = $null
+        ws = $null
+        note = 'NSIS installer (apps/tauri-min)'
+        runtime = 'WebView2 (system prerequisite, not bundled)'
+    }
+}
+
 # --- Report -----------------------------------------------------------------
 if (-not (Test-Path $OutputDir)) { New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null }
 
@@ -256,12 +410,38 @@ Interpreting the columns:
   concurrent development workloads; medians moved by hundreds of
   milliseconds between runs here, so treat cross-framework differences under
   ~200 ms as unproven until a quiesced runner reproduces them.
-- **Webview caveat (Tauri):** the shell window appears before WebView2
-  finishes loading the page, so its time-to-window is not "page ready"; pair
-  it with the working-set column when judging runtime cost.
+- **Webview caveat (Tauri, Electron):** both show their shell window before
+  the web content finishes loading (WebView2 / Chromium), so time-to-window is
+  not "page ready"; pair it with the working-set columns when judging runtime
+  cost.
 - **Working set / peak** are post-show samples of the *whole process*. Widget
   graphs are identical (empty windows), so this is the framework floor, not an
   application budget.
+
+## Webview comparator cells (B-357)
+
+Electron and the package-level Tauri cell use the same protocol pieces
+(time-to-window = median of __RUNS__ cold launches; working set sampled 3 s
+after the window appears) but are reported separately: Electron ships an npm
+runtime plus an app payload rather than a single release exe, and the Tauri
+cell is the produced installer.
+
+| Cell | Value | Notes |
+|---|---|---|
+__WEBVIEW_ROWS__
+
+Caveats:
+
+- Electron's runtime size is the *unpacked* `node_modules/electron/dist`
+  payload downloaded by npm (`electron@__ELECTRON_VERSION__`,
+  __PROCESSOR_ARCH__); an installer/distributable would add packaging overhead
+  and is not measured here.
+- The Tauri installer excludes the WebView2 runtime - a system prerequisite on
+  current Windows 10/11 (`webviewInstallMode`) - which is why a bundled Tauri
+  app is ~1.5 MiB while Electron carries its Chromium runtime in full.
+- Electron's main-process working set is the protocol-parity number (same
+  sampling as the rows above); its process tree adds the Chromium children and
+  is the honest runtime floor for judging the webview tax.
 
 ## How to reproduce
 
@@ -274,7 +454,9 @@ powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Ru
 ```
 
 Prerequisites: a Rust toolchain; network access for the first comparator build
-(crates.io); the WebView2 runtime for the Tauri row (preinstalled on current
+(crates.io) and for the Electron cell (npm downloads `electron@__ELECTRON_VERSION__`
+on first run, ~100 MB); Node.js/npm plus `npx` for the Electron and Tauri
+package cells; the WebView2 runtime for the Tauri rows (preinstalled on current
 Windows 10/11). The comparator apps live under `scripts/benchmarks/apps/` as
 standalone crates and are deliberately outside the native-gui-rs workspace, so
 `cargo test` / `cargo check --examples` never build them.
@@ -289,29 +471,67 @@ matching the per-lane evidence rules in `docs/benchmark-results.md`.
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
   are only meaningful inside each framework's own event model. The
   native-gui-rs side lives in `docs/benchmark-results.md` (B-326).
-- Electron packaging cells (runtime + installer size, install-time memory) are
-  tracked separately in B-357 because they require npm downloads and a
-  packaging toolchain.
+- Electron runtime + minimal app are measured in the section above (B-357,
+  landed 2026-09-25). Electron packaging beyond npm (electron-builder/forge
+  installers, install-time memory) and the Tauri MSI (WiX) bundle stay
+  unmeasured; the Tauri package cell covers the NSIS installer.
 - One host, one run: these are engineering numbers to keep honest, not a
   published benchmark scoreboard. Re-run before quoting them publicly.
 '@
 
-$doc = $doc.Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n"))
+$webviewRows = @()
+$electronPkg = Join-Path $electronApp 'package.json'
+$electronVersion = if (Test-Path $electronPkg) { (Get-Content $electronPkg -Raw | ConvertFrom-Json).devDependencies.electron } else { 'unknown' }
+foreach ($w in $webview) {
+    if ($w.name -eq 'Electron') {
+        if ($null -ne $w.runtime_bytes) {
+            $webviewRows += ('| Electron runtime (unpacked, npm) | {0} MiB | {1} |' -f (Format-MiB $w.runtime_bytes), $w.note)
+            $webviewRows += ('| Electron app payload | {0} bytes | `main.js` + `index.html` + `package.json` |' -f $w.payload_bytes)
+            $webviewRows += ('| Electron launcher exe | {0} MiB | `electron.exe` alone (the process the protocol launches) |' -f (Format-MiB $w.exe_bytes))
+            if ($null -ne $w.ttw) {
+                $webviewRows += ('| Electron time-to-window (median of {0}) | {1} ms | same window-title protocol as the rows above |' -f $Runs, $w.ttw.median_ms)
+            }
+            if ($null -ne $w.ws) {
+                $webviewRows += ('| Electron working set (main process) | {0} MiB | protocol parity with the cargo rows; peak {1} MiB |' -f (Format-MiB $w.ws.working_set_bytes), (Format-MiB $w.ws.peak_working_set_bytes))
+                if ($null -ne $w.ws.tree_working_set_bytes) {
+                    $webviewRows += ('| Electron working set (process tree) | {0} MiB | main process + {1} Chromium children - the honest runtime floor |' -f (Format-MiB $w.ws.tree_working_set_bytes), $w.ws.child_count)
+                }
+            }
+        } else {
+            $webviewRows += ('| Electron | {0} | {1} |' -f $w.status, $w.note)
+        }
+    } elseif ($w.name -eq 'Tauri (package)') {
+        if ($null -ne $w.runtime_bytes) {
+            $webviewRows += ('| Tauri NSIS installer | {0} MiB | {1} |' -f (Format-MiB $w.runtime_bytes), $w.note)
+        } else {
+            $webviewRows += ('| Tauri package | {0} | {1} |' -f $w.status, $w.note)
+        }
+    }
+}
+
+$doc = $doc.Replace('__DATE__', $date).Replace('__HOST__', $host_info).Replace('__RUNS__', [string]$Runs).Replace('__ROWS__', ($rows -join "`n")).Replace('__WEBVIEW_ROWS__', ($webviewRows -join "`n")).Replace('__ELECTRON_VERSION__', $electronVersion).Replace('__PROCESSOR_ARCH__', $env:PROCESSOR_ARCHITECTURE)
 
 $docPath = Join-Path $OutputDir 'comparison.md'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $root $docPath), $doc, $utf8)
 $jsonPath = Join-Path $OutputDir 'comparison.json'
 [System.IO.File]::WriteAllText((Join-Path $root $jsonPath), ($results | ConvertTo-Json -Depth 6), $utf8)
+$webviewJsonPath = Join-Path $OutputDir 'comparison-webview.json'
+[System.IO.File]::WriteAllText((Join-Path $root $webviewJsonPath), ($webview | ConvertTo-Json -Depth 6), $utf8)
 
 Write-Host ''
 Write-Host "wrote $docPath"
 Write-Host "wrote $jsonPath"
+Write-Host "wrote $webviewJsonPath"
 
 # Deterministic exit code for CI: any target that neither measured nor was
-# legitimately skipped is a failure.
+# legitimately skipped is a failure. Webview cells follow the same rule, with
+# `not-run (...)` carrying an explicit reason as the legitimate skip.
 $failed = @($results | Where-Object {
     $_.status -notlike 'measured*' -and $_.status -ne 'size-only (window measurement is Windows-only)'
+})
+$failed += @($webview | Where-Object {
+    $_.status -notlike 'measured*' -and $_.status -notlike 'not-run*' -and $_.status -notlike 'size-only*'
 })
 if ($failed.Count -gt 0) {
     Write-Host ('not measured: ' + (($failed | ForEach-Object { '{0} ({1})' -f $_.name, $_.status }) -join ', '))

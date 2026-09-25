@@ -128,12 +128,14 @@ five-lane comparisons live in the
 | [`gui_background_tasks`](../examples/gui_background_tasks.rs) | `mock_background_tasks` |
 | [`gui_calendar_planner`](../examples/gui_calendar_planner.rs) | `mock_calendar_planner` |
 | [`gui_declarative_demo`](../examples/gui_declarative_demo.rs) | — |
+| [`gui_download_manager`](../examples/gui_download_manager.rs) | `mock_download_manager` |
 | [`gui_event_dispatch`](../examples/gui_event_dispatch.rs) | — |
 | [`gui_folder_watcher`](../examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
 | [`gui_keyboard`](../examples/gui_keyboard.rs) | `mock_keyboard` |
 | [`gui_menu_example`](../examples/gui_menu_example.rs) | — |
 | [`gui_multi_widget`](../examples/gui_multi_widget.rs) | — |
 | [`gui_process_monitor`](../examples/gui_process_monitor.rs) | `mock_process_monitor` |
+| [`gui_socket_chat`](../examples/gui_socket_chat.rs) | `mock_socket_chat` |
 | [`gui_spin_control`](../examples/gui_spin_control.rs) | — |
 | [`gui_spreadsheet`](../examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
 | [`gui_taborder`](../examples/gui_taborder.rs) | `mock_taborder` |

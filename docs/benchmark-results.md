@@ -4,13 +4,18 @@ Measured performance evidence for `native-gui-rs` (backlog **B-326 / DEFENSE-001
 Every number here comes from a checked-in benchmark or measurement script; nothing
 in this document is estimated.
 
-- **Date:** 2026-09-13
+- **Date:** 2026-09-13 (full suite); 2026-09-25 (scoped budget re-measurement)
 - **Host:** Windows 11 on ARM64, `rustc 1.94.1`, release/bench profile
 - **Suite:** `criterion 0.8.2` (MockBackend, headless — no display server needed)
-- **Caveat:** the host was running concurrent development workloads while these
-  figures were taken. The deterministic memory numbers are unaffected; timing
-  medians varied run-to-run (see [Reproducibility](#reproducibility)). Re-run on
-  a quiesced CI runner before quoting numbers publicly.
+- **Enforcement:** the PRD §8.3 budgets fail CI, not documentation — the
+  `bench-budgets` job runs `scripts/benchmarks/check_bench_budgets.sh`
+  ([Enforcement](#enforcement-ci)).
+- **Caveat:** every timing figure here was taken while the host ran concurrent
+  development workloads (2026-09-13 agent load; 2026-09-25 a twelve-lane wave).
+  The deterministic memory numbers are unaffected; timing medians varied
+  run-to-run (see [Reproducibility](#reproducibility)). No quiesced-runner
+  pass exists yet, so these figures are margin evidence, not stable published
+  medians — that pass is tracked as `B-551`.
 
 ## How to run
 
@@ -20,6 +25,10 @@ cargo bench --features bench -- --warm-up-time 0.3 --measurement-time 0.6 --samp
 
 # CI smoke: run every benchmark once (no timing, catches build/regression breakage)
 cargo bench --features bench --benches -- --test
+
+# PRD section 8.3 budget enforcement (what the CI `bench-budgets` job runs)
+bash scripts/benchmarks/check_bench_budgets.sh
+bash scripts/benchmarks/check_bench_budgets.sh --self-test   # parser fixtures
 
 # Library-side widget-graph memory (counting allocator, deterministic)
 cargo bench --bench memory_footprint
@@ -34,6 +43,45 @@ the default example/test dependency graph stays free of `alloca`/`cc`;
 `memory_footprint` is a plain counting-allocator harness and needs no feature.
 
 ## Budget verdicts
+
+### Enforcement (CI)
+
+The PRD §8.3 budgets are enforced as failures, not documentation: the CI
+`bench-budgets` job runs `scripts/benchmarks/check_bench_budgets.sh`, which
+executes the four budget-relevant Criterion benchmarks with short scoped
+settings and fails the job when a measured **median** exceeds its budget
+(criterion's lower..upper interval is printed either way):
+
+| Benchmark | Budget |
+|---|---|
+| `mutation/set_text_on_10k_tree` | < 100 µs (widget-graph mutation, 10,000-node Mock tree) |
+| `mutation/set_background_on_10k_tree` | < 100 µs (widget-graph mutation, 10,000-node Mock tree) |
+| `event_dispatch/poll_empty_queue` | < 1 ms (`poll_event` dispatch) |
+| `event_dispatch/poll_one_queued_event` | < 1 ms (`poll_event` dispatch) |
+
+The raw capture lands in `target/bench-budget/last-run.txt` (CI uploads it as
+an artifact); `--self-test` runs five parser fixtures — pass, threshold
+violation, missing measurement, unknown unit, ANSI colour — so a criterion
+capture-format drift fails loudly instead of silently passing nothing.
+
+### 2026-09-25 scoped re-measurement (loaded host)
+
+Two scoped runs of the budget benchmarks during the wave-3 dispatch (twelve
+concurrent lanes on one host). Run 2 is the enforcement script's own capture
+(`target/bench-budget/last-run.txt`):
+
+| Benchmark | Run 1 median (interval) | Run 2 median (interval) | Budget ÷ worst median |
+|---|---|---|---|
+| `mutation/set_text_on_10k_tree` | 113.9 ns (89.0–132.6) | 92.8 ns (83.2–100.1) | ~878× |
+| `mutation/set_background_on_10k_tree` | 22.9 ns (21.9–24.7) | 29.0 ns (26.3–32.0) | ~3,450× |
+| `event_dispatch/poll_empty_queue` | 25.4 ns (24.6–26.1) | 24.4 ns (24.1–24.8) | ~39,000× |
+| `event_dispatch/poll_one_queued_event` | 52.4 ns (51.0–53.8) | 57.2 ns (54.7–60.7) | ~17,500× |
+
+Load caveat: medians moved up to ~23 % between the two runs (`set_text`)
+while builds and eleven sibling agent lanes were active, so these are
+enforcement/margin evidence only — not the stable single medians this document
+eventually wants (that quiesced pass is `B-551`). Both runs pass every budget
+with three orders of magnitude of headroom.
 
 ## Framework comparisons
 
@@ -157,8 +205,15 @@ the GTK/Cocoa lanes.
   statistically significant. Use the default criterion profile (100 samples,
   3 s measurement) on a quiesced runner for publishable figures.
 - `cargo bench --features bench --benches -- --test` is wired into the CI `test` job
-  (`mock-ubuntu` cell) so the suite always builds and runs; timing enforcement
-  against the budgets runs locally or on the benchmark lane.
+  (`mock-ubuntu` cell) so the suite always builds and runs without timing; the
+  PRD §8.3 budgets are enforced separately by the CI `bench-budgets` job
+  (`scripts/benchmarks/check_bench_budgets.sh`, see [Enforcement](#enforcement-ci)).
+- 2026-09-25 wave-3 scoped runs (twelve lanes): budget medians moved up to
+  ~23 % between runs (`set_text` 92.8 → 113.9 ns) and criterion flagged
+  statistically significant changes against the stored 2026-09-13 baseline for
+  every budget benchmark — a loaded host is not a quiesced runner. The
+  deterministic checks (memory table, threshold margins) are unaffected;
+  stable single medians remain `B-551`.
 
 ## Files
 
@@ -169,5 +224,6 @@ the GTK/Cocoa lanes.
 | `benches/event_dispatch.rs` | poll/wait latency and batched dispatch |
 | `benches/layout_computation.rs` | layout across depth/breadth/flat shapes |
 | `benches/memory_footprint.rs` | counting-allocator live-byte table |
+| `scripts/benchmarks/check_bench_budgets.sh` | PRD §8.3 budget enforcement (CI `bench-budgets`) |
 | `scripts/measure_binary_size.sh` | release artifact sizes per OS backend |
 | `scripts/measure_memory.sh` | graph + process memory per OS |

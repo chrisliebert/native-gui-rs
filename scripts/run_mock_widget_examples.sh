@@ -46,6 +46,8 @@ examples=(
   mock_folder_watcher
   mock_background_tasks
   mock_process_monitor
+  mock_download_manager
+  mock_socket_chat
   mock_ui_macro
   mock_i18n
   mock_taborder

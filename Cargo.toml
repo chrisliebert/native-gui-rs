@@ -86,6 +86,12 @@ pretty_assertions = "1.4"
 dirs = "6.0"
 open = "5"
 trash = "5"
+# Download-manager pair (B-309): the real HTTP transport is example-level
+# code; the library stays transport-free and the demo server is std-only.
+# TLS is off deliberately: `ring`/`rustls` compile C code (and need clang on
+# the aarch64 Windows lane), which must never enter the shared dev graph
+# (same constraint as criterion in B-452); the demo and tests use http://.
+ureq = { version = "2", default-features = false }
 # Paint engine and (planned) photo-gallery thumbnails: example-level codec
 # dependency only; the library itself stays codec-free. See docs/prd-paint-app.md.
 image = { version = "0.25", default-features = false, features = [

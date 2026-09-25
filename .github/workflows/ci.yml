@@ -252,6 +252,35 @@ jobs:
       - name: Miri (core + Mock unit tests)
         run: cargo miri test --lib
 
+  # Backlog B-343 / DEFENSE-001b: the PRD section 8.3 performance budgets are
+  # enforced here, not just documented. The checker runs the four
+  # budget-relevant Criterion benchmarks (Mock backend, headless) and fails
+  # when a measured median exceeds its budget (widget-graph mutation < 100 us
+  # on a 10,000-node tree; poll_event dispatch < 1 ms). Its parser fixtures
+  # (`--self-test`) run first so a capture-format drift is caught as a fixture
+  # failure instead of a silent pass.
+  bench-budgets:
+    name: bench-budgets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+      - name: Checker self-test (parser fixtures)
+        run: bash scripts/benchmarks/check_bench_budgets.sh --self-test
+      - name: Enforce PRD section 8.3 budgets
+        run: bash scripts/benchmarks/check_bench_budgets.sh
+      - name: Upload budget capture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-budget-capture
+          path: target/bench-budget/last-run.txt
+          if-no-files-found: warn
+
   hygiene:
     name: hygiene
     runs-on: ubuntu-latest

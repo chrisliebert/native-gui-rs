@@ -1,0 +1,13 @@
+{
+  "name": "electron-min",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal Electron comparator for the BIZ-003 suite (backlog B-357): one bare window, peer of apps/tauri-min. npm install downloads the Electron runtime; node_modules/ is gitignored.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "44.4.5"
+  }
+}

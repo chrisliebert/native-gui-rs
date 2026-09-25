@@ -4,8 +4,10 @@
 //! on Windows. First-cut editor shell on the existing library APIs:
 //! menu bar (File/Edit/View), undo/redo toolbar, grouped widget palette,
 //! widget tree, status bar, and a live preview window built from the same
-//! `DesignDocument`. The center pane is a retained Canvas scene projected from
-//! the document and accepts palette placement and node selection clicks.
+//! `DesignDocument`. The preview opens with the full-build oracle and then
+//! auto-refreshes from applied-command deltas as diffed `set_*` operations
+//! (PLAN-004 / B-295). The center pane is a retained Canvas scene projected
+//! from the document and accepts palette placement and node selection clicks.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -58,16 +60,34 @@ mod wysiwyg_editor;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
+    use native_gui_rs::i18n::{Locale, Localizer};
     use wysiwyg_editor::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
     use wysiwyg_editor::journal;
+    use wysiwyg_editor::preview::PreviewSession;
     use wysiwyg_editor::shell::{EditorShell, ShellNotice};
+    use wysiwyg_editor::strings::{self, keys, LocaleStore};
+    use wysiwyg_editor::workspace::{RecentDesigns, Workspace};
 
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
 
+    // --- Localization and stores (PLAN-010 / B-301) ---------------------
+    // Every user-facing string comes from the shared i18n catalog (B-184);
+    // the locale choice persists under app-data, never CWD-relative.
+    let app_data_root = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
+    let design_file = app_data_root
+        .join("native-gui-rs")
+        .join("wysiwyg-editor")
+        .join("design.ngrs-design.json");
+    let mut localizer = strings::localizer();
+    let mut locale_store = LocaleStore::load(LocaleStore::store_path(&app_data_root));
+    if let Some(tag) = locale_store.locale() {
+        localizer.set_locale(Locale::parse(tag));
+    }
+
     // --- Shell widgets -------------------------------------------------
     let window = ui
-        .create(WidgetKind::Window, Some("WYSIWYG Designer"))
+        .create(WidgetKind::Window, Some(&localizer.tr(keys::WINDOW_TITLE)))
         .expect("create window");
     let column = ui
         .create(WidgetKind::Container, None)
@@ -81,14 +101,23 @@ fn main() {
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
     let undo_btn = ui
-        .create(WidgetKind::Button, Some("Undo"))
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_UNDO)))
         .expect("undo button");
     let redo_btn = ui
-        .create(WidgetKind::Button, Some("Redo"))
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_REDO)))
         .expect("redo button");
     let open_button = ui
-        .create(WidgetKind::FileChooserDialog, Some("Open…"))
+        .create(WidgetKind::FileChooserDialog, Some(&localizer.tr(keys::BTN_OPEN)))
         .expect("open chooser");
+    let new_tab_btn = ui
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::MENU_NEW_TAB)))
+        .expect("new tab button");
+    let close_tab_btn = ui
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::MENU_CLOSE_TAB)))
+        .expect("close tab button");
+    // Tab strip (PLAN-005): placeholder pages keep the native tab items
+    // visible (B-349: labels follow attached pages in attach order).
+    let tab_strip = ui.create(WidgetKind::Tabs, None).expect("create tab strip");
 
     let split = ui
         .create(WidgetKind::SplitPane, None)
@@ -104,6 +133,9 @@ fn main() {
     let tree_list = ui
         .create(WidgetKind::DataList, None)
         .expect("create widget tree");
+    let recents_list = ui
+        .create(WidgetKind::DataList, None)
+        .expect("create recent designs list");
 
     let center = ui
         .create(WidgetKind::Container, None)
@@ -114,7 +146,10 @@ fn main() {
     ui.set_size(canvas, 720, 480).expect("canvas size");
 
     let inspector = ui
-        .create(WidgetKind::Label, Some("Select a node in the widget tree"))
+        .create(
+            WidgetKind::Label,
+            Some(&localizer.tr(keys::PANEL_INSPECTOR_EMPTY)),
+        )
         .expect("create inspector");
     // Real inspector (B-411): a text field plus Apply/Toggle buttons routed
     // through the shared shell, instead of a read-only summary label.
@@ -122,13 +157,13 @@ fn main() {
         .create(WidgetKind::TextInput, None)
         .expect("create inspector input");
     let inspector_apply = ui
-        .create(WidgetKind::Button, Some("Apply Text"))
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_APPLY_TEXT)))
         .expect("create inspector apply");
     let inspector_toggle = ui
-        .create(WidgetKind::Button, Some("Toggle Checked"))
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_TOGGLE_CHECKED)))
         .expect("create inspector toggle");
     let status = ui
-        .create(WidgetKind::Label, Some("Ready"))
+        .create(WidgetKind::Label, Some(&localizer.tr(keys::STATUS_READY)))
         .expect("create status");
 
     ui.attach(window, column).expect("attach column");
@@ -137,10 +172,14 @@ fn main() {
     ui.attach(toolbar, redo_btn).expect("attach redo");
     ui.attach(toolbar, open_button)
         .expect("attach open chooser");
+    ui.attach(toolbar, new_tab_btn).expect("attach new tab");
+    ui.attach(toolbar, close_tab_btn).expect("attach close tab");
+    ui.attach(column, tab_strip).expect("attach tab strip");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
     ui.attach(left_col, palette).expect("attach palette");
     ui.attach(left_col, tree_list).expect("attach widget tree");
+    ui.attach(left_col, recents_list).expect("attach recents");
     ui.attach(split, center).expect("attach center");
     ui.attach(center, canvas).expect("attach canvas");
     ui.attach(center, inspector).expect("attach inspector");
@@ -157,29 +196,79 @@ fn main() {
 
     // --- Menu bar ------------------------------------------------------
     let menu = ui.create_menu().expect("create menu");
-    let file = ui.add_submenu(menu, "File").expect("add File");
-    let mi_new = ui.add_menu_item(file, "New").expect("add New");
-    let mi_open = ui.add_menu_item(file, "Open…").expect("add Open");
-    let mi_save = ui.add_menu_item(file, "Save").expect("add Save");
-    let mi_exit = ui.add_menu_item(file, "Exit").expect("add Exit");
-    let edit = ui.add_submenu(menu, "Edit").expect("add Edit");
-    let mi_undo = ui.add_menu_item(edit, "Undo").expect("add Undo");
-    let mi_redo = ui.add_menu_item(edit, "Redo").expect("add Redo");
-    let view = ui.add_submenu(menu, "View").expect("add View");
+    let file = ui
+        .add_submenu(menu, &localizer.tr(keys::MENU_FILE))
+        .expect("add File");
+    let mi_new = ui
+        .add_menu_item(file, &localizer.tr(keys::MENU_NEW_TAB))
+        .expect("add New Tab");
+    let mi_open = ui
+        .add_menu_item(file, &localizer.tr(keys::MENU_OPEN))
+        .expect("add Open");
+    let mi_save = ui
+        .add_menu_item(file, &localizer.tr(keys::MENU_SAVE))
+        .expect("add Save");
+    let mi_close_tab = ui
+        .add_menu_item(file, &localizer.tr(keys::MENU_CLOSE_TAB))
+        .expect("add Close Tab");
+    let templates_menu = ui
+        .add_submenu(file, &localizer.tr(keys::MENU_TEMPLATES))
+        .expect("add template gallery");
+    let mut template_items = Vec::new();
+    for template in wysiwyg_editor::templates::templates() {
+        template_items.push(
+            ui.add_menu_item(templates_menu, template.name)
+                .expect("add template entry"),
+        );
+    }
+    let mi_exit = ui
+        .add_menu_item(file, &localizer.tr(keys::MENU_EXIT))
+        .expect("add Exit");
+    let edit = ui
+        .add_submenu(menu, &localizer.tr(keys::MENU_EDIT))
+        .expect("add Edit");
+    let mi_undo = ui
+        .add_menu_item(edit, &localizer.tr(keys::MENU_UNDO))
+        .expect("add Undo");
+    let mi_redo = ui
+        .add_menu_item(edit, &localizer.tr(keys::MENU_REDO))
+        .expect("add Redo");
+    let view = ui
+        .add_submenu(menu, &localizer.tr(keys::MENU_VIEW))
+        .expect("add View");
     let mi_preview = ui
-        .add_menu_item(view, "Run Preview")
+        .add_menu_item(view, &localizer.tr(keys::MENU_PREVIEW))
         .expect("add Run Preview");
+    let mi_tutorial = ui
+        .add_menu_item(view, &localizer.tr(keys::MENU_TUTORIAL))
+        .expect("add tutorial tip");
+    let language_menu = ui
+        .add_submenu(view, &localizer.tr(keys::MENU_LANGUAGE))
+        .expect("add language menu");
+    let mut locale_items = Vec::new();
+    for (_, endonym) in wysiwyg_editor::strings::SHIPPED_LOCALES {
+        locale_items.push(
+            ui.add_menu_item(language_menu, endonym)
+                .expect("add locale entry"),
+        );
+    }
     ui.attach_menu_to_window(window, menu).expect("attach menu");
 
     ui.show(window).expect("show window");
 
     // --- Editor state ----------------------------------------------------
-    // One shared shell drives the native editor and the headless walkthrough
-    // (B-411): pointer, selection, inspector, undo/redo, and save/load all
-    // live in `wysiwyg_editor::shell`.
-    let mut shell = EditorShell::new("Untitled");
+    // One shared shell per document drives the native editor and the headless
+    // walkthrough (B-411); the workspace owns the tabs, their per-document
+    // undo/selection state, and the persisted recent-designs list (PLAN-005).
+    // Both stores resolve their paths from the app-data root above.
+    let mut workspace = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
+        &app_data_root,
+    )));
     let mut preview_windows: Vec<WidgetId> = Vec::new();
+    let mut preview_session: Option<PreviewSession> = None;
     let mut inspector_draft = String::new();
+    let mut tab_pages: Vec<WidgetId> = Vec::new();
+    let mut tutorial_step = 0usize;
 
     // Palette: the coverage ledger (B-297) is the source of truth for which
     // kinds are placeable and in what order, so the shell and the checked-in
@@ -192,30 +281,21 @@ fn main() {
     ui.set_data_list_items(palette, &palette_labels)
         .expect("seed palette");
 
-    let design_file = ui
-        .app_data_dir()
-        .map(|dir| {
-            dir.join("native-gui-rs")
-                .join("wysiwyg-editor")
-                .join("design.ngrs-design.json")
-        })
-        .unwrap_or_else(|_| PathBuf::from("design.ngrs-design.json"));
-
     // --- Autosave journal and crash recovery (PLAN-003 / B-294) ---------
+    // One journal holds the most recently active document; switching tabs
+    // flushes the outgoing document first.
     let journal_file = design_file.with_file_name(journal::JOURNAL_FILE_NAME);
-    shell.enable_autosave(
-        journal_file.clone(),
-        Some(design_file.clone()),
-        journal::DEFAULT_DEBOUNCE_MS,
-    );
+    workspace.enable_autosave(journal_file.clone(), journal::DEFAULT_DEBOUNCE_MS);
     let mut recovery = match journal::inspect(&journal_file) {
         journal::Inspect::Recovered(found) => Some(found),
         journal::Inspect::RefusedNewer(version) => {
             // Leave the newer journal untouched for the build that wrote it.
-            let _ = ui.set_text(
-                status,
-                &format!("Ignored autosave journal v{version} (written by a newer build)"),
+            let message = strings::render(
+                &mut localizer,
+                keys::STATUS_IGNORED_JOURNAL,
+                &[("version", &version.to_string())],
             );
+            let _ = ui.set_text(status, &message);
             None
         }
         journal::Inspect::Missing => None,
@@ -224,7 +304,10 @@ fn main() {
     let mut recovery_buttons: Option<(WidgetId, WidgetId, WidgetId)> = None;
     if let Some(found) = &recovery {
         let prompt_window = ui
-            .create(WidgetKind::Window, Some("Recover autosaved design?"))
+            .create(
+                WidgetKind::Window,
+                Some(&localizer.tr(keys::RECOVERY_TITLE)),
+            )
             .expect("create recovery window");
         let prompt_col = ui
             .create(WidgetKind::Container, None)
@@ -236,17 +319,17 @@ fn main() {
             .design_path
             .as_ref()
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "(never saved)".to_owned());
-        let summary = format!(
-            "An autosave journal from a previous session holds {} node(s) and {} committed edit(s).\nDesign: {origin}{}",
-            found.snapshot.document.nodes.len(),
-            found.snapshot.checkpoint,
-            if found.from_backup {
-                "\nRecovered from the last-good backup: the newest journal was unreadable."
-            } else {
-                ""
-            },
+            .unwrap_or_else(|| localizer.tr(keys::RECOVERY_NEVER_SAVED));
+        let edits = localizer.trn(keys::RECOVERY_EDITS, found.snapshot.checkpoint as i64);
+        let mut summary = strings::render(
+            &mut localizer,
+            keys::RECOVERY_SUMMARY,
+            &[("edits", &edits), ("origin", &origin)],
         );
+        if found.from_backup {
+            summary.push('\n');
+            summary.push_str(&localizer.tr(keys::RECOVERY_BACKUP));
+        }
         let prompt_label = ui
             .create(WidgetKind::Label, Some(&summary))
             .expect("create recovery label");
@@ -256,13 +339,13 @@ fn main() {
         ui.set_container_direction(prompt_row, ContainerDirection::Horizontal)
             .expect("recovery row direction");
         let recover_btn = ui
-            .create(WidgetKind::Button, Some("Recover autosave"))
+            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_RECOVER)))
             .expect("create recover button");
         let discard_btn = ui
-            .create(WidgetKind::Button, Some("Discard autosave"))
+            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_DISCARD)))
             .expect("create discard button");
         let later_btn = ui
-            .create(WidgetKind::Button, Some("Later"))
+            .create(WidgetKind::Button, Some(&localizer.tr(keys::RECOVERY_LATER)))
             .expect("create later button");
         ui.attach(prompt_window, prompt_col)
             .expect("attach recovery column");
@@ -310,12 +393,16 @@ fn main() {
         let _ = ui.set_data_list_items(tree_list, &rows);
     }
 
-    fn inspector_text(doc: &DesignDocument, selected: Option<NodeId>) -> String {
+    fn inspector_text(
+        localizer: &mut Localizer,
+        doc: &DesignDocument,
+        selected: Option<NodeId>,
+    ) -> String {
         let Some(id) = selected else {
-            return "Select a node in the widget tree".to_owned();
+            return localizer.tr(keys::PANEL_INSPECTOR_EMPTY);
         };
         let Some(node) = doc.find_node(id) else {
-            return "Select a node in the widget tree".to_owned();
+            return localizer.tr(keys::PANEL_INSPECTOR_EMPTY);
         };
         let geometry = match &node.layout {
             LayoutProps::Absolute {
@@ -323,8 +410,17 @@ fn main() {
                 y,
                 width,
                 height,
-            } => format!("x={x} y={y} w={width} h={height}"),
-            LayoutProps::Flow { .. } => "flow layout".to_owned(),
+            } => strings::render(
+                localizer,
+                keys::INSPECTOR_GEOMETRY,
+                &[
+                    ("x", &x.to_string()),
+                    ("y", &y.to_string()),
+                    ("width", &width.to_string()),
+                    ("height", &height.to_string()),
+                ],
+            ),
+            LayoutProps::Flow { .. } => localizer.tr(keys::INSPECTOR_FLOW),
         };
         let text = node
             .props
@@ -332,29 +428,43 @@ fn main() {
             .as_deref()
             .map(|text| format!(" \"{text}\""))
             .unwrap_or_default();
-        format!(
-            "Node #{}\nKind: {:?}\nParent: {}\n{geometry}{text}",
-            node.id.0,
-            node.kind,
-            node.parent
-                .map(|parent| parent.0.to_string())
-                .unwrap_or_else(|| "— (root)".to_owned()),
-        )
+        let parent = match node.parent {
+            Some(parent) => strings::render(
+                localizer,
+                keys::INSPECTOR_PARENT,
+                &[("parent", &parent.0.to_string())],
+            ),
+            None => localizer.tr(keys::INSPECTOR_ROOT),
+        };
+        let heading = strings::render(
+            localizer,
+            keys::INSPECTOR_NODE,
+            &[("id", &node.id.0.to_string())],
+        );
+        let kind = strings::render(
+            localizer,
+            keys::INSPECTOR_KIND,
+            &[("kind", &format!("{:?}", node.kind))],
+        );
+        format!("{heading}\n{kind}\n{parent}\n{geometry}{text}")
     }
 
-    fn notice_text(notice: &ShellNotice) -> String {
+    fn notice_text(localizer: &mut Localizer, notice: &ShellNotice) -> String {
+        fn render_id(localizer: &mut Localizer, key: &str, id: NodeId) -> String {
+            strings::render(localizer, key, &[("id", &id.0.to_string())])
+        }
         match notice {
-            ShellNotice::Placed(id) => format!("Placed #{}", id.0),
-            ShellNotice::Selected(Some(id)) => format!("Selected #{}", id.0),
-            ShellNotice::Selected(None) => "Selection cleared".to_owned(),
-            ShellNotice::Moved(id) => format!("Moved #{}", id.0),
-            ShellNotice::Resized(id) => format!("Resized #{}", id.0),
-            ShellNotice::Undone => "Undo".to_owned(),
-            ShellNotice::Redone => "Redo".to_owned(),
-            ShellNotice::PropEdited(id) => format!("Edited #{}", id.0),
-            ShellNotice::Loaded => "Opened design".to_owned(),
-            ShellNotice::Recovered => "Recovered autosave".to_owned(),
-            ShellNotice::Reset => "New design".to_owned(),
+            ShellNotice::Placed(id) => render_id(localizer, keys::NOTICE_PLACED, *id),
+            ShellNotice::Selected(Some(id)) => render_id(localizer, keys::NOTICE_SELECTED, *id),
+            ShellNotice::Selected(None) => localizer.tr(keys::NOTICE_SELECTION_CLEARED),
+            ShellNotice::Moved(id) => render_id(localizer, keys::NOTICE_MOVED, *id),
+            ShellNotice::Resized(id) => render_id(localizer, keys::NOTICE_RESIZED, *id),
+            ShellNotice::Undone => localizer.tr(keys::STATUS_UNDO),
+            ShellNotice::Redone => localizer.tr(keys::STATUS_REDO),
+            ShellNotice::PropEdited(id) => render_id(localizer, keys::NOTICE_EDITED, *id),
+            ShellNotice::Loaded => localizer.tr(keys::NOTICE_LOADED),
+            ShellNotice::Recovered => localizer.tr(keys::NOTICE_RECOVERED),
+            ShellNotice::Reset => localizer.tr(keys::NOTICE_RESET),
         }
     }
 
@@ -380,6 +490,124 @@ fn main() {
         scene
     }
 
+    /// Opens (or reopens) the live preview with the full-build path — the
+    /// fallback oracle the diffed refresh was validated against (PLAN-004).
+    fn open_preview(
+        ui: &mut Ui<impl native_gui_rs::Backend>,
+        shell: &mut EditorShell,
+        session: &mut Option<PreviewSession>,
+        preview_windows: &mut Vec<WidgetId>,
+        localizer: &mut Localizer,
+    ) -> String {
+        // The full build already reflects every command applied so far.
+        let _ = shell.take_preview_batch();
+        match PreviewSession::open(ui, &shell.doc) {
+            Ok(opened) => {
+                if let Some(window) = opened.window_widget(&shell.doc) {
+                    preview_windows.push(window);
+                }
+                *session = Some(opened);
+                localizer.tr(keys::STATUS_PREVIEW_OPENED)
+            }
+            Err(err) => {
+                *session = None;
+                strings::render(
+                    localizer,
+                    keys::STATUS_PREVIEW_FAILED,
+                    &[("error", &err.to_string())],
+                )
+            }
+        }
+    }
+
+    /// One preview sync step (PLAN-004 / B-295): an open preview applies the
+    /// coalesced applied-command batch as diffed `set_*` operations; a
+    /// replaced document tears the stale preview down and runs the full
+    /// build again. Returns the status line to show, when there is one.
+    fn sync_preview(
+        ui: &mut Ui<impl native_gui_rs::Backend>,
+        shell: &mut EditorShell,
+        session: &mut Option<PreviewSession>,
+        preview_windows: &mut Vec<WidgetId>,
+        localizer: &mut Localizer,
+    ) -> Option<String> {
+        let batch = shell.take_preview_batch();
+        if batch.is_empty() || session.is_none() {
+            // Nothing pending, or no preview open: the next open runs the
+            // full build anyway, so the log is simply dropped.
+            return None;
+        }
+        if batch.rebuild {
+            // New / Open / Recover replaced the document: the stale window
+            // goes away and the full-build oracle runs again.
+            let stale = session
+                .as_ref()
+                .and_then(|current| current.window_widget(&shell.doc));
+            if let Some(window) = stale {
+                let _ = ui.remove(window);
+                preview_windows.retain(|id| *id != window);
+            }
+            *session = None;
+            return Some(open_preview(
+                ui,
+                shell,
+                session,
+                preview_windows,
+                localizer,
+            ));
+        }
+        let current = session.as_mut().expect("checked above");
+        match current.refresh(ui, &shell.doc, &batch.commands) {
+            Ok(ops) if ops.is_empty() => None,
+            Ok(ops) => Some(localizer.trn(keys::STATUS_PREVIEW_REFRESHED, ops.len() as i64)),
+            Err(err) => {
+                *session = None;
+                Some(strings::render(
+                    localizer,
+                    keys::STATUS_PREVIEW_FAILED,
+                    &[("error", &err.to_string())],
+                ))
+            }
+        }
+    }
+
+    /// Refreshes the tab strip and the recent-designs list from the workspace
+    /// (PLAN-005): one placeholder page per document keeps the native tab
+    /// items visible (B-349: labels follow attached pages in attach order).
+    fn refresh_workspace_chrome(
+        ui: &mut Ui<impl native_gui_rs::Backend>,
+        workspace: &Workspace,
+        tab_strip: WidgetId,
+        tab_pages: &mut Vec<WidgetId>,
+        recents_list: WidgetId,
+        empty_recents: &str,
+    ) {
+        while tab_pages.len() < workspace.len() {
+            let page = ui
+                .create(WidgetKind::Container, None)
+                .expect("tab page creates");
+            ui.attach(tab_strip, page).expect("tab page attaches");
+            tab_pages.push(page);
+        }
+        while tab_pages.len() > workspace.len() {
+            if let Some(page) = tab_pages.pop() {
+                let _ = ui.remove(page);
+            }
+        }
+        let _ = ui.set_tab_items(tab_strip, &workspace.tab_titles());
+        let _ = ui.set_selected_index(tab_strip, workspace.active_index());
+        let mut rows: Vec<String> = workspace
+            .recents()
+            .entries()
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        if rows.is_empty() {
+            rows.push(empty_recents.to_owned());
+        }
+        let _ = ui.set_data_list_items(recents_list, &rows);
+    }
+
     enum Action {
         Undo,
         Redo,
@@ -393,10 +621,8 @@ fn main() {
         ToggleInspectorChecked,
         OpenChooser,
         Load(PathBuf),
-        LoadNow(PathBuf),
         Save,
         New,
-        NewNow,
         Exit,
         ExitNow,
         RecoverJournal,
@@ -404,11 +630,43 @@ fn main() {
         LaterJournal,
         DialogResponse { token: u64, confirmed: bool },
         RunPreview,
+        PreviewWindowClosed,
+        SelectTab(usize),
+        CloseTab,
+        CloseTabNow(usize),
+        OpenRecent(usize),
+        NewFromTemplate(usize),
+        TutorialTip,
+        SetLocale(usize),
     }
 
-    rebuild_tree(&mut ui, tree_list, &shell.doc);
-    ui.set_canvas_scene(canvas, &shell.scene())
+    rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
+    let empty_recents = localizer.tr(keys::PANEL_RECENTS_EMPTY);
+    refresh_workspace_chrome(
+        &mut ui,
+        &workspace,
+        tab_strip,
+        &mut tab_pages,
+        recents_list,
+        &empty_recents,
+    );
+    ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
         .expect("seed canvas scene");
+
+    // Menu items re-render on a locale switch (PLAN-010). Submenu titles stay
+    // in the startup locale: the shared `Ui` has no `set_submenu_text`, which
+    // the B-301 row notes file as a library follow-up.
+    let menu_texts = vec![
+        (mi_new, keys::MENU_NEW_TAB),
+        (mi_open, keys::MENU_OPEN),
+        (mi_save, keys::MENU_SAVE),
+        (mi_close_tab, keys::MENU_CLOSE_TAB),
+        (mi_exit, keys::MENU_EXIT),
+        (mi_undo, keys::MENU_UNDO),
+        (mi_redo, keys::MENU_REDO),
+        (mi_preview, keys::MENU_PREVIEW),
+        (mi_tutorial, keys::MENU_TUTORIAL),
+    ];
 
     let evidence_mode = std::env::var_os("NGRS_CANVAS_EVIDENCE").is_some();
     let evidence_started = std::time::Instant::now();
@@ -468,6 +726,10 @@ fn main() {
                         actions.push(Action::Undo);
                     } else if widget_id == redo_btn {
                         actions.push(Action::Redo);
+                    } else if widget_id == new_tab_btn {
+                        actions.push(Action::New);
+                    } else if widget_id == close_tab_btn {
+                        actions.push(Action::CloseTab);
                     } else if widget_id == inspector_apply {
                         actions.push(Action::ApplyInspectorText(None));
                     } else if widget_id == inspector_toggle {
@@ -493,6 +755,14 @@ fn main() {
                     } else if widget_id == tree_list {
                         if let Some(index) = index {
                             actions.push(Action::TreeSelect(index));
+                        }
+                    } else if widget_id == tab_strip {
+                        if let Some(index) = index {
+                            actions.push(Action::SelectTab(index));
+                        }
+                    } else if widget_id == recents_list {
+                        if let Some(index) = index {
+                            actions.push(Action::OpenRecent(index));
                         }
                     } else if widget_id == open_button {
                         if let Some(path) = selected {
@@ -533,8 +803,22 @@ fn main() {
                         actions.push(Action::OpenChooser);
                     } else if item_id == mi_new {
                         actions.push(Action::New);
+                    } else if item_id == mi_close_tab {
+                        actions.push(Action::CloseTab);
                     } else if item_id == mi_preview {
                         actions.push(Action::RunPreview);
+                    } else if item_id == mi_tutorial {
+                        actions.push(Action::TutorialTip);
+                    } else if let Some(index) = template_items
+                        .iter()
+                        .position(|template_id| *template_id == item_id)
+                    {
+                        actions.push(Action::NewFromTemplate(index));
+                    } else if let Some(index) = locale_items
+                        .iter()
+                        .position(|locale_id| *locale_id == item_id)
+                    {
+                        actions.push(Action::SetLocale(index));
                     } else if item_id == mi_exit {
                         actions.push(Action::Exit);
                     }
@@ -547,7 +831,11 @@ fn main() {
                         // prompt returns next launch (no data loss).
                         recovery_window = None;
                     } else {
+                        let was_preview = preview_windows.contains(&widget_id);
                         preview_windows.retain(|id| *id != widget_id);
+                        if was_preview {
+                            actions.push(Action::PreviewWindowClosed);
+                        }
                     }
                 }
                 _ => {}
@@ -559,84 +847,111 @@ fn main() {
         for action in actions {
             match action {
                 Action::Undo => {
-                    if shell.undo() {
+                    if workspace.active_shell_mut().undo() {
                         tree_dirty = true;
                         scene_dirty = true;
-                        let _ = ui.set_text(status, "Undo");
+                        let message = localizer.tr(keys::STATUS_UNDO);
+                        let _ = ui.set_text(status, &message);
                     }
                 }
                 Action::Redo => {
-                    if shell.redo() {
+                    if workspace.active_shell_mut().redo() {
                         tree_dirty = true;
                         scene_dirty = true;
-                        let _ = ui.set_text(status, "Redo");
+                        let message = localizer.tr(keys::STATUS_REDO);
+                        let _ = ui.set_text(status, &message);
                     }
                 }
                 Action::Arm(index) => {
                     if let Some(kind) = palette_kinds.get(index).copied() {
-                        shell.arm(kind);
-                        let _ =
-                            ui.set_text(status, &format!("Armed {kind:?}; click canvas to place"));
+                        workspace.active_shell_mut().arm(kind);
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_ARMED,
+                            &[("kind", &format!("{kind:?}"))],
+                        );
+                        let _ = ui.set_text(status, &message);
                     }
                 }
                 Action::PointerDown(pos) => {
-                    shell.pointer_down(pos);
+                    workspace.active_shell_mut().pointer_down(pos);
                     tree_dirty = true;
                     scene_dirty = true;
-                    if let Some(notice) = shell.notice() {
-                        let _ = ui.set_text(status, &notice_text(notice));
+                    if let Some(notice) = workspace.active_shell().notice() {
+                        let message = notice_text(&mut localizer, notice);
+                        let _ = ui.set_text(status, &message);
                     }
                 }
                 Action::PointerMove(pos) => {
-                    if shell.pointer_move(pos).is_some() {
+                    if workspace.active_shell_mut().pointer_move(pos).is_some() {
                         scene_dirty = true;
                     }
                 }
-                Action::PointerUp(pos) => shell.pointer_up(pos),
+                Action::PointerUp(pos) => workspace.active_shell_mut().pointer_up(pos),
                 Action::DraftChanged(text) => {
                     inspector_draft = text;
                 }
-                Action::ApplyInspectorText(submitted) => match shell.selected {
+                Action::ApplyInspectorText(submitted) => match workspace.active_shell().selected {
                     None => {
-                        let _ = ui.set_text(status, "Select a node first");
+                        let message = localizer.tr(keys::STATUS_SELECT_NODE_FIRST);
+                        let _ = ui.set_text(status, &message);
                     }
                     Some(id) => {
                         let text = submitted.unwrap_or_else(|| inspector_draft.clone());
-                        if shell.set_text(id, Some(text)) {
+                        if workspace.active_shell_mut().set_text(id, Some(text)) {
                             tree_dirty = true;
                             scene_dirty = true;
                         }
-                        let _ = ui.set_text(status, &format!("Text applied to #{}", id.0));
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_TEXT_APPLIED,
+                            &[("id", &id.0.to_string())],
+                        );
+                        let _ = ui.set_text(status, &message);
                     }
                 },
-                Action::ToggleInspectorChecked => match shell.selected {
+                Action::ToggleInspectorChecked => match workspace.active_shell().selected {
                     None => {
-                        let _ = ui.set_text(status, "Select a node first");
+                        let message = localizer.tr(keys::STATUS_SELECT_NODE_FIRST);
+                        let _ = ui.set_text(status, &message);
                     }
                     Some(id) => {
-                        let checked = shell.doc.find_node(id).and_then(|node| node.props.checked);
+                        let checked = workspace
+                            .active_shell()
+                            .doc
+                            .find_node(id)
+                            .and_then(|node| node.props.checked);
                         match checked {
-                            Some(checked) if shell.set_checked(id, !checked) => {
+                            Some(checked) if workspace.active_shell_mut().set_checked(id, !checked) => {
                                 tree_dirty = true;
                                 scene_dirty = true;
-                                let _ =
-                                    ui.set_text(status, &format!("Checked toggled on #{}", id.0));
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_CHECKED_TOGGLED,
+                                    &[("id", &id.0.to_string())],
+                                );
+                                let _ = ui.set_text(status, &message);
                             }
                             Some(_) => {}
                             None => {
-                                let _ =
-                                    ui.set_text(status, &format!("#{} has no checked state", id.0));
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_NO_CHECKED,
+                                    &[("id", &id.0.to_string())],
+                                );
+                                let _ = ui.set_text(status, &message);
                             }
                         }
                     }
                 },
                 Action::TreeSelect(index) => {
-                    if let Some(id) = shell.node_at_row(index) {
-                        shell.select(Some(id));
+                    if let Some(id) = workspace.active_shell().node_at_row(index) {
+                        workspace.active_shell_mut().select(Some(id));
                         tree_dirty = true;
                         scene_dirty = true;
-                        if let Some(notice) = shell.notice() {
-                            let _ = ui.set_text(status, &notice_text(notice));
+                        if let Some(notice) = workspace.active_shell().notice() {
+                            let message = notice_text(&mut localizer, notice);
+                            let _ = ui.set_text(status, &message);
                         }
                     }
                 }
@@ -644,80 +959,78 @@ fn main() {
                     let _ = ui.activate(open_button);
                 }
                 Action::Load(path) => {
-                    // Dirty guard: opening replaces the document, so ask first
-                    // when committed edits are unsaved.
-                    if shell.is_dirty() {
-                        match ui.show_confirm_dialog(
-                            "Discard changes?",
-                            "Opening a design discards the current unsaved changes. The autosave journal keeps them recoverable.",
-                        ) {
-                            Ok(token) => {
-                                confirm_token = Some(token);
-                                confirm_action = Some(Action::LoadNow(path));
-                            }
-                            Err(err) => {
-                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
-                            }
+                    // Opening loads into a new tab, so it never discards the
+                    // current document and needs no dirty guard (PLAN-005).
+                    match workspace.open_tab(&path) {
+                        Ok(index) => {
+                            inspector_draft.clear();
+                            tree_dirty = true;
+                            scene_dirty = true;
+                            let message = strings::render(
+                                &mut localizer,
+                                keys::STATUS_OPENED_TAB,
+                                &[
+                                    ("path", &path.display().to_string()),
+                                    ("index", &(index + 1).to_string()),
+                                ],
+                            );
+                            let _ = ui.set_text(status, &message);
                         }
-                    } else {
-                        pending.borrow_mut().push(Action::LoadNow(path));
+                        Err(err) => {
+                            let message = strings::render(
+                                &mut localizer,
+                                keys::STATUS_OPEN_FAILED,
+                                &[("error", &err)],
+                            );
+                            let _ = ui.set_text(status, &message);
+                        }
                     }
                 }
-                Action::LoadNow(path) => match shell.load_from(&path) {
-                    Ok(()) => {
+                Action::Save => match workspace.save_active(&design_file) {
+                    Ok(path) => {
                         tree_dirty = true;
-                        scene_dirty = true;
-                        let _ = ui.set_text(status, &format!("Opened {}", path.display()));
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_SAVED,
+                            &[("path", &path.display().to_string())],
+                        );
+                        let _ = ui.set_text(status, &message);
                     }
                     Err(err) => {
-                        let _ = ui.set_text(status, &format!("Open failed: {err}"));
-                    }
-                },
-                Action::Save => match shell.save_to(&design_file) {
-                    Ok(()) => {
-                        let _ = ui.set_text(status, &format!("Saved {}", design_file.display()));
-                    }
-                    Err(err) => {
-                        let _ = ui.set_text(status, &format!("Save failed: {err}"));
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_SAVE_FAILED,
+                            &[("error", &err)],
+                        );
+                        let _ = ui.set_text(status, &message);
                     }
                 },
                 Action::New => {
-                    if shell.is_dirty() {
-                        match ui.show_confirm_dialog(
-                            "Discard changes?",
-                            "Creating a new design discards the current unsaved changes. The autosave journal keeps them recoverable.",
-                        ) {
-                            Ok(token) => {
-                                confirm_token = Some(token);
-                                confirm_action = Some(Action::NewNow);
-                            }
-                            Err(err) => {
-                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
-                            }
-                        }
-                    } else {
-                        pending.borrow_mut().push(Action::NewNow);
-                    }
-                }
-                Action::NewNow => {
-                    shell.reset("Untitled");
+                    // File > New Tab: a fresh document in its own tab, so the
+                    // current design is never discarded (PLAN-005).
+                    workspace.new_tab("Untitled");
                     inspector_draft.clear();
                     tree_dirty = true;
                     scene_dirty = true;
-                    let _ = ui.set_text(status, "New document");
+                    let message = localizer.tr(keys::STATUS_NEW_TAB);
+                    let _ = ui.set_text(status, &message);
                 }
                 Action::Exit => {
-                    if shell.is_dirty() {
-                        match ui.show_confirm_dialog(
-                            "Exit with unsaved changes?",
-                            "Exiting discards the current unsaved changes; the autosave journal keeps them recoverable on the next launch.",
-                        ) {
+                    if workspace.any_dirty() {
+                        let title = localizer.tr(keys::DIALOG_EXIT_TITLE);
+                        let body = localizer.tr(keys::DIALOG_EXIT_BODY);
+                        match ui.show_confirm_dialog(&title, &body) {
                             Ok(token) => {
                                 confirm_token = Some(token);
                                 confirm_action = Some(Action::ExitNow);
                             }
                             Err(err) => {
-                                let _ = ui.set_text(status, &format!("Confirm failed: {err}"));
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_CONFIRM_FAILED,
+                                    &[("error", &err.to_string())],
+                                );
+                                let _ = ui.set_text(status, &message);
                             }
                         }
                     } else {
@@ -734,31 +1047,33 @@ fn main() {
                                 pending.borrow_mut().push(next);
                             }
                         } else {
-                            let _ = ui.set_text(status, "Kept the current design");
+                            let message = localizer.tr(keys::STATUS_KEPT);
+                            let _ = ui.set_text(status, &message);
                         }
                     }
                 }
                 Action::RecoverJournal => {
                     if let Some(found) = recovery.take() {
-                        shell.adopt(found.snapshot.document);
+                        workspace.active_shell_mut().adopt(found.snapshot.document);
                         inspector_draft.clear();
                         tree_dirty = true;
                         scene_dirty = true;
                         if let Some(prompt) = recovery_window.take() {
                             let _ = ui.hide(prompt);
                         }
-                        let _ = ui.set_text(
-                            status,
-                            &format!(
-                                "Recovered autosave ({} committed edit(s)){}",
-                                found.snapshot.checkpoint,
-                                if found.from_backup {
-                                    ", from the last-good backup"
-                                } else {
-                                    ""
-                                },
-                            ),
+                        let edits = localizer.trn(
+                            keys::RECOVERY_EDITS,
+                            found.snapshot.checkpoint as i64,
                         );
+                        let mut message = format!(
+                            "{} ({edits})",
+                            localizer.tr(keys::NOTICE_RECOVERED)
+                        );
+                        if found.from_backup {
+                            message.push(' ');
+                            message.push_str(&localizer.tr(keys::RECOVERY_BACKUP));
+                        }
+                        let _ = ui.set_text(status, &message);
                     }
                 }
                 Action::DiscardJournal => {
@@ -767,7 +1082,8 @@ fn main() {
                     if let Some(prompt) = recovery_window.take() {
                         let _ = ui.hide(prompt);
                     }
-                    let _ = ui.set_text(status, "Autosave discarded");
+                    let message = localizer.tr(keys::STATUS_AUTOSAVE_DISCARDED);
+                    let _ = ui.set_text(status, &message);
                 }
                 Action::LaterJournal => {
                     if let Some(prompt) = recovery_window.take() {
@@ -777,36 +1093,227 @@ fn main() {
                     // prompt returns on the next launch.
                 }
                 Action::RunPreview => {
-                    // Live preview in the same Ui: the document's window is a
-                    // real native window built from the shared core.
-                    match wysiwyg_editor::preview::apply_preview(&mut ui, &shell.doc) {
-                        Ok(ids) => {
-                            if let Some(preview_window) =
-                                shell.doc.window_node().and_then(|w| ids.get(&w.id))
-                            {
-                                preview_windows.push(*preview_window);
+                    // Run opens the live preview through the full-build
+                    // oracle; once one is open it syncs in place as diffed
+                    // `set_*` operations (PLAN-004).
+                    let message = if preview_session.is_some() {
+                        sync_preview(
+                            &mut ui,
+                            workspace.active_shell_mut(),
+                            &mut preview_session,
+                            &mut preview_windows,
+                            &mut localizer,
+                        )
+                        .unwrap_or_else(|| localizer.tr(keys::STATUS_PREVIEW_UPTODATE))
+                    } else {
+                        open_preview(
+                            &mut ui,
+                            workspace.active_shell_mut(),
+                            &mut preview_session,
+                            &mut preview_windows,
+                            &mut localizer,
+                        )
+                    };
+                    let _ = ui.set_text(status, &message);
+                }
+                Action::PreviewWindowClosed => {
+                    // A closed preview ends the incremental session; the next
+                    // Run Preview starts from the full-build oracle again.
+                    preview_session = None;
+                }
+                Action::SelectTab(index) => {
+                    // The outgoing document is flushed into the shared journal
+                    // before the journal belongs to the incoming tab.
+                    let now = autosave_clock.elapsed().as_millis() as u64;
+                    let _ = workspace.active_shell_mut().autosave_flush(now);
+                    if workspace.activate(index) {
+                        inspector_draft.clear();
+                        tree_dirty = true;
+                        scene_dirty = true;
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_TAB_ACTIVE,
+                            &[("index", &(index + 1).to_string())],
+                        );
+                        let _ = ui.set_text(status, &message);
+                    }
+                }
+                Action::CloseTab => {
+                    let index = workspace.active_index();
+                    if workspace.tab_dirty(index) {
+                        let title = localizer.tr(keys::DIALOG_CLOSE_TITLE);
+                        let body = localizer.tr(keys::DIALOG_CLOSE_BODY);
+                        match ui.show_confirm_dialog(&title, &body) {
+                            Ok(token) => {
+                                confirm_token = Some(token);
+                                confirm_action = Some(Action::CloseTabNow(index));
                             }
-                            let _ = ui.set_text(status, "Preview window opened");
+                            Err(err) => {
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_CONFIRM_FAILED,
+                                    &[("error", &err.to_string())],
+                                );
+                                let _ = ui.set_text(status, &message);
+                            }
                         }
-                        Err(err) => {
-                            let _ = ui.set_text(status, &format!("Preview failed: {err}"));
+                    } else {
+                        pending.borrow_mut().push(Action::CloseTabNow(index));
+                    }
+                }
+                Action::CloseTabNow(index) => {
+                    let title = workspace
+                        .tab_titles()
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_default();
+                    workspace.close_tab(index);
+                    inspector_draft.clear();
+                    tree_dirty = true;
+                    scene_dirty = true;
+                    let message = strings::render(
+                        &mut localizer,
+                        keys::STATUS_CLOSED,
+                        &[("title", &title)],
+                    );
+                    let _ = ui.set_text(status, &message);
+                }
+                Action::OpenRecent(index) => {
+                    let entry = workspace.recents().entries().get(index).cloned();
+                    match entry {
+                        Some(path) => match workspace.open_tab(&path) {
+                            Ok(_) => {
+                                inspector_draft.clear();
+                                tree_dirty = true;
+                                scene_dirty = true;
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_OPENED,
+                                    &[("path", &path.display().to_string())],
+                                );
+                                let _ = ui.set_text(status, &message);
+                            }
+                            Err(err) => {
+                                let message = strings::render(
+                                    &mut localizer,
+                                    keys::STATUS_OPEN_FAILED,
+                                    &[("error", &err)],
+                                );
+                                let _ = ui.set_text(status, &message);
+                            }
+                        },
+                        None => {
+                            let message = localizer.tr(keys::STATUS_NO_RECENT);
+                            let _ = ui.set_text(status, &message);
                         }
+                    }
+                }
+                Action::NewFromTemplate(index) => {
+                    // Template gallery (PLAN-008): the chosen first-run design
+                    // opens as an unsaved tab, so it starts dirty and the
+                    // journal protects it until the first save.
+                    match wysiwyg_editor::templates::build(index) {
+                        Some(document) => {
+                            let entry = wysiwyg_editor::templates::template(index);
+                            let name = entry.map(|template| template.name).unwrap_or("Template");
+                            let description =
+                                entry.map(|template| template.description).unwrap_or("");
+                            workspace.new_tab_from_document(name, document);
+                            inspector_draft.clear();
+                            tree_dirty = true;
+                            scene_dirty = true;
+                            let message = strings::render(
+                                &mut localizer,
+                                keys::STATUS_TEMPLATE_LOADED,
+                                &[("name", name), ("description", description)],
+                            );
+                            let _ = ui.set_text(status, &message);
+                        }
+                        None => {
+                            let message = localizer.tr(keys::STATUS_UNKNOWN_TEMPLATE);
+                            let _ = ui.set_text(status, &message);
+                        }
+                    }
+                }
+                Action::TutorialTip => {
+                    let steps = wysiwyg_editor::templates::TUTORIAL_STEPS;
+                    let (title, detail) = steps[tutorial_step % steps.len()];
+                    tutorial_step = (tutorial_step + 1) % steps.len();
+                    let _ = ui.set_text(status, &format!("{title} — {detail}"));
+                }
+                Action::SetLocale(index) => {
+                    // Locale switch (PLAN-010): the shared i18n localizer
+                    // switches in place, the choice persists under app-data,
+                    // and the shell re-renders the strings it can rename.
+                    // Submenu titles wait for `Ui::set_submenu_text`.
+                    let Some((tag, endonym)) =
+                        wysiwyg_editor::strings::SHIPPED_LOCALES.get(index).copied()
+                    else {
+                        let _ = ui.set_text(status, "unknown locale");
+                        continue;
+                    };
+                    if localizer.set_locale(Locale::parse(tag)) {
+                        let _ = ui.set_text(window, &localizer.tr(keys::WINDOW_TITLE));
+                        let _ = ui.set_text(undo_btn, &localizer.tr(keys::BTN_UNDO));
+                        let _ = ui.set_text(redo_btn, &localizer.tr(keys::BTN_REDO));
+                        let _ = ui.set_text(open_button, &localizer.tr(keys::BTN_OPEN));
+                        let _ = ui.set_text(new_tab_btn, &localizer.tr(keys::MENU_NEW_TAB));
+                        let _ = ui.set_text(close_tab_btn, &localizer.tr(keys::MENU_CLOSE_TAB));
+                        let _ = ui.set_text(
+                            inspector_apply,
+                            &localizer.tr(keys::BTN_APPLY_TEXT),
+                        );
+                        let _ = ui.set_text(
+                            inspector_toggle,
+                            &localizer.tr(keys::BTN_TOGGLE_CHECKED),
+                        );
+                        for (item, key) in &menu_texts {
+                            let text = localizer.tr(key);
+                            let _ = ui.set_menu_item_text(*item, &text);
+                        }
+                        // Tree, inspector, status, and the recents placeholder
+                        // re-render through the regular dirty path.
+                        tree_dirty = true;
+                        if let Err(err) = locale_store.set_locale(tag) {
+                            let _ = ui.set_text(status, &format!("locale not saved: {err}"));
+                        }
+                        let message = strings::render(
+                            &mut localizer,
+                            keys::STATUS_LANGUAGE,
+                            &[("language", endonym)],
+                        );
+                        let _ = ui.set_text(status, &message);
+                    } else {
+                        let message = localizer.tr(keys::STATUS_LOCALE_IN_USE);
+                        let _ = ui.set_text(status, &message);
                     }
                 }
             }
         }
 
         if tree_dirty {
-            rebuild_tree(&mut ui, tree_list, &shell.doc);
-            let _ = ui.set_text(inspector, &inspector_text(&shell.doc, shell.selected));
-            let _ = ui.set_text(
-                status,
-                &format!(
-                    "{} node(s), {} undoable",
-                    shell.doc.nodes.len(),
-                    shell.history.undo_len()
-                ),
+            let empty_recents = localizer.tr(keys::PANEL_RECENTS_EMPTY);
+            refresh_workspace_chrome(
+                &mut ui,
+                &workspace,
+                tab_strip,
+                &mut tab_pages,
+                recents_list,
+                &empty_recents,
             );
+            rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
+            let inspector_body = inspector_text(
+                &mut localizer,
+                &workspace.active_shell().doc,
+                workspace.active_shell().selected,
+            );
+            let _ = ui.set_text(inspector, &inspector_body);
+            let shell = workspace.active_shell();
+            let nodes = localizer.trn(keys::STATUS_SUMMARY_NODES, shell.doc.nodes.len() as i64);
+            let undoable =
+                localizer.trn(keys::STATUS_SUMMARY_UNDOABLE, shell.history.undo_len() as i64);
+            let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
+            let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
             let _ = validate_structure(&shell.doc); // commands mirror exactly
             tree_dirty = false;
         }
@@ -814,21 +1321,39 @@ fn main() {
         // The evidence fixture owns the canvas scene while it runs (B-356);
         // the ordinary editor repaints from the shell's scene builder.
         if scene_dirty && !evidence_mode {
-            let _ = ui.set_canvas_scene(canvas, &shell.scene());
+            let _ = ui.set_canvas_scene(canvas, &workspace.active_shell().scene());
             scene_dirty = false;
+        }
+
+        // Preview auto-refresh (PLAN-004 / B-295): an open preview applies
+        // the coalesced command batch as diffed set_* operations instead of
+        // rebuilding; a replaced document falls back to the full build.
+        if let Some(message) = sync_preview(
+            &mut ui,
+            workspace.active_shell_mut(),
+            &mut preview_session,
+            &mut preview_windows,
+            &mut localizer,
+        ) {
+            let _ = ui.set_text(status, &message);
         }
 
         // Autosave journal (PLAN-003): debounced while a gesture is active,
         // forced at rest so committed edits are on disk before the editor
         // goes quiet.
         let now_ms = autosave_clock.elapsed().as_millis() as u64;
-        let autosave_result = if shell.interaction_idle() {
-            shell.autosave_flush(now_ms)
+        let autosave_result = if workspace.active_shell().interaction_idle() {
+            workspace.active_shell_mut().autosave_flush(now_ms)
         } else {
-            shell.autosave_tick(now_ms)
+            workspace.active_shell_mut().autosave_tick(now_ms)
         };
         if let Some(Err(err)) = autosave_result {
-            let _ = ui.set_text(status, &format!("Autosave failed: {err}"));
+            let message = strings::render(
+                &mut localizer,
+                keys::STATUS_AUTOSAVE_FAILED,
+                &[("error", &err)],
+            );
+            let _ = ui.set_text(status, &message);
         }
 
         std::thread::sleep(std::time::Duration::from_millis(16));
@@ -836,7 +1361,9 @@ fn main() {
 
     // Final safety flush: a close that skipped the last tick still journals
     // the committed edits (PLAN-003).
-    let _ = shell.autosave_flush(autosave_clock.elapsed().as_millis() as u64);
+    let _ = workspace
+        .active_shell_mut()
+        .autosave_flush(autosave_clock.elapsed().as_millis() as u64);
 }
 
 #[cfg(not(any(

@@ -4,18 +4,20 @@
         "status":  "measured",
         "size":  703488,
         "ttw":  {
-                    "median_ms":  415.4,
+                    "median_ms":  443.5,
                     "samples_ms":  [
-                                       662.4,
-                                       390.9,
-                                       415.4,
-                                       411.1,
-                                       446.9
+                                       1021,
+                                       443.5,
+                                       480.2,
+                                       439.3,
+                                       436
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  17653760,
-                   "peak_working_set_bytes":  17661952
+                   "working_set_bytes":  17137664,
+                   "peak_working_set_bytes":  17141760,
+                   "tree_working_set_bytes":  null,
+                   "child_count":  0
                },
         "note":  "gui_widget_window example, windows-backend feature (Win32 controls)",
         "runtime":  "none"
@@ -25,18 +27,20 @@
         "status":  "measured",
         "size":  3850240,
         "ttw":  {
-                    "median_ms":  738.8,
+                    "median_ms":  1738.6,
                     "samples_ms":  [
-                                       738.8,
-                                       791.3,
-                                       633.8,
-                                       611.8,
-                                       777.9
+                                       2103.9,
+                                       1738.6,
+                                       1148.4,
+                                       1357.6,
+                                       3933.1
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  68763648,
-                   "peak_working_set_bytes":  73158656
+                   "working_set_bytes":  68243456,
+                   "peak_working_set_bytes":  72556544,
+                   "tree_working_set_bytes":  null,
+                   "child_count":  0
                },
         "note":  "eframe/egui 0.32 minimal app (glow renderer)",
         "runtime":  "none"
@@ -46,18 +50,20 @@
         "status":  "measured",
         "size":  9314816,
         "ttw":  {
-                    "median_ms":  1222,
+                    "median_ms":  2011.2,
                     "samples_ms":  [
-                                       1222,
-                                       1154.9,
-                                       1027.9,
-                                       1290.3,
-                                       1327
+                                       1735.2,
+                                       2794.9,
+                                       7064,
+                                       2011.2,
+                                       960.5
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  136015872,
-                   "peak_working_set_bytes":  141275136
+                   "working_set_bytes":  135270400,
+                   "peak_working_set_bytes":  140754944,
+                   "tree_working_set_bytes":  null,
+                   "child_count":  0
                },
         "note":  "iced 0.13 minimal app (wgpu + tiny-skia features)",
         "runtime":  "none"
@@ -65,20 +71,22 @@
     {
         "name":  "Tauri",
         "status":  "measured",
-        "size":  6999552,
+        "size":  7024128,
         "ttw":  {
-                    "median_ms":  391.3,
+                    "median_ms":  686.9,
                     "samples_ms":  [
-                                       566.5,
-                                       532.9,
-                                       391.3,
-                                       339.1,
-                                       338.1
+                                       755.8,
+                                       664.1,
+                                       646.3,
+                                       686.9,
+                                       797.8
                                    ]
                 },
         "ws":  {
-                   "working_set_bytes":  31084544,
-                   "peak_working_set_bytes":  31162368
+                   "working_set_bytes":  30597120,
+                   "peak_working_set_bytes":  30670848,
+                   "tree_working_set_bytes":  null,
+                   "child_count":  0
                },
         "note":  "tauri 2 minimal app, static assets embedded (custom-protocol)",
         "runtime":  "WebView2 (system prerequisite)"
