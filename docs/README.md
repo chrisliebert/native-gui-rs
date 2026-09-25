@@ -13,7 +13,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 | Page | What It Contains | Audience |
 |---|---|---|
 | **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget. Windows, Linux, and macOS captures where they exist, pending cells marked; the Android and iOS lanes are planned, not captured. **Generated.** | Evaluators, docs, release material |
-| **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
+| **[Examples Index](examples-index.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 | **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
 
@@ -160,7 +160,7 @@ python scripts/update_screenshot_gallery.py
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
-| [Examples Index](example-gallery.md) | Galleries | Text index of runnable examples and their headless twins |
+| [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
@@ -211,7 +211,7 @@ python scripts/update_screenshot_gallery.py
 2. New widget design and parity expectations begin in `widget-expansion-roadmap.md`.
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
-5. Runnable examples and their headless twins are indexed in `example-gallery.md` (generated tables, no images).
+5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
 6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `docs/platforms/mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.

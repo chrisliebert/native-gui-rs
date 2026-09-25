@@ -1058,7 +1058,7 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
             "README.md: add the pair to the example table and bump the native example count.",
             "docs/quality/testing-matrix.md: add an app-style coverage row (build + run + capture status).",
             "CHANGELOG.md: record the new pair under Added.",
-            "docs/example-gallery.md and docs/screenshot-gallery.md are generated; the gallery lane owns captures."
+            "docs/examples-index.md and docs/screenshot-gallery.md are generated; the gallery lane owns captures."
         ],
         "verification": [
             "python scripts/check_example_coverage.py",

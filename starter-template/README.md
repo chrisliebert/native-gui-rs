@@ -43,5 +43,5 @@ the native window without changing the app code.
   menus, theming, accessibility.
 - [Widget reference](../docs/widget-reference.md) — every widget, setter, and
   event.
-- [Examples index](../docs/example-gallery.md) — full applications (file
+- [Examples index](../docs/examples-index.md) — full applications (file
   manager, photo gallery, paint, WYSIWYG designer, …) and how to run them.
