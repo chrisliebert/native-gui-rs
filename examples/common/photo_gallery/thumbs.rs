@@ -557,6 +557,36 @@ mod tests {
     }
 
     #[test]
+    fn first_generation_drains_as_fresh_after_the_adoption_call() {
+        // B-473 regression: the shell adopts generation 1 before its first
+        // render; if the pool is not told, every startup result is discarded
+        // as stale and the grid stays hidden while the status line counts the
+        // photos (the pool starts at generation 0).
+        let root = temp_root("first-generation");
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("a.png");
+        write_fixture_png(&source, 64, 64).expect("fixture");
+        let cache = ThumbnailCache::new(root.join("cache"));
+        let (proxy, cancel) = token_and_proxy();
+        let pool = ThumbnailPool::start(cache, 2, proxy, cancel);
+        pool.set_generation(1);
+        let photo = photo_at(&source, fs::metadata(&source).expect("meta").len(), Some(3));
+
+        assert!(pool.submit(&photo, 1));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pool.completed() == 0 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let fresh = pool.fresh_results();
+        assert_eq!(fresh.len(), 1, "the first-generation result is fresh");
+        assert_eq!(fresh[0].id, photo.id);
+        assert!(matches!(fresh[0].outcome, ThumbOutcome::Ready(_)));
+        pool.shutdown();
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn pool_produces_results_with_bounded_workers() {
         let root = temp_root("workers");
         let _ = fs::remove_dir_all(&root);

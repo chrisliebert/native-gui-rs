@@ -775,18 +775,23 @@ impl ShellState {
         }
     }
 
+    /// Filter-count lines for the inspector (B-461): three single-line
+    /// strings, each short enough for the narrow inspector column (the Win32
+    /// label measurement is single-line, so a wrapped block would clip).
+    /// Joined with ` · ` they reproduce
+    /// [`ShellState::filter_counts_summary`] exactly.
+    pub fn filter_counts_lines(&self, ratings: &dyn RatingLookup) -> [String; 3] {
+        let counts = self.filter_counts(ratings);
+        [
+            format!("All {} · Favorites {}", counts.all, counts.favorites),
+            format!("5★ {} · 4★+ {}", counts.five, counts.four_plus),
+            format!("3★+ {} · 2★+ {}", counts.three_plus, counts.two_plus),
+        ]
+    }
+
     /// Compact filter-count summary for the inspector label.
     pub fn filter_counts_summary(&self, ratings: &dyn RatingLookup) -> String {
-        let counts = self.filter_counts(ratings);
-        format!(
-            "All {} · Favorites {} · 5★ {} · 4★+ {} · 3★+ {} · 2★+ {}",
-            counts.all,
-            counts.favorites,
-            counts.five,
-            counts.four_plus,
-            counts.three_plus,
-            counts.two_plus
-        )
+        self.filter_counts_lines(ratings).join(" · ")
     }
 
     /// True when the current filter or sort reads ratings, so an edit can
@@ -1677,6 +1682,24 @@ mod tests {
             state.filter_counts_summary(&ratings),
             "All 10 · Favorites 1 · 5★ 1 · 4★+ 2 · 3★+ 2 · 2★+ 3"
         );
+    }
+
+    #[test]
+    fn filter_count_lines_are_three_short_single_lines_that_join_to_the_summary() {
+        // B-461: the inspector renders three single-line labels that fit a
+        // narrow column; the single-line summary is the same information
+        // joined with the separator, so the two forms can never drift.
+        let state = state();
+        let mut ratings = Ratings::default();
+        ratings.0.insert("/photos/00.jpg".to_owned(), 5);
+        ratings.1.insert("/photos/01.jpg".to_owned());
+
+        let lines = state.filter_counts_lines(&ratings);
+        assert_eq!(lines[0], "All 10 · Favorites 1");
+        assert_eq!(lines[1], "5★ 1 · 4★+ 1");
+        assert_eq!(lines[2], "3★+ 1 · 2★+ 1");
+        assert!(lines.iter().all(|line| !line.contains('\n')));
+        assert_eq!(lines.join(" · "), state.filter_counts_summary(&ratings));
     }
 
     #[test]

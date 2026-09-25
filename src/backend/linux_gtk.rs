@@ -23,14 +23,42 @@ use crate::{
     WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
+/// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
+/// probed on the wave host, `32767` rasterizes and `32768` reports
+/// `InvalidSize`.
+const CAIRO_MAX_RASTER_EDGE: u32 = 32767;
+
+/// Validates a canvas surface against the GTK lane's raster limits and
+/// returns the `(width, height, stride)` triple cairo needs (PERF-005b/B-540).
+///
+/// Two failure modes are mapped to a typed error *before* any draw callback
+/// touches cairo: cairo refuses image edges above [`CAIRO_MAX_RASTER_EDGE`],
+/// and the cairo-rs bindings panic on widths above `i32::MAX` and on buffers
+/// that cannot cover `stride * height`. A panic raised inside a GTK draw
+/// callback is not recoverable, so the entry points refuse instead.
+fn canvas_surface_raster_geometry(surface: &CanvasSurface) -> GuiResult<(i32, i32, i32)> {
+    let width = surface.width();
+    let height = surface.height();
+    if width == 0 || height == 0 || width > CAIRO_MAX_RASTER_EDGE || height > CAIRO_MAX_RASTER_EDGE
+    {
+        return Err(GuiError::Backend(format!(
+            "canvas surface {width}x{height} exceeds the GTK lane's {CAIRO_MAX_RASTER_EDGE}-px raster limit"
+        )));
+    }
+    // Bounded by the limit check above, so both conversions fit and the RGBA8
+    // stride stays inside `i32`.
+    Ok((width as i32, height as i32, width as i32 * 4))
+}
+
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
 /// into cairo's native-endian `ARgb32` layout.
 fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
-    let width = surface.width() as i32;
-    let height = surface.height() as i32;
-    let stride = gtk::cairo::Format::ARgb32
-        .stride_for_width(surface.width())
-        .unwrap_or(width * 4);
+    let Ok((width, height, stride)) = canvas_surface_raster_geometry(surface) else {
+        // Un-rasterizable surfaces are refused at the entry points
+        // (`create_widget`/`set_canvas_surface`); a draw callback cannot
+        // report errors, so replay nothing.
+        return;
+    };
     let mut data = vec![0u8; stride as usize * height as usize];
     for (row, pixels) in surface
         .pixels()
@@ -1024,8 +1052,42 @@ enum NativeWidget {
     Toolbar(NativeToolbar),
 }
 
+/// One recorded entry in a menu's slot order (MENU-002b/B-542).
+///
+/// `gio::Menu` exposes no read-back of its entries, so the lane records what
+/// it appended; the slot index is the model position used by relabel,
+/// insert, and remove, and it survives those operations because every model
+/// mutation goes through the same record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NativeMenuSlot {
+    Item(MenuItemId),
+    Submenu(MenuId),
+}
+
 struct NativeMenu {
     items: gtk::gio::Menu,
+    /// Slot order mirrors the model's item order (B-542).
+    slots: Vec<NativeMenuSlot>,
+}
+
+/// The `app.<name>` action name for one menu row (MENU-002b/B-542).
+fn menu_action_name(menu_id: MenuId, item_id: MenuItemId) -> String {
+    format!("menu_{}_{}", menu_id.0, item_id.0)
+}
+
+/// Parses an optional shared shortcut into a GTK accelerator string
+/// (MENU-002b/B-542); validation runs before any model mutation so a
+/// rejected shortcut cannot leave a dangling row.
+fn menu_accelerator(shortcut: Option<&str>) -> GuiResult<Option<String>> {
+    match shortcut {
+        None => Ok(None),
+        Some(value) => match to_gtk_accelerator(value) {
+            Some(accel) => Ok(Some(accel)),
+            None => Err(GuiError::Backend(format!(
+                "Invalid shortcut format: {value}"
+            ))),
+        },
+    }
 }
 
 /// Date-picker composition (B-351): a `GtkMenuButton` that shows the ISO
@@ -1116,8 +1178,17 @@ impl NativeWidget {
 
 pub struct GtkBackend {
     app: gtk::Application,
+    /// Registration failure of the shared `GApplication` (PERF-005b/B-540):
+    /// `None` when the application reached the primary-instance state, which
+    /// window creation requires.
+    app_registration: Option<String>,
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: HashMap<MenuId, NativeMenu>,
+    /// MENU-002b (B-542): owning menu per registered row.
+    menu_item_homes: HashMap<MenuItemId, MenuId>,
+    /// MENU-002b (B-542): parent link per submenu, so `remove_submenu` can
+    /// detach it from its parent's slot.
+    menu_parents: HashMap<MenuId, MenuId>,
     context_menus: HashMap<WidgetId, MenuId>,
     context_gestures: HashMap<WidgetId, gtk::GestureClick>,
     row_drag_sources: HashMap<WidgetId, gtk::DragSource>,
@@ -1125,6 +1196,9 @@ pub struct GtkBackend {
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
+    /// INPUT-001a (B-532): completion wiring per `TextInput`, replaced by
+    /// `set_text_completion_items` and dropped on `remove`.
+    completions: HashMap<WidgetId, text_completion::NativeCompletion>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
@@ -1158,7 +1232,17 @@ impl GtkBackend {
     pub fn new(app_id: &str) -> Self {
         let app = gtk::Application::builder().application_id(app_id).build();
         app.connect_activate(|_| {});
-        let _ = app.register(None::<&gtk::gio::Cancellable>);
+        // PERF-005b/B-540: keep the registration result instead of dropping
+        // it. A `GApplication` that failed to register (a colliding id, a
+        // session-bus refusal) cannot host windows - GTK warns "New
+        // application windows must be added after the GApplication::startup
+        // signal has been emitted" and keeps the window outside the
+        // application's window list - so window creation reports a typed
+        // error instead of running the application unregistered.
+        let app_registration = app
+            .register(None::<&gtk::gio::Cancellable>)
+            .err()
+            .map(|error| error.to_string());
         let events = Rc::new(RefCell::new(VecDeque::new()));
         // Report system light/dark transitions through the event stream
         // (CAP-004c): GTK's settings object owns the desktop preference.
@@ -1187,13 +1271,17 @@ impl GtkBackend {
         }
         Self {
             app,
+            app_registration,
             widgets: HashMap::new(),
             menus: HashMap::new(),
+            menu_item_homes: HashMap::new(),
+            menu_parents: HashMap::new(),
             context_menus: HashMap::new(),
             context_gestures: HashMap::new(),
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             tab_items: HashMap::new(),
+            completions: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
             events,
@@ -1205,6 +1293,68 @@ impl GtkBackend {
             window_hosts: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
+        }
+    }
+
+    /// Guards window creation against a failed `GApplication` registration
+    /// (PERF-005b/B-540): GTK only tracks windows for an application that
+    /// reached the primary-instance `startup` state, so the stored failure is
+    /// reported as a typed error instead of building a window the application
+    /// cannot own.
+    fn require_registered(&self) -> GuiResult<()> {
+        match &self.app_registration {
+            None => Ok(()),
+            Some(detail) => Err(GuiError::Backend(format!(
+                "GTK application registration failed ({detail}); the window cannot be created"
+            ))),
+        }
+    }
+
+    /// Registers the `SimpleAction` behind one menu row (MENU-002b/B-542):
+    /// activation reports the shared `MenuItemSelected`, and `accel` (an
+    /// already-validated GTK accelerator) becomes the row's shortcut.
+    fn register_menu_action(&mut self, menu_id: MenuId, item_id: MenuItemId, accel: Option<&str>) {
+        let action_name = menu_action_name(menu_id, item_id);
+        let action = gtk::gio::SimpleAction::new(&action_name, None);
+        let events = Rc::clone(&self.events);
+        action.connect_activate(move |_, _| {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
+        });
+        self.app.add_action(&action);
+        if let Some(accel) = accel {
+            self.app
+                .set_accels_for_action(&format!("app.{action_name}"), &[accel]);
+        }
+    }
+
+    /// Removes one row's action (and its accelerator) from the application
+    /// (MENU-002b/B-542).
+    fn drop_menu_item_action(&mut self, menu_id: MenuId, item_id: MenuItemId) {
+        let action_name = menu_action_name(menu_id, item_id);
+        self.app
+            .set_accels_for_action(&format!("app.{action_name}"), &[]);
+        self.app.remove_action(&action_name);
+    }
+
+    /// Drops one menu (and everything nested under it) from the bookkeeping
+    /// along with its rows' actions (MENU-002b/B-542).
+    fn drop_menu_subtree(&mut self, menu_id: MenuId) {
+        let Some(menu) = self.menus.remove(&menu_id) else {
+            return;
+        };
+        for slot in menu.slots {
+            match slot {
+                NativeMenuSlot::Item(item_id) => {
+                    self.menu_item_homes.remove(&item_id);
+                    self.drop_menu_item_action(menu_id, item_id);
+                }
+                NativeMenuSlot::Submenu(child_id) => {
+                    self.menu_parents.remove(&child_id);
+                    self.drop_menu_subtree(child_id);
+                }
+            }
         }
     }
 
@@ -1266,7 +1416,7 @@ impl GtkBackend {
                 }
                 ToolbarItem::Tool(tool) => {
                     let button = gtk::ToggleButton::new();
-                    button.set_child(Some(&toolbar_button_child(tool, mode)));
+                    button.set_child(Some(&toolbar_button_child(tool, mode)?));
                     // An icon-only tool keeps its label as the tooltip source
                     // (NPC-007 `ToolDisplay` contract).
                     let tooltip = tool.tooltip.clone().or_else(|| {
@@ -1465,6 +1615,189 @@ fn bridge_text_changes(
     }
 }
 
+/// INPUT-001a (B-532): the GTK `TextInput` completion mapping.
+///
+/// `GtkEntryCompletion` and its `GtkListStore` source are deprecated since
+/// GTK 4.10 — without a drop-in replacement (GTK points applications at
+/// custom popup implementations) — but they remain the supported entry
+/// completion control on every GTK 4 release, so the lane keeps the mapping
+/// the roadmap fixes (`docs/widget-expansion-roadmap.md`, "TextInput
+/// completion") and allows the deprecation here. The shared model stays
+/// untouched: this module only owns the native wiring.
+#[allow(deprecated)]
+mod text_completion {
+    use super::*;
+    use gtk::glib::SignalHandlerId;
+
+    /// The completion wiring installed on one `TextInput` (INPUT-001a/B-532).
+    ///
+    /// `session` tracks the shared popup-session contract: it turns on when
+    /// the stored list has a match for the current text (Escape, a focus
+    /// leave, or a match-less text change then reports
+    /// `UiEvent::SuggestionDismissed` exactly once, and a commit reports
+    /// `UiEvent::SuggestionSelected` instead). `composing` carries the B-225
+    /// IME guard: while a preedit is active the popup stays non-interactive
+    /// so Enter/Escape/navigation belong to the composition.
+    pub(super) struct NativeCompletion {
+        pub(super) completion: gtk::EntryCompletion,
+        changed_handler: SignalHandlerId,
+        escape: gtk::EventControllerKey,
+        focus: gtk::EventControllerFocus,
+    }
+
+    impl NativeCompletion {
+        /// Detaches the wiring from `entry` (list replacement or empty list).
+        pub(super) fn detach(self, entry: &gtk::Entry) {
+            entry.disconnect(self.changed_handler);
+            entry.remove_controller(&self.escape);
+            entry.remove_controller(&self.focus);
+            entry.set_completion(None::<&gtk::EntryCompletion>);
+        }
+    }
+
+    /// Whether a stored item matches the query: case-insensitive `starts_with`
+    /// on the trimmed text, the lane-owned filter the shared design fixes.
+    pub(super) fn completion_item_matches(item: &str, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        !query.is_empty() && item.to_lowercase().starts_with(&query)
+    }
+
+    /// Applies the B-225 IME guard: while a preedit is active the popup is
+    /// switched off (`popup-completion` false), so no completion key handling
+    /// competes with the composition; it is restored when the preedit ends.
+    pub(super) fn apply_ime_guard(completion: &gtk::EntryCompletion, composing: bool) {
+        completion.set_popup_completion(!composing);
+    }
+
+    /// Builds the completion for `entry` over a one-column `GtkListStore`.
+    pub(super) fn build(
+        entry: &gtk::Entry,
+        widget_id: WidgetId,
+        items: &[String],
+        events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    ) -> NativeCompletion {
+        let store = gtk::ListStore::new(&[gtk::glib::Type::STRING]);
+        for item in items {
+            store.insert_with_values(None, &[(0, item)]);
+        }
+
+        let completion = gtk::EntryCompletion::new();
+        completion.set_model(Some(&store));
+        completion.set_text_column(0);
+        // The shared contract: inline ("ghost text") completion stays off,
+        // the popup is the only surface.
+        completion.set_inline_completion(false);
+        completion.set_popup_completion(true);
+
+        let session = Rc::new(Cell::new(false));
+        let composing = Rc::new(Cell::new(false));
+
+        // Lane-owned filter: the same predicate the session tracking uses, so
+        // a non-empty match set always shows a row and an empty one never does.
+        {
+            let store = store.clone();
+            completion.set_match_func(move |_completion, key, iter| {
+                let item: String = store.get(iter, 0);
+                completion_item_matches(&item, key)
+            });
+        }
+
+        // Commit bridge: a selection is a notification, not a model write
+        // (INPUT-001), so the default text replacement is suppressed
+        // (`Propagation::Stop`) and the application applies the accepted text
+        // through `Ui::set_text`.
+        {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            completion.connect_match_selected(move |_completion, model, iter| {
+                let text: String = model.get(iter, 0);
+                session.set(false);
+                events
+                    .borrow_mut()
+                    .push_back(UiEvent::SuggestionSelected { widget_id, text });
+                gtk::glib::Propagation::Stop
+            });
+        }
+
+        // Dismissal bridge: Escape, a focus leave, or a text change that
+        // empties the match set closes the session exactly once. A text
+        // change that still matches keeps it open (the popup stays up).
+        let changed_handler = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let items = items.to_vec();
+            entry.connect_changed(move |value| {
+                let text = value.text().to_string();
+                let matched = items
+                    .iter()
+                    .any(|item| completion_item_matches(item, &text));
+                if matched {
+                    session.set(true);
+                } else if session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+            })
+        };
+        let escape = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            keys.connect_key_pressed(move |_controller, key, _keycode, _state| {
+                // Escape cancels the suggestion session; the entry still sees
+                // the stroke (Proceed) so its own cancel behaviour is intact.
+                if key == gtk::gdk::Key::Escape && session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+                gtk::glib::Propagation::Proceed
+            });
+            entry.add_controller(keys.clone());
+            keys
+        };
+        let focus = {
+            let session = Rc::clone(&session);
+            let events = Rc::clone(events);
+            let focus = gtk::EventControllerFocus::new();
+            focus.connect_leave(move |_| {
+                // A click elsewhere (or any focus move) closes the popup
+                // without acceptance.
+                if session.replace(false) {
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::SuggestionDismissed { widget_id });
+                }
+            });
+            entry.add_controller(focus.clone());
+            focus
+        };
+
+        // B-225 guard: observe the entry's own IM context (the one the
+        // CAP-002c bridge already reports from) and keep the popup
+        // non-interactive while a preedit is active.
+        if let Some(im_context) = find_text_control_im_context(entry.upcast_ref()) {
+            let completion = completion.clone();
+            let composing = Rc::clone(&composing);
+            im_context.connect_preedit_changed(move |context| {
+                let active = !context.preedit_string().0.is_empty();
+                if composing.replace(active) != active {
+                    apply_ime_guard(&completion, active);
+                }
+            });
+        }
+
+        NativeCompletion {
+            completion,
+            changed_handler,
+            escape,
+            focus,
+        }
+    }
+}
+
 /// Applies a portable `ImageFit` to a GTK picture (PG-102).
 ///
 /// `ContentFit` has no natural-size value, so `ImageFit::None` reports the
@@ -1505,8 +1838,21 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
 /// The raster is the 1x `IconSize::Small` variant (16 logical px) with the
 /// palette resolved for `mode`, so a tool strip follows the active theme the
 /// same way `Ui::stock_icon` does; GTK scales the texture for HiDPI displays.
-fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> gtk::Image {
+///
+/// PERF-005b/B-540: `Pixbuf::from_mut_slice` panics on zero dimensions or an
+/// undersized raster, so a malformed art-provider raster becomes a typed
+/// error instead.
+fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
     let icon = crate::artprov::render_stock_icon(role, IconSize::Small, mode, 1);
+    let (width, height) = (icon.width as usize, icon.height as usize);
+    if width == 0 || height == 0 || icon.pixels.len() != width * height * 4 {
+        return Err(GuiError::Backend(format!(
+            "GTK toolbar icon raster is malformed ({}x{}, {} bytes)",
+            icon.width,
+            icon.height,
+            icon.pixels.len()
+        )));
+    }
     let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_mut_slice(
         icon.pixels,
         gtk::gdk_pixbuf::Colorspace::Rgb,
@@ -1516,19 +1862,20 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> gtk::Image {
         icon.height as i32,
         (icon.width * 4) as i32,
     );
-    gtk::Image::from_pixbuf(Some(&pixbuf))
+    Ok(gtk::Image::from_pixbuf(Some(&pixbuf)))
 }
 
 /// Composes the button child for one toolbar tool (B-483): the art-provider
 /// image, the label, or both, per `ToolDisplay`. A tool without an icon falls
 /// back to its label so `IconOnly` never renders an empty button.
-fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> gtk::Widget {
+fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<gtk::Widget> {
     let label = gtk::Label::new(Some(&tool.label));
     let icon = tool
         .icon
         .filter(|_| tool.display != ToolDisplay::TextOnly)
-        .map(|role| toolbar_icon_image(role, mode));
-    match (icon, tool.display) {
+        .map(|role| toolbar_icon_image(role, mode))
+        .transpose()?;
+    Ok(match (icon, tool.display) {
         (Some(image), ToolDisplay::IconOnly) => image.upcast(),
         (Some(image), _) => {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -1537,7 +1884,7 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> gtk::Widge
             row.upcast()
         }
         (None, _) => label.upcast(),
-    }
+    })
 }
 
 impl Backend for GtkBackend {
@@ -1545,6 +1892,10 @@ impl Backend for GtkBackend {
         let events = Rc::clone(&self.events);
         let native = match spec.kind {
             WidgetKind::Window => {
+                // PERF-005b/B-540: a window for an unregistered application
+                // is not tracked by GTK; report the registration failure as a
+                // typed error instead.
+                self.require_registered()?;
                 let win = gtk::ApplicationWindow::new(&self.app);
                 let (width, height) = spec.size.unwrap_or((640, 480));
                 win.set_default_size(width, height);
@@ -2546,6 +2897,12 @@ impl Backend for GtkBackend {
                 })
             }
             WidgetKind::Canvas => {
+                // PERF-005b/B-540: refuse a spec surface the lane cannot
+                // rasterize before any state is built (the shared model
+                // already validates the buffer length).
+                if let Some(surface) = &spec.canvas_surface {
+                    canvas_surface_raster_geometry(surface)?;
+                }
                 let area = gtk::DrawingArea::new();
                 area.set_content_width(320);
                 area.set_content_height(200);
@@ -2743,6 +3100,11 @@ impl Backend for GtkBackend {
             // Compose the native buttons from the declarative rows (B-435).
             self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
         }
+        if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
+            // INPUT-001a (B-532): a declarative completion list applies after
+            // registration like the other creation-time spec fields.
+            let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
+        }
         if spec.kind == WidgetKind::Tabs {
             // Labels supplied in the creation spec apply as pages attach;
             // `set_tab_items` updates the same list (B-349).
@@ -2780,8 +3142,15 @@ impl Backend for GtkBackend {
         // built from it in `attach_menu_to_window`. A private empty model
         // there left every attached GTK menu bar (paint, notepad, file
         // manager, menu example) rendering no entries at all.
+        // B-542: `slots` records the model order for the dynamic operations.
         let items = gtk::gio::Menu::new();
-        self.menus.insert(menu_id, NativeMenu { items });
+        self.menus.insert(
+            menu_id,
+            NativeMenu {
+                items,
+                slots: Vec::new(),
+            },
+        );
         Ok(())
     }
 
@@ -2792,7 +3161,7 @@ impl Backend for GtkBackend {
         _slot_id: MenuItemId,
         text: &str,
     ) -> GuiResult<()> {
-        let Some(parent) = self.menus.get(&parent_id) else {
+        let Some(parent) = self.menus.get_mut(&parent_id) else {
             return Err(GuiError::Backend(format!(
                 "Parent menu not found: {}",
                 parent_id.0
@@ -2804,7 +3173,17 @@ impl Backend for GtkBackend {
         let label =
             crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
         parent.items.append_submenu(Some(&label), &items);
-        self.menus.insert(submenu_id, NativeMenu { items });
+        // B-542: the parent slot records where the submenu sits, so
+        // `remove_submenu` can detach it again.
+        parent.slots.push(NativeMenuSlot::Submenu(submenu_id));
+        self.menus.insert(
+            submenu_id,
+            NativeMenu {
+                items,
+                slots: Vec::new(),
+            },
+        );
+        self.menu_parents.insert(submenu_id, parent_id);
         Ok(())
     }
 
@@ -2815,51 +3194,147 @@ impl Backend for GtkBackend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
+        // Validate the shortcut before touching the model (MENU-002b/B-542):
+        // a rejected accelerator leaves no dangling row.
+        let accel = menu_accelerator(shortcut)?;
         let Some(menu) = self.menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
-        let action_name = format!("menu_{}_{}", menu_id.0, item_id.0);
-        let detailed = format!("app.{action_name}");
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         // Shared labels mark access keys with `&`; GTK underlines the
         // character after `_` (FS-312).
         let label =
             crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
         menu.items.append(Some(&label), Some(&detailed));
+        menu.slots.push(NativeMenuSlot::Item(item_id));
 
-        let action = gtk::gio::SimpleAction::new(&action_name, None);
-        let events = Rc::clone(&self.events);
-        action.connect_activate(move |_, _| {
-            events
-                .borrow_mut()
-                .push_back(UiEvent::MenuItemSelected { menu_id, item_id });
-        });
-        self.app.add_action(&action);
+        self.menu_item_homes.insert(item_id, menu_id);
+        self.register_menu_action(menu_id, item_id, accel.as_deref());
+        Ok(())
+    }
 
-        if let Some(value) = shortcut {
-            let Some(accel) = to_gtk_accelerator(value) else {
-                return Err(GuiError::Backend(format!(
-                    "Invalid shortcut format: {value}"
-                )));
-            };
-            self.app.set_accels_for_action(&detailed, &[accel.as_str()]);
+    fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_homes.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(menu) = self.menus.get(&menu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let Some(position) = menu
+            .slots
+            .iter()
+            .position(|slot| *slot == NativeMenuSlot::Item(item_id))
+        else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        // A `gio::Menu` row is immutable once appended, so a relabel is a
+        // remove + insert at the same position; the action (and its
+        // accelerator) is untouched.
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
+        menu.items.remove(position as i32);
+        menu.items
+            .insert(position as i32, Some(&label), Some(&detailed));
+        Ok(())
+    }
+
+    fn insert_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        index: usize,
+        text: &str,
+        shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        // Validate before mutating (MENU-002b/B-542); an index past the end
+        // appends, matching the shared rule.
+        let accel = menu_accelerator(shortcut)?;
+        let Some(menu) = self.menus.get_mut(&menu_id) else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        let position = index.min(menu.slots.len());
+        let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
+        let label =
+            crate::menus::translate_access_keys(text, crate::menus::AccessKeyStyle::Underscore);
+        menu.items
+            .insert(position as i32, Some(&label), Some(&detailed));
+        menu.slots.insert(position, NativeMenuSlot::Item(item_id));
+
+        self.menu_item_homes.insert(item_id, menu_id);
+        self.register_menu_action(menu_id, item_id, accel.as_deref());
+        Ok(())
+    }
+
+    fn remove_menu_item(&mut self, item_id: MenuItemId) -> GuiResult<()> {
+        let Some(menu_id) = self.menu_item_homes.remove(&item_id) else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        if let Some(menu) = self.menus.get_mut(&menu_id) {
+            if let Some(position) = menu
+                .slots
+                .iter()
+                .position(|slot| *slot == NativeMenuSlot::Item(item_id))
+            {
+                menu.items.remove(position as i32);
+                menu.slots.remove(position);
+            }
         }
+        self.drop_menu_item_action(menu_id, item_id);
+        Ok(())
+    }
 
+    fn remove_submenu(&mut self, submenu_id: MenuId) -> GuiResult<()> {
+        let Some(parent_id) = self.menu_parents.remove(&submenu_id) else {
+            return Err(GuiError::Backend(format!(
+                "Submenu not found: {}",
+                submenu_id.0
+            )));
+        };
+        if let Some(parent) = self.menus.get_mut(&parent_id) {
+            if let Some(position) = parent
+                .slots
+                .iter()
+                .position(|slot| *slot == NativeMenuSlot::Submenu(submenu_id))
+            {
+                parent.items.remove(position as i32);
+                parent.slots.remove(position);
+            }
+        }
+        // Detach the whole subtree: its rows, their actions, and any nested
+        // submenus leave with it (mirrors the shared `remove_submenu` rule).
+        self.drop_menu_subtree(submenu_id);
         Ok(())
     }
 
     fn set_menu_item_enabled(&mut self, item_id: MenuItemId, enabled: bool) -> GuiResult<()> {
         // GTK4 menus are action-based, so item sensitivity lives on the
         // item's `SimpleAction` (named `menu_<menu>_<item>`); there is no
-        // widget flag to toggle. The action map is queried per menu.
-        let menu_ids: Vec<MenuId> = self.menus.keys().copied().collect();
-        for menu_id in menu_ids {
-            let name = format!("menu_{}_{}", menu_id.0, item_id.0);
-            if let Some(action) = self.app.lookup_action(&name) {
-                if let Ok(action) = action.downcast::<gtk::gio::SimpleAction>() {
-                    action.set_enabled(enabled);
-                    return Ok(());
-                }
+        // widget flag to toggle (B-306; the row lookup is B-542's record).
+        let Some(menu_id) = self.menu_item_homes.get(&item_id).copied() else {
+            return Err(GuiError::Backend(format!(
+                "Menu item not found: {}",
+                item_id.0
+            )));
+        };
+        let name = menu_action_name(menu_id, item_id);
+        if let Some(action) = self.app.lookup_action(&name) {
+            if let Ok(action) = action.downcast::<gtk::gio::SimpleAction>() {
+                action.set_enabled(enabled);
+                return Ok(());
             }
         }
         Err(GuiError::Backend(format!(
@@ -3028,6 +3503,37 @@ impl Backend for GtkBackend {
             _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
         }
 
+        Ok(())
+    }
+
+    #[allow(deprecated)] // `GtkEntryCompletion` is deprecated since 4.10 (B-532 note above).
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let NativeWidget::TextInput(entry) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_text_completion_items"));
+        };
+        let entry = entry.clone();
+
+        // Replace (or clear) the previous wiring first: the old `changed`,
+        // key, and focus handlers are disconnected so a re-set list cannot
+        // stack handlers and double-report events.
+        if let Some(previous) = self.completions.remove(&widget_id) {
+            previous.detach(&entry);
+        }
+        if items.is_empty() {
+            // An empty list means completion is off (shared contract).
+            return Ok(());
+        }
+
+        let native = text_completion::build(&entry, widget_id, items, &self.events);
+        entry.set_completion(Some(&native.completion));
+        self.completions.insert(widget_id, native);
         Ok(())
     }
 
@@ -4132,6 +4638,10 @@ impl Backend for GtkBackend {
         let NativeWidget::Canvas(area) = widget else {
             return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
         };
+        // PERF-005b/B-540: refuse a surface the X11/cairo raster pipeline
+        // cannot take before touching backend state, so a refusal leaves the
+        // previously stored surface (if any) in place.
+        canvas_surface_raster_geometry(surface)?;
         if let Some(cell) = self.canvas_surfaces.get(&widget_id) {
             *cell.borrow_mut() = Some(surface.clone());
             area.queue_draw();
@@ -4280,6 +4790,8 @@ impl Backend for GtkBackend {
 
         self.widgets.remove(&widget_id);
         self.window_hosts.remove(&widget_id);
+        // INPUT-001a (B-532): the completion wiring goes with the widget.
+        self.completions.remove(&widget_id);
         Ok(())
     }
 
@@ -5010,6 +5522,160 @@ mod tests {
                 .iter()
                 .any(|event| matches!(event, UiEvent::Char { .. })),
             "programmatic text does not fabricate commits"
+        );
+    }
+
+    /// INPUT-001a (B-532): the GTK completion mapping - a one-column store
+    /// behind `GtkEntryCompletion` (inline completion off), the lane filter
+    /// (case-insensitive prefix on the trimmed query), the commit bridge
+    /// (`match-selected` reports `SuggestionSelected` and suppresses GTK's
+    /// own text replacement), the dismissal bridge (Escape and an emptied
+    /// match set report exactly one `SuggestionDismissed` per session), and
+    /// the B-225 IME popup guard.
+    #[test]
+    #[allow(deprecated)] // The mapping intentionally uses `GtkEntryCompletion` (see `text_completion`).
+    fn text_completion_maps_the_shared_contract() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 67, WidgetKind::TextInput, None);
+        let button = create(&mut backend, 68, WidgetKind::Button, Some("b"));
+
+        // Kind and existence guards.
+        assert!(matches!(
+            backend.set_text_completion_items(button, &["x".to_owned()]),
+            Err(GuiError::UnsupportedWidget("set_text_completion_items"))
+        ));
+        assert!(matches!(
+            backend.set_text_completion_items(WidgetId(9_999), &["x".to_owned()]),
+            Err(GuiError::WidgetNotFound(9_999))
+        ));
+
+        let items = ["alpha".to_owned(), "beta".to_owned(), "Gamma".to_owned()];
+        backend
+            .set_text_completion_items(input, &items)
+            .expect("a TextInput accepts completion items");
+
+        let entry = match backend.widgets.get(&input).expect("widget exists") {
+            NativeWidget::TextInput(entry) => entry.clone(),
+            _ => panic!("expected a text input"),
+        };
+        let completion = entry
+            .completion()
+            .expect("the entry carries the completion");
+        assert!(
+            !completion.is_inline_completion(),
+            "inline completion stays off"
+        );
+        assert!(completion.is_popup_completion(), "the popup is the surface");
+        assert_eq!(completion.text_column(), 0, "one text column");
+        let model = completion.model().expect("the completion binds the store");
+        assert_eq!(
+            model.iter_n_children(None::<&gtk::TreeIter>),
+            3,
+            "all items stored"
+        );
+
+        // The lane filter: case-insensitive prefix on the trimmed query.
+        assert!(text_completion::completion_item_matches("alpha", " AL"));
+        assert!(text_completion::completion_item_matches("Gamma", "gam"));
+        assert!(!text_completion::completion_item_matches("beta", "al"));
+        assert!(!text_completion::completion_item_matches("beta", "  "));
+
+        // A matching text opens a session; a commit reports
+        // `SuggestionSelected` and leaves the entry text for the application
+        // to apply (the shared "notification, not a model write" rule).
+        backend.set_text(input, "al").expect("set text");
+        let _ = events(&mut backend);
+        let iter = model.iter_first().expect("a first row");
+        let handled = completion.emit_by_name::<bool>("match-selected", &[&model, &iter]);
+        assert!(
+            handled,
+            "the lane handles the selection (GTK's text replacement suppressed)"
+        );
+        let seen = events(&mut backend);
+        assert!(
+            seen.iter().any(|event| matches!(
+                event,
+                UiEvent::SuggestionSelected { widget_id, text }
+                    if *widget_id == input && text == "alpha"
+            )),
+            "the commit bridges to SuggestionSelected: {seen:?}"
+        );
+        assert_eq!(
+            entry.text().as_str(),
+            "al",
+            "the entry text is untouched until the application applies it"
+        );
+
+        // The commit ended the session, so a later match-less text change is
+        // not a dismissal (never follows a selection for the same session).
+        backend.set_text(input, "zz").expect("set text");
+        let seen = events(&mut backend);
+        assert!(
+            !seen.iter().any(|event| matches!(
+                event,
+                UiEvent::SuggestionDismissed { widget_id } if *widget_id == input
+            )),
+            "no dismissal after a commit: {seen:?}"
+        );
+
+        // A fresh session dismisses exactly once when the match set empties.
+        backend.set_text(input, "be").expect("set text");
+        let _ = events(&mut backend);
+        backend.set_text(input, "zzz").expect("set text");
+        let seen = events(&mut backend);
+        let dismissals = seen
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    UiEvent::SuggestionDismissed { widget_id } if *widget_id == input
+                )
+            })
+            .count();
+        assert_eq!(dismissals, 1, "one dismissal per session: {seen:?}");
+
+        // A re-set list replaces the wiring instead of stacking handlers
+        // (a second Escape-style dismissal cannot double-report); the
+        // replacement binds only the new list.
+        backend
+            .set_text_completion_items(input, &["one".to_owned()])
+            .expect("replacing the list is accepted");
+        let replacement = entry
+            .completion()
+            .expect("the entry carries the replacement");
+        assert_ne!(
+            completion, replacement,
+            "the completion object was replaced"
+        );
+        let replacement_model = replacement.model().expect("the replacement binds a model");
+        assert_eq!(
+            replacement_model.iter_n_children(None::<&gtk::TreeIter>),
+            1,
+            "the replacement stores only the new list"
+        );
+
+        // IME guard (B-225): the popup is non-interactive while a preedit is
+        // active and restored when the composition ends.
+        text_completion::apply_ime_guard(&replacement, true);
+        assert!(
+            !replacement.is_popup_completion(),
+            "the popup is off during a preedit"
+        );
+        text_completion::apply_ime_guard(&replacement, false);
+        assert!(
+            replacement.is_popup_completion(),
+            "the popup returns after the preedit"
+        );
+
+        // An empty list turns completion off and detaches the wiring.
+        backend
+            .set_text_completion_items(input, &[])
+            .expect("clearing is accepted");
+        assert!(
+            entry.completion().is_none(),
+            "an empty list detaches the completion"
         );
     }
 
@@ -6001,6 +6667,130 @@ mod tests {
         assert_eq!(label, "New");
     }
 
+    /// MENU-002b (B-542): the dynamic-menu mapping updates the live
+    /// `gio::Menu` model in place - relabel keeps the position and the row's
+    /// action, insert lands at the requested index (past the end appends),
+    /// remove drops the row and its action, and `remove_submenu` detaches a
+    /// subtree (rows and actions) from its parent slot.
+    #[test]
+    fn dynamic_menu_items_update_the_gio_models() {
+        use gtk::gio::prelude::*;
+
+        let mut backend = backend();
+        let menu = MenuId(10);
+        backend.create_menu(menu).unwrap();
+        backend
+            .create_menu_item(menu, MenuItemId(90), "New", Some("Ctrl+N"))
+            .unwrap();
+        backend
+            .create_menu_item(menu, MenuItemId(91), "Open", None)
+            .unwrap();
+
+        let labels = |backend: &GtkBackend| -> Vec<String> {
+            let menu = backend.menus.get(&menu).expect("the menu exists");
+            (0..menu.items.n_items())
+                .map(|index| {
+                    menu.items
+                        .item_attribute_value(index, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+                        .and_then(|value| value.get::<String>())
+                        .expect("every row keeps its label")
+                })
+                .collect()
+        };
+        assert_eq!(labels(&backend), vec!["New".to_owned(), "Open".to_owned()]);
+
+        // Relabel in place: the slot and the row's action survive.
+        backend
+            .set_menu_item_text(MenuItemId(90), "New Document")
+            .unwrap();
+        assert_eq!(
+            labels(&backend),
+            vec!["New Document".to_owned(), "Open".to_owned()]
+        );
+        assert!(
+            backend.app.lookup_action("menu_10_90").is_some(),
+            "the relabel keeps the row's action"
+        );
+
+        // Insert in the middle; an index past the end appends.
+        backend
+            .insert_menu_item(menu, MenuItemId(92), 1, "Open Recent", None)
+            .unwrap();
+        assert_eq!(
+            labels(&backend),
+            vec![
+                "New Document".to_owned(),
+                "Open Recent".to_owned(),
+                "Open".to_owned()
+            ]
+        );
+        backend
+            .insert_menu_item(menu, MenuItemId(93), 99, "Quit", Some("Ctrl+Q"))
+            .unwrap();
+        assert_eq!(
+            labels(&backend).len(),
+            4,
+            "a stale index appends: {:?}",
+            labels(&backend)
+        );
+
+        // Remove drops the row and its action.
+        backend.remove_menu_item(MenuItemId(93)).unwrap();
+        assert_eq!(labels(&backend).len(), 3);
+        assert!(
+            backend.app.lookup_action("menu_10_93").is_none(),
+            "the removed row's action is gone"
+        );
+
+        // Unknown ids and menus are typed backend errors.
+        assert!(matches!(
+            backend.set_menu_item_text(MenuItemId(999), "x"),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.remove_menu_item(MenuItemId(999)),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.insert_menu_item(MenuId(999), MenuItemId(94), 0, "x", None),
+            Err(GuiError::Backend(_))
+        ));
+
+        // Submenu detach: the Recent subtree leaves the model and its
+        // actions leave the application; a second detach is refused.
+        let recent = MenuId(11);
+        backend
+            .add_submenu(menu, recent, MenuItemId(95), "Recent")
+            .unwrap();
+        backend
+            .create_menu_item(recent, MenuItemId(96), "a.txt", None)
+            .unwrap();
+        assert!(backend.app.lookup_action("menu_11_96").is_some());
+        backend.remove_submenu(recent).unwrap();
+        assert!(
+            !backend.menus.contains_key(&recent),
+            "the detached submenu leaves the menu map"
+        );
+        assert!(
+            backend.app.lookup_action("menu_11_96").is_none(),
+            "the subtree's actions are dropped with it"
+        );
+        assert_eq!(
+            labels(&backend).len(),
+            3,
+            "the parent returns to its own rows: {:?}",
+            labels(&backend)
+        );
+        assert!(matches!(
+            backend.remove_submenu(recent),
+            Err(GuiError::Backend(_))
+        ));
+        assert!(matches!(
+            backend.remove_submenu(menu),
+            Err(GuiError::Backend(_))
+        ));
+    }
+
     /// X11/XTest entry points for the real-keyboard smoke below (B-497).
     /// Declared inside the test module so the library keeps no link-time X11
     /// dependency; the GTK CI cell installs `libxtst-dev` for this test.
@@ -6293,56 +7083,87 @@ mod tests {
         );
     }
 
-    /// TEMPORARY PROBE (B-540 scoping; delete before finishing).
+    /// PERF-005b (B-540): a canvas surface the X11/cairo raster pipeline
+    /// cannot take is refused with a typed error at both entry points, and a
+    /// refusal leaves the previously stored surface in place.
     #[test]
-    fn probe_duplicate_registration_and_window_creation() {
-        gtk::init().expect("GTK test display must be available");
-        let id = format!("com.native_gui_rs.probe.dup.{}", std::process::id());
-        let first = GtkBackend::new(&id);
-        let second = GtkBackend::new(&id);
-        eprintln!("PROBE first registered={}", first.app.is_registered());
-        eprintln!("PROBE second registered={}", second.app.is_registered());
-        let re = second.app.register(None::<&gtk::gio::Cancellable>);
-        eprintln!("PROBE second re-register = {re:?}");
-        let mut second = second;
-        let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Window);
-        let created = second.create_widget(&spec);
-        eprintln!("PROBE second window create = {created:?}");
-        let shown = second.show(WidgetId(1));
-        eprintln!("PROBE second show = {shown:?}");
+    fn oversized_canvas_surface_is_refused_with_a_typed_error() {
+        let mut backend = backend();
+        let canvas = create(&mut backend, 80, WidgetKind::Canvas, None);
+
+        // 32767 px is the largest edge cairo rasterizes (probed on the wave
+        // host); 32768 is the first refused one.
+        let limit = CanvasSurface::from_rgba(32_767, 1, vec![0u8; 32_767 * 4])
+            .expect("the shared model accepts the limit surface");
+        backend
+            .set_canvas_surface(canvas, &limit)
+            .expect("the largest rasterizable surface lands");
+
+        let oversized = CanvasSurface::from_rgba(32_768, 1, vec![0u8; 32_768 * 4])
+            .expect("the shared model has no raster limit of its own");
+        let err = backend
+            .set_canvas_surface(canvas, &oversized)
+            .expect_err("a surface above the raster limit is refused");
+        let GuiError::Backend(message) = err else {
+            panic!("expected a typed backend error, got {err:?}")
+        };
+        assert!(
+            message.contains("raster limit"),
+            "the message names the raster limit: {message}"
+        );
+        let stored = backend
+            .canvas_surfaces
+            .get(&canvas)
+            .expect("the canvas keeps its surface cell")
+            .borrow()
+            .clone();
+        assert_eq!(
+            stored.as_ref(),
+            Some(&limit),
+            "the refusal is transactional: the stored surface is unchanged"
+        );
+
+        // Creation refuses the same surface before building any state.
+        let mut spec = WidgetSpec::new(WidgetId(81), WidgetKind::Canvas);
+        spec.canvas_surface = Some(oversized);
+        let err = backend
+            .create_widget(&spec)
+            .expect_err("creation refuses the un-rasterizable surface");
+        assert!(matches!(err, GuiError::Backend(_)), "typed: {err:?}");
+        assert!(
+            !backend.widgets.contains_key(&WidgetId(81)),
+            "no widget was registered for the refused spec"
+        );
     }
 
-    /// TEMPORARY PROBE (B-540 scoping; delete before finishing).
+    /// PERF-005b (B-540): a backend whose `GApplication` failed to register
+    /// (a colliding id) reports a typed error for window creation instead of
+    /// running the window outside the application; the registering backend
+    /// keeps creating windows.
     #[test]
-    fn probe_cairo_raster_limits() {
-        for width in [320u32, 32767, 32768, 40000] {
-            let stride = gtk::cairo::Format::ARgb32.stride_for_width(width);
-            eprintln!("PROBE stride_for_width({width}) = {stride:?}");
-        }
-        let tall = gtk::cairo::ImageSurface::create_for_data(
-            vec![0u8; 40000 * 4],
-            gtk::cairo::Format::ARgb32,
-            1,
-            40000,
-            4,
+    fn failed_app_registration_reports_a_typed_error() {
+        // GTK is process-global: when a parallel test already initialized it,
+        // `gtk::init` reports the main-context acquire race. The backend only
+        // needs GTK to be initialized at all, so the result is not asserted.
+        let _ = gtk::init();
+        let id = format!("com.native_gui_rs.tests.dupb{}", std::process::id());
+        let mut winner = GtkBackend::new(&id);
+        let mut loser = GtkBackend::new(&id);
+
+        winner
+            .create_widget(&WidgetSpec::new(WidgetId(1), WidgetKind::Window))
+            .expect("the first registration wins the bus name");
+
+        let err = loser
+            .create_widget(&WidgetSpec::new(WidgetId(2), WidgetKind::Window))
+            .expect_err("the losing registration cannot host windows");
+        let GuiError::Backend(message) = err else {
+            panic!("expected a typed backend error, got {err:?}")
+        };
+        assert!(
+            message.contains("registration"),
+            "the message names the registration failure: {message}"
         );
-        eprintln!(
-            "PROBE create_for_data(1x40000, full buffer) = {:?}",
-            tall.map(|surface| surface.width())
-        );
-        let wide = gtk::cairo::ImageSurface::create_for_data(
-            vec![0u8; 40000 * 4],
-            gtk::cairo::Format::ARgb32,
-            40000,
-            1,
-            160000,
-        );
-        eprintln!(
-            "PROBE create_for_data(40000x1, full buffer) = {:?}",
-            wide.map(|surface| surface.width())
-        );
-        let huge_stride = gtk::cairo::Format::ARgb32.stride_for_width(u32::MAX);
-        eprintln!("PROBE stride_for_width(u32::MAX) = {huge_stride:?}");
     }
 }
 
