@@ -10,7 +10,7 @@ Adds a shared widget end-to-end (or ports one to a missing backend) following th
 
 ## Before you start
 
-Read `docs/widget-expansion-roadmap.md` — it is the source of truth for widget design: GTK4/Win32 control mapping, metadata fields, event expectations, and example/test plans. Do not invent API that is not listed there.
+Read `docs/roadmaps/widget-expansion-roadmap.md` — it is the source of truth for widget design: GTK4/Win32 control mapping, metadata fields, event expectations, and example/test plans. Do not invent API that is not listed there.
 
 Query the read-only tools first: `widget_catalog` (the portable kinds) and `example_parity` (current `gui_*`/`mock_*` twin coverage) — `cargo run -p ngrs-mcp -- --tool widget_catalog`; see `tools/mcp/README.md` for the full tool surface.
 
@@ -24,7 +24,7 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 6. **`src/backend/windows_win32.rs`** — add the `WidgetKind::X` arm in `create_widget`, a default size in the `match kind` of the default-size helper, `set_*` apply logic, and (for event-emitting widgets) a notification-code arm near the bottom of the file.
 7. **Example** — `examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`). Model it on `examples/gui_widget_button.rs`. Headless coverage lives in tests, not in `mock_*` example binaries.
 8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `src/widgets.rs`/`src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
-9. **Docs** — update `docs/widget-reference.md`, the README widget table, and mark the widget done in `docs/widget-expansion-roadmap.md`.
+9. **Docs** — update `docs/reference/widget-reference.md`, the README widget table, and mark the widget done in `docs/roadmaps/widget-expansion-roadmap.md`.
 
 ## Cocoa (macOS, in development)
 
@@ -61,7 +61,7 @@ Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior 
 | `ListView` | `gtk::ListBox` | row-selected → `SelectionChanged` |
 | `TreeView` | `gtk::TextView` (read-only) | — |
 
-Win32 mappings live in `src/backend/windows_win32.rs`; full per-widget design notes are in `docs/widget-expansion-roadmap.md`.
+Win32 mappings live in `src/backend/windows_win32.rs`; full per-widget design notes are in `docs/roadmaps/widget-expansion-roadmap.md`.
 
 ## Events
 

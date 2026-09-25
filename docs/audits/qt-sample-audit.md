@@ -158,7 +158,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
    mirrors the already-proven WYSIWYG command/history pattern.
 4. **INPUT-001** (completion) and **CAL-001** (month grid) are the two larger
    widget programs; run CAL-001 doc-first through
-   `docs/widget-expansion-roadmap.md` before code.
+   `docs/roadmaps/widget-expansion-roadmap.md` before code.
 5. **ASYNC-003…006** examples as capacity allows on top of the shipped
    `UiProxy`; **WSTATE-001**, **CAP-024**, **CAP-025**, **CAP-026** and
    **TREE-001** are the remaining polish/backlog stream.

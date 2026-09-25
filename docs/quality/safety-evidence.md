@@ -176,13 +176,21 @@ family below.
    that runs on both paths; the read side bounds its slice by `GlobalSize` and
    stops at the first NUL.
 
-Residual (filed as B-556 - another lane owns the file):
-`attach_background_brush` deletes the previous brush **before** creating the
-replacement, so a failed `CreateSolidBrush` leaves the freed handle parked in
-`NGRS_BG_BRUSH` until the window dies. GDI calls with a deleted handle fail
-softly, so this is a degraded-rendering path under GDI exhaustion rather than
-memory unsafety, but `apply_widget_font`'s create-then-swap order is the safe
-shape to copy.
+Resolved (B-556, fixed 2026-09-25 by the L1 win32 lane):
+`attach_background_brush` now uses `apply_widget_font`'s create-then-swap
+order - the replacement `CreateSolidBrush` is created and stored in
+`NGRS_BG_BRUSH` before the previous handle is released, and a failed store
+releases the replacement and keeps the previous (still-live) brush attached -
+so no path can park a freed handle in the property. The `WM_DESTROY` and
+`remove()` reclamation sites now also `RemovePropW` the slot after
+`DeleteObject`, matching `detach_background_brush`. Runtime evidence:
+`background_brush_swap_releases_the_previous_handle` (after a swap the
+property names a live brush and the previous handle is released only once the
+replacement is stored) and the extended
+`gdi_exhaustion_surfaces_as_typed_errors_and_recovers` (under a filled GDI
+quota the failed replacement leaves the previous, still-live brush attached).
+GDI calls on deleted handles fail softly, so memory safety was never at stake,
+but the degraded-rendering window under GDI exhaustion is now closed.
 
 ### Cocoa verdicts
 

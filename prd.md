@@ -397,7 +397,7 @@ GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns m
 - **Description**: As a developer, I want theme primitives plus system theme detection so apps look consistent and respect light/dark preferences.
 - **Acceptance criteria**:
   - A `Theme` structure carries palette and spacing primitives.
-  - Light and dark variants apply to every widget whose kind accepts `set_background_color`; the widget set is documented in `docs/widget-reference.md`.
+  - Light and dark variants apply to every widget whose kind accepts `set_background_color`; the widget set is documented in `docs/reference/widget-reference.md`.
   - Runtime theme changes update the UI without a process restart.
 
 ### 10.14. Make apps accessible by keyboard and assistive technology
@@ -444,7 +444,7 @@ GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns m
 - **Description**: As a library maintainer, I want docs-first delivery with paired examples and an enforced parity gate for every widget.
 - **Acceptance criteria**:
   - Every widget has a native (`gui_widget_<name>`) and a headless (`mock_widget_<name>`) example.
-  - `docs/widget-reference.md` and the README widget table match the widget set.
+  - `docs/reference/widget-reference.md` and the README widget table match the widget set.
   - A widget is only considered done with Mock, GTK, and Win32 parity, with Cocoa parity required for v1.0.
   - Mock snapshot tests cover at least 15 widgets and prevent visual regressions.
 

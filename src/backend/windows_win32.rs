@@ -7,7 +7,7 @@ use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
-use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR, PWSTR};
+use windows::core::{w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
     HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
@@ -34,7 +34,7 @@ use windows::Win32::Graphics::GdiPlus::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemAlloc, CoTaskMemFree, CoUninitialize, IDispatch,
     IDispatch_Impl, IEnumString, IEnumString_Impl, ITypeInfo, CLSCTX_INPROC_SERVER,
-    COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO,
+    COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, SAFEARRAY,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -43,8 +43,11 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
+use windows::Win32::System::Ole::{SafeArrayCreateVector, SafeArrayDestroy, SafeArrayPutElement};
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4};
+use windows::Win32::System::Variant::{
+    VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
+};
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CreateStdAccessibleObject, IAccessible, IAccessible_Impl,
     IRawElementProviderSimple, IRawElementProviderSimple_Impl, LresultFromObject, ProviderOptions,
@@ -68,6 +71,19 @@ use windows::Win32::UI::Accessibility::{
     ROLE_SYSTEM_SEPARATOR, ROLE_SYSTEM_SLIDER, ROLE_SYSTEM_SPINBUTTON, ROLE_SYSTEM_STATICTEXT,
     ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_TOOLBAR, ROLE_SYSTEM_WINDOW,
     UIA_CONTROLTYPE_ID, UIA_PATTERN_ID, UIA_PROPERTY_ID,
+};
+use windows::Win32::UI::Accessibility::{
+    IRawElementProviderFragment, IRawElementProviderFragmentRoot,
+    IRawElementProviderFragmentRoot_Impl, IRawElementProviderFragment_Impl, IScrollItemProvider,
+    IScrollItemProvider_Impl, ISelectionItemProvider, ISelectionItemProvider_Impl,
+    ISelectionProvider, ISelectionProvider_Impl, NavigateDirection, NavigateDirection_FirstChild,
+    NavigateDirection_LastChild, NavigateDirection_NextSibling, NavigateDirection_Parent,
+    NavigateDirection_PreviousSibling, UIA_AutomationIdPropertyId, UIA_DataItemControlTypeId,
+    UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_IsScrollItemPatternAvailablePropertyId,
+    UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsSelectionPatternAvailablePropertyId,
+    UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
+    UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
+    UiaRect,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -133,7 +149,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
-use crate::access::{AccessibilityState, AccessibleRole};
+use crate::access::{AccessibilityState, AccessibleAction, AccessibleRole};
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
@@ -2666,10 +2682,12 @@ unsafe extern "system" fn window_proc(
     }
 
     if msg == WM_DESTROY {
-        // Release the background brush attached by `set_background_color`.
+        // Release the background brush attached by `set_background_color`
+        // and clear the slot so no stale handle can be read back (B-556).
         let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
+            let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
         }
         // Theme application attaches the packed surface/text colors as
         // window props; they carry no allocation of their own.
@@ -2715,6 +2733,10 @@ struct A11ySnapshot {
     role: AccessibleRole,
     state: AccessibilityState,
     default_action: Option<&'static str>,
+    /// Shared widget id carried from the creating spec (DEFENSE-007b, part
+    /// d): served as the UIA automation id. `None` for snapshots synthesized
+    /// without a spec.
+    id: Option<WidgetId>,
 }
 
 /// Widget kinds whose window class is registered by this backend, so
@@ -2743,6 +2765,7 @@ fn a11y_snapshot_for_spec(spec: &WidgetSpec) -> A11ySnapshot {
         role: spec.accessibility.role,
         state: AccessibilityState::of(spec),
         default_action: default_action_for(spec.accessibility.role),
+        id: Some(spec.id),
     }
 }
 
@@ -2758,6 +2781,7 @@ fn fallback_snapshot(kind: WidgetKind) -> A11ySnapshot {
             selected: false,
         },
         default_action: default_action_for(role),
+        id: None,
     }
 }
 
@@ -3740,7 +3764,12 @@ fn variant_bstr(value: &str) -> VARIANT {
 /// patterns (Invoke, Value, Selection, ScrollItem, ExpandCollapse) and live
 /// region events are follow-up work; pattern queries currently resolve
 /// through the host provider.
-#[windows::core::implement(IRawElementProviderSimple)]
+#[windows::core::implement(
+    IRawElementProviderSimple,
+    IRawElementProviderFragment,
+    IRawElementProviderFragmentRoot,
+    ISelectionProvider
+)]
 struct NgrsUiaProvider {
     /// Snapshot captured when `WM_GETOBJECT` answered, used when the live
     /// window property is gone (the widget was removed).
@@ -3771,13 +3800,25 @@ impl NgrsUiaProvider {
 #[allow(non_snake_case)]
 impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
-        // Server-side provider hosted in an HWND; every answer reads window
-        // state (properties, focus, visibility) that is safe to query from
-        // any thread, so the core does not need to marshal the calls.
-        Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
+        // Server-side provider hosted in an HWND. Non-grid classes answer
+        // from window state (properties, focus, visibility) that is safe to
+        // query from any thread. The `DataGrid` element additionally reads
+        // the grid model, which is owned by the UI thread, so it does not
+        // advertise `UseComThreading` and UIA keeps its queries on the UI
+        // thread (DEFENSE-007b fragment/selection work).
+        let mut options = ProviderOptions_ServerSideProvider;
+        if self.snapshot_now().role != AccessibleRole::Table {
+            options |= ProviderOptions_UseComThreading;
+        }
+        Ok(options)
     }
 
     fn GetPatternProvider(&self, patternid: UIA_PATTERN_ID) -> windows::core::Result<IUnknown> {
+        // A pattern the role's action vocabulary declares and this provider
+        // implements is answered with this element (DEFENSE-007b, part a).
+        if uia_offers_pattern(self.snapshot_now().role, patternid) {
+            return Ok(self.to_object().to_interface());
+        }
         // Patterns this provider does not model stay available exactly as
         // the core's default provider offers them for this window.
         let delegated = UIA_PATTERN_DELEGATION_DEPTH.with(|depth| {
@@ -3834,6 +3875,18 @@ impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
                 variant_bool(!(unsafe { IsWindowVisible(self.handle()) }.as_bool()))
             }
             UIA_FrameworkIdPropertyId => variant_bstr("native-gui-rs"),
+            // DEFENSE-007b (d): the shared widget id doubles as the UIA
+            // automation id, so a client can target the element by the same
+            // id the application model uses.
+            UIA_AutomationIdPropertyId => snapshot
+                .id
+                .map(|id| variant_bstr(&id.0.to_string()))
+                .unwrap_or_default(),
+            // Part (a): the pattern is advertised only where the role's
+            // action vocabulary declares it (Table/Select today).
+            UIA_IsSelectionPatternAvailablePropertyId => {
+                variant_bool(uia_offers_pattern(snapshot.role, UIA_SelectionPatternId))
+            }
             _ => VARIANT::default(),
         };
         Ok(value)
@@ -3843,6 +3896,602 @@ impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
         // The documented pairing for an HWND-hosted provider: the core uses
         // the host provider for everything this provider leaves unmodelled.
         unsafe { UiaHostProviderFromHwnd(self.handle()) }
+    }
+}
+
+/// Maps one shared action onto the UIA control pattern that carries it
+/// (DEFENSE-007b, part a): the vocabulary bridge that decides which patterns
+/// an element of a role may offer.
+fn uia_pattern_for_action(action: AccessibleAction) -> UIA_PATTERN_ID {
+    match action {
+        AccessibleAction::Press => UIA_InvokePatternId,
+        AccessibleAction::Toggle => UIA_TogglePatternId,
+        AccessibleAction::Increment | AccessibleAction::Decrement => UIA_RangeValuePatternId,
+        AccessibleAction::Open | AccessibleAction::Expand | AccessibleAction::Collapse => {
+            UIA_ExpandCollapsePatternId
+        }
+        AccessibleAction::Select => UIA_SelectionPatternId,
+    }
+}
+
+/// Patterns this provider serves itself. Every shared action maps onto a UIA
+/// pattern above, but only the backend-owned window classes reach this
+/// provider, and only `Table` (the `DataGrid`) declares an action - its
+/// `Select` vocabulary, served as the Selection pattern. The remaining
+/// mappings are answered by the native providers of the standard controls
+/// whose roles declare them (Button/CheckBox/ComboBox/Slider/List/Tree),
+/// which the B-332 evaluation deliberately left in place, so no unreachable
+/// pattern stubs ship here: a query outside this set keeps resolving through
+/// the host provider exactly as before.
+const UIA_IMPLEMENTED_PATTERNS: [UIA_PATTERN_ID; 1] = [UIA_SelectionPatternId];
+
+/// Whether `pattern` is offered for `role`: declared by the role's action
+/// vocabulary, mapped to a UIA pattern, and implemented by this provider.
+fn uia_offers_pattern(role: AccessibleRole, pattern: UIA_PATTERN_ID) -> bool {
+    UIA_IMPLEMENTED_PATTERNS.contains(&pattern)
+        && role
+            .default_actions()
+            .iter()
+            .any(|action| uia_pattern_for_action(*action) == pattern)
+}
+
+/// The null-interface answer UIA documents for "no element in this
+/// direction" (and for optional out-parameters with nothing to return):
+/// success with a null out-parameter. The wrapper around the null pointer is
+/// moved straight into the caller's out-parameter by the generated vtable
+/// shim and is never dereferenced or dropped, so `Release` cannot run on it.
+fn uia_null_interface<T: Interface>() -> windows::core::Result<T> {
+    Ok(unsafe { T::from_raw(core::ptr::null_mut()) })
+}
+
+/// Runtime id of a fragment (DEFENSE-007b): the `UiaAppendRuntimeId` marker
+/// followed by the parts identifying the element within its window.
+unsafe fn uia_runtime_id(parts: &[i32]) -> *mut SAFEARRAY {
+    let array = SafeArrayCreateVector(VT_I4, 0, (parts.len() + 1) as u32);
+    if array.is_null() {
+        return array;
+    }
+    let mut values = Vec::with_capacity(parts.len() + 1);
+    values.push(UiaAppendRuntimeId as i32);
+    values.extend_from_slice(parts);
+    for (index, value) in values.iter().enumerate() {
+        let element = index as i32;
+        let _ = SafeArrayPutElement(
+            array,
+            &element,
+            value as *const i32 as *const core::ffi::c_void,
+        );
+    }
+    array
+}
+
+fn uia_rect(rect: &RECT) -> UiaRect {
+    UiaRect {
+        left: rect.left as f64,
+        top: rect.top as f64,
+        width: (rect.right - rect.left) as f64,
+        height: (rect.bottom - rect.top) as f64,
+    }
+}
+
+/// The element rectangle in screen coordinates, straight from the window.
+fn uia_window_rect(hwnd: HWND) -> UiaRect {
+    let mut rect = RECT::default();
+    let _ = unsafe { GetWindowRect(hwnd, &mut rect) };
+    uia_rect(&rect)
+}
+
+/// Raw `DataGridState` pointer for `hwnd`, when the window carries one
+/// (DEFENSE-007b item providers read the grid model through it).
+unsafe fn grid_state_ptr(hwnd: HWND) -> Option<*mut DataGridState> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
+    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+    (!ptr.is_null()).then_some(ptr)
+}
+
+unsafe fn grid_row_count(hwnd: HWND) -> usize {
+    grid_state_ptr(hwnd).map_or(0, |ptr| (*ptr).model.row_count())
+}
+
+unsafe fn grid_row_is_selected(hwnd: HWND, row: usize) -> bool {
+    grid_state_ptr(hwnd)
+        .map(|ptr| (*ptr).selection.iter().any(|(r, _)| *r == row))
+        .unwrap_or(false)
+}
+
+/// Rows carrying at least one selected cell, in row order.
+unsafe fn grid_selected_rows(hwnd: HWND) -> Vec<usize> {
+    let Some(ptr) = grid_state_ptr(hwnd) else {
+        return Vec::new();
+    };
+    let state = &*ptr;
+    let mut rows: Vec<usize> = state.selection.iter().map(|(row, _)| *row).collect();
+    rows.sort_unstable();
+    rows.dedup();
+    rows
+}
+
+/// The row's non-empty cell values joined for announcement; a row of empty
+/// cells falls back to its index so the element is never nameless.
+unsafe fn grid_row_name(hwnd: HWND, row: usize) -> String {
+    let Some(ptr) = grid_state_ptr(hwnd) else {
+        return format!("Row {}", row + 1);
+    };
+    let state = &*ptr;
+    if row >= state.model.row_count() {
+        return String::new();
+    }
+    let mut cells = Vec::new();
+    for column in 0..state.model.col_count() {
+        let value = state.model.value_at(row, column);
+        if !value.trim().is_empty() {
+            cells.push(value);
+        }
+    }
+    if cells.is_empty() {
+        format!("Row {}", row + 1)
+    } else {
+        cells.join(", ")
+    }
+}
+
+/// The row whose cell contains the client-space point, when one does.
+unsafe fn grid_row_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    let ptr = grid_state_ptr(hwnd)?;
+    let state = &*ptr;
+    if state.model.row_count() == 0 {
+        return None;
+    }
+    let (row, _) = data_grid_cell_at(hwnd, state, x, y);
+    Some(row)
+}
+
+/// The visible part of a row in screen coordinates (clipped by the window
+/// and the frozen band), or `None` when the row is entirely offscreen.
+unsafe fn grid_row_screen_rect(hwnd: HWND, row: usize) -> Option<RECT> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetScrollPos, SB_VERT};
+
+    let ptr = grid_state_ptr(hwnd)?;
+    let state = &*ptr;
+    if row >= state.model.row_count() {
+        return None;
+    }
+    let dpi = data_grid_window_dpi(hwnd);
+    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+    let col_total: i32 = data_grid_col_widths(state, dpi).iter().sum();
+    let scroll_y = GetScrollPos(hwnd, SB_VERT);
+    let frozen_band = row_tops.get(state.frozen_rows).copied().unwrap_or(0);
+    let frozen = row < state.frozen_rows;
+    let top = if frozen {
+        row_tops[row]
+    } else {
+        row_tops[row] - scroll_y
+    };
+    let mut client = RECT::default();
+    let _ = GetClientRect(hwnd, &mut client);
+    let (clip_top, clip_bottom) = if frozen {
+        (0, frozen_band)
+    } else {
+        (frozen_band, client.bottom)
+    };
+    let top = top.max(clip_top);
+    let bottom = row_tops[row + 1].min(clip_bottom);
+    let right = col_total.min(client.right).max(0);
+    if bottom <= top || right <= 0 {
+        return None;
+    }
+    let mut points = [
+        POINT { x: 0, y: top },
+        POINT {
+            x: right,
+            y: bottom,
+        },
+    ];
+    let _ = MapWindowPoints(Some(hwnd), None, &mut points);
+    Some(RECT {
+        left: points[0].x,
+        top: points[0].y,
+        right: points[1].x,
+        bottom: points[1].y,
+    })
+}
+
+/// Scrolls the grid so `row` is visible (the `ScrollItem` contract).
+unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
+    use windows::Win32::UI::Controls::SetScrollPos;
+    use windows::Win32::UI::WindowsAndMessaging::{GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL};
+
+    let Some(ptr) = grid_state_ptr(hwnd) else {
+        return;
+    };
+    let state = &*ptr;
+    if row >= state.model.row_count() {
+        return;
+    }
+    let dpi = data_grid_window_dpi(hwnd);
+    let row_tops = data_grid_prefix_tops(&data_grid_row_heights(state, dpi));
+    let target = if row < state.frozen_rows {
+        0
+    } else {
+        row_tops[row]
+    };
+    let mut info = SCROLLINFO {
+        cbSize: size_of::<SCROLLINFO>() as u32,
+        fMask: SIF_ALL,
+        ..Default::default()
+    };
+    if GetScrollInfo(hwnd, SB_VERT, &mut info).is_err() {
+        return;
+    }
+    let max = (info.nMax - info.nPage as i32 + 1).max(info.nMin);
+    let target = target.clamp(info.nMin, max);
+    SetScrollPos(hwnd, SB_VERT, target, true);
+    let _ = InvalidateRect(Some(hwnd), None, true);
+}
+
+impl NgrsUiaProvider {
+    /// The UIA fragment for one `DataGrid` row.
+    fn row_fragment(&self, row: usize) -> IRawElementProviderFragment {
+        NgrsUiaGridRow::new(self.handle(), row).into()
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderFragment_Impl for NgrsUiaProvider_Impl {
+    fn Navigate(
+        &self,
+        direction: NavigateDirection,
+    ) -> windows::core::Result<IRawElementProviderFragment> {
+        let hwnd = self.handle();
+        if direction == NavigateDirection_FirstChild {
+            if unsafe { grid_row_count(hwnd) } > 0 {
+                return Ok(self.row_fragment(0));
+            }
+            return uia_null_interface();
+        }
+        if direction == NavigateDirection_LastChild {
+            let count = unsafe { grid_row_count(hwnd) };
+            if count > 0 {
+                return Ok(self.row_fragment(count - 1));
+            }
+            return uia_null_interface();
+        }
+        // A backend-owned window is a fragment root: no parent, no siblings.
+        uia_null_interface()
+    }
+
+    fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        let hwnd = self.hwnd as u64;
+        Ok(unsafe { uia_runtime_id(&[hwnd as u32 as i32, (hwnd >> 32) as u32 as i32]) })
+    }
+
+    fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
+        Ok(uia_window_rect(self.handle()))
+    }
+
+    fn GetEmbeddedFragmentRoots(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        // No embedded fragment roots: success with a null safearray pointer.
+        Ok(core::ptr::null_mut())
+    }
+
+    fn SetFocus(&self) -> windows::core::Result<()> {
+        unsafe {
+            let _ = SetFocus(Some(self.handle()));
+        }
+        Ok(())
+    }
+
+    fn FragmentRoot(&self) -> windows::core::Result<IRawElementProviderFragmentRoot> {
+        Ok(self.to_object().to_interface())
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderFragmentRoot_Impl for NgrsUiaProvider_Impl {
+    fn ElementProviderFromPoint(
+        &self,
+        x: f64,
+        y: f64,
+    ) -> windows::core::Result<IRawElementProviderFragment> {
+        let hwnd = self.handle();
+        let mut point = POINT {
+            x: x as i32,
+            y: y as i32,
+        };
+        let _ = unsafe { ScreenToClient(hwnd, &mut point) };
+        if let Some(row) = unsafe { grid_row_at_point(hwnd, point.x, point.y) } {
+            return Ok(self.row_fragment(row));
+        }
+        Ok(self.to_object().to_interface())
+    }
+
+    fn GetFocus(&self) -> windows::core::Result<IRawElementProviderFragment> {
+        let hwnd = self.handle();
+        // The focused element inside the grid is the row carrying the
+        // selection; without one the grid itself holds focus.
+        if unsafe { GetFocus() } == hwnd {
+            if let Some(row) = unsafe { grid_selected_rows(hwnd) }.first() {
+                return Ok(self.row_fragment(*row));
+            }
+        }
+        Ok(self.to_object().to_interface())
+    }
+}
+
+#[allow(non_snake_case)]
+impl ISelectionProvider_Impl for NgrsUiaProvider_Impl {
+    fn GetSelection(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        let hwnd = self.handle();
+        let rows = unsafe { grid_selected_rows(hwnd) };
+        // UIA expects the selection as a safearray of interface pointers
+        // (`VT_UNKNOWN` elements holding `IRawElementProviderSimple`).
+        let array = unsafe { SafeArrayCreateVector(VT_UNKNOWN, 0, rows.len() as u32) };
+        if array.is_null() {
+            return Err(windows::core::Error::from(
+                windows::Win32::Foundation::E_OUTOFMEMORY,
+            ));
+        }
+        for (index, row) in rows.iter().enumerate() {
+            let provider: IUnknown = NgrsUiaGridRow::new(hwnd, *row).into();
+            let raw = provider.as_raw();
+            let element = index as i32;
+            // `SafeArrayPutElement` takes the interface pointer itself for
+            // `VT_UNKNOWN` elements (no extra indirection) and AddRefs it.
+            let put =
+                unsafe { SafeArrayPutElement(array, &element, raw as *const core::ffi::c_void) };
+            if let Err(error) = put {
+                unsafe {
+                    let _ = SafeArrayDestroy(array);
+                }
+                return Err(error);
+            }
+        }
+        Ok(array)
+    }
+
+    fn CanSelectMultiple(&self) -> windows::core::Result<windows::core::BOOL> {
+        // The grid's selection model is a cell set; several rows can carry
+        // selected cells at the same time.
+        Ok(windows::core::BOOL(1))
+    }
+
+    fn IsSelectionRequired(&self) -> windows::core::Result<windows::core::BOOL> {
+        Ok(windows::core::BOOL(0))
+    }
+}
+
+/// UIA element provider for one `DataGrid` row (DEFENSE-007b, part b): the
+/// row appears as a `DataItem` fragment under the grid element, announces
+/// its cell values as its name, and serves the item half of the selection
+/// contract plus `ScrollItem`.
+#[windows::core::implement(
+    IRawElementProviderSimple,
+    IRawElementProviderFragment,
+    ISelectionItemProvider,
+    IScrollItemProvider
+)]
+struct NgrsUiaGridRow {
+    grid: isize,
+    row: usize,
+}
+
+impl NgrsUiaGridRow {
+    fn new(grid: HWND, row: usize) -> Self {
+        Self {
+            grid: grid.0 as isize,
+            row,
+        }
+    }
+
+    fn handle(&self) -> HWND {
+        HWND(self.grid as *mut core::ffi::c_void)
+    }
+
+    /// The grid element provider this row hangs from.
+    fn grid_root_provider(&self) -> NgrsUiaProvider {
+        let snapshot = unsafe { read_a11y_snapshot(self.handle()) }
+            .unwrap_or_else(|| fallback_snapshot(WidgetKind::DataGrid));
+        NgrsUiaProvider::from_snapshot(snapshot, self.handle())
+    }
+
+    /// Replaces the grid selection with this row and reports the change the
+    /// same way a pointer click does.
+    unsafe fn select_row(&self) {
+        if let Some(ptr) = grid_state_ptr(self.handle()) {
+            let state = &mut *ptr;
+            if self.row < state.model.row_count() {
+                state.selection.clear();
+                state.selection.insert((self.row, 0));
+                self.announce_selection();
+            }
+        }
+    }
+
+    /// Adds this row to the grid selection without dropping the other rows.
+    unsafe fn add_row_to_selection(&self) {
+        if let Some(ptr) = grid_state_ptr(self.handle()) {
+            let state = &mut *ptr;
+            if self.row < state.model.row_count() {
+                state.selection.insert((self.row, 0));
+                self.announce_selection();
+            }
+        }
+    }
+
+    unsafe fn remove_row_from_selection(&self) {
+        if let Some(ptr) = grid_state_ptr(self.handle()) {
+            let state = &mut *ptr;
+            let before = state.selection.len();
+            state.selection.retain(|(row, _)| *row != self.row);
+            if state.selection.len() != before {
+                self.announce_selection();
+            }
+        }
+    }
+
+    /// Repaint plus the bridged `SelectionChanged` a click posts.
+    unsafe fn announce_selection(&self) {
+        let hwnd = self.handle();
+        let _ = InvalidateRect(Some(hwnd), None, true);
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_GRID_SELECT,
+            WPARAM(self.row),
+            LPARAM(0),
+        );
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderSimple_Impl for NgrsUiaGridRow_Impl {
+    fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
+        // Server-side provider; rows read the grid model, which the UI
+        // thread owns, so UIA keeps its queries on the UI thread.
+        Ok(ProviderOptions_ServerSideProvider)
+    }
+
+    fn GetPatternProvider(&self, patternid: UIA_PATTERN_ID) -> windows::core::Result<IUnknown> {
+        if patternid == UIA_SelectionItemPatternId || patternid == UIA_ScrollItemPatternId {
+            return Ok(self.to_object().to_interface());
+        }
+        Err(no_impl())
+    }
+
+    // windows-rs generates the UIA id constants in mixed case, so using
+    // them as pattern constants trips the naming lint by design.
+    #[allow(non_upper_case_globals)]
+    fn GetPropertyValue(&self, propertyid: UIA_PROPERTY_ID) -> windows::core::Result<VARIANT> {
+        let hwnd = self.handle();
+        let row = self.row;
+        let value = match propertyid {
+            UIA_NamePropertyId => variant_bstr(&unsafe { grid_row_name(hwnd, row) }),
+            UIA_AutomationIdPropertyId => variant_bstr(&format!("row-{row}")),
+            UIA_ControlTypePropertyId => variant_i4(UIA_DataItemControlTypeId.0),
+            UIA_IsEnabledPropertyId
+            | UIA_IsKeyboardFocusablePropertyId
+            | UIA_IsContentElementPropertyId
+            | UIA_IsControlElementPropertyId
+            | UIA_IsSelectionItemPatternAvailablePropertyId
+            | UIA_IsScrollItemPatternAvailablePropertyId => variant_bool(true),
+            UIA_SelectionItemIsSelectedPropertyId => {
+                variant_bool(unsafe { grid_row_is_selected(hwnd, row) })
+            }
+            UIA_HasKeyboardFocusPropertyId => variant_bool(false),
+            UIA_IsOffscreenPropertyId => {
+                variant_bool(unsafe { grid_row_screen_rect(hwnd, row) }.is_none())
+            }
+            UIA_FrameworkIdPropertyId => variant_bstr("native-gui-rs"),
+            _ => VARIANT::default(),
+        };
+        Ok(value)
+    }
+
+    fn HostRawElementProvider(&self) -> windows::core::Result<IRawElementProviderSimple> {
+        // Rows are not HWND-hosted: the grid window hosts the whole grid.
+        uia_null_interface()
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderFragment_Impl for NgrsUiaGridRow_Impl {
+    fn Navigate(
+        &self,
+        direction: NavigateDirection,
+    ) -> windows::core::Result<IRawElementProviderFragment> {
+        if direction == NavigateDirection_Parent {
+            return Ok(self.grid_root_provider().into());
+        }
+        if direction == NavigateDirection_PreviousSibling {
+            if self.row > 0 {
+                return Ok(NgrsUiaGridRow::new(self.handle(), self.row - 1).into());
+            }
+            return uia_null_interface();
+        }
+        if direction == NavigateDirection_NextSibling {
+            if self.row + 1 < unsafe { grid_row_count(self.handle()) } {
+                return Ok(NgrsUiaGridRow::new(self.handle(), self.row + 1).into());
+            }
+            return uia_null_interface();
+        }
+        // A row has no child fragments of its own.
+        uia_null_interface()
+    }
+
+    fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        let hwnd = self.grid as u64;
+        Ok(unsafe {
+            uia_runtime_id(&[
+                hwnd as u32 as i32,
+                (hwnd >> 32) as u32 as i32,
+                self.row as i32,
+            ])
+        })
+    }
+
+    fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
+        Ok(
+            match unsafe { grid_row_screen_rect(self.handle(), self.row) } {
+                Some(rect) => uia_rect(&rect),
+                // Offscreen rows report an empty rectangle.
+                None => UiaRect {
+                    left: 0.0,
+                    top: 0.0,
+                    width: 0.0,
+                    height: 0.0,
+                },
+            },
+        )
+    }
+
+    fn GetEmbeddedFragmentRoots(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        Ok(core::ptr::null_mut())
+    }
+
+    fn SetFocus(&self) -> windows::core::Result<()> {
+        unsafe {
+            let _ = SetFocus(Some(self.handle()));
+        }
+        Ok(())
+    }
+
+    fn FragmentRoot(&self) -> windows::core::Result<IRawElementProviderFragmentRoot> {
+        Ok(self.grid_root_provider().into())
+    }
+}
+
+#[allow(non_snake_case)]
+impl ISelectionItemProvider_Impl for NgrsUiaGridRow_Impl {
+    fn Select(&self) -> windows::core::Result<()> {
+        unsafe { self.select_row() };
+        Ok(())
+    }
+
+    fn AddToSelection(&self) -> windows::core::Result<()> {
+        unsafe { self.add_row_to_selection() };
+        Ok(())
+    }
+
+    fn RemoveFromSelection(&self) -> windows::core::Result<()> {
+        unsafe { self.remove_row_from_selection() };
+        Ok(())
+    }
+
+    fn IsSelected(&self) -> windows::core::Result<windows::core::BOOL> {
+        Ok(windows::core::BOOL(
+            unsafe { grid_row_is_selected(self.handle(), self.row) } as i32,
+        ))
+    }
+
+    fn SelectionContainer(&self) -> windows::core::Result<IRawElementProviderSimple> {
+        Ok(self.grid_root_provider().into())
+    }
+}
+
+#[allow(non_snake_case)]
+impl IScrollItemProvider_Impl for NgrsUiaGridRow_Impl {
+    fn ScrollIntoView(&self) -> windows::core::Result<()> {
+        unsafe { scroll_grid_row_into_view(self.handle(), self.row) };
+        Ok(())
     }
 }
 
@@ -6523,10 +7172,12 @@ impl Backend for Win32Backend {
             // be selected.
             let _ = RemovePropW(hwnd, w!("NGRS_CONTROL_FONT"));
             // Child controls do not run `window_proc`, so release their
-            // background brush here before the window dies.
+            // background brush and clear the slot here before the window
+            // dies (B-556, matching `detach_background_brush`).
             let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
+                let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
             }
             let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
             let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
@@ -8018,18 +8669,25 @@ fn read_apps_use_light_theme() -> Option<ThemeMode> {
 
 /// Attaches `color` as the fill brush plus its packed value for `hwnd`, so
 /// `window_proc` can answer `WM_ERASEBKGND`/`WM_CTLCOLOR*` without backend
-/// state (CAP-004b). A previous brush on the window is released first.
+/// state (CAP-004b). The replacement is created and stored before the
+/// previous handle is released (create-then-swap, B-556): a failed
+/// `CreateSolidBrush` leaves the window on its previous, still-live brush,
+/// and a failed store releases the replacement - no path can park a freed
+/// handle in the property.
 unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
-    let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
-    if !old.0.is_null() {
-        let _ = DeleteObject(HGDIOBJ(old.0));
-    }
     seed_creation_sentinel();
     let brush = CreateSolidBrush(colorref(color));
     if brush.0.is_null() {
         return Err(creation_failure("CreateSolidBrush", GetLastError().0));
     }
-    let _ = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0)));
+    let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+    if let Err(error) = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0))) {
+        let _ = DeleteObject(HGDIOBJ(brush.0));
+        return Err(windows_error_from("SetPropW", &error));
+    }
+    if !old.0.is_null() {
+        let _ = DeleteObject(HGDIOBJ(old.0));
+    }
     set_color_prop(hwnd, w!("NGRS_BG_COLOR"), color);
     Ok(())
 }
@@ -13314,6 +13972,220 @@ mod tests {
         }
     }
 
+    /// DEFENSE-007b (B-554) part (a), without a client: the vocabulary
+    /// mapping names the UIA pattern for every shared action, and the offer
+    /// gate opens only for patterns the provider implements and the role's
+    /// action vocabulary declares.
+    #[test]
+    fn uia_pattern_mapping_follows_the_action_vocabulary() {
+        use crate::access::{AccessibleAction, AccessibleRole};
+
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Press),
+            UIA_InvokePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Toggle),
+            UIA_TogglePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Increment),
+            UIA_RangeValuePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Decrement),
+            UIA_RangeValuePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Open),
+            UIA_ExpandCollapsePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Expand),
+            UIA_ExpandCollapsePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Collapse),
+            UIA_ExpandCollapsePatternId
+        );
+        assert_eq!(
+            uia_pattern_for_action(AccessibleAction::Select),
+            UIA_SelectionPatternId
+        );
+
+        // Served roles: the DataGrid's Table vocabulary declares `Select`, so
+        // its element offers Selection; a Canvas declares nothing.
+        assert!(uia_offers_pattern(
+            AccessibleRole::Table,
+            UIA_SelectionPatternId
+        ));
+        assert!(!uia_offers_pattern(
+            AccessibleRole::Canvas,
+            UIA_SelectionPatternId
+        ));
+        assert!(!uia_offers_pattern(
+            AccessibleRole::Window,
+            UIA_SelectionPatternId
+        ));
+        // A pattern the provider does not implement is never offered, even
+        // where a role's vocabulary declares it: those roles are served by
+        // the standard controls' native providers.
+        assert!(!uia_offers_pattern(
+            AccessibleRole::Button,
+            UIA_InvokePatternId
+        ));
+    }
+
+    /// DEFENSE-007b (B-554) runtime evidence, read by a real `CUIAutomation`
+    /// client: the `DataGrid` element serves the selection contract its role
+    /// vocabulary declares. Its rows appear as UIA `DataItem` fragments
+    /// (`FindAll` children) announcing their cell values, the row's
+    /// `SelectionItem` pattern selects one, the element's `Selection`
+    /// pattern reports it, `ScrollItem` brings an offscreen row into view,
+    /// and every served element carries an automation id (the shared
+    /// `WidgetId` on the grid, the row identity on the items).
+    #[test]
+    fn uia_data_grid_serves_rows_selection_and_scroll() {
+        use windows::Win32::UI::Accessibility::{
+            CUIAutomation, IUIAutomation, IUIAutomationScrollItemPattern,
+            IUIAutomationSelectionItemPattern, IUIAutomationSelectionPattern, TreeScope_Children,
+            UIA_ScrollItemPatternId, UIA_SelectionItemPatternId, UIA_SelectionPatternId,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+
+        let _guard = native_test_guard();
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsUiaGridSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("UIA grid smoke"))
+            .expect("window should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid should be created");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_position(grid, 10, 10).expect("position grid");
+        ui.set_size(grid, 420, 160).expect("size grid");
+        let rows: Vec<Vec<String>> = (0..12)
+            .map(|index| vec![format!("Row {index}"), format!("#{index}")])
+            .collect();
+        ui.set_data_grid_model(grid, Box::new(crate::widgets::SimpleDataGridModel { rows }))
+            .expect("model should apply");
+        ui.show(window).expect("show should succeed");
+
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let automation: IUIAutomation = unsafe {
+            CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
+                .expect("the UIA client should be available")
+        };
+        let element = unsafe { automation.ElementFromHandle(grid_hwnd) }.expect("grid element");
+
+        // (d) The shared widget id is the element's automation id.
+        assert_eq!(
+            unsafe { element.CurrentAutomationId() }
+                .expect("automation id")
+                .to_string(),
+            grid.0.to_string()
+        );
+
+        // (b) Rows are the element's children, each announcing its cells.
+        // The host provider contributes the native scroll bar as a child, so
+        // the row set is the `DataItem` subset of the children.
+        let condition = unsafe { automation.CreateTrueCondition() }.expect("true condition");
+        let children =
+            unsafe { element.FindAll(TreeScope_Children, &condition) }.expect("children");
+        let child_count = unsafe { children.Length() }.expect("child count");
+        let mut row_elements = Vec::new();
+        for index in 0..child_count {
+            let child = unsafe { children.GetElement(index) }.expect("child");
+            if unsafe { child.CurrentControlType() }.expect("child control type")
+                == UIA_DataItemControlTypeId
+            {
+                row_elements.push(child);
+            }
+        }
+        assert_eq!(row_elements.len(), 12, "one UIA item per model row");
+        let first = &row_elements[0];
+        assert_eq!(
+            unsafe { first.CurrentName() }
+                .expect("row name")
+                .to_string(),
+            "Row 0, #0"
+        );
+        assert_eq!(
+            unsafe { first.CurrentControlType() }.expect("row control type"),
+            UIA_DataItemControlTypeId
+        );
+
+        // (a) The row serves SelectionItem; selecting reports through both
+        // ends of the contract, and the application observes the same
+        // SelectionChanged a pointer click posts.
+        let item: IUIAutomationSelectionItemPattern = unsafe {
+            first
+                .GetCurrentPatternAs(UIA_SelectionItemPatternId)
+                .expect("the row should serve SelectionItem")
+        };
+        assert!(!unsafe { item.CurrentIsSelected() }
+            .expect("selected")
+            .as_bool());
+        unsafe { item.Select() }.expect("select should succeed");
+        assert!(unsafe { item.CurrentIsSelected() }
+            .expect("selected")
+            .as_bool());
+        let selection: IUIAutomationSelectionPattern = unsafe {
+            element
+                .GetCurrentPatternAs(UIA_SelectionPatternId)
+                .expect("the grid should serve Selection")
+        };
+        let selected = unsafe { selection.GetCurrentSelection() }.expect("selection");
+        assert_eq!(unsafe { selected.Length() }.expect("selected count"), 1);
+        assert_eq!(
+            unsafe {
+                selected
+                    .GetElement(0)
+                    .expect("selected row")
+                    .CurrentName()
+                    .expect("selected name")
+                    .to_string()
+            },
+            "Row 0, #0"
+        );
+        let mut observed = None;
+        for _ in 0..32 {
+            if let Some(UiEvent::SelectionChanged {
+                widget_id, index, ..
+            }) = ui.poll_event().expect("poll should succeed")
+            {
+                observed = Some((widget_id, index));
+                break;
+            }
+        }
+        assert_eq!(observed, Some((grid, Some(0))));
+
+        // The last row starts offscreen; ScrollItem brings it into view.
+        let last = &row_elements[11];
+        assert!(unsafe { last.CurrentIsOffscreen() }
+            .expect("offscreen")
+            .as_bool());
+        let scroll_item: IUIAutomationScrollItemPattern = unsafe {
+            last.GetCurrentPatternAs(UIA_ScrollItemPatternId)
+                .expect("the row should serve ScrollItem")
+        };
+        unsafe { scroll_item.ScrollIntoView() }.expect("scroll into view");
+        assert!(unsafe { GetScrollPos(grid_hwnd, SB_VERT) } > 0);
+        assert!(!unsafe { last.CurrentIsOffscreen() }
+            .expect("offscreen")
+            .as_bool());
+
+        ui.remove(grid).ok();
+        ui.remove(window).ok();
+
+        if initialized {
+            unsafe { CoUninitialize() };
+        }
+    }
+
     /// Serializes the Win32 runtime tests (B-330/B-314): each test drives its
     /// thread's message queue plus the shared window station, so parallel
     /// tests steal each other's focus and paint and produce flaky assertions.
@@ -15337,6 +16209,7 @@ mod tests {
     #[test]
     fn gdi_exhaustion_surfaces_as_typed_errors_and_recovers() {
         let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
         /// Releases the flooding brushes even if an assertion unwinds.
         struct GdiFlood(Vec<HBRUSH>);
@@ -15369,6 +16242,15 @@ mod tests {
             .create(WidgetKind::Window, Some("Resource pressure"))
             .expect("window creates before the quota is filled");
         let color = Color::rgb(0x30, 0x60, 0x90);
+
+        // B-556 precondition: attach a live brush while handles are still
+        // available, so the failed replacement below has a previous handle
+        // that must survive it.
+        ui.set_background_color(window, color)
+            .expect("the initial brush attaches before the flood");
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let first_brush = unsafe { GetPropW(window_hwnd, w!("NGRS_BG_BRUSH")) };
+        assert!(!first_brush.0.is_null(), "the window parks a live brush");
 
         let mut flood = GdiFlood(Vec::new());
         flood.flood();
@@ -15408,6 +16290,21 @@ mod tests {
         assert!(message.contains("OS resources exhausted"), "{message}");
         assert!(message.contains("CreateSolidBrush"), "{message}");
         assert!(message.contains("GDI objects in use"), "{message}");
+
+        // B-556: the failed replacement leaves the previous brush attached
+        // and live - never a freed handle parked in the property.
+        unsafe {
+            let parked = GetPropW(window_hwnd, w!("NGRS_BG_BRUSH"));
+            assert_eq!(
+                parked.0, first_brush.0,
+                "the failed replacement keeps the previous brush attached"
+            );
+            assert_eq!(
+                GetObjectType(HGDIOBJ(parked.0)),
+                OBJ_BRUSH.0 as u32,
+                "the parked brush is still a live GDI object"
+            );
+        }
 
         // Control creation reaches the font path (`CreateFontIndirectW`).
         let create_error = ui
@@ -17138,6 +18035,57 @@ mod tests {
                 face,
                 colorref(red),
                 "the owner-draw face paints the attached brush"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// B-556 regression: a re-attached fill brush is created and stored
+    /// before the previous handle is released, so the property always names a
+    /// live GDI object. The failure half - a replacement that cannot be
+    /// created leaves the previous brush attached - is pinned by
+    /// `gdi_exhaustion_surfaces_as_typed_errors_and_recovers`.
+    #[test]
+    fn background_brush_swap_releases_the_previous_handle() {
+        let _guard = native_test_guard();
+        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
+
+        let backend = Win32Backend::new("NgrsBrushSwapSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Brush swap"))
+            .expect("window");
+        let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+
+        ui.set_background_color(window, Color::rgb(0x10, 0x40, 0x80))
+            .expect("first brush");
+        let first = unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+        unsafe {
+            assert!(!first.0.is_null(), "the first brush is attached");
+            assert_eq!(
+                GetObjectType(HGDIOBJ(first.0)),
+                OBJ_BRUSH.0 as u32,
+                "the first brush starts out live"
+            );
+        }
+
+        ui.set_background_color(window, Color::rgb(0xC0, 0x40, 0x10))
+            .expect("second brush");
+        let second = unsafe { GetPropW(hwnd, w!("NGRS_BG_BRUSH")) };
+
+        unsafe {
+            assert_ne!(first.0, second.0, "the swap installs a fresh brush");
+            assert_eq!(
+                GetObjectType(HGDIOBJ(second.0)),
+                OBJ_BRUSH.0 as u32,
+                "the property names the live replacement"
+            );
+            assert_eq!(
+                GetObjectType(HGDIOBJ(first.0)),
+                0,
+                "the previous handle is released only after the swap"
             );
         }
 

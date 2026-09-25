@@ -50,7 +50,7 @@ Rules:
 ### Entry criteria for an implementation slice
 
 1. Its capability group is specified in [the five-year strategy](../roadmaps/advanced-controls-five-year-plan.md) or the B-092 doc-first addendum.
-2. The public model, error semantics, backend mappings, and events are documented in [the widget expansion roadmap](../widget-expansion-roadmap.md).
+2. The public model, error semantics, backend mappings, and events are documented in [the widget expansion roadmap](../roadmaps/widget-expansion-roadmap.md).
 3. Mock fixtures and oracles are agreed before native code is treated as authoritative.
 4. Required provider SDK/runtime versions and licences are pinned or bounded.
 5. The owning backlog row is claimed according to [the backlog rules](../backlog.md).

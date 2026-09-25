@@ -195,8 +195,8 @@ The largest burst in the project — three days that took the library from "two 
 
 - [Examples Index](../examples-index.md) — every runnable example and its headless twin; screenshots live in the [Screenshot Gallery](../screenshot-gallery.md).
 - [Testing Matrix](../quality/testing-matrix.md) — the current platform/backend status behind the delivery claims.
-- [Widget Reference](../widget-reference.md) — the shared widget API surface built across these eras.
-- [Widget Expansion Roadmap](../widget-expansion-roadmap.md) — doc-first designs feeding the later eras.
+- [Widget Reference](../reference/widget-reference.md) — the shared widget API surface built across these eras.
+- [Widget Expansion Roadmap](widget-expansion-roadmap.md) — doc-first designs feeding the later eras.
 - [Backlog](../backlog.md) — the live coordination log behind the completion counts.
 - [`CHANGELOG.md`](../../CHANGELOG.md) — the release-level record.
 
