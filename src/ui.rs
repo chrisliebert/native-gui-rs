@@ -125,7 +125,17 @@ pub enum LoopFlow {
 ///   record keyed by [`WidgetId`] (never a second source of truth, see the
 ///   coherence invariant above), and every `remove` path releases the
 ///   native handles, models, brushes, and parked properties it allocated.
-pub trait Backend {
+pub trait TextMeasure {
+    /// Measures the logical dimensions of a text-bearing widget given the available space (TEXT-004).
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>>;
+}
+
+pub trait Backend: TextMeasure {
     /// Creates a native widget from a shared specification.
     ///
     /// `spec` is borrowed for the duration of the call: the lane copies
@@ -458,7 +468,8 @@ pub trait Backend {
         Err(GuiError::UnsupportedWidget("set_canvas_surface"))
     }
     /// Returns backend-native handle information for a Vulkan canvas widget.
-    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
+    type NativeHandle;
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle>;
     /// Adds a child widget to a parent widget.
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
     /// Reparents an existing child to a new parent.
@@ -1313,11 +1324,11 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Returns backend-native handle information for a Vulkan canvas widget.
-    pub fn vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+    pub fn native_handle(&self, widget_id: WidgetId) -> GuiResult<B::NativeHandle> {
         self.widget_spec(widget_id)?
-            .ensure_property(WidgetProperty::VulkanCanvasHandle)?;
+            .ensure_property(WidgetProperty::NativeHandle)?;
 
-        self.backend.get_vulkan_canvas_handle(widget_id)
+        self.backend.native_handle(widget_id)
     }
 
     /// Sets items for a data list widget.
@@ -3505,7 +3516,7 @@ mod tests {
             .expect("button should be created");
 
         let err = ui
-            .vulkan_canvas_handle(button)
+            .native_handle(button)
             .expect_err("non-vulkan widget should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("vulkan_canvas_handle"));
@@ -3521,15 +3532,10 @@ mod tests {
             .expect("vulkan canvas should be created");
 
         let handle = ui
-            .vulkan_canvas_handle(canvas)
-            .expect("vulkan canvas handle should be returned");
+            .native_handle(canvas)
+            .expect("native handle should be returned");
 
-        assert_eq!(
-            handle,
-            VulkanCanvasHandle::Mock {
-                token: canvas.0 as usize,
-            }
-        );
+        assert_eq!(handle, canvas.0 as usize);
     }
 
     #[test]

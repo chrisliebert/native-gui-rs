@@ -19,8 +19,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
-    VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -1755,7 +1754,7 @@ pub struct GtkBackend {
     /// `set_child` slot, so the first child attach installs this vertical
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
-    window_hosts: HashMap<WidgetId, gtk::Box>,
+    window_hosts: HashMap<WidgetId, gtk::Fixed>,
     /// Radio-group leader per parent (B-339): GTK draws the radio indicator
     /// only for a `CheckButton` that belongs to a group, so every attached
     /// `RadioButton` joins the (never parented) leader of its parent's
@@ -2005,11 +2004,11 @@ impl GtkBackend {
         &mut self,
         window_id: WidgetId,
         window: &gtk::ApplicationWindow,
-    ) -> gtk::Box {
+    ) -> gtk::Fixed {
         if let Some(host) = self.window_hosts.get(&window_id) {
             return host.clone();
         }
-        let host = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        let host = gtk::Fixed::new();
         window.set_child(Some(&host));
         self.window_hosts.insert(window_id, host.clone());
         host
@@ -2537,7 +2536,20 @@ fn toolbar_button_child(tool: &toolbar::ToolSpec, mode: ThemeMode) -> GuiResult<
     })
 }
 
+impl crate::ui::TextMeasure for GtkBackend {
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
 impl Backend for GtkBackend {
+    type NativeHandle = (usize, usize);
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
         // B-572: the selection/toggle bridges share the backend's
@@ -4883,6 +4895,12 @@ impl Backend for GtkBackend {
         widget_id: WidgetId,
         theme_override: ThemeOverride,
     ) -> GuiResult<()> {
+        if matches!(theme_override, ThemeOverride::Padding(_)) {
+            return Err(GuiError::UnsupportedCapability(
+                "theme override padding".to_owned(),
+            ));
+        }
+
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -5282,7 +5300,7 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -5331,10 +5349,7 @@ impl Backend for GtkBackend {
                     ));
                 }
 
-                return Ok(VulkanCanvasHandle::Wayland {
-                    surface: wl_surface as usize,
-                    display: wl_display as usize,
-                });
+                return Ok((wl_surface as usize, wl_display as usize));
             }
 
             if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
@@ -6157,6 +6172,30 @@ mod tests {
             pump_until(&mut backend, |backend| resolved_rgb(backend, label)
                 == (250, 128, 77)),
             "clearing the override restores the theme token"
+        );
+
+        backend
+            .set_theme_override(window, ThemeOverride::Background(Color::rgb(10, 11, 12)))
+            .unwrap();
+        assert!(
+            backend.widgets.get(&window).unwrap().widget().has_css_class(&format!("ngrs-ov-bg-{}", window.0)),
+            "the background override class is applied"
+        );
+
+        let label_width_before_font = natural_width(&backend, label);
+        backend
+            .set_theme_override(label, ThemeOverride::FontSize(48.0))
+            .unwrap();
+        assert!(
+            pump_until(&mut backend, |backend| natural_width(backend, label)
+                > label_width_before_font),
+            "the font size override grows the label"
+        );
+
+        let err = backend.set_theme_override(button, ThemeOverride::Padding(12)).unwrap_err();
+        assert!(
+            matches!(err, GuiError::UnsupportedCapability(msg) if msg == "theme override padding"),
+            "Padding is refused"
         );
     }
 

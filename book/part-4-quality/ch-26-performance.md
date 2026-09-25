@@ -164,8 +164,8 @@ The transferable checklist:
    the backend owns, and GTK4 refuses oversized surfaces and unregistered
    applications with typed errors. Budget handle use like memory anyway: a
    typed error during a paint storm is still an error your UI has to surface
-   and recover from, and the exact error shape for exhaustion is still being
-   settled.
+   and recover from, and the shared error shape is a typed `GuiError::ResourceExhausted`
+   variant with an `.is_resource_exhaustion()` helper.
 5. **Gate the cheap ones in CI** (the headless benches run anywhere);
    leave cross-toolkit comparisons to scheduled, quiesced runs.
 6. **Write the caveats into the file with the numbers** — future readers include
@@ -230,6 +230,6 @@ lane. A number without provenance is an anecdote, however precise it looks.
 `Cargo.toml` (bench registrations). Tracker rows behind this chapter:
 `B-326` (the benchmark workstream), `B-016` (the idle-frame zero-writes
 assertion), `B-511` (the OS resource-exhaustion error mapping — landed as
-`B-539` on Win32 and `B-540` on GTK4; the error-shape refinement is `B-543`).
+`B-539` on Win32 and `B-540` on GTK4; the error-shape refinement landed as `B-543`).
 
 **Next:** [Chapter 27 — Cross-Platform Pitfalls: A Field Guide](ch-27-pitfalls-field-guide.md) →
