@@ -6900,10 +6900,7 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::NativeHandle)?;
 
-        Ok(VulkanCanvasHandle::Win32 {
-            hwnd: widget.hwnd.0 as usize,
-            hinstance: self.hinstance.0 as usize,
-        })
+        Ok((widget.hwnd.0 as usize, self.hinstance.0 as usize))
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

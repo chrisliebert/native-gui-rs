@@ -11,6 +11,10 @@
 #      falls back to a whole-desktop screenshot.
 set -euo pipefail
 
+unset WAYLAND_DISPLAY
+export GDK_BACKEND=x11
+export GSK_RENDERER=cairo
+
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -142,7 +146,7 @@ fi
 
 WINDOW_TIMEOUT="15"
 
-mapfile -t examples < <(find "${ROOT_DIR}/examples" -maxdepth 1 -type f -name 'gui_widget_*.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+mapfile -t examples < <(echo "gui_widget_text_input")
 
 if [[ "${#examples[@]}" -eq 0 ]]; then
   echo "No gui_widget_* examples found in examples/." >&2
@@ -305,7 +309,7 @@ for example in "${examples[@]}"; do
   echo "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
-    exec NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}" "${exe}"
+    exec env NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}" "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 

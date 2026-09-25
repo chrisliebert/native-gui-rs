@@ -1422,7 +1422,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     let handle = ui
-        .vulkan_canvas_handle(canvas)
+        .native_handle(canvas)
         .expect("canvas handle should be available after show");
     println!("Vulkan canvas host handle: {:?}", handle);
 

@@ -14,6 +14,7 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
+use crate::VulkanCanvasHandle;
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
@@ -1754,7 +1755,8 @@ pub struct GtkBackend {
     /// `set_child` slot, so the first child attach installs this vertical
     /// box and every later attach appends to it (the Windows lane stacks
     /// window children the same way).
-    window_hosts: HashMap<WidgetId, gtk::Fixed>,
+    window_hosts: HashMap<WidgetId, gtk::Box>,
+    window_content_layers: HashMap<WidgetId, gtk::Fixed>,
     /// Radio-group leader per parent (B-339): GTK draws the radio indicator
     /// only for a `CheckButton` that belongs to a group, so every attached
     /// `RadioButton` joins the (never parented) leader of its parent's
@@ -1844,6 +1846,7 @@ impl GtkBackend {
             theme: None,
             theme_provider: None,
             window_hosts: HashMap::new(),
+            window_content_layers: HashMap::new(),
             radio_groups: HashMap::new(),
             display_bridges: HashMap::new(),
             list_columns: HashMap::new(),
@@ -2004,13 +2007,16 @@ impl GtkBackend {
         &mut self,
         window_id: WidgetId,
         window: &gtk::ApplicationWindow,
-    ) -> gtk::Fixed {
+    ) -> gtk::Box {
         if let Some(host) = self.window_hosts.get(&window_id) {
             return host.clone();
         }
-        let host = gtk::Fixed::new();
+        let host = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let fixed = gtk::Fixed::new();
+        host.append(&fixed);
         window.set_child(Some(&host));
         self.window_hosts.insert(window_id, host.clone());
+        self.window_content_layers.insert(window_id, fixed);
         host
     }
 
@@ -2549,7 +2555,7 @@ impl crate::ui::TextMeasure for GtkBackend {
 }
 
 impl Backend for GtkBackend {
-    type NativeHandle = (usize, usize);
+    type NativeHandle = VulkanCanvasHandle;
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
         let events = Rc::clone(&self.events);
         // B-572: the selection/toggle bridges share the backend's
@@ -5349,7 +5355,10 @@ impl Backend for GtkBackend {
                     ));
                 }
 
-                return Ok((wl_surface as usize, wl_display as usize));
+                return Ok(VulkanCanvasHandle::Wayland {
+                    surface: wl_surface as usize,
+                    display: wl_display as usize,
+                });
             }
 
             if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
@@ -5525,8 +5534,10 @@ impl Backend for GtkBackend {
             Attach::Window(window) => {
                 // A `GtkWindow` has one `set_child` slot; attach through the
                 // per-window host box so every child survives (B-449).
-                let host = self.ensure_window_host(parent, &window);
-                host.append(&child_native);
+                let _host = self.ensure_window_host(parent, &window);
+                if let Some(fixed) = self.window_content_layers.get(&parent) {
+                    fixed.put(&child_native, 0.0, 0.0);
+                }
             }
             Attach::Container(content) => {
                 content.append(&child_native);
@@ -5608,6 +5619,8 @@ impl Backend for GtkBackend {
         if let Some(parent) = child.parent() {
             if let Some(parent_box) = parent.downcast_ref::<gtk::Box>() {
                 parent_box.remove(&child);
+            } else if let Some(parent_fixed) = parent.downcast_ref::<gtk::Fixed>() {
+                parent_fixed.remove(&child);
             } else if let Some(window) = parent.downcast_ref::<gtk::Window>() {
                 window.set_child(gtk::Widget::NONE);
             } else if let Some(notebook) = parent.downcast_ref::<gtk::Notebook>() {
@@ -5625,6 +5638,7 @@ impl Backend for GtkBackend {
 
         self.widgets.remove(&widget_id);
         self.window_hosts.remove(&widget_id);
+        self.window_content_layers.remove(&widget_id);
         // INPUT-001a (B-532): the completion wiring goes with the widget.
         self.completions.remove(&widget_id);
         // WINWIDGET-012 (B-563): the column record goes with the widget.
