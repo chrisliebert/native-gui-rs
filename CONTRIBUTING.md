@@ -32,6 +32,35 @@ Leave a comment on the issue saying you'd like to work on it, and the maintainer
    the chapters that own the touched files (`book/meta/SOURCES.md`), the page counts
    in `book/meta/OUTLINE.md`, and a `book/meta/polish-log.md` entry.
 
+## The widget model is closed — extend it on purpose
+
+`WidgetKind` (`src/widgets.rs`) is a deliberately closed enum — 30 variants today,
+listed in `ALL_KINDS` — and the Mock oracle is only sound because that set is finite
+and known (the book's Closed-World Soundness Theorem, Chapter 5). Adding or extending
+a widget does not break that assumption; bypassing the model does.
+
+- **Adding a widget is a model change, not a per-backend patch.** Add the variant and
+  its metadata first (`WidgetSpec`, the `WidgetProperty` applicability rows, and the
+  `ALL_KINDS` entry), then implement Mock and the native lanes — see
+  `docs/widget-expansion-roadmap.md` and the `add-widget` skill. The property table
+  tests and the `functional_all_widget_kinds_create_attach_show` Mock sweep walk
+  `ALL_KINDS`, so a kind added there is immediately covered instead of silently stale.
+  New APIs also need the `gui_widget_*`/`mock_widget_*` example pair that
+  `scripts/check_example_coverage.py` enforces.
+- **Custom controls compose from existing primitives.** Because the Mock backend can
+  only exhaustively prove property layout, interaction routing, and cross-platform
+  equivalence over known kinds, application-visible custom controls must be expressed
+  in shared-model terms — `Canvas` scenes plus `Container`s and the existing widgets —
+  not with FFI-injected custom HWNDs, GObjects, or NSViews. Lane-specific handles have
+  no Mock analogue, so they silently leave the proven envelope.
+- **The escape hatch is explicit and non-portable.** When a control genuinely cannot
+  be expressed in the portable model, use the advanced-control substrate
+  (`src/advanced.rs`, Chapter 28): the `host_advanced_control` hook, its capability
+  records, and feature-gated extension traits such as `PropertyGridBackend`. These are
+  opt-in and typed — a lane without the family returns
+  `GuiError::UnsupportedCapability` rather than approximating — and the book documents
+  them as explicitly non-portable. Prefer them over quietly diverging per lane.
+
 ## Backend work
 
 Touching the Win32, GTK4, or Cocoa backends? Start with
@@ -77,6 +106,8 @@ cross-compile checks you can run without a Mac.
 - [ ] Scope is documented and linked to an issue.
 - [ ] Tests added or updated.
 - [ ] Native and Mock examples updated when relevant.
+- [ ] New kinds/properties follow the closed widget model (`ALL_KINDS`, `WidgetSpec`,
+      applicability rows) with the Mock sweep green.
 - [ ] Documentation updated.
 - [ ] Book updated for user-visible changes (book-update skill; `python scripts/check_book.py` passes).
 - [ ] cargo nextest run --profile ci passes locally.

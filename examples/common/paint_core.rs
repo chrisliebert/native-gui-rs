@@ -8,7 +8,7 @@
 #![allow(dead_code)] // PA-101 (gui_paint) consumes the remaining accessors.
 
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use image::codecs::jpeg::JpegEncoder;
@@ -158,20 +158,27 @@ impl Rgba8Image {
     }
 
     /// Writes the image as PNG (alpha preserved).
+    ///
+    /// The encode goes through a sibling `.tmp` file that is renamed over
+    /// `path` once complete, so a failure or panic mid-encode can never
+    /// corrupt an existing file (PERSIST-002, B-516).
     pub fn save_png(&self, path: &Path) -> Result<(), PaintError> {
-        let file = File::create(path).map_err(io_error)?;
-        PngEncoder::new(file)
-            .write_image(
-                &self.pixels,
-                self.width,
-                self.height,
-                ExtendedColorType::Rgba8,
-            )
-            .map_err(|error| PaintError::Encode(error.to_string()))
+        write_encoded(path, |file| {
+            PngEncoder::new(file)
+                .write_image(
+                    &self.pixels,
+                    self.width,
+                    self.height,
+                    ExtendedColorType::Rgba8,
+                )
+                .map_err(|error| PaintError::Encode(error.to_string()))
+        })
     }
 
     /// Writes the image as JPEG, compositing transparent pixels onto white
-    /// because JPEG has no alpha channel.
+    /// because JPEG has no alpha channel. The write is atomic: the encode
+    /// targets a sibling `.tmp` file renamed over `path` once complete
+    /// (PERSIST-002, B-516).
     pub fn save_jpeg(&self, path: &Path, quality: u8) -> Result<(), PaintError> {
         let mut rgb = Vec::with_capacity(self.width as usize * self.height as usize * 3);
         for pixel in self.pixels.as_chunks::<4>().0 {
@@ -181,10 +188,11 @@ impl Rgba8Image {
                 rgb.push(blended as u8);
             }
         }
-        let file = File::create(path).map_err(io_error)?;
-        JpegEncoder::new_with_quality(file, quality.clamp(1, 100))
-            .encode(&rgb, self.width, self.height, ExtendedColorType::Rgb8)
-            .map_err(|error| PaintError::Encode(error.to_string()))
+        write_encoded(path, |file| {
+            JpegEncoder::new_with_quality(file, quality.clamp(1, 100))
+                .encode(&rgb, self.width, self.height, ExtendedColorType::Rgb8)
+                .map_err(|error| PaintError::Encode(error.to_string()))
+        })
     }
 
     fn from_dynamic(decoded: DynamicImage) -> Result<Self, PaintError> {
@@ -933,6 +941,38 @@ fn io_error(error: std::io::Error) -> PaintError {
     PaintError::Io(error.to_string())
 }
 
+/// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
+/// rename that publishes the file stays in the same directory
+/// (PERSIST-002, B-516).
+fn temp_sibling(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".tmp");
+    PathBuf::from(name)
+}
+
+/// Runs an encoder against a sibling `.tmp` file and renames it over `path`
+/// only once the encode succeeded, so a failure or panic mid-encode can
+/// never corrupt an existing file (PERSIST-002, B-516). The temp file is
+/// cleaned up on every failure path.
+fn write_encoded(
+    path: &Path,
+    encode: impl FnOnce(File) -> Result<(), PaintError>,
+) -> Result<(), PaintError> {
+    let temporary = temp_sibling(path);
+    let file = File::create(&temporary).map_err(io_error)?;
+    if let Err(error) = encode(file) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
+    match fs::rename(&temporary, path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = fs::remove_file(&temporary);
+            Err(io_error(error))
+        }
+    }
+}
+
 fn clamp_rect(image: &Rgba8Image, min_x: i32, min_y: i32, max_x: i32, max_y: i32) -> DirtyRect {
     let x = min_x.max(0).min(image.width as i32 - 1) as u32;
     let y = min_y.max(0).min(image.height as i32 - 1) as u32;
@@ -1545,6 +1585,41 @@ mod tests {
             corner[..3].iter().all(|channel| *channel >= 200),
             "transparent pixels become white, got {corner:?}"
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// PERSIST-002 (B-516): a failed encode/write must leave the pre-existing
+    /// file intact and keep the document dirty and on its old target.
+    #[test]
+    fn failed_save_preserves_the_existing_file_and_dirty_state() {
+        let path = temp_path("atomic.png");
+        let mut doc = PaintDocument::new(16, 16).expect("doc");
+        doc.set_primary(red());
+        doc.save_png(&path).expect("initial save");
+        assert!(!doc.dirty());
+
+        doc.begin_stroke(3, 3);
+        doc.end_stroke();
+        assert!(doc.dirty());
+
+        // Block the atomic temp slot with a directory so the encode fails
+        // before the rename could touch the target.
+        let temporary = temp_sibling(&path);
+        std::fs::create_dir(&temporary).unwrap();
+        assert!(doc.save_png(&path).is_err());
+        assert!(doc.dirty(), "a failed save must stay dirty");
+        assert_eq!(doc.path(), Some(path.as_path()));
+
+        // The target still decodes to the original blank canvas.
+        let reopened = PaintDocument::open(&path).expect("target intact");
+        assert_eq!(reopened.pixel(3, 3), Some(WHITE));
+
+        std::fs::remove_dir(&temporary).unwrap();
+        doc.save_png(&path).expect("second save succeeds");
+        assert!(!doc.dirty());
+        assert!(!temporary.exists(), "no temp file survives a successful save");
+        let reopened = PaintDocument::open(&path).expect("reopen edited");
+        assert_eq!(reopened.pixel(3, 3), Some(red()));
         let _ = std::fs::remove_file(&path);
     }
 

@@ -1,11 +1,11 @@
 use native_gui_rs::backend::mock::{ModalLoopOutcome, MockBackend};
 use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
-    AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData, ContainerDirection,
-    FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError, GuiResult, IconRole,
-    ImageFit, LoopFlow, Rgba, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec,
-    ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty,
+    AccessibilityState, AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData,
+    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
+    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, Theme, ThemeCapabilities, ThemeMode,
+    ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TreeItem, Ui,
+    UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
 
 #[test]
@@ -75,6 +75,342 @@ fn functional_accessible_metadata_round_trips_on_mock() {
         .set_accessible_name(WidgetId(4242), "missing")
         .unwrap_err();
     assert_eq!(err, GuiError::WidgetNotFound(4242));
+}
+
+/// ACCESS-005 (B-514) test-side view of one accessibility node, derived only
+/// from the public model (`Ui::accessibility` and the widget spec): the
+/// `name` relation and `described_by` relation the AT bridge will announce.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AtNode {
+    role: AccessibleRole,
+    name: Option<String>,
+    description: Option<String>,
+}
+
+fn at_node(ui: &Ui<MockBackend>, id: WidgetId) -> AtNode {
+    let spec = ui
+        .accessibility(id)
+        .unwrap_or_else(|| panic!("{id:?} must expose accessibility metadata"));
+    AtNode {
+        role: spec.role,
+        name: spec.name.clone(),
+        description: spec.description.clone(),
+    }
+}
+
+/// Direct containment edges of `parent` - the AT-SPI/UIA child relation the
+/// layout tree projects - sorted by id for determinism.
+fn at_children(ui: &Ui<MockBackend>, parent: WidgetId, live: &[WidgetId]) -> Vec<WidgetId> {
+    let mut children: Vec<WidgetId> = live
+        .iter()
+        .copied()
+        .filter(|id| ui.widget(*id).and_then(|spec| spec.parent) == Some(parent))
+        .collect();
+    children.sort_by_key(|id| id.0);
+    children
+}
+
+/// AT document-order DFS below `root`, sorted by id.
+fn at_descendants(ui: &Ui<MockBackend>, root: WidgetId, live: &[WidgetId]) -> Vec<WidgetId> {
+    let mut out = Vec::new();
+    let mut stack: Vec<WidgetId> = at_children(ui, root, live).into_iter().rev().collect();
+    while let Some(node) = stack.pop() {
+        for child in at_children(ui, node, live).into_iter().rev() {
+            stack.push(child);
+        }
+        out.push(node);
+    }
+    out.sort_by_key(|id| id.0);
+    out
+}
+
+/// Independent derivation of the same set: every live widget whose parent
+/// chain reaches `root` (the containment closure a bridge would compute).
+fn at_descendants_by_parent_walk(
+    ui: &Ui<MockBackend>,
+    root: WidgetId,
+    live: &[WidgetId],
+) -> Vec<WidgetId> {
+    let mut out: Vec<WidgetId> = live
+        .iter()
+        .copied()
+        .filter(|id| *id != root && parent_chain_reaches(ui, *id, root))
+        .collect();
+    out.sort_by_key(|id| id.0);
+    out
+}
+
+fn parent_chain_reaches(ui: &Ui<MockBackend>, node: WidgetId, target: WidgetId) -> bool {
+    let mut cursor = ui.widget(node).and_then(|spec| spec.parent);
+    while let Some(current) = cursor {
+        if current == target {
+            return true;
+        }
+        cursor = ui.widget(current).and_then(|spec| spec.parent);
+    }
+    false
+}
+
+/// ACCESS-005 (B-514) property: the derived AT view is a graph homomorphism
+/// of the layout tree.
+///
+/// - every live widget exposes one AT node and no removed widget answers;
+/// - containment edges mirror the layout parent links exactly (every
+///   parented widget appears under exactly one AT parent - never duplicated,
+///   reordered per node, or dangling);
+/// - both independent subtree derivations - AT DFS and the parent-chain
+///   closure - agree for every root;
+/// - the role stays a pure function of the widget kind and the projected
+///   state matches the shared spec, so re-parenting cannot silently
+///   re-role or re-state a control.
+fn assert_accessibility_homomorphism(ui: &Ui<MockBackend>, live: &[WidgetId]) {
+    assert_eq!(ui.widget_count(), live.len(), "the tracked live set drifted");
+
+    let mut child_edges = 0usize;
+    for &id in live {
+        let spec = ui
+            .widget(id)
+            .unwrap_or_else(|| panic!("{id:?} must be live"));
+        let node = at_node(ui, id);
+        assert_eq!(
+            node.role,
+            AccessibleRole::for_kind(spec.kind),
+            "{id:?}: the role must stay a pure function of the widget kind"
+        );
+        let state = AccessibilityState::of(spec);
+        assert_eq!(state.enabled, spec.enabled.unwrap_or(true));
+        assert_eq!(state.checked, spec.checked);
+        assert_eq!(
+            state.selected,
+            spec.selected_index.is_some() || !spec.selected_indices.is_empty()
+        );
+        child_edges += at_children(ui, id, live).len();
+    }
+    let parented = live
+        .iter()
+        .filter(|id| ui.widget(**id).and_then(|spec| spec.parent).is_some())
+        .count();
+    assert_eq!(
+        child_edges, parented,
+        "every parented widget must appear under exactly one AT parent"
+    );
+
+    for &root in live {
+        let via_dfs = at_descendants(ui, root, live);
+        let via_walk = at_descendants_by_parent_walk(ui, root, live);
+        assert_eq!(
+            via_dfs, via_walk,
+            "{root:?}: the AT subtree derivations disagree"
+        );
+    }
+}
+
+#[test]
+fn functional_accessibility_graph_tracks_a_parentage_mutation_storm() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let mut rng = Lcg(0xacc5_0514);
+    let mut live: Vec<WidgetId> = Vec::new();
+
+    for step in 0..300 {
+        let choice = rng.below(100);
+        if choice < 30 || live.len() < 2 {
+            let kind = match rng.below(4) {
+                0 => WidgetKind::Window,
+                1 => WidgetKind::Container,
+                2 => WidgetKind::Button,
+                _ => WidgetKind::Label,
+            };
+            let id = ui
+                .create(kind, Some("a11y"))
+                .unwrap_or_else(|error| panic!("step {step}: create failed: {error:?}"));
+            // The name and described_by relations are set once at creation
+            // and must travel with the node through every later mutation.
+            ui.set_accessible_name(id, &format!("at-{}", id.0))
+                .expect("name");
+            ui.set_accessible_description(id, &format!("desc-{}", id.0))
+                .expect("description");
+            live.push(id);
+        } else if choice < 55 {
+            let parent = live[rng.below(live.len())];
+            let child = live[rng.below(live.len())];
+            // Refused attaches (cycles) must leave the AT edges untouched;
+            // the homomorphism check below proves it.
+            let _ = ui.attach(parent, child);
+        } else if choice < 75 {
+            let child = live[rng.below(live.len())];
+            let new_parent = live[rng.below(live.len())];
+            let _ = ui.reparent(child, new_parent);
+        } else {
+            let victim = live[rng.below(live.len())];
+            // Everything whose parent chain reaches the victim goes too.
+            let mut casualties = vec![victim];
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for &candidate in &live {
+                    if casualties.contains(&candidate) {
+                        continue;
+                    }
+                    let mut cursor = ui.widget(candidate).and_then(|spec| spec.parent);
+                    while let Some(current) = cursor {
+                        if casualties.contains(&current) {
+                            casualties.push(candidate);
+                            changed = true;
+                            break;
+                        }
+                        cursor = ui.widget(current).and_then(|spec| spec.parent);
+                    }
+                }
+            }
+            ui.remove(victim)
+                .unwrap_or_else(|error| panic!("step {step}: remove failed: {error:?}"));
+            for gone in &casualties {
+                assert!(
+                    ui.accessibility(*gone).is_none(),
+                    "step {step}: removed {gone:?} must not answer accessibility queries"
+                );
+                live.retain(|id| id != gone);
+            }
+        }
+
+        assert_accessibility_homomorphism(&ui, &live);
+        for &id in &live {
+            let node = at_node(&ui, id);
+            assert_eq!(
+                node.name.as_deref(),
+                Some(format!("at-{}", id.0).as_str()),
+                "step {step}: {id:?} lost its name relation"
+            );
+            assert_eq!(
+                node.description.as_deref(),
+                Some(format!("desc-{}", id.0).as_str()),
+                "step {step}: {id:?} lost its described_by relation"
+            );
+        }
+    }
+
+    assert!(live.len() > 5, "the storm must have kept a real tree around");
+}
+
+#[test]
+fn functional_accessibility_subtree_moves_wholesale_on_reparenting() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+    let left = ui.create(WidgetKind::Container, None).unwrap();
+    let right = ui.create(WidgetKind::Container, None).unwrap();
+    let branch = ui.create(WidgetKind::GroupBox, Some("Options")).unwrap();
+    let check = ui.create(WidgetKind::Checkbox, Some("Enable")).unwrap();
+    ui.attach(window, left).unwrap();
+    ui.attach(window, right).unwrap();
+    ui.attach(left, branch).unwrap();
+    ui.attach(branch, check).unwrap();
+    for (id, name) in [
+        (window, "Shell"),
+        (left, "Left pane"),
+        (right, "Right pane"),
+        (branch, "Options group"),
+        (check, "Enable switch"),
+    ] {
+        ui.set_accessible_name(id, name).unwrap();
+        ui.set_accessible_description(id, &format!("{name} description"))
+            .unwrap();
+    }
+
+    let live = [window, left, right, branch, check];
+    let before: Vec<AtNode> = live.iter().map(|id| at_node(&ui, *id)).collect();
+
+    // Reparenting moves the node and its whole AT subtree onto the new
+    // branch; the old branch loses the containment edge.
+    ui.reparent(branch, right).unwrap();
+    assert!(at_descendants(&ui, left, &live).is_empty());
+    assert_eq!(
+        at_descendants(&ui, right, &live),
+        vec![branch, check],
+        "the AT subtree follows its root"
+    );
+    for (id, node) in live.iter().zip(&before) {
+        assert_eq!(
+            &at_node(&ui, *id),
+            node,
+            "{id:?}: name/described_by relations must survive reparenting"
+        );
+    }
+    assert_accessibility_homomorphism(&ui, &live);
+
+    // Removing the new parent cascades the whole AT subtree; removed nodes
+    // answer no accessibility queries and survivors keep their relations.
+    ui.remove(right).unwrap();
+    for gone in [right, branch, check] {
+        assert!(ui.accessibility(gone).is_none(), "{gone:?} must be gone");
+    }
+    let survivors = [window, left];
+    assert_eq!(at_descendants(&ui, window, &survivors), vec![left]);
+    for (id, name) in [(window, "Shell"), (left, "Left pane")] {
+        let node = at_node(&ui, id);
+        assert_eq!(node.name.as_deref(), Some(name));
+        assert_eq!(
+            node.description.as_deref(),
+            Some(format!("{name} description").as_str())
+        );
+    }
+    assert_accessibility_homomorphism(&ui, &survivors);
+}
+
+#[test]
+fn functional_accessibility_insert_extends_only_the_target_branch() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+    let form = ui.create(WidgetKind::Container, None).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Name")).unwrap();
+    ui.attach(window, form).unwrap();
+    ui.attach(form, label).unwrap();
+    for (id, name) in [(window, "Shell"), (form, "Form"), (label, "Name label")] {
+        ui.set_accessible_name(id, name).unwrap();
+        ui.set_accessible_description(id, &format!("{name} description"))
+            .unwrap();
+    }
+
+    let live_before = [window, form, label];
+    let before: Vec<AtNode> = live_before.iter().map(|id| at_node(&ui, *id)).collect();
+    assert_eq!(at_descendants(&ui, window, &live_before), vec![form, label]);
+
+    // Build a detached subtree, then insert it with one edge: only the
+    // target branch grows and the pre-existing relations are untouched.
+    let group = ui.create(WidgetKind::GroupBox, Some("Actions")).unwrap();
+    let submit = ui.create(WidgetKind::Button, Some("Submit")).unwrap();
+    ui.set_accessible_name(group, "Actions group").unwrap();
+    ui.set_accessible_name(submit, "Submit button").unwrap();
+    ui.attach(group, submit).unwrap();
+    ui.attach(form, group).unwrap();
+
+    let live_after = [window, form, label, group, submit];
+    assert_eq!(
+        at_descendants(&ui, form, &live_after),
+        vec![label, group, submit],
+        "insertion extends the target branch"
+    );
+    assert_eq!(
+        at_descendants(&ui, window, &live_after),
+        vec![form, label, group, submit]
+    );
+    assert_eq!(
+        at_descendants(&ui, group, &live_after),
+        vec![submit],
+        "the inserted subtree keeps its own shape"
+    );
+    for (id, node) in live_before.iter().zip(&before) {
+        assert_eq!(
+            &at_node(&ui, *id),
+            node,
+            "{id:?}: pre-existing relations must be untouched by an insert"
+        );
+    }
+    assert_accessibility_homomorphism(&ui, &live_after);
 }
 
 #[test]

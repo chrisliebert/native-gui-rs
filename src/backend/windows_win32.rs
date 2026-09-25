@@ -1,15 +1,17 @@
 #![cfg(all(target_os = "windows", feature = "windows-backend"))]
 
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
-use windows::core::{w, Interface, BSTR, PCWSTR, PWSTR};
+use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
-    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, SYSTEMTIME, WIN32_ERROR, WPARAM,
+    HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
+    S_FALSE, S_OK, WIN32_ERROR, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
@@ -30,7 +32,9 @@ use windows::Win32::Graphics::GdiPlus::{
     GdipGetImageWidth, GdiplusStartup, GdiplusStartupInput, GpBitmap, GpImage,
 };
 use windows::Win32::System::Com::{
-    IDispatch, IDispatch_Impl, ITypeInfo, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO,
+    CoCreateInstance, CoInitializeEx, CoTaskMemAlloc, CoTaskMemFree, CoUninitialize, IDispatch,
+    IDispatch_Impl, IEnumString, IEnumString_Impl, ITypeInfo, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -79,7 +83,10 @@ use windows::Win32::UI::Input::Ime::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, GetAsyncKeyState, GetFocus, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
 };
-use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
+use windows::Win32::UI::Shell::{
+    CLSID_AutoComplete, DragAcceptFiles, DragFinish, DragQueryFileW, IAutoComplete2,
+    IAutoCompleteDropDown, ACO_AUTOSUGGEST, HDROP,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
     DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo,
@@ -827,6 +834,13 @@ pub struct Win32Backend {
     /// Live IME preedit string per widget while a composition is active;
     /// used to de-duplicate repeated `WM_IME_COMPOSITION` notifications.
     ime_preedits: HashMap<WidgetId, String>,
+    /// INPUT-001b: shell autocomplete bindings per `TextInput`, together
+    /// with the popup-session state the commit/dismiss bridge observes.
+    completions: HashMap<WidgetId, CompletionState>,
+    /// True when this backend initialized COM on its thread for the
+    /// autocomplete objects and therefore owns the matching
+    /// `CoUninitialize` (INPUT-001b).
+    com_initialized: bool,
     /// Pending high surrogate of a `WM_CHAR` pair: Win32 delivers non-BMP
     /// text as two messages that the pump joins into one `UiEvent::Char`.
     pending_high_surrogates: HashMap<WidgetId, u16>,
@@ -874,8 +888,8 @@ impl Win32Backend {
             let hinstance =
                 GetModuleHandleW(None).map_err(|e| windows_error_from("GetModuleHandleW", &e))?;
             let class_name_w = to_wide(class_name);
-            let cursor = LoadCursorW(None, IDC_ARROW)
-                .map_err(|e| windows_error_from("LoadCursorW", &e))?;
+            let cursor =
+                LoadCursorW(None, IDC_ARROW).map_err(|e| windows_error_from("LoadCursorW", &e))?;
 
             let wc = WNDCLASSW {
                 hCursor: cursor,
@@ -967,6 +981,8 @@ impl Win32Backend {
                 canvas_surfaces: HashMap::new(),
                 ime_preedits: HashMap::new(),
                 pending_high_surrogates: HashMap::new(),
+                completions: HashMap::new(),
+                com_initialized: false,
                 accelerator_consumed_char: None,
                 next_menu_command: 1000,
                 toolbars: HashMap::new(),
@@ -977,6 +993,73 @@ impl Win32Backend {
                 last_window_hwnd: None,
             })
         }
+    }
+
+    /// Ensures COM is usable on this thread for the shell autocomplete
+    /// objects, remembering whether this backend owns the initialization so
+    /// `CoUninitialize` runs exactly once per matching `CoInitializeEx`
+    /// (INPUT-001b). A thread the app already initialized (`S_FALSE`) or
+    /// initialized in another apartment (`RPC_E_CHANGED_MODE`) is used
+    /// as-is: in-process `CoCreateInstance` works in both cases and the
+    /// balance stays with whoever initialized COM.
+    fn ensure_com(&mut self) -> GuiResult<()> {
+        if self.com_initialized {
+            return Ok(());
+        }
+        let result = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if result == S_OK {
+            self.com_initialized = true;
+            Ok(())
+        } else if result == S_FALSE || result == RPC_E_CHANGED_MODE {
+            Ok(())
+        } else {
+            Err(GuiError::Backend(format!(
+                "CoInitializeEx failed for text completion: HRESULT 0x{:08X}",
+                result.0 as u32
+            )))
+        }
+    }
+
+    /// INPUT-001b bridge: the shell autocomplete popup never announces a
+    /// commit or a dismissal, so the pump observes the dropdown through
+    /// `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text and
+    /// turns each visible-to-hidden transition into exactly one event (see
+    /// [`completion_outcome`]). A composition in progress (CAP-002c IME
+    /// preedit) freezes the observation because the keys belong to the
+    /// composition, and any open session is dropped without reporting, so
+    /// the lane never emits a completion event mid-composition.
+    fn poll_completion_sessions(&mut self) -> Option<UiEvent> {
+        let widgets: Vec<(WidgetId, HWND)> = self
+            .completions
+            .keys()
+            .filter_map(|widget_id| {
+                self.widgets
+                    .get(widget_id)
+                    .map(|widget| (*widget_id, widget.hwnd))
+            })
+            .collect();
+        for (widget_id, hwnd) in widgets {
+            let Some(state) = self.completions.get_mut(&widget_id) else {
+                continue;
+            };
+            unsafe {
+                if !GetPropW(hwnd, w!("NGRS_IME_COMPOSING")).0.is_null() {
+                    state.session = None;
+                    continue;
+                }
+                let Some((flags, item)) = dropdown_status(&state.dropdown) else {
+                    continue;
+                };
+                let visible = flags & ACDD_DROPDOWNVISIBLE != 0;
+                if let SessionTransition::Closed(session) =
+                    advance_completion_session(&mut state.session, visible, item)
+                {
+                    let text = window_text(hwnd);
+                    return Some(completion_outcome(widget_id, &session, &text));
+                }
+            }
+        }
+        None
     }
 
     /// Resolves the internal command id and owning menu of a shared
@@ -2586,6 +2669,15 @@ unsafe extern "system" fn control_subclass_proc(
     if msg == WM_CHAR {
         let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CHAR, wparam, lparam);
     }
+    if msg == WM_IME_STARTCOMPOSITION {
+        // INPUT-001b: the completion bridge observes the shell popup rather
+        // than consuming keys, so it records when a composition owns the
+        // keyboard and stays silent until the composition ends (CAP-002c).
+        let _ = SetPropW(hwnd, w!("NGRS_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
+    }
+    if msg == WM_IME_ENDCOMPOSITION {
+        let _ = RemovePropW(hwnd, w!("NGRS_IME_COMPOSING"));
+    }
     if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
         // IME commit results (B-228): a standard text control processes its
         // composition internally, so the committed text never reaches the
@@ -3354,6 +3446,20 @@ impl IDispatch_Impl for NgrsAccessible_Impl {
     }
 }
 
+impl Drop for Win32Backend {
+    /// Balances the defensive `CoInitializeEx` this backend performs for the
+    /// shell autocomplete objects (INPUT-001b); the objects themselves
+    /// release through their smart pointers when the maps drop.
+    fn drop(&mut self) {
+        if self.com_initialized {
+            self.com_initialized = false;
+            unsafe {
+                CoUninitialize();
+            }
+        }
+    }
+}
+
 impl Backend for Win32Backend {
     #[cfg(feature = "property-grid")]
     fn host_advanced_control(
@@ -3884,6 +3990,11 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::TextInput {
                 install_text_input_subclass(hwnd);
+                // INPUT-001b: a declarative completion list binds exactly as
+                // `set_text_completion_items` would.
+                if !spec.completion_items.is_empty() {
+                    self.set_text_completion_items(spec.id, &spec.completion_items)?;
+                }
             }
 
             if spec.kind == WidgetKind::ListView {
@@ -4429,6 +4540,37 @@ impl Backend for Win32Backend {
                 Some(LPARAM(end_units as isize)),
             );
         }
+        Ok(())
+    }
+
+    /// INPUT-001b: binds the shared completion list to the edit through the
+    /// shell autocomplete object (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`
+    /// over a [`CompletionEnumerator`]). An empty list turns completion off
+    /// and releases the binding; other kinds report the shared table's typed
+    /// refusal.
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::TextCompletion)?;
+        let hwnd = widget.hwnd;
+
+        if items.is_empty() {
+            // Turning completion off drops the shell object (and its COM
+            // reference) instead of binding an empty enumerator.
+            self.completions.remove(&widget_id);
+            return Ok(());
+        }
+
+        self.ensure_com()?;
+        // The previous binding (if any) is replaced whole: the new object is
+        // built first, so a failed rebind leaves the old one working.
+        let state = unsafe { bind_completion(hwnd, items) }?;
+        self.completions.insert(widget_id, state);
         Ok(())
     }
 
@@ -5541,6 +5683,14 @@ impl Backend for Win32Backend {
         // Drop the per-widget keyboard state with the widget itself.
         self.ime_preedits.remove(&widget_id);
         self.pending_high_surrogates.remove(&widget_id);
+        // INPUT-001b: the shell autocomplete object is referenced by the
+        // control until it dies; disable it first so a dying edit cannot
+        // drive it, then drop the binding to release the COM reference.
+        if let Some(state) = self.completions.remove(&widget_id) {
+            unsafe {
+                let _ = state.auto_complete.Enable(false);
+            }
+        }
         if self.accelerator_consumed_char == Some(widget_id) {
             self.accelerator_consumed_char = None;
         }
@@ -6044,6 +6194,11 @@ impl Backend for Win32Backend {
                 if let Some(event) = self.map_message_to_event(&msg) {
                     return Ok(event);
                 }
+                // INPUT-001b: a popup this message closed resolves its
+                // completion session before the next message is pumped.
+                if let Some(event) = self.poll_completion_sessions() {
+                    return Ok(event);
+                }
             }
         }
     }
@@ -6074,7 +6229,12 @@ impl Backend for Win32Backend {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
 
-            Ok(self.map_message_to_event(&msg))
+            if let Some(event) = self.map_message_to_event(&msg) {
+                return Ok(Some(event));
+            }
+            // INPUT-001b: a popup this message closed resolves its
+            // completion session before the next message is pumped.
+            Ok(self.poll_completion_sessions())
         }
     }
 }
@@ -6846,9 +7006,9 @@ fn windows_error(context: &str, code: u32) -> GuiError {
         Some(name) => GuiError::Backend(format!(
             "{context} failed: OS resources exhausted ({name}, Win32 error {code})"
         )),
-        None if code == 0 => GuiError::Backend(format!(
-            "{context} failed: no Win32 error code reported"
-        )),
+        None if code == 0 => {
+            GuiError::Backend(format!("{context} failed: no Win32 error code reported"))
+        }
         None => GuiError::Backend(format!("{context} failed: Win32 error {code}")),
     }
 }
@@ -8627,6 +8787,206 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
         Some(String::from_utf16_lossy(&buffer[..length])),
         Some(index as usize),
     )
+}
+
+/// `shlwapi.h` dropdown flag read from `IAutoCompleteDropDown::
+/// GetDropDownStatus`: the autocomplete dropdown is visible. The `windows`
+/// crate does not export the flag constants, so the one value the bridge
+/// needs is declared here (INPUT-001b).
+const ACDD_DROPDOWNVISIBLE: u32 = 0x0001;
+
+/// INPUT-001b: one `TextInput`'s shell autocomplete binding.
+struct CompletionState {
+    /// The shell autocomplete object (`CLSID_AutoComplete`) bound to the
+    /// edit; kept alive for the widget's lifetime (the shell holds its
+    /// subclass until the edit dies) and disabled before removal.
+    auto_complete: IAutoComplete2,
+    /// The same object's dropdown-status interface, which is how the pump
+    /// observes commit/dismiss instead of guessing from keystrokes the shell
+    /// consumes internally.
+    dropdown: IAutoCompleteDropDown,
+    /// Popup session currently open, as last observed by the pump.
+    session: Option<CompletionSession>,
+}
+
+/// One open autocomplete popup session (INPUT-001b).
+struct CompletionSession {
+    /// Item the shell last reported as the dropdown's current row.
+    last_item: Option<String>,
+}
+
+/// What one observation of the shell dropdown did to a session.
+enum SessionTransition {
+    /// The popup opened; a new session began.
+    Opened,
+    /// The popup is still open (the current item may have changed).
+    Updated,
+    /// The popup closed, ending the session.
+    Closed(CompletionSession),
+    /// No session open and no popup visible.
+    Idle,
+}
+
+/// Applies one dropdown observation to the session state (INPUT-001b; pure,
+/// so the transition rules are pinned without a live shell popup).
+fn advance_completion_session(
+    session: &mut Option<CompletionSession>,
+    visible: bool,
+    item: Option<String>,
+) -> SessionTransition {
+    match (session.is_some(), visible) {
+        (false, true) => {
+            *session = Some(CompletionSession { last_item: item });
+            SessionTransition::Opened
+        }
+        (true, true) => {
+            if let Some(open) = session.as_mut() {
+                if item.is_some() {
+                    open.last_item = item;
+                }
+            }
+            SessionTransition::Updated
+        }
+        (true, false) => match session.take() {
+            Some(closed) => SessionTransition::Closed(closed),
+            None => SessionTransition::Idle,
+        },
+        (false, false) => SessionTransition::Idle,
+    }
+}
+
+/// Resolves a closed popup session into the shared event (INPUT-001b): the
+/// edit holding the shell's last reported item means the suggestion was
+/// accepted - the shell writes the item into the control on Enter and on a
+/// dropdown click - and anything else closed without acceptance (Escape,
+/// blur, a click elsewhere, or the match set emptying).
+///
+/// Documented caveat: a dismissal that leaves the text equal to the item the
+/// shell reported (the user typed the item in full and then clicked away)
+/// reports `SuggestionSelected`, because the shell exposes no closer signal
+/// than the text plus the popup state; the accepted text is the same either
+/// way, so the app's `Ui::set_text` no-op is harmless.
+fn completion_outcome(widget_id: WidgetId, session: &CompletionSession, text: &str) -> UiEvent {
+    match session.last_item.as_deref() {
+        Some(item) if item == text => UiEvent::SuggestionSelected {
+            widget_id,
+            text: text.to_owned(),
+        },
+        _ => UiEvent::SuggestionDismissed { widget_id },
+    }
+}
+
+/// Reads the shell dropdown's flags and current item (INPUT-001b); the
+/// returned string is copied out of the COM task allocator so nothing leaks,
+/// and `None` means the query failed (the session state is left untouched).
+unsafe fn dropdown_status(dropdown: &IAutoCompleteDropDown) -> Option<(u32, Option<String>)> {
+    let mut flags: u32 = 0;
+    let mut text = PWSTR::null();
+    dropdown.GetDropDownStatus(&mut flags, &mut text).ok()?;
+    let item = if text.0.is_null() {
+        None
+    } else {
+        let value = text.to_string().ok();
+        CoTaskMemFree(Some(text.0 as *const core::ffi::c_void));
+        value
+    };
+    Some((flags, item))
+}
+
+/// Creates the shell autocomplete object for `hwnd`, binds `items` through a
+/// [`CompletionEnumerator`], and enables autosuggest (INPUT-001b).
+unsafe fn bind_completion(hwnd: HWND, items: &[String]) -> GuiResult<CompletionState> {
+    let enumerator: IUnknown = CompletionEnumerator {
+        items: items.to_vec(),
+        position: Cell::new(0),
+    }
+    .into();
+
+    let auto_complete: IAutoComplete2 =
+        CoCreateInstance(&CLSID_AutoComplete, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
+            .map_err(|error| windows_error_from("CoCreateInstance (AutoComplete)", &error))?;
+    auto_complete
+        .Init(hwnd, &enumerator, PCWSTR::null(), PCWSTR::null())
+        .map_err(|error| windows_error_from("IAutoComplete::Init", &error))?;
+    auto_complete
+        .SetOptions(ACO_AUTOSUGGEST.0 as u32)
+        .map_err(|error| windows_error_from("IAutoComplete2::SetOptions", &error))?;
+    let dropdown: IAutoCompleteDropDown = auto_complete
+        .cast()
+        .map_err(|error| windows_error_from("IAutoCompleteDropDown", &error))?;
+
+    Ok(CompletionState {
+        auto_complete,
+        dropdown,
+        session: None,
+    })
+}
+
+/// `IEnumString` over one `TextInput`'s completion items (INPUT-001b): the
+/// shell autocomplete object pulls its suggestion strings from here. The list
+/// is frozen per binding because every `set_text_completion_items` call
+/// builds a fresh enumerator; strings are handed out through the COM task
+/// allocator, which the shell frees.
+#[windows::core::implement(IEnumString)]
+struct CompletionEnumerator {
+    items: Vec<String>,
+    /// Next item to hand out; a cell because the generated trait takes
+    /// `&self`.
+    position: Cell<usize>,
+}
+
+impl IEnumString_Impl for CompletionEnumerator_Impl {
+    fn Next(&self, celt: u32, rgelt: *mut PWSTR, pceltfetched: *mut u32) -> windows::core::HRESULT {
+        let start = self.position.get();
+        let mut copied = 0usize;
+        unsafe {
+            for index in 0..celt as usize {
+                let Some(item) = self.items.get(start + index) else {
+                    break;
+                };
+                let wide = to_wide(item);
+                let pointer = CoTaskMemAlloc(wide.len() * 2) as *mut u16;
+                if pointer.is_null() {
+                    break;
+                }
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), pointer, wide.len());
+                rgelt.add(index).write(PWSTR(pointer));
+                copied += 1;
+            }
+            if !pceltfetched.is_null() {
+                pceltfetched.write(copied as u32);
+            }
+        }
+        self.position.set(start + copied);
+        if copied == celt as usize {
+            S_OK
+        } else {
+            S_FALSE
+        }
+    }
+
+    fn Skip(&self, celt: u32) -> windows::core::HRESULT {
+        let target = self.position.get() + celt as usize;
+        self.position.set(target.min(self.items.len()));
+        if target > self.items.len() {
+            S_FALSE
+        } else {
+            S_OK
+        }
+    }
+
+    fn Reset(&self) -> windows::core::Result<()> {
+        self.position.set(0);
+        Ok(())
+    }
+
+    fn Clone(&self) -> windows::core::Result<IEnumString> {
+        let clone = CompletionEnumerator {
+            items: self.items.clone(),
+            position: Cell::new(self.position.get()),
+        };
+        Ok(clone.into())
+    }
 }
 
 /// Subclasses a text input so pressing Enter emits `TextSubmitted` through
@@ -12583,7 +12943,10 @@ mod tests {
             GuiError::Backend(message) => message,
             other => panic!("a codeless failure must be a backend error, got {other:?}"),
         };
-        assert!(message.contains("no Win32 error code reported"), "{message}");
+        assert!(
+            message.contains("no Win32 error code reported"),
+            "{message}"
+        );
 
         // `windows-rs` reports a failed call as `HRESULT_FROM_WIN32(code)`
         // (facility 7), which the classifier decodes back to the raw code.
@@ -12693,6 +13056,437 @@ mod tests {
             .expect("brush creation recovers");
         ui.create(WidgetKind::Label, Some("Recovered"))
             .expect("control creation recovers");
+        ui.remove(window).ok();
+    }
+
+    /// LAYOUT-004 (B-510): the Win32 boundary maps logical layout to device
+    /// pixels with one rounding per metric, so Taffy's sub-pixel output
+    /// cannot accumulate drift.
+    ///
+    /// Proven here: (1) the lane's scaling function - the same
+    /// `scale_grid_metric` the DPI-aware subsystems call with the hosting
+    /// window's DPI - rounds once, is monotone, stays within half a device
+    /// pixel of the exact 1.5x value, and is idempotent through a logical
+    /// round-trip; (2) mapping the *positions* of a 512-child run whose
+    /// logical size is fractional in device space (61 logical px = 91.5)
+    /// keeps every adjacent boundary within one device pixel, while the
+    /// accumulate-mapped-sizes policy this test guards against drifts by
+    /// hundreds of pixels over the same run; (3) the real window path feeds
+    /// its own DPI into that function (`GetDpiForWindow` ->
+    /// `data_grid_window_dpi`) and the shared Taffy pass applied to real
+    /// windows is repeatable - a second `compute_layout` lands on identical
+    /// rectangles, and the fractional shares it produces (a 451-px row split
+    /// three ways) tile the row with no overlap and no gap beyond the single
+    /// truncation pixel.
+    ///
+    /// Not proven here: the host runs at its actual DPI (96 on this machine),
+    /// so the 144-DPI figures come from the lane's DPI-parameterized mapping
+    /// rather than from changed system scaling, which a test cannot set. A
+    /// full 150%-scaled end-to-end run (144-DPI monitor or CI lane) is filed
+    /// as a wave-2b row.
+    #[test]
+    fn win32_layout_scaling_drift() {
+        use crate::declarative::{Button as DeclButton, Container as DeclContainer};
+        use crate::declarative::{DeclarativeUi, Window as DeclWindow};
+
+        let _guard = native_test_guard();
+        const DPI_150: u32 = 144;
+        const CHILD_LOGICAL: i32 = 61;
+        const CHILDREN: i32 = 512;
+
+        // (1) The mapping: device = round(logical * dpi / 96), floored at 1.
+        assert_eq!(scale_grid_metric(24, DPI_150), 36, "24 logical px at 150%");
+        assert_eq!(
+            scale_grid_metric(120, DPI_150),
+            180,
+            "120 logical px at 150%"
+        );
+        assert_eq!(scale_grid_metric(250, 96), 250, "96 DPI is the identity");
+        assert_eq!(scale_grid_metric(1, DPI_150), 2, "half rounds up");
+        assert_eq!(scale_grid_metric(3, DPI_150), 5, "1.5 steps round up");
+
+        let mut previous = 0;
+        for logical in 1..=4096 {
+            let device = scale_grid_metric(logical, DPI_150);
+            let exact = f64::from(logical) * 1.5;
+            assert!(
+                (f64::from(device) - exact).abs() <= 0.5 + f64::EPSILON,
+                "{logical} logical px must round exactly once: {device} vs {exact}"
+            );
+            assert!(device >= previous, "the mapping stays monotone");
+            previous = device;
+
+            // A metric that was applied and read back keeps its device value
+            // when it is mapped again: re-measuring cannot shift it.
+            let recovered = ((f64::from(device) * 96.0 / f64::from(DPI_150)).round() as i32).max(1);
+            assert_eq!(
+                scale_grid_metric(recovered, DPI_150),
+                device,
+                "mapping the recovered logical metric {recovered} is idempotent"
+            );
+        }
+
+        // (2) Sub-pixel accumulation over a long layout: every mapped position
+        // stays half a device pixel from the exact scaled position, and
+        // adjacent children stay within one device pixel of each other no
+        // matter how many children preceded them.
+        let mapped_width = scale_grid_metric(CHILD_LOGICAL, DPI_150);
+        assert_eq!(
+            mapped_width, 92,
+            "61 logical px is 91.5 at 150% - fractional on purpose"
+        );
+        for index in 1..=CHILDREN {
+            let logical_left = index * CHILD_LOGICAL;
+            let mapped_left = scale_grid_metric(logical_left, DPI_150);
+            let exact_left = f64::from(logical_left) * 1.5;
+            assert!(
+                (f64::from(mapped_left) - exact_left).abs() <= 0.5 + f64::EPSILON,
+                "child {index} drifts from the exact 1.5x position: {mapped_left} vs {exact_left}"
+            );
+        }
+        let mut worst_boundary = 0i64;
+        for index in 1..CHILDREN {
+            let previous_right = i64::from(scale_grid_metric(index * CHILD_LOGICAL, DPI_150))
+                + i64::from(mapped_width);
+            let next_left = i64::from(scale_grid_metric((index + 1) * CHILD_LOGICAL, DPI_150));
+            worst_boundary = worst_boundary.max((next_left - previous_right).abs());
+        }
+        assert!(
+            worst_boundary <= 1,
+            "adjacent mapped children must not drift past a pixel: {worst_boundary}"
+        );
+
+        // The policy this test guards against accumulates mapped sizes, which
+        // drifts linearly instead of staying bounded.
+        let accumulated = i64::from(CHILDREN) * i64::from(mapped_width);
+        let exact_end = (f64::from(CHILDREN * CHILD_LOGICAL) * 1.5) as i64;
+        assert!(
+            accumulated - exact_end >= 200,
+            "an accumulating boundary would drift by {} px over this run",
+            accumulated - exact_end
+        );
+
+        // (3) The real path: the window's own DPI feeds the same mapping, and
+        // the shared Taffy pass applied to real windows is repeatable.
+        let backend = Win32Backend::new("NgrsScalingDriftSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let mut window = WidgetId(0);
+        let mut row = WidgetId(0);
+        let mut child_one = WidgetId(0);
+        let mut child_two = WidgetId(0);
+        let mut child_three = WidgetId(0);
+        let mut tree = DeclWindow::new("Scaling drift").bind_id(&mut window).child(
+            DeclContainer::horizontal()
+                .bind_id(&mut row)
+                .child(
+                    DeclButton::new("One")
+                        .flex_grow(1.0)
+                        .bind_id(&mut child_one),
+                )
+                .child(
+                    DeclButton::new("Two")
+                        .flex_grow(1.0)
+                        .bind_id(&mut child_two),
+                )
+                .child(
+                    DeclButton::new("Three")
+                        .flex_grow(1.0)
+                        .bind_id(&mut child_three),
+                ),
+        );
+        ui.render(&mut tree).expect("render declarative tree");
+        ui.set_size(window, 451, 160).expect("window size");
+        ui.show(window).expect("show");
+        let children = [child_one, child_two, child_three];
+
+        fn hwnd_of(ui: &Ui<Win32Backend>, id: WidgetId) -> HWND {
+            ui.backend()
+                .widgets
+                .get(&id)
+                .unwrap_or_else(|| panic!("widget {id:?}"))
+                .hwnd
+        }
+        fn rect_of(ui: &Ui<Win32Backend>, id: WidgetId) -> RECT {
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd_of(ui, id), &mut rect).expect("GetWindowRect") };
+            rect
+        }
+
+        let window_hwnd = hwnd_of(&ui, window);
+        let window_dpi = data_grid_window_dpi(window_hwnd);
+        assert!(
+            window_dpi >= 96,
+            "the hosting window reports its DPI ({window_dpi})"
+        );
+        assert_eq!(
+            data_grid_default_row_height(window_dpi),
+            scale_grid_metric(24, window_dpi),
+            "the grid default flows through the same mapping"
+        );
+        assert_eq!(
+            data_grid_default_col_width(window_dpi),
+            scale_grid_metric(120, window_dpi)
+        );
+        assert_eq!(
+            data_grid_default_row_height(DPI_150),
+            36,
+            "the same call at a 150% DPI context"
+        );
+
+        let (client_width, client_height) =
+            ui.backend().client_size(window_hwnd).expect("client size");
+        ui.compute_layout(window, client_width as f32, client_height as f32)
+            .expect("layout");
+        let first_pass: Vec<RECT> = children.iter().map(|id| rect_of(&ui, *id)).collect();
+
+        // The fractional shares tile the row: no overlap, and no gap beyond
+        // the single truncation pixel Taffy's float output loses per boundary.
+        let row_rect = rect_of(&ui, row);
+        assert_eq!(
+            first_pass[0].left, row_rect.left,
+            "the first child starts at the row edge"
+        );
+        for pair in first_pass.windows(2) {
+            assert!(
+                pair[1].left >= pair[0].right,
+                "children must not overlap: {:?} then {:?}",
+                pair[0],
+                pair[1]
+            );
+            assert!(
+                pair[1].left - pair[0].right <= 1,
+                "at most one truncation pixel between children: {:?} then {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+        let exact_share = f64::from(client_width) / 3.0;
+        for (index, rect) in first_pass.iter().enumerate() {
+            let width = f64::from(rect.right - rect.left);
+            assert!(
+                (width - exact_share).abs() <= 1.0,
+                "child {index} carries its fractional share within a pixel: {width} vs {exact_share}"
+            );
+        }
+
+        // A repeated layout pass must land on identical rectangles: reflowing
+        // cannot drift. Then map the applied geometry to 150% device space and
+        // check the boundary error stays bounded there too.
+        ui.compute_layout(window, client_width as f32, client_height as f32)
+            .expect("second layout pass");
+        let second_pass: Vec<RECT> = children.iter().map(|id| rect_of(&ui, *id)).collect();
+        assert_eq!(
+            first_pass, second_pass,
+            "a second compute_layout must not move the widgets"
+        );
+
+        let mapped: Vec<(i64, i64)> = first_pass
+            .iter()
+            .map(|rect| {
+                (
+                    i64::from(scale_grid_metric(rect.left - row_rect.left + 1, DPI_150)) - 1,
+                    i64::from(scale_grid_metric(rect.right - rect.left, DPI_150)),
+                )
+            })
+            .collect();
+        for pair in mapped.windows(2) {
+            assert!(
+                pair[1].0 >= pair[0].0 + pair[0].1 - 2,
+                "mapped children stay adjacent within two device px: {pair:?}"
+            );
+        }
+        let mapped_row_width = mapped
+            .last()
+            .map(|(left, width)| left + width)
+            .unwrap_or_default();
+        let exact_row_width = f64::from(client_width) * 1.5;
+        assert!(
+            (mapped_row_width as f64 - exact_row_width).abs() <= 3.0,
+            "the mapped row keeps the exact 1.5x width within rounding: {mapped_row_width} vs {exact_row_width}"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// INPUT-001b: the enumerator the shell autocomplete object pulls from
+    /// hands items out in order through the COM task allocator, rewinds,
+    /// skips, and clones independently.
+    #[test]
+    fn completion_enumerator_serves_items_over_com_task_memory() {
+        let enumerator: IEnumString = CompletionEnumerator {
+            items: vec!["alpha".to_owned(), "beta".to_owned()],
+            position: Cell::new(0),
+        }
+        .into();
+
+        let mut served = [PWSTR::null(); 2];
+        assert_eq!(
+            unsafe { enumerator.Next(&mut served, None) },
+            S_OK,
+            "two items are served in one call"
+        );
+        let texts: Vec<String> = served
+            .iter()
+            .map(|text| unsafe { text.to_string() }.expect("COM string"))
+            .collect();
+        assert_eq!(texts, ["alpha", "beta"]);
+        for text in served {
+            unsafe { CoTaskMemFree(Some(text.0 as *const core::ffi::c_void)) };
+        }
+
+        // The list is exhausted: one more call serves nothing (S_FALSE).
+        let mut extra = [PWSTR::null(); 1];
+        let mut fetched: u32 = 7;
+        assert_eq!(
+            unsafe { enumerator.Next(&mut extra, Some(&mut fetched)) },
+            S_FALSE,
+            "an exhausted enumerator returns S_FALSE"
+        );
+        assert_eq!(fetched, 0, "and reports zero fetched items");
+
+        // Reset rewinds; Skip advances; Clone is independent of its source.
+        unsafe { enumerator.Reset() }.expect("reset");
+        let clone = unsafe { enumerator.Clone() }.expect("clone");
+        assert_eq!(unsafe { enumerator.Skip(1) }, S_OK, "skips one item");
+        let mut tail = [PWSTR::null(); 1];
+        assert_eq!(unsafe { clone.Next(&mut tail, None) }, S_OK);
+        assert_eq!(
+            unsafe { tail[0].to_string() }.expect("COM string"),
+            "alpha",
+            "the clone kept its own position"
+        );
+        unsafe { CoTaskMemFree(Some(tail[0].0 as *const core::ffi::c_void)) };
+        let mut skipped_tail = [PWSTR::null(); 1];
+        assert_eq!(unsafe { enumerator.Next(&mut skipped_tail, None) }, S_OK);
+        assert_eq!(
+            unsafe { skipped_tail[0].to_string() }.expect("COM string"),
+            "beta"
+        );
+        unsafe { CoTaskMemFree(Some(skipped_tail[0].0 as *const core::ffi::c_void)) };
+    }
+
+    /// INPUT-001b: the popup-session rules and the closed-session resolution
+    /// the pump applies - one event per session, the edit holding the shell's
+    /// reported item meaning "accepted".
+    #[test]
+    fn completion_sessions_resolve_to_exactly_one_event() {
+        let widget = WidgetId(1);
+
+        let mut session = None;
+        assert!(matches!(
+            advance_completion_session(&mut session, true, Some("beta".to_owned())),
+            SessionTransition::Opened
+        ));
+        assert!(matches!(
+            advance_completion_session(&mut session, true, None),
+            SessionTransition::Updated
+        ));
+        let closed = match advance_completion_session(&mut session, false, None) {
+            SessionTransition::Closed(closed) => closed,
+            _ => panic!("the hidden popup closes the session"),
+        };
+        assert!(session.is_none(), "a closed session is taken out of state");
+        assert_eq!(
+            completion_outcome(widget, &closed, "beta"),
+            UiEvent::SuggestionSelected {
+                widget_id: widget,
+                text: "beta".to_owned()
+            },
+            "the edit holds the shell's current item"
+        );
+        assert_eq!(
+            completion_outcome(widget, &closed, "be"),
+            UiEvent::SuggestionDismissed { widget_id: widget },
+            "an edit that kept the typed prefix was not an acceptance"
+        );
+
+        let mut idle = None;
+        assert!(matches!(
+            advance_completion_session(&mut idle, false, None),
+            SessionTransition::Idle
+        ));
+        let no_item = CompletionSession { last_item: None };
+        assert_eq!(
+            completion_outcome(widget, &no_item, ""),
+            UiEvent::SuggestionDismissed { widget_id: widget },
+            "a session without a reported item cannot be an acceptance"
+        );
+    }
+
+    /// INPUT-001b runtime evidence: `set_text_completion_items` binds the
+    /// shell autocomplete object to a real edit (autosuggest enabled, the
+    /// dropdown-status query available), replaces and releases bindings
+    /// without accumulating objects, turns completion off for an empty list,
+    /// refuses other kinds with the shared table's typed error, and releases
+    /// everything on removal.
+    #[test]
+    fn text_input_completion_binds_the_shell_autocomplete() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsCompletionSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Completion smoke"))
+            .expect("window");
+        let input = ui.create(WidgetKind::TextInput, None).expect("text input");
+        let label = ui
+            .create(WidgetKind::Label, Some("not a text input"))
+            .expect("label");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, label).expect("attach label");
+
+        let items = ["alpha".to_owned(), "beta".to_owned()];
+        ui.set_text_completion_items(input, &items)
+            .expect("completion binds");
+        {
+            let state = ui
+                .backend()
+                .completions
+                .get(&input)
+                .expect("the shell object is retained");
+            let options = unsafe { state.auto_complete.GetOptions() }.expect("options");
+            assert_eq!(
+                options, ACO_AUTOSUGGEST.0 as u32,
+                "autosuggest is the enabled mode"
+            );
+            let (flags, _item) =
+                unsafe { dropdown_status(&state.dropdown) }.expect("dropdown status answers");
+            assert_eq!(
+                flags & ACDD_DROPDOWNVISIBLE,
+                0,
+                "a fresh binding has no popup open"
+            );
+        }
+        assert_eq!(ui.widget(input).unwrap().completion_items, items);
+
+        // Replacing the list keeps exactly one binding; the previous shell
+        // object is dropped with the old state.
+        ui.set_text_completion_items(input, &["gamma".to_owned()])
+            .expect("completion rebinds");
+        assert_eq!(ui.backend().completions.len(), 1);
+        assert_eq!(
+            ui.widget(input).unwrap().completion_items,
+            ["gamma".to_owned()]
+        );
+
+        // An empty list turns completion off and releases the binding.
+        ui.set_text_completion_items(input, &[])
+            .expect("an empty list disables completion");
+        assert!(ui.backend().completions.is_empty());
+
+        // Other kinds report the shared table's typed refusal.
+        assert_eq!(
+            ui.set_text_completion_items(label, &items).unwrap_err(),
+            GuiError::UnsupportedWidget("set_text_completion_items")
+        );
+
+        // Removal releases the binding with the widget.
+        ui.set_text_completion_items(input, &items)
+            .expect("completion rebinds");
+        assert_eq!(ui.backend().completions.len(), 1);
+        ui.remove(input).expect("remove input");
+        assert!(ui.backend().completions.is_empty());
+
         ui.remove(window).ok();
     }
 

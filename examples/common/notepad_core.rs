@@ -25,6 +25,33 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+/// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
+/// rename that publishes the file stays in the same directory
+/// (PERSIST-002, B-516).
+fn temp_sibling(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".tmp");
+    PathBuf::from(name)
+}
+
+/// Atomically writes `contents` to `path`: a sibling `.tmp` file is written
+/// first and renamed over the target, so a failure or panic mid-write can
+/// never corrupt an existing file (PERSIST-002, B-516).
+fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
+    let temporary = temp_sibling(path);
+    if let Err(error) = fs::write(&temporary, contents) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
+    match fs::rename(&temporary, path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = fs::remove_file(&temporary);
+            Err(error)
+        }
+    }
+}
+
 /// Upper bound on retained undo snapshots (the oldest are dropped first).
 pub const MAX_HISTORY: usize = 128;
 
@@ -166,14 +193,14 @@ impl Document {
         let Some(path) = self.path.clone() else {
             return Ok(None);
         };
-        fs::write(&path, &self.text).map_err(|err| err.to_string())?;
+        write_atomic(&path, &self.text).map_err(|err| err.to_string())?;
         self.mark_saved();
         Ok(Some(path))
     }
 
     /// Saves the document to `path` and makes it the new save target.
     pub fn save_as(&mut self, path: &Path) -> Result<PathBuf, String> {
-        fs::write(path, &self.text).map_err(|err| err.to_string())?;
+        write_atomic(path, &self.text).map_err(|err| err.to_string())?;
         self.path = Some(path.to_path_buf());
         self.mark_saved();
         Ok(path.to_path_buf())
@@ -526,6 +553,36 @@ mod tests {
         doc.save().unwrap().unwrap();
         assert!(!doc.is_dirty());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "second");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// PERSIST-002 (B-516): a failed write must leave the pre-existing file
+    /// exactly as it was and keep the document dirty and on its old target.
+    #[test]
+    fn failed_save_preserves_the_existing_file_and_dirty_state() {
+        let path = temp_file();
+        std::fs::write(&path, "precious").unwrap();
+        let mut doc = Document::new();
+        doc.open(&path).unwrap();
+        type_and_commit(&mut doc, "replacement");
+        assert!(doc.is_dirty());
+
+        // Block the atomic temp slot with a directory so the write fails
+        // before the rename could touch the target.
+        let temporary = temp_sibling(&path);
+        std::fs::create_dir(&temporary).unwrap();
+        let error = doc.save().expect_err("the blocked temp slot fails the save");
+        assert!(!error.is_empty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "precious");
+        assert!(doc.is_dirty(), "a failed save must stay dirty");
+        assert_eq!(doc.path(), Some(path.as_path()));
+
+        // Unblocking the slot lets the same save commit atomically.
+        std::fs::remove_dir(&temporary).unwrap();
+        doc.save().unwrap().unwrap();
+        assert!(!doc.is_dirty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "replacement");
+        assert!(!temporary.exists(), "no temp file survives a successful save");
         let _ = std::fs::remove_file(&path);
     }
 
