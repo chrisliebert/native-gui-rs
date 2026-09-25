@@ -14,6 +14,34 @@
 // primitives in `drawRect:`). `VulkanCanvas` returns a structured
 // `UnsupportedWidget` because macOS has no portable Vulkan equivalent.
 //
+// Display metrics (CAP-005c) enumerate the connected `NSScreen`s
+// (`frame`/`visibleFrame`/`backingScaleFactor`, with `NSScreenNumber` as the
+// stable display id) and a per-window observer of
+// `NSApplicationDidChangeScreenParametersNotification` re-reports the
+// window's display as `UiEvent::DisplayChanged`.
+//
+// `TextInput` completion (INPUT-001c) uses AppKit's own field-editor popup:
+// the control delegate answers
+// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
+// from the shared item list, and a popup session reports exactly one of
+// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed`, with the
+// B-225 marked-text (IME) guard keeping a composition in charge.
+//
+// `Toolbar` (NPC-008c) maps to a window-owned `NSToolbar` attached through
+// the window's `toolbar`: item identifiers carry the widget and tool ids,
+// dropdown tools use `NSMenuToolbarItem` where AppKit provides it, and the
+// retained action target translates clicks through the shared toolbar rules
+// into `ToolActivated`/`ToolToggled`/`ToolDropdown`. AppKit has no vertical
+// toolbar, so a vertical request answers
+// `UnsupportedCapability("toolbar_vertical")`; overflow and hover stay
+// AppKit-owned (no bridge), which the lane reports as capability gaps.
+//
+// Context menus (COCOA-005) use AppKit's own `NSView.menu`: the right-click
+// hit-test lands on the widget's view, and selecting an entry runs the same
+// `MenuItemSelected` target the menu bar uses. Collection widgets carry the
+// menu on their hit-testing table view as well, and row drag/drop reports
+// `DragStarted`/`Dropped` from the table bridge over the shared contract.
+//
 // The shared accessibility metadata (CAP-001) is applied through the
 // `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 // `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
@@ -61,7 +89,7 @@ use cocoa::appkit::{
     NSView, NSWindow, NSWindowStyleMask,
 };
 use cocoa::base::{id, nil, BOOL, NO, YES};
-use cocoa::foundation::{NSDate, NSPoint, NSRect, NSSize, NSString};
+use cocoa::foundation::{NSDate, NSPoint, NSRange, NSRect, NSSize, NSString};
 use objc::declare::ClassDecl;
 use objc::runtime::{Class, Object, Sel};
 use objc::{class, msg_send, sel, sel_impl, Encode, Encoding};
@@ -72,6 +100,7 @@ use crate::error::{GuiError, GuiResult};
 use crate::events::UiEvent;
 use crate::menus::{MenuId, MenuItemId};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
     AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, FileChooserMode, ImageFit,
@@ -90,6 +119,9 @@ const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
 const ACTION_KIND_FILE_CHOOSER: u64 = 3;
 const ACTION_KIND_ALERT: u64 = 4;
+/// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
+/// identifier, not from ivars.
+const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
 /// `NSAlertFirstButtonReturn`: `NSAlert::runModal` answer for the first button.
 const NS_ALERT_FIRST_BUTTON_RETURN: i64 = 1000;
 /// `NSModalResponseOK`: `NSSavePanel`/`NSOpenPanel` answer for OK.
@@ -340,7 +372,7 @@ fn drain_bridged_events() -> Vec<UiEvent> {
 
 /// Action handler shared by button action targets and menu-item targets; the
 /// target object's ivars carry `(kind, first_id, second_id)`.
-extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
+extern "C" fn handle_action(this: &Object, _cmd: Sel, sender: id) {
     unsafe {
         let kind: u64 = *this.get_ivar("ngrsKind");
         let first: u64 = *this.get_ivar("ngrsFirstId");
@@ -374,6 +406,17 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, _sender: id) {
                 show_alert_dialog_for(WidgetId(first));
                 // Modal, matching the Win32 alert-button behaviour: the
                 // activation itself produces no `UiEvent`.
+                return;
+            }
+            ACTION_KIND_TOOLBAR_TOOL => {
+                // The tool is resolved from the sender's minted identifier
+                // (NPC-008c), so no per-item target state is needed.
+                let identifier: id = msg_send![sender, itemIdentifier];
+                if let Some((widget_id, tool_id)) =
+                    parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+                {
+                    handle_toolbar_tool_click(widget_id, tool_id);
+                }
                 return;
             }
             _ => return,
@@ -440,6 +483,10 @@ fn action_target_class() -> &'static Class {
         decl.add_method(
             sel!(ngrsHandleImageActivated:),
             handle_image_activated as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(validateToolbarItem:),
+            validate_toolbar_item as extern "C" fn(&Object, Sel, id) -> BOOL,
         );
     }
     decl.register()
@@ -907,6 +954,27 @@ unsafe fn nsstring_to_string(value: id) -> String {
         .into_owned()
 }
 
+/// UTF-16 code-unit offset of a character offset (FS-312).
+///
+/// AppKit text containers position selections in UTF-16 units while the shared
+/// `set_text_selection` contract counts characters, so non-BMP text needs
+/// this conversion before applying a range (the same conversion the Win32
+/// `EM_SETSEL` path performs).
+fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
+    text.chars().take(chars).map(char::len_utf16).sum()
+}
+
+/// Clamps a shared character range onto `text` and returns it as an AppKit
+/// `NSRange` in UTF-16 units (FS-312). AppKit raises a range exception for
+/// out-of-bounds selections, so a stale or oversized request clamps to the
+/// text's end instead of trapping (GTK and Win32 both clamp silently too).
+fn text_selection_range(text: &str, start: usize, end: usize) -> NSRange {
+    let units = text.encode_utf16().count();
+    let location = utf16_units_for_chars(text, start).min(units);
+    let end_units = utf16_units_for_chars(text, end).min(units);
+    NSRange::new(location as u64, end_units.saturating_sub(location) as u64)
+}
+
 /// Reads the portable ctrl/shift/alt triple from an `NSEvent`. AppKit's
 /// Command key plays the "command" role in shortcuts, so it maps to `ctrl`.
 unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
@@ -1062,6 +1130,972 @@ extern "C" fn image_key_down(this: &Object, _cmd: Sel, event: id) {
                 widget_id: WidgetId(widget_id),
                 index: None,
             });
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Display metrics (CAP-005c): NSScreen enumeration + screen-parameter bridge
+// ---------------------------------------------------------------------------
+
+/// `NSApplicationDidChangeScreenParametersNotification`: AppKit posts it on
+/// the default notification center when display parameters change (a
+/// resolution switch, a display attach/detach, a monitor rearrangement).
+const SCREEN_PARAMETERS_NOTIFICATION: &str = "NSApplicationDidChangeScreenParametersNotification";
+
+/// Guards a raw `NSScreen.backingScaleFactor` read: AppKit reports `>= 1.0`,
+/// so a non-finite or non-positive value degrades to 1.0 instead of
+/// collapsing every converted rectangle to zero.
+fn display_scale(scale: f64) -> f64 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+/// Converts an AppKit screen rectangle into the shared display vocabulary
+/// (CAP-005c).
+///
+/// AppKit reports `frame`/`visibleFrame` in points inside one global space
+/// whose origin is the zero screen's top-left corner — the shared model's
+/// top-left orientation, so no axis flip is needed. The shared `DisplayRect`
+/// contract is physical pixels, so the size uses the screen's own
+/// `backingScaleFactor` while the origin uses the *anchor* screen's factor:
+/// the global space is anchored at that screen, so positions are exact for
+/// single-screen and same-factor arrangements and stay an anchor-relative
+/// approximation across a chain of differently-scaled screens (AppKit's
+/// unified point space cannot express an exact global pixel tiling there).
+fn display_rect_from_appkit(rect: NSRect, scale: f64, anchor_scale: f64) -> crate::DisplayRect {
+    let scale = display_scale(scale);
+    let anchor_scale = display_scale(anchor_scale);
+    crate::DisplayRect::new(
+        (rect.origin.x * anchor_scale).round() as i32,
+        (rect.origin.y * anchor_scale).round() as i32,
+        (rect.size.width * scale).round() as i32,
+        (rect.size.height * scale).round() as i32,
+    )
+}
+
+/// The anchor point-to-pixel ratio: the zero screen's `backingScaleFactor`
+/// (`NSScreen.screens[0]`, the AppKit primary screen whose top-left corner is
+/// the global-space origin).
+unsafe fn anchor_scale(screens: id) -> f64 {
+    let count: usize = msg_send![screens, count];
+    if count == 0 {
+        return 1.0;
+    }
+    let first: id = msg_send![screens, objectAtIndex: 0usize];
+    if first == nil {
+        return 1.0;
+    }
+    let scale: f64 = msg_send![first, backingScaleFactor];
+    display_scale(scale)
+}
+
+/// Converts one live `NSScreen` into the shared display metrics (CAP-005c):
+/// `frame` as the bounds, `visibleFrame` as the work area (menu bar and Dock
+/// excluded), `backingScaleFactor` as the scale factor, the `NSScreenNumber`
+/// device id (the `CGDirectDisplayID`, stable while the display stays
+/// attached, mirroring the Win32 device-name-derived ids), and
+/// `localizedName` where AppKit provides one (macOS 10.15+; older systems
+/// report the ordinal fallback).
+unsafe fn display_info_for_screen(
+    screen: id,
+    index: usize,
+    main: id,
+    anchor: f64,
+) -> crate::DisplayInfo {
+    let frame: NSRect = msg_send![screen, frame];
+    let visible: NSRect = msg_send![screen, visibleFrame];
+    let scale: f64 = msg_send![screen, backingScaleFactor];
+    let scale = display_scale(scale);
+
+    let description: id = msg_send![screen, deviceDescription];
+    let number_key = make_nsstring("NSScreenNumber");
+    let number: id = if description == nil {
+        nil
+    } else {
+        msg_send![description, objectForKey: number_key]
+    };
+    release_object(number_key);
+    let id_value: u32 = if number == nil {
+        (index + 1) as u32
+    } else {
+        msg_send![number, unsignedIntValue]
+    };
+
+    let responds: BOOL = msg_send![screen, respondsToSelector: sel!(localizedName)];
+    let name = if responds == YES {
+        let localized: id = msg_send![screen, localizedName];
+        let text = nsstring_to_string(localized);
+        if text.is_empty() {
+            format!("Display {}", index + 1)
+        } else {
+            text
+        }
+    } else {
+        format!("Display {}", index + 1)
+    };
+
+    crate::DisplayInfo::new(
+        id_value,
+        &name,
+        display_rect_from_appkit(frame, scale, anchor),
+        display_rect_from_appkit(visible, scale, anchor),
+        scale,
+        // `NSScreen.mainScreen` is AppKit's designation for the primary
+        // display (the key-window screen, falling back to the menu-bar
+        // screen); pointer equality is how AppKit exposes screen identity.
+        screen == main,
+    )
+}
+
+/// Enumerates the connected displays through `NSScreen.screens` (CAP-005c).
+///
+/// A lane with no screens (no window server) answers the typed
+/// [`GuiError::UnsupportedCapability`] instead of fabricating geometry, and
+/// exactly one primary is always reported: `NSScreen.mainScreen` when AppKit
+/// lists it, otherwise the anchor screen. Order mirrors Win32/GTK — primary
+/// first, then left-to-right, top-to-bottom.
+unsafe fn enumerate_displays() -> GuiResult<Vec<crate::DisplayInfo>> {
+    let screens: id = msg_send![class!(NSScreen), screens];
+    if screens == nil {
+        return Err(GuiError::UnsupportedCapability(
+            "display_metrics".to_owned(),
+        ));
+    }
+    let count: usize = msg_send![screens, count];
+    if count == 0 {
+        return Err(GuiError::UnsupportedCapability(
+            "display_metrics".to_owned(),
+        ));
+    }
+    let main: id = msg_send![class!(NSScreen), mainScreen];
+    let anchor = anchor_scale(screens);
+    let mut displays: Vec<crate::DisplayInfo> = Vec::with_capacity(count);
+    for index in 0..count {
+        let screen: id = msg_send![screens, objectAtIndex: index];
+        if screen == nil {
+            continue;
+        }
+        displays.push(display_info_for_screen(screen, index, main, anchor));
+    }
+    if displays.is_empty() {
+        return Err(GuiError::UnsupportedCapability(
+            "display_metrics".to_owned(),
+        ));
+    }
+    // When AppKit reports no main screen (or none inside the list), the
+    // anchor screen takes the primary role so a primary is always reported
+    // (GTK parity).
+    if !displays.iter().any(|display| display.primary) {
+        displays[0].primary = true;
+    }
+    displays.sort_by_key(|display| {
+        (
+            !display.primary,
+            display.bounds.x,
+            display.bounds.y,
+            display.id,
+        )
+    });
+    Ok(displays)
+}
+
+/// Metrics for the display a window currently sits on (CAP-005c), used by
+/// the screen-parameter bridge to re-report the window's display. `None`
+/// while the window has no screen and when that screen is no longer in the
+/// enumerated list (the detection is stale by definition then).
+unsafe fn display_info_for_window(window: id) -> Option<crate::DisplayInfo> {
+    let screens: id = msg_send![class!(NSScreen), screens];
+    if screens == nil {
+        return None;
+    }
+    let count: usize = msg_send![screens, count];
+    if count == 0 {
+        return None;
+    }
+    let main: id = msg_send![class!(NSScreen), mainScreen];
+    let mut screen: id = msg_send![window, screen];
+    if screen == nil {
+        screen = main;
+    }
+    if screen == nil {
+        return None;
+    }
+    let anchor = anchor_scale(screens);
+    for index in 0..count {
+        let candidate: id = msg_send![screens, objectAtIndex: index];
+        if candidate == screen {
+            return Some(display_info_for_screen(screen, index, main, anchor));
+        }
+    }
+    None
+}
+
+/// Returns the process-wide screen-parameter observer class (CAP-005c),
+/// registering it on first use. One observer instance watches
+/// `NSApplicationDidChangeScreenParametersNotification` per window; the ivar
+/// carries that window so the callback can re-report its display.
+fn display_observer_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSDisplayObserver") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSDisplayObserver", class!(NSObject))
+        .expect("NGRSDisplayObserver class registration");
+    decl.add_ivar::<u64>("ngrsWindowId");
+    unsafe {
+        decl.add_method(
+            sel!(ngrsScreenParametersChanged:),
+            handle_screen_parameters_changed as extern "C" fn(&Object, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// `NSApplicationDidChangeScreenParametersNotification` handler: re-reports
+/// the observed window's current display as [`UiEvent::DisplayChanged`], the
+/// AppKit analogue of the Win32 `WM_DPICHANGED` and the GTK
+/// `notify::scale-factor` bridges. Silent while the window has no screen.
+extern "C" fn handle_screen_parameters_changed(this: &Object, _cmd: Sel, _notification: id) {
+    unsafe {
+        let window_bits: u64 = *this.get_ivar("ngrsWindowId");
+        let window = window_bits as usize as id;
+        if window == nil {
+            return;
+        }
+        if let Some(display) = display_info_for_window(window) {
+            push_bridged_event(UiEvent::DisplayChanged { display });
+        }
+    }
+}
+
+/// Registers one screen-parameter observer for a window (CAP-005c); the
+/// default notification center does not retain its observers, so the caller
+/// keeps the returned instance until [`uninstall_display_observer`].
+unsafe fn install_display_observer(window: id) -> id {
+    let observer: id = msg_send![display_observer_class(), new];
+    (*observer).set_ivar("ngrsWindowId", window as usize as u64);
+    let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
+    let name = make_nsstring(SCREEN_PARAMETERS_NOTIFICATION);
+    let _: () = msg_send![
+        center,
+        addObserver: observer
+        selector: sel!(ngrsScreenParametersChanged:)
+        name: name
+        object: nil
+    ];
+    release_object(name);
+    observer
+}
+
+/// Unregisters and releases a screen-parameter observer (CAP-005c).
+unsafe fn uninstall_display_observer(observer: id) {
+    let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
+    let _: () = msg_send![center, removeObserver: observer];
+    release_object(observer);
+}
+
+// ---------------------------------------------------------------------------
+// TextInput completion (INPUT-001c): field-editor popup + session bridge
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    /// Completion items and popup-session state per `TextInput` widget id
+    /// (INPUT-001c); the AppKit completion delegate callbacks read and update
+    /// it. Cleared by `remove()` and by an empty item list.
+    static COMPLETIONS: RefCell<HashMap<u64, text_completion::CompletionWiring>> =
+        RefCell::new(HashMap::new());
+}
+
+/// INPUT-001c (B-534): the Cocoa `TextInput` completion mapping.
+///
+/// AppKit's completion surface is the field-editor popup: the user invokes
+/// `complete:` (F5 or Option-Escape) and AppKit asks the control's delegate
+/// (`control:textView:completions:forPartialWordRange:indexOfSelectedItem:`)
+/// for candidates, then inserts a single candidate or shows the popup list
+/// (Up/Down/Enter/click belong to AppKit; the shared contract is only about
+/// the two events). The lane filters the shared list with the same predicate
+/// as GTK, tracks the popup session so exactly one of
+/// `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed` fires per
+/// session, and keeps the B-225 IME guard: while the field editor holds
+/// marked (preedit) text no candidates are offered, and an open session is
+/// dismissed when the composition takes over.
+mod text_completion {
+    /// Lane-owned filter (GTK parity): case-insensitive `starts_with` on the
+    /// trimmed query; an empty query matches nothing.
+    pub(super) fn completion_item_matches(item: &str, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        !query.is_empty() && item.to_lowercase().starts_with(&query)
+    }
+
+    /// Splits the field text around the partial-word range AppKit reports:
+    /// `(prefix, query, suffix)`. Ranges are UTF-16 code-unit offsets (the
+    /// field editor's convention); an out-of-range range degrades to the
+    /// whole text as the query with empty context.
+    pub(super) fn split_partial_word(
+        text: &str,
+        location: usize,
+        length: usize,
+    ) -> (String, String, String) {
+        let mut utf16_offset = 0usize;
+        let mut start: Option<usize> = None;
+        let mut end: Option<usize> = None;
+        for (byte_index, ch) in text.char_indices() {
+            if start.is_none() && utf16_offset >= location {
+                start = Some(byte_index);
+            }
+            if end.is_none() && utf16_offset >= location.saturating_add(length) {
+                end = Some(byte_index);
+            }
+            utf16_offset += ch.len_utf16();
+        }
+        let start = start.unwrap_or(text.len());
+        let end = end.unwrap_or(text.len());
+        if start > end {
+            return (String::new(), text.to_owned(), String::new());
+        }
+        (
+            text[..start].to_owned(),
+            text[start..end].to_owned(),
+            text[end..].to_owned(),
+        )
+    }
+
+    /// One resolution of an open popup session.
+    #[derive(Debug, PartialEq, Eq)]
+    pub(super) enum SessionOutcome {
+        /// The field text became an offered candidate: the user accepted it.
+        Selected(String),
+        /// The popup closed without acceptance (Escape, blur, no matches).
+        Dismissed,
+    }
+
+    /// The stored list plus its popup-session tracker for one `TextInput`.
+    #[derive(Default)]
+    pub(super) struct CompletionWiring {
+        /// The full shared suggestion list (filtered per request).
+        pub(super) items: Vec<String>,
+        /// The popup-session tracker.
+        pub(super) session: CompletionSession,
+    }
+
+    /// Popup-session tracker carrying the shared contract: at most one
+    /// outcome per session, and never a dismissal after a selection.
+    ///
+    /// An offer records the field context around the partial word so the
+    /// inserted candidate is recognizable: AppKit replaces the partial word,
+    /// so the committed text is `prefix + candidate + suffix`.
+    #[derive(Default)]
+    pub(super) struct CompletionSession {
+        candidates: Vec<String>,
+        prefix: String,
+        suffix: String,
+        open: bool,
+    }
+
+    impl CompletionSession {
+        /// Test oracle for the session lifecycle; production callbacks act on
+        /// the returned outcomes instead.
+        #[cfg(test)]
+        pub(super) fn is_open(&self) -> bool {
+            self.open
+        }
+
+        /// Records a completion offer with its field context. An offer
+        /// without candidates closes an open session (the popup has nothing
+        /// left to show).
+        pub(super) fn offered(
+            &mut self,
+            candidates: Vec<String>,
+            prefix: String,
+            suffix: String,
+        ) -> Option<SessionOutcome> {
+            if candidates.is_empty() {
+                return self.dismissed();
+            }
+            self.candidates = candidates;
+            self.prefix = prefix;
+            self.suffix = suffix;
+            self.open = true;
+            None
+        }
+
+        /// Resolves a text change against the open session: an inserted
+        /// candidate reports acceptance, and a text whose partial word no
+        /// longer matches any stored item reports dismissal (GTK parity) -
+        /// otherwise the session stays open (the popup still has rows).
+        pub(super) fn text_changed(
+            &mut self,
+            text: &str,
+            items: &[String],
+        ) -> Option<SessionOutcome> {
+            if !self.open {
+                return None;
+            }
+            let committed = self
+                .candidates
+                .iter()
+                .find(|candidate| text == format!("{}{}{}", self.prefix, candidate, self.suffix))
+                .cloned();
+            if let Some(candidate) = committed {
+                self.close();
+                return Some(SessionOutcome::Selected(candidate));
+            }
+            let query = text
+                .strip_prefix(self.prefix.as_str())
+                .and_then(|rest| rest.strip_suffix(self.suffix.as_str()))
+                .unwrap_or(text);
+            if !items
+                .iter()
+                .any(|item| completion_item_matches(item, query))
+            {
+                self.close();
+                return Some(SessionOutcome::Dismissed);
+            }
+            None
+        }
+
+        /// Closes an open session (Escape, blur, composition start).
+        pub(super) fn dismissed(&mut self) -> Option<SessionOutcome> {
+            if !self.open {
+                return None;
+            }
+            self.close();
+            Some(SessionOutcome::Dismissed)
+        }
+
+        fn close(&mut self) {
+            self.open = false;
+            self.candidates.clear();
+            self.prefix.clear();
+            self.suffix.clear();
+        }
+    }
+}
+
+/// `NSRange` as seen by the completion delegate method. The upstream type
+/// does not implement `objc::Encode`, so a transparent wrapper carries the
+/// encoding; layout and ABI match `NSRange` exactly.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct CompletionRange(NSRange);
+
+unsafe impl Encode for CompletionRange {
+    fn encode() -> Encoding {
+        // NSRange is `{_NSRange=QQ}` (two NSUInteger fields).
+        unsafe { Encoding::from_str("{_NSRange=QQ}") }
+    }
+}
+
+/// `NSInteger *` as seen by the completion delegate method (the out-pointer
+/// carrying the popup's default selection). Pointer types carry no `Encode`
+/// impl, so a transparent wrapper provides one.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct SelectedItemOut(*mut i64);
+
+unsafe impl Encode for SelectedItemOut {
+    fn encode() -> Encoding {
+        // Pointer to NSInteger.
+        unsafe { Encoding::from_str("^q") }
+    }
+}
+
+/// Returns the process-wide completion delegate class (INPUT-001c),
+/// registering it on first use. One delegate instance per completion-enabled
+/// `TextInput`; the ivar carries its widget id.
+fn completion_delegate_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSCompletionDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSCompletionDelegate", class!(NSObject))
+        .expect("NGRSCompletionDelegate class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
+            handle_completions
+                as extern "C" fn(&Object, Sel, id, id, id, CompletionRange, SelectedItemOut) -> id,
+        );
+        decl.add_method(
+            sel!(controlTextDidChange:),
+            handle_completion_text_changed as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(controlTextDidEndEditing:),
+            handle_completion_editing_ended as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(control:textView:doCommandBySelector:),
+            handle_completion_command as extern "C" fn(&Object, Sel, id, id, Sel) -> BOOL,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a completion delegate instance bound to `widget_id`.
+unsafe fn make_completion_delegate(widget_id: WidgetId) -> id {
+    let delegate: id = msg_send![completion_delegate_class(), new];
+    (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+    delegate
+}
+
+/// Pushes a resolved session outcome as the shared suggestion event.
+fn push_completion_outcome(widget_id: u64, outcome: text_completion::SessionOutcome) {
+    push_bridged_event(match outcome {
+        text_completion::SessionOutcome::Selected(text) => UiEvent::SuggestionSelected {
+            widget_id: WidgetId(widget_id),
+            text,
+        },
+        text_completion::SessionOutcome::Dismissed => UiEvent::SuggestionDismissed {
+            widget_id: WidgetId(widget_id),
+        },
+    });
+}
+
+/// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
+/// (INPUT-001c): answers AppKit's completion request with the filtered shared
+/// list.
+///
+/// A pending session is resolved first (the popup's insertion is visible in
+/// the text by the time AppKit asks again), then this request's offer is
+/// recorded. The top candidate is pre-selected so Return commits the first
+/// row, matching the shared Up/Down/Enter contract. An empty array is
+/// returned when nothing can be offered - including while the B-225 IME
+/// guard is active (marked text means the composition owns the field).
+extern "C" fn handle_completions(
+    this: &Object,
+    _cmd: Sel,
+    _control: id,
+    text_view: id,
+    _words: id,
+    range: CompletionRange,
+    selected: SelectedItemOut,
+) -> id {
+    unsafe {
+        let array: id = msg_send![class!(NSMutableArray), array];
+        if text_view == nil {
+            return array;
+        }
+        let marked: BOOL = msg_send![text_view, hasMarkedText];
+        if marked == YES {
+            return array;
+        }
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let value: id = msg_send![text_view, string];
+        let text = nsstring_to_string(value);
+        let (prefix, query, suffix) = text_completion::split_partial_word(
+            &text,
+            range.0.location as usize,
+            range.0.length as usize,
+        );
+
+        // Resolve a pending session against the current text: a candidate
+        // the popup inserted is visible here.
+        let resolved = COMPLETIONS.with(|map| {
+            map.borrow_mut()
+                .get_mut(&widget_id)
+                .and_then(|wiring| wiring.session.text_changed(&text, &wiring.items))
+        });
+        if let Some(outcome) = resolved {
+            let accepted = matches!(outcome, text_completion::SessionOutcome::Selected(_));
+            push_completion_outcome(widget_id, outcome);
+            if accepted {
+                // The session ended with the acceptance; do not reopen it on
+                // this follow-up request.
+                return array;
+            }
+        }
+
+        let (candidates, offered) = COMPLETIONS.with(|map| {
+            let mut map = map.borrow_mut();
+            let Some(wiring) = map.get_mut(&widget_id) else {
+                return (Vec::new(), None);
+            };
+            let candidates: Vec<String> = wiring
+                .items
+                .iter()
+                .filter(|item| text_completion::completion_item_matches(item, &query))
+                .cloned()
+                .collect();
+            let outcome =
+                wiring
+                    .session
+                    .offered(candidates.clone(), prefix.clone(), suffix.clone());
+            (candidates, outcome)
+        });
+        if let Some(outcome) = offered {
+            push_completion_outcome(widget_id, outcome);
+        }
+        if candidates.is_empty() || selected.0.is_null() {
+            return array;
+        }
+        // Pre-select the top match: Return commits the first row.
+        *selected.0 = 0;
+        for candidate in &candidates {
+            let item = make_nsstring(candidate);
+            let _: () = msg_send![array, addObject: item];
+            release_object(item);
+        }
+        array
+    }
+}
+
+/// `controlTextDidChange:` (INPUT-001c): resolves an open session against the
+/// new text; while marked text is present the composition owns the field and
+/// a popup that was open is dismissed (B-225 guard).
+extern "C" fn handle_completion_text_changed(this: &Object, _cmd: Sel, notification: id) {
+    unsafe {
+        let text_view: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if text_view == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let marked: BOOL = msg_send![text_view, hasMarkedText];
+        if marked == YES {
+            let outcome = COMPLETIONS.with(|map| {
+                map.borrow_mut()
+                    .get_mut(&widget_id)
+                    .and_then(|wiring| wiring.session.dismissed())
+            });
+            if let Some(outcome) = outcome {
+                push_completion_outcome(widget_id, outcome);
+            }
+            return;
+        }
+        let value: id = msg_send![text_view, string];
+        let text = nsstring_to_string(value);
+        let outcome = COMPLETIONS.with(|map| {
+            let mut map = map.borrow_mut();
+            let wiring = map.get_mut(&widget_id)?;
+            wiring.session.text_changed(&text, &wiring.items)
+        });
+        if let Some(outcome) = outcome {
+            push_completion_outcome(widget_id, outcome);
+        }
+    }
+}
+
+/// `controlTextDidEndEditing:` (INPUT-001c): a focus move ends the completion
+/// session without acceptance.
+extern "C" fn handle_completion_editing_ended(this: &Object, _cmd: Sel, _notification: id) {
+    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let outcome = COMPLETIONS.with(|map| {
+        map.borrow_mut()
+            .get_mut(&widget_id)
+            .and_then(|wiring| wiring.session.dismissed())
+    });
+    if let Some(outcome) = outcome {
+        push_completion_outcome(widget_id, outcome);
+    }
+}
+
+/// `control:textView:doCommandBySelector:` (INPUT-001c): Escape cancels the
+/// completion session (`cancelOperation:`), and the stroke stays unhandled
+/// (`NO`) so AppKit's own cancel behaviour is intact - the GTK lane's
+/// `Proceed` parity.
+extern "C" fn handle_completion_command(
+    this: &Object,
+    _cmd: Sel,
+    _control: id,
+    _text_view: id,
+    command: Sel,
+) -> BOOL {
+    unsafe {
+        if command == sel!(cancelOperation:) {
+            let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+            let outcome = COMPLETIONS.with(|map| {
+                map.borrow_mut()
+                    .get_mut(&widget_id)
+                    .and_then(|wiring| wiring.session.dismissed())
+            });
+            if let Some(outcome) = outcome {
+                push_completion_outcome(widget_id, outcome);
+            }
+        }
+        NO
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar (NPC-008c): window-owned NSToolbar + shared-rule click bridge
+// ---------------------------------------------------------------------------
+
+/// `NSToolbarSeparatorItemIdentifier`'s string value; AppKit mints the
+/// separator item itself, and repeated standard identifiers are supported
+/// (the same case as space items).
+const TOOLBAR_SEPARATOR_IDENTIFIER: &str = "NSToolbarSeparatorItemIdentifier";
+
+thread_local! {
+    /// Toolbar rows and the retained action target per `Toolbar` widget id
+    /// (NPC-008c); the AppKit toolbar delegate and the action target read it.
+    static TOOLBARS: RefCell<HashMap<u64, ToolbarWiring>> = RefCell::new(HashMap::new());
+}
+
+/// The state behind one `Toolbar` widget (NPC-008c).
+struct ToolbarWiring {
+    /// The shared rows the native items mirror (also the validation source).
+    rows: Vec<ToolbarItem>,
+    /// Retained action target shared by the widget's toolbar items; AppKit
+    /// keeps only a weak reference to an item's target.
+    target: id,
+}
+
+/// `NSToolbarItemIdentifier` for one tool (NPC-008c): both the widget and the
+/// application-owned [`ToolId`], so a click or a validation can map back to
+/// the shared row without a per-item object.
+fn toolbar_tool_identifier(widget_id: WidgetId, tool_id: ToolId) -> String {
+    format!("ngrs.tool.{}.{}", widget_id.0, tool_id.0)
+}
+
+/// Parses [`toolbar_tool_identifier`] back into `(widget, tool)`; `None` for
+/// any identifier this lane did not mint (including standard ones).
+fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)> {
+    let rest = identifier.strip_prefix("ngrs.tool.")?;
+    let (widget, tool) = rest.split_once('.')?;
+    Some((WidgetId(widget.parse().ok()?), ToolId(tool.parse().ok()?)))
+}
+
+/// Returns the process-wide toolbar delegate class (NPC-008c), registering it
+/// on first use. One instance per `Toolbar` widget; the ivar carries its
+/// widget id.
+fn toolbar_delegate_class() -> &'static Class {
+    if let Some(class) = Class::get("NGRSToolbarDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NGRSToolbarDelegate", class!(NSObject))
+        .expect("NGRSToolbarDelegate class registration");
+    decl.add_ivar::<u64>("ngrsWidgetId");
+    unsafe {
+        decl.add_method(
+            sel!(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:),
+            handle_toolbar_item_for_identifier as extern "C" fn(&Object, Sel, id, id, BOOL) -> id,
+        );
+        decl.add_method(
+            sel!(toolbarAllowedItemIdentifiers:),
+            handle_toolbar_allowed_identifiers as extern "C" fn(&Object, Sel, id) -> id,
+        );
+    }
+    decl.register()
+}
+
+/// Creates a toolbar delegate instance bound to `widget_id`.
+unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
+    let delegate: id = msg_send![toolbar_delegate_class(), new];
+    (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+    delegate
+}
+
+/// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:` (NPC-008c):
+/// builds the AppKit item for one shared row. Standard identifiers (and any
+/// identifier this lane did not mint) answer `nil`, so AppKit supplies its
+/// own item - that is how separators stay native.
+extern "C" fn handle_toolbar_item_for_identifier(
+    _this: &Object,
+    _cmd: Sel,
+    _toolbar: id,
+    identifier: id,
+    _will_insert: BOOL,
+) -> id {
+    unsafe {
+        let Some((widget_id, tool_id)) =
+            parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+        else {
+            return nil;
+        };
+        let tool = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id.0)
+                .and_then(|wiring| toolbar::find_tool(&wiring.rows, tool_id))
+                .cloned()
+        });
+        match tool {
+            Some(tool) => make_toolbar_item(widget_id, &tool),
+            None => nil,
+        }
+    }
+}
+
+/// `toolbarAllowedItemIdentifiers:` (NPC-008c): exactly the identifiers the
+/// widget's current rows mint, so AppKit accepts them at insert time.
+extern "C" fn handle_toolbar_allowed_identifiers(this: &Object, _cmd: Sel, _toolbar: id) -> id {
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let identifiers: Vec<String> = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id)
+                .map(|wiring| {
+                    wiring
+                        .rows
+                        .iter()
+                        .filter_map(|row| {
+                            row.tool_spec()
+                                .map(|tool| toolbar_tool_identifier(WidgetId(widget_id), tool.id))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        });
+        let array: id = msg_send![class!(NSMutableArray), array];
+        for identifier in identifiers {
+            let value = make_nsstring(&identifier);
+            let _: () = msg_send![array, addObject: value];
+            release_object(value);
+        }
+        array
+    }
+}
+
+/// Builds the AppKit item for one toolbar tool (NPC-008c). Dropdown tools map
+/// to `NSMenuToolbarItem` where AppKit provides it (macOS 10.15+) and fall
+/// back to a plain item otherwise; their menu stays empty because the shared
+/// contract composes dropdown content in the application after
+/// `UiEvent::ToolDropdown`.
+unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
+    let class: &Class = if tool.dropdown {
+        Class::get("NSMenuToolbarItem").unwrap_or_else(|| class!(NSToolbarItem))
+    } else {
+        class!(NSToolbarItem)
+    };
+    let identifier = make_nsstring(&toolbar_tool_identifier(widget_id, tool.id));
+    let item: id = msg_send![class, alloc];
+    let item: id = msg_send![item, initWithItemIdentifier: identifier];
+    release_object(identifier);
+    if item == nil {
+        return nil;
+    }
+    let label = make_nsstring(&tool.label);
+    let _: () = msg_send![item, setLabel: label];
+    let _: () = msg_send![item, setPaletteLabel: label];
+    release_object(label);
+    // An icon-only tool keeps its label as the tooltip source (the shared
+    // `ToolDisplay` contract).
+    let tooltip = tool
+        .tooltip
+        .clone()
+        .or_else(|| (tool.display == ToolDisplay::IconOnly).then(|| tool.label.clone()));
+    if let Some(tooltip) = tooltip {
+        let tip = make_nsstring(&tooltip);
+        let _: () = msg_send![item, setToolTip: tip];
+        release_object(tip);
+    }
+    if tool.display != ToolDisplay::TextOnly {
+        if let Some(name) = tool.icon.and_then(cocoa_image_name) {
+            let name = make_nsstring(name);
+            let image: id = msg_send![class!(NSImage), imageNamed: name];
+            release_object(name);
+            if image != nil {
+                let _: () = msg_send![item, setImage: image];
+            }
+        }
+    }
+    if tool.dropdown {
+        let menu: id = NSMenu::new(nil);
+        if menu != nil {
+            NSMenu::setAutoenablesItems(menu, NO);
+            let _: () = msg_send![item, setMenu: menu];
+            release_object(menu);
+        }
+        let _: () = msg_send![item, setShowsIndicator: YES];
+    }
+    let target = TOOLBARS.with(|map| map.borrow().get(&widget_id.0).map(|wiring| wiring.target));
+    if let Some(target) = target {
+        let _: () = msg_send![item, setTarget: target];
+        let _: () = msg_send![item, setAction: sel!(ngrsHandleAction:)];
+    }
+    let enabled: BOOL = if tool.enabled { YES } else { NO };
+    let _: () = msg_send![item, setEnabled: enabled];
+    // The delegate returns a +0 object; the toolbar retains what it keeps.
+    let _: () = msg_send![item, autorelease];
+    item
+}
+
+/// Rebuilds the native `NSToolbar` items from the shared rows (NPC-008c):
+/// every current item is removed, then one insertion per row - tool rows
+/// through the delegate, separator rows through AppKit's standard item.
+unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[ToolbarItem]) {
+    let items: id = msg_send![toolbar, items];
+    if items != nil {
+        let count: usize = msg_send![items, count];
+        for _ in 0..count {
+            let _: () = msg_send![toolbar, removeItemAtIndex: 0i64];
+        }
+    }
+    for (index, row) in rows.iter().enumerate() {
+        let identifier = match row {
+            ToolbarItem::Tool(tool) => toolbar_tool_identifier(widget_id, tool.id),
+            ToolbarItem::Separator => TOOLBAR_SEPARATOR_IDENTIFIER.to_owned(),
+        };
+        let value = make_nsstring(&identifier);
+        let _: () = msg_send![toolbar, insertItemWithItemIdentifier: value atIndex: index as i64];
+        release_object(value);
+    }
+}
+
+/// Applies a toolbar click through the shared rules and queues the event(s)
+/// (NPC-008c): radio exclusivity and the disabled/dropdown precedence come
+/// from [`toolbar::click_tool`], so Cocoa matches Mock, GTK, and Win32.
+fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
+    let events: Vec<UiEvent> = TOOLBARS.with(|map| {
+        let mut map = map.borrow_mut();
+        let Some(wiring) = map.get_mut(&widget_id.0) else {
+            return Vec::new();
+        };
+        match toolbar::click_tool(&mut wiring.rows, tool_id) {
+            Ok(toolbar::ToolInteraction::Activated(id)) => vec![UiEvent::ToolActivated {
+                widget_id,
+                tool_id: id,
+            }],
+            Ok(toolbar::ToolInteraction::Dropdown(id)) => vec![UiEvent::ToolDropdown {
+                widget_id,
+                tool_id: id,
+            }],
+            Ok(toolbar::ToolInteraction::Toggled(changes)) => changes
+                .into_iter()
+                .map(|(id, checked)| UiEvent::ToolToggled {
+                    widget_id,
+                    tool_id: id,
+                    checked,
+                })
+                .collect(),
+            Ok(toolbar::ToolInteraction::Ignored(_)) | Err(_) => Vec::new(),
+        }
+    });
+    for event in events {
+        push_bridged_event(event);
+    }
+}
+
+/// `validateToolbarItem:` (NPC-008c): answers the shared row's enabled state,
+/// so an explicitly disabled tool is not re-enabled by AppKit's automatic
+/// validation (the shared model decides; AppKit only renders).
+extern "C" fn validate_toolbar_item(_this: &Object, _cmd: Sel, item: id) -> BOOL {
+    unsafe {
+        if item == nil {
+            return NO;
+        }
+        let identifier: id = msg_send![item, itemIdentifier];
+        let Some((widget_id, tool_id)) =
+            parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+        else {
+            return NO;
+        };
+        let enabled = TOOLBARS.with(|map| {
+            map.borrow()
+                .get(&widget_id.0)
+                .and_then(|wiring| toolbar::find_tool(&wiring.rows, tool_id))
+                .is_some_and(|tool| tool.enabled && tool.visible)
+        });
+        if enabled {
+            YES
+        } else {
+            NO
         }
     }
 }
@@ -2234,6 +3268,29 @@ pub struct MacosBackend {
     /// `AppleInterfaceThemeChangedNotification` (CAP-004c); the distributed
     /// notification center does not retain its observers.
     appearance_observer: Option<id>,
+    /// Retained `NGRSDisplayObserver` per shown window (CAP-005c); the
+    /// default notification center does not retain its observers either.
+    screen_observers: HashMap<WidgetId, id>,
+    /// Retained `NGRSCompletionDelegate` per completion-enabled `TextInput`
+    /// (INPUT-001c); AppKit's control delegate reference is not retaining.
+    completion_delegates: HashMap<WidgetId, id>,
+    /// Native `Toolbar` state per widget (NPC-008c); the toolbar itself is
+    /// window-owned, so the entry also remembers where it is attached.
+    toolbars: HashMap<WidgetId, ToolbarEntry>,
+    /// Menu attached as the right-click context menu per widget (COCOA-005).
+    context_menus: HashMap<WidgetId, MenuId>,
+}
+
+/// Native state of one `Toolbar` widget (NPC-008c).
+struct ToolbarEntry {
+    /// The `NSToolbar` this widget composes.
+    toolbar: id,
+    /// Retained `NGRSToolbarDelegate` (AppKit stores the delegate weakly).
+    delegate: id,
+    /// The window the toolbar is attached to, kept so removal can detach it
+    /// (`NSToolbar` is window-owned). Cleared when that window is removed
+    /// first.
+    attached_to: Option<id>,
 }
 
 impl MacosBackend {
@@ -2276,6 +3333,10 @@ impl MacosBackend {
                 theme: None,
                 theme_overrides: HashMap::new(),
                 appearance_observer: Some(observer),
+                screen_observers: HashMap::new(),
+                completion_delegates: HashMap::new(),
+                toolbars: HashMap::new(),
+                context_menus: HashMap::new(),
             })
         }
     }
@@ -2405,6 +3466,23 @@ impl MacosBackend {
             ));
         }
 
+        if self.kind_of(child)? == WidgetKind::Toolbar {
+            // `NSToolbar` is window-owned: attach it through the host window
+            // and keep the placeholder view out of the view tree (NPC-008c).
+            // A toolbar whose window does not exist yet is attached on
+            // `show`. A toolbar inside a plain container relies on the
+            // container already sitting in a window; otherwise `show`
+            // attaches it through the ancestor chain.
+            let window: id = unsafe { msg_send![parent_view, window] };
+            if window != nil {
+                self.attach_toolbar_to_window(child, window);
+            }
+            if let Some(entry) = self.widgets.get_mut(&child) {
+                entry.parent = Some(parent);
+            }
+            return Ok(());
+        }
+
         let child_view = self.native(child)?.view;
         unsafe {
             if parent_kind == WidgetKind::Tabs {
@@ -2428,6 +3506,115 @@ impl MacosBackend {
             entry.parent = Some(parent);
         }
         self.apply_frame(child);
+        Ok(())
+    }
+
+    /// Attaches a `Toolbar` widget's native toolbar to a window (NPC-008c);
+    /// repeated calls are no-ops.
+    fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
+        if let Some(entry) = self.toolbars.get_mut(&widget_id) {
+            if entry.attached_to != Some(window) {
+                unsafe {
+                    let _: () = msg_send![window, setToolbar: entry.toolbar];
+                }
+                entry.attached_to = Some(window);
+            }
+        }
+    }
+
+    /// Attaches every `Toolbar` widget descending from the window (NPC-008c);
+    /// covers toolbars whose container parent only entered the window later.
+    fn attach_window_toolbars(&mut self, window_id: WidgetId, window: id) {
+        let pending: Vec<WidgetId> = self
+            .toolbars
+            .keys()
+            .copied()
+            .filter(|id| self.ancestor_chain_contains(*id, window_id))
+            .collect();
+        for id in pending {
+            self.attach_toolbar_to_window(id, window);
+        }
+    }
+
+    /// Whether `widget_id`'s parent chain reaches `ancestor`.
+    fn ancestor_chain_contains(&self, widget_id: WidgetId, ancestor: WidgetId) -> bool {
+        let mut current = self.widgets.get(&widget_id).and_then(|entry| entry.parent);
+        while let Some(parent) = current {
+            if parent == ancestor {
+                return true;
+            }
+            current = self.widgets.get(&parent).and_then(|entry| entry.parent);
+        }
+        false
+    }
+
+    /// Creates the `NSToolbar`, its delegate, and the retained action target
+    /// for a `Toolbar` widget (NPC-008c).
+    fn create_toolbar(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        unsafe {
+            let identifier = make_nsstring(&format!("ngrs.toolbar.{}", widget_id.0));
+            let toolbar: id = msg_send![class!(NSToolbar), alloc];
+            let toolbar: id = msg_send![toolbar, initWithIdentifier: identifier];
+            release_object(identifier);
+            if toolbar == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: NSToolbar could not be created".to_owned(),
+                ));
+            }
+            // The shared model owns the row list, so user customization and
+            // autosave stay off; overflow stays AppKit-owned (a reported
+            // capability gap rather than an emulated one).
+            let _: () = msg_send![toolbar, setAllowsUserCustomization: NO];
+            let _: () = msg_send![toolbar, setAutosavesConfiguration: NO];
+            let delegate = make_toolbar_delegate(widget_id);
+            let _: () = msg_send![toolbar, setDelegate: delegate];
+            let target = make_action_target(ACTION_KIND_TOOLBAR_TOOL, widget_id.0, 0);
+            TOOLBARS.with(|map| {
+                map.borrow_mut().insert(
+                    widget_id.0,
+                    ToolbarWiring {
+                        rows: Vec::new(),
+                        target,
+                    },
+                );
+            });
+            self.toolbars.insert(
+                widget_id,
+                ToolbarEntry {
+                    toolbar,
+                    delegate,
+                    attached_to: None,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Shared application path for the declarative rows and
+    /// `set_toolbar_items` (NPC-008c).
+    fn apply_toolbar_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[ToolbarItem],
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        if orientation == ToolbarOrientation::Vertical {
+            // AppKit has no vertical toolbar: the shared contract asks for
+            // the typed capability error instead of a fake rotation.
+            return Err(GuiError::UnsupportedCapability(
+                "toolbar_vertical".to_owned(),
+            ));
+        }
+        let Some(entry) = self.toolbars.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let toolbar = entry.toolbar;
+        TOOLBARS.with(|map| {
+            if let Some(wiring) = map.borrow_mut().get_mut(&widget_id.0) {
+                wiring.rows = items.to_vec();
+            }
+        });
+        unsafe { rebuild_toolbar_items(widget_id, toolbar, items) };
         Ok(())
     }
 
@@ -2468,6 +3655,18 @@ impl Drop for MacosBackend {
                 }
                 release_object(entry.view);
             }
+            for (_, delegate) in self.completion_delegates.drain() {
+                release_object(delegate);
+            }
+            for (_, toolbar) in self.toolbars.drain() {
+                release_object(toolbar.delegate);
+                release_object(toolbar.toolbar);
+            }
+            TOOLBARS.with(|map| {
+                for (_, wiring) in map.borrow_mut().drain() {
+                    release_object(wiring.target);
+                }
+            });
             for (_, target) in self.menu_item_targets.drain() {
                 release_object(target);
             }
@@ -2476,6 +3675,9 @@ impl Drop for MacosBackend {
             }
             for (_, menu) in self.menus.drain() {
                 release_object(menu);
+            }
+            for (_, observer) in self.screen_observers.drain() {
+                uninstall_display_observer(observer);
             }
             if let Some(observer) = self.appearance_observer.take() {
                 let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
@@ -2856,9 +4058,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             return Err(GuiError::UnsupportedWidget("font_dialog"));
         }
         WidgetKind::Toolbar => {
-            // NPC-008 (B-099) owns the `NSToolbar` composition; report the
-            // missing toolbar honestly until it lands.
-            return Err(GuiError::UnsupportedWidget("toolbar"));
+            // `NSToolbar` is window-owned (there is no standalone toolbar
+            // view), so the widget keeps a placeholder view for the shared
+            // layout record while the native toolbar lives in
+            // `MacosBackend::toolbars` and attaches through the window
+            // (NPC-008c).
+            NSView::initWithFrame_(NSView::alloc(nil), rect)
         }
         WidgetKind::ListView
         | WidgetKind::TreeView
@@ -2904,6 +4109,23 @@ impl Backend for MacosBackend {
             },
         );
         self.apply_frame(spec.id);
+        // INPUT-001c: a declarative completion list binds exactly as
+        // `set_text_completion_items` would (GTK/Win32 parity).
+        if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
+            let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
+        }
+        // NPC-008c: a declarative `Toolbar` composes its window-owned
+        // `NSToolbar` with the shared rows; a vertical request is the typed
+        // `toolbar_vertical` capability (AppKit has no vertical toolbar).
+        if spec.kind == WidgetKind::Toolbar {
+            if spec.toolbar_orientation == ToolbarOrientation::Vertical {
+                return Err(GuiError::UnsupportedCapability(
+                    "toolbar_vertical".to_owned(),
+                ));
+            }
+            self.create_toolbar(spec.id)?;
+            self.apply_toolbar_items(spec.id, &spec.toolbar_items, spec.toolbar_orientation)?;
+        }
         Ok(())
     }
 
@@ -3038,8 +4260,40 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn attach_context_menu(&mut self, _widget_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
-        Err(Self::not_implemented("attach_context_menu"))
+    fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        let Some(menu) = self.menus.get(&menu_id).copied() else {
+            return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
+        };
+        unsafe {
+            // AppKit hit-tests the right-click to the view under the pointer
+            // and shows that view's `menu`, so the widget's native object is
+            // the hop from a right-click back to its `WidgetId` (COCOA-005).
+            // Selecting an entry runs the same `ACTION_KIND_MENU_ITEM` target
+            // as the menu bar and queues `MenuItemSelected`.
+            let target = if kind == WidgetKind::Window {
+                // `NSWindow` has no menu; the content view carries it.
+                NSWindow::contentView(view)
+            } else {
+                view
+            };
+            if target == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: widget has no view for a context menu".to_owned(),
+                ));
+            }
+            let _: () = msg_send![target, setMenu: menu];
+            // Collection widgets do their hit-testing in a table inside a
+            // scroll view, so the rows take the same menu.
+            if let Some(table) = collection_view(widget_id) {
+                let _: () = msg_send![table, setMenu: menu];
+            }
+        }
+        self.context_menus.insert(widget_id, menu_id);
+        Ok(())
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -3093,6 +4347,110 @@ impl Backend for MacosBackend {
                 }
                 _ => return Err(GuiError::UnsupportedWidget("set_text")),
             }
+        }
+        Ok(())
+    }
+
+    fn set_text_selection(
+        &mut self,
+        widget_id: WidgetId,
+        start: usize,
+        end: usize,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::TextSelection)?;
+        unsafe {
+            match kind {
+                WidgetKind::TextInput => {
+                    // AppKit keeps a text field's selection in the field
+                    // editor, which exists while the field is being edited.
+                    let mut editor: id = msg_send![view, currentEditor];
+                    if editor == nil {
+                        // Not editing yet: install the field editor through
+                        // the window so the selection has somewhere to live
+                        // (the FS-312 rename prompt preselects the basename
+                        // while it takes focus).
+                        let window: id = msg_send![view, window];
+                        if window == nil {
+                            return Err(GuiError::Backend(
+                                "macOS backend: a text field outside a window has no field editor \
+                                 for a selection"
+                                    .to_owned(),
+                            ));
+                        }
+                        let _: BOOL = msg_send![window, makeFirstResponder: view];
+                        editor = msg_send![view, currentEditor];
+                    }
+                    if editor == nil {
+                        return Err(GuiError::Backend(
+                            "macOS backend: the text field has no field editor for a selection"
+                                .to_owned(),
+                        ));
+                    }
+                    let text = nsstring_to_string(msg_send![editor, string]);
+                    let range = text_selection_range(&text, start, end);
+                    let _: () = msg_send![editor, setSelectedRange: range];
+                }
+                WidgetKind::TextArea => {
+                    let text_view: id = msg_send![view, documentView];
+                    if text_view == nil {
+                        return Err(GuiError::Backend(
+                            "macOS backend: the text area has no text view".to_owned(),
+                        ));
+                    }
+                    let text = nsstring_to_string(msg_send![text_view, string]);
+                    let range = text_selection_range(&text, start, end);
+                    let _: () = msg_send![text_view, setSelectedRange: range];
+                    // A text view always carries a selection, so keep the
+                    // range on screen the way a user-driven selection would.
+                    let _: () = msg_send![text_view, scrollRangeToVisible: range];
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
+            }
+        }
+        Ok(())
+    }
+
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::TextCompletion)?;
+        let view = self.native(widget_id)?.view;
+        if items.is_empty() {
+            // An empty list turns completion off (shared contract): the
+            // wiring and the field's delegate go away too.
+            COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
+            if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
+                unsafe {
+                    let _: () = msg_send![view, setDelegate: nil];
+                    release_object(delegate);
+                }
+            }
+            return Ok(());
+        }
+        COMPLETIONS.with(|map| {
+            map.borrow_mut().insert(
+                widget_id.0,
+                text_completion::CompletionWiring {
+                    items: items.to_vec(),
+                    session: text_completion::CompletionSession::default(),
+                },
+            );
+        });
+        unsafe {
+            let delegate = *self
+                .completion_delegates
+                .entry(widget_id)
+                .or_insert_with(|| make_completion_delegate(widget_id));
+            // Installing is idempotent: a re-set item list keeps the same
+            // delegate, whose callbacks read the wiring map.
+            let _: () = msg_send![view, setDelegate: delegate];
         }
         Ok(())
     }
@@ -3680,6 +5038,29 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_toolbar_items(&mut self, widget_id: WidgetId, items: &[ToolbarItem]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ToolbarItems)?;
+        self.apply_toolbar_items(widget_id, items, ToolbarOrientation::Horizontal)
+    }
+
+    fn set_toolbar_orientation(
+        &mut self,
+        widget_id: WidgetId,
+        orientation: ToolbarOrientation,
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ToolbarOrientation)?;
+        if orientation == ToolbarOrientation::Vertical {
+            // AppKit has no vertical toolbar (NPC-008c); horizontal is the
+            // only orientation and needs no native call.
+            return Err(GuiError::UnsupportedCapability(
+                "toolbar_vertical".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DrawDemoCube)?;
@@ -3747,6 +5128,20 @@ impl Backend for MacosBackend {
             if kind == WidgetKind::Window {
                 NSWindow::makeKeyAndOrderFront_(view, nil);
                 NSApplication::activateIgnoringOtherApps_(self.app, YES);
+                // Watch screen-parameter changes so a display transition
+                // re-reports this window's display (CAP-005c); one observer
+                // per window, installed on first show.
+                self.screen_observers
+                    .entry(widget_id)
+                    .or_insert_with(|| install_display_observer(view));
+                // Attach any `Toolbar` widgets that descend from this window
+                // (NPC-008c): a toolbar added before the window existed (or
+                // before its container entered the window) lands here.
+                self.attach_window_toolbars(widget_id, view);
+            } else if kind == WidgetKind::Toolbar {
+                if let Some(entry) = self.toolbars.get(&widget_id) {
+                    let _: () = msg_send![entry.toolbar, setVisible: YES];
+                }
             } else {
                 let _: () = msg_send![view, setHidden: NO];
             }
@@ -3762,6 +5157,10 @@ impl Backend for MacosBackend {
         unsafe {
             if kind == WidgetKind::Window {
                 NSWindow::orderOut_(view, nil);
+            } else if kind == WidgetKind::Toolbar {
+                if let Some(entry) = self.toolbars.get(&widget_id) {
+                    let _: () = msg_send![entry.toolbar, setVisible: NO];
+                }
             } else {
                 let _: () = msg_send![view, setHidden: YES];
             }
@@ -3777,13 +5176,46 @@ impl Backend for MacosBackend {
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
+        COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
+        let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
+        self.context_menus.remove(&widget_id);
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
                 entry.release_identities();
             }
         });
         unsafe {
+            if let Some(wiring) = toolbar_wiring {
+                release_object(wiring.target);
+            }
+            // Detach the completion delegate before releasing it (the AppKit
+            // delegate reference is not zeroing), INPUT-001c.
+            if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
+                let _: () = msg_send![entry.view, setDelegate: nil];
+                release_object(delegate);
+            }
+            if let Some(toolbar) = self.toolbars.remove(&widget_id) {
+                // Window-owned: detach before releasing (NPC-008c).
+                if let Some(window) = toolbar.attached_to {
+                    let _: () = msg_send![window, setToolbar: nil];
+                }
+                release_object(toolbar.delegate);
+                release_object(toolbar.toolbar);
+            }
             if entry.kind == WidgetKind::Window {
+                // Stop watching screen parameters before the window goes away
+                // (CAP-005c), so the observer cannot see a released window.
+                if let Some(observer) = self.screen_observers.remove(&widget_id) {
+                    uninstall_display_observer(observer);
+                }
+                // Detach window-owned toolbars so no entry keeps a pointer to
+                // the window being released (NPC-008c).
+                let _: () = msg_send![entry.view, setToolbar: nil];
+                for toolbar in self.toolbars.values_mut() {
+                    if toolbar.attached_to == Some(entry.view) {
+                        toolbar.attached_to = None;
+                    }
+                }
                 // Detach the delegate first so closing does not deliver a
                 // `WindowClosed` event for a widget the app already removed.
                 NSWindow::setDelegate_(entry.view, nil);
@@ -3918,6 +5350,16 @@ impl Backend for MacosBackend {
         // AppKit's named assets ship at several representations and cover a
         // small role subset; they do not follow the application's `ThemeMode`.
         ArtCapabilities::native(true, false)
+    }
+
+    fn display_capabilities(&self) -> crate::DisplayCapabilities {
+        // `NSScreen.screens` enumerates and the screen-parameter observer
+        // bridge reports transitions (CAP-005c).
+        crate::DisplayCapabilities::all()
+    }
+
+    fn displays(&self) -> GuiResult<Vec<crate::DisplayInfo>> {
+        unsafe { enumerate_displays() }
     }
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
@@ -4442,6 +5884,370 @@ mod tests {
             );
             release_object(target);
         }
+    }
+
+    /// CAP-005c: AppKit screen rectangles convert into the shared
+    /// physical-pixel vocabulary - the size scales by the screen's own
+    /// backing factor, the origin by the anchor screen's, negative
+    /// (left-of-anchor) coordinates survive, and a non-finite or non-positive
+    /// factor degrades to 1.0 instead of collapsing the rectangle.
+    #[test]
+    fn appkit_screen_rects_convert_to_physical_pixels() {
+        let external = NSRect::new(NSPoint::new(1440.0, 0.0), NSSize::new(1920.0, 1080.0));
+        assert_eq!(
+            display_rect_from_appkit(external, 1.0, 2.0),
+            crate::DisplayRect::new(2880, 0, 1920, 1080)
+        );
+
+        let retina_left = NSRect::new(NSPoint::new(-1440.0, 0.0), NSSize::new(1440.0, 900.0));
+        assert_eq!(
+            display_rect_from_appkit(retina_left, 2.0, 2.0),
+            crate::DisplayRect::new(-2880, 0, 2880, 1800)
+        );
+
+        assert_eq!(
+            display_rect_from_appkit(external, 0.0, f64::NAN),
+            crate::DisplayRect::new(1440, 0, 1920, 1080)
+        );
+        assert_eq!(display_scale(0.0), 1.0);
+        assert_eq!(display_scale(f64::NAN), 1.0);
+        assert_eq!(display_scale(1.5), 1.5);
+    }
+
+    /// CAP-005c: the screen-parameter bridge registers its callback and stays
+    /// silent when its window reference is absent - the defensive path must
+    /// not panic and must not fabricate a display change.
+    #[test]
+    fn screen_parameter_bridge_guards_missing_windows() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let _ = display_observer_class();
+            assert!(Class::get("NGRSDisplayObserver").is_some());
+
+            let observer: id = msg_send![display_observer_class(), new];
+            (*observer).set_ivar("ngrsWindowId", 0u64);
+            let _: () = msg_send![observer, ngrsScreenParametersChanged: nil];
+            assert!(
+                drain_bridged_events().is_empty(),
+                "a window-less observer must not report a display change"
+            );
+            release_object(observer);
+        }
+    }
+
+    /// INPUT-001c (B-534): the lane filter matches the GTK predicate, the
+    /// partial-word split maps the field editor's UTF-16 ranges onto the text
+    /// (with an out-of-range fallback), and the popup session resolves to
+    /// exactly one of the two suggestion events, mirroring the shared
+    /// keep-open rules and recognizing a commit inside a longer field text.
+    #[test]
+    fn text_completion_maps_the_shared_contract() {
+        assert!(text_completion::completion_item_matches("alpha", " AL"));
+        assert!(text_completion::completion_item_matches("Gamma", "gam"));
+        assert!(!text_completion::completion_item_matches("beta", "al"));
+        assert!(!text_completion::completion_item_matches("beta", "  "));
+
+        assert_eq!(
+            text_completion::split_partial_word("pre al post", 4, 2),
+            ("pre ".to_owned(), "al".to_owned(), " post".to_owned())
+        );
+        // Multi-byte text: "café " is five UTF-16 units.
+        assert_eq!(
+            text_completion::split_partial_word("café au", 5, 2),
+            ("café ".to_owned(), "au".to_owned(), String::new())
+        );
+        // A caret at the end and out-of-range offsets both degrade to "whole
+        // text as the query, empty context".
+        assert_eq!(
+            text_completion::split_partial_word("caf", 3, 0),
+            ("caf".to_owned(), String::new(), String::new())
+        );
+        assert_eq!(
+            text_completion::split_partial_word("abc", 99, 3),
+            ("abc".to_owned(), String::new(), String::new())
+        );
+
+        let items = vec!["alpha".to_owned(), "beta".to_owned()];
+        let mut session = text_completion::CompletionSession::default();
+        assert!(!session.is_open());
+
+        // A request with candidates opens the session.
+        assert_eq!(
+            session.offered(vec!["alpha".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert!(session.is_open());
+
+        // A text change that still matches keeps the popup open.
+        assert_eq!(session.text_changed("al", &items), None);
+        assert!(session.is_open());
+
+        // The popup inserted the candidate: acceptance, exactly once.
+        assert_eq!(
+            session.text_changed("alpha", &items),
+            Some(text_completion::SessionOutcome::Selected(
+                "alpha".to_owned()
+            ))
+        );
+        assert!(!session.is_open());
+        assert_eq!(session.text_changed("alpha", &items), None);
+
+        // An offer without candidates closes an open session once.
+        assert_eq!(
+            session.offered(vec!["beta".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.offered(Vec::new(), String::new(), String::new()),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+        assert_eq!(
+            session.offered(Vec::new(), String::new(), String::new()),
+            None
+        );
+
+        // Escape/blur dismisses an open session once.
+        assert_eq!(
+            session.offered(vec!["beta".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.dismissed(),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+        assert_eq!(session.dismissed(), None);
+
+        // A text change whose partial word no longer matches closes it.
+        assert_eq!(
+            session.offered(vec!["alpha".to_owned()], String::new(), String::new()),
+            None
+        );
+        assert_eq!(
+            session.text_changed("zzz", &items),
+            Some(text_completion::SessionOutcome::Dismissed)
+        );
+
+        // The recorded context recognizes a commit inside a longer text.
+        assert_eq!(
+            session.offered(
+                vec!["alpha".to_owned()],
+                "pre ".to_owned(),
+                " post".to_owned()
+            ),
+            None
+        );
+        assert_eq!(
+            session.text_changed("pre alpha post", &items),
+            Some(text_completion::SessionOutcome::Selected(
+                "alpha".to_owned()
+            ))
+        );
+    }
+
+    /// INPUT-001c: the completion delegate registers and answers requests
+    /// with no candidates while it has no text view (a defensive path that
+    /// must not panic and must not report a session event).
+    #[test]
+    fn completion_delegate_guards_missing_text_views() {
+        let _guard = class_registration_guard();
+        unsafe {
+            let _ = completion_delegate_class();
+            assert!(Class::get("NGRSCompletionDelegate").is_some());
+
+            let delegate = make_completion_delegate(WidgetId(77));
+            let range = CompletionRange(NSRange::new(0, 0));
+            let out = SelectedItemOut(std::ptr::null_mut());
+            let result = handle_completions(
+                &*delegate,
+                sel!(control:textView:completions:forPartialWordRange:indexOfSelectedItem:),
+                nil,
+                nil,
+                nil,
+                range,
+                out,
+            );
+            let count: usize = msg_send![result, count];
+            assert_eq!(count, 0, "no candidates without a text view");
+            assert!(drain_bridged_events().is_empty());
+            release_object(delegate);
+        }
+    }
+
+    /// NPC-008c: identifiers mint per `(widget, tool)` and only lane-minted
+    /// values resolve back, so a standard separator never maps to a row.
+    #[test]
+    fn toolbar_identifiers_round_trip_and_reject_foreign_values() {
+        assert_eq!(
+            toolbar_tool_identifier(WidgetId(3), ToolId(17)),
+            "ngrs.tool.3.17"
+        );
+        assert_eq!(
+            parse_toolbar_tool_identifier("ngrs.tool.3.17"),
+            Some((WidgetId(3), ToolId(17)))
+        );
+        assert_eq!(
+            parse_toolbar_tool_identifier(TOOLBAR_SEPARATOR_IDENTIFIER),
+            None
+        );
+        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.3"), None);
+        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.x.17"), None);
+    }
+
+    /// NPC-008c: a toolbar click runs the shared `toolbar::click_tool` rules -
+    /// activation, radio toggles with one event per changed tool, dropdown
+    /// requests, and disabled/unknown tools consuming the click silently.
+    #[test]
+    fn toolbar_clicks_follow_the_shared_rules() {
+        let rows = vec![
+            ToolbarItem::tool(ToolId(1), "New"),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Left").with_radio_group(ToolId(2))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(3), "Center").with_radio_group(ToolId(2))),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(4), "Layout").with_dropdown()),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(5), "Disabled").with_enabled(false)),
+        ];
+        TOOLBARS.with(|map| {
+            map.borrow_mut()
+                .insert(9, ToolbarWiring { rows, target: nil });
+        });
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(1));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolActivated {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(1),
+            }]
+        );
+
+        // A radio member toggles on; switching members reports the peer's
+        // uncheck in the same interaction.
+        handle_toolbar_tool_click(WidgetId(9), ToolId(3));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolToggled {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(3),
+                checked: true,
+            }]
+        );
+        handle_toolbar_tool_click(WidgetId(9), ToolId(2));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![
+                UiEvent::ToolToggled {
+                    widget_id: WidgetId(9),
+                    tool_id: ToolId(3),
+                    checked: false,
+                },
+                UiEvent::ToolToggled {
+                    widget_id: WidgetId(9),
+                    tool_id: ToolId(2),
+                    checked: true,
+                },
+            ]
+        );
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(4));
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::ToolDropdown {
+                widget_id: WidgetId(9),
+                tool_id: ToolId(4),
+            }]
+        );
+
+        handle_toolbar_tool_click(WidgetId(9), ToolId(5));
+        handle_toolbar_tool_click(WidgetId(9), ToolId(99));
+        assert!(drain_bridged_events().is_empty());
+
+        TOOLBARS.with(|map| map.borrow_mut().remove(&9));
+    }
+
+    /// NPC-008c: the delegate answers exactly the current rows' minted
+    /// identifiers, so separators (and other standard items) stay AppKit's.
+    #[test]
+    fn toolbar_delegate_lists_the_minted_identifiers() {
+        let _guard = class_registration_guard();
+        TOOLBARS.with(|map| {
+            map.borrow_mut().insert(
+                21,
+                ToolbarWiring {
+                    rows: vec![
+                        ToolbarItem::tool(ToolId(1), "New"),
+                        ToolbarItem::separator(),
+                        ToolbarItem::tool(ToolId(2), "Open"),
+                    ],
+                    target: nil,
+                },
+            );
+        });
+        unsafe {
+            let delegate = make_toolbar_delegate(WidgetId(21));
+            let identifiers = handle_toolbar_allowed_identifiers(
+                &*delegate,
+                sel!(toolbarAllowedItemIdentifiers:),
+                nil,
+            );
+            let count: usize = msg_send![identifiers, count];
+            assert_eq!(
+                count, 2,
+                "tool rows mint identifiers; separators stay standard"
+            );
+            let first: id = msg_send![identifiers, objectAtIndex: 0usize];
+            assert_eq!(nsstring_to_string(first), "ngrs.tool.21.1");
+            let second: id = msg_send![identifiers, objectAtIndex: 1usize];
+            assert_eq!(nsstring_to_string(second), "ngrs.tool.21.2");
+            release_object(delegate);
+        }
+        TOOLBARS.with(|map| map.borrow_mut().remove(&21));
+    }
+
+    /// COCOA-005: the context-menu path (and the row drag/drop payloads) lean
+    /// on the collection lookup for table-backed widgets; the registry answers
+    /// by widget id and nothing else, with no AppKit object involved in the
+    /// lookup itself.
+    #[test]
+    fn collection_lookup_scopes_table_backed_widgets() {
+        COLLECTIONS.with(|collections| {
+            collections.borrow_mut().insert(
+                41,
+                CollectionEntry::new(nil, CollectionRows::List(vec!["row".to_owned()])),
+            );
+        });
+        assert!(collection_view(WidgetId(41)).is_some());
+        assert!(collection_view(WidgetId(42)).is_none());
+        COLLECTIONS.with(|collections| {
+            if let Some(mut entry) = collections.borrow_mut().remove(&41) {
+                entry.release_identities();
+            }
+        });
+    }
+
+    /// FS-312: the shared contract counts characters while AppKit ranges are
+    /// UTF-16 units, and the range is clamped so a stale or oversized request
+    /// cannot trip AppKit's range exception.
+    #[test]
+    fn text_selection_ranges_convert_and_clamp() {
+        let range = text_selection_range("alpha", 1, 3);
+        assert_eq!((range.location, range.length), (1, 2));
+        let caret = text_selection_range("alpha", 0, 0);
+        assert_eq!((caret.location, caret.length), (0, 0));
+
+        // Non-BMP text: the astral char is one character but two UTF-16 units.
+        let text = "𐌀b";
+        let astral = text_selection_range(text, 0, 1);
+        assert_eq!((astral.location, astral.length), (0, 2));
+        let tail = text_selection_range(text, 1, 2);
+        assert_eq!((tail.location, tail.length), (2, 1));
+        assert_eq!(utf16_units_for_chars(text, 1), 2);
+        assert_eq!(utf16_units_for_chars(text, 2), 3);
+
+        // Oversized requests clamp to the text end (never an AppKit trap).
+        let clamped = text_selection_range("abc", 1, 99);
+        assert_eq!((clamped.location, clamped.length), (1, 2));
+        let past_end = text_selection_range("abc", 99, 99);
+        assert_eq!((past_end.location, past_end.length), (3, 0));
+        assert_eq!(utf16_units_for_chars("abc", 99), 3);
     }
 
     /// Window delegate callbacks translate close notifications into

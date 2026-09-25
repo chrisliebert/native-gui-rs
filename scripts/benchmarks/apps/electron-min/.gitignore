@@ -1,0 +1,4 @@
+# The Electron runtime this comparator needs is a local npm install, not a
+# checked-in artifact (adds ~100 MB per platform and is re-downloadable).
+node_modules/
+package-lock.json

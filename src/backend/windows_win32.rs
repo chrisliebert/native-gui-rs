@@ -11,7 +11,7 @@ use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
     HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
-    S_FALSE, S_OK, WIN32_ERROR, WPARAM,
+    S_FALSE, S_OK, VARIANT_FALSE, VARIANT_TRUE, WIN32_ERROR, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::Graphics::Gdi::{
@@ -44,17 +44,30 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::System::Variant::{VARIANT, VT_DISPATCH, VT_EMPTY, VT_I4};
+use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4};
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CreateStdAccessibleObject, IAccessible, IAccessible_Impl,
-    LresultFromObject, NAVDIR_DOWN, NAVDIR_FIRSTCHILD, NAVDIR_LASTCHILD, NAVDIR_LEFT, NAVDIR_NEXT,
-    NAVDIR_PREVIOUS, NAVDIR_RIGHT, NAVDIR_UP, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON,
-    ROLE_SYSTEM_COMBOBOX, ROLE_SYSTEM_DIALOG, ROLE_SYSTEM_DROPLIST, ROLE_SYSTEM_GRAPHIC,
-    ROLE_SYSTEM_GROUPING, ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE,
-    ROLE_SYSTEM_PAGETABLIST, ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON,
-    ROLE_SYSTEM_RADIOBUTTON, ROLE_SYSTEM_SEPARATOR, ROLE_SYSTEM_SLIDER, ROLE_SYSTEM_SPINBUTTON,
-    ROLE_SYSTEM_STATICTEXT, ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_TOOLBAR,
-    ROLE_SYSTEM_WINDOW,
+    IRawElementProviderSimple, IRawElementProviderSimple_Impl, LresultFromObject, ProviderOptions,
+    ProviderOptions_ServerSideProvider, ProviderOptions_UseComThreading, UIA_ButtonControlTypeId,
+    UIA_CalendarControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId,
+    UIA_ControlTypePropertyId, UIA_DataGridControlTypeId, UIA_DocumentControlTypeId,
+    UIA_EditControlTypeId, UIA_FrameworkIdPropertyId, UIA_FullDescriptionPropertyId,
+    UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId, UIA_HelpTextPropertyId,
+    UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId, UIA_IsContentElementPropertyId,
+    UIA_IsControlElementPropertyId, UIA_IsEnabledPropertyId, UIA_IsKeyboardFocusablePropertyId,
+    UIA_IsOffscreenPropertyId, UIA_ListControlTypeId, UIA_NamePropertyId, UIA_PaneControlTypeId,
+    UIA_ProgressBarControlTypeId, UIA_RadioButtonControlTypeId, UIA_SeparatorControlTypeId,
+    UIA_SliderControlTypeId, UIA_SpinnerControlTypeId, UIA_TabControlTypeId, UIA_TextControlTypeId,
+    UIA_ToolBarControlTypeId, UIA_TreeControlTypeId, UIA_WindowControlTypeId,
+    UiaHostProviderFromHwnd, UiaReturnRawElementProvider, UiaRootObjectId, NAVDIR_DOWN,
+    NAVDIR_FIRSTCHILD, NAVDIR_LASTCHILD, NAVDIR_LEFT, NAVDIR_NEXT, NAVDIR_PREVIOUS, NAVDIR_RIGHT,
+    NAVDIR_UP, ROLE_SYSTEM_ALERT, ROLE_SYSTEM_CHECKBUTTON, ROLE_SYSTEM_COMBOBOX,
+    ROLE_SYSTEM_DIALOG, ROLE_SYSTEM_DROPLIST, ROLE_SYSTEM_GRAPHIC, ROLE_SYSTEM_GROUPING,
+    ROLE_SYSTEM_LINK, ROLE_SYSTEM_LIST, ROLE_SYSTEM_OUTLINE, ROLE_SYSTEM_PAGETABLIST,
+    ROLE_SYSTEM_PANE, ROLE_SYSTEM_PROGRESSBAR, ROLE_SYSTEM_PUSHBUTTON, ROLE_SYSTEM_RADIOBUTTON,
+    ROLE_SYSTEM_SEPARATOR, ROLE_SYSTEM_SLIDER, ROLE_SYSTEM_SPINBUTTON, ROLE_SYSTEM_STATICTEXT,
+    ROLE_SYSTEM_TABLE, ROLE_SYSTEM_TEXT, ROLE_SYSTEM_TOOLBAR, ROLE_SYSTEM_WINDOW,
+    UIA_CONTROLTYPE_ID, UIA_PATTERN_ID, UIA_PROPERTY_ID,
 };
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -2046,12 +2059,24 @@ unsafe extern "system" fn window_proc(
         }
     }
 
-    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
-        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
-            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+    if msg == WM_GETOBJECT {
+        // MSAA clients (and the UIA MSAA bridge) ask for the client object.
+        if lparam.0 as i32 == OBJID_CLIENT.0 {
+            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+                return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+            }
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        // UIA clients ask for the root object provider (DEFENSE-007/B-332).
+        if lparam.0 as i32 == UiaRootObjectId {
+            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                let provider: IRawElementProviderSimple =
+                    NgrsUiaProvider::from_snapshot(snapshot, hwnd).into();
+                return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
+            }
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
     }
 
     if msg == WM_COMMAND {
@@ -2499,9 +2524,10 @@ unsafe extern "system" fn window_proc(
 
 /// Accessibility snapshot served by `WM_GETOBJECT` for every widget: the
 /// backend-owned window classes (`Window`, `Container`, `SplitPane`,
-/// `Canvas`, `DataGrid`) answer from their window procedures, and standard
-/// controls answer from the accessibility subclass installed by
-/// `create_widget` (B-221).
+/// `Canvas`, `DataGrid`) answer from their window procedures (the MSAA
+/// client object for `OBJID_CLIENT` and the native UIA root provider for
+/// `UiaRootObjectId`, DEFENSE-007/B-332), and standard controls answer from
+/// the accessibility subclass installed by `create_widget` (B-221).
 #[derive(Clone)]
 struct A11ySnapshot {
     name: Option<String>,
@@ -2649,6 +2675,10 @@ unsafe extern "system" fn control_subclass_proc(
             return LresultFromObject(&IAccessible::IID, wparam, &accessible);
         }
     }
+    // The `UiaRootObjectId` form of `WM_GETOBJECT` is forwarded untouched:
+    // standard controls already ship native UI Automation providers, and the
+    // shared metadata they expose to MSAA stays reachable through the UIA
+    // MSAA bridge (DEFENSE-007/B-332 evaluation).
     if msg == WM_SETFOCUS || msg == WM_KILLFOCUS {
         let bridge = if msg == WM_SETFOCUS {
             WM_BRIDGED_FOCUS_IN
@@ -3443,6 +3473,196 @@ impl IDispatch_Impl for NgrsAccessible_Impl {
         _puargerr: *mut u32,
     ) -> windows::core::Result<()> {
         Err(no_impl())
+    }
+}
+
+thread_local! {
+    /// Depth guard for `GetPatternProvider`'s host delegation: a host
+    /// provider that routed a pattern query back through `WM_GETOBJECT`
+    /// would otherwise build a fresh element provider and loop, so the
+    /// delegated lookup is attempted exactly once per query.
+    static UIA_PATTERN_DELEGATION_DEPTH: Cell<u32> = const { Cell::new(0) };
+}
+
+/// UIA control type for a shared CAP-001 role (DEFENSE-007/B-332).
+///
+/// Mirrors [`msaa_role`] wherever UIA has an equivalent control type: a
+/// dialog and an alert keep the window type (UIA has no dedicated control
+/// type for either) and a canvas announces as a graphic, exactly like the
+/// MSAA role it replaces.
+fn uia_control_type(role: AccessibleRole) -> UIA_CONTROLTYPE_ID {
+    use AccessibleRole as Role;
+    match role {
+        Role::Window | Role::Dialog | Role::Alert => UIA_WindowControlTypeId,
+        Role::Container | Role::SplitPane => UIA_PaneControlTypeId,
+        Role::Label => UIA_TextControlTypeId,
+        Role::Button => UIA_ButtonControlTypeId,
+        Role::CheckBox => UIA_CheckBoxControlTypeId,
+        Role::RadioButton => UIA_RadioButtonControlTypeId,
+        Role::Slider => UIA_SliderControlTypeId,
+        Role::SpinBox => UIA_SpinnerControlTypeId,
+        Role::ProgressBar => UIA_ProgressBarControlTypeId,
+        Role::Separator => UIA_SeparatorControlTypeId,
+        Role::Group => UIA_GroupControlTypeId,
+        Role::TabList => UIA_TabControlTypeId,
+        Role::Image | Role::Canvas => UIA_ImageControlTypeId,
+        Role::DatePicker => UIA_CalendarControlTypeId,
+        Role::Link => UIA_HyperlinkControlTypeId,
+        Role::TextInput => UIA_EditControlTypeId,
+        Role::TextArea => UIA_DocumentControlTypeId,
+        Role::ComboBox => UIA_ComboBoxControlTypeId,
+        Role::List => UIA_ListControlTypeId,
+        Role::Tree => UIA_TreeControlTypeId,
+        Role::Table => UIA_DataGridControlTypeId,
+        Role::Toolbar => UIA_ToolBarControlTypeId,
+    }
+}
+
+fn variant_bool(value: bool) -> VARIANT {
+    let mut variant = VARIANT::default();
+    unsafe {
+        (*variant.Anonymous.Anonymous).vt = VT_BOOL;
+        (*variant.Anonymous.Anonymous).Anonymous.boolVal =
+            if value { VARIANT_TRUE } else { VARIANT_FALSE };
+    }
+    variant
+}
+
+fn variant_bstr(value: &str) -> VARIANT {
+    let mut variant = VARIANT::default();
+    unsafe {
+        (*variant.Anonymous.Anonymous).vt = VT_BSTR;
+        (*variant.Anonymous.Anonymous).Anonymous.bstrVal = ManuallyDrop::new(BSTR::from(value));
+    }
+    variant
+}
+
+/// UI Automation root provider for the backend-owned window classes
+/// (DEFENSE-007/B-332).
+///
+/// A UIA client asks a window for its element provider with `WM_GETOBJECT`
+/// carrying the `UiaRootObjectId` object id. Standard controls answer for
+/// themselves — user32/comctl32 ship native UIA providers, so the
+/// accessibility subclass deliberately leaves that query alone — which left
+/// the classes this backend registers (`Window`, `Container`, `SplitPane`,
+/// `Canvas`, `DataGrid`) reachable only through the core's generic HWND
+/// fallback and the MSAA-to-UIA bridge (identity mapped from `IAccessible`,
+/// no control type of its own).
+///
+/// This provider answers the shared CAP-001 metadata as first-class UIA
+/// properties (`UIA_NamePropertyId`, the description pair
+/// `UIA_HelpTextPropertyId` / `UIA_FullDescriptionPropertyId`, the
+/// [`uia_control_type`] of the role, and the enabled / focusable / focus /
+/// offscreen state) and returns the host provider from
+/// `get_HostRawElementProvider`, so everything it does not model — native
+/// window handle, process id, bounding rectangle, and the MSAA-bridge
+/// patterns — keeps its default behavior instead of regressing. Control
+/// patterns (Invoke, Value, Selection, ScrollItem, ExpandCollapse) and live
+/// region events are follow-up work; pattern queries currently resolve
+/// through the host provider.
+#[windows::core::implement(IRawElementProviderSimple)]
+struct NgrsUiaProvider {
+    /// Snapshot captured when `WM_GETOBJECT` answered, used when the live
+    /// window property is gone (the widget was removed).
+    snapshot: A11ySnapshot,
+    hwnd: isize,
+}
+
+impl NgrsUiaProvider {
+    fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
+        Self {
+            snapshot,
+            hwnd: hwnd.0 as isize,
+        }
+    }
+
+    fn handle(&self) -> HWND {
+        HWND(self.hwnd as *mut core::ffi::c_void)
+    }
+
+    /// Current snapshot: the window property is the source of truth (the
+    /// shared setters replace it), so state changes show up on the next
+    /// query without waiting for another `WM_GETOBJECT`.
+    fn snapshot_now(&self) -> A11ySnapshot {
+        unsafe { read_a11y_snapshot(self.handle()) }.unwrap_or_else(|| self.snapshot.clone())
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
+    fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
+        // Server-side provider hosted in an HWND; every answer reads window
+        // state (properties, focus, visibility) that is safe to query from
+        // any thread, so the core does not need to marshal the calls.
+        Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
+    }
+
+    fn GetPatternProvider(&self, patternid: UIA_PATTERN_ID) -> windows::core::Result<IUnknown> {
+        // Patterns this provider does not model stay available exactly as
+        // the core's default provider offers them for this window.
+        let delegated = UIA_PATTERN_DELEGATION_DEPTH.with(|depth| {
+            if depth.get() > 0 {
+                return None;
+            }
+            depth.set(depth.get() + 1);
+            let pattern = unsafe {
+                UiaHostProviderFromHwnd(self.handle())
+                    .ok()
+                    .and_then(|host| host.GetPatternProvider(patternid).ok())
+            };
+            depth.set(depth.get() - 1);
+            pattern
+        });
+        delegated.ok_or_else(no_impl)
+    }
+
+    // windows-rs generates the UIA id constants in mixed case, so using
+    // them as pattern constants trips the naming lint by design.
+    #[allow(non_upper_case_globals)]
+    fn GetPropertyValue(&self, propertyid: UIA_PROPERTY_ID) -> windows::core::Result<VARIANT> {
+        let snapshot = self.snapshot_now();
+        let value = match propertyid {
+            // The shared name wins; without one the window text answers, the
+            // same fallback the MSAA object uses. An empty VARIANT lets the
+            // host provider fill anything else.
+            UIA_NamePropertyId => snapshot
+                .name
+                .as_deref()
+                .map(variant_bstr)
+                .or_else(|| {
+                    let text = unsafe { window_text(self.handle()) };
+                    (!text.is_empty()).then(|| variant_bstr(&text))
+                })
+                .unwrap_or_default(),
+            // The shared description upgrades into both modern description
+            // properties (the UIA equivalents of `accDescription`), so a
+            // client that reads either one announces it.
+            UIA_HelpTextPropertyId | UIA_FullDescriptionPropertyId => snapshot
+                .description
+                .as_deref()
+                .map(variant_bstr)
+                .unwrap_or_default(),
+            UIA_ControlTypePropertyId => variant_i4(uia_control_type(snapshot.role).0),
+            UIA_IsEnabledPropertyId => variant_bool(snapshot.state.enabled),
+            // The MSAA projection treats an enabled widget as focusable and
+            // a disabled one as unavailable; UIA splits that into two
+            // properties.
+            UIA_IsKeyboardFocusablePropertyId => variant_bool(snapshot.state.enabled),
+            UIA_HasKeyboardFocusPropertyId => variant_bool(unsafe { GetFocus() } == self.handle()),
+            UIA_IsContentElementPropertyId | UIA_IsControlElementPropertyId => variant_bool(true),
+            UIA_IsOffscreenPropertyId => {
+                variant_bool(!(unsafe { IsWindowVisible(self.handle()) }.as_bool()))
+            }
+            UIA_FrameworkIdPropertyId => variant_bstr("native-gui-rs"),
+            _ => VARIANT::default(),
+        };
+        Ok(value)
+    }
+
+    fn HostRawElementProvider(&self) -> windows::core::Result<IRawElementProviderSimple> {
+        // The documented pairing for an HWND-hosted provider: the core uses
+        // the host provider for everything this provider leaves unmodelled.
+        unsafe { UiaHostProviderFromHwnd(self.handle()) }
     }
 }
 
@@ -9372,12 +9592,24 @@ unsafe extern "system" fn data_grid_window_proc(
     const WM_MOUSEWHEEL: u32 = 0x020A;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWLP_USERDATA};
 
-    if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
-        if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
-            return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+    if msg == WM_GETOBJECT {
+        // MSAA clients (and the UIA MSAA bridge) ask for the client object.
+        if lparam.0 as i32 == OBJID_CLIENT.0 {
+            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+                return LresultFromObject(&IAccessible::IID, wparam, &accessible);
+            }
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
-        return DefWindowProcW(hwnd, msg, wparam, lparam);
+        // UIA clients ask for the root object provider (DEFENSE-007/B-332).
+        if lparam.0 as i32 == UiaRootObjectId {
+            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
+                let provider: IRawElementProviderSimple =
+                    NgrsUiaProvider::from_snapshot(snapshot, hwnd).into();
+                return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
+            }
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
     }
 
     if msg == WM_SIZE {
@@ -10996,6 +11228,185 @@ mod tests {
         );
         drop(sibling);
 
+        ui.remove(window).ok();
+
+        if initialized {
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    /// BSTR payload of a property `VARIANT`, when it carries one.
+    fn variant_bstr_value(variant: &VARIANT) -> Option<String> {
+        unsafe {
+            if variant.Anonymous.Anonymous.vt != VT_BSTR {
+                return None;
+            }
+            Some(
+                ManuallyDrop::into_inner((*variant.Anonymous.Anonymous).Anonymous.bstrVal.clone())
+                    .to_string(),
+            )
+        }
+    }
+
+    /// DEFENSE-007 (B-332) runtime evidence: the backend-owned window classes
+    /// answer UIA's `UiaRootObjectId` query with a native simple provider, so
+    /// a real UI Automation client reads the shared CAP-001 metadata, the
+    /// mapped control type, and live state, while every property the
+    /// provider does not model keeps answering from the host provider.
+    #[test]
+    fn uia_root_provider_serves_backend_owned_classes() {
+        use windows::Win32::UI::Accessibility::{
+            CUIAutomation, IUIAutomation, UIA_InvokePatternId,
+        };
+
+        let _guard = native_test_guard();
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsUiaSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("UIA smoke"))
+            .expect("window should be created");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("data grid should be created");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.attach(window, grid).expect("attach data grid");
+        ui.set_accessible_name(canvas, "Live chart")
+            .expect("accessible name should apply");
+        ui.set_accessible_description(canvas, "Renders throughput over time")
+            .expect("accessible description should apply");
+        ui.show(window).expect("show should succeed");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+
+        let automation: IUIAutomation = unsafe {
+            CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
+                .expect("the UIA client should be available")
+        };
+
+        // The custom-drawn canvas is the gap this row is about: its UIA
+        // element reports the shared metadata natively.
+        let element = unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
+        assert_eq!(
+            unsafe { element.CurrentName() }.expect("name").to_string(),
+            "Live chart"
+        );
+        let help_text = unsafe {
+            element
+                .GetCurrentPropertyValue(UIA_HelpTextPropertyId)
+                .expect("help text")
+        };
+        assert_eq!(
+            variant_bstr_value(&help_text).as_deref(),
+            Some("Renders throughput over time")
+        );
+        assert_eq!(
+            unsafe { element.CurrentControlType() }.expect("control type"),
+            uia_control_type(AccessibleRole::Canvas)
+        );
+        assert!(unsafe { element.CurrentIsEnabled() }
+            .expect("enabled")
+            .as_bool());
+        assert!(!unsafe { element.CurrentIsOffscreen() }
+            .expect("offscreen")
+            .as_bool());
+        assert_eq!(
+            unsafe { element.CurrentFrameworkId() }
+                .expect("framework")
+                .to_string(),
+            "native-gui-rs"
+        );
+
+        // Unmodelled properties keep the host provider's answers: the native
+        // window handle and the screen rectangle.
+        assert_eq!(
+            unsafe { element.CurrentNativeWindowHandle() }.expect("native handle"),
+            canvas_hwnd
+        );
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(canvas_hwnd, &mut rect) }.expect("window rect");
+        let bounds = unsafe { element.CurrentBoundingRectangle() }.expect("bounds");
+        assert_eq!(
+            (bounds.left, bounds.top, bounds.right, bounds.bottom),
+            (rect.left, rect.top, rect.right, rect.bottom)
+        );
+
+        // State is read live from the window snapshot, so disabling the
+        // widget flips the property without another `WM_GETOBJECT`.
+        ui.set_enabled(canvas, false)
+            .expect("disable should succeed");
+        assert!(!unsafe { element.CurrentIsEnabled() }
+            .expect("disabled")
+            .as_bool());
+        ui.set_enabled(canvas, true)
+            .expect("re-enable should succeed");
+        assert!(unsafe { element.CurrentIsEnabled() }
+            .expect("re-enabled")
+            .as_bool());
+
+        // The data grid class (the second backend-owned window procedure)
+        // answers with its role's control type.
+        let grid_element =
+            unsafe { automation.ElementFromHandle(grid_hwnd) }.expect("grid element");
+        assert_eq!(
+            unsafe { grid_element.CurrentControlType() }.expect("grid control type"),
+            uia_control_type(AccessibleRole::Table)
+        );
+
+        // The top-level window answers as a UIA root as well.
+        let root = unsafe { automation.ElementFromHandle(window_hwnd) }.expect("root element");
+        assert_eq!(
+            unsafe { root.CurrentName() }
+                .expect("root name")
+                .to_string(),
+            "UIA smoke"
+        );
+        assert_eq!(
+            unsafe { root.CurrentControlType() }.expect("root control type"),
+            uia_control_type(AccessibleRole::Window)
+        );
+
+        // A pattern this provider does not model resolves through the host
+        // provider; whatever the host answers, the element keeps working.
+        let invoke = unsafe { element.GetCurrentPattern(UIA_InvokePatternId) };
+        eprintln!("B-332 evidence: UIA Invoke pattern on the canvas -> {invoke:?}");
+        assert_eq!(
+            unsafe { element.CurrentName() }
+                .expect("name after pattern probe")
+                .to_string(),
+            "Live chart"
+        );
+
+        // Evaluation datum (B-332): a standard control keeps its native
+        // provider (the subclass forwards `UiaRootObjectId`), and the native
+        // provider consults the B-221 MSAA object, so the shared name still
+        // reaches UIA clients — measured on this host and asserted here.
+        let button = ui
+            .create(WidgetKind::Button, Some("Save"))
+            .expect("button should be created");
+        ui.attach(window, button).expect("attach button");
+        ui.set_accessible_name(button, "Save document")
+            .expect("accessible name should apply");
+        let button_hwnd = ui.backend().widgets.get(&button).expect("button").hwnd;
+        let button_element =
+            unsafe { automation.ElementFromHandle(button_hwnd) }.expect("button element");
+        assert_eq!(
+            unsafe { button_element.CurrentName() }
+                .expect("button name")
+                .to_string(),
+            "Save document"
+        );
+
+        ui.remove(button).ok();
+        ui.remove(grid).ok();
+        ui.remove(canvas).ok();
         ui.remove(window).ok();
 
         if initialized {
@@ -13305,6 +13716,118 @@ mod tests {
             "the mapped row keeps the exact 1.5x width within rounding: {mapped_row_width} vs {exact_row_width}"
         );
 
+        ui.remove(window).ok();
+    }
+
+    /// B-548 (LAYOUT-004b) evidence: the full logical-to-device pipeline run
+    /// against real native state at the hosting display's true scale.
+    ///
+    /// The test process (like the examples) declares no DPI awareness, so its
+    /// windows report the virtualized 96 DPI; this test scopes its thread to
+    /// Per-Monitor v2 and creates the windows under that context, which makes
+    /// `GetDpiForWindow` report the display's real DPI — 120 on the authoring
+    /// host (125%), 144 on a 150% host, the provisioning B-548 asks for. The
+    /// grid's DPI-scaled defaults then travel the production path to a real
+    /// control and are read back from the native scroll ranges, so the
+    /// device-space outcome is asserted end-to-end; on a host that really
+    /// reports 144 the exact 1.5x numbers are asserted directly.
+    #[test]
+    fn win32_layout_scaling_real_dpi_end_to_end() {
+        use windows::Win32::UI::HiDpi::{
+            GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_HORZ, SB_VERT, SCROLLBAR_CONSTANTS, SCROLLINFO, SIF_RANGE,
+        };
+
+        /// Restores the thread's DPI awareness context even when an assertion
+        /// unwinds.
+        struct ThreadDpiContext(DPI_AWARENESS_CONTEXT);
+        impl Drop for ThreadDpiContext {
+            fn drop(&mut self) {
+                unsafe { SetThreadDpiAwarenessContext(self.0) };
+            }
+        }
+
+        fn scroll_range(hwnd: HWND, bar: SCROLLBAR_CONSTANTS) -> i32 {
+            let mut info = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_RANGE,
+                ..Default::default()
+            };
+            unsafe { GetScrollInfo(hwnd, bar, &mut info) }.expect("GetScrollInfo");
+            info.nMax + 1
+        }
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsScalingRealDpiSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        // What the unaware process (and every example binary today) sees.
+        let virtualized_dpi = unsafe { GetDpiForSystem() };
+
+        let previous =
+            unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+        let _context = ThreadDpiContext(previous);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Scaling real dpi"))
+            .expect("window should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid should be created");
+        ui.attach(window, grid).expect("attach should succeed");
+        ui.show(window).expect("show should succeed");
+
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let raw_dpi = unsafe { GetDpiForWindow(grid_hwnd) };
+        assert!(
+            raw_dpi >= 96,
+            "the aware window reports its display's real DPI ({raw_dpi})"
+        );
+        let real_dpi = data_grid_window_dpi(grid_hwnd);
+
+        // The production path applies the DPI-scaled defaults to the real
+        // control; the native scroll ranges carry the device-space totals.
+        const ROWS: usize = 40;
+        let rows: Vec<Vec<String>> = (0..ROWS)
+            .map(|row| vec![format!("row {row}"), format!("cell {row}")])
+            .collect();
+        ui.set_data_grid_rows(grid, &rows)
+            .expect("rows should apply");
+
+        let row_height = data_grid_default_row_height(real_dpi);
+        let col_width = data_grid_default_col_width(real_dpi);
+        let vertical = scroll_range(grid_hwnd, SB_VERT);
+        let horizontal = scroll_range(grid_hwnd, SB_HORZ);
+        assert_eq!(
+            vertical,
+            row_height * ROWS as i32,
+            "the native vertical range is the DPI-scaled row total"
+        );
+        assert_eq!(
+            horizontal,
+            col_width * 2,
+            "the native horizontal range is the DPI-scaled column total"
+        );
+
+        eprintln!(
+            "B-548 evidence: virtualized DPI {virtualized_dpi}, window DPI {raw_dpi} \
+             (mapped {real_dpi}); row height {row_height} device px; column width \
+             {col_width} device px; native ranges {horizontal} x {vertical} device px"
+        );
+
+        // A host whose display really is at 150% closes LAYOUT-004b with the
+        // exact device-space numbers here.
+        if raw_dpi == 144 {
+            assert_eq!(row_height, 36, "24 logical px at 150%");
+            assert_eq!(col_width, 180, "120 logical px at 150%");
+            assert_eq!(vertical, 36 * ROWS as i32);
+            assert_eq!(horizontal, 360);
+        }
+
+        ui.remove(grid).ok();
         ui.remove(window).ok();
     }
 

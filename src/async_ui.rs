@@ -109,9 +109,15 @@ impl fmt::Display for TaskId {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TaskCommand {
     /// Replaces rows in a DataList/ListView widget.
-    SetDataListItems { widget_id: WidgetId, items: Vec<String> },
+    SetDataListItems {
+        widget_id: WidgetId,
+        items: Vec<String>,
+    },
     /// Replaces rows in a DataGrid widget.
-    SetDataGridRows { widget_id: WidgetId, rows: Vec<Vec<String>> },
+    SetDataGridRows {
+        widget_id: WidgetId,
+        rows: Vec<Vec<String>>,
+    },
     /// Updates text content for a widget.
     SetText { widget_id: WidgetId, text: String },
     /// Sets numeric value for Slider/SpinBox/ProgressBar widgets.
@@ -206,7 +212,9 @@ impl TaskCommand {
                 Some((*widget_id, TaskCommandKind::SetDataGridRows))
             }
             TaskCommand::SetText { widget_id, .. } => Some((*widget_id, TaskCommandKind::SetText)),
-            TaskCommand::SetValue { widget_id, .. } => Some((*widget_id, TaskCommandKind::SetValue)),
+            TaskCommand::SetValue { widget_id, .. } => {
+                Some((*widget_id, TaskCommandKind::SetValue))
+            }
             TaskCommand::SetChecked { widget_id, .. } => {
                 Some((*widget_id, TaskCommandKind::SetChecked))
             }

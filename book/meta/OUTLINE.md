@@ -62,7 +62,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.6 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 5.8 | polished* |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 5.5 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.1 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 

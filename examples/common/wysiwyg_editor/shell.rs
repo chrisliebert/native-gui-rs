@@ -20,6 +20,7 @@ use super::interaction::{
     hit_handle, hit_test, Handle, Interaction, DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX,
 };
 use super::journal::{Autosave, Snapshot};
+use super::preview::PreviewBatch;
 
 /// Canvas extent in design units (must match the shell's canvas size).
 pub const SCENE_WIDTH: i32 = 720;
@@ -66,6 +67,9 @@ pub struct EditorShell {
     pub armed: Option<WidgetKind>,
     /// Autosave journal state when enabled (PLAN-003 / B-294).
     pub autosave: Option<Autosave>,
+    /// Applied-command delta since the last preview refresh (PLAN-004 /
+    /// B-295): every committed change is recorded, the preview drains it.
+    preview_batch: PreviewBatch,
     /// Committed-edit counter; bumps on every document change.
     checkpoint: u64,
     /// Checkpoint value at the last save/load (dirty guard baseline).
@@ -83,6 +87,7 @@ impl EditorShell {
             selected: None,
             armed: None,
             autosave: None,
+            preview_batch: PreviewBatch::default(),
             checkpoint: 0,
             saved_checkpoint: 0,
             notice: None,
@@ -139,6 +144,28 @@ impl EditorShell {
         }
     }
 
+    /// Records one applied command for the preview's diffed refresh
+    /// (PLAN-004 / B-295).
+    fn record_preview(&mut self, command: &EditorCommand) {
+        self.preview_batch.commands.push(command.clone());
+    }
+
+    /// Marks the preview for a full rebuild instead of a diff: the document
+    /// was replaced wholesale, so the recorded commands no longer describe it.
+    fn mark_preview_rebuild(&mut self) {
+        self.preview_batch = PreviewBatch {
+            rebuild: true,
+            ..PreviewBatch::default()
+        };
+    }
+
+    /// Drains the applied-command delta since the previous call (PLAN-004 /
+    /// B-295). An open preview applies it as coalesced diffed `set_*`
+    /// operations; a `rebuild` batch means the full build must run again.
+    pub fn take_preview_batch(&mut self) -> PreviewBatch {
+        std::mem::take(&mut self.preview_batch)
+    }
+
     fn autosave_snapshot(&self) -> Snapshot {
         Snapshot {
             document: self.doc.clone(),
@@ -172,13 +199,22 @@ impl EditorShell {
     /// selection reset, the document stays dirty (the file on disk differs),
     /// and the journal stays enabled so later edits keep recovering.
     pub fn adopt(&mut self, document: DesignDocument) {
+        self.open_unsaved(document);
+        self.notice = Some(ShellNotice::Recovered);
+    }
+
+    /// Adopts an unsaved design that no file backs — a first-run template
+    /// (PLAN-008) or an imported document: history and selection reset, the
+    /// document counts as dirty, and the journal keeps protecting it.
+    pub fn open_unsaved(&mut self, document: DesignDocument) {
         self.doc = document;
         self.history = History::new(DEFAULT_HISTORY_CAP);
         self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         self.selected = None;
         self.armed = None;
+        self.mark_preview_rebuild();
         self.commit();
-        self.notice = Some(ShellNotice::Recovered);
+        self.notice = Some(ShellNotice::Loaded);
     }
 
     /// Pointer-down: placement, handle grab, node selection, or marquee
@@ -199,6 +235,7 @@ impl EditorShell {
             let command = self.prepare_placement(command, pos);
             command.apply(&mut self.doc);
             self.history.push(command.clone(), false);
+            self.record_preview(&command);
             self.commit();
             if let EditorCommand::AddNode { nodes, .. } = &command {
                 if let Some(node) = nodes.first() {
@@ -219,6 +256,7 @@ impl EditorShell {
         let command = self.interaction.pointer_move(pos)?;
         command.apply(&mut self.doc);
         self.history.push(command.clone(), true);
+        self.record_preview(&command);
         self.commit();
         self.notice = Some(match &command {
             EditorCommand::MoveNode { id, .. } => ShellNotice::Moved(*id),
@@ -257,9 +295,10 @@ impl EditorShell {
 
     /// Undo; returns `false` when the history is empty.
     pub fn undo(&mut self) -> bool {
-        if self.history.undo(&mut self.doc).is_none() {
+        let Some(applied) = self.history.undo(&mut self.doc) else {
             return false;
-        }
+        };
+        self.record_preview(&applied);
         self.sync_selection();
         self.commit();
         self.notice = Some(ShellNotice::Undone);
@@ -268,9 +307,10 @@ impl EditorShell {
 
     /// Redo; returns `false` when the redo stack is empty.
     pub fn redo(&mut self) -> bool {
-        if self.history.redo(&mut self.doc).is_none() {
+        let Some(applied) = self.history.redo(&mut self.doc) else {
             return false;
-        }
+        };
+        self.record_preview(&applied);
         self.sync_selection();
         self.commit();
         self.notice = Some(ShellNotice::Redone);
@@ -285,6 +325,7 @@ impl EditorShell {
         self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         self.selected = None;
         self.armed = None;
+        self.mark_preview_rebuild();
         self.commit();
         self.notice = Some(ShellNotice::Reset);
     }
@@ -316,6 +357,7 @@ impl EditorShell {
             new,
         };
         command.apply(&mut self.doc);
+        self.record_preview(&command);
         self.history.push(command, false);
         self.commit();
         self.notice = Some(ShellNotice::PropEdited(id));
@@ -352,6 +394,7 @@ impl EditorShell {
         self.interaction = Interaction::new(DEFAULT_DRAG_THRESHOLD_PX, DEFAULT_GRID_PX);
         self.selected = None;
         self.armed = None;
+        self.mark_preview_rebuild();
         self.commit();
         self.saved_checkpoint = self.checkpoint;
         if let Some(autosave) = self.autosave.as_mut() {
@@ -734,5 +777,34 @@ mod tests {
         shell.load_from(&path).expect("load");
         assert!(!shell.is_dirty());
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn preview_batch_records_commands_and_rebuilds_on_replacement() {
+        let (mut shell, button) = shell_with_button();
+        assert!(shell.take_preview_batch().is_empty());
+
+        assert!(shell.set_text(button, Some("Hi".to_owned())));
+        let batch = shell.take_preview_batch();
+        assert_eq!(batch.commands.len(), 1);
+        assert!(matches!(batch.commands[0], EditorCommand::SetProp { .. }));
+        assert!(!batch.rebuild, "an edit never asks for a rebuild");
+        assert!(shell.take_preview_batch().is_empty(), "the batch drains");
+
+        assert!(shell.undo());
+        let batch = shell.take_preview_batch();
+        assert_eq!(batch.commands.len(), 1, "undo records the applied inverse");
+        assert!(matches!(batch.commands[0], EditorCommand::SetProp { .. }));
+
+        shell.arm(WidgetKind::Label);
+        assert!(shell.pointer_down((16, 16)).is_some());
+        let batch = shell.take_preview_batch();
+        assert_eq!(batch.commands.len(), 1, "a placement is recorded");
+        assert!(matches!(batch.commands[0], EditorCommand::AddNode { .. }));
+
+        shell.reset("Fresh");
+        let batch = shell.take_preview_batch();
+        assert!(batch.rebuild, "a replaced document needs a full rebuild");
+        assert!(batch.commands.is_empty());
     }
 }

@@ -1310,3 +1310,20 @@ change), the files updated, and the verification done.
   suite; live smoke evidence pending"; Appendix C's lane table mirrors it.
 - Verification: `python scripts/check_book.py` 0 issues; `python scripts/check_mojibake.py`
   clean; `git diff --check` clean.
+
+- **Pass 75** (2026-09-25): Resource-exhaustion mapping status refresh (BOOK-011, B-544).
+- Chapter 26: the "Know the OS resource ceilings" checklist item no longer says the
+  mapping is unshipped. It now records what landed: the Win32 lane classifies the
+  GDI/OS exhaustion codes (including an untouched last-error slot, with the live
+  GDI object count as evidence) on every creation path the backend owns, and GTK4
+  refuses oversized surfaces and unregistered applications with typed errors; the
+  operational advice (budget handle use like memory) stays, and the error shape is
+  explicitly recorded as still being settled (`B-543`).
+- Chapter 26 *Sources:* line: `B-511` now reads "landed as `B-539` on Win32 and
+  `B-540` on GTK4; the error-shape refinement is `B-543`".
+- `meta/SOURCES.md`: chapter 26's row gained
+  `SRC src/backend/windows_win32.rs` + `src/backend/linux_gtk.rs`
+  (resource-exhaustion mapping paths).
+- `meta/OUTLINE.md`: chapter 26 `Current pp` 5.5 → 6.1 (1826 words).
+- Verification: `python scripts/check_book.py` 0 issues, `--pages` 1826 words /
+  6.1 pp; `python scripts/check_mojibake.py` clean; `git diff --check` clean.

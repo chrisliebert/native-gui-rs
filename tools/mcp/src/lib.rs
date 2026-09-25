@@ -17,6 +17,12 @@
 //! - `backlog_claim` / `backlog_update` / `backlog_append` — serialized
 //!   mutations (advisory lock, atomic write, re-read and verify) that keep
 //!   markdown the source of truth; see [`backlog`].
+//! - `verification_plan` / `run_lane` / `gallery_verify` / `example_run` —
+//!   lane routing and allowlisted execution; see [`verify`].
+//! - `widget_props` / `ui_snippet` / `new_example_pair` — authoring and
+//!   scaffolding generators (MCP-004); see [`authoring`].
+//! - `design_validate` / `design_to_rust` — the `.ngrs-design.json` schema
+//!   mirror and its Rust code generator; see [`design`].
 //!
 //! Every tool answers from an explicit repository root ([`Server::new`]);
 //! the binary defaults to the checkout that contains this crate and accepts
@@ -39,7 +45,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+mod authoring;
 mod backlog;
+mod design;
 mod verify;
 
 /// Pinned MCP protocol revision reported by `initialize`.
@@ -327,6 +335,76 @@ impl Server {
                     "additionalProperties": false,
                 },
             },
+            {
+                "name": "widget_props",
+                "description": "Reports the widget property applicability matrix (WidgetProperty rows: operation name plus supported kinds), optionally filtered by kind or property. Read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "description": "Filter to one WidgetKind by exact variant name, for example DataGrid." },
+                        "property": { "type": "string", "description": "Filter to one WidgetProperty by exact variant name, for example Checked." },
+                    },
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "ui_snippet",
+                "description": "Generates compiling Rust for a widget tree: `ui!` (static, DX-006), `Node` (dynamic declarative trees), and `Bindings` (change-only writers, DX-005) code. Pure; attributes are validated against the WidgetProperty table. Read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "style": { "type": "string", "enum": ["ui", "node"], "description": "`ui` emits a `ui!` macro block; `node` emits `Node` builder code with post-render setters. Defaults to `ui`." },
+                        "title": { "type": "string", "description": "Window title; the root node's text wins when both are given." },
+                        "root": {
+                            "type": "object",
+                            "description": "The Window node: { id, kind: \"Window\", text?, attrs?, children? }.",
+                        },
+                        "bindings": {
+                            "type": "array",
+                            "description": "Optional Bindings writers: { writer: text|checked|value|enabled|rows, id, value }.",
+                        },
+                    },
+                    "required": ["root"],
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "design_validate",
+                "description": "Validates a .ngrs-design.json document (the WYSIWYG editor schema) and returns path-addressed errors plus a summary. Read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string", "description": "Repository-relative file path (absolute paths must stay inside the repository root)." },
+                        "design": { "description": "Inline document (JSON object) or JSON string, instead of path." },
+                    },
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "design_to_rust",
+                "description": "Generates a compiling Rust statement block for a valid .ngrs-design.json document, mirroring the WYSIWYG preview pipeline (create, set_*, attach, show). Read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string", "description": "Repository-relative file path (absolute paths must stay inside the repository root)." },
+                        "design": { "description": "Inline document (JSON object) or JSON string, instead of path." },
+                    },
+                    "additionalProperties": false,
+                },
+            },
+            {
+                "name": "new_example_pair",
+                "description": "Scaffolds a gui_/mock_ example pair: file skeletons plus the runner and doc checklist that scripts/check_example_coverage.py enforces. Pure; returns text, never writes files. Read-only.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "snake_case pair name, for example download_manager (becomes gui_download_manager / mock_download_manager)." },
+                        "title": { "type": "string", "description": "Window title used in both skeletons; derived from the name by default." },
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false,
+                },
+            },
         ])
     }
 
@@ -344,6 +422,11 @@ impl Server {
             "run_lane" => verify::run_lane(&self.repo_root, arguments),
             "gallery_verify" => verify::gallery_verify(&self.repo_root, arguments),
             "example_run" => verify::example_run(&self.repo_root, arguments),
+            "widget_props" => authoring::widget_props(arguments),
+            "ui_snippet" => authoring::ui_snippet(arguments),
+            "design_validate" => design::design_validate(&self.repo_root, arguments),
+            "design_to_rust" => design::design_to_rust(&self.repo_root, arguments),
+            "new_example_pair" => authoring::new_example_pair(&self.repo_root, arguments),
             other => Err(ToolError::UnknownTool(format!("unknown tool: {other}"))),
         }
     }
@@ -585,7 +668,12 @@ mod tests {
                 "verification_plan",
                 "run_lane",
                 "gallery_verify",
-                "example_run"
+                "example_run",
+                "widget_props",
+                "ui_snippet",
+                "design_validate",
+                "design_to_rust",
+                "new_example_pair"
             ]
         );
         for tool in tools {

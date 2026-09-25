@@ -104,6 +104,6 @@ pub use toolbar::{
 pub use ui::{Backend, LoopFlow, Ui, VulkanCanvasHandle};
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
-    Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet,
+    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };

@@ -518,8 +518,438 @@ fn main() {
     }
     let _ = std::fs::remove_dir_all(&kill_dir);
 
+    // 22. Preview auto-refresh (PLAN-004 / B-295): the shell records the
+    // applied-command batch, the preview derives coalesced diffed operations
+    // from it, and widgets keep their identity — no per-edit rebuild.
+    use wysiwyg_editor::preview::{PatchOp, PreviewSession};
+    let mut live_ui = native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let mut live = EditorShell::new("Preview live");
+    let live_root = live.doc.window_node().map(|window| window.id).unwrap();
+    let mut session = PreviewSession::open(&mut live_ui, &live.doc).expect("preview opens");
+    let window_widget = session.widget_id(live_root).expect("window projects");
+    assert!(live_ui.backend().shown.contains(&window_widget));
+    assert_eq!(live_ui.widget_count(), 1, "full build: just the window");
+
+    // Placement: one `AddNode` command refreshes as exactly Create + Attach.
+    live.arm(WidgetKind::Button);
+    let placed = live.pointer_down((40, 24)).expect("armed click places");
+    let placed_node = match &placed {
+        EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+        _ => panic!("placement emits AddNode"),
+    };
+    let batch = live.take_preview_batch();
+    assert!(!batch.rebuild, "an edit never asks for a rebuild");
+    assert_eq!(batch.commands.len(), 1);
+    let refresh_ops = session
+        .refresh(&mut live_ui, &live.doc, &batch.commands)
+        .expect("refresh");
+    assert_eq!(
+        refresh_ops,
+        vec![
+            PatchOp::Create {
+                node_id: placed_node
+            },
+            PatchOp::Attach {
+                node_id: placed_node
+            },
+        ]
+    );
+    let button_widget = session.widget_id(placed_node).expect("button projects");
+    assert_eq!(live_ui.widget_count(), 2, "one new widget, no rebuild");
+
+    // A drag emits one command per pointer move and refreshes as a single
+    // `set_position`; identity and widget count survive.
+    live.pointer_up((40, 24));
+    live.pointer_down((100, 40));
+    for step in 1..=4 {
+        live.pointer_move((100 + step * 12, 40 + step * 8));
+    }
+    live.pointer_up((148, 72));
+    let batch = live.take_preview_batch();
+    assert!(batch.commands.len() >= 4, "one command per pointer move");
+    assert!(
+        batch
+            .commands
+            .iter()
+            .all(|command| matches!(command, EditorCommand::MoveNode { .. })),
+        "a drag batch carries move commands only"
+    );
+    let refresh_ops = session
+        .refresh(&mut live_ui, &live.doc, &batch.commands)
+        .expect("refresh");
+    assert_eq!(
+        refresh_ops,
+        vec![PatchOp::SetPosition {
+            node_id: placed_node
+        }],
+        "the whole drag coalesces into one set_position"
+    );
+    assert_eq!(live_ui.widget_count(), 2, "a drag creates nothing");
+    assert_eq!(
+        session.widget_id(placed_node),
+        Some(button_widget),
+        "widget identity is stable across refreshes"
+    );
+    let (button_x, button_y) = match live.doc.find_node(placed_node).unwrap().layout {
+        LayoutProps::Absolute { x, y, .. } => (x, y),
+        _ => panic!("absolute layout"),
+    };
+    assert_eq!(
+        live_ui.widget(button_widget).unwrap().position,
+        Some((button_x, button_y)),
+        "the preview follows the document"
+    );
+
+    // An inspector edit and its undo each refresh as one `set_text`.
+    assert!(live.set_text(placed_node, Some("Launch".to_owned())));
+    let batch = live.take_preview_batch();
+    let refresh_ops = session
+        .refresh(&mut live_ui, &live.doc, &batch.commands)
+        .expect("refresh");
+    assert_eq!(
+        refresh_ops,
+        vec![PatchOp::SetText {
+            node_id: placed_node
+        }]
+    );
+    assert_eq!(
+        live_ui.widget(button_widget).unwrap().text.as_deref(),
+        Some("Launch")
+    );
+    assert_eq!(live_ui.widget_count(), 2);
+    assert!(live.undo(), "the text edit is undoable");
+    let batch = live.take_preview_batch();
+    assert_eq!(batch.commands.len(), 1, "undo records the applied inverse");
+    let refresh_ops = session
+        .refresh(&mut live_ui, &live.doc, &batch.commands)
+        .expect("refresh");
+    assert_eq!(
+        refresh_ops,
+        vec![PatchOp::SetText {
+            node_id: placed_node
+        }]
+    );
+    assert!(
+        live_ui
+            .widget(button_widget)
+            .unwrap()
+            .text
+            .as_deref()
+            .unwrap_or_default()
+            .is_empty(),
+        "unset text projects as empty"
+    );
+
+    // 23. A wholesale replacement (New/Open/Recover) sets the rebuild flag
+    // instead of a command delta; the full build is the oracle again.
+    live.reset("Replaced");
+    let batch = live.take_preview_batch();
+    assert!(batch.rebuild, "a replaced document needs a full rebuild");
+    assert!(batch.commands.is_empty());
+    session = PreviewSession::open(&mut live_ui, &live.doc).expect("reopen");
+    assert_eq!(session.node_count(), 1, "fresh document: window only");
+
+    // 24. The diffed path converges on the full-rebuild oracle: after mixed
+    // batches the incremental preview and a from-scratch build agree on
+    // kinds, effective text, geometry, and parent structure per node.
+    {
+        let mut conv = EditorShell::new("Converge");
+        let mut conv_ui =
+            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+        let mut conv_session = PreviewSession::open(&mut conv_ui, &conv.doc).expect("open");
+        conv.arm(WidgetKind::Container);
+        let container_command = conv.pointer_down((0, 0)).expect("container placed");
+        assert!(matches!(container_command, EditorCommand::AddNode { .. }));
+        conv.arm(WidgetKind::Button);
+        let button_command = conv.pointer_down((32, 48)).expect("button placed");
+        let button_node = match &button_command {
+            EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+            _ => panic!("placement emits AddNode"),
+        };
+        let batch = conv.take_preview_batch();
+        assert_eq!(batch.commands.len(), 2);
+        conv_session
+            .refresh(&mut conv_ui, &conv.doc, &batch.commands)
+            .expect("placements refresh");
+        assert!(conv.set_text(button_node, Some("Go".to_owned())));
+        let batch = conv.take_preview_batch();
+        conv_session
+            .refresh(&mut conv_ui, &conv.doc, &batch.commands)
+            .expect("text refresh");
+
+        let mut oracle_ui =
+            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+        let oracle_ids =
+            wysiwyg_editor::preview::apply_preview(&mut oracle_ui, &conv.doc).expect("oracle");
+        assert_eq!(conv_session.node_count(), conv.doc.nodes.len());
+        for node in &conv.doc.nodes {
+            let live_widget = conv_session.widget_id(node.id).expect("projected");
+            let live_spec = conv_ui.widget(live_widget).expect("live spec");
+            let oracle_spec = oracle_ui.widget(oracle_ids[&node.id]).expect("oracle spec");
+            assert_eq!(live_spec.kind, oracle_spec.kind);
+            assert_eq!(
+                live_spec.text.as_deref().unwrap_or_default(),
+                oracle_spec.text.as_deref().unwrap_or_default()
+            );
+            assert_eq!(live_spec.position, oracle_spec.position);
+            assert_eq!(live_spec.size, oracle_spec.size);
+            match node.parent {
+                Some(parent) => assert_eq!(live_spec.parent, conv_session.widget_id(parent)),
+                None => assert_eq!(live_spec.parent, None),
+            }
+        }
+    }
+
+    // 25. Multi-document workspace (PLAN-005 / B-296): each tab keeps its own
+    // undo history, selection, and dirty state, and switching tabs restores
+    // them instead of sharing one document.
+    use wysiwyg_editor::workspace::{RecentDesigns, Workspace};
+    let workspace_dir =
+        std::env::temp_dir().join(format!("ngrs-wysiwyg-workspace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&workspace_dir);
+    std::fs::create_dir_all(&workspace_dir).expect("workspace dir");
+    let recents_store = RecentDesigns::store_path(&workspace_dir);
+    let mut workspace = Workspace::new(RecentDesigns::load(recents_store.clone()));
+    assert_eq!(workspace.len(), 1);
+    assert!(!workspace.any_dirty());
+
+    // Edit the first document.
+    workspace.active_shell_mut().arm(WidgetKind::Button);
+    let workspace_placed = workspace
+        .active_shell_mut()
+        .pointer_down((40, 24))
+        .expect("armed click places");
+    let workspace_node = match &workspace_placed {
+        EditorCommand::AddNode { nodes, .. } => nodes[0].id,
+        _ => panic!("placement emits AddNode"),
+    };
+    assert!(workspace.tab_dirty(0));
+    assert!(workspace.any_dirty());
+    assert_eq!(
+        workspace.tab_titles()[0],
+        "Untitled *",
+        "dirty tabs carry a marker"
+    );
+
+    // A second tab starts clean, empty, and without history.
+    assert_eq!(workspace.new_tab("Untitled"), 1);
+    assert!(!workspace.tab_dirty(1));
+    assert_eq!(workspace.active_shell().doc.nodes.len(), 1);
+    assert!(!workspace.active_shell().history.can_undo());
+
+    // Switching back restores the first document's selection and history.
+    assert!(workspace.activate(0));
+    assert_eq!(workspace.active_shell().selected, Some(workspace_node));
+    assert!(workspace.active_shell().history.can_undo());
+    assert_eq!(workspace.active_shell().doc.nodes.len(), 2);
+    assert!(!workspace.activate(0), "activating the active tab is a no-op");
+
+    // 26. Opening a design adds a tab (never discards one) and records it in
+    // the persisted MRU list; closing follows the tab rules.
+    let first_design = workspace_dir.join("alpha.ngrs-design.json");
+    let second_design = workspace_dir.join("beta.ngrs-design.json");
+    std::fs::write(
+        &first_design,
+        json::save(&DesignDocument::new("Alpha")).expect("save alpha"),
+    )
+    .expect("write alpha");
+    std::fs::write(
+        &second_design,
+        json::save(&DesignDocument::new("Beta")).expect("save beta"),
+    )
+    .expect("write beta");
+
+    let alpha_tab = workspace.open_tab(&first_design).expect("open alpha");
+    assert_eq!(workspace.len(), 3, "untitled + new tab + alpha");
+    assert_eq!(
+        workspace.tab_titles()[alpha_tab],
+        "alpha",
+        "the title is the file stem"
+    );
+    let beta_tab = workspace.open_tab(&second_design).expect("open beta");
+    assert_eq!(workspace.len(), 4);
+    assert_eq!(workspace.active_index(), beta_tab);
+    assert_eq!(
+        workspace.recents().entries().to_vec(),
+        vec![second_design.clone(), first_design.clone()],
+        "most recent first"
+    );
+    let reloaded_recents = RecentDesigns::load(recents_store.clone());
+    assert_eq!(
+        reloaded_recents.entries(),
+        workspace.recents().entries(),
+        "the MRU list persisted under app-data"
+    );
+    assert!(reloaded_recents.path().starts_with(&workspace_dir));
+
+    // Closing a background tab shifts the active index without changing the
+    // active document; closing the active tab activates its neighbour, and
+    // closing everything leaves one fresh clean document.
+    assert!(workspace.tab_dirty(0), "the first tab still has unsaved edits");
+    assert!(
+        !workspace.close_tab(0),
+        "closing a background tab keeps the active document"
+    );
+    assert_eq!(workspace.active_index(), 2);
+    assert!(workspace.close_tab(2), "closing the active tab moves on");
+    assert_eq!(workspace.len(), 2);
+    assert_eq!(workspace.active_index(), 1);
+    assert!(workspace.close_tab(1));
+    assert!(workspace.close_tab(0));
+    assert_eq!(workspace.len(), 1);
+    assert_eq!(workspace.tab_titles().to_vec(), vec!["Untitled".to_owned()]);
+    assert!(!workspace.any_dirty());
+
+    // 27. Saving records the file as recent and retitles the tab; a newer
+    // MRU store is refused and never overwritten.
+    let saved = workspace
+        .save_active(&workspace_dir.join("default.ngrs-design.json"))
+        .expect("save active");
+    assert!(saved.exists());
+    assert_eq!(workspace.tab_titles().to_vec(), vec!["default".to_owned()]);
+    assert_eq!(
+        workspace.recents().entries()[0],
+        saved,
+        "saved files become recent"
+    );
+    let reopened = workspace.open_tab(&saved).expect("reopen the saved design");
+    assert_eq!(reopened, 1);
+    assert_eq!(
+        workspace
+            .recents()
+            .entries()
+            .iter()
+            .filter(|entry| **entry == saved)
+            .count(),
+        1,
+        "the MRU keeps one entry per file"
+    );
+    std::fs::write(
+        &recents_store,
+        r#"{"schema":"ngrs-design-recents","version":99,"entries":[]}"#,
+    )
+    .expect("newer store");
+    let mut newer = RecentDesigns::load(recents_store.clone());
+    assert!(newer.entries().is_empty(), "a newer store loads empty");
+    assert!(
+        newer.touch(std::path::Path::new("/tmp/never.json")).is_err(),
+        "a newer store is never overwritten"
+    );
+    let _ = std::fs::remove_dir_all(&workspace_dir);
+
+    // 28. First-run templates (PLAN-008 / B-299): the gallery exposes six
+    // designs; each loads into its own workspace tab as unsaved work, passes
+    // the versioned schema, and previews on Mock within covered capabilities.
+    use wysiwyg_editor::templates;
+    assert_eq!(templates::templates().len(), 6, "six first-party templates");
+    let template_home =
+        std::env::temp_dir().join(format!("ngrs-wysiwyg-templates-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&template_home);
+    std::fs::create_dir_all(&template_home).expect("template dir");
+    let mut gallery =
+        Workspace::new(RecentDesigns::load(RecentDesigns::store_path(&template_home)));
+    for (index, entry) in templates::templates().iter().enumerate() {
+        let document = templates::build(index).expect("template builds");
+        assert!(
+            document.nodes.len() >= 5,
+            "{}: a template is more than a bare window",
+            entry.name
+        );
+        let tab = gallery.new_tab_from_document(entry.name, document.clone());
+        assert_eq!(tab, index + 1, "each template opens its own tab");
+        assert!(gallery.tab_dirty(tab), "an unsaved template starts dirty");
+        assert_eq!(
+            gallery.tab_titles()[tab],
+            format!("{} *", entry.name),
+            "the strip marks the unsaved template"
+        );
+        assert_eq!(gallery.active_shell().doc, document);
+        let saved = json::save(&document).expect("template passes the design schema");
+        assert_eq!(json::load(&saved).expect("template reloads"), document);
+        let mut template_ui =
+            native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+        let ids = wysiwyg_editor::preview::apply_preview(&mut template_ui, &document)
+            .expect("template previews on Mock");
+        assert_eq!(ids.len(), document.nodes.len());
+    }
+    assert_eq!(gallery.len(), 7, "untitled plus the six template tabs");
+    // The in-app tutorial path walks six ordered steps and is bounded.
+    assert_eq!(templates::TUTORIAL_STEPS.len(), 6);
+    assert!(templates::tutorial_step(0).is_some());
+    assert!(templates::tutorial_step(6).is_none());
+    let _ = std::fs::remove_dir_all(&template_home);
+
+    // 29. Editor localization (PLAN-010 / B-301): every chrome string resolves
+    // from the shipped catalog in both locales, a switch re-renders live
+    // widget text, the choice persists under app-data, RTL locales isolate
+    // dynamic values, and unknown locales fall back instead of failing.
+    use native_gui_rs::i18n::Locale;
+    use wysiwyg_editor::strings::{self, keys, LocaleStore};
+    let locale_home =
+        std::env::temp_dir().join(format!("ngrs-wysiwyg-locale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&locale_home);
+    std::fs::create_dir_all(&locale_home).expect("locale dir");
+    let settings_path = LocaleStore::store_path(&locale_home);
+    assert!(settings_path.starts_with(&locale_home));
+
+    let mut localizer = strings::localizer();
+    assert_eq!(localizer.locale().tag(), "en", "English is the default");
+    let english_undo = localizer.tr(keys::BTN_UNDO);
+    assert_eq!(english_undo, "Undo");
+    assert!(localizer.set_locale(Locale::parse("de")));
+    let german_undo = localizer.tr(keys::BTN_UNDO);
+    assert_eq!(german_undo, "Rückgängig");
+    assert_ne!(english_undo, german_undo, "the switch changes strings");
+    assert_eq!(localizer.trn(keys::STATUS_SUMMARY_TABS, 1), "1 Tab");
+    assert_eq!(localizer.trn(keys::STATUS_SUMMARY_TABS, 3), "3 Tabs");
+
+    // A live widget re-renders from the catalog on switch (the GUI's path).
+    let mut locale_ui =
+        native_gui_rs::Ui::new(native_gui_rs::backend::mock::MockBackend::default());
+    let undo_label = locale_ui
+        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_UNDO)))
+        .expect("button creates");
+    assert_eq!(
+        locale_ui.widget(undo_label).unwrap().text.as_deref(),
+        Some("Rückgängig")
+    );
+    assert!(localizer.set_locale(Locale::parse("en")));
+    locale_ui
+        .set_text(undo_label, &localizer.tr(keys::BTN_UNDO))
+        .expect("re-render");
+    assert_eq!(locale_ui.widget(undo_label).unwrap().text.as_deref(), Some("Undo"));
+
+    // RTL locales direction-isolate dynamic values so mixed-direction text
+    // keeps its reading order (B-184 `isolate_text`).
+    assert!(localizer.set_locale(Locale::parse("ar")));
+    let status = strings::render(
+        &mut localizer,
+        keys::STATUS_SAVED,
+        &[("path", "/designs/report.ngrs-design.json")],
+    );
+    assert!(
+        status.contains('\u{2067}') && status.contains('\u{2069}'),
+        "RTL values are direction-isolated"
+    );
+    assert!(status.contains("/designs/report.ngrs-design.json"));
+
+    // Unknown locales resolve through the fallback chain, never panicking.
+    assert!(localizer.set_locale(Locale::parse("fr-ca")));
+    assert_eq!(localizer.tr(keys::BTN_REDO), "Redo", "falls back to default");
+
+    // The locale choice persists under app-data and reads back.
+    let mut locale_store = LocaleStore::load(settings_path.clone());
+    assert!(locale_store.locale().is_none());
+    locale_store.set_locale("de").expect("persist locale");
+    assert_eq!(
+        LocaleStore::load(settings_path.clone()).locale(),
+        Some("de"),
+        "the choice survives a reload"
+    );
+    let _ = std::fs::remove_dir_all(&locale_home);
+
     println!(
-        "mock_wysiwyg_editor PASS — 21 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 29 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()

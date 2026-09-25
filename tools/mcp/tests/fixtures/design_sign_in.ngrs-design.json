@@ -1,0 +1,35 @@
+{
+  "schema": "ngrs-design",
+  "version": 1,
+  "window": {
+    "title": "Sign in",
+    "width": 640,
+    "height": 480
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "kind": "Window",
+      "parent": null,
+      "props": {},
+      "layout": { "absolute": { "x": 0, "y": 0, "width": 640, "height": 480 } },
+      "z": 0
+    },
+    {
+      "id": 2,
+      "kind": "Container",
+      "parent": 1,
+      "props": {},
+      "layout": { "absolute": { "x": 0, "y": 0, "width": 480, "height": 360 } },
+      "z": 0
+    },
+    {
+      "id": 3,
+      "kind": "Label",
+      "parent": 2,
+      "props": { "text": "Username" },
+      "layout": { "absolute": { "x": 16, "y": 16, "width": 200, "height": 24 } },
+      "z": 0
+    }
+  ]
+}

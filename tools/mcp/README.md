@@ -1,18 +1,21 @@
 # `ngrs-mcp` — MCP stdio server for native-gui-rs tooling
 
 A small Model Context Protocol server that lets agent tooling inspect
-native-gui-rs repository knowledge, coordinate through the shared backlog, and
-route/run verification lanes over newline-delimited JSON-RPC 2.0 on stdio —
-the MCP stdio transport — without shelling out to ad-hoc commands. Knowledge
-tools are read-only; the backlog coordination tools write to `docs/backlog.md`
-under an advisory lock with verify-after-write semantics; the verification
-tools are exec-class with a fixed command allowlist.
+native-gui-rs repository knowledge, coordinate through the shared backlog,
+route/run verification lanes, and generate authoring snippets over
+newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport — without
+shelling out to ad-hoc commands. Knowledge tools are read-only; the backlog
+coordination tools write to `docs/backlog.md` under an advisory lock with
+verify-after-write semantics; the verification tools are exec-class with a
+fixed command allowlist; the authoring tools (MCP-004) are pure generators
+and validators that return text for the caller to apply.
 
 Backlog items: **B-281 (MCP-001)** protocol core, **B-282 (MCP-002)**
-serialized backlog coordination, and **B-283 (MCP-003)** verification routing
-and execution, from `docs/spikes/mcp-development-acceleration.md`. The protocol
-core was proven by the `examples/mcp_stdio_prototype.rs` spike (B-280); this
-crate is its production home.
+serialized backlog coordination, **B-283 (MCP-003)** verification routing
+and execution, and **B-284 (MCP-004)** authoring and scaffolding, from
+`docs/spikes/mcp-development-acceleration.md`. The protocol core was proven
+by the `examples/mcp_stdio_prototype.rs` spike (B-280); this crate is its
+production home.
 
 ## Quickstart
 
@@ -40,6 +43,16 @@ cargo run -p ngrs-mcp -- --tool example_run --args-file example.json
 
 # CI-style structural check of the table.
 cargo run -p ngrs-mcp -- --tool backlog_validate
+
+# Property applicability for one widget kind.
+cargo run -p ngrs-mcp -- --tool widget_props '{"kind":"DataGrid"}'
+
+# Validate a design file and generate Rust for it.
+cargo run -p ngrs-mcp -- --tool design_validate --args-file design.json
+cargo run -p ngrs-mcp -- --tool design_to_rust --args-file design.json
+
+# Scaffold an example pair (returns skeletons + the runner/doc checklist).
+cargo run -p ngrs-mcp -- --tool new_example_pair '{"name":"download_manager"}'
 
 # Read repository data from another checkout.
 cargo run -p ngrs-mcp -- --repo-root /path/to/native-gui-rs --tool widget_catalog
@@ -105,6 +118,11 @@ to the checkout that contains this crate). The first three are read-only; the
 | `run_lane` | `lane` (id from the plan), optional `timeout` (1–1800 s), `tail_lines` (1–400) | `status` (`passed`/`failed`/`timeout`/`spawn_error`), `exit_code`, `duration_ms`, `summary_lines`, `failing_tests`, `first_error`, `tail`, `log_path`. Exec. |
 | `gallery_verify` | optional `timeout`, `tail_lines` | Same shape as `run_lane` for the `gallery_verify` lane. Exec, effectively read-only. |
 | `example_run` | `name` (`mock_*`), optional `args` (≤16 simple tokens), `timeout`, `tail_lines` | Same shape as `run_lane`, plus the walkthrough's `[pass]`/`[fail]` summary lines. Exec. |
+| `widget_props` | optional `kind` (exact `WidgetKind` name), optional `property` (exact `WidgetProperty` name) | The property applicability matrix: `properties` (name, `operation`, supported `kinds`), `universal` operations, and — with `kind` — the `applicable`/`applicable_operations` lists. Read-only. |
+| `ui_snippet` | `style` (`ui`/`node`), `title`, `root` (Window node tree: `id`, `kind`, `text`, `attrs`, `children`), optional `bindings` | `code` (compiling `ui!` / `Node` / `Bindings` Rust), `ids`, `notes`. Attributes are validated against the `WidgetProperty` table. Pure. |
+| `design_validate` | `path` (repository-relative) or `design` (inline object/string) | `valid`, `error_count`, path-addressed `errors`, and a `summary` (schema/version/title/dims/node count/kind histogram). Read-only. |
+| `design_to_rust` | `path` or `design` | `generated`, `node_count`, `widgets`, `warnings`, and `code` — a statement block mirroring the WYSIWYG preview pipeline (`create` → `set_*` → `attach` → `show`). Pure; invalid designs are refused with the first validation error. |
+| `new_example_pair` | `name` (snake_case), optional `title` | `files` (gui/mock skeletons), `existing` (already on disk), `runner_checklist`, `doc_checklist`, `verification` commands, `notes`. Pure; never writes files. |
 
 ### Verification lanes (MCP-003)
 
@@ -194,7 +212,10 @@ Three tool classes, each with enforced defaults (design source:
 
 1. **Read tools** - `widget_catalog`, `example_parity`, `backlog_query`,
    `verification_plan`: no side effects, always enabled, every answer
-   computed from the checkout passed as `--repo-root`.
+   computed from the checkout passed as `--repo-root`. The authoring tools
+   (`widget_props`, `ui_snippet`, `design_validate`, `design_to_rust`,
+   `new_example_pair`) belong to the same class: pure generators and
+   read-only validators that return text and never write files.
 2. **Mutate tools** - `backlog_claim`, `backlog_update`, `backlog_append`:
    confined to `docs/backlog.md`, serialized under an advisory lock (re-read
    under the lock, verify-after-write, never delete), and every write returns
@@ -247,8 +268,8 @@ widget/parity questions and run the verification lanes CI uses.
 4. **Distribution decision (recorded in B-285):** install from the workspace
    with `cargo install --path tools/mcp` (or run it with `cargo run` inside a
    checkout). The crate stays `publish = false` - no crates.io publication and
-   no separate distribution repository - until the MCP-004 authoring tools
-   land and the tool schemas get a stability pass; revisit then.
+   no separate distribution repository - until the tool schemas get a
+   stability pass (the MCP-004 authoring tools have landed); revisit then.
 
 ## Design decision: hand-rolled JSON-RPC instead of `rmcp`
 
@@ -275,17 +296,68 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
 - `src/backlog.rs` — backlog parsing (shared with `scripts/check_backlog.py`
   semantics), validation, the advisory lock, atomic writes, and the
   `backlog_*` tools, with their unit tests.
+- `src/verify.rs` — verification lane routing and the allowlisted exec
+  substrate (`run_lane`, `gallery_verify`, `example_run`).
+- `src/authoring.rs` — `widget_props`, `ui_snippet` (the `ui!`/`Node`/
+  `Bindings` generator), and `new_example_pair`.
+- `src/design.rs` — the `.ngrs-design.json` schema mirror with
+  `design_validate` and `design_to_rust`.
 - `src/main.rs` — binary CLI (`--repo-root`, `--tool`, `--help`, stdio default).
 - `tests/concurrency.rs` — cross-process single-winner and id-allocation
   proofs driving the real binary.
+- `tests/authoring.rs` + `tests/fixtures/` — the MCP-004 acceptance proof:
+  harness fixtures embed the exact tool output between markers, the equality
+  tests pin generator behavior, and the harnesses are compiled and run by the
+  test crate (generated code must compile unmodified).
 - End-to-end lane: `scripts/mcp_stdio_smoke.py`, wired into CI as the `mcp`
   job along with the `backlog_validate` malformed-row hook.
+
+## Authoring and scaffolding (MCP-004, B-284)
+
+Five read-only tools cover the authoring loop; all answer from library
+metadata and the checkout, and all return text the caller applies:
+
+- **`widget_props`** serves the `native_gui_rs::WidgetProperty` table — the
+  single source of truth behind every `Ui::set_*` kind guard — with the
+  per-kind view that an editor or reviewer needs.
+- **`ui_snippet`** generates `ui!` (DX-006 attributes), `Node` (dynamic
+  trees; DX-003/DX-009 style rendering), and `Bindings` (DX-005 change-only
+  writers) code. Attribute/kind mismatches (`checked` on a `Label`, `gap` on
+  a `Leaf`) are rejected up front through the same property table, and ids
+  are validated as usable Rust identifiers.
+- **`design_validate`** / **`design_to_rust`** read `.ngrs-design.json`
+  documents. Generation mirrors `examples/common/wysiwyg_editor/preview.rs`
+  operation for operation (`create` → property `set_*` calls → `attach` →
+  `show`), so the emitted block behaves like the designer's own preview.
+- **`new_example_pair`** returns `gui_<name>`/`mock_<name>` skeletons plus
+  the runner and doc checklist that `scripts/check_example_coverage.py`
+  enforces; nothing is written to disk.
+
+**Design-schema home (decision recorded in B-284).** The executable design
+model stays in `examples/common/wysiwyg_editor/` (`document.rs` + `json.rs`):
+that crate is editor application state (document-local `NodeId`s, editor
+caps, inspector rules), not a GUI contract the library must carry, and
+example modules are not importable from a workspace member. `src/design.rs`
+mirrors the *on-disk contract* instead, with two drift guards: kind names are
+resolved from `native_gui_rs::abstractable_widget_types()` (a new portable
+kind is accepted without editing the mirror), and the golden fixtures under
+`tests/fixtures/` pin the remaining rules. If the schema ever moves into the
+library, `src/design.rs` is replaced by direct calls.
+
+**Generated code must compile.** The acceptance proof is
+`tests/authoring.rs`: each harness fixture embeds the tool output verbatim
+between `>>>`/`<<<` markers, the equality tests compare it against fresh
+tool output, and the harnesses are compiled and executed by the test crate.
+Generated blocks assume `ui` is a `&mut Ui<B>` (for example `App::build`'s
+parameter).
 
 ## Verification lanes
 
 - `cargo test -p ngrs-mcp` — protocol, registry parity canary, knowledge tools,
   custom-repo-root fixtures, backlog validation and serialized writes,
-  threaded claim/append races, and the cross-process integration tests.
+  threaded claim/append races, the cross-process integration tests, and the
+  authoring acceptance proof (fixture equality plus compiled-and-run
+  generated snippets).
 - `python3 scripts/mcp_stdio_smoke.py` — scripted stdio session against the
   built binary (initialize → initialized → ping → tools/list → tools/call),
   plus the scratch-repo backlog round trip (validate → claim → conflict →
