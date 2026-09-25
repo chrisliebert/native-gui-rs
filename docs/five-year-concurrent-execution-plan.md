@@ -3,6 +3,8 @@
 > **Date:** 2026-09-12 | **Horizon:** 2026 Q4 through 2031 Q3 | **Status:** Planning baseline | **Review cadence:** monthly execution review, quarterly gate review
 >
 > This document turns the desktop, Canvas, advanced-controls, and mobile strategies into a concurrency model for multiple coding agents. It does not replace the capability manifests or product strategies. It defines who can work in parallel, what must be serialized, and what evidence allows the next lane to start.
+>
+> **Update 2026-09-25:** first execution record appended (section 10) covering the 2026-09-24 to 2026-09-25 dispatch window — active-lane/ownership decisions, file-boundary collision checks, dependency promotions, reduced-plan notes, and the W0-W10 snapshot.
 
 ## 1. Operating Model: Quarterly Direction, Two-to-Four-Week Agent Sprints
 
@@ -229,6 +231,8 @@ Next-quarter concurrency limit:
 
 The planning owner updates this document, the relevant strategy, and `docs/backlog.md` together. A horizon change without a backlog dependency update is incomplete.
 
+Execution records for the 2026-09-24 to 2026-09-25 dispatch window are collected in section 10.
+
 ## 9. Sources and Backlog Crosswalk
 
 | Program | Strategy | Backlog | Test source |
@@ -239,3 +243,123 @@ The planning owner updates this document, the relevant strategy, and `docs/backl
 | Mobile | `docs/mobile-platform-five-year-plan.md` | B-101-B-117 and B-132-B-143 | `docs/test-plan.md`, planned mobile matrix |
 
 Backlog IDs remain the execution source of truth. This plan supplies sequencing and concurrency boundaries; it does not authorize an agent to bypass the claiming rules or edit a file owned by another active lane.
+
+## 10. Execution Records
+
+Records use the section 8 review outputs. **No quarterly gate has occurred yet**
+(program Year 1 begins 2026-10-01), so the entries below are dispatch and
+execution records, not gate decisions. Every fact is cited to `docs/backlog.md`
+(wave-dispatch records and row notes) or to this document's own sections; no
+capacity figure is inferred.
+
+### 10.1 Record 1 - dispatch window 2026-09-24 to 2026-09-25
+
+| Wave | Recorded dispatch | Lanes | Outcome per the wave record |
+|---|---:|---:|---|
+| 1 | 2026-09-24 morning | five-lane reference run (per the wave-2 note) | all queue rows landed `done` or were released with notes; closed |
+| 2 | 2026-09-24 ~14:32 UTC | not stated in the record | all queue rows landed `done`; B-461 and B-536 released back to `open` for wave 3; closed |
+| 3 | 2026-09-25 ~01:40 UTC | twelve (host target 12; all twelve confirmed live by first claims 01:39-01:40 UTC) | every queue row landed `done` or was released with notes; leftovers: cocoa rows B-189/B-392/B-498/B-534/B-537 implemented and kept `open` pending macOS runtime evidence; B-461 re-queued behind the Win32 layout rework; B-298 skipped at its Year 2 Q2 gate |
+| 4 | 2026-09-25 (backlog record; first claims observed from 02:44 UTC) | ten (host target 10) | in flight as of this record; first-row snapshot below |
+
+Wave-4 lane snapshot at record time: L1 win32 -> B-553 (first; the host-wide
+Windows `cargo test` / `cargo check --examples` / `cargo bench` gates are red
+until it lands), then B-555/B-559/B-568/B-562/B-554; L2 gtk -> B-569 (claimed)
+then B-563/B-567/B-572; L3 cocoa -> B-564 (claimed) then B-570/B-557; L4 core ->
+B-552 (claimed; unblocks B-461) then B-166/B-168; L5 decisions -> B-161/B-162/B-163;
+L6 gallery -> B-561 (claimed) then B-461 (requires B-552) / B-302; L7 mobile &
+governance -> B-103 and B-104 (both `done` 2026-09-25 02:47-02:48 UTC) then
+B-144; L8 app adoption -> B-502 (claimed) then B-565/B-394; L9 tooling/book ->
+B-566 (claimed) then B-560; L10 visual regression -> B-429 (claimed) then B-329.
+
+### 10.2 Ownership decisions in force
+
+From the wave-3 and wave-4 house rules, which remain binding for later lanes:
+
+- One item per session, claim-first arbitration, claim name format
+  `GitHub Copilot (cli-dispatch L<n> <lane>) <UTC stamp>`; re-read the backlog
+  immediately before claiming.
+- Each lane owns a disjoint primary file scope; a change that needs another
+  lane's files is deferred to the next wave and must run alone.
+- `docs/mobile-design/` and `docs/decisions/` are per-item file ownership: one
+  NEW file per item, no shared indexes, and no edits to existing docs (wave 3
+  L7/L8, wave 3 L12, wave 4 L5/L7).
+- Only one lane per wave runs screenshot-capture tools (wave 3 and wave 4 L6);
+  every other lane records capture needs in its row instead.
+- `Cargo.toml` edits were pinned to L1 for wave 4; shared docs
+  (`docs/widget-reference.md`, `docs/testing-matrix.md`,
+  `docs/claim-evidence-ledger.md`, `README.md`, `CHANGELOG.md`) are edited
+  minimally, re-read immediately before editing, and never rewritten whole.
+- `docs/backlog.md` is a coordination surface: claims and status updates go
+  through the lock-taking MCP tools; agents append their results and never
+  rewrite another lane's history.
+- No `git commit`, `git push`, `git checkout`, `git reset`, or `git stash` from
+  lane sessions; read-only git is permitted.
+
+### 10.3 File-boundary collision checks
+
+| Check | Result |
+|---|---|
+| Lane scopes disjoint at dispatch | Pass - wave 4 example: L1 `src/backend/windows_win32.rs` + `tests/win32_*.rs` + `build.rs` + `Cargo.toml`; L2 `src/backend/linux_gtk.rs` + `tests/gtk_*.rs`; L3 `src/backend/macos_cocoa.rs`; L4 `src/ui.rs`/`src/state.rs`/`src/widgets.rs`/`src/backend/mock.rs`/`tests/functional_flow.rs`/roadmap design sections; L6 `docs/screenshots/**` + gallery docs + capture scripts; L7 NEW `docs/mobile-design/` files + this plan; L8 app examples + `README.md` example tables; L9 runners + `book/**`; L10 NEW visual-regression scripts/docs. |
+| Doc carve-outs prevent doc collisions | Pass - one-new-file-per-item rules for `docs/mobile-design/` and `docs/decisions/`; wave 3 split 001-006 (L7) from 007-012 (L8) with no file overlap. |
+| Cross-lane dependency ordering | Recorded - B-552 (L4) before B-461 (L6); B-549 (L2, `done`) before B-536 (L6, `done`); B-553 (L1) flagged as the host-gate blocker for wave 4. |
+| Shared build lock | Observed - 10-12 lanes share one target directory; house rules keep cargo invocations scoped and batched. Host disk pressure (`os error 112`, `LNK1180`, `LNK1104` link failures) hit several lanes mid-build and was treated as cross-lane noise rather than row work. |
+| Resident example processes | Recorded - leftover `gui_*` example processes can lock example binaries (B-481 class); capture runs stay with one lane and the runner-teardown follow-up is B-566. |
+| Backlog write contention | Mitigated - advisory-lock MCP tools plus claim-first arbitration; wave-3 and wave-4 rows were re-verified clean by `scripts/check_backlog.py` at lane end. |
+
+### 10.4 Dependency promotions
+
+| Landed dependency | Result | Promoted consumers |
+|---|---|---|
+| B-528 columned `ListView` shared model | `done` 2026-09-25 (wave-3 L4) | B-562 (Win32), B-563 (GTK), B-564 (Cocoa, claimed in wave 4), B-565 (docs/examples) |
+| B-396 keyed collection updates | `done` 2026-09-25 (wave-3 L4) | B-568 (Win32), B-569 (GTK, claimed in wave 4), B-570 (Cocoa), B-571 (adoption), and the B-572 remainder for programmatic selection echo |
+| B-521 layout invalidation | `done` 2026-09-25 (wave-3 L4) | B-552 (`Ui::set_size` taffy sync, claimed in wave 4) -> B-461 (Win32 re-capture, wave-4 L6) |
+| B-545 GTK selection gate | `done` 2026-09-25 (wave-3 L2) | B-572 (programmatic-echo remainder, queued in wave 4) |
+| B-132-B-143 mobile design tranche | `done` 2026-09-25 (wave 3) | B-103/B-104 RFC pair `done` 2026-09-25 02:47-02:48 UTC (wave-4 L7); B-105 spike and B-106 substrate are the next consumables |
+| B-358/B-359 advanced-control primitives | `done` 2026-09-14 (`OperationId`, `DecisionToken`, capability records in `src/advanced.rs`) | Mobile proxy contract (007/B-138) and the mobile RFC (013/B-103) consume them; no mobile-only token type was added |
+| Wave-3 splits re-queued | filed 2026-09-25 | B-566 runner teardown (wave-4 L9) and B-567 GTK container stretch (unclaimed at record time) |
+
+### 10.5 Reduced-plan notes
+
+- **Mobile (B-102, `done` 2026-09-15):** the research-only fallback is active -
+  no Android or iOS delivery dates; time-boxed architecture and dual-host work
+  may proceed. B-107-B-116 remain blocked, and B-105 still needs additive
+  capacity plus a named Apple owner before production sequencing returns.
+- **Advanced controls (B-068, `done` 2026-09-15):** the reduced plan is active -
+  PropertyGrid remains committed, StyledText follows its beta, and WebView has
+  no committed date. W4-W6 proceed only behind B-069/B-070.
+- **Canvas:** the B-118 epic is `done`; the B-121 reference-rasterizer gate is
+  still `open`, so B-122-B-131 remain gated on it.
+- **Desktop roadmap:** still the v1 priority lane. Waves 3-4 included desktop
+  rows (Win32 B-332, GTK B-549/B-545, core B-521/B-528/B-396, Cocoa
+  cross-compile rows), so the mobile and advanced-controls design work did not
+  displace desktop lanes. Cocoa runtime evidence gaps
+  (B-189/B-392/B-498/B-534/B-537, B-200) and the W1 lane remain the principal
+  desktop risk.
+
+### 10.6 W0-W10 ownership snapshot (2026-09-25)
+
+| Lane | State |
+|---|---|
+| W0 Release and coordination | Active - wave records and claim governance live in `docs/backlog.md`; this record. |
+| W1 Desktop platform parity | Active - Cocoa implementation rows await macOS evidence; B-205 claimed (24 h window ends 2026-09-25 06:28 UTC). |
+| W2 Canvas | Epic B-118 closed; B-121 gate open; no active implementation lane in this window. |
+| W3 Shared advanced substrate | B-069/B-070 `open`; primitives landed via B-358/B-359; consumed by the mobile designs. |
+| W4 PropertyGrid | Proceeds behind B-069 under the B-068 reduced plan. |
+| W5 StyledText | Follows its beta under the reduced plan. |
+| W6 WebView | No committed date (reduced plan). |
+| W7 Mobile architecture | Design tranche complete; B-103/B-104 RFCs landed 2026-09-25; next consumable is B-105 (research-only). |
+| W8 Android | Blocked behind B-105 plus capacity (B-107-B-111). |
+| W9 iOS | Blocked behind B-105 plus Apple ownership (B-112-B-116). |
+| W10 Adoption and examples | Active in wave 4 via L8 (B-502, B-565, B-394). |
+
+### 10.7 Blocked rows with exact blocking ids (2026-09-25)
+
+| Row(s) | Blocked by |
+|---|---|
+| B-461 (Win32 layout re-capture) | B-552 (`Ui::set_size` taffy sync) |
+| B-105 (dual-host spike) | input contracts B-103/B-104 now exist; execution gated by the B-102 research-only capacity posture |
+| B-106 | B-105 findings (the B-140 Mock-host design is already available) |
+| B-107-B-111 | B-105 + the B-102 capacity gate |
+| B-112-B-116 | B-105 + the Apple ownership gate |
+| B-122-B-131 | B-121 renderer gate |
+| B-100, B-117 | incremental B-067 / B-101 gates |

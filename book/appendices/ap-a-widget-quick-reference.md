@@ -31,7 +31,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
 | `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
-| `ListView` | Multi-column list | as `DataList` | as `DataList` | `LISTBOX`/list-view variants / `ListBox` / `NSTableView` |
+| `ListView` | Multi-column list | as `DataList` + `set_list_columns`/`set_list_rows` (column model; native mappings tracked as `B-562`–`B-564`) | as `DataList` | `LISTBOX`/list-view variants / `ListBox` / `NSTableView` |
 | `TreeView` | Hierarchy (first cut: indented rows) | `set_tree_items`, `set_selected_index`, drag setters | `SelectionChanged`, `Activated`, drag pair | `LISTBOX` / `ListBox` (indented) / outline-view class |
 | `DataGrid` | Table with cell features | `set_data_grid_rows`, `set_data_grid_model`, row height/col width, frozen panes, selection | `GridCellClicked`, `GridSelectionChanged`, `GridCellEditingStarted/Finished`, `Activated` | dedicated grid class / custom-painted `DrawingArea` grid / `NSTableView` |
 | `Canvas` | Retained scene + raster surface | `set_canvas_scene`, `set_canvas_surface`† | `PointerDown/Move/Up`, `KeyDown/KeyUp` | custom class (GDI) / `DrawingArea` / `NSView` |

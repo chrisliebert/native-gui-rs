@@ -44,6 +44,7 @@ Event surface (`UiEvent`) relevant to widgets:
 - `TextChanged` — the settled control value; the GTK lane observes the native `changed` signal and coalesces a programmatic `set_text`'s internal delete/insert burst into one event carrying the final text (B-228)
 - `TextSubmitted` (TextInput, Enter pressed)
 - `SelectionChanged` — carries `selected: Option<String>` plus `index: Option<usize>`; prefer `index` for row identity (titles are not unique)
+- Programmatic setters stay silent: `Ui::set_checked` (checkbox/radio), `Ui::set_selected_index` (combo box), and `Ui::set_selected_indices` (row widgets) write the native state without raising `Toggled`/`SelectionChanged`/`MultiSelectionChanged` on any lane — the events report changes the backend did not write (user interaction), matching the Mock/Win32 recorders (B-545/B-572; `Ui::clear_selection` still emits its shared reset event)
 - `Activated` — `{ widget_id, index }` row/line activation (double-click on `ListView`/`DataList`/`TreeView` rows and `DataGrid` lines)
 - `ValueChanged`
 - `DateChanged`
@@ -170,14 +171,14 @@ System light/dark detection (CAP-004c):
 
 Role-based icon lookup with DPI variants and theme-aware resolution:
 
-- `IconRole` — 24 portable stock roles (`New`, `Open`, `Save`, `Close`, `Delete`, `Copy`, `Paste`, `Undo`, `Redo`, `Refresh`, `Search`, `Preferences`, `Home`, `Folder`, `File`, `Information`, `Warning`, `Error`, `Question`, `Help`, `Play`, `Stop`, `NavigateUp`, `Application`), each with a stable `as_str()` identifier, a freedesktop `xdg_name()`, and a deterministic portable glyph. `IconRole::ALL` is the enumeration canary for coverage tests.
+- `IconRole` — 26 portable stock roles (`New`, `Open`, `Save`, `Close`, `Delete`, `Copy`, `Paste`, `Undo`, `Redo`, `Refresh`, `Search`, `Preferences`, `Home`, `Folder`, `File`, `Information`, `Warning`, `Error`, `Question`, `Help`, `Play`, `Stop`, `NavigateBack`, `NavigateForward`, `NavigateUp`, `Application`), each with a stable `as_str()` identifier, a freedesktop `xdg_name()`, and a deterministic portable glyph. `IconRole::ALL` is the enumeration canary for coverage tests.
 - `IconSize` — DPI variants `Small` (16 logical px) and `Large` (32 logical px); `pixels()` returns the base edge.
 - `Ui::stock_icon(role, size)` / `Ui::stock_icon_at_scale(role, size, scale)` — resolve a portable raster (`StockIcon { role, size, mode, scale, source, width, height, pixels }`). The palette follows the active theme mode (severity roles use `warning`/`error`, actions use `accent`, structure uses `text`, cut-outs use `surface`), so light and dark mode yield different pixels from the same role; `scale` models the display density (1 = 96 dpi, clamped to 1..=4) and the raster edge is `size.pixels() * scale`. Rendering is deterministic and dependency-free.
 - `StockIcon::to_bmp(background)` — encodes the raster as a 24-bit BMP with straight alpha composited over `background`; `Image` widgets decode BMP on every lane, which is the bridge to `Ui::set_image_source` until typed image resources accept pixels directly.
-- `Ui::native_stock_icon(role, size)` — the lane's OS-native tier: Win32 resolves `Application`/`Error`/`Question`/`Warning`/`Information` through `LoadImageW` + `GetIconInfo` (color/mask bitmaps composed to RGBA), GTK looks the role's `xdg_name()` up in the icon theme, and Cocoa maps `Application`/`Folder`/`Information`/`Warning` to `NSImageName*` assets. Lanes without a mapping for a role return the typed `GuiError::UnsupportedCapability` with the role and size in the message — never a fabricated placeholder; the portable renderer covers every role on every lane.
+- `Ui::native_stock_icon(role, size)` — the lane's OS-native tier: Win32 resolves `Application`/`Error`/`Warning`/`Information`/`Folder`/`File`/`Delete`/`Search`/`Help`/`Preferences` through `SHGetStockIconInfo` shell stock icons (both DPI variants; `HICON` decoded to RGBA) and `Question` through the legacy `IDI_QUESTION` resource via `LoadImageW` + `GetIconInfo`; GTK looks the role's `xdg_name()` up in the icon theme and falls back to the `-symbolic` rendition when the theme ships only that (modern Adwaita serves most action names symbolically), with GTK's `image-missing` fallback rejected as a non-match; Cocoa resolves SF Symbols on macOS 11+ (`doc.badge.plus`, `magnifyingglass`, `trash`, …) with `NSImageName*` assets (`NSApplicationIcon`, `NSFolder`, `NSInfo`, `NSCaution`, `NSTrashEmpty`, `NSHomeTemplate`) as the pre-11 fallback. Lanes without a mapping for a role return the typed `GuiError::UnsupportedCapability` with the role and size in the message — never a fabricated placeholder; the portable renderer covers every role on every lane.
 - `Ui::art_capabilities()` — `ArtCapabilities { native_icons, dpi_variants, theme_aware }`, describing the native tier only (the trait default is `none()`; Mock and headless lanes report no OS art). `theme_aware` is `false` where system art ignores the application `ThemeMode`.
 
-Example pair: `gui_artprov` / `mock_artprov` show eight roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and a native-tier probe per severity role that renders the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
+Example pair: `gui_artprov` / `mock_artprov` show ten roles in both DPI variants at 2x, Light/Dark buttons that re-resolve every preview, and ten native-tier probes (the shell-backed object/action roles plus the severities) that render the system icon where one exists and the typed capability message otherwise; the Mock walkthrough runs 21 scenarios over role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability error contract.
 
 ## Category index
 
@@ -366,20 +367,26 @@ Use this quick index to jump directly to a widget section.
 ### ListView
 
 - Kind: `WidgetKind::ListView`
-- Purpose: single-column selectable items; multi-field rows are composed into the row string by the
-  application. The 2026-09-24 contract decision (`docs/widget-expansion-roadmap.md` section 10,
-  B-499) keeps the columned report-mode mapping deferred until a shared column model lands
-  (WINWIDGET-012, B-528).
+- Purpose: selectable items. The shipped single-column contract takes one string per row
+  (`data_list_items`); the shared column model (WINWIDGET-012, B-528) adds column headers plus
+  aligned row cells through `list_columns`/`list_rows`, and an empty column list returns the
+  widget to the single-column contract. The 2026-09-24 contract decision
+  (`docs/widget-expansion-roadmap.md` section 10, B-499) records how the native mappings follow,
+  lane by lane.
 - Key options:
-  - `data_list_items` (one string per row)
-  - `selected_index`
+  - `data_list_items` (one string per row; the single-column contract)
+  - `list_columns` (`ColumnSpec` headers with an optional preferred width)
+  - `list_rows` (cell text aligned to the columns; missing trailing cells render empty, cells
+    beyond the column count are ignored)
+  - `selected_index`, `selected_indices` (multi-select)
 - Common APIs:
   - `Ui::set_data_list_items(...)`
-  - `Ui::set_selected_index(...)`
+  - `Ui::set_list_columns(...)`, `Ui::set_list_rows(...)`
+  - `Ui::set_selected_index(...)`, `Ui::set_selected_indices(...)`, `Ui::clear_selection(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). No lane renders column headers today.
-- Example: `examples/gui_widget_list_view.rs`
+- Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Cocoa lane note (WINWIDGET-012c, B-564, 2026-09-25): when `list_columns` is non-empty the same `NSTableView` renders the shared column model — one `NSTableColumn` per `ColumnSpec` (identifier `colN`, title through the header view, `ColumnSpec::width` honoured), cell text from `list_rows`, selection/multi-select/`Activated` unchanged — compile-verified off-Mac, runtime Mac-gated; an empty column list keeps the shipped single-column look. GTK lane note (WINWIDGET-012b, B-563, 2026-09-25): the columned contract is composed inside the shipped `gtk::ListBox` - one row per record (so row indexes stay data-row indexes for selection, keyed applies, and the scroll anchor), one cell label per column joined to per-column `GtkSizeGroup`s, and a header strip above the first row; an empty column list returns the widget to the single-column label contract. Win32 lane note (WINWIDGET-012a, B-562, 2026-09-25): a non-empty column list swaps the control to a report-mode `SysListView32` - one header per `ColumnSpec` at its DPI-scaled width (a `None` width takes the lane's 120-logical default), one `LVM_SETITEMTEXTW` cell per row/column, `LVS_EX_FULLROWSELECT`, item-state selection with `WM_NOTIFY` selection/activation translated onto the same `UiEvent` shapes, and the control class swapped back to the shipped `LISTBOX` when the column list empties. Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities (`clear_selection`, `visible_anchor`/`scroll_to_row`, and in-place row patches on same-length applies) are native on both `ListView` control modes - the shared `LISTBOX` mapping and the report-mode view. GTK lane note (DX-009b, B-569, 2026-09-25): the keyed capabilities are native too - population splices the rendered rows (prefix/suffix runs, in-place middle rewrite) instead of rebuilding, `clear_selection` clears through `ListBox::unselect_all`, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it (no scroller, no anchor).
+- Examples: `examples/gui_widget_list_view.rs`; `examples/mock_widget_list_view.rs` (headless walkthrough of the column model, ragged rows, and selection)
 
 ### TreeView
 
@@ -402,7 +409,10 @@ Use this quick index to jump directly to a widget section.
   - optional metadata `split_ratio` (`0..=100`)
 - Behavior: when `container_direction` is unset, GTK4 and Win32 lay the panes
   side by side (`Horizontal`); pass `ContainerDirection::Vertical` to stack
-  them. Children with an explicit `set_position` keep their pinned location.
+  them. `split_ratio` (`0..=100`, creation-time via `WidgetSpec`/`create_with`)
+  gives the first pane that share of the split pane's own main axis; an unset
+  ratio opens at 50% (GTK4 B-546, Win32 B-555). Children with an explicit
+  `set_position` keep their pinned location.
 - Common APIs:
   - `Ui::set_container_direction(...)`
   - `Ui::attach(split_pane, child)` (first attached child becomes one pane, second child becomes other pane).
@@ -537,7 +547,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (after `Ui::set_selected_indices(...)`), `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending).
+- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NGRSTableBridge` data source/delegate (B-200; live macOS smoke pending). Win32 lane note (DX-009a, B-568, 2026-09-25): the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
 - Example: `examples/gui_widget_data_list.rs`
 
 ### DataGrid
@@ -549,7 +559,7 @@ Use this quick index to jump directly to a widget section.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
-- Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes, B-500); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending).
+- Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes, B-500); Cocoa maps the grid to a multi-column `NSTableView` (`NGRSTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (B-200; live macOS smoke pending). Win32 lane note (DX-009a, B-568, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK lane note (DX-009b, B-569, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
 - Example: `examples/gui_widget_data_grid.rs`
 
 ### Canvas

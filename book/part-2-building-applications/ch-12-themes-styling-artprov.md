@@ -15,7 +15,7 @@ three, and states exactly where native support stands today.
 - Applying themes and overrides: `set_theme`, `set_theme_mode`, `set_theme_override`.
 - Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
 - Per-widget styling that exists today: background colors and platform notes.
-- Stock art: 24 roles, DPI and scale variants, portable vs native tiers.
+- Stock art: 26 roles, DPI and scale variants, portable vs native tiers.
 - The localization model (`src/i18n.rs`): locales, catalogs, plurals, portable
   formatting.
 
@@ -152,11 +152,11 @@ with a two-tier provider.
 
 ### The portable tier
 
-**Twenty-four roles** (`IconRole::New`, `Open`, `Save`, `Close`, `Delete`, `Copy`,
+**Twenty-six roles** (`IconRole::New`, `Open`, `Save`, `Close`, `Delete`, `Copy`,
 `Paste`, `Undo`, `Redo`, `Refresh`, `Search`, `Preferences`, `Home`, `Folder`,
 `File`, `Information`, `Warning`, `Error`, `Question`, `Help`, `Play`, `Stop`,
-`NavigateUp`, `Application`) resolve to **library-owned, deterministic art** on every
-backend:
+`NavigateBack`, `NavigateForward`, `NavigateUp`, `Application`) resolve to
+**library-owned, deterministic art** on every backend:
 
 ```rust
 let icon = ui.stock_icon(IconRole::Save, IconSize::Small);        // 16 logical px
@@ -175,9 +175,13 @@ let big = ui.stock_icon_at_scale(IconRole::Warning, IconSize::Large, 2); // 32px
 ### The native tier
 
 `ui.native_stock_icon(role, size)` asks the *lane* for an OS-provided icon: Win32
-maps severity roles to system icons, GTK looks roles up in the icon theme, Cocoa
-maps a subset to `NSImageName*` assets. And here, the honesty machinery is at its
-sharpest:
+resolves the severities and the object/action roles (folder, file, delete, search,
+help, preferences) through `SHGetStockIconInfo` shell stock icons — with the
+legacy `IDI_QUESTION` resource covering the one role the shell id set does not —
+GTK looks roles up in the icon theme and falls back to the `-symbolic` rendition
+where a theme ships only that, and Cocoa resolves SF Symbols on macOS 11+ with
+`NSImageName*` assets as the pre-11 fallback. And here, the honesty machinery is at
+its sharpest:
 
 - A lane without a native mapping returns `UnsupportedCapability` — it does **not**
   fabricate art or return a placeholder.
@@ -224,9 +228,10 @@ invent one:
   itself — and **missing keys are recorded (`missing_keys()`), never panics**: a
   localization bug degrades to visible keys, not a crash.
 - **Plurals** — `PluralCategory` with deterministic CLDR-lite selection:
-  English-family `one`/`other`, Polish/Russian-family `one`/`few`/`many` with the
-  standard modulo rules, `other` otherwise. Catalogs declare the forms they use;
-  `{n}` substitutes the count.
+  English-family `one`/`other`; the Slavic `one`/`few`/`many` modulo sets, which
+  split on the `one` form — Polish selects `many` for 21 and 101, while Russian
+  and Ukrainian select `one` (n mod 10 is 1 and n mod 100 is not 11); `other`
+  otherwise. Catalogs declare the forms they use; `{n}` substitutes the count.
 - **Formatting** — `format_number` groups and separates per locale (`de`/`es`/
   `it`/`pt`/`ru`/`pl` use `.` and `,`; `fr` groups with a space; English-style
   locales use `,` and `.`). The module documents its data as fixture-quality:
@@ -261,9 +266,10 @@ passes through unchanged), and plural rules are a small deterministic model rath
 than a full CLDR database — honest scope that travels identically across lanes.
 The families covered today: English-style `one`/`other` (also German, Dutch,
 Spanish, Italian, Portuguese, Swedish), French zero-as-singular, the Slavic
-`one`/`few`/`many` modulo set, Arabic's six categories (`zero`/`one`/`two`/`few`/
-`many`/`other`), and the East Asian languages that draw no plural distinction at
-all. A Fluent (`.ftl`) catalog format was evaluated and deliberately deferred for
+`one`/`few`/`many` modulo sets (Polish and the East Slavic pair differ on `one`:
+21 is `many` in Polish and `one` in Russian/Ukrainian), Arabic's six categories
+(`zero`/`one`/`two`/`few`/`many`/`other`), and the East Asian languages that draw
+no plural distinction at all. A Fluent (`.ftl`) catalog format was evaluated and deliberately deferred for
 v1 (`B-398`; the [Fluent evaluation](../../docs/spikes/defense-009-fluent-evaluation.md)
 keeps the dependency-free Rust catalog and defines the adoption gate), and
 string-level RTL support shipped (`B-399`): `is_rtl_locale` and `isolate_text` are
@@ -291,9 +297,10 @@ keep widgets out of the localization layer.
 - Background colors are the one fully shared per-widget styling primitive; Win32
   paints via `WM_CTLCOLOR*` brushes, GTK via CSS — expect platform-owned details to
   differ.
-- Stock art: 24 roles, two sizes, integer scales, theme-aware palettes, deterministic
+- Stock art: 26 roles, two sizes, integer scales, theme-aware palettes, deterministic
   bytes on every backend; native OS icons are an optional, capability-reported,
-  refusal-on-absence tier.
+  refusal-on-absence tier (Win32 shell stock icons, GTK theme lookup with symbolic
+  fallbacks, Cocoa SF Symbols with named-asset fallbacks).
 - "Supported" always means what the capability report says — read it, don't assume
   it.
 

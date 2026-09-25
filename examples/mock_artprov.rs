@@ -80,7 +80,8 @@ fn main() {
         "demo builds one preview row per curated role and one probe per native role",
     );
     harness.check(
-        label_text(&ui, widgets.heading).is_some_and(|text| text.contains("24 roles")),
+        label_text(&ui, widgets.heading)
+            .is_some_and(|text| text.contains(&format!("{} roles", IconRole::ALL.len()))),
         "heading states the portable role coverage",
     );
     harness.check(
@@ -111,7 +112,7 @@ fn main() {
     }
     harness.check(
         coverage,
-        "all 24 roles resolve both DPI variants for both themes with visible pixels",
+        "every role resolves both DPI variants for both themes with visible pixels",
     );
     harness.check(deterministic, "portable rendering is deterministic");
 
@@ -265,8 +266,10 @@ fn main() {
 
     // 9. Status lines summarize coverage and capability flags.
     harness.check(
-        label_text(&ui, widgets.status)
-            .is_some_and(|text| text.contains("24 roles") && text.contains("native: icons=false")),
+        label_text(&ui, widgets.status).is_some_and(|text| {
+            text.contains(&format!("{} roles", IconRole::ALL.len()))
+                && text.contains("native: icons=false")
+        }),
         "status line summarizes coverage and capability flags",
     );
     harness.check(

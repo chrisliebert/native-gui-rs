@@ -62,6 +62,11 @@ examples=(
   gui_paint
 )
 
+# Optional scoped run: explicit example names replace the full list.
+if (( $# > 0 )); then
+  examples=("$@")
+fi
+
 TIMEOUT_SECONDS="${TIMEOUT_SECONDS:-20}"
 KILL_AFTER_SECONDS="${KILL_AFTER_SECONDS:-5}"
 
@@ -79,21 +84,120 @@ fi
 if [[ -z "${DISPLAY:-}" && -z "${NGRS_HEADLESS_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
     export NGRS_HEADLESS_UNDER_XVFB=1
-    exec xvfb-run -a "$0"
+    exec xvfb-run -a "$0" "$@"
   fi
   echo "No DISPLAY set and xvfb-run not found. Install xvfb or run with a display." >&2
   exit 1
 fi
 
+# Work from the repo root so the example binary path resolves the same way the
+# documented invocation does.
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# The example currently running. The binary is started directly (never through
+# `cargo run`) so this PID is exactly the example process the teardown must
+# stop; the per-example deadline is applied by the loop below (B-566).
+active_pid=""
+
+# Honor an explicit cargo target dir (the WSL lanes use CARGO_TARGET_DIR).
+if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
+  target_dir="${CARGO_TARGET_DIR}"
+else
+  target_dir="target"
+fi
+
+# Escalating stop used when the script itself is interrupted: INT, then TERM,
+# then KILL.
+stop_example() {
+  local pid="$1"
+  [[ -n "${pid}" ]] || return 0
+  kill -INT "${pid}" >/dev/null 2>&1 || true
+  for _ in {1..20}; do
+    kill -0 "${pid}" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  kill -TERM "${pid}" >/dev/null 2>&1 || true
+  for _ in {1..20}; do
+    kill -0 "${pid}" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  kill -KILL "${pid}" >/dev/null 2>&1 || true
+  return 0
+}
+
+# Stop after the per-example deadline: INT first, KILL after
+# KILL_AFTER_SECONDS - the same contract `timeout --kill-after` provided.
+stop_after_timeout() {
+  local pid="$1"
+  local kill_after_ticks=$(( ${KILL_AFTER_SECONDS%%.*} * 10 ))
+  kill -INT "${pid}" >/dev/null 2>&1 || true
+  for ((tick = 0; tick < kill_after_ticks; tick++)); do
+    kill -0 "${pid}" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  kill -KILL "${pid}" >/dev/null 2>&1 || true
+  return 0
+}
+
+# Runs on every exit path: normal end, Ctrl+C, SIGTERM/HUP.
+cleanup() {
+  local status=$?
+  trap - EXIT INT TERM HUP
+  stop_example "${active_pid}"
+  wait "${active_pid}" >/dev/null 2>&1 || true
+  if [[ -n "${interrupted_signal}" ]]; then
+    status="${interrupted_signal}"
+  fi
+  exit "${status}"
+}
+interrupted_signal=""
+trap 'interrupted_signal=130; cleanup' INT
+trap 'interrupted_signal=143; cleanup' TERM
+trap 'interrupted_signal=129; cleanup' HUP
+trap cleanup EXIT
+
 failures=0
 
 for example in "${examples[@]}"; do
+  echo "[build] ${example}"
+  if ! cargo build --features "${feature}" --example "${example}" >/dev/null 2>&1; then
+    echo "[fail] ${example} (build failed)"
+    failures=$((failures + 1))
+    continue
+  fi
+
+  exe="${target_dir}/debug/examples/${example}"
+  if [[ ! -x "${exe}" ]]; then
+    echo "[fail] ${example} (binary not found at ${exe})"
+    failures=$((failures + 1))
+    continue
+  fi
+
   echo "[run] ${example} (timeout ${TIMEOUT_SECONDS}s, kill-after ${KILL_AFTER_SECONDS}s)"
+  "${exe}" >/dev/null 2>&1 &
+  active_pid=$!
+
+  timed_out=0
+  deadline=$((SECONDS + TIMEOUT_SECONDS))
+  while kill -0 "${active_pid}" >/dev/null 2>&1; do
+    if (( SECONDS >= deadline )); then
+      timed_out=1
+      break
+    fi
+    sleep 0.25
+  done
+
   set +e
-  timeout --signal=INT --kill-after="${KILL_AFTER_SECONDS}s" "${TIMEOUT_SECONDS}s" \
-    cargo run --features "${feature}" --example "${example}" >/dev/null 2>&1
-  status=$?
+  if (( timed_out )); then
+    stop_after_timeout "${active_pid}"
+    wait "${active_pid}" >/dev/null 2>&1 || true
+    status=124
+  else
+    wait "${active_pid}"
+    status=$?
+  fi
   set -e
+  active_pid=""
 
   case "${status}" in
     0)   echo "[pass] ${example} (clean exit)" ;;

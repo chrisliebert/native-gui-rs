@@ -15,6 +15,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 | **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget. Windows, Linux, and macOS captures where they exist, pending cells marked; the Android and iOS lanes are planned, not captured. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](example-gallery.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
+| **[Visual Regression Policy](visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
 
 ```bash
 # Regenerate the gallery, manifests, and the generated index tables after new captures:
@@ -86,6 +87,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Test Plan](test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
+- [Visual Regression Policy](visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions (B-329 / B-429, DEFENSE-004 / IRB-003).
 - [Safety Evidence](safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
 - [Advanced Controls Test Plan](advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
@@ -193,6 +195,7 @@ python scripts/update_screenshot_gallery.py
 | [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui-rs fleet calculator backed by the measured comparison table (B-193) |
 | [Tutorial](tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](user-stories.md) | Coordination | Product user stories and personas |
+| [Visual Regression Policy](visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |
 | [Widget Expansion Roadmap](widget-expansion-roadmap.md) | Architecture | Doc-first designs for new shared widgets |
 | [Widget Reference](widget-reference.md) | Guides | Comprehensive API reference for shared widgets |
 | [wxWidgets Sample Audit](wxwidgets-sample-audit.md) | Audits | Comparison with wxWidgets sample families |

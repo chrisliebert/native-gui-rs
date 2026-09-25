@@ -155,6 +155,10 @@ will observe:
   styles with it so auto-sized rows and labels get real heights instead of zero.
   This is layout's version of the honesty principle: a lane that cannot measure
   returns `None` and the flex style stands.
+- **App-requested sizes survive the pass.** `Ui::set_size` pins the request into
+  the widget's Taffy style, so a later `compute_layout` pass keeps it — computed
+  geometry is pass output and never overwrites an app request, and imperative,
+  creation-time, and declarative sizing all lay out alike (`B-552`).
 
 ### The declarative builder
 
@@ -253,7 +257,7 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 ### The Coordinate Space Isomorphism
 
 A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `native-gui-rs` uses a **Strict Logical Pixel** model in its layout engine (Taffy). However:
-- **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness, meaning the `Backend` must scale Taffy's logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
+- **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale Taffy's logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
 - **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
 The shared model bridges this gap by never exposing physical coordinates to the user. All user-supplied values (e.g., `set_position(x, y)`) are logical, and the boundary enforces a one-way mapping to the native representation during the backend's `apply_layout` phase.
 

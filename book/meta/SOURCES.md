@@ -28,7 +28,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 16 Persistence | SRC `src/ui.rs` (`app_data_dir`), EX `examples/gui_preferences.rs`, `examples/mock_preferences.rs`, `examples/gui_calendar_planner.rs`, `examples/mock_calendar_planner.rs`, `examples/common/calendar_planner_core.rs`, `examples/common/todo_board.rs` (versioned persistence) |
 | 17 Backend Contract | SRC `src/ui.rs` (`pub trait Backend`), SRC `src/error.rs`, DOC `docs/backend-development.md`, DOC `docs/widget-expansion-roadmap.md` |
 | 18 Mock Backend | SRC `src/backend/mock.rs`, DOC `docs/test-plan.md`, EX `examples/mock_demo.rs`, `examples/mock_widget_*.rs` |
-| 19 Win32 | SRC `src/backend/windows_win32.rs`, DOC `docs/backend-development.md`, SCRIPT `scripts/capture_windows_screenshots.ps1` |
+| 19 Win32 | SRC `src/backend/windows_win32.rs`, SRC `build.rs` (embedded manifest: DPI awareness), DOC `docs/backend-development.md`, SCRIPT `scripts/capture_windows_screenshots.ps1` |
 | 20 GTK4 | SRC `src/backend/linux_gtk.rs`, DOC `docs/backend-development.md`, SCRIPT `scripts/capture_gui_widget_screenshots.sh` |
 | 21 Cocoa | SRC `src/backend/macos_cocoa.rs`, DOC `docs/macos.md` (requirements, design, test plan, runbook), DOC `docs/backlog.md` (MATRIX-007, B-150/B-152) |
 | 22 Parity & Capabilities | SRC `src/access.rs`, `src/theme.rs`, `src/focus.rs`, `src/artprov.rs`, `src/displays.rs`, DOC `docs/testing-matrix.md`, `docs/widget-expansion-roadmap.md`, `plan/infrastructure-testing-matrix-1.md` |

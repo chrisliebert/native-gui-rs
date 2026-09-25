@@ -55,6 +55,26 @@ function Restore-CaptureEnv {
     }
 }
 
+# Every example process this script launches is tracked and stopped on all
+# exit paths - normal completion, a failed example, a terminating error,
+# Ctrl+C - so an interrupted capture cannot leave a resident example holding
+# target\debug\examples\<name>.exe and blocking the next link step (LNK1104
+# "cannot open file"; B-481/B-566). Diagnose leftovers with
+# `scripts/check_stale_target_processes.ps1` (add -Kill to stop them).
+$script:LaunchedExamples = New-Object System.Collections.Generic.List[object]
+
+function Stop-LaunchedExamples {
+    # Enumerate by index: `@($list)` over a generic list holding Process objects
+    # throws "Argument types do not match" on Windows PowerShell 5.1.
+    while ($script:LaunchedExamples.Count -gt 0) {
+        $child = $script:LaunchedExamples[0]
+        $script:LaunchedExamples.RemoveAt(0)
+        if ($child -and -not $child.HasExited) {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 # Add Win32 window discovery, geometry, and capture helpers
 Add-Type -TypeDefinition @'
 using System;
@@ -356,6 +376,10 @@ function Test-UniformBitmap {
 $SuccessCount = 0
 $FailCount = 0
 
+# B-566: the capture loop runs inside a try/finally so every tracked example
+# process is stopped on all exit paths, including Ctrl+C (finally blocks still
+# run while the pipeline stops).
+try {
 foreach ($ex in $TargetExamples) {
     Write-Host "`n>>> Processing [$ex]..." -ForegroundColor Yellow
 
@@ -463,6 +487,9 @@ foreach ($ex in $TargetExamples) {
     }
     catch {
         $launchError = $_.Exception.Message
+    }
+    if ($null -ne $proc) {
+        $script:LaunchedExamples.Add($proc)
     }
 
     if ($null -eq $proc) {
@@ -606,8 +633,11 @@ foreach ($ex in $TargetExamples) {
         $FailCount++
     }
     finally {
-        if ($proc -and -not $proc.HasExited) {
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        if ($proc) {
+            if (-not $proc.HasExited) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+            [void]$script:LaunchedExamples.Remove($proc)
         }
         # Restore any per-example capture-hook environment (B-363).
         Restore-CaptureEnv $envRestore
@@ -617,6 +647,11 @@ foreach ($ex in $TargetExamples) {
             Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+}
+}
+finally {
+    # B-566: nothing this script launched may survive it.
+    Stop-LaunchedExamples
 }
 
 Write-Host "`n========================================================" -ForegroundColor Cyan

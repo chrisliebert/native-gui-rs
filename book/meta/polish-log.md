@@ -1,5 +1,54 @@
 # Polish Log
 
+## Pass 71 — Native art-provider tier and toolbar icon adoption (B-581/B-582, 2026-09-25)
+
+- Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/meta/OUTLINE.md`.
+- Changes: Chapter 12 follows the native-tier expansion — the role set is 26
+  (`NavigateBack`/`NavigateForward` added), the native-tier paragraph now names the
+  real per-lane mappings (Win32 `SHGetStockIconInfo` shell stock icons plus the
+  legacy `IDI_QUESTION` resource; GTK icon-theme lookup with a `-symbolic`
+  fallback; Cocoa SF Symbols with `NSImageName*` pre-11 fallbacks), and the
+  summary bullet carries the same status. Figure captions are unchanged; the
+  committed Windows capture (and the file-manager / WYSIWYG app cells) is
+  refreshed in the same change. The Linux artprov cell keeps its previous
+  asset until the GTK positioned-layout fix lands — the fresh attempt ballooned
+  past the capture screen and is filed as B-584 (B-574 class).
+- Verification: `python scripts/check_book.py` 0 issues; `python
+  scripts/check_mojibake.py` clean; `git diff --check` clean.
+- Trigger: B-581 / B-582 (user request: the native art provider must work on
+  every platform and examples must use art icons where they make sense).
+
+## Pass 70 — Plural-family accuracy and the wave-4 capability sync (B-560, 2026-09-25)
+
+- Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`,
+  `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`,
+  `book/meta/SOURCES.md`.
+- Changes: Chapter 12's plural wording now states the landed split (`B-334`):
+  Polish selects `many` for 21/101 while Russian/Ukrainian select `one` (n mod 10
+  is 1 and n mod 100 is not 11) — corrected in both the setter bullet and the
+  families list. The light wave-4 pass documents behavior that is already
+  implemented: Chapter 8's layout bullets gain the imperative-size guarantee
+  (`Ui::set_size` pins the request into the Taffy style, so a later
+  `compute_layout` keeps it; `B-552`) and the Win32 sentence now names the landed
+  PerMonitorV2 declaration (embedded manifest plus a best-effort
+  `SetProcessDpiAwarenessContext` in `Win32Backend::new`; `B-559`); Chapter 13
+  gains "Columns and keyed updates" for the shared column contract (`ColumnSpec`,
+  `set_list_columns`/`set_list_rows`, empty columns keep the single-column
+  contract; `B-528`) and keyed updates (`set_rows_keyed` over `RowSet`/`RowKey`
+  returning a `RowDelta`, with `clear_selection`/`visible_anchor`/
+  `selected_row_key`; `B-396`), naming the per-lane native mappings as tracked
+  backlog work; Appendix A's `ListView` setter cell follows. Ledger resynced to
+  the measured 265.9 pp / 79,778 words (section totals plus the touched rows),
+  and the Win32 row in `meta/SOURCES.md` now names `build.rs` for the manifest
+  declarations.
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 265.9 pp;
+  `python scripts/check_mojibake.py` clean; `git diff --check` clean.
+- Trigger: B-560 (DEFENSE-009 / B-334 plural split) plus the wave-4 book pass for
+  B-552 / B-559 / B-528 / B-396 (L9 tooling/book lane).
+
 ## Pass 69 — Doctoral defense applied remediations: re-entrancy, contract invariants, and backpressure (2026-09-24)
 
 - Scope: `book/part-1-foundations/ch-04-architecture.md`,

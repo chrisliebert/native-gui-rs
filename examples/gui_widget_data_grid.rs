@@ -19,7 +19,56 @@ mod data_grid_demo;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Backend, GuiError, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, GuiError, ToolDisplay, ToolId, ToolSpec, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+};
+
+/// Stable sort-tool ids (NPC-008e, B-394): application-owned values shared by
+/// the toolbar and the event loop.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SORT_TITLE: ToolId = ToolId(1);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SORT_OWNER: ToolId = ToolId(2);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SORT_PRIORITY: ToolId = ToolId(3);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SORT_STATUS: ToolId = ToolId(4);
+
+/// Sort tools for the demo's `WidgetKind::Toolbar` (B-394); text-only labels
+/// stay because no shipped icon role describes per-column sorting — the art
+/// provider covers commands, not column identities (ARTPROV-UI-003 decision).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn sort_toolbar_items() -> Vec<ToolbarItem> {
+    let tool = |id: ToolId, label: &str| {
+        ToolbarItem::Tool(ToolSpec::new(id, label).with_display(ToolDisplay::TextOnly))
+    };
+    vec![
+        tool(TOOL_SORT_TITLE, "Sort task"),
+        tool(TOOL_SORT_OWNER, "Sort owner"),
+        tool(TOOL_SORT_PRIORITY, "Sort priority"),
+        tool(TOOL_SORT_STATUS, "Sort status"),
+    ]
+}
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -41,26 +90,23 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, native_gui_rs::ContainerDirection::Vertical)
         .expect("container should be vertical");
-    let toolbar = ui
+    // NPC-008e toolbar adoption (B-394): the sort controls are a real
+    // `WidgetKind::Toolbar`; the filter input rides beside it in the same row
+    // because the shared toolbar model carries tools and separators, not
+    // embedded controls.
+    let toolbar_row = ui
         .create(WidgetKind::Container, None)
+        .expect("toolbar row should be created");
+    ui.set_container_direction(toolbar_row, native_gui_rs::ContainerDirection::Horizontal)
+        .expect("toolbar row should be horizontal");
+    let toolbar = ui
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.toolbar_items = sort_toolbar_items();
+        })
         .expect("toolbar should be created");
-    ui.set_container_direction(toolbar, native_gui_rs::ContainerDirection::Horizontal)
-        .expect("toolbar should be horizontal");
     let filter = ui
         .create(WidgetKind::TextInput, None)
         .expect("filter should be created");
-    let sort_title = ui
-        .create(WidgetKind::Button, Some("Sort task"))
-        .expect("title sort should be created");
-    let sort_owner = ui
-        .create(WidgetKind::Button, Some("Sort owner"))
-        .expect("owner sort should be created");
-    let sort_priority = ui
-        .create(WidgetKind::Button, Some("Sort priority"))
-        .expect("priority sort should be created");
-    let sort_status = ui
-        .create(WidgetKind::Button, Some("Sort status"))
-        .expect("status sort should be created");
     let grid = ui
         .create(WidgetKind::DataGrid, None)
         .expect("grid should be created");
@@ -72,13 +118,10 @@ fn main() {
         .expect("status should be created");
 
     ui.attach(window, container).expect("attach container");
-    ui.attach(container, toolbar).expect("attach toolbar");
-    ui.attach(toolbar, filter).expect("attach filter");
-    ui.attach(toolbar, sort_title).expect("attach title sort");
-    ui.attach(toolbar, sort_owner).expect("attach owner sort");
-    ui.attach(toolbar, sort_priority)
-        .expect("attach priority sort");
-    ui.attach(toolbar, sort_status).expect("attach status sort");
+    ui.attach(container, toolbar_row)
+        .expect("attach toolbar row");
+    ui.attach(toolbar_row, filter).expect("attach filter");
+    ui.attach(toolbar_row, toolbar).expect("attach toolbar");
     ui.attach(container, grid).expect("attach grid");
     ui.attach(container, status).expect("attach status");
     ui.set_layout_root(window).expect("set layout root");
@@ -138,20 +181,16 @@ fn main() {
                 table.set_filter(&text);
                 refresh(&mut ui, grid, status, &table, metrics_note);
             }
-            UiEvent::Clicked { widget_id } if widget_id == sort_title => {
-                table.toggle_sort(SortColumn::Title);
-                refresh(&mut ui, grid, status, &table, metrics_note);
-            }
-            UiEvent::Clicked { widget_id } if widget_id == sort_owner => {
-                table.toggle_sort(SortColumn::Owner);
-                refresh(&mut ui, grid, status, &table, metrics_note);
-            }
-            UiEvent::Clicked { widget_id } if widget_id == sort_priority => {
-                table.toggle_sort(SortColumn::Priority);
-                refresh(&mut ui, grid, status, &table, metrics_note);
-            }
-            UiEvent::Clicked { widget_id } if widget_id == sort_status => {
-                table.toggle_sort(SortColumn::Status);
+            UiEvent::ToolActivated { widget_id, tool_id } if widget_id == toolbar => {
+                if tool_id == TOOL_SORT_TITLE {
+                    table.toggle_sort(SortColumn::Title);
+                } else if tool_id == TOOL_SORT_OWNER {
+                    table.toggle_sort(SortColumn::Owner);
+                } else if tool_id == TOOL_SORT_PRIORITY {
+                    table.toggle_sort(SortColumn::Priority);
+                } else if tool_id == TOOL_SORT_STATUS {
+                    table.toggle_sort(SortColumn::Status);
+                }
                 refresh(&mut ui, grid, status, &table, metrics_note);
             }
             UiEvent::SelectionChanged {

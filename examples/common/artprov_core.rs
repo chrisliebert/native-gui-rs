@@ -55,7 +55,7 @@ fn write_bmp_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub const PREVIEW_SCALE: u32 = 2;
 
 /// Roles shown as preview rows (small + large DPI variants each).
-pub const PREVIEW_ROLES: [(IconRole, &str); 8] = [
+pub const PREVIEW_ROLES: [(IconRole, &str); 10] = [
     (IconRole::New, "New document"),
     (IconRole::Open, "Open"),
     (IconRole::Save, "Save"),
@@ -64,15 +64,24 @@ pub const PREVIEW_ROLES: [(IconRole, &str); 8] = [
     (IconRole::Preferences, "Preferences"),
     (IconRole::Warning, "Warning"),
     (IconRole::Error, "Error"),
+    (IconRole::NavigateBack, "Navigate back"),
+    (IconRole::NavigateForward, "Navigate forward"),
 ];
 
-/// Roles probed through the lane's native tier, in probe order.
-pub const NATIVE_ROLES: [IconRole; 5] = [
+/// Roles probed through the lane's native tier, in probe order: the roles
+/// Win32 resolves through shell stock icons plus `Question` (the legacy
+/// resource path) and the two batch-2 navigation roles.
+pub const NATIVE_ROLES: [IconRole; 10] = [
+    IconRole::Application,
+    IconRole::Folder,
+    IconRole::File,
+    IconRole::Delete,
+    IconRole::Search,
+    IconRole::Preferences,
     IconRole::Information,
     IconRole::Warning,
     IconRole::Error,
     IconRole::Question,
-    IconRole::Application,
 ];
 
 /// One preview row: a role with its small/large variant widgets.
@@ -134,7 +143,7 @@ impl ArtprovDemo {
             WidgetKind::Window,
             Some("Stock art & icon provider — role / DPI / theme resolution (CAP-004d)"),
         )?;
-        ui.set_size(window, 980, 880)?;
+        ui.set_size(window, 980, 870)?;
 
         let art_dir = ui.app_data_dir()?.join("native-gui-rs").join("artprov");
         std::fs::create_dir_all(&art_dir)
@@ -142,7 +151,10 @@ impl ArtprovDemo {
 
         let heading = ui.create(
             WidgetKind::Label,
-            Some("Portable stock art: 24 roles x 2 DPI variants x light/dark themes"),
+            Some(&format!(
+                "Portable stock art: {} roles x 2 DPI variants x light/dark themes",
+                IconRole::ALL.len()
+            )),
         )?;
         ui.attach(window, heading)?;
         ui.set_position(heading, 20, 16)?;
@@ -184,7 +196,7 @@ impl ArtprovDemo {
         let mut previews = Vec::with_capacity(PREVIEW_ROLES.len());
         for (index, (role, title)) in PREVIEW_ROLES.iter().enumerate() {
             let x = 20 + (index as i32 % 2) * 480;
-            let y = 112 + (index as i32 / 2) * 118;
+            let y = 106 + (index as i32 / 2) * 104;
 
             let label = ui.create(
                 WidgetKind::Label,
@@ -225,30 +237,32 @@ impl ArtprovDemo {
             Some("Native tier: OS stock art where the lane provides it, typed UnsupportedCapability otherwise"),
         )?;
         ui.attach(window, native_heading)?;
-        ui.set_position(native_heading, 20, 600)?;
+        ui.set_position(native_heading, 20, 624)?;
         ui.set_size(native_heading, 940, 18)?;
 
         let mut native = Vec::with_capacity(NATIVE_ROLES.len());
         for (index, role) in NATIVE_ROLES.iter().enumerate() {
-            let y = 626 + index as i32 * 38;
+            // Two probe columns so the extended role set fits the window.
+            let x = 20 + (index % 2) as i32 * 490;
+            let y = 648 + (index / 2) as i32 * 34;
 
             let label = ui.create(
                 WidgetKind::Label,
                 Some(&format!("{} (large)", role.as_str())),
             )?;
             ui.attach(window, label)?;
-            ui.set_position(label, 20, y)?;
-            ui.set_size(label, 190, 20)?;
+            ui.set_position(label, x, y)?;
+            ui.set_size(label, 132, 20)?;
 
             let image = ui.create(WidgetKind::Image, None)?;
             ui.attach(window, image)?;
-            ui.set_position(image, 214, y - 6)?;
+            ui.set_position(image, x + 136, y - 6)?;
             ui.set_size(image, 32, 32)?;
 
             let status = ui.create(WidgetKind::Label, Some(""))?;
             ui.attach(window, status)?;
-            ui.set_position(status, 256, y)?;
-            ui.set_size(status, 704, 20)?;
+            ui.set_position(status, x + 174, y)?;
+            ui.set_size(status, 288, 20)?;
 
             native.push(NativeRow {
                 role: *role,
@@ -260,7 +274,7 @@ impl ArtprovDemo {
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(window, status)?;
-        ui.set_position(status, 20, 826)?;
+        ui.set_position(status, 20, 824)?;
         ui.set_size(status, 940, 20)?;
 
         Ok(Self {
