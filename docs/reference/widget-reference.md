@@ -100,6 +100,14 @@ core is the reference adopter: its former per-column dirty flags are now
 `Bindings`, with `mock_todo_board` asserting zero idle writes before and after
 mutations.
 
+## Error contract
+
+Operations that fail natively map to the shared `GuiError` enum:
+- `UnsupportedWidget`: the backend has no mapping for the widget kind.
+- `UnsupportedCapability`: the backend cannot satisfy a specific option or API (e.g. native stock icons on a headless backend). Callers should degrade gracefully.
+- `ResourceExhausted`: the OS or backend refused an allocation due to resource pressure (e.g. GDI handles, window limits, canvas size limits). Callers can test for this with `error.is_resource_exhaustion()`. Backends may also report this as a `GuiError::Backend` string containing "OS resources exhausted" before they fully migrate.
+- `Backend`: a native failure that does not fit the above categories.
+
 ## Accessibility metadata
 
 Every widget carries portable accessibility metadata (CAP-001):

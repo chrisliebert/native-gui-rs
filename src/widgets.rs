@@ -200,7 +200,7 @@ pub enum WidgetProperty {
     /// Window event callbacks (`Window`).
     WindowCallback,
     /// Backend-native Vulkan handle (`VulkanCanvas`).
-    VulkanCanvasHandle,
+    NativeHandle,
     /// Built-in Vulkan demo scene (`VulkanCanvas`).
     DrawDemoCube,
     /// Clipboard copy sources (`DataList`, `ListView`, `DataGrid`, `TextInput`,
@@ -262,7 +262,7 @@ impl WidgetProperty {
         WidgetProperty::CloseGuard,
         WidgetProperty::LayoutRoot,
         WidgetProperty::WindowCallback,
-        WidgetProperty::VulkanCanvasHandle,
+        WidgetProperty::NativeHandle,
         WidgetProperty::DrawDemoCube,
         WidgetProperty::CopyToClipboard,
         WidgetProperty::PasteFromClipboard,
@@ -338,7 +338,7 @@ impl WidgetProperty {
             WidgetProperty::CloseGuard
             | WidgetProperty::LayoutRoot
             | WidgetProperty::WindowCallback => &[WidgetKind::Window],
-            WidgetProperty::VulkanCanvasHandle | WidgetProperty::DrawDemoCube => {
+            WidgetProperty::NativeHandle | WidgetProperty::DrawDemoCube => {
                 &[WidgetKind::VulkanCanvas]
             }
             WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
@@ -407,7 +407,7 @@ impl WidgetProperty {
             WidgetProperty::CloseGuard => "set_close_guard",
             WidgetProperty::LayoutRoot => "set_layout_root",
             WidgetProperty::WindowCallback => "window_callback",
-            WidgetProperty::VulkanCanvasHandle => "vulkan_canvas_handle",
+            WidgetProperty::NativeHandle => "native_handle",
             WidgetProperty::DrawDemoCube => "draw_demo_cube",
             WidgetProperty::CopyToClipboard => "copy_to_clipboard",
             WidgetProperty::PasteFromClipboard => "paste_from_clipboard",
@@ -1735,7 +1735,7 @@ mod tests {
             WidgetProperty::CloseGuard => 37,
             WidgetProperty::LayoutRoot => 38,
             WidgetProperty::WindowCallback => 39,
-            WidgetProperty::VulkanCanvasHandle => 40,
+            WidgetProperty::NativeHandle => 40,
             WidgetProperty::DrawDemoCube => 41,
             WidgetProperty::CopyToClipboard => 42,
             WidgetProperty::PasteFromClipboard => 43,

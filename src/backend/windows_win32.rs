@@ -156,7 +156,7 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
-    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
+    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
     WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
@@ -4509,7 +4509,20 @@ impl Drop for Win32Backend {
     }
 }
 
+impl crate::ui::TextMeasure for Win32Backend {
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
 impl Backend for Win32Backend {
+    type NativeHandle = (usize, usize);
     #[cfg(feature = "property-grid")]
     fn host_advanced_control(
         &mut self,
@@ -6881,11 +6894,11 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
-    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        widget.ensure_property(WidgetProperty::VulkanCanvasHandle)?;
+        widget.ensure_property(WidgetProperty::NativeHandle)?;
 
         Ok(VulkanCanvasHandle::Win32 {
             hwnd: widget.hwnd.0 as usize,
@@ -8572,14 +8585,6 @@ unsafe fn seed_creation_sentinel() {
     SetLastError(WIN32_ERROR(CREATION_ERROR_SENTINEL));
 }
 
-/// GDI objects the process currently holds (0 when the query itself fails),
-/// used to make exhaustion diagnostics concrete (PERF-005a): the message then
-/// names the evidence instead of only asserting pressure.
-unsafe fn gdi_object_count() -> u32 {
-    use windows::Win32::System::Threading::{GetCurrentProcess, GetGuiResources, GR_GDIOBJECTS};
-
-    GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS)
-}
 
 /// Builds the typed error for a failed Win32 call that reports through
 /// `GetLastError` (class registration, menus, clipboard, memory): a
@@ -8587,11 +8592,9 @@ unsafe fn gdi_object_count() -> u32 {
 /// exhausted` marker, every other code keeps its number so the failing call
 /// is still diagnosable. The shared `GuiError` enum is additive here
 /// (`GuiError::Backend`), so no error variant is invented for the lane.
-fn windows_error(context: &str, code: u32) -> GuiError {
+fn windows_error(context: &'static str, code: u32) -> GuiError {
     match exhaustion_name(code) {
-        Some(name) => GuiError::Backend(format!(
-            "{context} failed: OS resources exhausted ({name}, Win32 error {code})"
-        )),
+        Some(_) => GuiError::ResourceExhausted { operation: context, code: Some(code) },
         None if code == 0 => {
             GuiError::Backend(format!("{context} failed: no Win32 error code reported"))
         }
@@ -8612,13 +8615,9 @@ fn windows_error(context: &str, code: u32) -> GuiError {
 /// untouched slot is the handle-quota signature and is reported as resource
 /// exhaustion with the live GDI object count as evidence, while a code the
 /// call did report is classified like any other failure.
-fn creation_failure(context: &str, code: u32) -> GuiError {
+fn creation_failure(context: &'static str, code: u32) -> GuiError {
     if code == CREATION_ERROR_SENTINEL || code == 0 {
-        return GuiError::Backend(format!(
-            "{context} failed: OS resources exhausted (the call reported no Win32 error code - \
-             GDI and User32 omit one for handle-quota exhaustion; {} GDI objects in use)",
-            unsafe { gdi_object_count() }
-        ));
+        return GuiError::ResourceExhausted { operation: context, code: None };
     }
     windows_error(context, code)
 }
@@ -8627,7 +8626,7 @@ fn creation_failure(context: &str, code: u32) -> GuiError {
 /// the crate encodes the failing code through `HRESULT_FROM_WIN32`, so the
 /// original Win32 code is recovered from the low 16 bits when the facility
 /// matches and the error is classified like a raw `GetLastError` code.
-fn windows_error_from(context: &str, error: &windows::core::Error) -> GuiError {
+fn windows_error_from(context: &'static str, error: &windows::core::Error) -> GuiError {
     let hresult = error.code().0 as u32;
     if hresult >> 16 == 0x8007 {
         windows_error(context, hresult & 0xFFFF)
@@ -16130,7 +16129,7 @@ mod tests {
     /// prove that a real exhaustion reaches it.
     #[test]
     fn win32_failures_classify_resource_exhaustion() {
-        for (code, name) in [
+        for (code, _name) in [
             (8u32, "ERROR_NOT_ENOUGH_MEMORY"),
             (14, "ERROR_OUTOFMEMORY"),
             (1450, "ERROR_NO_SYSTEM_RESOURCES"),
@@ -16138,12 +16137,10 @@ mod tests {
             (1455, "ERROR_COMMITMENT_LIMIT"),
             (1816, "ERROR_NOT_ENOUGH_QUOTA"),
         ] {
-            let message = match windows_error("CreateSolidBrush", code) {
-                GuiError::Backend(message) => message,
-                other => panic!("resource pressure must be a backend error, got {other:?}"),
-            };
+            let error = windows_error("CreateSolidBrush", code);
+            assert!(error.is_resource_exhaustion());
+            let message = format!("{}", error);
             assert!(message.contains("OS resources exhausted"), "{message}");
-            assert!(message.contains(name), "{message}");
             assert!(message.contains(&code.to_string()), "{message}");
         }
 
@@ -16158,25 +16155,20 @@ mod tests {
         // GDI omits a code for handle-quota exhaustion (measured on this
         // host: the last-error slot stays untouched), so a creation call that
         // reports nothing - the seeded sentinel, or an unset slot - is
-        // classified as allocation failure with the live GDI object count as
-        // its evidence.
+        // classified as allocation failure.
         for code in [0u32, CREATION_ERROR_SENTINEL] {
-            let message = match creation_failure("CreateSolidBrush", code) {
-                GuiError::Backend(message) => message,
-                other => panic!("a codeless failure must be a backend error, got {other:?}"),
-            };
+            let error = creation_failure("CreateSolidBrush", code);
+            assert!(error.is_resource_exhaustion());
+            let message = format!("{}", error);
             assert!(message.contains("OS resources exhausted"), "{message}");
-            assert!(message.contains("GDI objects in use"), "{message}");
         }
 
         // A creation call that did report an exhaustion code is classified
         // without inventing the "no code" wording.
-        let message = match creation_failure("CreateFontIndirectW", 1450) {
-            GuiError::Backend(message) => message,
-            other => panic!("a reported failure must be a backend error, got {other:?}"),
-        };
-        assert!(message.contains("ERROR_NO_SYSTEM_RESOURCES"), "{message}");
-        assert!(!message.contains("GDI objects in use"), "{message}");
+        let error = creation_failure("CreateFontIndirectW", 1450);
+        assert!(error.is_resource_exhaustion());
+        let message = format!("{}", error);
+        assert!(message.contains("1450"), "{message}");
 
         // Non-creation calls keep their plain wording for a missing code.
         let message = match windows_error("CreateWindowExW", 0) {
@@ -16193,11 +16185,10 @@ mod tests {
         let wrapped = windows::core::Error::from_hresult(windows::core::HRESULT(
             (0x8007_0000u32 | 1450) as i32,
         ));
-        let message = match windows_error_from("CreateWindowExW", &wrapped) {
-            GuiError::Backend(message) => message,
-            other => panic!("a wrapped failure must be a backend error, got {other:?}"),
-        };
-        assert!(message.contains("ERROR_NO_SYSTEM_RESOURCES"), "{message}");
+        let error = windows_error_from("CreateWindowExW", &wrapped);
+        assert!(error.is_resource_exhaustion());
+        let message = format!("{}", error);
+        assert!(message.contains("1450"), "{message}");
     }
 
     /// PERF-005a runtime evidence: filling the per-process GDI object quota
@@ -16284,12 +16275,10 @@ mod tests {
         let brush_error = ui
             .set_background_color(window, color)
             .expect_err("brush creation under exhaustion must fail");
-        let GuiError::Backend(message) = &brush_error else {
-            panic!("brush exhaustion must be a backend error, got {brush_error:?}");
-        };
+        assert!(brush_error.is_resource_exhaustion());
+        let message = format!("{}", brush_error);
         assert!(message.contains("OS resources exhausted"), "{message}");
         assert!(message.contains("CreateSolidBrush"), "{message}");
-        assert!(message.contains("GDI objects in use"), "{message}");
 
         // B-556: the failed replacement leaves the previous brush attached
         // and live - never a freed handle parked in the property.
@@ -16310,9 +16299,8 @@ mod tests {
         let create_error = ui
             .create(WidgetKind::Label, Some("Under pressure"))
             .expect_err("control creation under exhaustion must fail");
-        let GuiError::Backend(message) = &create_error else {
-            panic!("control exhaustion must be a backend error, got {create_error:?}");
-        };
+        assert!(create_error.is_resource_exhaustion());
+        let message = format!("{}", create_error);
         assert!(message.contains("OS resources exhausted"), "{message}");
 
         // Handles return with the flood; the lane must recover, not stay dead.

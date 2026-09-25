@@ -9,7 +9,7 @@ use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffect
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
     AlertLevel, Backend, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit,
-    LoopFlow, MenuId, MenuItemId, Ui, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind,
+    LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
 
@@ -389,7 +389,20 @@ impl MockBackend {
     }
 }
 
+impl crate::ui::TextMeasure for MockBackend {
+    fn measure_text(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        known_dimensions: taffy::geometry::Size<Option<f32>>,
+        available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+    ) -> Option<taffy::geometry::Size<f32>> {
+        let _ = (widget_id, known_dimensions, available_space);
+        None
+    }
+}
+
 impl Backend for MockBackend {
+    type NativeHandle = usize;
     #[cfg(feature = "property-grid")]
     fn host_advanced_control(
         &mut self,
@@ -1052,15 +1065,13 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn get_vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<VulkanCanvasHandle> {
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        spec.ensure_property(WidgetProperty::VulkanCanvasHandle)?;
+        spec.ensure_property(WidgetProperty::NativeHandle)?;
 
-        Ok(VulkanCanvasHandle::Mock {
-            token: widget_id.0 as usize,
-        })
+        Ok(widget_id.0 as usize)
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
