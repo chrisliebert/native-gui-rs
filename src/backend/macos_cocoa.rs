@@ -103,8 +103,8 @@ use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use crate::ui::{Backend, VulkanCanvasHandle};
 use crate::widgets::{
-    AlertLevel, CanvasPrimitive, CanvasRect, Color, ContainerDirection, FileChooserMode, ImageFit,
-    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, CanvasPrimitive, CanvasRect, Color, ColumnSpec, ContainerDirection,
+    FileChooserMode, ImageFit, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -141,8 +141,14 @@ const NS_DRAG_OPERATION_NONE: u64 = 0;
 const NS_DRAG_OPERATION_MOVE: u64 = 16;
 /// `NSTableViewGridStyleMask` solid horizontal + vertical grid lines.
 const NS_TABLE_GRID_LINES: u64 = 3;
+/// `NSTableViewAnimationEffectNone`: keyed row splices (DX-009) apply
+/// structurally without animating.
+const NS_TABLE_ANIMATION_NONE: u64 = 0;
 /// Default row height for the collection tables (AppKit's default is 17 pt).
 const TABLE_ROW_HEIGHT: f64 = 22.0;
+/// Header height of the `NSTableHeaderView` shown by the columned list
+/// contract (WINWIDGET-012) so the `ColumnSpec` titles render.
+const TABLE_HEADER_HEIGHT: f64 = 24.0;
 
 /// Desired frame in the library's top-left coordinate space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2108,7 +2114,20 @@ extern "C" fn validate_toolbar_item(_this: &Object, _cmd: Sel, item: id) -> BOOL
 /// `Grid` backs `DataGrid` (string rows or a virtual `DataGridModel`), and
 /// `Tree` is the flattened node table behind the `TreeView` outline view.
 enum CollectionRows {
-    List(Vec<String>),
+    /// `ListView`/`DataList` rows. While `columns` is empty the widget keeps
+    /// the shipped single-column contract, where rows come from `items`
+    /// (`data_list_items`, or the spec text lines); a non-empty `columns`
+    /// (WINWIDGET-012) switches it to the columned contract, where row `r`,
+    /// cell `c` renders `rows[r][c]` under column `c`.
+    List {
+        /// Single-column contract rows (`data_list_items`, or text lines).
+        items: Vec<String>,
+        /// Columned contract columns; empty keeps the single-column contract.
+        columns: Vec<ColumnSpec>,
+        /// Columned contract row cells aligned to `columns`; missing trailing
+        /// cells render empty and extra cells are ignored by the data source.
+        rows: Vec<Vec<String>>,
+    },
     Grid {
         rows: Vec<Vec<String>>,
         model: Option<Box<dyn crate::widgets::DataGridModel>>,
@@ -2127,7 +2146,13 @@ impl CollectionRows {
     /// Number of display rows (for a virtual grid, the model's row count).
     fn row_count(&self) -> usize {
         match self {
-            Self::List(rows) => rows.len(),
+            Self::List { items, columns, rows } => {
+                if columns.is_empty() {
+                    items.len()
+                } else {
+                    rows.len()
+                }
+            }
             Self::Grid { rows, model } => {
                 model.as_ref().map_or(rows.len(), |model| model.row_count())
             }
@@ -2138,7 +2163,16 @@ impl CollectionRows {
     /// Cell text at `(row, col)`; missing cells read as empty strings.
     fn cell(&self, row: usize, col: usize) -> String {
         match self {
-            Self::List(rows) => rows.get(row).cloned().unwrap_or_default(),
+            Self::List { items, columns, rows } => {
+                if columns.is_empty() {
+                    items.get(row).cloned().unwrap_or_default()
+                } else {
+                    rows.get(row)
+                        .and_then(|cells| cells.get(col))
+                        .cloned()
+                        .unwrap_or_default()
+                }
+            }
             Self::Grid { rows, model } => match model {
                 Some(model) => model.value_at(row, col),
                 None => rows
@@ -2160,11 +2194,37 @@ impl CollectionRows {
     /// Number of columns the table needs (the widest grid row, at least one).
     fn column_count(&self) -> usize {
         match self {
-            Self::List(_) | Self::Tree { .. } => 1,
+            Self::List { columns, .. } => columns.len().max(1),
+            Self::Tree { .. } => 1,
             Self::Grid { rows, model } => match model {
                 Some(model) => model.col_count().max(1),
                 None => rows.iter().map(Vec::len).max().unwrap_or(1).max(1),
             },
+        }
+    }
+
+    /// Replaces the columned contract's columns; an empty vector returns the
+    /// widget to the shipped single-column row contract.
+    fn set_list_columns(&mut self, columns: Vec<ColumnSpec>) {
+        if let Self::List { columns: slot, .. } = self {
+            *slot = columns;
+        }
+    }
+
+    /// Replaces the columned contract's row cells. Rows are stored exactly as
+    /// given (ragged rows allowed; see [`Self::cell`]).
+    fn set_list_rows(&mut self, rows: Vec<Vec<String>>) {
+        if let Self::List { rows: slot, .. } = self {
+            *slot = rows;
+        }
+    }
+
+    /// The columned contract's columns, or an empty vector on the
+    /// single-column path (and for the grid/tree models).
+    fn list_columns(&self) -> Vec<ColumnSpec> {
+        match self {
+            Self::List { columns, .. } => columns.clone(),
+            _ => Vec::new(),
         }
     }
 }
@@ -2415,18 +2475,28 @@ unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
     value != nil
 }
 
-/// Removes and re-adds one `NSTableColumn` per grid column (the column count
-/// can change with the model), applying the stored per-column widths, then
-/// reloads the row data. Cell-based tables read their values through
+/// Refreshes the native columns of a collection table: one `NSTableColumn`
+/// per grid column (the count can change with the model) and one per
+/// `ColumnSpec` for the columned list contract (WINWIDGET-012), with the
+/// spec's title on the header cell and its preferred width applied (a `None`
+/// width keeps the lane default so user resizing survives refreshes). The
+/// header view shows exactly while the columned contract is active, so an
+/// empty column list keeps the shipped single-column, header-less look. Row
+/// data is never reloaded here (DX-009 splices patch or reload rows
+/// themselves). Cell-based tables read their values through
 /// `tableView:objectValueForTableColumn:row:`, so each column needs a data
 /// cell to render.
-unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
-    let (count, widths) = COLLECTIONS.with(|collections| {
+unsafe fn sync_columns(widget_id: WidgetId, table: id) {
+    let (count, widths, columns) = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id.0) else {
-            return (1, HashMap::new());
+            return (1, HashMap::new(), Vec::new());
         };
-        (entry.rows.column_count(), entry.col_widths.clone())
+        (
+            entry.rows.column_count(),
+            entry.col_widths.clone(),
+            entry.rows.list_columns(),
+        )
     });
 
     let existing: id = msg_send![table, tableColumns];
@@ -2460,12 +2530,160 @@ unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
             release_object(column);
         }
     }
+    // Columned list: one native column per `ColumnSpec`, with its title on
+    // the header cell and its preferred width (a `None` width keeps the
+    // lane default so user resizing survives refreshes).
+    for (col, column_spec) in columns.iter().enumerate() {
+        let identifier = make_nsstring(&column_identifier(col));
+        let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
+        release_object(identifier);
+        if column == nil {
+            continue;
+        }
+        let title = make_nsstring(&column_spec.title);
+        let header_cell: id = msg_send![column, headerCell];
+        let _: () = msg_send![header_cell, setStringValue: title];
+        release_object(title);
+        if let Some(width) = column_spec.width {
+            let _: () = msg_send![column, setWidth: f64::from(width)];
+        }
+    }
+    sync_header_view(table, !columns.is_empty());
+}
+
+/// Refreshes the columns and reloads the row data.
+unsafe fn refresh_columns(widget_id: WidgetId, table: id) {
+    sync_columns(widget_id, table);
     let _: () = msg_send![table, reloadData];
+}
+
+/// Shows the table header while the columned list contract is active (the
+/// header renders the `ColumnSpec` titles) and removes it otherwise, keeping
+/// the shipped single-column and grid look header-less.
+unsafe fn sync_header_view(table: id, show: bool) {
+    let header: id = msg_send![table, headerView];
+    if show {
+        if header == nil {
+            let frame: NSRect = msg_send![table, frame];
+            let header_frame = NSRect::new(
+                frame.origin,
+                NSSize::new(frame.size.width, TABLE_HEADER_HEIGHT),
+            );
+            let header_view: id = msg_send![class!(NSTableHeaderView), alloc];
+            let header_view: id = msg_send![header_view, initWithFrame: header_frame];
+            let _: () = msg_send![table, setHeaderView: header_view];
+            release_object(header_view); // the table retains it
+        }
+    } else if header != nil {
+        let _: () = msg_send![table, setHeaderView: nil];
+    }
 }
 
 /// Rebuilds the grid columns (the column count may have changed) and reloads.
 unsafe fn reload_grid(widget_id: WidgetId, table: id) {
     refresh_columns(widget_id, table);
+}
+
+/// The contiguous middle range that differs between two flat row models
+/// (DX-009 keyed applies arrive through the population setters): the common
+/// prefix and suffix are kept. `removed == inserted` is an in-place update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RowSplice {
+    /// First differing row index.
+    location: usize,
+    /// Rows of the previous model replaced at `location`.
+    removed: usize,
+    /// Rows of the new model taking their place.
+    inserted: usize,
+}
+
+/// How a population setter applies a flat row model to the native table
+/// (DX-009): splice the changed middle range, replace wholesale, or leave
+/// the table alone when nothing changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FlatRowsUpdate {
+    /// The changed middle range, with the rows outside it kept.
+    Splice(RowSplice),
+    /// Replace the whole model (a fresh row source).
+    Reload,
+    /// Identical rows: nothing to redraw.
+    Noop,
+}
+
+/// Computes the splice between two flat row models; `None` when the models
+/// are identical (a free no-op apply).
+fn row_splice(old: &[Vec<String>], new: &[Vec<String>]) -> Option<RowSplice> {
+    let prefix = old
+        .iter()
+        .zip(new.iter())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let max_suffix = old.len().min(new.len()) - prefix;
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(max_suffix)
+        .take_while(|(old, new)| old == new)
+        .count();
+    let removed = old.len() - prefix - suffix;
+    let inserted = new.len() - prefix - suffix;
+    if removed == 0 && inserted == 0 {
+        return None;
+    }
+    Some(RowSplice {
+        location: prefix,
+        removed,
+        inserted,
+    })
+}
+
+/// Wraps single-column items as one-cell rows so the splice diff can compare
+/// them against the columned row shape.
+fn single_cell_rows(items: &[String]) -> Vec<Vec<String>> {
+    items.iter().map(|item| vec![item.clone()]).collect()
+}
+
+/// Applies a flat row update to the native table (DX-009). A same-size
+/// middle reloads in place (`reloadDataForRowIndexes:columnIndexes:`) while a
+/// size change removes then inserts the middle range inside
+/// `beginUpdates`/`endUpdates`, so selection and scroll outside the changed
+/// range survive a keyed apply instead of a full `reloadData` reset.
+unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
+    let splice = match update {
+        FlatRowsUpdate::Splice(splice) => splice,
+        FlatRowsUpdate::Reload => {
+            let _: () = msg_send![table, reloadData];
+            return;
+        }
+        FlatRowsUpdate::Noop => return,
+    };
+    let range = |count: usize| -> Vec<usize> {
+        (splice.location..splice.location + count).collect()
+    };
+    let _: () = msg_send![table, beginUpdates];
+    if splice.removed == splice.inserted {
+        // In-place update: reload the changed rows across every column.
+        let rows = make_index_set(&range(splice.removed));
+        let columns: id = msg_send![class!(NSMutableIndexSet), indexSet];
+        let column_count: u64 = msg_send![table, numberOfColumns];
+        for column in 0..column_count {
+            let _: () = msg_send![columns, addIndex: column];
+        }
+        let _: () = msg_send![table, reloadDataForRowIndexes: rows columnIndexes: columns];
+    } else {
+        if splice.removed > 0 {
+            let rows = make_index_set(&range(splice.removed));
+            let _: () =
+                msg_send![table, removeRowsAtIndexes: rows withAnimation: NS_TABLE_ANIMATION_NONE];
+        }
+        if splice.inserted > 0 {
+            let rows = make_index_set(&range(splice.inserted));
+            let _: () =
+                msg_send![table, insertRowsAtIndexes: rows withAnimation: NS_TABLE_ANIMATION_NONE];
+        }
+    }
+    let _: () = msg_send![table, endUpdates];
 }
 
 /// `NGRSTableBridge` data source: row count for the flat collection tables.
@@ -3024,7 +3242,11 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             children: Vec::new(),
             roots: Vec::new(),
         },
-        _ => CollectionRows::List(initial_list_rows(spec)),
+        _ => CollectionRows::List {
+            items: initial_list_rows(spec),
+            columns: spec.list_columns.clone(),
+            rows: spec.list_rows.clone(),
+        },
     };
     let mut entry = CollectionEntry::new(table, rows);
     entry.drag_source = spec.row_drag_source;
@@ -3649,6 +3871,13 @@ impl Drop for MacosBackend {
             }
         });
         unsafe {
+            // Uninstall the screen observers before releasing any widget
+            // view (the same order as `remove()`): an observer points at its
+            // window, so the notification center must never outlive the
+            // window objects (CAP-005c, B-557).
+            for (_, observer) in self.screen_observers.drain() {
+                uninstall_display_observer(observer);
+            }
             for (_, entry) in self.widgets.drain() {
                 if let Some(event_object) = entry.event_object {
                     release_object(event_object);
@@ -3676,9 +3905,6 @@ impl Drop for MacosBackend {
             for (_, menu) in self.menus.drain() {
                 release_object(menu);
             }
-            for (_, observer) in self.screen_observers.drain() {
-                uninstall_display_observer(observer);
-            }
             if let Some(observer) = self.appearance_observer.take() {
                 let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
                 let _: () = msg_send![center, removeObserver: observer];
@@ -3699,15 +3925,93 @@ unsafe fn release_object(object: id) {
     let _: () = msg_send![object, release];
 }
 
-/// AppKit `NSImageName*` assets for the roles the platform ships art for
-/// (CAP-004d); everything else returns the typed capability error.
+/// SF Symbols names for the role set (macOS 11+, CAP-004d / B-581).
+///
+/// SF Symbols cover every portable role, so the native tier is complete on
+/// current systems. `imageWithSystemSymbolName:accessibilityDescription:`
+/// returns nil for a name the running system does not know, and resolution
+/// then falls back to the pre-11 named assets below.
+fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
+    match role {
+        IconRole::New => Some("doc.badge.plus"),
+        IconRole::Open => Some("folder"),
+        IconRole::Save => Some("square.and.arrow.down"),
+        IconRole::Close => Some("xmark"),
+        IconRole::Delete => Some("trash"),
+        IconRole::Copy => Some("doc.on.doc"),
+        IconRole::Paste => Some("doc.on.clipboard"),
+        IconRole::Undo => Some("arrow.uturn.backward"),
+        IconRole::Redo => Some("arrow.uturn.forward"),
+        IconRole::Refresh => Some("arrow.clockwise"),
+        IconRole::Search => Some("magnifyingglass"),
+        IconRole::Preferences => Some("gearshape"),
+        IconRole::Home => Some("house"),
+        IconRole::Folder => Some("folder"),
+        IconRole::File => Some("doc"),
+        IconRole::Information => Some("info.circle"),
+        IconRole::Warning => Some("exclamationmark.triangle"),
+        IconRole::Error => Some("xmark.octagon"),
+        IconRole::Question => Some("questionmark.circle"),
+        IconRole::Help => Some("questionmark.circle"),
+        IconRole::Play => Some("play.fill"),
+        IconRole::Stop => Some("stop.fill"),
+        IconRole::NavigateBack => Some("chevron.backward"),
+        IconRole::NavigateForward => Some("chevron.forward"),
+        IconRole::NavigateUp => Some("arrow.up"),
+        IconRole::Application => Some("app"),
+    }
+}
+
+/// Pre-11 `NSImageName*` fallback assets (CAP-004d): the subset AppKit ships
+/// on every supported macOS for when the SF Symbols selector is unavailable
+/// or has no image for the role. Everything else returns the typed
+/// capability error.
 fn cocoa_image_name(role: IconRole) -> Option<&'static str> {
     match role {
         IconRole::Application => Some("NSApplicationIcon"),
         IconRole::Folder => Some("NSFolder"),
         IconRole::Information => Some("NSInfo"),
         IconRole::Warning => Some("NSCaution"),
+        IconRole::Delete => Some("NSTrashEmpty"),
+        IconRole::Home => Some("NSHomeTemplate"),
         _ => None,
+    }
+}
+
+/// Resolves the AppKit image for a role (CAP-004d / B-581).
+///
+/// SF Symbols (macOS 11+) are preferred; when the selector is unavailable or
+/// returns nil for a name, the pre-11 `NSImageName*` assets serve the roles
+/// they cover. The returned image is autoreleased.
+unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
+    let nsimage = class!(NSImage);
+    if let Some(symbol) = cocoa_symbol_name(role) {
+        let responds: BOOL = msg_send![
+            nsimage,
+            respondsToSelector: sel!(imageWithSystemSymbolName:accessibilityDescription:)
+        ];
+        if responds == YES {
+            let name = make_nsstring(symbol);
+            let image: id = msg_send![
+                nsimage,
+                imageWithSystemSymbolName: name
+                accessibilityDescription: nil
+            ];
+            release_object(name);
+            if image != nil {
+                return Some(image);
+            }
+        }
+    }
+
+    let asset = cocoa_image_name(role)?;
+    let name = make_nsstring(asset);
+    let image: id = msg_send![nsimage, imageNamed: name];
+    release_object(name);
+    if image == nil {
+        None
+    } else {
+        Some(image)
     }
 }
 
@@ -4639,8 +4943,67 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataListItems)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let update = with_collection(widget_id, |entry| {
+            // The columned contract (WINWIDGET-012) owns its own rows; these
+            // items stay ready for when an empty column list returns the
+            // widget to the shipped single-column contract, where they are
+            // the display rows a keyed apply splices (DX-009).
+            if let CollectionRows::List {
+                items: slot,
+                columns,
+                ..
+            } = &mut entry.rows
+            {
+                let update = if columns.is_empty() {
+                    match row_splice(&single_cell_rows(slot), &single_cell_rows(items)) {
+                        Some(splice) => FlatRowsUpdate::Splice(splice),
+                        None => FlatRowsUpdate::Noop,
+                    }
+                } else {
+                    // The columned display reads `list_rows`, not these items.
+                    FlatRowsUpdate::Noop
+                };
+                *slot = items.to_vec();
+                update
+            } else {
+                entry.rows = CollectionRows::List {
+                    items: items.to_vec(),
+                    columns: Vec::new(),
+                    rows: Vec::new(),
+                };
+                FlatRowsUpdate::Reload
+            }
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            apply_flat_rows_update(table, update);
+        }
+        Ok(())
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ListViewColumns)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         with_collection(widget_id, |entry| {
-            entry.rows = CollectionRows::List(items.to_vec());
+            entry.rows.set_list_columns(columns.to_vec());
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            // The shared column model drives the native columns: one
+            // `NSTableColumn` per `ColumnSpec` with its identifier, title and
+            // width, plus the header view that renders the titles.
+            refresh_columns(widget_id, table);
+        }
+        Ok(())
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ListViewRows)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        with_collection(widget_id, |entry| {
+            entry.rows.set_list_rows(rows.to_vec());
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         unsafe {
@@ -4649,19 +5012,87 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::ClearSelection)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            // AppKit clears programmatically through the action shape; the
+            // delegate then reports the cleared selection like a user click.
+            let _: () = msg_send![table, deselectAll: nil];
+        }
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            // The topmost row intersecting the visible rectangle; a table
+            // showing no rows answers `None` instead of guessing an index.
+            let visible: NSRect = msg_send![table, visibleRect];
+            let rows: NSRange = msg_send![table, rowsInRect: visible];
+            if rows.length == 0 {
+                return Ok(None);
+            }
+            Ok(Some(rows.location as usize))
+        }
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::VisibleAnchor)?;
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        unsafe {
+            let _: () = msg_send![table, scrollRowToVisible: index as i64];
+        }
+        Ok(())
+    }
+
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataGridRows)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        with_collection(widget_id, |entry| {
-            entry.rows = CollectionRows::Grid {
-                rows: rows.to_vec(),
-                model: None,
-            };
+        let update = with_collection(widget_id, |entry| {
+            if let CollectionRows::Grid {
+                rows: slot,
+                model,
+            } = &mut entry.rows
+            {
+                // A virtual model's current cells cannot be diffed here:
+                // replacing it with literal rows reloads.
+                let update = if model.is_some() {
+                    *model = None;
+                    FlatRowsUpdate::Reload
+                } else {
+                    match row_splice(slot.as_slice(), rows) {
+                        Some(splice) => FlatRowsUpdate::Splice(splice),
+                        None => FlatRowsUpdate::Noop,
+                    }
+                };
+                *slot = rows.to_vec();
+                update
+            } else {
+                entry.rows = CollectionRows::Grid {
+                    rows: rows.to_vec(),
+                    model: None,
+                };
+                FlatRowsUpdate::Reload
+            }
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         unsafe {
-            reload_grid(widget_id, table);
+            match update {
+                FlatRowsUpdate::Splice(splice) => {
+                    // The column count can follow the widest row, so refresh
+                    // the columns before splicing the row data.
+                    sync_columns(widget_id, table);
+                    apply_flat_rows_update(table, FlatRowsUpdate::Splice(splice));
+                }
+                FlatRowsUpdate::Reload => refresh_columns(widget_id, table),
+                FlatRowsUpdate::Noop => {}
+            }
         }
         Ok(())
     }
@@ -5347,8 +5778,8 @@ impl Backend for MacosBackend {
     }
 
     fn art_capabilities(&self) -> ArtCapabilities {
-        // AppKit's named assets ship at several representations and cover a
-        // small role subset; they do not follow the application's `ThemeMode`.
+        // SF Symbols (macOS 11+) cover the role set with pre-11 named-asset
+        // fallbacks; the art does not follow the application's `ThemeMode`.
         ArtCapabilities::native(true, false)
     }
 
@@ -5363,26 +5794,16 @@ impl Backend for MacosBackend {
     }
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
-        let Some(name) = cocoa_image_name(role) else {
+        let image = unsafe { cocoa_stock_image(role) };
+        let Some(image) = image else {
             return Err(crate::artprov::unsupported_native_icon(
                 role,
                 size,
-                "no AppKit NSImageName for this role",
+                "no AppKit SF Symbol or NSImageName asset for this role",
             ));
         };
 
         unsafe {
-            let string = make_nsstring(name);
-            let image: id = msg_send![class!(NSImage), imageNamed: string];
-            release_object(string);
-            if image == nil {
-                return Err(crate::artprov::unsupported_native_icon(
-                    role,
-                    size,
-                    "AppKit has no image for this name",
-                ));
-            }
-
             let (width, height, pixels) = nsimage_to_rgba(image, size.pixels())?;
             Ok(StockIcon {
                 role,
@@ -5654,7 +6075,11 @@ mod tests {
     /// data source asks.
     #[test]
     fn collection_rows_serve_rows_cells_and_columns() {
-        let list = CollectionRows::List(vec!["one".to_owned(), "two".to_owned()]);
+        let list = CollectionRows::List {
+            items: vec!["one".to_owned(), "two".to_owned()],
+            columns: Vec::new(),
+            rows: Vec::new(),
+        };
         assert_eq!(list.row_count(), 2);
         assert_eq!(list.column_count(), 1);
         assert_eq!(list.cell(1, 0), "two");
@@ -5678,6 +6103,133 @@ mod tests {
         assert_eq!(model_grid.row_count(), 1);
         assert_eq!(model_grid.column_count(), 1);
         assert_eq!(model_grid.cell(0, 0), "m");
+    }
+
+    /// The columned list contract switches the row source (WINWIDGET-012): a
+    /// non-empty column list renders the submitted row cells (missing
+    /// trailing cells empty, extra cells ignored) and an empty column list
+    /// returns the widget to the shipped single-column items.
+    #[test]
+    fn columned_list_rows_come_from_the_column_model() {
+        let mut list = CollectionRows::List {
+            items: vec!["single".to_owned()],
+            columns: Vec::new(),
+            rows: Vec::new(),
+        };
+        assert_eq!(list.cell(0, 0), "single");
+
+        list.set_list_columns(vec![
+            ColumnSpec::new("Name"),
+            ColumnSpec::new("Size").with_width(80),
+        ]);
+        list.set_list_rows(vec![
+            vec!["a.txt".to_owned(), "12 KB".to_owned()],
+            vec!["b.txt".to_owned()],
+            vec![
+                "c.txt".to_owned(),
+                "3 KB".to_owned(),
+                "ignored".to_owned(),
+            ],
+        ]);
+        assert_eq!(list.row_count(), 3);
+        assert_eq!(list.column_count(), 2);
+        assert_eq!(list.cell(0, 1), "12 KB");
+        assert_eq!(list.cell(1, 1), "", "ragged row renders an empty cell");
+        assert_eq!(list.cell(2, 1), "3 KB");
+        assert_eq!(list.cell(2, 2), "", "cells beyond the columns are not served");
+        assert_eq!(list.cell(0, 0), "a.txt", "columned rows replace the items");
+        assert_eq!(list.list_columns().len(), 2);
+
+        list.set_list_columns(Vec::new());
+        assert_eq!(list.row_count(), 1, "the single-column items come back");
+        assert_eq!(list.column_count(), 1);
+        assert_eq!(list.cell(0, 0), "single");
+        assert!(list.list_columns().is_empty());
+    }
+
+    /// Keyed applies reach the flat tables through the population setters
+    /// (DX-009), so the splice must find the changed middle range: identical
+    /// models are a free no-op, keeps/tails stay untouched, and a size
+    /// change removes then inserts (an equal-size change reloads in place).
+    #[test]
+    fn row_splice_finds_the_changed_middle_range() {
+        let rows = |items: &[&str]| -> Vec<Vec<String>> {
+            items.iter().map(|item| vec![(*item).to_owned()]).collect()
+        };
+
+        assert_eq!(row_splice(&rows(&["a", "b"]), &rows(&["a", "b"])), None);
+
+        let append = row_splice(&rows(&["a"]), &rows(&["a", "b", "c"])).expect("append");
+        assert_eq!(
+            append,
+            RowSplice {
+                location: 1,
+                removed: 0,
+                inserted: 2,
+            }
+        );
+
+        let prepend =
+            row_splice(&rows(&["a", "b", "c"]), &rows(&["x", "a", "b", "c"])).expect("prepend");
+        assert_eq!(
+            prepend,
+            RowSplice {
+                location: 0,
+                removed: 0,
+                inserted: 1,
+            }
+        );
+
+        let remove = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "c"])).expect("remove");
+        assert_eq!(
+            remove,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 0,
+            }
+        );
+
+        let replace = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "c"])).expect("replace");
+        assert_eq!(
+            replace,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 1,
+            },
+            "an equal-size middle reloads in place"
+        );
+
+        let grow = row_splice(&rows(&["a", "b", "c"]), &rows(&["a", "x", "y", "c"])).expect("grow");
+        assert_eq!(
+            grow,
+            RowSplice {
+                location: 1,
+                removed: 1,
+                inserted: 2,
+            }
+        );
+
+        let disjoint = row_splice(&rows(&["a", "b"]), &rows(&["c", "d"])).expect("disjoint");
+        assert_eq!(
+            disjoint,
+            RowSplice {
+                location: 0,
+                removed: 2,
+                inserted: 2,
+            }
+        );
+
+        let empty_to_rows = row_splice(&[], &rows(&["a", "b"])).expect("populate");
+        assert_eq!(
+            empty_to_rows,
+            RowSplice {
+                location: 0,
+                removed: 0,
+                inserted: 2,
+            }
+        );
     }
 
     /// List rows come from the spec items, falling back to the spec text
@@ -5883,6 +6435,54 @@ mod tests {
                 }],
             );
             release_object(target);
+        }
+    }
+
+    /// CAP-004d / B-581 runtime evidence: the native tier resolves AppKit art
+    /// for the role set — SF Symbols where the running system has the
+    /// selector, the `NSImageName*` assets otherwise — and every served
+    /// raster decodes to a non-empty square at the requested edge.
+    #[test]
+    fn native_stock_images_resolve_appkit_art() {
+        let _guard = class_registration_guard();
+
+        let has_visible = |pixels: &[u8]| pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
+
+        unsafe {
+            // The named-asset roles exist on every supported macOS, so they
+            // must resolve on any runner.
+            for role in [
+                IconRole::Application,
+                IconRole::Folder,
+                IconRole::Information,
+                IconRole::Warning,
+            ] {
+                let image = cocoa_stock_image(role)
+                    .unwrap_or_else(|| panic!("{role:?} has no AppKit image"));
+                let (width, height, pixels) =
+                    nsimage_to_rgba(image, IconSize::Large.pixels()).expect("raster");
+                assert_eq!((width, height), (32, 32), "{role:?}");
+                assert_eq!(pixels.len(), (width * height * 4) as usize, "{role:?}");
+                assert!(has_visible(&pixels), "{role:?} decoded fully transparent");
+            }
+
+            // SF Symbols (macOS 11+) cover the remaining roles; a system
+            // without the symbol honest-refuses upstream, so only a resolved
+            // image is asserted here.
+            for role in [
+                IconRole::Delete,
+                IconRole::Search,
+                IconRole::Preferences,
+                IconRole::NavigateBack,
+                IconRole::NavigateForward,
+            ] {
+                if let Some(image) = cocoa_stock_image(role) {
+                    let (width, height, pixels) =
+                        nsimage_to_rgba(image, IconSize::Small.pixels()).expect("raster");
+                    assert_eq!((width, height), (16, 16), "{role:?}");
+                    assert!(has_visible(&pixels), "{role:?} decoded fully transparent");
+                }
+            }
         }
     }
 
@@ -6211,7 +6811,14 @@ mod tests {
         COLLECTIONS.with(|collections| {
             collections.borrow_mut().insert(
                 41,
-                CollectionEntry::new(nil, CollectionRows::List(vec!["row".to_owned()])),
+                CollectionEntry::new(
+                    nil,
+                    CollectionRows::List {
+                        items: vec!["row".to_owned()],
+                        columns: Vec::new(),
+                        rows: Vec::new(),
+                    },
+                ),
             );
         });
         assert!(collection_view(WidgetId(41)).is_some());

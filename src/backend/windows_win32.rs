@@ -18,14 +18,14 @@ use windows::Win32::Graphics::Gdi::{
     BeginPaint, ClientToScreen, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW,
     CreateFontW, CreatePen, CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
     EnumDisplayMonitors, FillRect, GetCurrentObject, GetDC, GetDIBits, GetMonitorInfoW, GetObjectW,
-    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MonitorFromWindow, MoveToEx,
-    Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode,
-    SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO,
-    BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
-    DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC,
-    HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
-    NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
-    WHITE_BRUSH,
+    GetStockObject, GetTextExtentPoint32W, InvalidateRect, LineTo, MapWindowPoints,
+    MonitorFromWindow, MoveToEx, Polygon, Rectangle, ReleaseDC, ScreenToClient, SelectObject,
+    SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE,
+    BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
+    DEFAULT_CHARSET, DEFAULT_GUI_FONT, DEFAULT_PITCH, DIB_RGB_COLORS, FW_NORMAL, HALFTONE, HBITMAP,
+    HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW,
+    MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID,
+    SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -89,6 +89,14 @@ use windows::Win32::UI::Controls::{
     UDM_SETPOS32, UDM_SETRANGE32, UDS_ALIGNRIGHT, UDS_ARROWKEYS, UDS_NOTHOUSANDS, UDS_SETBUDDYINT,
     UPDOWN_CLASSW,
 };
+use windows::Win32::UI::Controls::{
+    LVCFMT_LEFT, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCOLUMNW, LVHITTESTINFO, LVIF_STATE, LVIF_TEXT,
+    LVIR_BOUNDS, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS, LVM_GETCOLUMNW,
+    LVM_GETITEMCOUNT, LVM_GETITEMRECT, LVM_GETITEMTEXTW, LVM_GETNEXTITEM, LVM_GETTOPINDEX,
+    LVM_HITTEST, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SCROLL, LVM_SETEXTENDEDLISTVIEWSTYLE,
+    LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVNI_SELECTED, LVN_ITEMCHANGED, LVS_EX_FULLROWSELECT,
+    LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NMLISTVIEW, NM_DBLCLK,
+};
 use windows::Win32::UI::Input::Ime::{
     ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext, GCS_COMPSTR, GCS_RESULTSTR,
     IME_COMPOSITION_STRING,
@@ -98,17 +106,20 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::{
     CLSID_AutoComplete, DragAcceptFiles, DragFinish, DragQueryFileW, IAutoComplete2,
-    IAutoCompleteDropDown, ACO_AUTOSUGGEST, HDROP,
+    IAutoCompleteDropDown, SHGetStockIconInfo, ACO_AUTOSUGGEST, HDROP, SHGSI_ICON, SHGSI_LARGEICON,
+    SHGSI_SMALLICON, SHSTOCKICONID, SHSTOCKICONINFO, SIID_APPLICATION, SIID_DELETE,
+    SIID_DOCNOASSOC, SIID_ERROR, SIID_FIND, SIID_FOLDER, SIID_HELP, SIID_INFO, SIID_SETTINGS,
+    SIID_WARNING,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, AppendMenuW, CallWindowProcW, CreateMenu, CreateWindowExW, DefWindowProcW,
-    DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect, GetIconInfo,
-    GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow, GetWindowLongPtrW,
-    GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
-    LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW, PostQuitMessage,
-    PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor, SetMenu, SetParent,
-    SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
+    DestroyIcon, DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect,
+    GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
+    GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW,
+    PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
+    SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
+    ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
     BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW,
     BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
     GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV,
@@ -128,9 +139,9 @@ use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ContainerDirection,
-    FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, Backend, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
+    ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, VulkanCanvasHandle,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 const CF_UNICODETEXT_FORMAT: u32 = 13;
@@ -594,6 +605,13 @@ pub struct DataGridState {
     pub col_widths: std::collections::HashMap<usize, i32>,
 }
 
+/// B-555: maps the portable 0..=100 `split_ratio` percentage onto the pixel
+/// position of the split pane's divider for its own main-axis extent (GTK
+/// `split_position` parity, B-546).
+fn split_position(ratio_percent: i32, extent: i32) -> i32 {
+    (i64::from(extent) * i64::from(ratio_percent) / 100) as i32
+}
+
 /// Rounds a 96-DPI logical metric to device pixels for `dpi`.
 fn scale_grid_metric(value: i32, dpi: u32) -> i32 {
     let scaled = ((value as i64 * dpi as i64) + 48) / 96;
@@ -771,6 +789,29 @@ pub struct Win32Backend {
     /// Uniform content inset between a container's edges and its flow
     /// children (DX-006b).
     container_paddings: HashMap<WidgetId, i32>,
+    /// Creation-time `split_ratio` metadata (`0..=100`, B-555): the share of
+    /// the split pane's own main axis given to its first flow child. Unset
+    /// panes open at 50% (GTK B-546 parity).
+    split_ratios: HashMap<WidgetId, u8>,
+    /// Last item list applied to a list-box widget (DataList/ListView/
+    /// TreeView), keyed by widget (B-568/DX-009): `set_data_list_items`
+    /// patches changed rows in place instead of emptying and refilling the
+    /// box whenever the row count is unchanged.
+    data_list_items: HashMap<WidgetId, Vec<String>>,
+    /// Last row matrix applied through `set_data_grid_rows` (B-568), so an
+    /// unchanged apply is free and a changed one swaps the owner-drawn
+    /// grid's storage without resetting its scroll or selection.
+    data_grid_rows: HashMap<WidgetId, Vec<Vec<String>>>,
+    /// Columns applied to a columned `ListView` (WINWIDGET-012a, B-562),
+    /// kept so a control-mode swap or a column replacement re-applies them.
+    list_view_columns: HashMap<WidgetId, Vec<ColumnSpec>>,
+    /// Rows applied through `set_list_rows` (kept for the same reason; the
+    /// single-column contract renders from `data_list_items` instead).
+    list_view_rows: HashMap<WidgetId, Vec<Vec<String>>>,
+    /// `ListView` widgets whose native control is the columned report-mode
+    /// `SysListView32` (B-562). An empty column list swaps back to the
+    /// shipped `LISTBOX` path.
+    columned_list_views: HashSet<WidgetId>,
     child_order: HashMap<WidgetId, Vec<WidgetId>>,
     /// Widgets hidden with `Ui::hide` (GALLERY-014, B-364). Hidden children
     /// are skipped by `layout_plan`, so their slot is freed for siblings
@@ -897,6 +938,13 @@ struct ToolbarState {
 
 impl Win32Backend {
     pub fn new(class_name: &str) -> GuiResult<Self> {
+        // B-559 (WINDPI-001): every backend-owned window is created in a
+        // Per-Monitor v2 process so `GetDpiForWindow` reports the display's
+        // real DPI and the lane's metrics scale at the boundary. This runs
+        // before any window exists (the API only succeeds before the process
+        // has windows); a denied call - the exe manifest already declared an
+        // awareness, or a pre-1607 system - is tolerated, not an error.
+        declare_dpi_awareness();
         unsafe {
             let hinstance =
                 GetModuleHandleW(None).map_err(|e| windows_error_from("GetModuleHandleW", &e))?;
@@ -946,6 +994,12 @@ impl Win32Backend {
                 container_directions: HashMap::new(),
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
+                split_ratios: HashMap::new(),
+                data_list_items: HashMap::new(),
+                data_grid_rows: HashMap::new(),
+                list_view_columns: HashMap::new(),
+                list_view_rows: HashMap::new(),
+                columned_list_views: HashSet::new(),
                 child_order: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 widget_parents: HashMap::new(),
@@ -1688,6 +1742,46 @@ impl Win32Backend {
             }
         }
 
+        // B-555: honor the portable `split_ratio` when a split pane's two
+        // flow children fill its own allocation - the first child takes
+        // `ratio%` of the pane's main axis (GTK `split_position` parity,
+        // B-546; an unset ratio opens at 50%), the second the remainder after
+        // the flow gap. Both keep at least 1 px, the engine's documented
+        // floor standing in for `GtkPaned`'s clamp to the children's minimum
+        // requests. Panes with anchored children or another child count keep
+        // the plain flow rules.
+        if parent_kind == Some(WidgetKind::SplitPane) && planned.len() == 2 {
+            let flow: Vec<usize> = planned
+                .iter()
+                .enumerate()
+                .filter_map(|(index, child)| child.anchored.is_none().then_some(index))
+                .collect();
+            if let (2, Some((available_width, available_height))) = (flow.len(), inner_available) {
+                let ratio = i32::from(
+                    self.split_ratios
+                        .get(&parent_id)
+                        .copied()
+                        .unwrap_or(50)
+                        .min(100),
+                );
+                let extent = if horizontal {
+                    available_width
+                } else {
+                    available_height
+                }
+                .max(1);
+                let first_main = split_position(ratio, extent).clamp(1, (extent - gap - 1).max(1));
+                let second_main = (extent - gap - first_main).max(1);
+                if horizontal {
+                    planned[flow[0]].width = first_main;
+                    planned[flow[1]].width = second_main;
+                } else {
+                    planned[flow[0]].height = first_main;
+                    planned[flow[1]].height = second_main;
+                }
+            }
+        }
+
         // Main-axis fit: shrink flow children proportionally when their
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
@@ -2094,6 +2188,46 @@ unsafe extern "system" fn window_proc(
         // A tab control reports selection changes to its parent window;
         // bridge the tab handle so the pump emits `SelectionChanged`.
         let header = &*(lparam.0 as *const NMHDR);
+        // WINWIDGET-012a (B-562): a columned `ListView` reports through
+        // `WM_NOTIFY`; translate the two notifications the shared contract
+        // names into the command vocabulary the pump already maps, so
+        // selection and activation keep one event path across both ListView
+        // control modes. Programmatic changes carry the silent marker, so
+        // setters stay echo-free (the `LISTBOX` path never echoes either).
+        if is_list_view_control(header.hwndFrom)
+            && GetPropW(header.hwndFrom, w!("NGRS_LISTVIEW_SILENT"))
+                .0
+                .is_null()
+        {
+            const LBN_SELCHANGE: usize = 1;
+            const LBN_DBLCLK: usize = 3;
+
+            if header.code == NM_DBLCLK {
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    WM_COMMAND,
+                    WPARAM(LBN_DBLCLK << 16),
+                    LPARAM(header.hwndFrom.0 as isize),
+                );
+                return LRESULT(0);
+            }
+            if header.code == LVN_ITEMCHANGED {
+                let item = &*(lparam.0 as *const NMLISTVIEW);
+                // Only a real selection change is bridged; focus-only
+                // notifications stay silent.
+                if item.uChanged.0 & LVIF_STATE.0 != 0
+                    && (item.uNewState ^ item.uOldState) & LVIS_SELECTED.0 != 0
+                {
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_COMMAND,
+                        WPARAM(LBN_SELCHANGE << 16),
+                        LPARAM(header.hwndFrom.0 as isize),
+                    );
+                    return LRESULT(0);
+                }
+            }
+        }
         if header.code == TCN_SELCHANGE {
             let _ = PostMessageW(
                 Some(hwnd),
@@ -4115,6 +4249,14 @@ impl Backend for Win32Backend {
                 );
             }
 
+            if spec.kind == WidgetKind::SplitPane {
+                if let Some(ratio) = spec.split_ratio {
+                    // Creation-time metadata (there is no ratio setter yet),
+                    // clamped so a raw `>100` spec cannot overrun the extent.
+                    self.split_ratios.insert(spec.id, ratio.min(100));
+                }
+            }
+
             if let Some(gap) = spec.container_gap {
                 self.container_gaps.insert(spec.id, gap.max(0));
             }
@@ -4206,6 +4348,10 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::DataList {
                 set_data_list_items(hwnd, &spec.data_list_items);
+                // B-568: remember the applied items so the next setter call
+                // patches changed rows instead of rebuilding the box.
+                self.data_list_items
+                    .insert(spec.id, spec.data_list_items.clone());
             }
 
             if spec.kind == WidgetKind::TextInput {
@@ -4219,6 +4365,8 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ListView {
                 set_data_list_items(hwnd, &spec.data_list_items);
+                self.data_list_items
+                    .insert(spec.id, spec.data_list_items.clone());
             }
 
             if spec.kind == WidgetKind::DataGrid && !spec.data_grid_rows.is_empty() {
@@ -4230,7 +4378,9 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::TreeView {
-                set_data_list_items(hwnd, &tree_rows(spec));
+                let rows = tree_rows(spec);
+                set_data_list_items(hwnd, &rows);
+                self.data_list_items.insert(spec.id, rows);
             }
 
             // An active theme (CAP-004b) styles the widget as it is created;
@@ -4289,6 +4439,16 @@ impl Backend for Win32Backend {
             }
             if spec.file_drop_target {
                 let _ = self.set_file_drop_target(spec.id, true);
+            }
+
+            if spec.kind == WidgetKind::ListView && !spec.list_columns.is_empty() {
+                // WINWIDGET-012a (B-562): a declaratively columned list opens
+                // on the report-mode control; the swap carries the creation
+                // setup (font, theme, a11y, drag) to the new control.
+                self.set_list_columns(spec.id, &spec.list_columns)?;
+                if !spec.list_rows.is_empty() {
+                    self.set_list_rows(spec.id, &spec.list_rows)?;
+                }
             }
         }
 
@@ -4925,7 +5085,12 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::SelectedIndex)?;
 
         self.widget_selected_indices.insert(widget_id, index);
-        if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
+        if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
+            // B-562: the report-mode control selects through item state.
+            unsafe {
+                list_view_select_index(widget.hwnd, index);
+            }
+        } else if matches!(widget.kind, WidgetKind::DataList | WidgetKind::ListView) {
             const LB_SETCURSEL: u32 = 0x0186;
             unsafe {
                 SendMessageW(
@@ -5005,6 +5170,19 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::SelectedIndices)?;
+
+        if widget.kind == WidgetKind::ListView && self.columned_list_views.contains(&widget_id) {
+            // B-562: multi-select drops `LVS_SINGLESEL` on the report view
+            // (the list-box path toggles `LBS_MULTIPLESEL` instead).
+            unsafe {
+                let style = GetWindowLongW(widget.hwnd, GWL_STYLE) as u32;
+                if style & LVS_SINGLESEL != 0 {
+                    SetWindowLongPtrW(widget.hwnd, GWL_STYLE, (style & !LVS_SINGLESEL) as isize);
+                }
+                list_view_select_indices(widget.hwnd, indices);
+            }
+            return Ok(());
+        }
 
         unsafe {
             const LBS_MULTIPLESEL: u32 = 0x0008;
@@ -5156,11 +5334,242 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::DataListItems)?;
+        let hwnd = widget.hwnd;
 
+        // B-568 (DX-009): patch against the applied list so a keyed apply that
+        // only rewrites row cells never empties and refills the box (which
+        // would drop its selection and scroll anchor); a length change is the
+        // design's rebuild case.
+        let previous = self.data_list_items.get(&widget_id).cloned();
         unsafe {
-            set_data_list_items(widget.hwnd, items);
+            patch_data_list_items(hwnd, previous.as_deref(), items);
+        }
+        self.data_list_items.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ListViewColumns)?;
+
+        self.list_view_columns.insert(widget_id, columns.to_vec());
+        if columns.is_empty() {
+            // An empty column list returns the widget to the shipped
+            // single-column `LISTBOX` contract (B-528).
+            if self.columned_list_views.contains(&widget_id) {
+                return self.recreate_list_view_control(widget_id, false);
+            }
+            return Ok(());
+        }
+
+        if self.columned_list_views.contains(&widget_id) {
+            let hwnd = self.widgets[&widget_id].hwnd;
+            unsafe {
+                apply_list_view_columns(hwnd, columns);
+            }
+            // The column count changed too: re-apply the stored rows so the
+            // cell bands match the new columns (cells beyond it are ignored).
+            if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
+                unsafe {
+                    apply_list_view_rows(hwnd, &rows);
+                }
+            }
+            Ok(())
+        } else {
+            self.recreate_list_view_control(widget_id, true)
+        }
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ListViewRows)?;
+        let hwnd = widget.hwnd;
+
+        self.list_view_rows.insert(widget_id, rows.to_vec());
+        if self.columned_list_views.contains(&widget_id) {
+            unsafe {
+                apply_list_view_rows(hwnd, rows);
+            }
         }
         Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ClearSelection)?;
+
+        match widget.kind {
+            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                // B-562: the report view clears item state for every item.
+                let hwnd = widget.hwnd;
+                unsafe {
+                    mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
+                }
+            }
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                const LB_SETSEL: u32 = 0x0185;
+                const LB_SETCURSEL: u32 = 0x0186;
+                let hwnd = widget.hwnd;
+                unsafe {
+                    // B-568: `-1` drops a single-selection box's current row;
+                    // `LB_SETSEL` clears the multi-select bits when the box
+                    // carries `LBS_MULTIPLESEL` (a no-op otherwise).
+                    SendMessageW(
+                        hwnd,
+                        LB_SETCURSEL,
+                        Some(WPARAM(usize::MAX)),
+                        Some(LPARAM(0)),
+                    );
+                    SendMessageW(hwnd, LB_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
+                }
+            }
+            WidgetKind::DataGrid => {
+                let hwnd = widget.hwnd;
+                unsafe {
+                    let state = grid_state_or_create(hwnd)?;
+                    (*state).selection.clear();
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                }
+            }
+            _ => return Err(GuiError::UnsupportedWidget("clear_selection")),
+        }
+        self.widget_selected_indices.remove(&widget_id);
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget.kind {
+            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                // B-562: the report view's topmost visible item.
+                let hwnd = widget.hwnd;
+                let count = unsafe {
+                    SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0)))
+                }
+                .0;
+                if count <= 0 {
+                    return Ok(None);
+                }
+                let top = unsafe {
+                    SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
+                }
+                .0;
+                if top < 0 {
+                    return Ok(None);
+                }
+                Ok(Some(top as usize))
+            }
+            WidgetKind::DataList | WidgetKind::ListView => {
+                const LB_GETCOUNT: u32 = 0x018B;
+                const LB_GETTOPINDEX: u32 = 0x018E;
+                let hwnd = widget.hwnd;
+                // B-568: the topmost visible row of a list box.
+                let count =
+                    unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
+                if count <= 0 {
+                    return Ok(None);
+                }
+                let top =
+                    unsafe { SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))) }
+                        .0;
+                if top < 0 {
+                    return Ok(None);
+                }
+                Ok(Some(top as usize))
+            }
+            WidgetKind::DataGrid => {
+                let hwnd = widget.hwnd;
+                unsafe {
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        GetWindowLongPtrW, GWLP_USERDATA,
+                    };
+                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
+                    if ptr.is_null() {
+                        return Ok(None);
+                    }
+                    let state = &*ptr;
+                    let row_count = state.model.row_count();
+                    if row_count == 0 {
+                        return Ok(None);
+                    }
+                    // B-568: the row whose band contains the grid's vertical
+                    // scroll offset (device pixels).
+                    let offset = grid_scroll_offset(hwnd);
+                    if offset <= 0 {
+                        return Ok(Some(0));
+                    }
+                    let heights = data_grid_row_heights(state, data_grid_window_dpi(hwnd));
+                    let tops = data_grid_prefix_tops(&heights);
+                    let row = tops.partition_point(|top| *top <= offset).saturating_sub(1);
+                    Ok(Some(row.min(row_count.saturating_sub(1))))
+                }
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget.kind {
+            WidgetKind::ListView if self.columned_list_views.contains(&widget_id) => {
+                // B-562: the report view scrolls through `LVM_SCROLL`.
+                let hwnd = widget.hwnd;
+                unsafe {
+                    list_view_scroll_to_index(hwnd, index);
+                }
+                Ok(())
+            }
+            WidgetKind::DataList | WidgetKind::ListView => {
+                const LB_SETTOPINDEX: u32 = 0x0197;
+                unsafe {
+                    SendMessageW(
+                        widget.hwnd,
+                        LB_SETTOPINDEX,
+                        Some(WPARAM(index)),
+                        Some(LPARAM(0)),
+                    );
+                }
+                Ok(())
+            }
+            WidgetKind::DataGrid => {
+                let hwnd = widget.hwnd;
+                unsafe {
+                    use windows::Win32::UI::Controls::SetScrollInfo;
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        GetScrollInfo, SB_VERT, SCROLLINFO, SIF_ALL, SIF_POS,
+                    };
+                    let state = grid_state_or_create(hwnd)?;
+                    let heights = data_grid_row_heights(&*state, data_grid_window_dpi(hwnd));
+                    let tops = data_grid_prefix_tops(&heights);
+                    let target = tops[index.min(tops.len() - 1)];
+                    let mut si = SCROLLINFO {
+                        cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                        fMask: SIF_ALL,
+                        ..Default::default()
+                    };
+                    let _ = GetScrollInfo(hwnd, SB_VERT, &mut si);
+                    let max_pos = (si.nMax - si.nPage as i32 + 1).max(0);
+                    si.fMask = SIF_POS;
+                    si.nPos = target.clamp(si.nMin, max_pos);
+                    SetScrollInfo(hwnd, SB_VERT, &si, true);
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, true);
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned())),
+        }
     }
 
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
@@ -5169,6 +5578,19 @@ impl Backend for Win32Backend {
         };
         widget.ensure_property(WidgetProperty::DataGridRows)?;
         let hwnd = widget.hwnd;
+
+        // B-568 (DX-009): an unchanged apply is free; a changed one swaps the
+        // owner-drawn grid's rows in the shared model - a pointer-level swap
+        // with no native item list - and `set_data_grid_model` preserves the
+        // selection, metric overrides and scroll position, so keyed applies
+        // never reflow.
+        if self
+            .data_grid_rows
+            .get(&widget_id)
+            .is_some_and(|applied| applied == rows)
+        {
+            return Ok(());
+        }
 
         unsafe {
             set_data_grid_rows(hwnd, rows).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -5182,7 +5604,9 @@ impl Backend for Win32Backend {
             Box::new(crate::widgets::SimpleDataGridModel {
                 rows: rows.to_vec(),
             }),
-        )
+        )?;
+        self.data_grid_rows.insert(widget_id, rows.to_vec());
+        Ok(())
     }
 
     fn set_data_grid_model(
@@ -5194,6 +5618,10 @@ impl Backend for Win32Backend {
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?
             .ensure_property(WidgetProperty::DataGridModel)?;
+
+        // B-568: a model installed through the virtual path resets the rows
+        // baseline, so the next `set_data_grid_rows` re-applies in full.
+        self.data_grid_rows.remove(&widget_id);
 
         let hwnd = self.widgets[&widget_id].hwnd;
         unsafe {
@@ -5338,9 +5766,11 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::TreeItems)?;
 
         let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+        let previous = self.data_list_items.get(&widget_id).cloned();
         unsafe {
-            set_data_list_items(widget.hwnd, &rows);
+            patch_data_list_items(widget.hwnd, previous.as_deref(), &rows);
         }
+        self.data_list_items.insert(widget_id, rows);
         Ok(())
     }
 
@@ -6169,7 +6599,7 @@ impl Backend for Win32Backend {
     }
 
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
-        let Some(system_id) = win32_stock_icon_id(role) else {
+        let Some(system_art) = win32_stock_icon(role) else {
             return Err(crate::artprov::unsupported_native_icon(
                 role,
                 size,
@@ -6181,7 +6611,16 @@ impl Backend for Win32Backend {
             .as_ref()
             .map(|theme| theme.mode)
             .unwrap_or(ThemeMode::Light);
-        unsafe { load_native_stock_icon(system_id, role, size, mode) }
+        unsafe {
+            match system_art {
+                Win32StockIcon::Shell(stock_id) => {
+                    load_shell_stock_icon(stock_id, role, size, mode)
+                }
+                Win32StockIcon::Resource(resource_id) => {
+                    load_native_stock_icon(resource_id, role, size, mode)
+                }
+            }
+        }
     }
 
     fn data_dir(&self) -> GuiResult<PathBuf> {
@@ -6517,24 +6956,44 @@ unsafe fn read_iso_date(picker_hwnd: HWND) -> Option<String> {
     ))
 }
 
-/// System-icon identifiers (`IDI_*`) for the roles Win32 ships art for.
+/// Win32 system art for one role (CAP-004d / B-581).
+enum Win32StockIcon {
+    /// Modern shell stock icon resolved through `SHGetStockIconInfo`
+    /// (Vista+): the shell owns folders, files, the trash, find, help, and
+    /// settings, so those roles get real shell art in both DPI variants.
+    Shell(SHSTOCKICONID),
+    /// Classic resource icon loaded with `LoadImageW`; kept for the roles the
+    /// shell id set has no rendition for (`Question`).
+    Resource(u16),
+}
+
+/// System art for the roles Win32 genuinely ships an icon for (B-581).
 ///
-/// Document/action roles have no system icon and return the typed capability
-/// error instead of a fabricated glyph; the portable renderer covers them on
-/// every lane.
-fn win32_stock_icon_id(role: IconRole) -> Option<u16> {
+/// The shell stock-icon table covers the modern severities plus the object and
+/// action roles the shell owns (folder, file, delete, find, help, settings);
+/// `Question` has no shell id and keeps the legacy `IDI_QUESTION` resource.
+/// Document/action verbs (New/Open/Save/Undo, …) and the navigation arrows
+/// have no system icon at all and return the typed capability error instead
+/// of a fabricated glyph — the portable renderer covers them on every lane.
+fn win32_stock_icon(role: IconRole) -> Option<Win32StockIcon> {
     match role {
-        IconRole::Application => Some(32512), // IDI_APPLICATION
-        IconRole::Error => Some(32513),       // IDI_ERROR (IDI_HAND)
-        IconRole::Question => Some(32514),    // IDI_QUESTION
-        IconRole::Warning => Some(32515),     // IDI_WARNING (IDI_EXCLAMATION)
-        IconRole::Information => Some(32516), // IDI_INFORMATION (IDI_ASTERISK)
+        IconRole::Application => Some(Win32StockIcon::Shell(SIID_APPLICATION)),
+        IconRole::Error => Some(Win32StockIcon::Shell(SIID_ERROR)),
+        IconRole::Warning => Some(Win32StockIcon::Shell(SIID_WARNING)),
+        IconRole::Information => Some(Win32StockIcon::Shell(SIID_INFO)),
+        IconRole::Question => Some(Win32StockIcon::Resource(32514)), // IDI_QUESTION
+        IconRole::Folder => Some(Win32StockIcon::Shell(SIID_FOLDER)),
+        IconRole::File => Some(Win32StockIcon::Shell(SIID_DOCNOASSOC)),
+        IconRole::Delete => Some(Win32StockIcon::Shell(SIID_DELETE)),
+        IconRole::Search => Some(Win32StockIcon::Shell(SIID_FIND)),
+        IconRole::Help => Some(Win32StockIcon::Shell(SIID_HELP)),
+        IconRole::Preferences => Some(Win32StockIcon::Shell(SIID_SETTINGS)),
         _ => None,
     }
 }
 
-/// Loads a system icon at the requested DPI variant and converts it into the
-/// shared RGBA raster (CAP-004d).
+/// Loads a classic resource icon (`IDI_*`) at the requested DPI variant and
+/// converts it into the shared RGBA raster (CAP-004d).
 unsafe fn load_native_stock_icon(
     system_id: u16,
     role: IconRole,
@@ -6564,6 +7023,50 @@ unsafe fn load_native_stock_icon(
         mode,
         // The native raster serves the requested variant directly; it carries
         // no additional density.
+        scale: 1,
+        source: IconSource::Native,
+        width,
+        height,
+        pixels,
+    })
+}
+
+/// Loads a shell stock icon at the requested DPI variant and converts it into
+/// the shared RGBA raster (B-581).
+///
+/// `SHGSI_ICON` hands the caller an `HICON` it owns, so the handle is
+/// destroyed after the pixels are copied out; the small/large shell metrics
+/// select the `IconSize` variant, and `icon_to_rgba` resamples when the
+/// system metric differs from the requested edge.
+unsafe fn load_shell_stock_icon(
+    stock_id: SHSTOCKICONID,
+    role: IconRole,
+    size: IconSize,
+    mode: ThemeMode,
+) -> GuiResult<StockIcon> {
+    let mut info = SHSTOCKICONINFO {
+        cbSize: size_of::<SHSTOCKICONINFO>() as u32,
+        ..Default::default()
+    };
+    let variant = match size {
+        IconSize::Small => SHGSI_SMALLICON,
+        IconSize::Large => SHGSI_LARGEICON,
+    };
+    SHGetStockIconInfo(stock_id, SHGSI_ICON | variant, &mut info)
+        .map_err(|error| GuiError::Backend(format!("SHGetStockIconInfo failed: {error}")))?;
+    if info.hIcon.0.is_null() {
+        return Err(GuiError::Backend(
+            "SHGetStockIconInfo returned no icon".to_owned(),
+        ));
+    }
+
+    let raster = icon_to_rgba(info.hIcon, size.pixels());
+    let _ = DestroyIcon(info.hIcon);
+    let (width, height, pixels) = raster?;
+    Ok(StockIcon {
+        role,
+        size,
+        mode,
         scale: 1,
         source: IconSource::Native,
         width,
@@ -7070,6 +7573,59 @@ unsafe fn set_data_list_items(hwnd: HWND, items: &[String]) {
     }
 }
 
+/// B-568 (DX-009): applies a new item list with the smallest native work.
+///
+/// A row whose text is unchanged is left alone; a changed row is rewritten in
+/// place (`LB_DELETESTRING` + `LB_INSERTSTRING` at the same index) so the
+/// box's selection and scroll anchor survive an update. A length change (rows
+/// inserted or removed) is the design's rebuild case - the shared keyed layer
+/// restores selection and anchor afterwards - and so is a first apply with no
+/// recorded baseline.
+unsafe fn patch_data_list_items(hwnd: HWND, previous: Option<&[String]>, items: &[String]) {
+    const LB_DELETESTRING: u32 = 0x0182;
+    const LB_GETTOPINDEX: u32 = 0x018E;
+    const LB_INSERTSTRING: u32 = 0x0181;
+    const LB_SETTOPINDEX: u32 = 0x0197;
+
+    let Some(previous) = previous.filter(|previous| previous.len() == items.len()) else {
+        set_data_list_items(hwnd, items);
+        return;
+    };
+    // The box repositions itself around the current selection when its items
+    // churn, so the top visible row is saved and restored: a text-only patch
+    // must not move the user's place (B-568).
+    let anchor = SendMessageW(hwnd, LB_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0))).0;
+    let mut patched = false;
+    for (index, (old, new)) in previous.iter().zip(items).enumerate() {
+        if old == new {
+            continue;
+        }
+        patched = true;
+        SendMessageW(hwnd, LB_DELETESTRING, Some(WPARAM(index)), Some(LPARAM(0)));
+        let value = to_wide(new);
+        SendMessageW(
+            hwnd,
+            LB_INSERTSTRING,
+            Some(WPARAM(index)),
+            Some(LPARAM(value.as_ptr() as isize)),
+        );
+    }
+    if patched && anchor >= 0 {
+        SendMessageW(
+            hwnd,
+            LB_SETTOPINDEX,
+            Some(WPARAM(anchor as usize)),
+            Some(LPARAM(0)),
+        );
+    }
+}
+
+/// Vertical scroll offset of an owner-drawn grid in device pixels (B-568).
+unsafe fn grid_scroll_offset(hwnd: HWND) -> i32 {
+    use windows::Win32::UI::WindowsAndMessaging::{GetScrollPos, SB_VERT};
+    GetScrollPos(hwnd, SB_VERT)
+}
+
 unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core::Result<()> {
     let text = serialize_data_grid_rows(rows);
     let text_w = to_wide(&text);
@@ -7501,6 +8057,20 @@ unsafe fn widget_dpi(hwnd: HWND) -> f32 {
     }
 }
 
+/// B-559 (WINDPI-001): best-effort Per-Monitor v2 declaration for processes
+/// without a DPI-aware application manifest (test binaries, downstream apps
+/// that link the library). Must be called before any window is created; the
+/// call fails with `ERROR_ACCESS_DENIED` when the awareness is already set
+/// (manifest or an earlier call), which is deliberately not an error.
+fn declare_dpi_awareness() {
+    use windows::Win32::UI::HiDpi::{
+        SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    };
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+}
+
 /// The shell's UI message font (`SystemParametersInfoW` with
 /// `SPI_GETNONCLIENTMETRICS`; Segoe UI 9pt on current Windows). Controls
 /// created outside a dialog template do not inherit it automatically - they
@@ -7538,10 +8108,34 @@ unsafe fn message_logfont() -> LOGFONTW {
 
 /// The message font scaled to `hwnd`'s DPI, ready for
 /// `CreateFontIndirectW`.
+///
+/// `SystemParametersInfoForDpi` (Windows 10 1607+) returns the shell metrics
+/// already scaled for the requested DPI, so the height is never scaled twice.
+/// B-559: since the process is Per-Monitor v2, the classic
+/// `SPI_GETNONCLIENTMETRICS` query itself returns DPI-scaled metrics, and the
+/// previous unconditional `dpi / 96` multiply then inflated every font on a
+/// scaled display; the manual scale now only runs on systems without the
+/// ForDpi query (there the process stays unaware and the query is 96-based).
 unsafe fn scaled_message_logfont(hwnd: HWND) -> LOGFONTW {
+    let dpi = widget_dpi(hwnd).max(96.0) as u32;
+    let mut metrics = NONCLIENTMETRICSW {
+        cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
+        ..Default::default()
+    };
+    let queried = windows::Win32::UI::HiDpi::SystemParametersInfoForDpi(
+        SPI_GETNONCLIENTMETRICS.0,
+        size_of::<NONCLIENTMETRICSW>() as u32,
+        Some(&mut metrics as *mut NONCLIENTMETRICSW as *mut core::ffi::c_void),
+        0,
+        dpi,
+    );
+    if queried.is_ok() {
+        return metrics.lfMessageFont;
+    }
+
     let mut logfont = message_logfont();
     let base = i32::abs(logfont.lfHeight).max(1) as f32;
-    logfont.lfHeight = -((base * widget_dpi(hwnd) / 96.0).round() as i32).max(1);
+    logfont.lfHeight = -((base * dpi as f32 / 96.0).round() as i32).max(1);
     logfont
 }
 
@@ -7827,6 +8421,167 @@ impl Win32Backend {
     /// Applies the active theme's defaults to one widget: window/input
     /// surfaces, foreground text color, typography, and the immersive title
     /// bar for windows (CAP-004b). Text-bearing controls are first switched
+    /// WINWIDGET-012a (B-562): rebuilds a `ListView`'s native control for the
+    /// mode its columns need. The shipped single-column contract is a
+    /// `LISTBOX` and the columned contract is a report-mode `SysListView32`,
+    /// so a mode change is a control swap: geometry (already device pixels),
+    /// visibility, font, background brush, accessibility snapshot, drag
+    /// properties, file-drop acceptance and tooltip carry over to the new
+    /// control, and the stored columns/rows are re-applied.
+    fn recreate_list_view_control(&mut self, widget_id: WidgetId, columned: bool) -> GuiResult<()> {
+        const WM_GETFONT: u32 = 0x0031;
+
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        let old_hwnd = widget.hwnd;
+        let hidden = self.hidden_widgets.contains(&widget_id);
+
+        let (parent, x, y, width, height, visible, font, snapshot, brush) = unsafe {
+            let parent = GetParent(old_hwnd).unwrap_or(HWND(null_mut()));
+            let mut rect = RECT::default();
+            GetWindowRect(old_hwnd, &mut rect).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let mut points = [
+                POINT {
+                    x: rect.left,
+                    y: rect.top,
+                },
+                POINT {
+                    x: rect.right,
+                    y: rect.bottom,
+                },
+            ];
+            MapWindowPoints(None, Some(parent), &mut points);
+            (
+                parent,
+                points[0].x,
+                points[0].y,
+                (points[1].x - points[0].x).max(1),
+                (points[1].y - points[0].y).max(1),
+                IsWindowVisible(old_hwnd).as_bool(),
+                SendMessageW(old_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))),
+                read_a11y_snapshot(old_hwnd),
+                GetPropW(old_hwnd, w!("NGRS_BG_BRUSH")),
+            )
+        };
+
+        let (class, style) = if columned {
+            (
+                w!("SysListView32"),
+                WS_CHILD
+                    | WS_BORDER
+                    | WS_VSCROLL
+                    | WINDOW_STYLE(LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS),
+            )
+        } else {
+            (
+                w!("LISTBOX"),
+                WS_CHILD | WS_BORDER | WS_VSCROLL | WINDOW_STYLE(LBS_NOTIFY as u32),
+            )
+        };
+        let style = if visible { style | WS_VISIBLE } else { style };
+
+        let new_hwnd = unsafe {
+            let new_hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                class,
+                PCWSTR::null(),
+                style,
+                x,
+                y,
+                width,
+                height,
+                Some(parent),
+                Some(HMENU(null_mut())),
+                Some(self.hinstance),
+                None,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+            if new_hwnd.0.is_null() {
+                return Err(creation_failure("CreateWindowExW", GetLastError().0));
+            }
+            // Keep the sibling order: the replacement sits where the old
+            // control sat, then the old control goes away.
+            let _ = SetWindowPos(
+                new_hwnd,
+                Some(old_hwnd),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+            let _ = DestroyWindow(old_hwnd);
+            new_hwnd
+        };
+
+        if let Some(widget) = self.widgets.get_mut(&widget_id) {
+            widget.hwnd = new_hwnd;
+        }
+
+        unsafe {
+            if font.0 != 0 {
+                apply_control_font(new_hwnd, HFONT(font.0 as *mut core::ffi::c_void));
+            }
+            if let Some(snapshot) = snapshot {
+                write_a11y_snapshot(new_hwnd, snapshot);
+            }
+            install_control_subclass(new_hwnd);
+            if !brush.0.is_null() {
+                let _ = SetPropW(new_hwnd, w!("NGRS_BG_BRUSH"), Some(brush));
+            }
+            if self.row_drag_sources.contains(&widget_id) {
+                let _ = SetPropW(new_hwnd, w!("NGRS_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
+            }
+            if self.file_drop_targets.contains(&widget_id) {
+                DragAcceptFiles(new_hwnd, true);
+            }
+            if hidden {
+                let _ = ShowWindow(new_hwnd, SW_HIDE);
+            }
+            if columned {
+                // Whole-row selection is the report view's parity affordance
+                // for the list contract.
+                SendMessageW(
+                    new_hwnd,
+                    LVM_SETEXTENDEDLISTVIEWSTYLE,
+                    Some(WPARAM(LVS_EX_FULLROWSELECT as usize)),
+                    Some(LPARAM(LVS_EX_FULLROWSELECT as isize)),
+                );
+            }
+            let _ = InvalidateRect(Some(new_hwnd), None, true);
+        }
+
+        if let Some(text) = self.tooltips.get(&widget_id).cloned() {
+            self.set_tooltip(widget_id, &text)?;
+        }
+
+        if columned {
+            self.columned_list_views.insert(widget_id);
+            let columns = self
+                .list_view_columns
+                .get(&widget_id)
+                .cloned()
+                .unwrap_or_default();
+            unsafe {
+                apply_list_view_columns(new_hwnd, &columns);
+            }
+            if let Some(rows) = self.list_view_rows.get(&widget_id).cloned() {
+                unsafe {
+                    apply_list_view_rows(new_hwnd, &rows);
+                }
+            }
+        } else {
+            self.columned_list_views.remove(&widget_id);
+            if let Some(items) = self.data_list_items.get(&widget_id).cloned() {
+                unsafe {
+                    set_data_list_items(new_hwnd, &items);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// to the system message font, so an unthemed run also looks native
     /// instead of falling back to the classic bitmap stock font (B-496).
     fn apply_widget_theme(
@@ -8754,7 +9509,14 @@ impl Win32Backend {
             {
                 const LBS_MULTIPLESEL: u32 = 0x0008;
                 let style = GetWindowLongW(source_hwnd, GWL_STYLE) as u32;
-                if style & LBS_MULTIPLESEL != 0 {
+                let multi_select = if is_list_view_control(source_hwnd) {
+                    // B-562: the report view is multi-select unless
+                    // `LVS_SINGLESEL` is still set.
+                    style & LVS_SINGLESEL == 0
+                } else {
+                    style & LBS_MULTIPLESEL != 0
+                };
+                if multi_select {
                     let indices = list_box_selected_indices(source_hwnd);
                     Some(UiEvent::MultiSelectionChanged { widget_id, indices })
                 } else {
@@ -8949,6 +9711,11 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
     const LB_GETSELCOUNT: u32 = 0x0190;
     const LB_GETSELITEMS: u32 = 0x0191;
 
+    if is_list_view_control(hwnd) {
+        // B-562: the columned ListView reports selection through item state.
+        return list_view_selected_indices(hwnd);
+    }
+
     let count = SendMessageW(hwnd, LB_GETSELCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
     if count <= 0 {
         return Vec::new();
@@ -8968,6 +9735,11 @@ unsafe fn list_box_selected_indices(hwnd: HWND) -> Vec<usize> {
 unsafe fn list_box_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     const LB_ITEMFROMPOINT: u32 = 0x0199;
 
+    if is_list_view_control(hwnd) {
+        // B-562: the columned ListView hit-tests through `LVM_HITTEST`.
+        return list_view_item_from_point(hwnd, x, y);
+    }
+
     let packed = ((x as u16) as usize) | (((y as u16) as usize) << 16);
     let index = SendMessageW(
         hwnd,
@@ -8983,6 +9755,11 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
     const LB_GETCURSEL: u32 = 0x0188;
     const LB_GETTEXTLEN: u32 = 0x018A;
     const LB_GETTEXT: u32 = 0x0189;
+
+    if is_list_view_control(hwnd) {
+        // B-562: the columned ListView reports selection through item state.
+        return list_view_selection(hwnd);
+    }
 
     let index = SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0 as i32;
     if index < 0 {
@@ -9007,6 +9784,282 @@ unsafe fn list_box_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
         Some(String::from_utf16_lossy(&buffer[..length])),
         Some(index as usize),
     )
+}
+
+/// True when `hwnd` is a report-mode `SysListView32` (B-562): the columned
+/// `ListView` speaks the list-view message vocabulary while the shipped
+/// single-column contract stays a `LISTBOX`.
+unsafe fn is_list_view_control(hwnd: HWND) -> bool {
+    let mut buffer = [0u16; 32];
+    let length = GetClassNameW(hwnd, &mut buffer);
+    length > 0
+        && String::from_utf16_lossy(&buffer[..length as usize])
+            .eq_ignore_ascii_case("SysListView32")
+}
+
+/// Applies column headers to a report-mode list view (WINWIDGET-012a).
+/// `ColumnSpec::width` is logical pixels and scales at the lane's DPI
+/// boundary; `None` takes the lane's default column metric. Insert-time
+/// `LVSCW_AUTOSIZE_USEHEADER` was measured to produce zero-width columns when
+/// the control is populated before its first layout (the hit-test bands came
+/// out empty), so a deterministic default is used instead.
+unsafe fn apply_list_view_columns(hwnd: HWND, columns: &[ColumnSpec]) {
+    const LVM_DELETEALLCOLUMNS: u32 = 4125; // LVM_FIRST + 29
+
+    SendMessageW(hwnd, LVM_DELETEALLCOLUMNS, Some(WPARAM(0)), Some(LPARAM(0)));
+    let dpi = data_grid_window_dpi(hwnd);
+    for (index, column) in columns.iter().enumerate() {
+        let title = to_wide(&column.title);
+        let cx = match column.width {
+            Some(width) => scale_grid_metric(width, dpi),
+            None => data_grid_default_col_width(dpi),
+        };
+        let mut item = LVCOLUMNW {
+            mask: LVCF_FMT | LVCF_WIDTH | LVCF_TEXT,
+            fmt: LVCFMT_LEFT,
+            cx,
+            pszText: PWSTR(title.as_ptr() as *mut u16),
+            cchTextMax: title.len() as i32,
+            iSubItem: index as i32,
+            ..Default::default()
+        };
+        SendMessageW(
+            hwnd,
+            LVM_INSERTCOLUMNW,
+            Some(WPARAM(index)),
+            Some(LPARAM(&mut item as *mut LVCOLUMNW as isize)),
+        );
+    }
+}
+
+/// Applies the shared row contract to a report-mode list view (B-562): every
+/// item is rebuilt (`LVM_DELETEALLITEMS` + `LVM_INSERTITEMW` +
+/// `LVM_SETITEMTEXTW` per cell). Missing trailing cells render empty and a
+/// cell beyond the column count is ignored by the control itself.
+unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
+    mark_list_view_silent(hwnd, || {
+        SendMessageW(hwnd, LVM_DELETEALLITEMS, Some(WPARAM(0)), Some(LPARAM(0)));
+        for (index, row) in rows.iter().enumerate() {
+            let first = row.first().cloned().unwrap_or_default();
+            let text = to_wide(&first);
+            let mut item = LVITEMW {
+                mask: LVIF_TEXT,
+                iItem: index as i32,
+                pszText: PWSTR(text.as_ptr() as *mut u16),
+                ..Default::default()
+            };
+            SendMessageW(
+                hwnd,
+                LVM_INSERTITEMW,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut item as *mut LVITEMW as isize)),
+            );
+            for (subitem, cell) in row.iter().enumerate().skip(1) {
+                let cell_text = to_wide(cell);
+                let mut query = LVITEMW {
+                    iItem: index as i32,
+                    iSubItem: subitem as i32,
+                    pszText: PWSTR(cell_text.as_ptr() as *mut u16),
+                    ..Default::default()
+                };
+                SendMessageW(
+                    hwnd,
+                    LVM_SETITEMTEXTW,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+                );
+            }
+        }
+    });
+}
+
+/// Runs `apply` with the list-view selection echo suppressed: programmatic
+/// state changes fire `LVN_ITEMCHANGED`, and the shared contract keeps
+/// setters silent (the `LISTBOX` path never echoes either) - B-562.
+unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
+    let _ = SetPropW(hwnd, w!("NGRS_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
+    apply();
+    let _ = RemovePropW(hwnd, w!("NGRS_LISTVIEW_SILENT"));
+}
+
+/// Selected item indices of a report-mode list view (B-562).
+unsafe fn list_view_selected_indices(hwnd: HWND) -> Vec<usize> {
+    let mut indices = Vec::new();
+    let mut index = SendMessageW(
+        hwnd,
+        LVM_GETNEXTITEM,
+        Some(WPARAM(usize::MAX)),
+        Some(LPARAM(LVNI_SELECTED as isize)),
+    )
+    .0;
+    while index >= 0 {
+        indices.push(index as usize);
+        index = SendMessageW(
+            hwnd,
+            LVM_GETNEXTITEM,
+            Some(WPARAM(index as usize)),
+            Some(LPARAM(LVNI_SELECTED as isize)),
+        )
+        .0;
+    }
+    indices
+}
+
+/// Reads a report-mode list view's cell text (B-562).
+unsafe fn list_view_item_text(hwnd: HWND, item: usize, subitem: usize) -> String {
+    let mut buffer = [0u16; 512];
+    let mut query = LVITEMW {
+        iItem: item as i32,
+        iSubItem: subitem as i32,
+        pszText: PWSTR(buffer.as_mut_ptr()),
+        cchTextMax: buffer.len() as i32,
+        ..Default::default()
+    };
+    let length = SendMessageW(
+        hwnd,
+        LVM_GETITEMTEXTW,
+        Some(WPARAM(item)),
+        Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+    )
+    .0 as usize;
+    String::from_utf16_lossy(&buffer[..length.min(buffer.len())])
+}
+
+/// The report-mode equivalent of [`list_box_selection`] (B-562).
+unsafe fn list_view_selection(hwnd: HWND) -> (Option<String>, Option<usize>) {
+    let index = SendMessageW(
+        hwnd,
+        LVM_GETNEXTITEM,
+        Some(WPARAM(usize::MAX)),
+        Some(LPARAM(LVNI_SELECTED as isize)),
+    )
+    .0;
+    if index < 0 {
+        return (None, None);
+    }
+    let index = index as usize;
+    (Some(list_view_item_text(hwnd, index, 0)), Some(index))
+}
+
+/// Hit-tests a report-mode list view for the item under `(x, y)` (B-562).
+unsafe fn list_view_item_from_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    let mut info = LVHITTESTINFO {
+        pt: POINT { x, y },
+        ..Default::default()
+    };
+    let index = SendMessageW(
+        hwnd,
+        LVM_HITTEST,
+        Some(WPARAM(0)),
+        Some(LPARAM(&mut info as *mut LVHITTESTINFO as isize)),
+    )
+    .0;
+    (index >= 0).then_some(index as usize)
+}
+
+/// Drops a report-mode list view's selection and focus from every item
+/// (B-562); `LVM_SETITEMSTATE` with `iItem == -1` applies to all items.
+unsafe fn list_view_clear_selection(hwnd: HWND) {
+    let mut query = LVITEMW {
+        stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+            LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+        ),
+        ..Default::default()
+    };
+    SendMessageW(
+        hwnd,
+        LVM_SETITEMSTATE,
+        Some(WPARAM(usize::MAX)),
+        Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+    );
+}
+
+/// Selects one item (and focuses it) in a report-mode list view (B-562).
+unsafe fn list_view_select_index(hwnd: HWND, index: usize) {
+    mark_list_view_silent(hwnd, || {
+        list_view_clear_selection(hwnd);
+        let mut query = LVITEMW {
+            state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+                LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+            ),
+            stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+                LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+            ),
+            ..Default::default()
+        };
+        SendMessageW(
+            hwnd,
+            LVM_SETITEMSTATE,
+            Some(WPARAM(index)),
+            Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+        );
+        SendMessageW(
+            hwnd,
+            windows::Win32::UI::Controls::LVM_ENSUREVISIBLE,
+            Some(WPARAM(index)),
+            Some(LPARAM(0)),
+        );
+    });
+}
+
+/// Selects several items in a report-mode list view (B-562).
+unsafe fn list_view_select_indices(hwnd: HWND, indices: &[usize]) {
+    mark_list_view_silent(hwnd, || {
+        list_view_clear_selection(hwnd);
+        for (position, index) in indices.iter().enumerate() {
+            let state = if position == 0 {
+                LVIS_SELECTED.0 | LVIS_FOCUSED.0
+            } else {
+                LVIS_SELECTED.0
+            };
+            let mut query = LVITEMW {
+                state: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(state),
+                stateMask: windows::Win32::UI::Controls::LIST_VIEW_ITEM_STATE_FLAGS(
+                    LVIS_SELECTED.0 | LVIS_FOCUSED.0,
+                ),
+                ..Default::default()
+            };
+            SendMessageW(
+                hwnd,
+                LVM_SETITEMSTATE,
+                Some(WPARAM(*index)),
+                Some(LPARAM(&mut query as *mut LVITEMW as isize)),
+            );
+        }
+    });
+}
+
+/// Scrolls a report-mode list view so `index` is the topmost visible item
+/// (B-562): the item bands are uniform enough that scrolling by the
+/// difference of the two items' rects lands the target at the top, and
+/// `LVM_SCROLL` clamps at the ends.
+unsafe fn list_view_scroll_to_index(hwnd: HWND, index: usize) {
+    let top = SendMessageW(hwnd, LVM_GETTOPINDEX, Some(WPARAM(0)), Some(LPARAM(0)))
+        .0
+        .max(0) as usize;
+    if top == index {
+        return;
+    }
+    let item_top = |item: usize| -> i32 {
+        let mut rect = RECT {
+            left: LVIR_BOUNDS as i32,
+            ..Default::default()
+        };
+        SendMessageW(
+            hwnd,
+            LVM_GETITEMRECT,
+            Some(WPARAM(item)),
+            Some(LPARAM(&mut rect as *mut RECT as isize)),
+        );
+        rect.top
+    };
+    let delta = item_top(index) - item_top(top);
+    SendMessageW(
+        hwnd,
+        LVM_SCROLL,
+        Some(WPARAM(0)),
+        Some(LPARAM(delta as isize)),
+    );
 }
 
 /// `shlwapi.h` dropdown flag read from `IAutoCompleteDropDown::
@@ -10290,9 +11343,10 @@ mod tests {
         Some(acc_name(&target_object, &variant_i4(0)))
     }
 
-    /// CAP-004d runtime evidence: the native tier resolves system art for the
-    /// severity roles in both DPI variants, reports honest capability flags,
-    /// and returns the typed capability error for roles without system art.
+    /// CAP-004d runtime evidence: the native tier resolves shell stock art
+    /// for the object/action roles plus the severity roles in both DPI
+    /// variants, reports honest capability flags, and returns the typed
+    /// capability error for roles without system art (B-581).
     #[test]
     fn native_stock_icons_resolve_system_art_and_reject_unmapped_roles() {
         let _guard = native_test_guard();
@@ -10310,6 +11364,12 @@ mod tests {
             IconRole::Error,
             IconRole::Question,
             IconRole::Application,
+            IconRole::Folder,
+            IconRole::File,
+            IconRole::Delete,
+            IconRole::Search,
+            IconRole::Help,
+            IconRole::Preferences,
         ] {
             for size in IconSize::ALL {
                 let icon = ui
@@ -10333,15 +11393,19 @@ mod tests {
             }
         }
 
-        let err = ui
-            .native_stock_icon(IconRole::New, IconSize::Small)
-            .expect_err("document roles have no Win32 system icon");
-        match err {
-            GuiError::UnsupportedCapability(message) => {
-                assert!(message.contains("new"), "message: {message}");
-                assert!(message.contains("small"), "message: {message}");
+        // Document/action verbs and the navigation arrows have no Win32
+        // system art; the refusal must stay typed and name the role.
+        for role in [IconRole::New, IconRole::Undo, IconRole::NavigateBack] {
+            let err = ui
+                .native_stock_icon(role, IconSize::Small)
+                .expect_err("role has no Win32 system icon");
+            match err {
+                GuiError::UnsupportedCapability(message) => {
+                    assert!(message.contains(role.as_str()), "message: {message}");
+                    assert!(message.contains("small"), "message: {message}");
+                }
+                other => panic!("expected UnsupportedCapability, got {other:?}"),
             }
-            other => panic!("expected UnsupportedCapability, got {other:?}"),
         }
     }
 
@@ -10431,6 +11495,22 @@ mod tests {
             "split panes grow into the available height: left={left_height} right={right_height}"
         );
 
+        // B-555: an unset `split_ratio` opens at 50% (GTK B-546 parity): the
+        // first pane takes half the split pane's own width and the second the
+        // remainder after the flow gap.
+        let split_rect = rect_of(split);
+        let split_width = split_rect.right - split_rect.left;
+        let expected_left = split_position(50, split_width);
+        assert!(
+            (left_width - expected_left).abs() <= 2,
+            "unset ratio splits the pane evenly: left={left_width} expected={expected_left} split={split_width}"
+        );
+        assert_eq!(
+            left_width + right_width + AUTO_LAYOUT_GAP,
+            split_width,
+            "the panes partition the split pane plus the flow gap"
+        );
+
         // Container children fill the cross axis of their parent.
         let column_rect = rect_of(column);
         assert_eq!(
@@ -10438,6 +11518,667 @@ mod tests {
             client_width,
             "column fills the window client width"
         );
+    }
+
+    /// B-555: `split_ratio` is the portable 0..=100 percentage; the Win32
+    /// lane maps it onto the pane's own main-axis extent exactly like the GTK
+    /// lane (B-546).
+    #[test]
+    fn split_position_maps_the_percentage_onto_the_extent() {
+        assert_eq!(split_position(30, 600), 180);
+        assert_eq!(split_position(0, 860), 0);
+        assert_eq!(split_position(100, 860), 860);
+        assert_eq!(split_position(50, 1), 0);
+        assert_eq!(split_position(100, 1_000_000), 1_000_000);
+    }
+
+    /// B-555 runtime evidence: an explicit `split_ratio` gives the first flow
+    /// child that percentage of the pane's own main axis instead of the
+    /// natural-size flow (ratio 30 beats the 320 px `DataList` default), the
+    /// panes still partition the pane with the flow gap, and ratio 100 clamps
+    /// so the trailing pane keeps the engine's 1 px floor.
+    #[test]
+    fn split_pane_ratio_sets_the_first_pane_share() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsSplitRatioSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Split ratio"))
+            .expect("window");
+        ui.set_size(window, 500, 420).expect("window size");
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |spec| {
+                spec.split_ratio = Some(30);
+            })
+            .expect("split");
+        let left = ui.create(WidgetKind::DataList, None).expect("left");
+        let right = ui.create(WidgetKind::ListView, None).expect("right");
+        let clamped = ui
+            .create_with(WidgetKind::SplitPane, |spec| {
+                spec.split_ratio = Some(100);
+            })
+            .expect("clamped split");
+        let first = ui.create(WidgetKind::DataList, None).expect("first");
+        let trailing = ui.create(WidgetKind::ListView, None).expect("trailing");
+        for (parent, child) in [
+            (window, split),
+            (split, left),
+            (split, right),
+            (window, clamped),
+            (clamped, first),
+            (clamped, trailing),
+        ] {
+            ui.attach(parent, child).expect("attach");
+        }
+        ui.show(window).expect("show");
+
+        let rect_of = |id: WidgetId| {
+            let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+            let mut rect = RECT::default();
+            unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+            rect
+        };
+        let width_of = |id: WidgetId| {
+            let rect = rect_of(id);
+            rect.right - rect.left
+        };
+
+        // The ratio beats the natural sizes: the left pane's 320 px DataList
+        // default would otherwise dominate the 30% share.
+        let split_width = width_of(split);
+        let left_rect = rect_of(left);
+        let right_rect = rect_of(right);
+        let left_width = width_of(left);
+        let right_width = width_of(right);
+        let expected_left = split_position(30, split_width);
+        assert!(
+            (left_width - expected_left).abs() <= 2,
+            "ratio 30 gives the first pane 30%: left={left_width} expected={expected_left} split={split_width}"
+        );
+        assert_eq!(
+            left_width + right_width + AUTO_LAYOUT_GAP,
+            split_width,
+            "the panes partition the split pane plus the flow gap"
+        );
+        assert!(
+            left_width < right_width,
+            "the ratio reverses the natural-size ordering: left={left_width} right={right_width}"
+        );
+        assert_eq!(left_rect.top, right_rect.top, "panes share a top edge");
+        assert!(
+            right_rect.left >= left_rect.right,
+            "panes stay side by side: left={left_rect:?} right={right_rect:?}"
+        );
+
+        // Ratio 100 clamps so the trailing pane keeps the 1 px engine floor
+        // instead of collapsing to nothing.
+        let clamped_width = width_of(clamped);
+        let first_width = width_of(first);
+        let trailing_width = width_of(trailing);
+        assert_eq!(
+            first_width + trailing_width + AUTO_LAYOUT_GAP,
+            clamped_width,
+            "ratio 100 still partitions the pane plus the flow gap"
+        );
+        assert!(
+            trailing_width >= 1,
+            "the trailing pane keeps a 1 px floor: trailing={trailing_width}"
+        );
+        assert!(
+            first_width > 0 && first_width > trailing_width,
+            "the first pane takes the clamped majority: first={first_width} trailing={trailing_width}"
+        );
+    }
+
+    /// B-568 (DX-009a) runtime evidence: the Win32 keyed-collection
+    /// capabilities on a `DataList` - `visible_anchor_index`/`scroll_to_row`
+    /// read and move the top visible row, a same-length apply patches changed
+    /// rows in place (selection and scroll survive; a reset + refill would
+    /// drop both), and `clear_selection` drops the native selection and
+    /// reports the shared clear shape.
+    #[test]
+    fn keyed_list_clear_anchor_and_in_place_patch() {
+        const LB_GETCURSEL: u32 = 0x0188;
+        const LB_GETTOPINDEX: u32 = 0x018E;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsKeyedListSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Keyed list"))
+            .expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        let items: Vec<String> = (0..40).map(|index| format!("row {index}")).collect();
+        ui.set_data_list_items(list, &items).expect("items");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
+        let send = |msg: u32, wparam: usize| unsafe {
+            SendMessageW(hwnd, msg, Some(WPARAM(wparam)), Some(LPARAM(0))).0
+        };
+
+        // The box opens at the top; scrolling reports the new anchor.
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(0)
+        );
+        ui.backend_mut().scroll_to_row(list, 17).expect("scroll");
+        assert_eq!(
+            send(LB_GETTOPINDEX, 0),
+            17,
+            "scroll_to_row moves the native top index"
+        );
+        assert_eq!(
+            ui.backend().visible_anchor_index(list).expect("anchor"),
+            Some(17)
+        );
+
+        // In-place patch: only the changed row is rewritten, so an existing
+        // selection and the scroll anchor survive a same-length apply - a
+        // reset + refill would drop both. The selected row sits inside the
+        // visible band so `LB_SETCURSEL` does not scroll to it.
+        ui.set_selected_index(list, 20).expect("select");
+        assert_eq!(
+            send(LB_GETCURSEL, 0),
+            20,
+            "the selection is applied natively"
+        );
+        let mut updated = items.clone();
+        updated[25] = "row 25 (updated)".to_owned();
+        ui.set_data_list_items(list, &updated).expect("patch");
+        assert_eq!(
+            send(LB_GETCURSEL, 0),
+            20,
+            "the native selection survives an in-place patch"
+        );
+        assert_eq!(
+            send(LB_GETTOPINDEX, 0),
+            17,
+            "the native scroll anchor survives an in-place patch"
+        );
+
+        // Drain show-time events so the clear shape is the next one out.
+        while ui.poll_event().expect("poll").is_some() {}
+
+        ui.clear_selection(list).expect("clear");
+        assert_eq!(
+            send(LB_GETCURSEL, 0),
+            -1,
+            "clear_selection leaves no current row"
+        );
+        assert!(
+            matches!(
+                ui.poll_event().expect("poll"),
+                Some(UiEvent::SelectionChanged {
+                    widget_id,
+                    selected: None,
+                    index: None
+                }) if widget_id == list
+            ),
+            "clear_selection emits SelectionChanged with no selection"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// B-568 (DX-009a) runtime evidence (DataGrid half): `clear_selection`
+    /// drops the grid's cell selection, `visible_anchor_index`/`scroll_to_row`
+    /// read and move the scroll offset in device pixels, and a changed row
+    /// apply preserves the grid's scroll position.
+    #[test]
+    fn keyed_grid_clear_anchor_and_scroll() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_VERT, SCROLLINFO, SIF_POS,
+        };
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsKeyedGridSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Keyed grid"))
+            .expect("window");
+        ui.set_size(window, 460, 260).expect("window size");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach");
+        let rows: Vec<Vec<String>> = (0..40)
+            .map(|row| vec![format!("r{row}"), format!("c{row}")])
+            .collect();
+        ui.set_data_grid_rows(grid, &rows).expect("rows");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let row_height = data_grid_default_row_height(data_grid_window_dpi(hwnd));
+        let scroll_pos = || {
+            let mut info = SCROLLINFO {
+                cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+                fMask: SIF_POS,
+                ..Default::default()
+            };
+            unsafe {
+                let _ = GetScrollInfo(hwnd, SB_VERT, &mut info);
+            }
+            info.nPos
+        };
+
+        assert_eq!(
+            ui.backend().visible_anchor_index(grid).expect("anchor"),
+            Some(0)
+        );
+        ui.backend_mut().scroll_to_row(grid, 6).expect("scroll");
+        assert_eq!(
+            scroll_pos(),
+            6 * row_height,
+            "the grid scrolls to the row's device offset"
+        );
+        assert_eq!(
+            ui.backend().visible_anchor_index(grid).expect("anchor"),
+            Some(6)
+        );
+
+        // A cell selection is dropped through the shared capability.
+        unsafe {
+            let state = grid_state_or_create(hwnd).expect("grid state");
+            (*state).selection.insert((1, 0));
+        }
+        ui.clear_selection(grid).expect("clear");
+        unsafe {
+            let state = grid_state_or_create(hwnd).expect("grid state");
+            assert!(
+                (*state).selection.is_empty(),
+                "clear_selection drops the grid's cell selection"
+            );
+        }
+
+        // A changed row apply preserves the scroll position (the owner-drawn
+        // grid has no native item list to reset).
+        let mut changed = rows.clone();
+        changed[30] = vec!["r30".to_owned(), "changed".to_owned()];
+        ui.set_data_grid_rows(grid, &changed).expect("apply");
+        assert_eq!(
+            scroll_pos(),
+            6 * row_height,
+            "a changed apply keeps the grid's scroll offset"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// B-568 end-to-end on the real lane: `Ui::set_rows_keyed` follows the
+    /// selected key through an update, re-anchors the top row by key through
+    /// the lane's `scroll_anchor` capability, and clears natively when the
+    /// selected key is removed - the Win32 half of the DX-009 integration the
+    /// Mock suite covers.
+    #[test]
+    fn keyed_apply_follows_selection_and_anchor_on_win32() {
+        use crate::{RowKey, RowSet};
+        const LB_GETCURSEL: u32 = 0x0188;
+        const LB_GETTOPINDEX: u32 = 0x018E;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsKeyedApplySmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Keyed apply"))
+            .expect("window");
+        ui.set_size(window, 420, 300).expect("window size");
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.attach(window, list).expect("attach");
+
+        let rows: Vec<RowSet> = (0..40u64)
+            .map(|n| {
+                let text = format!("row {n}");
+                RowSet::new(n, &[text.as_str()])
+            })
+            .collect();
+        ui.set_rows_keyed(list, &rows).expect("keyed rows");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
+        let send = |msg: u32, wparam: usize| unsafe {
+            SendMessageW(hwnd, msg, Some(WPARAM(wparam)), Some(LPARAM(0))).0
+        };
+
+        // Park the selection and the anchor inside the visible band.
+        ui.set_selected_index(list, 20).expect("select");
+        ui.backend_mut().scroll_to_row(list, 17).expect("anchor");
+
+        // A text-only update keeps both: the lane patches the changed row in
+        // place, and the shared layer re-anchors by key.
+        let mut updated = rows.clone();
+        updated[25] = RowSet::new(25, &["row 25 (updated)"]);
+        let delta = ui.set_rows_keyed(list, &updated).expect("update");
+        assert_eq!(delta.updated, 1, "one row's cells changed");
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(20)));
+        assert_eq!(ui.visible_anchor(list).expect("anchor"), Some(RowKey(17)));
+        assert_eq!(send(LB_GETCURSEL, 0), 20, "the selected key keeps its row");
+        assert_eq!(
+            send(LB_GETTOPINDEX, 0),
+            17,
+            "the anchor key keeps the top row"
+        );
+
+        // Removing the selected key clears the native selection through the
+        // lane's `clear_selection` capability.
+        let trimmed: Vec<RowSet> = updated
+            .iter()
+            .filter(|row| row.key != RowKey(20))
+            .cloned()
+            .collect();
+        ui.set_rows_keyed(list, &trimmed).expect("remove selected");
+        assert_eq!(ui.selected_row_key(list), None);
+        assert_eq!(
+            send(LB_GETCURSEL, 0),
+            -1,
+            "the removed key clears the native selection"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// B-562 (WINWIDGET-012a) runtime evidence: `set_list_columns` swaps the
+    /// shipped `LISTBOX` for a report-mode `SysListView32` whose headers,
+    /// per-cell text, selection and multi-select follow the shared column
+    /// contract, and an empty column list swaps back to the single-column
+    /// contract.
+    #[test]
+    fn columned_list_view_renders_columns_cells_and_multi_selection() {
+        const LB_GETCOUNT: u32 = 0x018B;
+        const LB_GETCURSEL: u32 = 0x0188;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsColumnedListSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Columned list"))
+            .expect("window");
+        ui.set_size(window, 460, 260).expect("window size");
+        let list = ui.create(WidgetKind::ListView, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        ui.set_data_list_items(list, &["one".to_owned(), "two".to_owned()])
+            .expect("single-column items");
+        ui.show(window).expect("show");
+
+        let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
+        assert!(
+            !unsafe { is_list_view_control(hwnd) },
+            "the shipped path is a LISTBOX"
+        );
+
+        // Columns arrive: the control becomes a report-mode list view with
+        // the header text and the DPI-scaled width per `ColumnSpec`.
+        ui.set_list_columns(
+            list,
+            &[
+                ColumnSpec::new("Name").with_width(140),
+                ColumnSpec::new("Count").with_width(90),
+            ],
+        )
+        .expect("columns");
+        let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
+        assert!(
+            unsafe { is_list_view_control(hwnd) },
+            "columns swap in a SysListView32"
+        );
+
+        let dpi = data_grid_window_dpi(hwnd);
+        let column = |index: usize| -> (String, i32) {
+            let mut title = [0u16; 128];
+            let mut query = LVCOLUMNW {
+                mask: LVCF_TEXT | LVCF_WIDTH,
+                pszText: PWSTR(title.as_mut_ptr()),
+                cchTextMax: title.len() as i32,
+                ..Default::default()
+            };
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    LVM_GETCOLUMNW,
+                    Some(WPARAM(index)),
+                    Some(LPARAM(&mut query as *mut LVCOLUMNW as isize)),
+                );
+            }
+            let end = title
+                .iter()
+                .position(|unit| *unit == 0)
+                .unwrap_or(title.len());
+            (String::from_utf16_lossy(&title[..end]), query.cx)
+        };
+        assert_eq!(column(0), ("Name".to_owned(), scale_grid_metric(140, dpi)));
+        assert_eq!(column(1), ("Count".to_owned(), scale_grid_metric(90, dpi)));
+        let mut probe = LVCOLUMNW {
+            mask: LVCF_TEXT,
+            ..Default::default()
+        };
+        let has_third = unsafe {
+            SendMessageW(
+                hwnd,
+                LVM_GETCOLUMNW,
+                Some(WPARAM(2)),
+                Some(LPARAM(&mut probe as *mut LVCOLUMNW as isize)),
+            )
+        }
+        .0 != 0;
+        assert!(!has_third, "exactly two columns, in order");
+
+        // Rows: cells land per column; a missing trailing cell renders empty.
+        ui.set_list_rows(
+            list,
+            &[
+                vec!["alpha".to_owned(), "1".to_owned()],
+                vec!["beta".to_owned()],
+                vec!["gamma".to_owned(), "3".to_owned(), "ignored".to_owned()],
+            ],
+        )
+        .expect("rows");
+        let count =
+            unsafe { SendMessageW(hwnd, LVM_GETITEMCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
+        assert_eq!(count, 3, "one item per row");
+        unsafe {
+            assert_eq!(list_view_item_text(hwnd, 0, 0), "alpha");
+            assert_eq!(list_view_item_text(hwnd, 0, 1), "1");
+            assert_eq!(list_view_item_text(hwnd, 1, 0), "beta");
+            assert_eq!(
+                list_view_item_text(hwnd, 1, 1),
+                "",
+                "a missing cell renders empty"
+            );
+            assert_eq!(list_view_item_text(hwnd, 2, 1), "3");
+        }
+
+        // Selection: programmatic single/multi-select drive item state, and
+        // multi-select leaves single-select mode.
+        ui.set_selected_index(list, 1).expect("select");
+        assert_eq!(unsafe { list_view_selected_indices(hwnd) }, vec![1]);
+        ui.set_selected_indices(list, &[0, 2]).expect("multi");
+        assert_eq!(unsafe { list_view_selected_indices(hwnd) }, vec![0, 2]);
+        let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32;
+        assert_eq!(style & LVS_SINGLESEL, 0, "multi-select drops LVS_SINGLESEL");
+
+        // An empty column list returns the shipped single-column contract.
+        ui.set_list_columns(list, &[]).expect("clear columns");
+        let hwnd = ui.backend().widgets.get(&list).expect("widget").hwnd;
+        assert!(
+            !unsafe { is_list_view_control(hwnd) },
+            "the swap returns a LISTBOX"
+        );
+        let items = unsafe { SendMessageW(hwnd, LB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
+        assert_eq!(items, 2, "the single-column items are restored");
+        ui.set_selected_index(list, 0).expect("select");
+        let selected =
+            unsafe { SendMessageW(hwnd, LB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))) }.0;
+        assert_eq!(selected, 0, "the list-box selection path is live again");
+
+        ui.remove(window).ok();
+    }
+
+    /// B-562 runtime evidence (event parity): the report view reports user
+    /// selection and activation through the same `UiEvent` shapes as the
+    /// `LISTBOX` path, programmatic setters stay silent, and the shared row
+    /// drag arms from the control subclass with the selected row as payload.
+    #[test]
+    fn columned_list_view_reports_selection_activation_and_drag() {
+        const WM_NOTIFY: u32 = 0x004E;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsColumnedEventsSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Columned events"))
+            .expect("window");
+        ui.set_size(window, 460, 260).expect("window size");
+        let list = ui.create(WidgetKind::ListView, None).expect("list");
+        ui.attach(window, list).expect("attach");
+        ui.set_list_columns(list, &[ColumnSpec::new("Name"), ColumnSpec::new("Count")])
+            .expect("columns");
+        ui.set_list_rows(
+            list,
+            &[
+                vec!["alpha".to_owned(), "1".to_owned()],
+                vec!["beta".to_owned(), "2".to_owned()],
+            ],
+        )
+        .expect("rows");
+        ui.show(window).expect("show");
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
+
+        // Drain show-time events, then prove the programmatic setter is
+        // silent (the echo-free contract the `LISTBOX` path keeps).
+        while ui.poll_event().expect("poll").is_some() {}
+        ui.set_selected_index(list, 1).expect("select");
+        let mut echo = false;
+        for _ in 0..8 {
+            match ui.poll_event().expect("poll") {
+                Some(UiEvent::SelectionChanged { widget_id, .. }) if widget_id == list => {
+                    echo = true;
+                }
+                Some(_) => {}
+                None => break,
+            }
+        }
+        assert!(!echo, "programmatic selection stays silent");
+
+        // A user selection arrives as `WM_NOTIFY` (LVN_ITEMCHANGED with a
+        // selected-state delta) and maps to `SelectionChanged`.
+        let mut notify = NMLISTVIEW {
+            hdr: NMHDR {
+                hwndFrom: list_hwnd,
+                idFrom: 0,
+                code: LVN_ITEMCHANGED,
+            },
+            iItem: 1,
+            uNewState: LVIS_SELECTED.0,
+            uOldState: 0,
+            uChanged: LVIF_STATE,
+            ..Default::default()
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_NOTIFY,
+                Some(WPARAM(list_hwnd.0 as usize)),
+                Some(LPARAM(&mut notify as *mut NMLISTVIEW as isize)),
+            );
+        }
+        let mut selection = None;
+        for _ in 0..64 {
+            match ui.poll_event().expect("poll") {
+                Some(UiEvent::SelectionChanged {
+                    widget_id, index, ..
+                }) if widget_id == list => {
+                    selection = index;
+                    break;
+                }
+                Some(_) | None => {}
+            }
+        }
+        assert_eq!(
+            selection,
+            Some(1),
+            "the report view reports the selected row"
+        );
+
+        // A double-click (NM_DBLCLK) activates the selected row.
+        let mut double = NMLISTVIEW {
+            hdr: NMHDR {
+                hwndFrom: list_hwnd,
+                idFrom: 0,
+                code: NM_DBLCLK,
+            },
+            iItem: 1,
+            ..Default::default()
+        };
+        unsafe {
+            SendMessageW(
+                window_hwnd,
+                WM_NOTIFY,
+                Some(WPARAM(list_hwnd.0 as usize)),
+                Some(LPARAM(&mut double as *mut NMLISTVIEW as isize)),
+            );
+        }
+        let mut activated = None;
+        for _ in 0..64 {
+            match ui.poll_event().expect("poll") {
+                Some(UiEvent::Activated { widget_id, index }) if widget_id == list => {
+                    activated = Some(index);
+                    break;
+                }
+                Some(_) | None => {}
+            }
+        }
+        assert_eq!(activated, Some(Some(1)), "a double-click reports Activated");
+
+        // Row drag: the report view carries the shared drag-source marker,
+        // and the payload helpers (hit test + selection read) resolve its
+        // rows, so the subclass's threshold path arms exactly as it does for
+        // the list-box contract. A synthetic press cannot reach the arming
+        // step on this control class: the list view releases capture when
+        // the physical button is up (measured: back-to-back
+        // `WM_CAPTURECHANGED` right after a synthetic press, which disarms
+        // the shared press marker), so synthetic drag-start coverage stays
+        // with the list-box drag test and this test pins the report-side
+        // pieces.
+        ui.set_row_drag(list, true, false).expect("drag source");
+        assert!(
+            unsafe { !GetPropW(list_hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() },
+            "the report view carries the drag-source marker"
+        );
+        ui.set_selected_index(list, 1).expect("select");
+        let mut rect = RECT {
+            left: LVIR_BOUNDS as i32,
+            ..Default::default()
+        };
+        unsafe {
+            SendMessageW(
+                list_hwnd,
+                LVM_GETITEMRECT,
+                Some(WPARAM(1)),
+                Some(LPARAM(&mut rect as *mut RECT as isize)),
+            );
+        }
+        let x = rect.left + 8;
+        let y = (rect.top + rect.bottom) / 2;
+        assert_eq!(
+            unsafe { list_box_item_from_point(list_hwnd, x, y) },
+            Some(1),
+            "hit-testing maps the pointer to the report row"
+        );
+        assert_eq!(
+            unsafe { list_box_selected_indices(list_hwnd) },
+            vec![1],
+            "the drag payload resolves the selected report row"
+        );
+
+        ui.remove(window).ok();
     }
 
     /// B-352 runtime evidence: plain vertical and horizontal containers place
@@ -13490,11 +15231,12 @@ mod tests {
     /// three ways) tile the row with no overlap and no gap beyond the single
     /// truncation pixel.
     ///
-    /// Not proven here: the host runs at its actual DPI (96 on this machine),
-    /// so the 144-DPI figures come from the lane's DPI-parameterized mapping
-    /// rather than from changed system scaling, which a test cannot set. A
-    /// full 150%-scaled end-to-end run (144-DPI monitor or CI lane) is filed
-    /// as a wave-2b row.
+    /// Not proven here: the exact 144-DPI figures come from the lane's
+    /// DPI-parameterized mapping rather than from changed system scaling,
+    /// which a test cannot set (the authoring host is at 125%/120 DPI; B-548
+    /// added the real-scale run and B-558 tracks a true 150% host). Since
+    /// B-559 the process is Per-Monitor v2, so this window reports the host's
+    /// real DPI instead of the virtualized 96.
     #[test]
     fn win32_layout_scaling_drift() {
         use crate::declarative::{Button as DeclButton, Container as DeclContainer};
@@ -13722,20 +15464,20 @@ mod tests {
     /// B-548 (LAYOUT-004b) evidence: the full logical-to-device pipeline run
     /// against real native state at the hosting display's true scale.
     ///
-    /// The test process (like the examples) declares no DPI awareness, so its
-    /// windows report the virtualized 96 DPI; this test scopes its thread to
-    /// Per-Monitor v2 and creates the windows under that context, which makes
-    /// `GetDpiForWindow` report the display's real DPI — 120 on the authoring
-    /// host (125%), 144 on a 150% host, the provisioning B-548 asks for. The
-    /// grid's DPI-scaled defaults then travel the production path to a real
-    /// control and are read back from the native scroll ranges, so the
-    /// device-space outcome is asserted end-to-end; on a host that really
-    /// reports 144 the exact 1.5x numbers are asserted directly.
+    /// Since B-559 the process declares Per-Monitor v2 before any window
+    /// exists, so windows created through the backend report the display's
+    /// real DPI — 120 on the authoring host (125%), 144 on a 150% host, the
+    /// provisioning B-548 asks for; a thread scoped to `UNAWARE` still sees
+    /// windows' virtualized 96 as the contrast. The grid's DPI-scaled
+    /// defaults then travel the production path to a real control and are
+    /// read back from the native scroll ranges, so the device-space outcome
+    /// is asserted end-to-end; on a host that really reports 144 the exact
+    /// 1.5x numbers are asserted directly.
     #[test]
     fn win32_layout_scaling_real_dpi_end_to_end() {
         use windows::Win32::UI::HiDpi::{
             GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
-            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
         };
         use windows::Win32::UI::WindowsAndMessaging::{
             GetScrollInfo, SB_HORZ, SB_VERT, SCROLLBAR_CONSTANTS, SCROLLINFO, SIF_RANGE,
@@ -13764,8 +15506,12 @@ mod tests {
         let backend = Win32Backend::new("NgrsScalingRealDpiSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
-        // What the unaware process (and every example binary today) sees.
+        // What a thread scoped to unaware still sees (Windows' virtualized
+        // 96 on a scaled display).
+        let previous_unaware =
+            unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
         let virtualized_dpi = unsafe { GetDpiForSystem() };
+        unsafe { SetThreadDpiAwarenessContext(previous_unaware) };
 
         let previous =
             unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
@@ -13825,6 +15571,129 @@ mod tests {
             assert_eq!(col_width, 180, "120 logical px at 150%");
             assert_eq!(vertical, 36 * ROWS as i32);
             assert_eq!(horizontal, 360);
+        }
+
+        ui.remove(grid).ok();
+        ui.remove(window).ok();
+    }
+
+    /// B-559 (WINDPI-001) runtime evidence: creating a backend declares
+    /// Per-Monitor v2 for the process before any window exists.
+    ///
+    /// The declaration is observable on a scaled host: a thread scoped to
+    /// `UNAWARE` still sees the virtualized 96, while the process default
+    /// equals the Per-Monitor v2 reading — an unaware process would report 96
+    /// there (the equality also holds on a 100% host). A window and DataGrid
+    /// created through the backend then report the display's real DPI, the
+    /// DPI-scaled grid metrics travel the production path to the native
+    /// scroll ranges, and the message font scales exactly once (121% of the
+    /// 96-DPI height would be the double-scaling bug B-559 removed).
+    #[test]
+    fn dpi_awareness_is_declared_for_backend_windows() {
+        use windows::Win32::UI::HiDpi::{
+            GetDpiForSystem, GetDpiForWindow, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_CONTEXT_UNAWARE,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetScrollInfo, SB_VERT, SCROLLINFO, SIF_RANGE,
+        };
+
+        /// Restores the thread's DPI awareness context even when an assertion
+        /// unwinds.
+        struct ThreadDpiContext(DPI_AWARENESS_CONTEXT);
+        impl Drop for ThreadDpiContext {
+            fn drop(&mut self) {
+                unsafe { SetThreadDpiAwarenessContext(self.0) };
+            }
+        }
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsDpiAwarenessSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        // `Win32Backend::new` already declared Per-Monitor v2; the thread
+        // scopes below only read the two contrasted contexts.
+        let previous = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
+        let unaware_system_dpi = unsafe { GetDpiForSystem() };
+        let unaware_font_height = unsafe { message_logfont().lfHeight };
+        unsafe { SetThreadDpiAwarenessContext(previous) };
+        let declared_system_dpi = unsafe { GetDpiForSystem() };
+        let pmv2_system_dpi = {
+            let _context = ThreadDpiContext(unsafe {
+                SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+            });
+            unsafe { GetDpiForSystem() }
+        };
+        assert_eq!(
+            declared_system_dpi, pmv2_system_dpi,
+            "the process default is Per-Monitor v2 (unaware reads {unaware_system_dpi})"
+        );
+        assert!(
+            unaware_system_dpi <= declared_system_dpi,
+            "awareness only raises the reported DPI: {unaware_system_dpi} -> {declared_system_dpi}"
+        );
+
+        // A window and grid created through the backend report the display's
+        // real DPI; the grid's DPI-scaled defaults reach the native ranges.
+        let window = ui
+            .create(WidgetKind::Window, Some("Dpi awareness"))
+            .expect("window");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach");
+        ui.show(window).expect("show");
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+        let window_dpi = unsafe { GetDpiForWindow(grid_hwnd) };
+        assert!(
+            window_dpi >= 96,
+            "the aware window reports its display's DPI ({window_dpi})"
+        );
+
+        const ROWS: usize = 40;
+        let rows: Vec<Vec<String>> = (0..ROWS)
+            .map(|row| vec![format!("row {row}"), format!("cell {row}")])
+            .collect();
+        ui.set_data_grid_rows(grid, &rows).expect("rows");
+        let row_height = data_grid_default_row_height(window_dpi);
+        let col_width = data_grid_default_col_width(window_dpi);
+        let mut info = SCROLLINFO {
+            cbSize: std::mem::size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_RANGE,
+            ..Default::default()
+        };
+        unsafe { GetScrollInfo(grid_hwnd, SB_VERT, &mut info) }.expect("GetScrollInfo");
+        let vertical = info.nMax + 1;
+        assert_eq!(
+            vertical,
+            row_height * ROWS as i32,
+            "the native vertical range is the DPI-scaled row total"
+        );
+
+        // The message font scales once: at the window DPI, not twice.
+        let scaled = unsafe { scaled_message_logfont(grid_hwnd) };
+        let base = i32::abs(unaware_font_height).max(1);
+        let single_scale = -(((base * window_dpi as i32) as f32 / 96.0).round() as i32).max(1);
+        assert!(
+            (scaled.lfHeight - single_scale).abs() <= 1,
+            "the message font height {} is the 96-DPI height {base} scaled once to {window_dpi} DPI (expected {single_scale}; scaling the already-scaled height again was the B-559 bug)",
+            scaled.lfHeight
+        );
+
+        eprintln!(
+            "B-559 evidence: unaware system DPI {unaware_system_dpi}, declared {declared_system_dpi}, \
+             window {window_dpi}; row height {row_height} device px; column width {col_width} device px; \
+             vertical range {vertical} device px; message font {} px (96-DPI base {base})",
+            scaled.lfHeight
+        );
+
+        // This 125% authoring host closes the row's acceptance numbers.
+        if window_dpi == 120 {
+            assert_eq!(row_height, 30, "24 logical px at 125%");
+            assert_eq!(col_width, 150, "120 logical px at 125%");
+            assert_eq!(vertical, 30 * ROWS as i32);
+            assert_eq!(
+                scaled.lfHeight, -15,
+                "Segoe UI 9pt at 125% (double scaling gives -19)"
+            );
         }
 
         ui.remove(grid).ok();

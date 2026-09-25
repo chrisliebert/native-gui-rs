@@ -34,9 +34,42 @@ use std::rc::Rc;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, IconRole, ToolDisplay,
+    ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
 };
+
+/// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
+/// by the toolbar, the event loop, and the locale switch.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_UNDO: ToolId = ToolId(1);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_REDO: ToolId = ToolId(2);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_OPEN: ToolId = ToolId(3);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_NEW_TAB: ToolId = ToolId(4);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_CLOSE_TAB: ToolId = ToolId(5);
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -95,26 +128,35 @@ fn main() {
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("column direction");
 
+    // NPC-008e toolbar adoption (B-394): undo/redo/open/new-tab/close-tab are
+    // a real `WidgetKind::Toolbar` with stable tool ids. Undo, redo, and open
+    // carry art-provider icons (ARTPROV-UI-003); the tab tools stay text-only
+    // because no shipped role describes tab management. The native file
+    // chooser stays a widget of its own (the toolbar model carries tools and
+    // separators, not embedded controls): it is hidden and driven
+    // programmatically by the Open tool and the File menu, keeping its
+    // `SelectionChanged` result path.
+    let icon_tool = |id: ToolId, label: String, role: IconRole| {
+        ToolbarItem::Tool(ToolSpec::new(id, label).with_icon(role))
+    };
+    let text_tool = |id: ToolId, label: String| {
+        ToolbarItem::Tool(ToolSpec::new(id, label).with_display(ToolDisplay::TextOnly))
+    };
+    let toolbar_items = vec![
+        icon_tool(TOOL_UNDO, localizer.tr(keys::BTN_UNDO), IconRole::Undo),
+        icon_tool(TOOL_REDO, localizer.tr(keys::BTN_REDO), IconRole::Redo),
+        icon_tool(TOOL_OPEN, localizer.tr(keys::BTN_OPEN), IconRole::Open),
+        text_tool(TOOL_NEW_TAB, localizer.tr(keys::MENU_NEW_TAB)),
+        text_tool(TOOL_CLOSE_TAB, localizer.tr(keys::MENU_CLOSE_TAB)),
+    ];
     let toolbar = ui
-        .create(WidgetKind::Container, None)
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.toolbar_items = toolbar_items;
+        })
         .expect("create toolbar");
-    ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
-        .expect("toolbar direction");
-    let undo_btn = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_UNDO)))
-        .expect("undo button");
-    let redo_btn = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::BTN_REDO)))
-        .expect("redo button");
     let open_button = ui
         .create(WidgetKind::FileChooserDialog, Some(&localizer.tr(keys::BTN_OPEN)))
         .expect("open chooser");
-    let new_tab_btn = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::MENU_NEW_TAB)))
-        .expect("new tab button");
-    let close_tab_btn = ui
-        .create(WidgetKind::Button, Some(&localizer.tr(keys::MENU_CLOSE_TAB)))
-        .expect("close tab button");
     // Tab strip (PLAN-005): placeholder pages keep the native tab items
     // visible (B-349: labels follow attached pages in attach order).
     let tab_strip = ui.create(WidgetKind::Tabs, None).expect("create tab strip");
@@ -168,12 +210,10 @@ fn main() {
 
     ui.attach(window, column).expect("attach column");
     ui.attach(column, toolbar).expect("attach toolbar");
-    ui.attach(toolbar, undo_btn).expect("attach undo");
-    ui.attach(toolbar, redo_btn).expect("attach redo");
-    ui.attach(toolbar, open_button)
+    ui.attach(column, open_button)
         .expect("attach open chooser");
-    ui.attach(toolbar, new_tab_btn).expect("attach new tab");
-    ui.attach(toolbar, close_tab_btn).expect("attach close tab");
+    ui.hide(open_button)
+        .expect("hide the programmatic chooser");
     ui.attach(column, tab_strip).expect("attach tab strip");
     ui.attach(column, split).expect("attach split");
     ui.attach(split, left_col).expect("attach left column");
@@ -722,15 +762,7 @@ fn main() {
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {
-                    if widget_id == undo_btn {
-                        actions.push(Action::Undo);
-                    } else if widget_id == redo_btn {
-                        actions.push(Action::Redo);
-                    } else if widget_id == new_tab_btn {
-                        actions.push(Action::New);
-                    } else if widget_id == close_tab_btn {
-                        actions.push(Action::CloseTab);
-                    } else if widget_id == inspector_apply {
+                    if widget_id == inspector_apply {
                         actions.push(Action::ApplyInspectorText(None));
                     } else if widget_id == inspector_toggle {
                         actions.push(Action::ToggleInspectorChecked);
@@ -740,6 +772,19 @@ fn main() {
                         actions.push(Action::DiscardJournal);
                     } else if Some(widget_id) == recovery_buttons.map(|(_, _, later)| later) {
                         actions.push(Action::LaterJournal);
+                    }
+                }
+                UiEvent::ToolActivated { widget_id, tool_id } if widget_id == toolbar => {
+                    if tool_id == TOOL_UNDO {
+                        actions.push(Action::Undo);
+                    } else if tool_id == TOOL_REDO {
+                        actions.push(Action::Redo);
+                    } else if tool_id == TOOL_OPEN {
+                        actions.push(Action::OpenChooser);
+                    } else if tool_id == TOOL_NEW_TAB {
+                        actions.push(Action::New);
+                    } else if tool_id == TOOL_CLOSE_TAB {
+                        actions.push(Action::CloseTab);
                     }
                 }
                 UiEvent::SelectionChanged {
@@ -1254,11 +1299,19 @@ fn main() {
                     };
                     if localizer.set_locale(Locale::parse(tag)) {
                         let _ = ui.set_text(window, &localizer.tr(keys::WINDOW_TITLE));
-                        let _ = ui.set_text(undo_btn, &localizer.tr(keys::BTN_UNDO));
-                        let _ = ui.set_text(redo_btn, &localizer.tr(keys::BTN_REDO));
-                        let _ = ui.set_text(open_button, &localizer.tr(keys::BTN_OPEN));
-                        let _ = ui.set_text(new_tab_btn, &localizer.tr(keys::MENU_NEW_TAB));
-                        let _ = ui.set_text(close_tab_btn, &localizer.tr(keys::MENU_CLOSE_TAB));
+                        for (tool_id, key) in [
+                            (TOOL_UNDO, keys::BTN_UNDO),
+                            (TOOL_REDO, keys::BTN_REDO),
+                            (TOOL_OPEN, keys::BTN_OPEN),
+                            (TOOL_NEW_TAB, keys::MENU_NEW_TAB),
+                            (TOOL_CLOSE_TAB, keys::MENU_CLOSE_TAB),
+                        ] {
+                            let _ = ui.update_tool(
+                                toolbar,
+                                tool_id,
+                                ToolUpdate::new().with_label(localizer.tr(key)),
+                            );
+                        }
                         let _ = ui.set_text(
                             inspector_apply,
                             &localizer.tr(keys::BTN_APPLY_TEXT),

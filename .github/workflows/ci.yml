@@ -281,6 +281,33 @@ jobs:
           path: target/bench-budget/last-run.txt
           if-no-files-found: warn
 
+  # Backlog B-329 / B-429 (DEFENSE-004 / IRB-003): screenshot content drift is
+  # enforced here. The manifest check proves a capture exists and is non-empty;
+  # this job proves it still looks like what was blessed, comparing the
+  # committed captures under docs/screenshots/<lane>/ against the baselines in
+  # docs/screenshots/baselines/ with a stdlib-only pHash plus an exact
+  # dimension gate. Policy, thresholds, update review, and per-platform
+  # exceptions live in docs/visual-regression.md, and the self-test pins that
+  # document's threshold table to the checker constants before comparing.
+  visual-regression:
+    name: visual-regression
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Checker self-test (fixtures + policy pin)
+        run: python3 scripts/visual_regression.py --self-test
+      - name: Compare captures against blessed baselines
+        run: python3 scripts/visual_regression.py
+      - name: Upload visual regression report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-report
+          path: target/visual-regression/
+          retention-days: 30
+          if-no-files-found: warn
+
   hygiene:
     name: hygiene
     runs-on: ubuntu-latest

@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Work from the repo root so the example binary path (and the examples' own
+# relative asset paths) resolve the same way the documented invocation does.
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Interactive walkthrough runner for the native gui_* examples (gtk/win32/cocoa
+# feature selection below). Usage:
+#
+#   bash scripts/run_widget_examples.sh [example ...]
+#
+# With no arguments every example below runs in order; explicit names run only
+# those (scoped walkthrough). Every spawned example is torn down on all exit
+# paths - normal completion, a failing example, Ctrl+C, SIGTERM/HUP - so an
+# interrupted run cannot leave a resident example holding
+# target/debug/examples/<name> and blocking the next link step (LNK1104
+# "cannot open file"; B-481/B-566). The examples are launched as their own
+# process (the binary is built first and started directly, instead of through
+# `cargo run`), so teardown stops exactly the process this runner spawned.
+# Diagnose leftovers on Windows with `scripts/check_stale_target_processes.ps1`
+# (add -Kill to stop them); on WSL/Linux the equivalents are
+# `pkill -f 'target/debug/examples'` / `fuser -k`.
+
 examples=(
   gui_multi_widget
   gui_declarative_demo
@@ -61,6 +82,11 @@ examples=(
   gui_paint
 )
 
+# Optional scoped run: explicit example names replace the full list.
+if (( $# > 0 )); then
+  examples=("$@")
+fi
+
 if [[ "${OSTYPE:-}" == linux* ]]; then
   feature="gtk-backend"
   if [[ -z "${GTK_THEME:-}" ]]; then
@@ -76,9 +102,81 @@ else
   exit 1
 fi
 
+exe_suffix=""
+case "${OSTYPE:-}" in
+  msys* | cygwin* | win32*) exe_suffix=".exe" ;;
+esac
+
+# Honor an explicit cargo target dir (the WSL lanes use CARGO_TARGET_DIR).
+if [[ -n "${CARGO_TARGET_DIR:-}" ]]; then
+  target_dir="${CARGO_TARGET_DIR}"
+else
+  target_dir="target"
+fi
+
+# The example currently running. The binary is started directly (never through
+# `cargo run`) so this PID is exactly the example process.
+active_pid=""
+
+# Escalating stop: INT, then TERM, then KILL (B-566).
+stop_example() {
+  local pid="$1"
+  [[ -n "${pid}" ]] || return 0
+  kill -INT "${pid}" >/dev/null 2>&1 || true
+  for _ in {1..20}; do
+    kill -0 "${pid}" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  kill -TERM "${pid}" >/dev/null 2>&1 || true
+  for _ in {1..20}; do
+    kill -0 "${pid}" >/dev/null 2>&1 || return 0
+    sleep 0.1
+  done
+  kill -KILL "${pid}" >/dev/null 2>&1 || true
+  return 0
+}
+
+# Runs on every exit path: normal end, failing example, Ctrl+C, SIGTERM/HUP.
+cleanup() {
+  local status=$?
+  trap - EXIT INT TERM HUP
+  stop_example "${active_pid}"
+  wait "${active_pid}" >/dev/null 2>&1 || true
+  if [[ -n "${interrupted_signal}" ]]; then
+    status="${interrupted_signal}"
+  fi
+  exit "${status}"
+}
+interrupted_signal=""
+trap 'interrupted_signal=130; cleanup' INT
+trap 'interrupted_signal=143; cleanup' TERM
+trap 'interrupted_signal=129; cleanup' HUP
+trap cleanup EXIT
+
 for example in "${examples[@]}"; do
-  echo "Running: cargo run --features ${feature} --example ${example}"
-  cargo run --features "${feature}" --example "${example}"
+  echo "Building: cargo build --features ${feature} --example ${example}"
+  cargo build --features "${feature}" --example "${example}"
+
+  exe="${target_dir}/debug/examples/${example}${exe_suffix}"
+  if [[ ! -x "${exe}" ]]; then
+    echo "Example binary not found at ${exe} after the build." >&2
+    exit 1
+  fi
+
+  echo "Running: ${exe}"
+  "${exe}" &
+  active_pid=$!
+
+  set +e
+  wait "${active_pid}"
+  status=$?
+  set -e
+  active_pid=""
+
+  if (( status != 0 )); then
+    echo "Example ${example} exited with status ${status}." >&2
+    exit "${status}"
+  fi
 done
 
 echo "All native GUI examples completed."

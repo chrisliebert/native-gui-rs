@@ -27,6 +27,12 @@ Use this checklist before tagging a release.
 - [ ] `cargo check --examples --features windows-backend`
 - [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1`
 
+### Builder evidence (PLAN-011 / B-302)
+- [ ] Refresh the builder's editor captures on every lane you can run: `powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor` (Windows) and `bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor` (Linux/Xvfb); macOS stays Mac-gated.
+- [ ] Capture the builder preview on each lane (`View > Run Preview` opens a second window) and keep the editor + preview pair with the release evidence; runner support for a scripted preview capture is B-577 (procedure: `docs/testing-matrix.md`, "Builder capture evidence").
+- [ ] View-check every builder capture against the polish registry (`docs/wysiwyg-builder-five-year-plan.md` section 6.3): panes visible/resizable/DPI-correct, token-correct contrast, no stale frame.
+- [ ] `python scripts/update_screenshot_gallery.py --verify` after the builder captures.
+
 ## 3) Feature spot-checks
 - [ ] Background color + position APIs (`set_background_color`, `set_position`) verified in native examples.
 - [ ] Spin controls verified in native example (`gui_spin_control`, checkbox + combo speed selection).

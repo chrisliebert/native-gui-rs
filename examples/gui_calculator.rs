@@ -46,7 +46,7 @@ use native_gui_rs::Color;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui_rs::{Ui, UiEvent, WidgetId};
+use native_gui_rs::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -69,12 +69,20 @@ mod calculator_core;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn button_color(label: &str) -> Color {
-    match label {
-        "Clear" => Color::rgb(224, 57, 57),
-        "=" | "＝" => Color::rgb(63, 145, 222),
-        "÷" | "×" | "−" | "+" | "(" | ")" | "%" | "x²" | "√" => Color::rgb(214, 214, 214),
-        _ => Color::rgb(205, 205, 205),
+fn button_color(label: &str, mode: ThemeMode) -> Color {
+    match (label, mode) {
+        ("Clear", ThemeMode::Light) => Color::rgb(224, 57, 57),
+        ("Clear", ThemeMode::Dark) => Color::rgb(0xB0, 0x3A, 0x3A),
+        ("=" | "＝", ThemeMode::Light) => Color::rgb(63, 145, 222),
+        ("=" | "＝", ThemeMode::Dark) => Color::rgb(0x3A, 0x78, 0xC2),
+        ("÷" | "×" | "−" | "+" | "(" | ")" | "%" | "x²" | "√", ThemeMode::Light) => {
+            Color::rgb(214, 214, 214)
+        }
+        ("÷" | "×" | "−" | "+" | "(" | ")" | "%" | "x²" | "√", ThemeMode::Dark) => {
+            Color::rgb(0x3A, 0x3A, 0x3A)
+        }
+        (_, ThemeMode::Light) => Color::rgb(205, 205, 205),
+        (_, ThemeMode::Dark) => Color::rgb(0x33, 0x33, 0x33),
     }
 }
 
@@ -88,8 +96,10 @@ fn add_button_row(
     parent: WidgetId,
     buttons: &[(&str, &str, i32)],
     button_map: &mut HashMap<WidgetId, String>,
+    theme: &Theme,
 ) {
-    let mut row_node = Container::horizontal().gap(6.0, 6.0).flex_grow(1.0);
+    let gap = theme.spacing.sm as f32;
+    let mut row_node = Container::horizontal().gap(gap, gap).flex_grow(1.0);
     let row_id = ui.render(&mut row_node).expect("row should render");
     ui.attach(parent, row_id).expect("row should attach");
 
@@ -98,7 +108,7 @@ fn add_button_row(
         let mut btn_node = DeclButton::new(label)
             .bind_id(&mut btn_id)
             .flex_grow(width as f32) // Use width as a flex weight
-            .bg_color(button_color(label));
+            .bg_color(button_color(label, theme.mode));
 
         ui.render(&mut btn_node).expect("button should render");
         ui.attach(row_id, btn_id).expect("button should attach");
@@ -115,6 +125,17 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsCalculator").expect("create backend");
     let mut ui = Ui::new(backend);
 
+    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // theme at startup and derive insets and faces from the theme scale, so
+    // one composition reads natively (dark chrome, consistent rhythm) on
+    // every backend and stays reproducible for captures.
+    ui.set_theme_mode(ThemeMode::Dark)
+        .expect("apply dark theme");
+    let theme = ui.theme().clone();
+    let spacing = theme.spacing;
+    let chrome = theme.colors.background;
+    let face = theme.colors.surface;
+
     let mut window_id = WidgetId(0);
     let mut display_id = WidgetId(0);
     let mut status_id = WidgetId(0);
@@ -122,43 +143,51 @@ fn main() {
 
     let mut app = Window::new("Calculator")
         .bind_id(&mut window_id)
-        .bg_color(Color::rgb(231, 231, 231))
+        .bg_color(chrome)
         .child(
             Container::vertical()
                 .percent_size(1.0, 1.0)
-                .padding(12.0)
-                .gap(12.0, 12.0)
-                .bg_color(Color::rgb(231, 231, 231))
+                .padding(spacing.lg as f32)
+                .gap(spacing.md as f32, spacing.md as f32)
+                .bg_color(chrome)
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
                         .flex_grow(0.22)
-                        .bg_color(Color::rgb(244, 244, 244)),
+                        .bg_color(face),
                 )
                 .child(
                     // Status line: transient menu feedback lives here, never
                     // in the calculator display (B-036).
                     Container::horizontal()
                         .flex_grow(0.08)
-                        .bg_color(Color::rgb(231, 231, 231))
+                        .bg_color(chrome)
                         .child(
                             Label::new("")
                                 .bind_id(&mut status_id)
                                 .flex_grow(1.0)
-                                .bg_color(Color::rgb(244, 244, 244)),
+                                .bg_color(face),
                         ),
                 )
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
                         .flex_grow(0.7)
-                        .gap(6.0, 6.0)
-                        .bg_color(Color::rgb(231, 231, 231)),
+                        .gap(spacing.md as f32, spacing.md as f32)
+                        .bg_color(chrome),
                 ),
         );
 
     ui.render(&mut app)
         .expect("failed to render declarative UI");
+
+    // Heading typography from the theme scale (portable `FontSize`
+    // override; per-widget padding stays out - typed Win32/Cocoa refusal).
+    ui.set_theme_override(
+        display_id,
+        ThemeOverride::FontSize(theme.typography.title_size),
+    )
+    .expect("display typography");
 
     let mut button_map = HashMap::new();
     add_button_row(
@@ -173,6 +202,7 @@ fn main() {
             ("Clear", "C", 42),
         ],
         &mut button_map,
+        &theme,
     );
     add_button_row(
         &mut ui,
@@ -186,6 +216,7 @@ fn main() {
             (")", ")", 42),
         ],
         &mut button_map,
+        &theme,
     );
     add_button_row(
         &mut ui,
@@ -199,6 +230,7 @@ fn main() {
             ("√", "SQRT", 42),
         ],
         &mut button_map,
+        &theme,
     );
     add_button_row(
         &mut ui,
@@ -211,6 +243,7 @@ fn main() {
             ("＝", "=", 90),
         ],
         &mut button_map,
+        &theme,
     );
 
     // Scientific keys are hidden in Standard mode (View menu, B-036).

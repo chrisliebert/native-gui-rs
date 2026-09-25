@@ -61,13 +61,15 @@ pub enum IconRole {
     Help,
     Play,
     Stop,
+    NavigateBack,
+    NavigateForward,
     NavigateUp,
     Application,
 }
 
 impl IconRole {
     /// Every portable role, in declaration order.
-    pub const ALL: [IconRole; 24] = [
+    pub const ALL: [IconRole; 26] = [
         IconRole::New,
         IconRole::Open,
         IconRole::Save,
@@ -90,6 +92,8 @@ impl IconRole {
         IconRole::Help,
         IconRole::Play,
         IconRole::Stop,
+        IconRole::NavigateBack,
+        IconRole::NavigateForward,
         IconRole::NavigateUp,
         IconRole::Application,
     ];
@@ -119,6 +123,8 @@ impl IconRole {
             Self::Help => "help",
             Self::Play => "play",
             Self::Stop => "stop",
+            Self::NavigateBack => "navigate-back",
+            Self::NavigateForward => "navigate-forward",
             Self::NavigateUp => "navigate-up",
             Self::Application => "application",
         }
@@ -149,6 +155,8 @@ impl IconRole {
             Self::Help => "help-browser",
             Self::Play => "media-playback-start",
             Self::Stop => "media-playback-stop",
+            Self::NavigateBack => "go-previous",
+            Self::NavigateForward => "go-next",
             Self::NavigateUp => "go-up",
             Self::Application => "application-x-executable",
         }
@@ -934,6 +942,20 @@ fn glyph(role: IconRole) -> Vec<(Shape, Ink)> {
             Accent,
         )],
         IconRole::Stop => vec![(round(3.4, 3.4, 9.2, 9.2, 1.2), Error)],
+        IconRole::NavigateBack => vec![
+            (seg(13.6, 8.0, 4.0, 8.0, 1.8), Accent),
+            (
+                Shape::Polygon(vec![(7.6, 4.4), (7.6, 11.6), (2.4, 8.0)]),
+                Accent,
+            ),
+        ],
+        IconRole::NavigateForward => vec![
+            (seg(2.4, 8.0, 12.0, 8.0, 1.8), Accent),
+            (
+                Shape::Polygon(vec![(8.4, 4.4), (8.4, 11.6), (13.6, 8.0)]),
+                Accent,
+            ),
+        ],
         IconRole::NavigateUp => vec![
             (seg(8.0, 13.6, 8.0, 4.0, 1.8), Accent),
             (
@@ -974,7 +996,7 @@ mod tests {
 
     #[test]
     fn every_role_resolves_every_size_and_mode() {
-        assert_eq!(IconRole::ALL.len(), 24);
+        assert_eq!(IconRole::ALL.len(), 26);
         for role in IconRole::ALL {
             for size in IconSize::ALL {
                 for mode in [ThemeMode::Light, ThemeMode::Dark] {

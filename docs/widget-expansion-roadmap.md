@@ -651,7 +651,15 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Detection and events (B-231).** `Backend::system_theme_mode` plus `UiEvent::ThemeChanged` for light/dark transitions with capability flags; Mock fixtures inject modes deterministically (no OS reads in tests). Implemented 2026-09-13: `ThemeCapabilities { system_detection, change_events }` with honest `none()`/`None` trait defaults, `Backend::{theme_capabilities, system_theme_mode}`, `UiEvent::ThemeChanged { mode }` (informational; de-duplicated per backend), Win32 `AppsUseLightTheme` registry detection plus `WM_SETTINGCHANGE` handling (runtime-tested), GTK `gtk-theme-name`/`gtk-application-prefer-dark-theme` notifications, and Cocoa `effectiveAppearance` plus an `AppleInterfaceThemeChangedNotification` observer. GTK/macOS runtime evidence shares the outstanding B-230 capture lanes.
 
-**Stock art provider (B-232).** `src/artprov.rs` owns the portable tier: a bounded `IconRole` set (24 roles, each with a stable identifier, a freedesktop `xdg_name()`, and a deterministic glyph built from analytic shapes with 4x4 supersampling), `IconSize::{Small, Large}` DPI variants (16/32 logical px), and `render_stock_icon(role, size, mode, scale)` resolving the glyph palette from the active `Theme` — so theme-aware resolution is a property of the pixels, not a naming convention. `Ui::{stock_icon, stock_icon_at_scale}` serve the portable tier on every lane; `StockIcon::to_bmp` composites straight alpha over a caller-provided background so `Image` widgets can display the provider's own rasters until typed image resources accept pixels. The optional native tier (`Backend::native_stock_icon` + `Backend::art_capabilities`) is where lanes genuinely differ and is typed-error-first: Win32 maps the five system-icon roles through `LoadImageW`/`GetIconInfo` (color + AND mask composed to straight-alpha RGBA; runtime test `native_stock_icons_resolve_system_art_and_reject_unmapped_roles`), GTK uses `IconTheme::lookup_icon` + gdk-pixbuf, and Cocoa maps a subset to `NSImageName*` through `NSBitmapImageRep`; every unmapped role returns `GuiError::UnsupportedCapability` instead of fabricated art, and capability flags (`native_icons`/`dpi_variants`/`theme_aware`) stay honest per lane. Evidence: the `gui_artprov`/`mock_artprov` pair (21 Mock scenarios covering role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability-error contract) plus a Win32 capture; GTK/macOS runtime smokes ride the same CI lanes as B-230/B-231.
+**Stock art provider (B-232).** `src/artprov.rs` owns the portable tier: a bounded `IconRole` set (26 roles, each with a stable identifier, a freedesktop `xdg_name()`, and a deterministic glyph built from analytic shapes with 4x4 supersampling), `IconSize::{Small, Large}` DPI variants (16/32 logical px), and `render_stock_icon(role, size, mode, scale)` resolving the glyph palette from the active `Theme` — so theme-aware resolution is a property of the pixels, not a naming convention. `Ui::{stock_icon, stock_icon_at_scale}` serve the portable tier on every lane; `StockIcon::to_bmp` composites straight alpha over a caller-provided background so `Image` widgets can display the provider's own rasters until typed image resources accept pixels. The optional native tier (`Backend::native_stock_icon` + `Backend::art_capabilities`) is where lanes genuinely differ and is typed-error-first: Win32 resolves the shell stock-icon table through `SHGetStockIconInfo` plus the legacy `IDI_QUESTION` resource (extended by B-581; runtime test `native_stock_icons_resolve_system_art_and_reject_unmapped_roles`), GTK resolves the role's `xdg_name()` in the icon theme with a `-symbolic` fallback and rejects GTK's `image-missing` fallback (runtime test `native_stock_icons_resolve_through_the_icon_theme`, 52/52 probes on Adwaita 46), and Cocoa resolves SF Symbols on macOS 11+ with `NSImageName*` fallbacks (runtime test `native_stock_images_resolve_appkit_art`, executed by the public `cocoa-macos` CI cell); every unmapped role returns `GuiError::UnsupportedCapability` instead of fabricated art, and capability flags (`native_icons`/`dpi_variants`/`theme_aware`) stay honest per lane. Evidence: the `gui_artprov`/`mock_artprov` pair (21 Mock scenarios covering role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability-error contract) plus a refreshed Win32 capture; the demo's Linux capture cell awaits the GTK positioned-layout fix (B-584), and the live macOS capture stays on the macOS capture lane.
+
+**Native-tier expansion and role batch 2 (ARTPROV-UI-002, B-581; doc-first 2026-09-25).** The portable tier covers every role on every lane; the native tier should cover every role a platform genuinely ships art for, because apps want OS art (folders, trash, search, settings) wherever it exists — and the set lacked the two most common navigation verbs, which app toolbars were faking with text arrows.
+
+- **Win32 — shell stock icons.** `win32_stock_icon_id` becomes a two-path mapping. Roles with a modern shell rendition resolve through `SHGetStockIconInfo` (`SHGSI_ICON` plus `SHGSI_SMALLICON`/`SHGSI_LARGEICON` for the two `IconSize` variants): Application (`SIID_APPLICATION`), Error (`SIID_ERROR`), Warning (`SIID_WARNING`), Information (`SIID_INFO`), Folder (`SIID_FOLDER`), File (`SIID_DOCNOASSOC`), Delete (`SIID_DELETE`), Search (`SIID_FIND`), Help (`SIID_HELP`), Preferences (`SIID_SETTINGS`). `Question` keeps the legacy `LoadImageW` path because the shell has no question stock icon. Both paths converge on the existing `HICON` → straight-alpha RGBA conversion, so the raster contract and `StockIcon.source = Native` are unchanged. Roles the shell cannot express (document/action verbs such as New/Open/Undo, and the batch-2 navigation roles) keep the typed `UnsupportedCapability` — refusal stays a feature, not a fallback to fabricated art.
+- **Cocoa — SF Symbols with named-asset fallback.** The `NSImageName*` table stays as the fallback for pre-11 systems (`NSApplicationIcon`, `NSFolder`, `NSInfo`, `NSCaution`); a new symbol table resolves every role through SF Symbols (`imageWithSystemSymbolName:accessibilityDescription:`, macOS 11+), guarded by `respondsToSelector:` at runtime. Resolution order per request: symbol (if the selector exists and returns an image), then named asset, then the typed capability error — so one binary serves old and new systems honestly. Representative symbols: `doc.badge.plus` (new), `folder` (open/folder), `square.and.arrow.down` (save), `xmark` (close), `trash` (delete), `doc.on.doc` (copy), `doc.on.clipboard` (paste), `arrow.uturn.backward`/`arrow.uturn.forward` (undo/redo), `arrow.clockwise` (refresh), `magnifyingglass` (search), `gearshape` (preferences), `house` (home), `doc` (file), `info.circle` (information), `exclamationmark.triangle` (warning), `xmark.octagon` (error), `questionmark.circle` (question/help), `play.fill`/`stop.fill` (play/stop), `arrow.up` (navigate up), `chevron.backward`/`chevron.forward` (batch 2), `app` (application).
+- **GTK — unchanged lookup, new evidence.** The icon-theme lookup by `xdg_name` already spans the role set; the row records runtime evidence instead of a compile-only claim: a headless Xvfb test resolves `IconRole::ALL` and asserts non-empty rasters for the standard icon themes.
+- **Role batch 2.** `IconRole::{NavigateBack, NavigateForward}` with the stable ids `navigate-back`/`navigate-forward`, freedesktop names `go-previous`/`go-next`, mirrored portable glyphs, and the native mappings above (GTK theme lookup; Cocoa `chevron.backward`/`chevron.forward`; Win32 typed refusal).
+- **Evidence rules.** Win32 extends `native_stock_icons_resolve_system_art_and_reject_unmapped_roles` to the shell-icon roles plus at least one honest refusal per class; GTK adds the headless all-roles test; Cocoa stays cross-target compile verification with the live smoke on the macOS lane. Re-capture the `gui_artprov` cell when the demo's probe sets change.
 
 **Non-goals.** A CSS-like styling language; per-state (hover/pressed) theming beyond what native backends expose; pixel-identical cross-platform rendering.
 
@@ -1272,3 +1280,232 @@ green.
 root by design; the caches bound the internal work), sub-pixel geometry
 diffs (values are compared after the same `as i32` conversion the write path
 used), and any public API change.
+
+## Tree-grid data widget (CAP-013, B-166)
+
+**Problem.** The wx audit's `treelist` row asks for hierarchical multi-column
+rows: a tree whose nodes carry several attribute columns, with
+selection/expansion, sorting, and virtualized updates - "needs a tree-grid
+model or explicit composition contract; neither indented TreeView rows nor a
+flat DataGrid is equivalent" (`docs/wxwidgets-sample-audit.md`). The two
+shipped shapes bracket the contract without meeting it: `TreeView`
+(`TreeItem { label, children }`) flattens to indented single-column rows with
+no expand/collapse state to drive, and `DataGrid` renders a flat row-major
+grid with no hierarchy. The 2026-09-24 `ListView` decision landed the shared
+column vocabulary (`ColumnSpec`, `list_columns`/`list_rows`, WINWIDGET-012 /
+B-528) as flat rows, and the section above records that the tree-grid and
+`TreeView` deepening (B-266) designs adopt the same type. This section records
+the CAP-013 audit and decision: composition contract or a new shared
+tree-grid model.
+
+**Audit of the landed surfaces.**
+
+- `TreeView` model: `TreeItem` label + children stored whole on the spec; Mock
+  records it, GTK and Win32 flatten through `TreeItem::indented_rows()` into a
+  `gtk::ListBox` / Win32 `LISTBOX` (indentation is literal leading spaces),
+  and Cocoa's `NSOutlineView` keeps children but auto-expands all of them
+  (`expandItem:nil expandChildren:YES`), with runtime evidence Mac-gated.
+  Expansion state, per-node identity, columns, and sorting are absent from the
+  shared model; selection is a flat visible-row index (`SelectionChanged` /
+  `MultiSelectionChanged`), so any expansion change renumbers selection.
+- `DataGrid` model: `data_grid_rows` (eager) plus the virtual `DataGridModel`
+  (`row_count`/`col_count`/`value_at` with the attr/editor/renderer/span
+  hooks) and B-031's selection/activation events; row height, column width,
+  frozen panes, and cell selection are per-widget metadata. Flat by
+  construction, and its lane painting on Win32 is already custom.
+- Columned list: `ColumnSpec` + `list_columns`/`list_rows` (B-528) is the one
+  shared column vocabulary; the native mappings (B-562/B-563/B-564) are still
+  open, and the contract carries flat rows only.
+- Row identity: DX-009 (`RowKey`, `RowSet`, `set_rows_keyed`) covers
+  `DataList`/`ListView`/`DataGrid`; `TreeView` is outside the keyed contract,
+  so nothing today can address a tree node stably across updates.
+- Sorting: no widget exposes a shared sort model, sort metadata, or a sort
+  event; apps sort their row sets and re-apply (the file manager and photo
+  gallery are the reference applications).
+- Virtualization: only `DataGridModel` is virtual; row widgets store eager
+  `Vec`s. Demo-scale data (hundreds of rows) is fine, but there is no bound
+  for unbounded trees.
+- Events: no `UiEvent` reports expansion or sorting; `Activated` reports a
+  flat row index.
+
+**Decision (2026-09-25).** CAP-013 is delivered as an explicit composition
+contract over `TreeView` + columned `ListView` + `DataGrid`, not as a new
+`WidgetKind` in v1. The honest reasons: (a) the only documented demand is the
+single audit row plus a file-manager aspiration - no adopter scenario has
+needed columns on a hierarchy yet; (b) the column vocabulary landed one day
+ago and its native mappings are open, so a tree-grid model would be designed
+against cells that do not render on three lanes yet; (c) Win32 has no native
+tree-grid control (its `DataGrid` paint path is custom), so a tree-grid widget
+would be the repo's first fully custom-drawn control on the lane that costs
+the most - a sized commitment that needs the gate below, not an opportunistic
+first cut; (d) B-266 already owns the hierarchy work (real expand/collapse
+plus per-node identity in `TreeView`), and a tree-grid model should extend
+that landed hierarchy instead of racing it.
+
+**Composition contract (normative).** The recipe the docs and examples must
+follow until the revisit gate opens:
+
+1. Identity: the app assigns a `RowKey` per node (DX-009 contract: stable,
+   application-owned, never minted by the model) and owns the parent/child
+   map plus the expanded set.
+2. Visible rows: the app computes the flattened visible projection
+   (pre-order, expansion-driven) and applies it with `Ui::set_list_columns` +
+   `Ui::set_list_rows`; the landed cell rule holds (missing trailing cells
+   render empty, extras are ignored). Updates use `set_rows_keyed` on the
+   visible rows so selection re-anchors by key.
+3. Depth rendering: the depth is a text prefix in column 0 (two spaces per
+   level, mirroring `TreeItem::indented_rows()`'s shipped convention) with the
+   app appending an expander glyph where a node has children - the shipped
+   `TreeView` carries no glyph either.
+4. Expansion: `Activated` on a visible-row index toggles that node's expanded
+   state and the app re-applies the projection. Expanded state persists in the
+   app, keyed by `RowKey`, so it survives sorting and updates.
+5. Selection: selection indices refer to visible rows, exactly like the
+   columned list contract; the app maps them back through its visible-row
+   table.
+6. Sorting: sibling-local and app-owned (stable key, then re-flatten); the
+   library offers no sort API, and the contract states that sorting only
+   reorders siblings, never across depths.
+7. Editable cells: where cells must be edited, the app composes the same
+   projection onto `DataGrid` (flat rows + `GridCellEditor`), accepting that
+   expansion renumbers rows the same way; the columned list recipe is the
+   reference for read-only attribute columns.
+8. Scale bound: the target is a visible projection in the order of thousands
+   of rows (the eager row model's working range). An app with an unbounded
+   model must page or virtualize app-side, or wait for the gated model.
+
+**What composition cannot satisfy (honest).** Virtualized updates for
+unbounded trees (no virtual row model exists for list widgets); tree semantics
+below the UI layer (all lanes report a flat selectable list, so an assistive
+technology cannot announce "expanded, level 2", and no `AccessibleRole`
+addition changes what the native controls expose today); library-owned
+expansion state or its persistence; lane-native tree affordances (real
+expander buttons, keyboard Left/Right collapse/expand, tree-style
+type-ahead); and per-cell editing inside a true hierarchy. These remain the
+capability delta a future model would close.
+
+**Deferred model sketch (for the revisit).** A `TreeGridModel` trait parallel
+to `DataGridModel` (`row_count`/`col_count`/`value_at` over a *visible* row
+space, plus `row_key(row)`, `depth(row)`, `has_children(row)`,
+`set_expanded(row_key, bool)`), `WidgetKind::TreeGrid`, and an
+`ExpansionChanged { widget_id, row, expanded }` event; lane matrix: Cocoa
+`NSOutlineView` multi-column (the closest native fit, already the shipped
+TreeView base), GTK `ColumnView` + `TreeListModel`, Win32 a custom-painted
+grid seeded by the `DataGrid` painter; sorting stays app-owned exactly as in
+the composition contract. This sketch is preserved so the gated row starts
+from a designed contract rather than a blank page.
+
+**Revisit gate (all four must hold).** (1) Two adopter scenarios the
+composition contract cannot express within a sane budget, filed with evidence.
+(2) WINWIDGET-012a/b/c landed so columned cells render on every captured lane.
+(3) B-266 landed (real hierarchical expansion plus per-node identity in
+`TreeView`) so the model extends a landed hierarchy. (4) A capacity review
+against the roadmap priority order. Until then the composition contract is the
+answer, and no implementation row is filed from this design.
+
+**Acceptance.** This section records the audit and the decision (design-only,
+per the wave-4 lane brief); no library surface changes land with it. Mock
+conformance for a tree-grid model is explicitly deferred to the revisit gate,
+and the composition contract's first end-to-end demonstration belongs to the
+app that needs it (the file-manager adoption deliberately deferred by the
+B-528 note).
+
+## Docking and workspace layout (CAP-015, B-168)
+
+**Problem / demand.** The wx audit's `aui` row asks for docking, panes,
+detachable notebooks, and saved/restored workspace layouts: "Tabs and
+SplitPane cover static composition; docking/floating and layout persistence
+need a designed window-management API" (`docs/wxwidgets-sample-audit.md`).
+Window-state persistence is a planned milestone (M14, P3) tracked by the open
+B-269 row. This is an evaluation gate: audit the Tabs / SplitPane / window
+surfaces, decide whether composition is sufficient, and record an
+implement / defer / composition-only recommendation.
+
+**Audit of the landed surfaces.**
+
+- `Tabs`: pages are attached children in attach order (`attach`), labelled
+  through `set_tab_items` (B-349 relabels applied pages), selected by page
+  index (`set_selected_index` + `SelectionChanged`); removing a page child
+  detaches its native page (B-012 covers the notebook path). There is no
+  close affordance, no detach gesture, no tab reorder or overflow menu.
+- `SplitPane`: exactly two panes with `split_ratio` 0..=100. GTK maps the
+  ratio to a percentage of the allocation (B-546); Win32 ignores the field
+  (B-555 is the open row); Cocoa is an `NSSplitView` whose pane frames follow
+  the computed layout (ratio unused). No drag-to-undock, no gutter events,
+  no more than two panes (nesting is the composition).
+- Windows: plain top-level windows with the full lifecycle (`show` / `hide` /
+  `remove`), close interception (`set_close_guard`, `CloseRequested`,
+  `WindowClosed`) and `WindowResized`; placement through `set_position` /
+  `set_size` (Win32 sizes are client sizes, B-548). No owner/transient or
+  tool-window semantics (B-161, open), no maximize/minimize/fullscreen API
+  anywhere, and no `WindowMoved` event - a user drag of a window is not
+  observable, so the app cannot track a floating pane's position without
+  re-querying.
+- Multi-display: `Ui::displays()` / `DisplayCapabilities` report stable ids,
+  physical bounds, work areas, and scale factors (B-158, done), plus a
+  `DisplayChanged` event for DPI/monitor changes.
+- Persistence: no library serialization of layout or window state.
+  `WidgetSpec` is not serde (the small metadata enums are); the established
+  pattern is app-owned JSON under `Ui::app_data_dir()` (todo board, gallery
+  ratings, the WYSIWYG workspace's tab/MRU store). B-269 remains the row for
+  geometry/state capture and restore.
+- Reparenting: `Ui::reparent` moves a live widget with cycle/self guards, so
+  moving a panel between windows is expressible today.
+- Reference composition: `gui_wysiwyg_editor` builds its workbench from
+  Containers plus one SplitPane and drives multiple documents through a
+  single `Tabs` widget with app-owned switching - the closest thing to a
+  workbench shipped today, and it needs no docking model.
+
+**Support matrix.**
+
+| Capability | Shipped state | Verdict today |
+|---|---|---|
+| In-window dock/floating panes | None; nested SplitPane/Container composition only | Not expressible; needs the model |
+| Detachable notebooks (panel to new window) | `reparent` + window create/remove make it app-expressible; no drag gesture, close/detach affordances, or owner/focus semantics (B-161) | Composition, app-effort heavy |
+| Floating pane windows | Plain windows with position/size; no owner/transient styles (B-161), no maximize; no `WindowMoved` event | Composition, partial |
+| Saved layout of the static surface (ratios, order) | No library persistence; app-owned JSON; `split_ratio` and tab order are plain app data | Composition, app-owned |
+| Saved/restored window geometry and state | B-269 open (M14, planned); `displays()` work areas make clamping expressible | Composition now, helper later |
+| Restore validation (offscreen/scale clamp) | `Ui::displays()` work areas + scale factors, `DisplayChanged` | Composition, expressible |
+| Dock previews, drag-to-dock, drop zones | None | Not expressible; needs the model |
+
+**Recommendation (2026-09-25): DEFER the docking model; composition-only is
+the supported answer for v1.** The bounded composition recipe below is the
+documented contract; an implementation row is explicitly not filed. Reasons:
+(a) no in-repo app submits a docking scenario it cannot compose (the WYSIWYG
+workbench and file manager are the references, and both compose fine); (b)
+the model's two prerequisites are still open - B-161 owns owner/transient
+window semantics and B-269 owns geometry/state persistence, and a docking
+design that lands before them would have to re-answer both; (c) the
+persistence half needs a designed layout document (a serde-able tree of pane
+placements) and a decision on whether the library owns that format, which no
+adopter has demanded; (d) the priority order puts the family at M14 (P3,
+planned).
+
+**Composition recipe (bounded, honest).** (1) In-window layout: nested
+SplitPane/Containers; persist pane ratios and per-tab state as app JSON. (2)
+Detach: `reparent` the panel widget into a new top-level `Window` (give each
+window its own `Tabs` strip); re-attach closes the detach. (3) Restore: read
+the JSON, recreate the widgets, clamp positions against `displays()` work
+areas, and re-clamp on `DisplayChanged`. (4) Limits the recipe cannot fix:
+no drag gestures or drop previews, no dock hover/target feedback, no
+window-moved tracking (no `WindowMoved`), no owner/transient window behavior,
+no maximize/minimize, and no library-owned layout schema - an adopting app
+owns all of that, and should budget for it.
+
+**Revisit gate (all must hold).** (1) Two adopter scenarios the composition
+recipe cannot express within a sane budget, filed with evidence. (2) B-161
+and B-269 landed (the model's prerequisites). (3) A designed layout document
+(pane tree, ratios, window placement, schema version) and a decision on
+library ownership. (4) A capacity review against the roadmap priority order.
+Until then the family stays deferred; the composition recipe is the answer.
+
+**Consequences.** Workbench-shaped apps do their own pane bookkeeping, window
+placement clamping, and persistence; the shared widget model stays flat; M14
+remains Planned behind B-269; and if the gate opens, the section above is the
+starting inventory (what exists, what fails, and what the recipe already
+pins down).
+
+**Acceptance.** This section records the evaluation, support matrix, and
+recommendation (evaluation-only per the wave-4 lane brief); no library
+surface changes land with it, and no implementation row is filed until the
+revisit gate holds.

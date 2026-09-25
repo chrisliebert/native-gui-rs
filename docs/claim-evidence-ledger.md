@@ -54,6 +54,8 @@ the manual step.
 | CL-017 | App-style example pairs ship for file manager, paint, photo gallery, and WYSIWYG | `README.md`, `docs/example-gallery.md` | screenshot | `examples/gui_file_manager.rs`, `docs/screenshots/windows/apps/gui_file_manager.png` | partial | `B-338`, `B-448` |
 | CL-018 | *The Native Contract* documents the shared contract and its maintenance | `book/README.md`, `docs/README.md` | measured | `book/SUMMARY.md`, `scripts/check_book.py` | partial | `B-377` |
 | CL-019 | File-manager keyboard contract: text-selection API, menu access keys, and the text-editing accelerator exception (FS-312) | `docs/widget-reference.md`, `examples/gui_file_manager.rs` | native-smoke | `src/backend/windows_win32.rs`, `examples/common/file_manager_ops.rs`, `docs/widget-expansion-roadmap.md` | partial | `B-498` |
+| CL-020 | Columned `ListView` shared model: `ColumnSpec` headers with optional widths plus `list_rows` cells, with Mock semantics, tests, and a headless walkthrough | `docs/widget-reference.md`, `examples/mock_widget_list_view.rs` | mock-test | `src/widgets.rs`, `src/ui.rs`, `examples/mock_widget_list_view.rs` | partial | `B-562`, `B-563` |
+| CL-021 | Stock art provider native tier across the role set: Win32 shell stock icons plus the legacy question resource, GTK icon-theme resolution with symbolic fallbacks, and Cocoa SF Symbols with named-asset fallbacks | `README.md`, `docs/widget-reference.md` | native-smoke | `src/artprov.rs`, `src/backend/linux_gtk.rs`, `examples/common/artprov_core.rs` | partial | `B-584` |
 
 ## Maintenance
 

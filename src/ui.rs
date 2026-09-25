@@ -849,6 +849,14 @@ impl<B: Backend> Ui<B> {
         let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
         self.taffy_nodes.insert(id, node);
 
+        // A creation-time size request (`WidgetSpec::with_size` and friends)
+        // pins the taffy style exactly like `Ui::set_size` does, so
+        // spec-configured and imperatively sized widgets lay out the same
+        // (LAYOUT-005).
+        if let Some((width, height)) = self.widgets.get(&id).and_then(|spec| spec.size) {
+            self.sync_taffy_size(id, width, height);
+        }
+
         // A fresh node still needs its `min_size` reset and its leaf natural
         // size seeded (PERF-006).
         self.invalidate_layout(id);
@@ -1275,6 +1283,12 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets preferred dimensions for a widget.
+    ///
+    /// The request is written into the widget's taffy style as well as the
+    /// spec and the backend, mirroring [`Self::set_container_direction`], so
+    /// a later `compute_layout` pass honours it instead of rewriting it with
+    /// the computed value (imperative and declarative authoring must produce
+    /// the same result; LAYOUT-005).
     pub fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width <= 0 || height <= 0 {
             return Err(GuiError::Backend("Widget size must be positive".to_owned()));
@@ -1285,6 +1299,7 @@ impl<B: Backend> Ui<B> {
         };
 
         spec.size = Some((width, height));
+        self.sync_taffy_size(widget_id, width, height);
         self.backend.set_size(widget_id, width, height)
     }
 
@@ -2122,7 +2137,7 @@ impl<B: Backend> Ui<B> {
             }
             for (id, size, position) in widget_updates {
                 if let Some((w, h)) = size {
-                    let _ = self.set_size(id, w, h);
+                    self.apply_computed_size(id, w, h);
                 }
                 if let Some((x, y)) = position {
                     let _ = self.set_position(id, x, y);
@@ -2155,6 +2170,45 @@ impl<B: Backend> Ui<B> {
             cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
         }
         self.layout_dirty.insert(widget_id);
+    }
+
+    /// Pins an app-requested size into the widget's taffy style
+    /// (LAYOUT-005).
+    ///
+    /// [`Self::set_size`] and creation-time `spec.size` requests take this
+    /// path so `compute_layout` and the native auto-layout agree, and
+    /// `seed_branch` stops re-seeding a natural size over the request (an
+    /// explicit axis is never `auto`). Value-guarded so a no-op never
+    /// clears taffy caches.
+    fn sync_taffy_size(&mut self, widget_id: WidgetId, width: i32, height: i32) {
+        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
+            return;
+        };
+        let Ok(mut style) = self.taffy.style(node).cloned() else {
+            return;
+        };
+        let size = taffy::geometry::Size {
+            width: taffy::style::Dimension::length(width as f32),
+            height: taffy::style::Dimension::length(height as f32),
+        };
+        if style.size != size {
+            style.size = size;
+            let _ = self.taffy.set_style(node, style);
+        }
+    }
+
+    /// Applies one layout pass's computed size to the spec and the backend
+    /// without touching taffy (LAYOUT-005).
+    ///
+    /// Computed geometry is pass output, not an app request: routing it
+    /// through [`Self::set_size`] would pin it into the taffy style and stop
+    /// auto axes from being re-seeded with natural sizes on later passes.
+    fn apply_computed_size(&mut self, widget_id: WidgetId, width: i32, height: i32) {
+        let Some(spec) = self.widgets.get_mut(&widget_id) else {
+            return;
+        };
+        spec.size = Some((width, height));
+        let _ = self.backend.set_size(widget_id, width, height);
     }
 
     /// Whether `widget_id` lies inside the subtree of `root_id` (following
@@ -4503,6 +4557,148 @@ mod tests {
         assert_eq!(
             err,
             GuiError::Backend("Widget size must be positive".to_owned())
+        );
+    }
+
+    /// LAYOUT-005: an app-requested size must survive a `compute_layout`
+    /// pass instead of losing to taffy's computed value (the
+    /// `gui_photo_gallery` tile overwrite). The column parent stretches
+    /// auto-sized children on the cross axis, so without the taffy sync the
+    /// request would be recomputed away.
+    #[test]
+    fn set_size_survives_a_compute_layout_pass() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("column"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        let tile = ui.create(WidgetKind::Image, None).expect("tile");
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, tile).expect("attach tile");
+
+        ui.set_size(tile, 160, 120).expect("tile size");
+        ui.compute_layout(window, 800.0, 600.0).expect("pass");
+
+        assert_eq!(
+            ui.widget(tile).and_then(|spec| spec.size),
+            Some((160, 120)),
+            "the spec keeps the requested size through the pass"
+        );
+        assert_eq!(
+            ui.backend().created.get(&tile).and_then(|spec| spec.size),
+            Some((160, 120)),
+            "the backend receives the requested size, not a rewrite"
+        );
+        let node = *ui.taffy_nodes.get(&tile).expect("taffy node");
+        let layout = ui.taffy.layout(node).expect("layout");
+        assert_eq!(
+            (layout.size.width, layout.size.height),
+            (160.0, 120.0),
+            "taffy computes the requested size, so later passes agree"
+        );
+    }
+
+    /// LAYOUT-005: imperative `set_size`, spec-based `create_with` and
+    /// declarative `Node::size` authoring must produce the same result.
+    #[test]
+    fn size_authoring_paths_lay_out_alike() {
+        use crate::declarative::{DeclarativeUi, Image as NodeImage, Window as NodeWindow};
+
+        // Imperative and spec-based authoring side by side.
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("column"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        ui.attach(window, column).expect("attach column");
+
+        let imperative = ui.create(WidgetKind::Image, None).expect("imperative");
+        ui.attach(column, imperative).expect("attach imperative");
+        ui.set_size(imperative, 160, 120).expect("imperative size");
+
+        let spec_based = ui
+            .create_with(WidgetKind::Image, |spec| spec.size = Some((160, 120)))
+            .expect("spec-based");
+        ui.attach(column, spec_based).expect("attach spec-based");
+
+        // Declarative authoring writes the taffy style directly.
+        let mut node_ui = Ui::new(MockBackend::default());
+        let mut declarative = WidgetId(0);
+        let mut tree = NodeWindow::new("w").child(
+            crate::declarative::Container::vertical().child(
+                NodeImage::new()
+                    .size(160.0, 120.0)
+                    .bind_id(&mut declarative),
+            ),
+        );
+        let node_root = node_ui.render(&mut tree).expect("render");
+        drop(tree);
+
+        ui.compute_layout(window, 800.0, 600.0)
+            .expect("imperative pass");
+        node_ui
+            .compute_layout(node_root, 800.0, 600.0)
+            .expect("declarative pass");
+
+        let layout_size = |ui: &Ui<MockBackend>, id: WidgetId| {
+            let node = *ui.taffy_nodes.get(&id).expect("taffy node");
+            let layout = ui.taffy.layout(node).expect("layout");
+            (layout.size.width, layout.size.height)
+        };
+
+        for id in [imperative, spec_based] {
+            assert_eq!(
+                ui.widget(id).and_then(|spec| spec.size),
+                Some((160, 120)),
+                "imperative and spec-based requests keep their size"
+            );
+            assert_eq!(layout_size(&ui, id), (160.0, 120.0));
+        }
+        assert_eq!(
+            node_ui.widget(declarative).and_then(|spec| spec.size),
+            Some((160, 120)),
+            "the declarative leaf lands on the same spec size"
+        );
+        assert_eq!(
+            layout_size(&node_ui, declarative),
+            (160.0, 120.0),
+            "the declarative leaf lands on the same taffy geometry"
+        );
+    }
+
+    /// LAYOUT-005: computed geometry is pass output, not an app request - an
+    /// auto-sized leaf must keep recomputing with the window instead of
+    /// having the last pass's size pinned into its taffy style.
+    #[test]
+    fn computed_sizes_do_not_pin_auto_axes_into_taffy() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let label = ui
+            .create(WidgetKind::Label, Some("stretch"))
+            .expect("label");
+        ui.attach(window, label).expect("attach");
+
+        ui.compute_layout(window, 800.0, 600.0).expect("first pass");
+        let node = *ui.taffy_nodes.get(&label).expect("taffy node");
+        let first = ui.taffy.layout(node).expect("layout");
+        assert_eq!((first.size.width, first.size.height), (800.0, 600.0));
+
+        ui.compute_layout(window, 800.0, 300.0)
+            .expect("shorter pass");
+        let second = ui.taffy.layout(node).expect("layout");
+        assert_eq!(
+            second.size.height, 300.0,
+            "the auto leaf follows the window on the next pass"
         );
     }
 
