@@ -166,6 +166,15 @@ PREVIEW_MENU_OFFSET_X=104
 PREVIEW_MENU_OFFSET_Y=15
 PREVIEW_ITEM_OFFSET_X=150
 PREVIEW_ITEM_OFFSET_Y=43
+# Seeding a design gives the preview real content: File > New from Template >
+# Dialog form. The preview window opens at (0,0) on top of the editor, so the
+# editor is raised before these clicks land (see capture_preview).
+PREVIEW_FILE_MENU_OFFSET_X=16
+PREVIEW_FILE_MENU_OFFSET_Y=15
+PREVIEW_TEMPLATE_OFFSET_X=80
+PREVIEW_TEMPLATE_OFFSET_Y=165
+PREVIEW_TEMPLATE_ITEM_OFFSET_X=253
+PREVIEW_TEMPLATE_ITEM_OFFSET_Y=170
 PREVIEW_EXAMPLES="gui_wysiwyg_editor"
 
 declare -a examples=()
