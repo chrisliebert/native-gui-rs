@@ -2,7 +2,7 @@
 
 > **Version:** 1.0 | **Date:** 2026-09-12 | **Owner:** advanced-controls program | **Execution record:** section 16
 
-Navigation: [documentation map](README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md) | [five-year strategy](advanced-controls-five-year-plan.md) | [backlog](backlog.md)
+Navigation: [documentation map](../README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md) | [five-year strategy](../roadmaps/advanced-controls-five-year-plan.md) | [backlog](../backlog.md)
 
 ## 1. Purpose and Scope
 
@@ -49,11 +49,11 @@ Rules:
 
 ### Entry criteria for an implementation slice
 
-1. Its capability group is specified in [the five-year strategy](advanced-controls-five-year-plan.md) or the B-092 doc-first addendum.
-2. The public model, error semantics, backend mappings, and events are documented in [the widget expansion roadmap](widget-expansion-roadmap.md).
+1. Its capability group is specified in [the five-year strategy](../roadmaps/advanced-controls-five-year-plan.md) or the B-092 doc-first addendum.
+2. The public model, error semantics, backend mappings, and events are documented in [the widget expansion roadmap](../widget-expansion-roadmap.md).
 3. Mock fixtures and oracles are agreed before native code is treated as authoritative.
 4. Required provider SDK/runtime versions and licences are pinned or bounded.
-5. The owning backlog row is claimed according to [the backlog rules](backlog.md).
+5. The owning backlog row is claimed according to [the backlog rules](../backlog.md).
 
 ### Exit criteria for each capability group
 

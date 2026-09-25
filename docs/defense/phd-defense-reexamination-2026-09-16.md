@@ -41,7 +41,7 @@
 **Evidence submitted:**
 
 - `benches/` directory containing Criterion harnesses for `widget_creation`, `event_dispatch`, `layout_computation`, and `memory_footprint`.
-- PRD §8 budget results published in `docs/benchmark-results.md`:
+- PRD §8 budget results published in `docs/benchmarks/benchmark-results.md`:
   - Graph mutation: 26.1–103.4 ns (budget: < 100 µs) — **1,000× under budget**
   - Event dispatch: 60.2–93.1 ns (budget: < 1.0 ms) — **10,000× under budget**
   - Binary footprint: 0.67 MiB (budget: < 2.0 MiB) — **PASS**
@@ -145,7 +145,7 @@
 
 | Revision | Type | Status | Evidence |
 |---|---|---|---|
-| **R-1:** Criterion benchmarks | Mandatory | ✅ Fully resolved | `benches/`, `docs/benchmark-results.md`, `docs/benchmarks/comparison.md` |
+| **R-1:** Criterion benchmarks | Mandatory | ✅ Fully resolved | `benches/`, `docs/benchmarks/benchmark-results.md`, `docs/benchmarks/comparison.md` |
 | **R-2:** GTK backend tests | Mandatory | ✅ Fully resolved | 16 tests in `linux_gtk.rs`, Xvfb CI step |
 | **R-3:** Example tests in CI | Mandatory | ✅ Fully resolved | 236 tests, 93 targets, CI-gated |
 | **R-4:** Visual regression baselines | Recommended | 🟡 Partially resolved | Capture pipeline done; diff pipeline tracked (B-329) |

@@ -30,7 +30,7 @@ status change, example rework, roadmap shift):
    table for wide-reaching files like `src/ui.rs`).
 2. **Re-read `meta/STYLE.md`** — voice, terminology, callouts, sample rules.
 3. **Update the affected chapters**: prose, tables, samples (verified against
-   `src/`), capability status (mirror `docs/testing-matrix.md` and the backlog —
+   `src/`), capability status (mirror `docs/quality/testing-matrix.md` and the backlog —
    never overstate), and platform/honesty callouts.
 4. **Refresh `meta/OUTLINE.md`** page counts and status for the chapters touched;
    update `SUMMARY.md` and `SOURCES.md` if the structure changed.

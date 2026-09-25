@@ -4,7 +4,7 @@
 //! displays [`Rgba8Image`] through a Canvas image resource and feeds pointer
 //! input into the stroke API; `mock_paint` drives the same engine headlessly.
 //!
-//! Design: `docs/prd-paint-app.md` (GH-050…GH-060).
+//! Design: `docs/prds/prd-paint-app.md` (GH-050…GH-060).
 #![allow(dead_code)] // PA-101 (gui_paint) consumes the remaining accessors.
 
 use std::collections::HashMap;

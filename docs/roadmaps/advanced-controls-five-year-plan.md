@@ -2,7 +2,7 @@
 
 > **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
-> **Scope note:** This is a long-range companion to the v1 product roadmap, not a commitment that overrides current v1 priorities. Delivery dates assume the funded capacity in section 7. The current team does not have that capacity. Android and iOS are a separate v2+ program in [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md); the two plans must not double-count staff or claim shared backend completion.
+> **Scope note:** This is a long-range companion to the v1 product roadmap, not a commitment that overrides current v1 priorities. Delivery dates assume the funded capacity in section 7. The current team does not have that capacity. Android and iOS are a separate v2+ program in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md); the two plans must not double-count staff or claim shared backend completion.
 >
 > **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for shared agent lanes, sprint packaging, file ownership, quarterly concurrency, and cross-program capacity decisions.
 
@@ -38,10 +38,10 @@ The repository records one Rust engineer plus a part-time reviewer. At the stand
 
 ### Current-state evidence
 
-- The shared model has no StyledText, PropertyGrid, or WebView kind today; it does have `TextArea`, `DataGrid`, `TreeView`, and retained `Canvas` foundations ([widgets.rs](../src/widgets.rs)).
-- The `Backend` trait is a broad mandatory contract. Adding hundreds of advanced-control methods directly would create churn for every backend and downstream implementation ([ui.rs](../src/ui.rs)).
-- The event model handles value, selection, pointer, keyboard, dialog, and drag events, but has no general asynchronous operation result, capability report, or cancellable policy-decision protocol ([events.rs](../src/events.rs)).
-- The WYSIWYG example already has a typed document model, validation rules, command history, and an inspector assembled from primitive widgets. It is the first credible PropertyGrid adopter ([wysiwyg-editor-design.md](wysiwyg-editor-design.md)).
+- The shared model has no StyledText, PropertyGrid, or WebView kind today; it does have `TextArea`, `DataGrid`, `TreeView`, and retained `Canvas` foundations ([widgets.rs](../../src/widgets.rs)).
+- The `Backend` trait is a broad mandatory contract. Adding hundreds of advanced-control methods directly would create churn for every backend and downstream implementation ([ui.rs](../../src/ui.rs)).
+- The event model handles value, selection, pointer, keyboard, dialog, and drag events, but has no general asynchronous operation result, capability report, or cancellable policy-decision protocol ([events.rs](../../src/events.rs)).
+- The WYSIWYG example already has a typed document model, validation rules, command history, and an inspector assembled from primitive widgets. It is the first credible PropertyGrid adopter ([wysiwyg-editor-design.md](../design/wysiwyg-editor-design.md)).
 - macOS parity remains a prerequisite. No advanced control is portable until its Cocoa path passes the same conformance suite as Mock, GTK, and Win32 ([product-improvements-roadmap.md](product-improvements-roadmap.md)).
 - Mobile lifecycle and packaging are not prerequisites for the desktop advanced-control GA gates. If an advanced control later targets mobile, it must pass the mobile capability profile and host-driven lifecycle gates separately.
 
@@ -474,11 +474,11 @@ Power users can reasonably define equivalence as raw Scintilla or every wx prope
 
 ### Repository evidence
 
-- [PRD](../prd.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
-- [Widget model](../src/widgets.rs), [backend contract](../src/ui.rs), and [event model](../src/events.rs) - T1 current implementation, reviewed 2026-09-12.
-- [WYSIWYG editor design](wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
-- [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](widget-expansion-roadmap.md), and [backlog](backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
-- [Brand guidelines](business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
+- [PRD](../../prd.md), especially team composition and macOS-first sequencing - T1 internal source, reviewed 2026-09-12.
+- [Widget model](../../src/widgets.rs), [backend contract](../../src/ui.rs), and [event model](../../src/events.rs) - T1 current implementation, reviewed 2026-09-12.
+- [WYSIWYG editor design](../design/wysiwyg-editor-design.md) - T1 internal design and adopter evidence, reviewed 2026-09-12.
+- [Product improvements roadmap](product-improvements-roadmap.md), [widget expansion roadmap](../widget-expansion-roadmap.md), and [backlog](../backlog.md) - T1 planning/implementation history, reviewed 2026-09-12.
+- [Brand guidelines](../business/brand-guidelines.md) - T1 current positioning, reviewed 2026-09-12.
 
 ### External technical references
 

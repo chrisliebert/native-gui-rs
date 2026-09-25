@@ -238,7 +238,7 @@ any codebase you own:
    `docs/defense/phd-defense-review-board-remediation.md` for five more findings with their
    evidence — the review documents this field guide was distilled from.
 
-*Sources:* `docs/backend-development.md`, `AGENTS.md` (Gotchas),
+*Sources:* `docs/guides/backend-development.md`, `AGENTS.md` (Gotchas),
 `docs/defense/notepad-calculator-defense-analysis.md`, `docs/defense/phd-defense-review-board-remediation.md`,
 `docs/backlog.md` (rows cited inline).
 

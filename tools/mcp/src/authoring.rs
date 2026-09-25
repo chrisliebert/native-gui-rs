@@ -1056,7 +1056,7 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
         "runner_checklist": runner_checklist,
         "doc_checklist": [
             "README.md: add the pair to the example table and bump the native example count.",
-            "docs/testing-matrix.md: add an app-style coverage row (build + run + capture status).",
+            "docs/quality/testing-matrix.md: add an app-style coverage row (build + run + capture status).",
             "CHANGELOG.md: record the new pair under Added.",
             "docs/example-gallery.md and docs/screenshot-gallery.md are generated; the gallery lane owns captures."
         ],

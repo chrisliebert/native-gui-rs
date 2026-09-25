@@ -20,7 +20,7 @@ the library's data and layout layers under pressure.
 ![Photo gallery lighttable on Windows](../../docs/screenshots/windows/apps/gui_photo_gallery.png)
 *Figure 31.1: The Photo Gallery example running on Windows Win32 (gui_photo_gallery).* 
 
-`docs/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
+`docs/prds/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
 user stories, UX design, architecture, delivery plan — and the user stories share one
 theme: **browse a large local collection fluidly.** The scale numbers implied by
 "large" drive every design decision below: a folder of a few thousand images, folders
@@ -168,7 +168,7 @@ would hide behind fast hardware.
    before content? If every row waits on the slowest data, you have the inverse of
    this chapter's design.
 
-*Sources:* `docs/prd-photo-gallery.md`, `examples/gui_photo_gallery.rs`,
+*Sources:* `docs/prds/prd-photo-gallery.md`, `examples/gui_photo_gallery.rs`,
 `examples/mock_photo_gallery.rs`, `Cargo.toml` (codec policy comment),
 `docs/screenshot-gallery.md` (gallery captures).
 

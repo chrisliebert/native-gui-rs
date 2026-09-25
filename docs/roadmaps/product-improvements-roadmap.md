@@ -2,7 +2,7 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
-This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Android and iOS are intentionally outside this milestone set and are planned separately in [Mobile Platform Five-Year Plan](mobile-platform-five-year-plan.md), backlog B-101 through B-117. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
+This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Android and iOS are intentionally outside this milestone set and are planned separately in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md), backlog B-101 through B-117. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
 
 ## Program goals
 
@@ -171,7 +171,7 @@ Deliverables:
 - Procedural macro for declarative layout.
 - GUI builder JSON round-trip.
 - Local WYSIWYG desktop editor with palette, canvas, property inspector, and live preview (M16).
-- Detailed design: `docs/wysiwyg-editor-design.md` (M16.1–M16.4 sequencing, about 10 weeks).
+- Detailed design: `docs/design/wysiwyg-editor-design.md` (M16.1–M16.4 sequencing, about 10 weeks).
 - Snapshot test harness in Mock backend.
 - Snapshot threshold derivation (15 widgets): one snapshot per visual widget family — Tier 1 (4) plus Tier 2 (5) plus six core controls (`Window`, `Container`, `TextInput`, `TextArea`, `DataList`, `DataGrid`) = 15; dialogs, menus, and `VulkanCanvas` are covered by functional tests rather than snapshots.
 

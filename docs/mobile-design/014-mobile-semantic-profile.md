@@ -8,7 +8,7 @@
 >
 > **Backlog row:** `B-104` — MOB-003 mobile semantic profile and portable types.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 ("What
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 ("What
 > 'portable mobile' means", the mobile semantic profile table, the MOB-C01-C12
 > capability manifest), section 4 (five-year outcome map), section 6 item 2
 > (no promise of all desktop widget kinds), section 10 (Recommendation 3).

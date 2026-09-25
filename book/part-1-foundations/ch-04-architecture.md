@@ -293,6 +293,6 @@ the library, and it is worth adopting in your own applications.
 
 *Sources:* `src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`,
 `src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
-`docs/backend-development.md`.
+`docs/guides/backend-development.md`.
 
 **Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →

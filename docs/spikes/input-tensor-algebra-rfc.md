@@ -9,7 +9,7 @@ and touch program (B-172), which owns delivery.
 **Related:** B-172 (pen/touch capability, P2), B-058/B-120 (canvas pointer events
 and API), B-110/B-115 (mobile touch profiles and vocabulary), B-135 (viewport and
 units), B-103 (mobile lifecycle). The paint PRD currently defers pressure input to
-B-172 explicitly (`docs/prd-paint-app.md`).
+B-172 explicitly (`docs/prds/prd-paint-app.md`).
 
 ## Problem statement
 
@@ -202,5 +202,5 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
 *Sources:* `src/events.rs` (pointer variants), `src/backend/windows_win32.rs`
 (mouse-message pointers), `src/backend/linux_gtk.rs` (`GestureClick`,
 `EventControllerMotion`), `book/part-2-building-applications/ch-09-events-and-input.md`,
-`docs/prd-paint-app.md`, `docs/gtk-sample-audit.md` (B-172), `docs/backlog.md`
+`docs/prds/prd-paint-app.md`, `docs/audits/gtk-sample-audit.md` (B-172), `docs/backlog.md`
 (B-517, B-172, B-110/B-115, B-135).

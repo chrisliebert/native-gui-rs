@@ -243,7 +243,7 @@ Two habits keep this table honest as the lane grows:
    in another GTK app. Then read the async-read implementation and explain the
    bounded-iteration guard to a colleague.
 
-*Sources:* `src/backend/linux_gtk.rs`, `docs/backend-development.md`,
+*Sources:* `src/backend/linux_gtk.rs`, `docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
 `scripts/run_widget_examples_headless.sh`.
 

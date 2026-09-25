@@ -95,7 +95,7 @@ repository's source-of-truth rules.
 ### R-4 (BD-06) — Number cross-note
 - Chapter 26 now states that the two working-set figures come from two documented
   runs of the same protocol (`docs/benchmarks/comparison.md` comparison run:
-  0.67 MiB / 16.84 MiB; `docs/benchmark-results.md` adjacent measurement:
+  0.67 MiB / 16.84 MiB; `docs/benchmarks/benchmark-results.md` adjacent measurement:
   0.66 MiB / 16.31 MiB), keeping both hosts attached.
 
 ### R-5 (BD-07) — Part intros

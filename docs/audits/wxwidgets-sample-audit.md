@@ -6,8 +6,8 @@ copy wxWidgets class-for-class: an example is worth adding when it teaches a
 portable workflow, exposes a real API gap, or strengthens backend conformance.
 
 Companion audits for the other toolkit catalogs:
-[`qt-sample-audit.md`](qt-sample-audit.md) and
-[`gtk-sample-audit.md`](gtk-sample-audit.md). New gaps found there are filed in
+[`docs/audits/qt-sample-audit.md`](qt-sample-audit.md) and
+[`docs/audits/gtk-sample-audit.md`](gtk-sample-audit.md). New gaps found there are filed in
 the same backlog.
 
 ## Snapshot and method

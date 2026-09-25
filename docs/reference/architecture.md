@@ -6,13 +6,13 @@ where the shared layout engine meets each platform's pixel space. The book forma
 both in full; this page is the repository-side digest — the rule plus the code anchor,
 so a change can be checked in one screen. The canonical text stays with the chapters:
 
-- [Chapter 17 — The Backend Contract](../book/part-3-backends/ch-17-backend-contract.md)
+- [Chapter 17 — The Backend Contract](../../book/part-3-backends/ch-17-backend-contract.md)
   owns the operational semantics: structural invariants, method pre-conditions, and
   post-conditions for the `Backend` trait.
-- [Chapter 8 — State, Lifecycle, and Layout](../book/part-2-building-applications/ch-08-state-lifecycle-layout.md)
+- [Chapter 8 — State, Lifecycle, and Layout](../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md)
   owns the layout lifecycle and the coordinate-space rules.
-- [Chapter 19 — Win32: Real Controls on Windows](../book/part-3-backends/ch-19-win32-backend.md)
-  and [Chapter 20 — GTK4: Real Controls on Linux](../book/part-3-backends/ch-20-gtk-backend.md)
+- [Chapter 19 — Win32: Real Controls on Windows](../../book/part-3-backends/ch-19-win32-backend.md)
+  and [Chapter 20 — GTK4: Real Controls on Linux](../../book/part-3-backends/ch-20-gtk-backend.md)
   show how a lane implements both in practice.
 
 This digest was added for BOOK-012 (B-512); if a rule here ever disagrees with a
@@ -43,7 +43,7 @@ with explicit, lossless ownership rules.
 
 Evidence lanes: the THEOREM-001 operational-contract suites in
 `tests/functional_flow.rs` (setter guard matrix, unknown-id transactionality) and the
-Miri/sanitizer lanes recorded in [safety-evidence.md](safety-evidence.md) exercise
+Miri/sanitizer lanes recorded in [safety-evidence.md](../quality/safety-evidence.md) exercise
 these assumptions over the safety boundary.
 
 ## Coordinate-space isomorphism
@@ -77,7 +77,7 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   (`src/backend/linux_gtk.rs`).
 
 Evidence lanes: the layout and guard-matrix suites in `tests/functional_flow.rs`;
-[testing-matrix.md](testing-matrix.md) owns the cell list and capture workflow for the
+[testing-matrix.md](../quality/testing-matrix.md) owns the cell list and capture workflow for the
 visual lanes.
 
 ## Related invariants
@@ -85,12 +85,12 @@ visual lanes.
 These sit beside the two above; each has one canonical home in the book.
 
 - **Closed-world soundness** — the 30-variant `WidgetKind` set keeps the Mock oracle
-  exhaustive. [Chapter 5](../book/part-1-foundations/ch-05-widget-model.md);
-  contributor rules in [CONTRIBUTING.md](../CONTRIBUTING.md).
+  exhaustive. [Chapter 5](../../book/part-1-foundations/ch-05-widget-model.md);
+  contributor rules in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - **Re-entrancy isolation** — handlers never run inside native signal dispatch.
-  [Chapter 4](../book/part-1-foundations/ch-04-architecture.md).
+  [Chapter 4](../../book/part-1-foundations/ch-04-architecture.md).
 - **Accessibility graph homomorphism** — the semantic tree stays homomorphic to the
-  layout tree across re-parenting. [Chapter 17](../book/part-3-backends/ch-17-backend-contract.md);
+  layout tree across re-parenting. [Chapter 17](../../book/part-3-backends/ch-17-backend-contract.md);
   property tests tracked as ACCESS-005 (B-514).
 - **Monotonic identifiers and a single-parent forest** — `WidgetId`s are never
   recycled and every widget has at most one parent. `src/ui.rs` module docs;
@@ -100,7 +100,7 @@ These sit beside the two above; each has one canonical home in the book.
 
 | Invariant | Rule lives in | Where it is checked |
 |---|---|---|
-| Lossless strings / closure lifetimes | Chapter 17 (structural invariants) | THEOREM-001 suites, `safety-evidence.md`, per-lane review |
+| Lossless strings / closure lifetimes | Chapter 17 (structural invariants) | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
 | Logical → device mapping | Chapter 8 (coordinate space) | `tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + B-548/B-559 real-DPI runs (true 150% host: B-558) |
 | Closed-world kind set | Chapter 5 | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
 | Single-parent forest / id monotonicity | Chapter 17 | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |

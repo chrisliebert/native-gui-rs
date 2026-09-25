@@ -1,9 +1,9 @@
 # Advanced-control architecture RFC (ADV-002)
 
 Status: **implemented skeleton** (RFC: B-358; spike: B-359, 2026-09-14) — Mock + Win32 are proven, GTK carries a typed default until the Linux lane verifies real hosting.
-Source of intent: `docs/advanced-controls-five-year-plan.md` section 2 ("Shared architecture
+Source of intent: `docs/roadmaps/advanced-controls-five-year-plan.md` section 2 ("Shared architecture
 target"), capability manifests P1–P10 / S1–S18 / W1–W12, and the conformance plan in
-`docs/advanced-controls-test-plan.md`.
+`docs/quality/advanced-controls-test-plan.md`.
 Scope: PropertyGrid, StyledText, and WebView families. The shared widgets keep the existing
 mandatory `Backend` trait; this RFC defines what may be added to it (exactly one minimal
 hosting hook) and everything that must not.

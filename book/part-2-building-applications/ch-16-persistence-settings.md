@@ -233,6 +233,6 @@ you *skipped*; migrate one step at a time and the chain stays trivial.
 `examples/common/file_manager_bookmarks.rs`, `examples/gui_preferences.rs`,
 `examples/common/calendar_planner_core.rs`, `examples/gui_calendar_planner.rs`,
 `examples/mock_calendar_planner.rs`, `examples/mock_todo_board.rs`,
-`docs/backend-development.md` (Mock data dir).
+`docs/guides/backend-development.md` (Mock data dir).
 
 **Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →

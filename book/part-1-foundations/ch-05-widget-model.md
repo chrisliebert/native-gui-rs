@@ -227,6 +227,11 @@ Three properties of the model are worth internalising before you use it:
   DPI-scaled rasters, GTK composes a `gtk::Image`. `ToolDisplay` selects
   icon-and-text, icon-only (the label stays the tooltip source), or text-only —
   and a tool without art always falls back to its label, never an empty button.
+  Ordinary buttons follow the same rule through `WidgetSpec::icon` and
+  `Ui::set_icon` (ARTPROV-UI-005): a `Button` or `FileChooserDialog` renders a
+  role *beside* its label, the `ButtonIcon` applicability row rejects every other
+  kind with the typed error, and `None` clears the icon — one more property that
+  is data in the shared model and pixels in the lane.
 
 ## The Extensibility Boundary and Closed-World Soundness
 

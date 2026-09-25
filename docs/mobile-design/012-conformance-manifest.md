@@ -5,7 +5,7 @@
 | Item | B-143 (MOB-DESIGN-012) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` sections 2 (MOB-C01-C12 profile) and 8 (quarterly gates); the plan's Recommendation 3 ("parity by scenarios"; a support claim without a tier and scenario blocks release) |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` sections 2 (MOB-C01-C12 profile) and 8 (quarterly gates); the plan's Recommendation 3 ("parity by scenarios"; a support claim without a tier and scenario blocks release) |
 | Depends on | B-133/002 (F fixtures), B-134/003 (fixtures), B-135/004 (V fixtures), B-136/005 (capability ids + documentation format), B-137/006 (R fixtures), B-138/007 (S scenarios), B-139/008 (ABI + audit checklist), B-140/009 (Mock host + M scenarios), B-141/010 + B-142/011 (host matrices) |
 | Related rows | B-106 (implements the harness this manifest drives), B-105/B-108…B-116 (implementation rows the prompts target) |
 

@@ -4,7 +4,7 @@ mod calendar_planner_core;
 
 use calendar_planner_core::CalendarPlanner;
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{Backend, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy)]
@@ -64,10 +64,13 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(window, delete)?;
     ui.set_position(delete, 170, 345)?;
     ui.set_size(delete, 140, 32)?;
+    // ARTPROV-UI-005 (B-586): native art beside the verb labels.
+    ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     ui.attach(window, save)?;
     ui.set_position(save, 320, 345)?;
     ui.set_size(save, 100, 32)?;
+    ui.set_icon(save, Some(IconRole::Save))?;
     let status = ui.create(WidgetKind::Label, Some(""))?;
     ui.attach(window, status)?;
     ui.set_position(status, 20, 395)?;

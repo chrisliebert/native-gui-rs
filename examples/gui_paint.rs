@@ -7,7 +7,7 @@
 //! `examples/common/paint_core.rs` (PA-100) and the command layer — shortcut
 //! map, save decisions, chrome text, refresh policy, close guard — in
 //! `examples/common/paint_shell_core.rs` (PA-101e), so this shell stays a
-//! thin renderer; design: `docs/prd-paint-app.md`.
+//! thin renderer; design: `docs/prds/prd-paint-app.md`.
 //!
 //! Smoke self-demo (used by verification and CI):
 //! - `NGRS_PAINT_SELF_DEMO=<image>` opens the image and draws a red diagonal.

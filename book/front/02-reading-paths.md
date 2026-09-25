@@ -97,15 +97,15 @@ its sources do. When a code appears without surrounding context, look it up here
 |---|---|---|
 | `B-nnn` | A backlog row (one work item) | `docs/backlog.md` |
 | `GH-nnn` | A user story in the product requirements | `prd.md` |
-| `MATRIX-nnn` | A test-matrix cell (lane × activity) | `plan/infrastructure-testing-matrix-1.md`, `docs/testing-matrix.md` |
+| `MATRIX-nnn` | A test-matrix cell (lane × activity) | `plan/infrastructure-testing-matrix-1.md`, `docs/quality/testing-matrix.md` |
 | `L0–L4` | Evidence tiers, compile-check to screenshots | [Chapter 24](../part-4-quality/ch-24-test-matrix.md) |
 | `CAP-nnn` | A capability family (accessibility, focus, theming, displays, …) | [Chapter 22](../part-3-backends/ch-22-parity-and-capabilities.md), `docs/` |
 | `DX-nnn` | A developer-experience workstream | `docs/spikes/app-authoring-dx-research.md` |
-| `PA-nnn` | The paint-app program's workstream | `docs/prd-paint-app.md`, the backlog |
-| `PG-nnn` | The PropertyGrid program's workstream | `docs/advanced-controls-five-year-plan.md` |
+| `PA-nnn` | The paint-app program's workstream | `docs/prds/prd-paint-app.md`, the backlog |
+| `PG-nnn` | The PropertyGrid program's workstream | `docs/roadmaps/advanced-controls-five-year-plan.md` |
 | `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/widget-expansion-roadmap.md` |
-| `FS-nnn` | The file-manager program's workstream | `docs/prd-file-manager.md` |
-| `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/advanced-controls-five-year-plan.md` |
+| `FS-nnn` | The file-manager program's workstream | `docs/prds/prd-file-manager.md` |
+| `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/roadmaps/advanced-controls-five-year-plan.md` |
 | `IRB-nnn` / `RBE-nnn` | Review-board and safety-evidence items | `docs/defense/`, the backlog |
 
 Two callouts recur inside chapters and mean exactly this:

@@ -26,6 +26,7 @@ def build_tree(tmp: Path, page_text: str) -> dict:
     page = tmp / "docs" / "business" / "webview-tax-calculator.html"
     page.write_text(page_text, encoding="utf-8")
     for rel in (checker.COMPARISON_REL, checker.ESSAY_REL, checker.RESULTS_REL):
+        (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, tmp / rel)
     return {
         "page": page,

@@ -5,7 +5,7 @@
 | Item | B-141 (MOB-DESIGN-010) |
 | Status | Design complete - 2026-09-25 |
 | Lane | L8 mobile design B (wave 2026-09-25) |
-| Implements | `docs/mobile-platform-five-year-plan.md` Bet 2 (Android as first production backend), section 4 (sequencing), section 8 gates Y2 Q1-Q4 |
+| Implements | `docs/platforms/mobile-platform-five-year-plan.md` Bet 2 (Android as first production backend), section 4 (sequencing), section 8 gates Y2 Q1-Q4 |
 | Depends on | B-132/001 (`mobile/android/` layout, ABI policy), B-133/002 (lifecycle state machine), B-134/003 (`MobileHostBackend`), B-135/004 (viewport metrics), B-136/005 (capability IDs), B-137/006 (resource handles), B-138/007 (proxy), B-139/008 (bridge ABI), B-140/009 (simulator) |
 | Related rows | B-105 (spike consumes this plan's slice), B-108 (implements it), B-109 (widget catalog), B-110 (services), B-111 (beta/GA), B-143 (manifest scenarios) |
 

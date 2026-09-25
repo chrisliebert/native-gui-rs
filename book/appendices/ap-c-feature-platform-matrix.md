@@ -2,7 +2,7 @@
 
 Three matrices in one appendix: what Cargo features select (build-time), what each
 lane is (platform), and which capability families exist with their current status.
-The repository's live versions are `Cargo.toml`, `docs/testing-matrix.md`, and the
+The repository's live versions are `Cargo.toml`, `docs/quality/testing-matrix.md`, and the
 roadmap documents; this appendix is the book's snapshot of the tracked version.
 
 ## Cargo features
@@ -33,7 +33,7 @@ the Mock lane. Application crates mirror the starter template's feature block
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots |
 | Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified plus the headless unit/bridge suite in CI (B-463); live capture evidence is landing via B-441/B-446/B-448 |
-| Android / iOS | mobile | planned captures | v2+ program (`docs/mobile-platform-five-year-plan.md`); not supported today |
+| Android / iOS | mobile | planned captures | v2+ program (`docs/platforms/mobile-platform-five-year-plan.md`); not supported today |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
 `L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured
@@ -58,7 +58,7 @@ app-side handling, and review questions live in Chapter 22 ("The taxonomy of 'no
 supported'"); the capability *names* travel in the error payloads, which is how you
 match on them programmatically.
 
-*Sources:* `Cargo.toml`, `docs/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
+*Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
 `src/access.rs`, `src/focus.rs`, `src/theme.rs`, `src/artprov.rs`, `docs/backlog.md`.
 
 **See also:** Chapter 22 (parity and capabilities), Chapter 24 (the test matrix).

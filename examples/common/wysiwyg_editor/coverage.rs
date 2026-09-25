@@ -6,7 +6,7 @@
 //! it, and whether the design-JSON builder round-trips it. A row where any
 //! column is unsupported must carry a justification, and drift tests keep the
 //! table, the palette helpers, the preview pipeline, and the checked-in
-//! `docs/wysiwyg-coverage.md` ledger in agreement.
+//! `docs/design/wysiwyg-coverage.md` ledger in agreement.
 
 use native_gui_rs::WidgetKind;
 
@@ -401,7 +401,7 @@ pub fn palette_groups() -> Vec<(&'static str, Vec<WidgetKind>)> {
 }
 
 /// Deterministic markdown rendering of the ledger (checked in as
-/// `docs/wysiwyg-coverage.md` and asserted by a drift test).
+/// `docs/design/wysiwyg-coverage.md` and asserted by a drift test).
 pub fn markdown() -> String {
     let mut out = String::new();
     out.push_str("# WYSIWYG builder coverage ledger\n\n");
@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn checked_in_ledger_matches_the_generator() {
         assert_eq!(
-            include_str!("../../../docs/wysiwyg-coverage.md"),
+            include_str!("../../../docs/design/wysiwyg-coverage.md"),
             markdown(),
             "regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`"
         );

@@ -199,9 +199,9 @@ CI always uses the policy table above.
 
 ## Related documents
 
-- `docs/testing-matrix.md` - the live CI matrix and capture workflow this
+- `docs/quality/testing-matrix.md` - the live CI matrix and capture workflow this
   policy plugs into.
 - `docs/screenshot-gallery.md` - the single generated visual gallery.
-- `docs/release-checklist.md` - release gating; run this checker before
+- `docs/quality/release-checklist.md` - release gating; run this checker before
   tagging so a stale lane cannot ship as "current".
 - `docs/backlog.md` - B-329, B-429, B-441, B-447 for the open capture work.

@@ -22,7 +22,7 @@ incremental adoption — appears in it at least once, solved and tested.
 ![WYSIWYG builder with palette, canvas, and inspector on Windows](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)
 *Figure 32.1: The WYSIWYG Builder's four-pane native interface on Windows Win32 (gui_wysiwyg_editor).* 
 
-`docs/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated
+`docs/design/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated
 coverage ledger) defines the editor in four layers, and the implementation follows
 them exactly:
 
@@ -141,7 +141,7 @@ them by name; fixing them was part of the row).
 
 ## Coverage as a generated artifact
 
-`docs/wysiwyg-coverage.md` is a **generated ledger**: per-`WidgetKind` ingestion
+`docs/design/wysiwyg-coverage.md` is a **generated ledger**: per-`WidgetKind` ingestion
 status (palette, scene, inspector, preview, design JSON), regenerated with
 
 ```bash
@@ -203,7 +203,7 @@ harder," it was converting the class into a convention.
    Read `journal.rs` and explain why the at-rest flush — not the debounce — is what
    makes the zero-loss claim true.
 
-*Sources:* `docs/wysiwyg-editor-design.md`, `docs/wysiwyg-coverage.md`,
+*Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
 `examples/common/wysiwyg_editor/*`, `examples/gui_wysiwyg_editor.rs`,
 `examples/mock_wysiwyg_editor.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`).
 

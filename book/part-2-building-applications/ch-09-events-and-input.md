@@ -221,7 +221,7 @@ the shared layer, per `src/focus.rs` and the `Ui` API:
 > **Honesty.** Programmatic focus and the model are shared-model functionality;
 > *native* focus application per lane (GTK `grab_focus`, Win32 `SetFocus`, Cocoa
 > `makeFirstResponder`) is tracked under `B-224`, with the Win32 and GTK mechanics
-> described in `docs/backend-development.md`. The API returns
+> described in `docs/guides/backend-development.md`. The API returns
 > `UnsupportedCapability` on a lane that cannot honor it rather than pretending.
 
 ![Focus traversal and tab order demonstration](../../docs/screenshots/windows/widgets/gui_taborder.png)

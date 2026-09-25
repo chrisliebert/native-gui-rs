@@ -5,7 +5,7 @@
 >
 > **Backlog row:** `B-137` — MOB-DESIGN-006 resource and document-handle contract.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 (MOB-C07 —
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 (MOB-C07 —
 > document open/save, opaque resource access, cancellation, parent lifecycle;
 > the "`FileChooserDialog` → opaque resource handle" adapted row; "`ResourceHandle`
 > abstracts Android content URIs and iOS security-scoped URLs; shared application

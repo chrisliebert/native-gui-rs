@@ -20,7 +20,7 @@ a family is optional.
 
 ## The three families
 
-`docs/advanced-controls-five-year-plan.md` sequences a 2026–2031 program around three
+`docs/roadmaps/advanced-controls-five-year-plan.md` sequences a 2026–2031 program around three
 portable equivalents:
 
 | Family | Equivalent of | Manifest scope | Status |
@@ -389,13 +389,13 @@ precision:
 2. Read the RFC's §14 (spike results) and list the five interaction shapes it proves.
    Then find the GTK pending default in the source and the backlog row that will
    retire it.
-3. Open `docs/advanced-controls-five-year-plan.md` and find one kill criterion.
+3. Open `docs/roadmaps/advanced-controls-five-year-plan.md` and find one kill criterion.
    Write, in two sentences, what the project does instead if it triggers — the plan
    already says.
 
 *Sources:* `src/advanced*`, `src/properties.rs`, `src/ui.rs` (`host_advanced_control`,
-`pending_operations`), `docs/advanced-controls-five-year-plan.md`,
-`docs/advanced-controls-test-plan.md`, `docs/spikes/advanced-control-architecture-rfc.md`,
+`pending_operations`), `docs/roadmaps/advanced-controls-five-year-plan.md`,
+`docs/quality/advanced-controls-test-plan.md`, `docs/spikes/advanced-control-architecture-rfc.md`,
 `docs/backlog.md` (`B-067`…`B-090`, `B-358`, `B-359`).
 
 **Next:** [Part V — Case Studies](../part-5-case-studies/00-part-intro.md) →

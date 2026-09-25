@@ -258,7 +258,7 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
    abstraction you are missing (your `Fs`) and the policy currently hiding in a
    handler.
 
-*Sources:* `docs/prd-file-manager.md`, `examples/common/file_manager_core.rs`,
+*Sources:* `docs/prds/prd-file-manager.md`, `examples/common/file_manager_core.rs`,
 `examples/common/file_manager_ops.rs`, `examples/common/file_manager_bookmarks.rs`,
 `examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`,
 `docs/backlog.md` (`B-022`, `B-039`…`B-050`).

@@ -53,7 +53,7 @@ pub enum LoopFlow {
 /// The trait's 89 methods fall into thirteen subsystems. The counts are a
 /// snapshot of the tracked version; the groups are stable, and a new method
 /// joins an existing group or argues for a new one (see
-/// `docs/backend-development.md` section 10 for the expansion governance and
+/// `docs/guides/backend-development.md` section 10 for the expansion governance and
 /// Chapter 17 of the book for the narrative walkthrough).
 ///
 /// | Group | Methods | Covers |
@@ -99,7 +99,7 @@ pub enum LoopFlow {
 ///
 /// Chapter 17's first structural invariant (lossless strings, bounded
 /// closures) is asserted here so every lane implements the same seam; the
-/// digest lives in `docs/architecture.md`:
+/// digest lives in `docs/reference/architecture.md`:
 ///
 /// - **String encodings.** Every `&str`/`String` crossing this trait is Rust
 ///   UTF-8, and a lane transcodes it losslessly to its native format at the
@@ -5073,6 +5073,52 @@ mod tests {
             err,
             GuiError::Backend("Text selection start must be <= end".to_owned())
         );
+    }
+
+    /// ARTPROV-UI-005 (B-586): the icon role is mirrored in the spec and
+    /// forwarded to the backend for button-capable kinds, cleared by `None`,
+    /// and non-button kinds are rejected with the operation name.
+    #[test]
+    fn set_icon_records_on_button_capable_widgets_only() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let button = ui.create(WidgetKind::Button, Some("Save")).expect("button");
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open File..."))
+            .expect("chooser");
+        let label = ui.create(WidgetKind::Label, Some("status")).expect("label");
+
+        ui.set_icon(button, Some(IconRole::Save))
+            .expect("buttons accept a role");
+        ui.set_icon(chooser, Some(IconRole::Open))
+            .expect("file chooser buttons accept a role");
+
+        assert_eq!(
+            ui.widget(button).and_then(|spec| spec.icon),
+            Some(IconRole::Save)
+        );
+        assert_eq!(
+            ui.widget(chooser).and_then(|spec| spec.icon),
+            Some(IconRole::Open)
+        );
+        // The Mock backend records the same role on its created spec.
+        assert_eq!(
+            ui.backend().created.get(&button).and_then(|spec| spec.icon),
+            Some(IconRole::Save)
+        );
+
+        ui.set_icon(button, None).expect("None clears the role");
+        assert_eq!(ui.widget(button).and_then(|spec| spec.icon), None);
+        assert_eq!(
+            ui.backend().created.get(&button).and_then(|spec| spec.icon),
+            None
+        );
+
+        let err = ui
+            .set_icon(label, Some(IconRole::Save))
+            .expect_err("labels have no button art");
+        assert_eq!(err, GuiError::UnsupportedWidget("set_icon"));
     }
 
     #[test]

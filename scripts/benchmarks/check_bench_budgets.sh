@@ -9,7 +9,7 @@
 #   - poll_event dispatch                                        < 1 ms
 #
 # The thresholds are enforced here (CI `bench-budgets` job), not merely
-# documented in docs/benchmark-results.md.
+# documented in docs/benchmarks/benchmark-results.md.
 #
 # Usage:
 #   bash scripts/benchmarks/check_bench_budgets.sh              # measure + enforce
@@ -19,7 +19,7 @@
 # Measurement settings are deliberately short: the budgets carry ~3 orders of
 # magnitude of headroom, so a scoped run is enough to prove them on a shared
 # host. Medians taken under load are evidence of the margin; they are NOT
-# publishable quiesced figures (see docs/benchmark-results.md "Reproducibility").
+# publishable quiesced figures (see docs/benchmarks/benchmark-results.md "Reproducibility").
 # The verdict is the median against the budget; the full criterion interval is
 # printed so a reviewer sees the spread. Raw capture: target/bench-budget/.
 

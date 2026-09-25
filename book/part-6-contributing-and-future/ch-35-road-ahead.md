@@ -22,11 +22,11 @@ Five documents, each owning a different horizon:
 | Document | Owns | Horizon |
 |---|---|---|
 | `prd.md` | v1.0 user stories, scope decisions | Current release |
-| `docs/product-improvements-roadmap.md` | Milestone sequencing, story mapping | Near term |
-| `docs/five-year-concurrent-execution-plan.md` | Quarterly horizons, workstreams, file ownership, capacity gates | 2026–2031 |
-| `docs/advanced-controls-five-year-plan.md` | PropertyGrid / StyledText / WebView program (Chapter 28) | 2026–2031 |
-| `docs/wysiwyg-builder-five-year-plan.md` | Builder ingestion pipeline, UX program, code export (Chapter 32) | 2026–2031 |
-| `docs/mobile-platform-five-year-plan.md` | Android/iOS host architecture and lifecycle | v2+ |
+| `docs/roadmaps/product-improvements-roadmap.md` | Milestone sequencing, story mapping | Near term |
+| `docs/roadmaps/five-year-concurrent-execution-plan.md` | Quarterly horizons, workstreams, file ownership, capacity gates | 2026–2031 |
+| `docs/roadmaps/advanced-controls-five-year-plan.md` | PropertyGrid / StyledText / WebView program (Chapter 28) | 2026–2031 |
+| `docs/roadmaps/wysiwyg-builder-five-year-plan.md` | Builder ingestion pipeline, UX program, code export (Chapter 32) | 2026–2031 |
+| `docs/platforms/mobile-platform-five-year-plan.md` | Android/iOS host architecture and lifecycle | v2+ |
 
 The plans share a discipline worth noting even if you never read them: each has
 **gates** (quarterly continue/pivot/defer decisions), **kill criteria**, and
@@ -39,7 +39,7 @@ pass before its build phase starts):
 
 ```mermaid
 gantt
-    title Five-year horizon (2026 Q4 - 2031 Q3) from docs/five-year-concurrent-execution-plan.md
+    title Five-year horizon (2026 Q4 - 2031 Q3) from docs/roadmaps/five-year-concurrent-execution-plan.md
     dateFormat YYYY-MM-DD
     axisFormat %Y
     section Desktop
@@ -178,7 +178,7 @@ know exactly what that contract is, what it covers, and what it does not.
 
 ## Try it
 
-1. Open `docs/five-year-concurrent-execution-plan.md` and find the current quarter's
+1. Open `docs/roadmaps/five-year-concurrent-execution-plan.md` and find the current quarter's
    gates. List the three most relevant to features you depend on.
 2. Take one roadmap feature you care about (say, StyledText) and gather its full
    trail: plan section, backlog rows, kill criteria, and current evidence tier.
@@ -187,9 +187,9 @@ know exactly what that contract is, what it covers, and what it does not.
 3. Re-read this chapter in six months and check the maturity ledger against the
    matrix. Anything that moved tiers without evidence is a finding worth filing.
 
-*Sources:* `docs/product-improvements-roadmap.md`,
-`docs/mobile-platform-five-year-plan.md`, `docs/five-year-concurrent-execution-plan.md`,
-`docs/advanced-controls-five-year-plan.md`, `docs/wysiwyg-builder-five-year-plan.md`,
+*Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
+`docs/platforms/mobile-platform-five-year-plan.md`, `docs/roadmaps/five-year-concurrent-execution-plan.md`,
+`docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `B-068` (the advanced-controls
 capacity gate), `B-101`…`B-117` (the mobile program), `MATRIX-007` (the macOS

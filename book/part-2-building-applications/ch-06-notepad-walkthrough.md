@@ -210,6 +210,11 @@ let mut app = Window::new("Notepad Clone")
     );
 
 ui.render(&mut app).expect("failed to render declarative UI");
+
+// Native art beside the file-action labels (Chapter 12); Save As stays
+// text-only because no shipped role describes it.
+ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
+ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ```
 
 Chapter 8 explains this declarative layer (`src/declarative.rs`) in full — the
@@ -218,7 +223,10 @@ Chapter 8 explains this declarative layer (`src/declarative.rs`) in full — the
 tree into `Ui::create`/`attach` calls. For this chapter, note what the tree *says*:
 a window containing a vertical stack of a toolbar row (three buttons), a growing
 text area, and a status label. The layout intent is declarative; the native widgets
-underneath are whatever the lane builds.
+underneath are whatever the lane builds. The file row is also where the app opts
+into the stock art provider (Chapter 12): the Open and Save actions carry their
+roles beside their labels, so the two most common file verbs look the way the OS
+renders them.
 
 Next comes the menu bar, built imperatively because menus are not widgets:
 

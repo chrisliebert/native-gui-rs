@@ -1,5 +1,26 @@
 # Polish Log
 
+## Pass 72 — Button icons (B-586, 2026-09-25)
+
+- Scope: `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-2-building-applications/ch-06-notepad-walkthrough.md`,
+  `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`, `book/meta/OUTLINE.md`.
+- Changes: Chapter 12's "Putting icons into a UI" gains the button path —
+  `Ui::set_icon` renders a role beside a `Button`/`FileChooserDialog` label
+  (`WidgetSpec.icon` behind the `ButtonIcon` applicability row; GTK child
+  composition, Win32 `BS_ICON` + `BM_SETIMAGE` `HICON`, Cocoa
+  `NSButton.image`) — with the notepad's two-line sample. Chapter 6's shell
+  sample now shows the Open/Save `set_icon` calls and the prose names the
+  art-provider opt-in. Chapter 5 extends the "Icons are model data" bullet to
+  ordinary buttons, and Appendix A's `Button`/`FileChooserDialog` rows list
+  `set_icon`. OUTLINE resynced: 50 files / 80,114 words / 267.0 pp (ch-05 10.2,
+  ch-06 11.9, ch-12 7.7; Part I 36.4, Part II 86.6).
+- Verification: `python scripts/check_book.py` 0 issues; `--pages` 267.0 pp;
+  `python scripts/check_mojibake.py` clean; `git diff --check` clean.
+- Trigger: B-586 (user request: the notepad example should use the native art
+  provider for its Open/Save buttons, and other examples likewise).
+
 ## Pass 71 — Native art-provider tier and toolbar icon adoption (B-581/B-582, 2026-09-25)
 
 - Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,

@@ -5,7 +5,7 @@
 >
 > **Backlog row:** `B-135` — MOB-DESIGN-004 viewport, units, and relayout contract.
 >
-> **Implements:** `docs/mobile-platform-five-year-plan.md` section 2 (MOB-C03 —
+> **Implements:** `docs/platforms/mobile-platform-five-year-plan.md` section 2 (MOB-C03 —
 > density-independent units, scale factor, orientation, safe areas,
 > software-keyboard inset, relayout; "Container, Taffy size, position — portable
 > after viewport extension"), section 5 (density/safe-area debt), section 8

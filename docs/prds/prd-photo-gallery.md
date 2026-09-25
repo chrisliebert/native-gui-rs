@@ -362,7 +362,7 @@ Tasks: PG-110, PG-112.
 
 Acceptance criteria:
 
-- The keyboard map in section 5.6 is implemented and documented in the example and `docs/tutorial.md`.
+- The keyboard map in section 5.6 is implemented and documented in the example and `docs/guides/tutorial.md`.
 - Arrow-key navigation moves the grid selection with visible row/column behavior; PageUp/PageDown and Home/End work as specified.
 - Tab order cycles sidebar → search → grid → inspector; focus is visible on each pane.
 - Menus expose the same actions with native accelerators; tooltips include the shortcut (`Open (Enter)`).
@@ -426,9 +426,9 @@ Tasks: PG-114, PG-115.
 
 Acceptance criteria:
 
-- `README.md` lists the gallery in the app-demo section and the example matrix; `docs/testing-matrix.md` gains app coverage rows.
+- `README.md` lists the gallery in the app-demo section and the example matrix; `docs/quality/testing-matrix.md` gains app coverage rows.
 - Runner scripts include `gui_photo_gallery` and `mock_photo_gallery`; screenshots are captured for the Linux and Windows galleries with the standard verification script.
-- `docs/tutorial.md` gains a "thumbnail grid + async pipeline" walkthrough section built from this example.
+- `docs/guides/tutorial.md` gains a "thumbnail grid + async pipeline" walkthrough section built from this example.
 - `CHANGELOG.md` records the epic; `docs/README.md` links this PRD.
 - Optional organize actions (open in system viewer, reveal, confirm-then-trash) are documented, including their confirm dialog behavior.
 
