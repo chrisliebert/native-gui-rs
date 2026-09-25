@@ -133,6 +133,11 @@ pub enum WidgetProperty {
     RowDrag,
     /// Row strings (`DataList`, `ListView`).
     DataListItems,
+    /// Column headers for the columned list contract (`ListView`,
+    /// WINWIDGET-012).
+    ListViewColumns,
+    /// Row cells for the columned list contract (`ListView`, WINWIDGET-012).
+    ListViewRows,
     /// Row-major cell values (`DataGrid`).
     DataGridRows,
     /// Virtual data model (`DataGrid`).
@@ -200,6 +205,14 @@ pub enum WidgetProperty {
     /// Clipboard paste targets (`DataList`, `ListView`, `DataGrid`,
     /// `TextInput`, `TextArea`, `Label`).
     PasteFromClipboard,
+    /// Keyed row updates (`DataList`, `ListView`, `DataGrid`, DX-009).
+    KeyedRows,
+    /// Selection clearing on row widgets (`DataList`, `ListView`,
+    /// `DataGrid`, `TreeView`, DX-009).
+    ClearSelection,
+    /// Topmost-visible-row anchor query (`DataList`, `ListView`, `DataGrid`,
+    /// DX-009).
+    VisibleAnchor,
 }
 
 impl WidgetProperty {
@@ -214,6 +227,8 @@ impl WidgetProperty {
         WidgetProperty::SelectedIndices,
         WidgetProperty::RowDrag,
         WidgetProperty::DataListItems,
+        WidgetProperty::ListViewColumns,
+        WidgetProperty::ListViewRows,
         WidgetProperty::DataGridRows,
         WidgetProperty::DataGridModel,
         WidgetProperty::DataGridRowHeight,
@@ -246,6 +261,9 @@ impl WidgetProperty {
         WidgetProperty::DrawDemoCube,
         WidgetProperty::CopyToClipboard,
         WidgetProperty::PasteFromClipboard,
+        WidgetProperty::KeyedRows,
+        WidgetProperty::ClearSelection,
+        WidgetProperty::VisibleAnchor,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -280,6 +298,9 @@ impl WidgetProperty {
                 WidgetKind::TreeView,
             ],
             WidgetProperty::DataListItems => &[WidgetKind::DataList, WidgetKind::ListView],
+            WidgetProperty::ListViewColumns | WidgetProperty::ListViewRows => {
+                &[WidgetKind::ListView]
+            }
             WidgetProperty::DataGridRows
             | WidgetProperty::DataGridModel
             | WidgetProperty::DataGridRowHeight
@@ -322,6 +343,17 @@ impl WidgetProperty {
                 WidgetKind::TextArea,
                 WidgetKind::Label,
             ],
+            WidgetProperty::KeyedRows | WidgetProperty::VisibleAnchor => &[
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+                WidgetKind::DataGrid,
+            ],
+            WidgetProperty::ClearSelection => &[
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+                WidgetKind::DataGrid,
+                WidgetKind::TreeView,
+            ],
         }
     }
 
@@ -338,6 +370,8 @@ impl WidgetProperty {
             WidgetProperty::SelectedIndices => "set_selected_indices",
             WidgetProperty::RowDrag => "set_row_drag",
             WidgetProperty::DataListItems => "set_data_list_items",
+            WidgetProperty::ListViewColumns => "set_list_columns",
+            WidgetProperty::ListViewRows => "set_list_rows",
             WidgetProperty::DataGridRows => "set_data_grid_rows",
             WidgetProperty::DataGridModel => "set_data_grid_model",
             WidgetProperty::DataGridRowHeight => "set_data_grid_row_height",
@@ -370,6 +404,9 @@ impl WidgetProperty {
             WidgetProperty::DrawDemoCube => "draw_demo_cube",
             WidgetProperty::CopyToClipboard => "copy_to_clipboard",
             WidgetProperty::PasteFromClipboard => "paste_from_clipboard",
+            WidgetProperty::KeyedRows => "set_rows_keyed",
+            WidgetProperty::ClearSelection => "clear_selection",
+            WidgetProperty::VisibleAnchor => "visible_anchor",
         }
     }
 
@@ -623,6 +660,147 @@ impl TreeItem {
     }
 }
 
+/// One column of a columned collection widget (WINWIDGET-012).
+///
+/// This is the shared column vocabulary for `WidgetKind::ListView`'s
+/// columned contract; the tree-grid (B-166) and `TreeView` deepening (B-266)
+/// designs adopt the same type, so one column list describes any of them.
+/// Cells are plain strings, mirroring `WidgetSpec::data_grid_rows`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColumnSpec {
+    /// Header text.
+    pub title: String,
+    /// Preferred column width in logical pixels; `None` lets the lane pick
+    /// its default (most lanes size to the header and cell content).
+    pub width: Option<i32>,
+}
+
+impl ColumnSpec {
+    /// Creates a column with the given header text and no width preference.
+    pub fn new(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            width: None,
+        }
+    }
+
+    /// Sets a preferred width in logical pixels. Non-positive values mean
+    /// "no preference" (the lane picks its default), matching the shared
+    /// size semantics elsewhere.
+    pub fn with_width(mut self, width: i32) -> Self {
+        self.width = if width > 0 { Some(width) } else { None };
+        self
+    }
+}
+
+/// Application-owned row identity for keyed collection updates (DX-009).
+///
+/// Keys are stable for a row's lifetime and never minted or reused by the
+/// model - the same contract as [`crate::ToolId`] (NPC-007) - so a keyed
+/// apply can tell an edit, a move, and a replacement apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RowKey(pub u64);
+
+/// One keyed row: identity plus the cells the widget renders (DX-009).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RowSet {
+    /// Application-owned identity of this row.
+    pub key: RowKey,
+    /// The row's cells: one for `DataList`/`ListView`, N for `DataGrid`.
+    pub cells: Vec<String>,
+}
+
+impl RowSet {
+    /// Builds a row from a key and its cells.
+    pub fn new(key: u64, cells: &[&str]) -> Self {
+        Self {
+            key: RowKey(key),
+            cells: cells.iter().map(|cell| (*cell).to_owned()).collect(),
+        }
+    }
+
+    /// Single-cell rendering used by `DataList`/`ListView`.
+    pub fn text(&self) -> String {
+        self.cells.first().cloned().unwrap_or_default()
+    }
+}
+
+/// What a keyed row update changed (DX-009).
+///
+/// Each new row is classified once: `inserted` when its key is new, `updated`
+/// when its cells differ (a moved-and-edited row counts as updated), `moved`
+/// when the cells are identical but the index changed, `unchanged` otherwise;
+/// `removed` counts previous keys missing from the new set. An all-zero delta
+/// ([`Self::is_noop`]) means the backend was not touched at all.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RowDelta {
+    pub inserted: usize,
+    pub updated: usize,
+    pub removed: usize,
+    pub moved: usize,
+    pub unchanged: usize,
+}
+
+impl RowDelta {
+    /// True when keys, order, and cells are all identical to the previous
+    /// set: a no-op keyed apply performs no backend write.
+    pub fn is_noop(&self) -> bool {
+        self.inserted == 0 && self.updated == 0 && self.removed == 0 && self.moved == 0
+    }
+}
+
+/// Classifies `new_rows` against `old_rows` without touching either (DX-009).
+///
+/// Duplicate keys in `new_rows` are rejected with
+/// [`GuiError::Backend`]`("duplicate row key")` and nothing is classified;
+/// the caller keeps its previous rows and selection.
+///
+/// ```
+/// use native_gui_rs::widgets::{diff_rows, RowDelta, RowSet};
+///
+/// let old = [RowSet::new(1, &["a"]), RowSet::new(2, &["b"])];
+/// let new = [RowSet::new(2, &["b"]), RowSet::new(3, &["c"])];
+/// let delta = diff_rows(&old, &new).expect("unique keys");
+/// assert_eq!(delta, RowDelta { inserted: 1, updated: 0, removed: 1, moved: 1, unchanged: 0 });
+/// assert!(!delta.is_noop());
+/// ```
+pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta> {
+    let mut seen: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    for row in new_rows {
+        if !seen.insert(row.key.0) {
+            return Err(GuiError::Backend("duplicate row key".to_owned()));
+        }
+    }
+
+    let old_index: std::collections::HashMap<u64, usize> = old_rows
+        .iter()
+        .enumerate()
+        .map(|(index, row)| (row.key.0, index))
+        .collect();
+    let new_index: std::collections::HashSet<u64> = new_rows.iter().map(|row| row.key.0).collect();
+
+    let mut delta = RowDelta::default();
+    for (new_pos, row) in new_rows.iter().enumerate() {
+        match old_index.get(&row.key.0) {
+            None => delta.inserted += 1,
+            Some(&old_pos) => {
+                if old_rows[old_pos].cells != row.cells {
+                    delta.updated += 1;
+                } else if old_pos != new_pos {
+                    delta.moved += 1;
+                } else {
+                    delta.unchanged += 1;
+                }
+            }
+        }
+    }
+    delta.removed = old_rows
+        .iter()
+        .filter(|row| !new_index.contains(&row.key.0))
+        .count();
+    Ok(delta)
+}
+
 /// Text alignment for widgets and grid cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextAlignment {
@@ -751,6 +929,15 @@ pub struct WidgetSpec {
     pub position: Option<(i32, i32)>,
     /// Rows/items for list widgets.
     pub data_list_items: Vec<String>,
+    /// Column headers for the columned list contract (`ListView`,
+    /// WINWIDGET-012). Empty keeps the shipped single-column row contract,
+    /// where rows come from [`Self::data_list_items`].
+    pub list_columns: Vec<ColumnSpec>,
+    /// Row cells aligned to [`Self::list_columns`] (`ListView`,
+    /// WINWIDGET-012): row `r`, cell `c` renders the header `c` with text
+    /// `list_rows[r][c]`. Missing trailing cells render empty and cells
+    /// beyond the column count are ignored.
+    pub list_rows: Vec<Vec<String>>,
     /// Row-major cell values for data grid widgets.
     pub data_grid_rows: Vec<Vec<String>>,
     /// Hierarchical items for `WidgetKind::TreeView`.
@@ -843,6 +1030,8 @@ impl WidgetSpec {
             size: None,
             position: None,
             data_list_items: Vec::new(),
+            list_columns: Vec::new(),
+            list_rows: Vec::new(),
             data_grid_rows: Vec::new(),
             tree_items: Vec::new(),
             background_color: None,
@@ -950,6 +1139,20 @@ impl WidgetSpec {
     /// Sets list items for `WidgetKind::DataList`.
     pub fn with_data_list_items(mut self, items: impl IntoIterator<Item = String>) -> Self {
         self.data_list_items = items.into_iter().collect();
+        self
+    }
+
+    /// Sets column headers for the columned list contract (`ListView`,
+    /// WINWIDGET-012); an empty list keeps the single-column row contract.
+    pub fn with_list_columns(mut self, columns: impl IntoIterator<Item = ColumnSpec>) -> Self {
+        self.list_columns = columns.into_iter().collect();
+        self
+    }
+
+    /// Sets row cells for the columned list contract (`ListView`,
+    /// WINWIDGET-012); see [`Self::list_rows`] for the cell rule.
+    pub fn with_list_rows(mut self, rows: impl IntoIterator<Item = Vec<String>>) -> Self {
+        self.list_rows = rows.into_iter().collect();
         self
     }
 
@@ -1273,6 +1476,118 @@ mod tests {
     }
 
     #[test]
+    fn column_spec_width_preference_follows_shared_size_semantics() {
+        let column = ColumnSpec::new("Name");
+        assert_eq!(column.title, "Name");
+        assert_eq!(column.width, None);
+        assert_eq!(ColumnSpec::new("Name").with_width(80).width, Some(80));
+        assert_eq!(
+            ColumnSpec::new("Name").with_width(0).width,
+            None,
+            "non-positive width means no preference"
+        );
+        assert_eq!(ColumnSpec::new("Name").with_width(-4).width, None);
+    }
+
+    #[test]
+    fn widget_spec_builder_sets_list_columns_and_rows() {
+        let spec = WidgetSpec::new(WidgetId(12), WidgetKind::ListView)
+            .with_list_columns(vec![ColumnSpec::new("Name"), ColumnSpec::new("Size")])
+            .with_list_rows(vec![
+                vec!["a.txt".to_owned(), "12 KB".to_owned()],
+                vec!["folder".to_owned()],
+            ]);
+        assert_eq!(spec.list_columns.len(), 2);
+        assert_eq!(spec.list_columns[1].title, "Size");
+        assert_eq!(spec.list_rows.len(), 2);
+        assert_eq!(spec.list_rows[1], vec!["folder".to_owned()]);
+
+        // Both rows apply to `ListView` only; `DataList` stays on its
+        // single-column list contract.
+        spec_with_columns(WidgetKind::ListView).expect("ListView accepted");
+        assert_eq!(
+            spec_with_columns(WidgetKind::DataList).expect_err("DataList rejected"),
+            GuiError::UnsupportedWidget("set_list_columns")
+        );
+    }
+
+    /// `ensure_property` view of the columned rows, used by the test above.
+    fn spec_with_columns(kind: WidgetKind) -> GuiResult<()> {
+        WidgetSpec::new(WidgetId(13), kind).ensure_property(WidgetProperty::ListViewColumns)
+    }
+
+    #[test]
+    fn row_diff_classifies_insert_update_move_keep_and_remove() {
+        let old = [
+            RowSet::new(1, &["a"]),
+            RowSet::new(2, &["b"]),
+            RowSet::new(3, &["c"]),
+        ];
+        let new = [
+            RowSet::new(4, &["d"]),
+            RowSet::new(2, &["b2"]),
+            RowSet::new(3, &["c"]),
+            RowSet::new(1, &["a"]),
+        ];
+        assert_eq!(
+            diff_rows(&old, &new).expect("diff"),
+            RowDelta {
+                inserted: 1,
+                updated: 1,
+                removed: 0,
+                moved: 1,
+                unchanged: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn row_diff_counts_removals_reorders_and_duplicates() {
+        let old = [
+            RowSet::new(1, &["a"]),
+            RowSet::new(2, &["b"]),
+            RowSet::new(3, &["c"]),
+        ];
+        let new = [RowSet::new(1, &["a"])];
+        let delta = diff_rows(&old, &new).expect("diff");
+        assert_eq!(delta.removed, 2);
+        assert_eq!(delta.unchanged, 1);
+        assert!(!delta.is_noop());
+
+        // Reordering identical content is moves, never updates; an
+        // identical set is the free no-op.
+        let reordered = [old[2].clone(), old[0].clone(), old[1].clone()];
+        let delta = diff_rows(&old, &reordered).expect("diff");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 0,
+                updated: 0,
+                removed: 0,
+                moved: 3,
+                unchanged: 0,
+            }
+        );
+        assert!(diff_rows(&old, &old).expect("diff").is_noop());
+
+        // Duplicate keys are rejected before anything is classified.
+        let duplicates = [RowSet::new(9, &["x"]), RowSet::new(9, &["y"])];
+        assert_eq!(
+            diff_rows(&old, &duplicates),
+            Err(GuiError::Backend("duplicate row key".to_owned()))
+        );
+    }
+
+    #[test]
+    fn row_set_builder_and_single_cell_text() {
+        let row = RowSet::new(7, &["Name", "12 KB"]);
+        assert_eq!(row.key, RowKey(7));
+        assert_eq!(row.cells, vec!["Name".to_owned(), "12 KB".to_owned()]);
+        assert_eq!(row.text(), "Name");
+        assert_eq!(RowSet::new(8, &[]).text(), "");
+    }
+
+    #[test]
     fn container_defaults_to_vertical_direction() {
         let spec = WidgetSpec::new(WidgetId(2), WidgetKind::Container);
         assert_eq!(spec.container_direction, Some(ContainerDirection::Vertical));
@@ -1378,38 +1693,43 @@ mod tests {
             WidgetProperty::SelectedIndices => 6,
             WidgetProperty::RowDrag => 7,
             WidgetProperty::DataListItems => 8,
-            WidgetProperty::DataGridRows => 9,
-            WidgetProperty::DataGridModel => 10,
-            WidgetProperty::DataGridRowHeight => 11,
-            WidgetProperty::DataGridColWidth => 12,
-            WidgetProperty::DataGridFrozenPanes => 13,
-            WidgetProperty::DataGridSelection => 14,
-            WidgetProperty::TreeItems => 15,
-            WidgetProperty::AlertLevel => 16,
-            WidgetProperty::ImageSource => 17,
-            WidgetProperty::ImageFit => 18,
-            WidgetProperty::FileChooserMode => 19,
-            WidgetProperty::ColorDialogData => 20,
-            WidgetProperty::FontDialogData => 21,
-            WidgetProperty::ToolbarItems => 22,
-            WidgetProperty::ToolbarOrientation => 23,
-            WidgetProperty::DateValue => 24,
-            WidgetProperty::LinkUrl => 25,
-            WidgetProperty::TextSelection => 26,
-            WidgetProperty::TextCompletion => 27,
-            WidgetProperty::ContainerDirection => 28,
-            WidgetProperty::ContainerScroll => 29,
-            WidgetProperty::ContainerGap => 30,
-            WidgetProperty::ContainerPadding => 31,
-            WidgetProperty::CanvasScene => 32,
-            WidgetProperty::CanvasSurface => 33,
-            WidgetProperty::CloseGuard => 34,
-            WidgetProperty::LayoutRoot => 35,
-            WidgetProperty::WindowCallback => 36,
-            WidgetProperty::VulkanCanvasHandle => 37,
-            WidgetProperty::DrawDemoCube => 38,
-            WidgetProperty::CopyToClipboard => 39,
-            WidgetProperty::PasteFromClipboard => 40,
+            WidgetProperty::ListViewColumns => 9,
+            WidgetProperty::ListViewRows => 10,
+            WidgetProperty::DataGridRows => 11,
+            WidgetProperty::DataGridModel => 12,
+            WidgetProperty::DataGridRowHeight => 13,
+            WidgetProperty::DataGridColWidth => 14,
+            WidgetProperty::DataGridFrozenPanes => 15,
+            WidgetProperty::DataGridSelection => 16,
+            WidgetProperty::TreeItems => 17,
+            WidgetProperty::AlertLevel => 18,
+            WidgetProperty::ImageSource => 19,
+            WidgetProperty::ImageFit => 20,
+            WidgetProperty::FileChooserMode => 21,
+            WidgetProperty::ColorDialogData => 22,
+            WidgetProperty::FontDialogData => 23,
+            WidgetProperty::ToolbarItems => 24,
+            WidgetProperty::ToolbarOrientation => 25,
+            WidgetProperty::DateValue => 26,
+            WidgetProperty::LinkUrl => 27,
+            WidgetProperty::TextSelection => 28,
+            WidgetProperty::TextCompletion => 29,
+            WidgetProperty::ContainerDirection => 30,
+            WidgetProperty::ContainerScroll => 31,
+            WidgetProperty::ContainerGap => 32,
+            WidgetProperty::ContainerPadding => 33,
+            WidgetProperty::CanvasScene => 34,
+            WidgetProperty::CanvasSurface => 35,
+            WidgetProperty::CloseGuard => 36,
+            WidgetProperty::LayoutRoot => 37,
+            WidgetProperty::WindowCallback => 38,
+            WidgetProperty::VulkanCanvasHandle => 39,
+            WidgetProperty::DrawDemoCube => 40,
+            WidgetProperty::CopyToClipboard => 41,
+            WidgetProperty::PasteFromClipboard => 42,
+            WidgetProperty::KeyedRows => 43,
+            WidgetProperty::ClearSelection => 44,
+            WidgetProperty::VisibleAnchor => 45,
         }
     }
 

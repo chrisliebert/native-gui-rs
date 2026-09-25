@@ -15,10 +15,14 @@ backend lanes):
 |---|---:|---:|---|
 | Shared core (`src/lib.rs`, `src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/properties.rs`, …) | 0 | — | Miri (UB oracle) |
 | Mock backend (`src/backend/mock.rs`) | 0 | 1,171 | Miri |
-| Win32 backend (`src/backend/windows_win32.rs`) | 300 | 12,500 | ASan |
+| Win32 backend (`src/backend/windows_win32.rs`) | 413 | 15,648 | ASan |
 | GTK backend (`src/backend/linux_gtk.rs`) | 8 | 4,804 | ASan, LSan |
-| Cocoa backend (`src/backend/macos_cocoa.rs`) | 100 | 4,257 | — (see below) |
+| Cocoa backend (`src/backend/macos_cocoa.rs`) | 122 | 5,724 | — (see the audit below) |
 | `UiProxy` async path (`src/async_ui.rs`) | 0 | — | TSan |
+
+The Win32 and Cocoa rows were re-measured 2026-09-25 for the B-335 audit
+(same method: `unsafe {` occurrences); the earlier 2026-09-23 counts were 300
+and 100. The audit below reviews the current text of both files.
 
 The Cocoa lane has no sanitizer recipe yet: the Cocoa runtime needs macOS, and
 the lane is compile-verified off-Mac plus runtime-checked in the macOS CI lane
@@ -112,6 +116,116 @@ safety boundary that UBSan could instrument instead. The substitute is Miri,
 which checks a superset of the UB categories UBSan covers (plus aliasing,
 uninitialized memory, and interpreter-level model checking). This is recorded as
 a finding rather than silently skipped.
+
+## Unsafe FFI audit (B-335 / DEFENSE-010, 2026-09-25)
+
+Read-only audit of every `unsafe` block in the two native backends (Prof.
+Voronova Q3.2). No production code was changed. Snapshot: the working tree of
+2026-09-25 01:56 UTC (the Win32 file was under concurrent B-332 edits, so
+quoted line numbers are those of the snapshot).
+
+| Surface | `unsafe {` blocks | `unsafe fn` | `unsafe extern` | Lines |
+|---|---:|---:|---:|---:|
+| `src/backend/windows_win32.rs` | 413 | 67 | 12 | 15,648 |
+| `src/backend/macos_cocoa.rs` | 122 | 45 | 0 | 5,724 |
+
+Method: mechanical census of the ownership-relevant calls (`SetPropW` 33 /
+`GetPropW` 69 / `RemovePropW` 25; `SetWindowLongPtrW` 12 /
+`GetWindowLongPtrW` 26 / `CallWindowProcW` 6; `CreateSolidBrush` 13 /
+`DeleteObject` 28; 5 `transmute`, 21 `from_raw`; Cocoa: 376 `msg_send!`, zero
+`forget`/`from_raw`/`transmute`) plus a line-by-line review of every ownership
+family below.
+
+### Win32 verdicts
+
+1. **Window properties are the ownership slots.** Every property carrying an
+   allocation has exactly one reclamation path: `NGRS_A11Y`
+   (`drop_a11y_snapshot`, called from the standard-control subclass and from
+   `window_proc`'s `WM_DESTROY`), `NGRS_CANVAS_SCENE` / `NGRS_CANVAS_SURFACE` /
+   `NGRS_TOOLBAR_TIPS` (replace-then-drop on set, dropped in `WM_DESTROY`),
+   `NGRS_IMAGE_ASSET` (decode first, then swap and delete the previous
+   bitmap; freed in `remove()`), `NGRS_BG_BRUSH` / `NGRS_LINK_FONT` (GDI
+   objects deleted on replace and in `remove()`), `NGRS_IME_RESULT`
+   (create-or-reuse with a reclaim-on-attach-failure arm, freed when drained
+   and on destruction), `NGRS_CONTROL_FONT` (borrowed handle owned by
+   `theme_fonts`). Flag-only properties (`NGRS_LINK`, `NGRS_CLOSE_GUARD`,
+   `NGRS_DEMO_CUBE`) and packed color properties carry no allocation.
+2. **`GWLP_USERDATA` thin pointer** holds exactly one type, `DataGridState`:
+   written by `grid_state_or_create` / `set_data_grid_model` (the replace path
+   reclaims the previous box), freed in `data_grid_window_proc`'s `WM_DESTROY`;
+   every read site belongs to the DataGrid window family.
+3. **Subclasses** (six install sites: link static, standard-control
+   accessibility, text input, grid editor, data-grid list, DataGrid create)
+   park the previous `WNDPROC` in a property and forward through
+   `CallWindowProcW`; the `transmute` sites are the standard
+   integer-to-fn-pointer recurrence, and every procedure falls back to
+   `DefWindowProcW` when the property is missing. Code-pointer properties live
+   and die with their window, so no cached handle survives `DestroyWindow`.
+4. **GDI handles** are created and deleted per use or per widget: the
+   DIB-section failure path frees the bitmap, icon decoding deletes the
+   `GetIconInfo` bitmaps, paints restore `SelectObject` state and delete their
+   pens/brushes/fonts, and `remove()` frees the per-widget objects.
+5. **COM**: `CoInitializeEx` / `CoUninitialize` are paired - one pair per
+   backend instance, plus test-scoped pairs guarded by the boolean result
+   (which also covers `RPC_E_CHANGED_MODE`); `IAccessible::from_raw` consumes
+   the reference oleacc returns, `cast::<IDispatch>()` holds its own;
+   `VARIANT` dispatch values go through `ManuallyDrop`; every returned string
+   buffer reaches `CoTaskMemFree`; the autocomplete object is disabled before
+   its binding is dropped.
+6. **Clipboard**: `OpenClipboard` / `CloseClipboard` pair around a closure
+   that runs on both paths; the read side bounds its slice by `GlobalSize` and
+   stops at the first NUL.
+
+Residual (filed as B-556 - another lane owns the file):
+`attach_background_brush` deletes the previous brush **before** creating the
+replacement, so a failed `CreateSolidBrush` leaves the freed handle parked in
+`NGRS_BG_BRUSH` until the window dies. GDI calls with a deleted handle fail
+softly, so this is a degraded-rendering path under GDI exhaustion rather than
+memory unsafety, but `apply_widget_font`'s create-then-swap order is the safe
+shape to copy.
+
+### Cocoa verdicts
+
+1. **No pointer laundering:** the file contains zero `from_raw`,
+   `mem::forget`, `ManuallyDrop`, or `transmute` sites; all Objective-C interop
+   goes through `msg_send!` with typed selectors.
+2. **Retain/release balance** is a consistent, documented convention: `+1`
+   objects are created with `new` / `alloc` + `init`, stored on the widget
+   entry (`event_object`) or in a backend map, and released in `remove()` or
+   `Drop`; AppKit's non-owning references (delegates, targets, data sources)
+   are cleared before release, and ownership transfers are commented in place
+   ("the view retains it", "the scroll view retains its document view").
+3. **Delegates and observers**: action targets, window delegates, table
+   bridges, completion delegates, menu targets, display observers, and the
+   appearance observer all have an identified owner and a release site;
+   `Drop` drains every map, and `uninstall_display_observer` deregisters from
+   the notification center before releasing.
+4. **Strings and collections**: `make_nsstring` returns `+1` and every caller
+   releases; row identities are retained when stored and released by
+   `release_identities` / `remove`; `autorelease` appears only where a
+   run-loop pool is guaranteed.
+
+Residual (filed as B-557): `Drop` releases widget views before uninstalling
+screen observers, while `remove()` uninstalls the observer first. Teardown is
+single-threaded with no event dispatch, so the Drop order is not reachable in
+practice; matching `remove()`'s order would close the last theoretical window.
+
+### Miri availability on this host (2026-09-25)
+
+The nightly toolchain was present but without the `miri` component;
+`rustup component add miri --toolchain nightly` succeeded, so Miri is now
+locally installable on this host. A first `cargo +nightly miri test --lib` was
+launched at 01:56 UTC on the shared twelve-lane host, but it never progressed
+past the shared target-directory build lock (`cargo-miri` had used ~0.08 s of
+CPU after ten minutes and no Miri sysroot was created), so it was killed
+rather than left holding the lock. Recorded as an availability + contention
+outcome, not as a run. Two facts stay part of the record: the shared tree was
+mid-edit by another lane during the attempt, and the new `ureq`
+dev-dependency (B-309) pulls `rustls`/`ring`, whose aarch64-windows build needs
+clang and whose native code Miri cannot interpret — the CI `safety-miri` cell
+runs on ubuntu and must be re-checked after that dependency landed (B-553).
+The operative evidence remains the 2026-09-23 WSL run (213 tests passed; see
+Findings above) and the CI job; a local re-run needs a quiesced host.
 
 ## CI
 

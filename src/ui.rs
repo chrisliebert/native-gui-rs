@@ -4,8 +4,7 @@ use std::path::PathBuf;
 use crate::access::AccessibilitySpec;
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, StockIcon};
 use crate::async_ui::{
-    TaskAbortReason, TaskCommand, TaskDrainReport, TaskEvent, UiProxy,
-    DEFAULT_TASK_QUEUE_CAPACITY,
+    TaskAbortReason, TaskCommand, TaskDrainReport, TaskEvent, UiProxy, DEFAULT_TASK_QUEUE_CAPACITY,
 };
 use crate::displays::{DisplayCapabilities, DisplayInfo};
 use crate::error::{GuiError, GuiResult};
@@ -16,8 +15,8 @@ use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
-    AlertLevel, Color, ContainerDirection, FileChooserMode, ImageFit, TreeItem, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    diff_rows, AlertLevel, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit,
+    RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -51,7 +50,7 @@ pub enum LoopFlow {
 ///
 /// # Method Groups
 ///
-/// The trait's 81 methods fall into thirteen subsystems. The counts are a
+/// The trait's 89 methods fall into thirteen subsystems. The counts are a
 /// snapshot of the tracked version; the groups are stable, and a new method
 /// joins an existing group or argues for a new one (see
 /// `docs/backend-development.md` section 10 for the expansion governance and
@@ -60,9 +59,9 @@ pub enum LoopFlow {
 /// | Group | Methods | Covers |
 /// |---|---|---|
 /// | Lifecycle & composition | 8 | create, attach, show/hide, remove, enable, activate |
-/// | Property setters | 13 | text, checked, value/range/step, selection, completion, tabs, date/link, drag & drop flags |
-/// | Layout & placement | 5 | size, position, natural size, container direction/scroll |
-/// | Collections & models | 8 | list items, grid rows/models/metrics, tree items |
+/// | Property setters | 14 | text & selection, checked, value/range/step, selection & clearing, completion, tabs, date/link, drag & drop flags |
+/// | Layout & placement | 7 | size, position, natural size, container direction/scroll/gap/padding |
+/// | Collections & models | 13 | list items, columned lists, grid rows/models/metrics, tree items, keyed updates (clear/anchor/scroll) |
 /// | Presentation & styling | 5 | background, tooltip, alert level, image source/fit |
 /// | Tool strips | 2 | toolbar items and orientation |
 /// | Menus | 10 | menu structure, attachment, enablement, dynamic rows |
@@ -95,8 +94,43 @@ pub enum LoopFlow {
 ///   ([`Ui::remove`]); and the shared spec stays in exact sync with the
 ///   native value the backend reports (the Mock lane asserts full spec
 ///   equality).
+///
+/// # FFI memory boundary and ownership
+///
+/// Chapter 17's first structural invariant (lossless strings, bounded
+/// closures) is asserted here so every lane implements the same seam; the
+/// digest lives in `docs/architecture.md`:
+///
+/// - **String encodings.** Every `&str`/`String` crossing this trait is Rust
+///   UTF-8, and a lane transcodes it losslessly to its native format at the
+///   call site: Win32 builds UTF-16 (NUL-terminated) buffers through its
+///   `to_wide` helper, GTK consumes UTF-8 through gtk-rs (which owns the
+///   native conversion), and Cocoa builds `NSString`s from UTF-8. Borrowed
+///   text is strictly call-scoped: a lane must copy whatever it retains,
+///   no borrowed pointer outlives the call, and the [`WidgetSpec`] on the
+///   shared side stays the authoritative text.
+/// - **Closure lifetimes.** The trait takes and retains no closures.
+///   Application callbacks are `'static` values registered on [`Ui`]
+///   ([`Ui::on_window_close`], [`Ui::on_window_resize`],
+///   [`Ui::on_menu_item_selected`], the `run_until_closed*` handlers), owned
+///   by the `Ui` and dispatched from its staged event pump - never invoked
+///   directly inside a native signal handler. A lane that reaches a native
+///   event loop bridges through state owned for the widget's lifetime (GTK
+///   `Rc<RefCell<...>>` captures, Win32 window properties plus
+///   `WM_BRIDGED_*` messages), so the native loop can never dispatch into
+///   freed application state and no application closure is stored in a
+///   `WNDPROC` or a native delegate.
+/// - **Ownership and release.** [`Ui`] owns the widget tree and every value
+///   through [`WidgetSpec`]; a lane's per-widget state is an implementation
+///   record keyed by [`WidgetId`] (never a second source of truth, see the
+///   coherence invariant above), and every `remove` path releases the
+///   native handles, models, brushes, and parked properties it allocated.
 pub trait Backend {
     /// Creates a native widget from a shared specification.
+    ///
+    /// `spec` is borrowed for the duration of the call: the lane copies
+    /// every value it retains (strings included - see the trait's FFI memory
+    /// boundary section), while `Ui` keeps owning the authoritative spec.
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()>;
     /// Creates a native menu container.
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
@@ -214,6 +248,56 @@ pub trait Backend {
     }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
+    /// Sets column headers for the columned list contract (WINWIDGET-012).
+    ///
+    /// The default reports the typed [`GuiError::UnsupportedCapability`]
+    /// with the `"list_view_columns"` identifier, so a lane without a
+    /// columned mapping fails loudly instead of silently rendering a flat
+    /// list. Lanes override this when their mapping lands and must keep the
+    /// documented cell rule (`list_rows[r][c]` under column `c`).
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let _ = (widget_id, columns);
+        Err(GuiError::UnsupportedCapability(
+            "list_view_columns".to_owned(),
+        ))
+    }
+    /// Sets row cells for the columned list contract (WINWIDGET-012).
+    ///
+    /// Same capability contract as [`Self::set_list_columns`].
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let _ = (widget_id, rows);
+        Err(GuiError::UnsupportedCapability(
+            "list_view_columns".to_owned(),
+        ))
+    }
+    /// Clears the native selection of a row widget (DX-009).
+    ///
+    /// The default reports the typed [`GuiError::UnsupportedCapability`]
+    /// with the `"clear_selection"` identifier, so `Ui::clear_selection` and
+    /// a keyed apply that must drop a removed selection fail loudly instead
+    /// of leaving the native selection out of sync with the model.
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let _ = widget_id;
+        Err(GuiError::UnsupportedCapability(
+            "clear_selection".to_owned(),
+        ))
+    }
+    /// Reports the index of the topmost visible row of a row widget, when the
+    /// lane can observe its scroll position (DX-009, capability
+    /// `"scroll_anchor"`).
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let _ = widget_id;
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+    /// Scrolls a row widget so `index` is its topmost visible row (DX-009).
+    ///
+    /// Same capability contract as [`Self::visible_anchor_index`]: a lane
+    /// that cannot restore the anchor reports the typed `"scroll_anchor"`
+    /// refusal and the shared model skips re-anchoring instead of guessing.
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let _ = (widget_id, index);
+        Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
     fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
     /// Sets a virtual data model for a data grid widget.
@@ -624,6 +708,21 @@ pub struct Ui<B: Backend> {
     /// the whole widget map per node (B-525, PERF-007). A child appears at
     /// most once, under at most one parent.
     children_index: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Branch roots whose subtree style seeding must be (re)applied by the
+    /// next `compute_layout` pass (PERF-006, B-521). `invalidate_layout`
+    /// keeps the schedule ancestor-free with an O(D) parent-chain walk, so
+    /// the pass visits each invalidated branch exactly once and clean
+    /// branches keep their taffy caches, natural sizes, and geometry.
+    layout_dirty: std::collections::HashSet<WidgetId>,
+    /// Last applied keyed rows per widget (`set_rows_keyed`, DX-009): the
+    /// diff baseline for the next keyed apply.
+    keyed_rows: HashMap<WidgetId, Vec<RowSet>>,
+    /// Selected row keys per widget (`set_rows_keyed`, DX-009).
+    /// `set_selected_index`/`set_selected_indices` map their indices to keys
+    /// while keyed rows are present, so a later apply can follow the
+    /// selection by identity. Kept outside `WidgetSpec` so the
+    /// spec/native-record mirror invariant stays exact.
+    keyed_selection: HashMap<WidgetId, Vec<RowKey>>,
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_item_to_menu: HashMap<MenuItemId, MenuId>,
     /// Parent link for every submenu, so `remove_submenu` can detach it
@@ -671,6 +770,9 @@ impl<B: Backend> Ui<B> {
             backend,
             widgets: HashMap::new(),
             children_index: HashMap::new(),
+            layout_dirty: std::collections::HashSet::new(),
+            keyed_rows: HashMap::new(),
+            keyed_selection: HashMap::new(),
             menus: HashMap::new(),
             menu_item_to_menu: HashMap::new(),
             menu_parents: HashMap::new(),
@@ -746,6 +848,10 @@ impl<B: Backend> Ui<B> {
 
         let node = self.taffy.new_leaf(taffy::style::Style::default()).unwrap();
         self.taffy_nodes.insert(id, node);
+
+        // A fresh node still needs its `min_size` reset and its leaf natural
+        // size seeded (PERF-006).
+        self.invalidate_layout(id);
 
         Ok(id)
     }
@@ -1096,10 +1202,16 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets selected index for widgets that support item/page selection.
+    ///
+    /// On a widget with keyed rows (DX-009), the index is also mapped to its
+    /// [`RowKey`] so a later [`Self::set_rows_keyed`] follows the selection
+    /// by identity instead of by position.
     pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
         spec.selected_index = Some(index);
-        self.backend.set_selected_index(widget_id, index)
+        let result = self.backend.set_selected_index(widget_id, index);
+        self.record_keyed_selection(widget_id, &[index]);
+        result
     }
 
     /// Sets page labels for a tabs widget.
@@ -1114,6 +1226,10 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets multiple selected indices for multi-select list/tree widgets.
+    ///
+    /// On a widget with keyed rows (DX-009), the indices are also mapped to
+    /// their [`RowKey`]s so a later [`Self::set_rows_keyed`] keeps the
+    /// surviving members selected.
     pub fn set_selected_indices(
         &mut self,
         widget_id: WidgetId,
@@ -1121,7 +1237,9 @@ impl<B: Backend> Ui<B> {
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::SelectedIndices)?;
         spec.selected_indices = indices.to_vec();
-        self.backend.set_selected_indices(widget_id, indices)
+        let result = self.backend.set_selected_indices(widget_id, indices);
+        self.record_keyed_selection(widget_id, indices);
+        result
     }
 
     /// Enables/disables row drag-source and drop-target behavior on a row
@@ -1183,6 +1301,256 @@ impl<B: Backend> Ui<B> {
         let spec = self.require_property(widget_id, WidgetProperty::DataListItems)?;
         spec.data_list_items = items.to_vec();
         self.backend.set_data_list_items(widget_id, items)
+    }
+
+    /// Replaces the column headers of a columned list (WINWIDGET-012).
+    ///
+    /// Validates the widget kind through the shared applicability table
+    /// (`ListView` only), records the columns on the spec, and forwards to
+    /// the backend. Passing an empty slice returns the widget to the
+    /// shipped single-column row contract, where rows come from
+    /// [`Self::set_data_list_items`]. A lane without a columned mapping
+    /// reports the typed `UnsupportedCapability("list_view_columns")`
+    /// refusal (native mappings are B-528 follow-ups).
+    pub fn set_list_columns(
+        &mut self,
+        widget_id: WidgetId,
+        columns: &[ColumnSpec],
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ListViewColumns)?;
+        spec.list_columns = columns.to_vec();
+        self.backend.set_list_columns(widget_id, columns)
+    }
+
+    /// Replaces the row cells of a columned list (WINWIDGET-012).
+    ///
+    /// Row `r`, cell `c` renders column `c`'s header with the text
+    /// `rows[r][c]`; missing trailing cells render empty and cells beyond
+    /// the column count are ignored. Shares the kind guard and the lane
+    /// capability refusal with [`Self::set_list_columns`].
+    pub fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ListViewRows)?;
+        spec.list_rows = rows.to_vec();
+        self.backend.set_list_rows(widget_id, rows)
+    }
+
+    /// Applies a keyed row update to a row widget (DX-009).
+    ///
+    /// Identity is the application-owned [`RowKey`]: the submitted vector
+    /// defines display order, cells replace verbatim, and the returned
+    /// [`RowDelta`] classifies what changed. Equal keys, order, and cells are
+    /// a free no-op (no backend call at all). Duplicate keys are rejected
+    /// with `GuiError::Backend("duplicate row key")` before anything is
+    /// touched, and a lane that cannot drop a removed selection reports the
+    /// typed `UnsupportedCapability("clear_selection")` refusal, also before
+    /// the rows change.
+    ///
+    /// The selection follows the *key* the widget kept (recorded when
+    /// [`Self::set_selected_index`]/[`Self::set_selected_indices`] ran on
+    /// keyed rows): an index move writes the new index and emits one
+    /// `SelectionChanged` carrying it; a removed key clears the selection
+    /// and emits the clear through [`Self::clear_selection`]. The scroll
+    /// anchor follows the same rule through the lane's `scroll_anchor`
+    /// capability; a lane that cannot report it is skipped rather than
+    /// guessed.
+    ///
+    /// Keyed bookkeeping tracks keyed applies; calling the plain population
+    /// setters in between resets the baseline, so the next keyed apply
+    /// reports everything it writes as inserted. `TreeView` keeps its flat
+    /// indented-row contract for this cut.
+    pub fn set_rows_keyed(&mut self, widget_id: WidgetId, rows: &[RowSet]) -> GuiResult<RowDelta> {
+        let plain_selected_index = self
+            .require_property(widget_id, WidgetProperty::KeyedRows)?
+            .selected_index;
+        let previous = self.keyed_rows.get(&widget_id).cloned().unwrap_or_default();
+        let tracked_selection = self
+            .keyed_selection
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        let delta = diff_rows(&previous, rows)?;
+        if delta.is_noop() {
+            return Ok(delta);
+        }
+
+        // Read the pre-apply scroll anchor through the lane's capability
+        // before touching rows; a refusal skips re-anchoring.
+        let anchor_key = self.visible_anchor(widget_id).ok().flatten();
+        let anchor_old_index =
+            anchor_key.and_then(|key| previous.iter().position(|row| row.key == key));
+
+        // The selection follows the remembered keys; a selection made
+        // before keyed rows existed falls back to the previous rows'
+        // keys, so an index-only selection is preserved too.
+        let selection_keys = if tracked_selection.is_empty() {
+            plain_selected_index
+                .and_then(|index| previous.get(index))
+                .map(|row| vec![row.key])
+                .unwrap_or_default()
+        } else {
+            tracked_selection
+        };
+        let selection_indices: Vec<usize> = selection_keys
+            .iter()
+            .filter_map(|key| rows.iter().position(|row| row.key == *key))
+            .collect();
+        let multi_select = self
+            .widget(widget_id)
+            .is_some_and(|spec| !spec.selected_indices.is_empty());
+        let selection_removed = !selection_keys.is_empty() && selection_indices.is_empty();
+        if selection_removed {
+            // A refused clear leaves rows and selection untouched.
+            self.clear_selection(widget_id)?;
+        }
+
+        match self.widget(widget_id).map(|spec| spec.kind) {
+            Some(WidgetKind::DataList) | Some(WidgetKind::ListView) => {
+                let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                self.set_data_list_items(widget_id, &items)?;
+            }
+            Some(WidgetKind::DataGrid) => {
+                let cells: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
+                self.set_data_grid_rows(widget_id, &cells)?;
+            }
+            _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
+        }
+
+        if !selection_removed && !selection_keys.is_empty() {
+            if multi_select {
+                let current: Vec<usize> = self
+                    .widget(widget_id)
+                    .map(|spec| spec.selected_indices.clone())
+                    .unwrap_or_default();
+                if current != selection_indices {
+                    self.set_selected_indices(widget_id, &selection_indices)?;
+                    self.pending_events
+                        .push_back(UiEvent::MultiSelectionChanged {
+                            widget_id,
+                            indices: selection_indices.clone(),
+                        });
+                }
+            } else if let Some(&index) = selection_indices.first() {
+                let current = self.widget(widget_id).and_then(|spec| spec.selected_index);
+                if current != Some(index) {
+                    self.set_selected_index(widget_id, index)?;
+                    self.pending_events.push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: rows.get(index).map(RowSet::text),
+                        index: Some(index),
+                    });
+                }
+            }
+        }
+
+        // Re-anchor the topmost visible row: by key when it survived, else
+        // clamped from its previous index; a lane that refuses the scroll is
+        // tolerated (the anchor query already proved the capability).
+        if let Some(key) = anchor_key {
+            if !rows.is_empty() {
+                let new_index = rows
+                    .iter()
+                    .position(|row| row.key == key)
+                    .or(anchor_old_index)
+                    .map(|index| index.min(rows.len() - 1));
+                if let Some(index) = new_index {
+                    let _ = self.backend.scroll_to_row(widget_id, index);
+                }
+            }
+        }
+
+        self.keyed_rows.insert(widget_id, rows.to_vec());
+        let surviving: Vec<RowKey> = selection_keys
+            .iter()
+            .copied()
+            .filter(|key| rows.iter().any(|row| row.key == *key))
+            .collect();
+        if surviving.is_empty() {
+            self.keyed_selection.remove(&widget_id);
+        } else {
+            self.keyed_selection.insert(widget_id, surviving);
+        }
+        Ok(delta)
+    }
+
+    /// Clears the selection of a row widget (DX-009).
+    ///
+    /// Clears the shared index and multi-selection state, drops the keyed
+    /// selection, asks the backend to clear its native selection (the
+    /// `"clear_selection"` capability; lanes without a mapping report the
+    /// typed refusal), and emits one
+    /// `UiEvent::SelectionChanged { selected: None, index: None }` when a
+    /// selection was actually cleared, so observers never miss a silent
+    /// reset. The backend is consulted before the shared model changes, so a
+    /// refused call leaves the previous selection untouched.
+    pub fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let had_selection = {
+            let spec = self.require_property(widget_id, WidgetProperty::ClearSelection)?;
+            spec.selected_index.is_some() || !spec.selected_indices.is_empty()
+        };
+        self.backend.clear_selection(widget_id)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.selected_index = None;
+            spec.selected_indices.clear();
+        }
+        self.keyed_selection.remove(&widget_id);
+        if had_selection {
+            self.pending_events.push_back(UiEvent::SelectionChanged {
+                widget_id,
+                selected: None,
+                index: None,
+            });
+        }
+        Ok(())
+    }
+
+    /// Returns the application-owned key of a keyed row widget's topmost
+    /// visible row (DX-009).
+    ///
+    /// The backend reports the anchor row's index through the
+    /// `"scroll_anchor"` capability; a lane that cannot observe its scroll
+    /// position returns the typed [`GuiError::UnsupportedCapability`]
+    /// refusal, and a widget without keyed rows answers `None`.
+    pub fn visible_anchor(&self, widget_id: WidgetId) -> GuiResult<Option<RowKey>> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::VisibleAnchor)?;
+        let index = self.backend.visible_anchor_index(widget_id)?;
+        Ok(index.and_then(|index| {
+            self.keyed_rows
+                .get(&widget_id)
+                .and_then(|rows| rows.get(index))
+                .map(|row| row.key)
+        }))
+    }
+
+    /// Returns the keyed selection of a row widget, if any (DX-009).
+    ///
+    /// Populated when [`Self::set_selected_index`]/[`Self::set_selected_indices`]
+    /// run on a widget with keyed rows, and kept in step by
+    /// [`Self::set_rows_keyed`] and [`Self::clear_selection`]. For a
+    /// multi-selection this reports the lowest-index surviving member.
+    pub fn selected_row_key(&self, widget_id: WidgetId) -> Option<RowKey> {
+        self.keyed_selection
+            .get(&widget_id)
+            .and_then(|keys| keys.first().copied())
+    }
+
+    /// Maps selection indices to row keys for a widget with keyed rows
+    /// (DX-009), so a later [`Self::set_rows_keyed`] follows the selection by
+    /// identity. Out-of-range indices record nothing.
+    fn record_keyed_selection(&mut self, widget_id: WidgetId, indices: &[usize]) {
+        let Some(rows) = self.keyed_rows.get(&widget_id) else {
+            return;
+        };
+        let keys: Vec<RowKey> = indices
+            .iter()
+            .filter_map(|index| rows.get(*index))
+            .map(|row| row.key)
+            .collect();
+        if keys.is_empty() {
+            self.keyed_selection.remove(&widget_id);
+        } else {
+            self.keyed_selection.insert(widget_id, keys);
+        }
     }
 
     /// Sets row-major cell values for a data grid widget.
@@ -1563,6 +1931,9 @@ impl<B: Backend> Ui<B> {
                 let _ = self.taffy.set_style(node, style);
             }
         }
+        // The children's natural-width rule follows the parent's direction,
+        // so a direction change reschedules the subtree (PERF-006).
+        self.invalidate_layout(widget_id);
         self.backend.set_container_direction(widget_id, direction)
     }
 
@@ -1634,14 +2005,29 @@ impl<B: Backend> Ui<B> {
         self.backend.draw_demo_cube(widget_id)
     }
 
+    /// Computes and applies the taffy layout for `root_id` (PERF-006).
+    ///
+    /// The pass is bounded by the strict topological dirty flags maintained
+    /// by `invalidate_layout`: only the scheduled branches are re-seeded,
+    /// clean branches keep their taffy caches and are never re-measured, and
+    /// native geometry is written only for widgets whose computed values
+    /// changed. An unchanged pass performs no measurements and no writes
+    /// while still applying any layout taffy reports as changed.
     pub fn compute_layout(&mut self, root_id: WidgetId, width: f32, height: f32) -> GuiResult<()> {
         let Some(root_node) = self.taffy_nodes.get(&root_id).copied() else {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };
+        // Root sizing: write only when the values change, so a pass with an
+        // unchanged window size does not clear the taffy caches below the
+        // root (PERF-006).
+        let root_width = taffy::style::Dimension::length(width);
+        let root_height = taffy::style::Dimension::length(height);
         if let Ok(mut style) = self.taffy.style(root_node).cloned() {
-            style.size.width = taffy::style::Dimension::length(width);
-            style.size.height = taffy::style::Dimension::length(height);
-            let _ = self.taffy.set_style(root_node, style);
+            if style.size.width != root_width || style.size.height != root_height {
+                style.size.width = root_width;
+                style.size.height = root_height;
+                let _ = self.taffy.set_style(root_node, style);
+            }
         }
 
         // A window's direct child is the app's root container: it fills the
@@ -1672,64 +2058,26 @@ impl<B: Backend> Ui<B> {
             }
         }
 
-        // Leaves have no measure function in taffy, so an auto-sized leaf
-        // computes as 0x0 and every auto row collapses around it. Seed each
-        // leaf's natural size (text bearing controls measure their label):
-        // heights always, widths only in row parents so a leaf in a column
-        // still stretches across the column. Every non-root node's minimum
-        // size resets to zero so those natural sizes stay a shrinkable
-        // basis: rows must compress to the window instead of overflowing it.
-        let mut parent_directions: std::collections::HashMap<
-            taffy::NodeId,
-            taffy::style::FlexDirection,
-        > = std::collections::HashMap::new();
-        for node in self.taffy_nodes.values() {
-            if let Ok(children) = self.taffy.children(*node) {
-                let direction = self
-                    .taffy
-                    .style(*node)
-                    .map(|style| style.flex_direction)
-                    .unwrap_or_default();
-                for child in children {
-                    parent_directions.insert(child, direction);
-                }
-            }
-        }
-        let mut updates: Vec<(taffy::NodeId, Option<(i32, i32)>)> = Vec::new();
-        for (widget_id, node) in &self.taffy_nodes {
-            let is_leaf = self
-                .taffy
-                .children(*node)
-                .map(|children| children.is_empty())
-                .unwrap_or(true);
-            let natural = if is_leaf {
-                self.backend.natural_size(*widget_id)
+        // Re-seed only the scheduled branches (PERF-006). Each scheduled
+        // root walks its own subtree exactly once; entries outside this
+        // root's subtree stay scheduled for their own pass.
+        let scheduled: Vec<WidgetId> = std::mem::take(&mut self.layout_dirty).into_iter().collect();
+        let mut pending: std::collections::HashSet<WidgetId> = std::collections::HashSet::new();
+        for widget_id in scheduled {
+            if self.chain_reaches_root(widget_id, root_id) {
+                pending.insert(widget_id);
             } else {
-                None
-            };
-            updates.push((*node, natural));
-        }
-        for (node, natural) in updates {
-            if node == root_node {
-                continue;
+                self.layout_dirty.insert(widget_id);
             }
-            if let Ok(mut style) = self.taffy.style(node).cloned() {
-                style.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
-                style.min_size.height = taffy::style::LengthPercentageAuto::length(0.0);
-                if let Some((natural_width, natural_height)) = natural {
-                    let row_parent = matches!(
-                        parent_directions.get(&node),
-                        Some(taffy::style::FlexDirection::Row)
-                            | Some(taffy::style::FlexDirection::RowReverse)
-                    );
-                    if row_parent && style.size.width == taffy::style::Dimension::auto() {
-                        style.size.width = taffy::style::Dimension::length(natural_width as f32);
-                    }
-                    if style.size.height == taffy::style::Dimension::auto() {
-                        style.size.height = taffy::style::Dimension::length(natural_height as f32);
-                    }
-                }
-                let _ = self.taffy.set_style(node, style);
+        }
+        if !pending.is_empty() {
+            let boundaries: Vec<WidgetId> = pending
+                .iter()
+                .copied()
+                .filter(|widget_id| !self.has_scheduled_ancestor(*widget_id, &pending))
+                .collect();
+            for branch_root in boundaries {
+                self.seed_branch(branch_root, root_id);
             }
         }
 
@@ -1750,21 +2098,170 @@ impl<B: Backend> Ui<B> {
                     continue;
                 }
                 if let Ok(layout) = self.taffy.layout(*node) {
-                    widget_updates.push((
-                        *id,
-                        layout.size.width as i32,
-                        layout.size.height as i32,
-                        layout.location.x as i32,
-                        layout.location.y as i32,
-                    ));
+                    let (w, h) = (layout.size.width as i32, layout.size.height as i32);
+                    let (x, y) = (layout.location.x as i32, layout.location.y as i32);
+                    // Apply each component only when it changed: the spec
+                    // carries the values written by the last pass, so an
+                    // unchanged branch never re-writes native geometry
+                    // (PERF-006). A non-positive component is skipped
+                    // because `set_size` rejects it without any effect. The
+                    // scan itself stays full-range because taffy can
+                    // reposition siblings of a changed branch.
+                    let spec = self.widgets.get(id);
+                    let size_changed =
+                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)));
+                    let position_changed = spec.is_some_and(|spec| spec.position != Some((x, y)));
+                    if size_changed || position_changed {
+                        widget_updates.push((
+                            *id,
+                            size_changed.then_some((w, h)),
+                            position_changed.then_some((x, y)),
+                        ));
+                    }
                 }
             }
-            for (id, w, h, x, y) in widget_updates {
-                let _ = self.set_size(id, w, h);
-                let _ = self.set_position(id, x, y);
+            for (id, size, position) in widget_updates {
+                if let Some((w, h)) = size {
+                    let _ = self.set_size(id, w, h);
+                }
+                if let Some((x, y)) = position {
+                    let _ = self.set_position(id, x, y);
+                }
             }
+        } else {
+            // A failed compute leaves the consumed schedule intact so the
+            // next pass retries the same branches.
+            self.layout_dirty.extend(pending);
         }
         Ok(())
+    }
+
+    /// Schedules a widget's branch for style seeding at the next layout pass
+    /// (PERF-006, B-521).
+    ///
+    /// The propagation is strictly topological: the parent chain is walked
+    /// only until an ancestor is already scheduled for a subtree recompute
+    /// (that branch subsumes this widget), so one invalidation costs `O(D)`
+    /// parent hops in the depth of the invalidated branch - never a
+    /// whole-tree scan - and the schedule stays ancestor-free. Clean
+    /// branches keep their taffy caches, seeded leaf styles, and applied
+    /// geometry.
+    fn invalidate_layout(&mut self, widget_id: WidgetId) {
+        let mut cursor = Some(widget_id);
+        while let Some(id) = cursor {
+            if self.layout_dirty.contains(&id) {
+                return;
+            }
+            cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
+        }
+        self.layout_dirty.insert(widget_id);
+    }
+
+    /// Whether `widget_id` lies inside the subtree of `root_id` (following
+    /// parent links), deciding which scheduled branches a pass consumes
+    /// (PERF-006).
+    fn chain_reaches_root(&self, widget_id: WidgetId, root_id: WidgetId) -> bool {
+        let mut cursor = Some(widget_id);
+        while let Some(id) = cursor {
+            if id == root_id {
+                return true;
+            }
+            cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
+        }
+        false
+    }
+
+    /// Whether an ancestor of `widget_id` is already in the scheduled set,
+    /// so its subtree walk subsumes this widget (PERF-006).
+    fn has_scheduled_ancestor(
+        &self,
+        widget_id: WidgetId,
+        scheduled: &std::collections::HashSet<WidgetId>,
+    ) -> bool {
+        let mut cursor = self.widgets.get(&widget_id).and_then(|spec| spec.parent);
+        while let Some(id) = cursor {
+            if scheduled.contains(&id) {
+                return true;
+            }
+            cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
+        }
+        false
+    }
+
+    /// Applies the pass's style seeding to one scheduled branch (PERF-006).
+    ///
+    /// The rules are the ones the pre-B-521 whole-tree sweep used: every
+    /// non-root node's `min_size` resets to zero (those natural sizes stay a
+    /// shrinkable basis, so rows compress to the window instead of
+    /// overflowing it), and a leaf's natural size is seeded for the axes
+    /// whose styles are still automatic - heights always, widths only in row
+    /// parents so a leaf in a column still stretches across the column.
+    /// Backend measurement is skipped when no axis would take a value, and
+    /// every style write is value-guarded so a no-op never clears taffy
+    /// caches.
+    fn seed_branch(&mut self, branch_root: WidgetId, layout_root: WidgetId) {
+        let mut stack = vec![branch_root];
+        while let Some(id) = stack.pop() {
+            if let Some(children) = self.children_index.get(&id) {
+                stack.extend(children.iter().copied());
+            }
+            if id == layout_root {
+                continue;
+            }
+            let Some(node) = self.taffy_nodes.get(&id).copied() else {
+                continue;
+            };
+            let is_leaf = self
+                .taffy
+                .children(node)
+                .map(|children| children.is_empty())
+                .unwrap_or(true);
+            let Ok(style) = self.taffy.style(node).cloned() else {
+                continue;
+            };
+            // A leaf's natural width is seeded only in a row parent - the
+            // same rule the old parent-direction map applied.
+            let parent_row = self
+                .taffy
+                .parent(node)
+                .and_then(|parent| self.taffy.style(parent).ok())
+                .is_some_and(|style| {
+                    matches!(
+                        style.flex_direction,
+                        taffy::style::FlexDirection::Row | taffy::style::FlexDirection::RowReverse
+                    )
+                });
+            let wants_width = parent_row && style.size.width == taffy::style::Dimension::auto();
+            let wants_height = style.size.height == taffy::style::Dimension::auto();
+            let natural = if is_leaf && (wants_width || wants_height) {
+                self.backend.natural_size(id)
+            } else {
+                None
+            };
+            let mut next = style;
+            let mut changed = false;
+            if next.min_size.width != taffy::style::LengthPercentageAuto::length(0.0) {
+                next.min_size.width = taffy::style::LengthPercentageAuto::length(0.0);
+                changed = true;
+            }
+            if next.min_size.height != taffy::style::LengthPercentageAuto::length(0.0) {
+                next.min_size.height = taffy::style::LengthPercentageAuto::length(0.0);
+                changed = true;
+            }
+            if let Some((natural_width, natural_height)) = natural {
+                if wants_width {
+                    next.size.width = taffy::style::Dimension::length(natural_width as f32);
+                    changed = true;
+                }
+                if wants_height {
+                    next.size.height = taffy::style::Dimension::length(natural_height as f32);
+                    changed = true;
+                }
+            }
+            if changed {
+                let _ = self.taffy.set_style(node, next);
+            }
+        }
     }
 
     /// Attaches `child` beneath `parent` in the UI tree.
@@ -1809,7 +2306,13 @@ impl<B: Backend> Ui<B> {
         {
             let _ = self.taffy.add_child(parent_node, child_node);
         }
-        self.backend.add_child(parent, child)
+        let attached = self.backend.add_child(parent, child);
+        if attached.is_ok() {
+            // The new parent's direction can wake an auto axis of the
+            // child's leaves (PERF-006).
+            self.invalidate_layout(child);
+        }
+        attached
     }
 
     /// Reparents an existing child to a new parent.
@@ -1848,7 +2351,13 @@ impl<B: Backend> Ui<B> {
             .entry(new_parent)
             .or_default()
             .push(child);
-        self.backend.reparent(child, new_parent)
+        let reparented = self.backend.reparent(child, new_parent);
+        if reparented.is_ok() {
+            // The new parent's direction can wake an auto axis of the
+            // child's leaves (PERF-006).
+            self.invalidate_layout(child);
+        }
+        reparented
     }
 
     /// Returns `true` when making `child` a child of `new_parent` would close
@@ -1934,6 +2443,9 @@ impl<B: Backend> Ui<B> {
         self.children_index.remove(&widget_id);
         self.widgets.remove(&widget_id);
         self.taffy_nodes.remove(&widget_id);
+        self.layout_dirty.remove(&widget_id);
+        self.keyed_rows.remove(&widget_id);
+        self.keyed_selection.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -3294,6 +3806,435 @@ mod tests {
             .expect("button created");
         let err = ui.set_layout_root(button).expect_err("non-window rejected");
         assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
+    }
+
+    /// `(size writes, position writes)` recorded for one widget (PERF-006
+    /// layout-bound assertions).
+    fn widget_write_counts(backend: &MockBackend, id: WidgetId) -> (usize, usize) {
+        (
+            backend.size_writes.get(&id).copied().unwrap_or(0),
+            backend.position_writes.get(&id).copied().unwrap_or(0),
+        )
+    }
+
+    #[test]
+    fn layout_pass_is_bounded_to_the_invalidated_branch() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let left = ui
+            .create(WidgetKind::Container, Some("left"))
+            .expect("left");
+        let right = ui
+            .create(WidgetKind::Container, Some("right"))
+            .expect("right");
+        let l1 = ui.create(WidgetKind::Label, Some("l1")).expect("l1");
+        let r1 = ui.create(WidgetKind::Label, Some("r1")).expect("r1");
+        ui.attach(window, left).expect("attach left");
+        ui.attach(window, right).expect("attach right");
+        ui.attach(left, l1).expect("attach l1");
+        ui.attach(right, r1).expect("attach r1");
+
+        ui.compute_layout(window, 400.0, 300.0).expect("first pass");
+        assert!(ui.layout_dirty.is_empty(), "the pass consumes the schedule");
+
+        // Nothing scheduled: the pass measures nothing and writes nothing -
+        // the invalidated branch was recomputed exactly once.
+        let probes = ui
+            .backend()
+            .natural_size_probes
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let r1_writes = widget_write_counts(ui.backend(), r1);
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("steady pass");
+        assert_eq!(
+            ui.backend()
+                .natural_size_probes
+                .load(std::sync::atomic::Ordering::Relaxed),
+            probes,
+            "an unchanged pass performs no backend measurements"
+        );
+        assert_eq!(widget_write_counts(ui.backend(), r1), r1_writes);
+        assert!(ui.layout_dirty.is_empty());
+
+        // One new leaf under `left` measures exactly that leaf; the untouched
+        // `right` branch keeps its geometry and is never measured.
+        let l2 = ui.create(WidgetKind::Label, Some("l2")).expect("l2");
+        ui.attach(left, l2).expect("attach l2");
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("branch pass");
+        assert_eq!(
+            ui.backend()
+                .natural_size_probes
+                .load(std::sync::atomic::Ordering::Relaxed),
+            probes + 1,
+            "only the invalidated leaf is measured"
+        );
+        assert_eq!(
+            widget_write_counts(ui.backend(), r1),
+            r1_writes,
+            "the untouched branch is not rewritten"
+        );
+        let (l2_sizes, l2_positions) = widget_write_counts(ui.backend(), l2);
+        assert!(
+            l2_sizes + l2_positions > 0,
+            "the new leaf receives its geometry"
+        );
+        assert!(ui.layout_dirty.is_empty());
+    }
+
+    #[test]
+    fn layout_schedule_is_topological_and_ancestor_free() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let left = ui
+            .create(WidgetKind::Container, Some("left"))
+            .expect("left");
+        let inner = ui
+            .create(WidgetKind::Container, Some("inner"))
+            .expect("inner");
+        let l1 = ui.create(WidgetKind::Label, Some("l1")).expect("l1");
+        let right = ui
+            .create(WidgetKind::Container, Some("right"))
+            .expect("right");
+        let r1 = ui.create(WidgetKind::Label, Some("r1")).expect("r1");
+        ui.attach(window, left).expect("attach left");
+        ui.attach(window, right).expect("attach right");
+        ui.attach(left, inner).expect("attach inner");
+        ui.attach(inner, l1).expect("attach l1");
+        ui.attach(right, r1).expect("attach r1");
+        ui.compute_layout(window, 400.0, 300.0).expect("first pass");
+        assert!(ui.layout_dirty.is_empty());
+
+        // Scheduling a container and then a descendant keeps the schedule
+        // ancestor-free: the descendant is subsumed by the scheduled branch
+        // (the O(D) short-circuit), so it never becomes a second walk root.
+        ui.set_container_direction(left, ContainerDirection::Horizontal)
+            .expect("direction");
+        assert!(ui.layout_dirty.contains(&left));
+        ui.set_container_direction(inner, ContainerDirection::Horizontal)
+            .expect("inner direction");
+        assert_eq!(
+            ui.layout_dirty.len(),
+            1,
+            "descendant invalidations are subsumed by the scheduled branch"
+        );
+
+        let dirty_nodes = |ui: &Ui<MockBackend>| -> usize {
+            ui.taffy_nodes
+                .values()
+                .filter(|node| ui.taffy.dirty(**node).unwrap_or(false))
+                .count()
+        };
+        assert!(
+            dirty_nodes(&ui) > 0,
+            "the direction change dirtied taffy nodes"
+        );
+
+        ui.compute_layout(window, 400.0, 300.0).expect("pass");
+        assert!(ui.layout_dirty.is_empty(), "the pass consumes the schedule");
+        assert_eq!(
+            dirty_nodes(&ui),
+            0,
+            "taffy recomputes and clears every dirty node"
+        );
+    }
+
+    #[test]
+    fn layout_passes_still_apply_resizes_and_write_only_changes() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let left = ui
+            .create(WidgetKind::Container, Some("left"))
+            .expect("left");
+        let right = ui
+            .create(WidgetKind::Container, Some("right"))
+            .expect("right");
+        ui.attach(window, left).expect("attach left");
+        ui.attach(window, right).expect("attach right");
+        ui.compute_layout(window, 400.0, 300.0).expect("first pass");
+
+        let write_total = |ui: &Ui<MockBackend>| -> usize {
+            ui.backend()
+                .size_writes
+                .values()
+                .chain(ui.backend().position_writes.values())
+                .sum()
+        };
+        let before = write_total(&ui);
+        ui.compute_layout(window, 800.0, 300.0)
+            .expect("resize pass");
+        let after_resize = write_total(&ui);
+        assert!(
+            after_resize > before,
+            "a resize still recomputes and applies changed geometry"
+        );
+        ui.compute_layout(window, 800.0, 300.0)
+            .expect("repeat pass");
+        assert_eq!(
+            write_total(&ui),
+            after_resize,
+            "repeating the same pass writes nothing"
+        );
+    }
+
+    #[test]
+    fn layout_schedule_drops_removed_widgets() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        ui.compute_layout(window, 100.0, 100.0).expect("pass");
+        assert!(ui.layout_dirty.is_empty());
+
+        let label = ui.create(WidgetKind::Label, Some("l")).expect("label");
+        ui.attach(window, label).expect("attach");
+        assert!(ui.layout_dirty.contains(&label));
+        ui.remove(label).expect("remove");
+        assert!(
+            ui.layout_dirty.is_empty(),
+            "a removed widget leaves no schedule entry"
+        );
+    }
+
+    #[test]
+    fn keyed_rows_preserve_selection_and_reanchor_by_key() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui.create(WidgetKind::DataList, Some("rows")).expect("list");
+        let first = [
+            RowSet::new(1, &["Backlog"]),
+            RowSet::new(2, &["Doing"]),
+            RowSet::new(3, &["Done"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &first).expect("first apply");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 3,
+                updated: 0,
+                removed: 0,
+                moved: 0,
+                unchanged: 0,
+            }
+        );
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["Backlog".to_owned(), "Doing".to_owned(), "Done".to_owned()]
+        );
+
+        // Identical rows are free: empty delta with no row write.
+        let writes = ui.backend().row_writes.get(&list).copied().unwrap_or(0);
+        let delta = ui.set_rows_keyed(list, &first).expect("no-op apply");
+        assert!(delta.is_noop());
+        assert_eq!(
+            ui.backend().row_writes.get(&list).copied().unwrap_or(0),
+            writes,
+            "a no-op keyed apply performs no backend write"
+        );
+
+        // Select key 2 through the index path and pin the top visible row to
+        // key 1; a reorder must follow both by identity.
+        ui.set_selected_index(list, 1).expect("select");
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(2)));
+        ui.backend_mut().scroll_anchors.insert(list, 0);
+        let reordered = [
+            RowSet::new(3, &["Done"]),
+            RowSet::new(1, &["Backlog"]),
+            RowSet::new(2, &["Doing"]),
+        ];
+        let delta = ui.set_rows_keyed(list, &reordered).expect("reorder");
+        assert_eq!(
+            delta,
+            RowDelta {
+                inserted: 0,
+                updated: 0,
+                removed: 0,
+                moved: 3,
+                unchanged: 0,
+            }
+        );
+        assert_eq!(
+            ui.widget(list).expect("spec").selected_index,
+            Some(2),
+            "the selection follows its key to the new index"
+        );
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(2)));
+        assert_eq!(
+            ui.backend().scroll_requests,
+            vec![(list, 1)],
+            "the anchor key re-anchors at its new index"
+        );
+        let event = ui.poll_event().expect("poll").expect("selection event");
+        assert_eq!(
+            event,
+            UiEvent::SelectionChanged {
+                widget_id: list,
+                selected: Some("Doing".to_owned()),
+                index: Some(2),
+            }
+        );
+        assert_eq!(ui.visible_anchor(list).expect("anchor"), Some(RowKey(1)));
+
+        // Removing the selected key clears it, emits the clear, and records
+        // the lane's native clear.
+        let without_doing = [RowSet::new(3, &["Done"]), RowSet::new(1, &["Backlog"])];
+        let delta = ui
+            .set_rows_keyed(list, &without_doing)
+            .expect("remove selected");
+        assert_eq!(delta.removed, 1);
+        assert_eq!(ui.widget(list).expect("spec").selected_index, None);
+        assert_eq!(ui.selected_row_key(list), None);
+        assert_eq!(ui.backend().selection_clears, vec![list]);
+        let event = ui.poll_event().expect("poll").expect("clear event");
+        assert_eq!(
+            event,
+            UiEvent::SelectionChanged {
+                widget_id: list,
+                selected: None,
+                index: None,
+            }
+        );
+
+        // Duplicate keys reject the apply without touching rows or selection.
+        let before = ui.widget(list).cloned();
+        assert_eq!(
+            ui.set_rows_keyed(list, &[RowSet::new(5, &["x"]), RowSet::new(5, &["y"])]),
+            Err(GuiError::Backend("duplicate row key".to_owned()))
+        );
+        assert_eq!(ui.widget(list), before.as_ref());
+    }
+
+    #[test]
+    fn keyed_rows_filter_multi_selection_by_key() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui.create(WidgetKind::ListView, Some("rows")).expect("list");
+        let rows = [
+            RowSet::new(1, &["a"]),
+            RowSet::new(2, &["b"]),
+            RowSet::new(3, &["c"]),
+        ];
+        ui.set_rows_keyed(list, &rows).expect("apply");
+        ui.set_selected_indices(list, &[0, 2])
+            .expect("multi select");
+
+        // Key 3 is dropped: key 1 survives at index 0, and the multi event
+        // reports the filtered index set exactly once.
+        let delta = ui
+            .set_rows_keyed(list, &[RowSet::new(1, &["a"]), RowSet::new(2, &["b"])])
+            .expect("apply");
+        assert_eq!(delta.removed, 1);
+        assert_eq!(ui.widget(list).expect("spec").selected_indices, vec![0]);
+        let event = ui.poll_event().expect("poll").expect("multi event");
+        assert_eq!(
+            event,
+            UiEvent::MultiSelectionChanged {
+                widget_id: list,
+                indices: vec![0],
+            }
+        );
+
+        // A direct clear empties the selection and emits the clear shape.
+        ui.set_selected_index(list, 0).expect("select");
+        ui.clear_selection(list).expect("clear");
+        assert_eq!(ui.widget(list).expect("spec").selected_index, None);
+        assert_eq!(
+            ui.widget(list).expect("spec").selected_indices,
+            Vec::<usize>::new()
+        );
+        assert_eq!(ui.selected_row_key(list), None);
+        let event = ui.poll_event().expect("poll").expect("clear event");
+        assert_eq!(
+            event,
+            UiEvent::SelectionChanged {
+                widget_id: list,
+                selected: None,
+                index: None,
+            }
+        );
+    }
+
+    #[test]
+    fn keyed_rows_cover_grids_and_reject_other_kinds() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let grid = ui.create(WidgetKind::DataGrid, Some("grid")).expect("grid");
+        let delta = ui
+            .set_rows_keyed(grid, &[RowSet::new(1, &["r1c1", "r1c2"])])
+            .expect("apply");
+        assert_eq!(delta.inserted, 1);
+        assert_eq!(
+            ui.widget(grid).expect("spec").data_grid_rows,
+            vec![vec!["r1c1".to_owned(), "r1c2".to_owned()]]
+        );
+        // A widget without keyed rows has no anchor to report, and nothing
+        // is scrolled when no anchor is observable.
+        assert_eq!(ui.visible_anchor(grid).expect("anchor"), None);
+        assert!(ui.backend().scroll_requests.is_empty());
+
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button");
+        assert_eq!(
+            ui.set_rows_keyed(button, &[RowSet::new(1, &["x"])])
+                .expect_err("button rejected"),
+            GuiError::UnsupportedWidget("set_rows_keyed")
+        );
+        assert_eq!(
+            ui.clear_selection(button).expect_err("button rejected"),
+            GuiError::UnsupportedWidget("clear_selection")
+        );
+        assert_eq!(
+            ui.visible_anchor(button).expect_err("button rejected"),
+            GuiError::UnsupportedWidget("visible_anchor")
+        );
+    }
+
+    #[test]
+    fn list_columns_and_rows_update_spec_and_mock_record() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui
+            .create(WidgetKind::ListView, Some("Files"))
+            .expect("list");
+        let columns = [
+            ColumnSpec::new("Name"),
+            ColumnSpec::new("Size").with_width(80),
+        ];
+        ui.set_list_columns(list, &columns).expect("columns");
+        ui.set_list_rows(list, &[vec!["a.txt".to_owned(), "12 KB".to_owned()]])
+            .expect("rows");
+
+        let spec = ui.widget(list).expect("spec");
+        assert_eq!(spec.list_columns, columns);
+        assert_eq!(
+            spec.list_rows,
+            vec![vec!["a.txt".to_owned(), "12 KB".to_owned()]]
+        );
+        let native = ui.backend().created.get(&list).expect("native record");
+        assert_eq!(native.list_columns, columns);
+
+        // The columned contract is ListView-only; other kinds keep the
+        // typed guard and leave the model untouched.
+        let button = ui.create(WidgetKind::Button, Some("b")).expect("button");
+        assert_eq!(
+            ui.set_list_columns(button, &columns)
+                .expect_err("button rejected"),
+            GuiError::UnsupportedWidget("set_list_columns")
+        );
+        assert_eq!(
+            ui.set_list_rows(button, &[]).expect_err("button rejected"),
+            GuiError::UnsupportedWidget("set_list_rows")
+        );
+        assert!(ui.widget(button).expect("spec").list_columns.is_empty());
     }
 
     #[test]

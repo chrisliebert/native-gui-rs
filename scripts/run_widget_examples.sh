@@ -51,6 +51,8 @@ examples=(
   gui_folder_watcher
   gui_background_tasks
   gui_process_monitor
+  gui_download_manager
+  gui_socket_chat
   gui_taborder
   gui_keyboard
   gui_access

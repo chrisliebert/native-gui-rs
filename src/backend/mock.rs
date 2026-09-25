@@ -1,14 +1,15 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, Color, ContainerDirection, FileChooserMode, ImageFit, LoopFlow, MenuId,
-    MenuItemId, Ui, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, Backend, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit,
+    LoopFlow, MenuId, MenuItemId, Ui, UiEvent, VulkanCanvasHandle, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -28,6 +29,26 @@ pub struct MockModalFrame {
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
+    /// Per-widget count of `set_size` geometry applications (PERF-006
+    /// layout-bound assertions); the values themselves still land on
+    /// `created` exactly as before.
+    pub size_writes: HashMap<WidgetId, usize>,
+    /// Per-widget count of `set_position` geometry applications (PERF-006).
+    pub position_writes: HashMap<WidgetId, usize>,
+    /// `natural_size` probe count (PERF-006). Mock never measures, so the
+    /// return value stays `None` - this counter is pure instrumentation for
+    /// the layout invalidation-bound tests.
+    pub natural_size_probes: AtomicUsize,
+    /// Fixture anchor index per keyed row widget (`visible_anchor_index`,
+    /// DX-009); an absent entry means "no observable scroll position".
+    pub scroll_anchors: HashMap<WidgetId, usize>,
+    /// `scroll_to_row` calls recorded in order (DX-009).
+    pub scroll_requests: Vec<(WidgetId, usize)>,
+    /// Widget ids passed to `clear_selection`, in call order (DX-009).
+    pub selection_clears: Vec<WidgetId>,
+    /// Per-widget count of `set_data_list_items`/`set_data_grid_rows`
+    /// applications (DX-009 keyed no-op assertions).
+    pub row_writes: HashMap<WidgetId, usize>,
     pub shown: Vec<WidgetId>,
     /// Widget that currently holds keyboard focus (CAP-002).
     pub focused: Option<WidgetId>,
@@ -679,6 +700,7 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.size = Some((width, height));
+        *self.size_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
     }
 
@@ -689,6 +711,57 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::DataListItems)?;
 
         spec.data_list_items = items.to_vec();
+        *self.row_writes.entry(widget_id).or_insert(0) += 1;
+        Ok(())
+    }
+
+    fn set_list_columns(&mut self, widget_id: WidgetId, columns: &[ColumnSpec]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ListViewColumns)?;
+
+        spec.list_columns = columns.to_vec();
+        Ok(())
+    }
+
+    fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ListViewRows)?;
+
+        spec.list_rows = rows.to_vec();
+        Ok(())
+    }
+
+    fn clear_selection(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ClearSelection)?;
+
+        spec.selected_index = None;
+        spec.selected_indices.clear();
+        self.selection_clears.push(widget_id);
+        Ok(())
+    }
+
+    fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Ok(self.scroll_anchors.get(&widget_id).copied())
+    }
+
+    fn scroll_to_row(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        // Model a lane that really scrolls: the topmost visible row becomes
+        // `index`, so a later `visible_anchor_index` reports the moved anchor.
+        self.scroll_anchors.insert(widget_id, index);
+        self.scroll_requests.push((widget_id, index));
         Ok(())
     }
 
@@ -709,6 +782,7 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::DataGridRows)?;
 
         spec.data_grid_rows = rows.to_vec();
+        *self.row_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
     }
 
@@ -800,7 +874,13 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.position = Some((x, y));
+        *self.position_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
+    }
+
+    fn natural_size(&self, _widget_id: WidgetId) -> Option<(i32, i32)> {
+        self.natural_size_probes.fetch_add(1, Ordering::Relaxed);
+        None
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
@@ -1475,7 +1555,8 @@ mod tests {
 
         // One event is already queued on the flat pump when the modal
         // operation starts.
-        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
 
         let mut seen: Vec<String> = Vec::new();
         let mut depths: Vec<usize> = Vec::new();
@@ -1493,9 +1574,8 @@ mod tests {
                     if label(&event) == "modal-2" {
                         // Raised while the modal runs: stays parked with the
                         // pre-modal click instead of interrupting the pump.
-                        ui.backend_mut().push_event(UiEvent::Clicked {
-                            widget_id: window,
-                        });
+                        ui.backend_mut()
+                            .push_event(UiEvent::Clicked { widget_id: window });
                     }
                     Ok(LoopFlow::Continue)
                 },
@@ -1524,7 +1604,10 @@ mod tests {
             Ok(LoopFlow::Continue)
         })
         .unwrap();
-        assert_eq!(clicks, 2, "both parked clicks drained after the loop closed");
+        assert_eq!(
+            clicks, 2,
+            "both parked clicks drained after the loop closed"
+        );
         assert!(ui.backend().events.is_empty());
     }
 
@@ -1648,8 +1731,10 @@ mod tests {
         let window = ui.create(WidgetKind::Window, Some("Flat")).unwrap();
 
         assert_eq!(ui.backend().modal_loop_depth(), 0);
-        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
-        ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
         let clicked = UiEvent::Clicked { widget_id: window };
         assert_eq!(ui.poll_event().unwrap(), Some(clicked.clone()));
         assert_eq!(ui.poll_event().unwrap(), Some(clicked.clone()));

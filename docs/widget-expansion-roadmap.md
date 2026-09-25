@@ -320,34 +320,46 @@ and clipboard participation. Every lane ships that shape today - Win32 `LISTBOX`
 rows are composed into the row string by the application (the file manager's `Type | Size |
 Modified` row is the reference).
 
-The columned mapping below is deferred, not dropped. It is gated on a shared column model
-(`WidgetSpec` columns plus per-row cells for the list kinds), which does not exist yet and must be
-designed once across lanes because it overlaps B-166 (tree-grid) and B-266 (`TreeView` deepening) -
-keep the models compatible, ideally with one shared column vocabulary. Until that model lands, Win32
-deliberately keeps the `LISTBOX` machinery: a report-mode `SysListView32` with a single implicit
-column would swap the control class while touching selection, multi-select, row-drag, and font
-plumbing with no user-visible contract gain, and would drift parity with the GTK/Cocoa/Mock
-single-column controls. The upgrade is tracked by the follow-up row filed from B-499
-(WINWIDGET-012, B-528); the GTK `ListBox` composition already matches the declared contract, so its
-column upgrade belongs to that same row.
+The columned mapping is no longer deferred: the shared column model landed 2026-09-25
+(WINWIDGET-012 / B-528) as the one column vocabulary that the tree-grid (B-166) and
+`TreeView` deepening (B-266) designs adopt.
+
+**Shared column model (landed 2026-09-25).** `ColumnSpec` (header title plus an optional
+preferred width; a non-positive width means "no lane preference") is the shared column
+vocabulary, and cells are plain strings, mirroring `WidgetSpec::data_grid_rows`. The spec
+carries `list_columns: Vec<ColumnSpec>` and `list_rows: Vec<Vec<String>>`: row `r`, cell `c`
+renders column `c` with the text `list_rows[r][c]`; missing trailing cells render empty and
+cells beyond the column count are ignored, and rows are stored exactly as given. The
+population API is `Ui::set_list_columns` / `Ui::set_list_rows`, guarded by the
+`WidgetProperty::{ListViewColumns, ListViewRows}` rows (`ListView` only). An empty column
+list returns the widget to the shipped single-column row contract, where rows come from
+`set_data_list_items`; `DataList` stays on that list contract. The Mock lane records the
+model (reference semantics, pinned by unit and functional tests); native lanes inherit the
+typed `UnsupportedCapability("list_view_columns")` refusal until their mapping lands, so a
+columned populate never silently renders flat.
 
 **GTK4 mapping (planned with the column model)**
-- Column view/list model stack.
+- Column view/list model stack; tracked as WINWIDGET-012b.
 
 **Win32 mapping (planned with the column model)**
-- List view in report mode (`LVS_REPORT` with `LVM_INSERTCOLUMNW`/`LVM_SETITEMTEXTW`).
+- List view in report mode (`LVS_REPORT` with `LVM_INSERTCOLUMNW`/`LVM_SETITEMTEXTW`);
+  tracked as WINWIDGET-012a.
+
+**Cocoa mapping (planned with the column model)**
+- Multi-column `NSTableView` (`NSTableColumn` per `ColumnSpec`); tracked as WINWIDGET-012c.
 
 **Shared behavior**
-- Column headers + row data + single/multi select mode; shipped as single-column rows until the
-  column model lands.
+- Column headers + row data + single/multi select mode; single-column rows stay the default
+  contract until the columns are populated.
 
 **Example plan**
 - `examples/gui_widget_list_view.rs`
 - `examples/mock_widget_list_view.rs`
 
 **Test plan**
-- Unit: data model metadata.
-- Mock functional: selection behavior and updates.
+- Unit: data model metadata (`ColumnSpec` builders, `list_columns`/`list_rows` round trip,
+  `ListView`-only guard).
+- Mock functional: selection behavior and updates; columned round trip (B-528).
 
 ## 11) `TreeView`
 
@@ -977,6 +989,27 @@ capability identifier (`scroll_anchor`) should be frozen with the implementation
 is a `u64` payload because every in-repo consumer can key rows numerically; a generic
 `RowSet<K>` can follow if adopters need string keys.
 
+**Implementation status (landed 2026-09-25, B-396).** The reviewed model is in the shared
+library: `RowKey`/`RowSet`/`RowDelta` plus `diff_rows` in `src/widgets.rs` (string cells,
+duplicate keys rejected with `GuiError::Backend("duplicate row key")` before anything is
+classified). `Ui::set_rows_keyed` serves `DataList`/`ListView`/`DataGrid` (guarded by the
+`WidgetProperty::KeyedRows` row) and applies through the existing population setters, so every
+lane keeps one write path; `TreeView` keeps its flat contract this cut. The open points are
+frozen as `Ui::clear_selection` (`WidgetProperty::ClearSelection`), `Ui::visible_anchor`
+(`WidgetProperty::VisibleAnchor`, backend index mapped to the application key) and the
+`Ui::selected_row_key` query. Selection and scroll stay keyed: `set_selected_index` /
+`set_selected_indices` map their indices to keys while keyed rows exist, an apply follows the
+surviving keys (an index move writes the new index and emits one `SelectionChanged`; a removed
+key clears through `clear_selection` and emits the clear shape), multi-selection is filtered and
+reported through `MultiSelectionChanged` only when the index set changed, and the scroll anchor
+re-anchors through the backend's `scroll_anchor` capability — skipped rather than guessed where a
+lane cannot report it. The keyed bookkeeping (`keyed_rows`, `keyed_selection`) lives in `Ui`, not
+`WidgetSpec`, so the spec/native-record mirror invariant stays exact; a lane that cannot clear a
+selection reports the typed `UnsupportedCapability("clear_selection")` before the rows change.
+Mixing the plain population setters with keyed applies resets the diff baseline. Mock is the
+reference lane (rows, selection, anchor fixture plus scroll recorder, clear recorder); the native
+mappings and example adoptions are follow-up rows.
+
 ## Spec-based widget creation (B-400)
 
 **Problem.** `Ui::create(kind, text)` covers the common case, and the `set_*` accessors update a
@@ -1176,3 +1209,66 @@ guard during composition (B-225); the Mock tests stay the oracle. `gui_controls_
 **Non-goals.** Model-backed/remote providers in v1 (documented hook only),
 multi-column/tree completions, inline "ghost text" completion, per-item icons, and
 multi-word/fuzzy matching beyond the lane's native filter.
+
+## Layout invalidation boundary (PERF-006, B-521)
+
+**Problem.** `Ui::compute_layout` re-derived the whole tree on every pass. It
+re-measured every leaf through `Backend::natural_size`, re-wrote `min_size` for
+every node, `set_style`d the root and every re-seeded leaf (clearing taffy's
+per-node layout caches and forcing a full-tree recompute), and then pushed
+`set_size`/`set_position` for every widget. A one-branch change therefore cost
+O(N) backend FFI calls plus an O(N) taffy recompute - the asymptotic layout risk
+identified by the 2026 architecture review.
+
+**Design: strict topological dirty flags.** `Ui` keeps a
+`layout_dirty: HashSet<WidgetId>` of branch roots whose subtree must be
+(re)seeded at the next pass.
+
+- **Invalidation is O(D).** `Ui::invalidate_layout(id)` walks the parent chain
+  and stops at the first ancestor already scheduled for a subtree recompute:
+  that ancestor's walk subsumes this widget, so the schedule stays
+  ancestor-free and one invalidation costs O(D) parent hops in the depth of the
+  invalidated branch - never a whole-tree scan.
+- **Seeding is bounded to the invalidated branches.** The pass walks each
+  scheduled branch once (via `children_index`, PERF-007's adjacency) and
+  applies the pre-existing seeding rules there: `min_size` resets, and leaf
+  natural sizes for the axes that are still `Dimension::auto` (the exact old
+  conditions, so a value is still applied only once per axis per node).
+- **Backend measurement is demand-driven.** `Backend::natural_size` is only
+  queried when a leaf still has an auto axis in a branch being seeded; clean
+  branches are never re-measured.
+- **Style writes are value-guarded.** Every style write (root sizing,
+  window-child fill nudge, seeding) compares first and skips no-op writes, so
+  clean branches keep their taffy caches and taffy recomputes only nodes whose
+  styles or inputs actually changed.
+- **Geometry application is change-guarded and component-wise.** The pass still
+  reads the computed layout of every node (taffy can shift siblings of a
+  changed branch), but writes `set_size`/`set_position` only for the widgets
+  whose values differ from the last applied pass; a non-positive computed size
+  is skipped exactly like the pre-existing `set_size` validation refused it. An
+  unchanged pass performs no measurements and no writes.
+
+**Invalidation sites.** A branch is scheduled when its seeding inputs can
+change: `create_with` (new node), `attach`/`reparent` (a leaf's row-parent rule
+depends on its parent's direction) and `set_container_direction` (children may
+still carry an auto axis that the new direction seeds). Content setters do not
+schedule a branch: the seeding rule applies a natural size only on the
+auto-to-length transition, so a content change never re-seeds an already-seeded
+axis - the pre-B-521 pass behaved the same way. Scheduled entries outside the
+passed root's subtree stay scheduled for their own pass (multi-window passes
+cannot consume each other's branches), and `remove` drops a torn-down widget's
+entry.
+
+**Acceptance.** (1) Mock bound tests: an unchanged pass performs no
+`natural_size` probes and no geometry writes; adding one leaf probes exactly
+that leaf; the schedule stays ancestor-free (marking a descendant of a
+scheduled branch adds no entry); after a pass no node is taffy-dirty and a
+repeat pass writes nothing ("recomputed once"). (2) The existing layout,
+example, and walkthrough suites still produce identical geometry (the pass's
+observable outputs are value-identical). (3) Win32/GTK compile lanes stay
+green.
+
+**Non-goals.** Incremental per-subtree taffy compute (taffy computes from the
+root by design; the caches bound the internal work), sub-pixel geometry
+diffs (values are compared after the same `as i32` conversion the write path
+used), and any public API change.

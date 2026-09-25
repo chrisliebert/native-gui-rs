@@ -52,6 +52,8 @@ examples=(
   gui_wizard
   gui_calendar_planner
   gui_background_tasks
+  gui_download_manager
+  gui_socket_chat
   gui_taborder
   gui_keyboard
   gui_access

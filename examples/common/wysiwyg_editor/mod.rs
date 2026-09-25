@@ -15,3 +15,6 @@ pub mod journal;
 pub mod json;
 pub mod preview;
 pub mod shell;
+pub mod strings;
+pub mod templates;
+pub mod workspace;

@@ -1,9 +1,9 @@
-use native_gui_rs::backend::mock::{ModalLoopOutcome, MockBackend};
+use native_gui_rs::backend::mock::{MockBackend, ModalLoopOutcome};
 use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
     AccessibilityState, AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData,
-    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
-    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, TaskCommand, TaskEvent, Theme,
+    ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
+    GuiError, GuiResult, IconRole, ImageFit, LoopFlow, Rgba, RowSet, TaskCommand, TaskEvent, Theme,
     ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
     ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
@@ -37,6 +37,57 @@ fn functional_invalid_widget_errors() {
 
     let err = ui.show(WidgetId(1234)).expect_err("show should fail");
     assert_eq!(err, GuiError::WidgetNotFound(1234));
+}
+
+/// WINWIDGET-012 (B-528): the columned list contract round-trips through the
+/// shared model and the Mock reference lane, rows stay ragged as given, and
+/// clearing the columns returns to the shipped single-column row contract.
+#[test]
+fn functional_columned_list_view_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Files")).unwrap();
+    let list = ui.create(WidgetKind::ListView, Some("Grid")).unwrap();
+    ui.attach(window, list).unwrap();
+    ui.show(window).unwrap();
+
+    let columns = [
+        ColumnSpec::new("Name"),
+        ColumnSpec::new("Size").with_width(80),
+    ];
+    ui.set_list_columns(list, &columns).expect("columns");
+    ui.set_list_rows(
+        list,
+        &[
+            vec!["a.txt".to_owned(), "12 KB".to_owned()],
+            vec!["folder".to_owned()],
+        ],
+    )
+    .expect("rows");
+
+    let spec = ui.widget(list).expect("spec");
+    assert_eq!(spec.list_columns, columns);
+    assert_eq!(spec.list_rows.len(), 2);
+    assert_eq!(
+        spec.list_rows[1].len(),
+        1,
+        "ragged rows are stored as given"
+    );
+    let native = ui.backend().created.get(&list).expect("native record");
+    assert_eq!(native.list_columns, columns);
+    assert_eq!(native.list_rows, spec.list_rows);
+
+    // The columned contract is ListView-only.
+    assert_eq!(
+        ui.set_list_columns(window, &columns)
+            .expect_err("window rejected"),
+        GuiError::UnsupportedWidget("set_list_columns")
+    );
+
+    // Clearing the columns returns to the single-column row contract.
+    ui.set_list_columns(list, &[]).expect("clear columns");
+    assert!(ui.widget(list).expect("spec").list_columns.is_empty());
 }
 
 #[test]
@@ -164,7 +215,11 @@ fn parent_chain_reaches(ui: &Ui<MockBackend>, node: WidgetId, target: WidgetId) 
 ///   state matches the shared spec, so re-parenting cannot silently
 ///   re-role or re-state a control.
 fn assert_accessibility_homomorphism(ui: &Ui<MockBackend>, live: &[WidgetId]) {
-    assert_eq!(ui.widget_count(), live.len(), "the tracked live set drifted");
+    assert_eq!(
+        ui.widget_count(),
+        live.len(),
+        "the tracked live set drifted"
+    );
 
     let mut child_edges = 0usize;
     for &id in live {
@@ -290,7 +345,10 @@ fn functional_accessibility_graph_tracks_a_parentage_mutation_storm() {
         }
     }
 
-    assert!(live.len() > 5, "the storm must have kept a real tree around");
+    assert!(
+        live.len() > 5,
+        "the storm must have kept a real tree around"
+    );
 }
 
 #[test]
@@ -1182,8 +1240,10 @@ fn functional_modal_loop_models_a_confirm_dialog_reentrantly() {
     ui.attach(window, delete).unwrap();
 
     // The click that opens the confirm dialog, plus one queued behind it.
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: delete });
-    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: window });
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: delete });
+    ui.backend_mut()
+        .push_event(UiEvent::Clicked { widget_id: window });
 
     let mut order: Vec<&str> = Vec::new();
     ui.dispatch_events_with(|ui, event| {
@@ -1563,6 +1623,16 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::SelectedIndices => |ui, id| ui.set_selected_indices(id, &[0]),
         WidgetProperty::RowDrag => |ui, id| ui.set_row_drag(id, true, true),
         WidgetProperty::DataListItems => |ui, id| ui.set_data_list_items(id, &["row".to_owned()]),
+        WidgetProperty::ListViewColumns => {
+            |ui, id| ui.set_list_columns(id, &[ColumnSpec::new("Name")])
+        }
+        WidgetProperty::ListViewRows => |ui, id| ui.set_list_rows(id, &[vec!["cell".to_owned()]]),
+        WidgetProperty::KeyedRows => |ui, id| {
+            ui.set_rows_keyed(id, &[RowSet::new(1, &["row"])])
+                .map(|_| ())
+        },
+        WidgetProperty::ClearSelection => |ui, id| ui.clear_selection(id),
+        WidgetProperty::VisibleAnchor => |ui, id| ui.visible_anchor(id).map(|_| ()),
         WidgetProperty::DataGridRows => {
             |ui, id| ui.set_data_grid_rows(id, &[vec!["cell".to_owned()]])
         }
