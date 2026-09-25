@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+use crate::artprov::IconRole;
 use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
@@ -932,6 +933,16 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::FileChooserMode)?;
 
         spec.file_chooser_mode = mode;
+        Ok(())
+    }
+
+    fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ButtonIcon)?;
+
+        spec.icon = icon;
         Ok(())
     }
 

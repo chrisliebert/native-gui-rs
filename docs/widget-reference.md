@@ -250,9 +250,10 @@ Use this quick index to jump directly to a widget section.
 
 - Kind: `WidgetKind::Button`
 - Purpose: clickable action control.
-- Key options: `text`, `size`, `position`, `background_color`.
-- Common APIs: `Ui::set_text(...)`.
+- Key options: `text`, `size`, `position`, `background_color`, `icon` (optional `IconRole`).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_icon(...)`.
 - Events: `UiEvent::Clicked`.
+- Icon (ARTPROV-UI-005, B-586): `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `BM_SETIMAGE` icon, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
 - Example: `examples/gui_widget_button.rs`
 
 ### RadioButton
@@ -423,8 +424,8 @@ Use this quick index to jump directly to a widget section.
 
 - Kind: `WidgetKind::FileChooserDialog`
 - Purpose: open native system file picker from a widget button.
-- Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`.
+- Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default), `icon` (optional `IconRole`, e.g. `IconRole::Open`/`IconRole::Folder`).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`, `Ui::set_icon(...)` (ARTPROV-UI-005, B-586; same contract as `Button`).
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
 - Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: `examples/gui_widget_file_chooser_dialog.rs`

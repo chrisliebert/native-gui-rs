@@ -365,6 +365,15 @@ pub trait Backend {
             "file_chooser_pick_folder".to_owned(),
         ))
     }
+    /// Sets the stock-art icon rendered beside a button's label
+    /// (ARTPROV-UI-005).
+    ///
+    /// `None` clears the icon. The default reports the typed unsupported
+    /// error: a lane without a button-art mapping must refuse instead of
+    /// silently leaving a text-only button behind.
+    fn set_icon(&mut self, _widget_id: WidgetId, _icon: Option<IconRole>) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("set_icon"))
+    }
     /// Applies colour-dialog preferences to a live `ColorDialog` (NPC-003).
     ///
     /// The default reports the typed unsupported error: a lane that cannot
@@ -1794,6 +1803,20 @@ impl<B: Backend> Ui<B> {
         let spec = self.require_property(widget_id, WidgetProperty::FileChooserMode)?;
         spec.file_chooser_mode = mode;
         self.backend.set_file_chooser_mode(widget_id, mode)
+    }
+
+    /// Sets the stock-art icon rendered beside a button's label
+    /// (ARTPROV-UI-005).
+    ///
+    /// Validates the widget kind (`Button` and `FileChooserDialog`), records
+    /// the role on the shared spec, then forwards to the backend, which
+    /// resolves it through the portable art provider for the active theme;
+    /// `None` clears the icon. Lanes that cannot render button art report
+    /// the typed unsupported error instead of silently dropping the call.
+    pub fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ButtonIcon)?;
+        spec.icon = icon;
+        self.backend.set_icon(widget_id, icon)
     }
 
     /// Sets the preferences of a colour-dialog widget (NPC-003).
