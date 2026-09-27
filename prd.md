@@ -16,7 +16,7 @@
 
 The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
 
-This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/roadmaps/product-improvements-roadmap.md` (M1–M16). Android and iOS are a separate v2+ platform program documented in `docs/platforms/mobile-platform-five-year-plan.md`; that plan does not change this PRD's v1 scope.
+This PRD defines the v1.0 desktop scope: close the remaining platform gap by bringing the macOS Cocoa backend to parity with Mock, GTK, and Win32, and harden the library with declarative authoring, state binding, theming, accessibility, localization, an async bridge, and polish APIs, as sequenced in `docs/roadmaps/product-improvements-roadmap.md` (M1–M16).
 
 ## 2. Goals
 
@@ -37,16 +37,10 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 ### 2.3 Non-goals
 
 - No webview or HTML/CSS rendering engine and no custom software-drawn widget set.
-- No mobile, embedded, or browser targets (iOS, tvOS, Android, WASM) in v1.0.
+- No mobile, embedded, or browser targets (iOS, Android, tvOS, watchOS, WASM). Mobile platforms are permanently excluded; native-gui-rs is dedicated exclusively to native desktop operating systems.
 - No non-Rust language bindings (C FFI or JavaScript) in v1.0.
 - No cloud or web-hosted editor; the WYSIWYG designer ships as a local desktop application built on the library itself.
 - No per-backend public APIs; every capability must be expressible through the shared model in `src/`. The single reviewed exception is typed native-handle wrappers such as `VulkanCanvasHandle`; new exceptions require a PRD revision.
-
-### 2.4 Future platform architecture
-
-Mobile is intentionally outside v1, but future Android and iOS work must preserve the portable widget-building surface without pretending that mobile has a desktop event loop. The mobile plan introduces a host-driven lifecycle contract for Activity/scene attach, detach, resume, suspend, restoration, and UI-thread dispatch. Desktop backends retain the blocking `DesktopEventSource` behavior used by `Ui::run_until_closed`; mobile hosts deliver lifecycle and translated control events from the OS-owned loop.
-
-Mobile support is scenario-based rather than widget-count-based. Each capability is classified as portable, adapted to mobile conventions, or capability-gated with an explicit unsupported result. Kotlin/Java and Swift/Objective-C hosts remain private to packaging and native bridges; shared Rust application code must not depend on `Activity`, `UIView`, JNI, or Objective-C pointers. See the [mobile platform five-year plan](docs/platforms/mobile-platform-five-year-plan.md) and backlog B-101 through B-117.
 
 ## 3. User personas
 

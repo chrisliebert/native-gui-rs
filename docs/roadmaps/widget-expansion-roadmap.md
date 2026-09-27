@@ -1,6 +1,6 @@
 # Widget Expansion Roadmap (Doc-First)
 
-This document defines proposed shared widget abstractions for the current desktop intersection of GTK4 and Win32, with implementation constraints, API/event expectations, and required example/test coverage. It is not the mobile API source of truth; mobile semantics, lifecycle, resource handles, and capability profiles live in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md).
+This document defines proposed shared widget abstractions for native desktop platforms (Win32, GTK4, Cocoa), with implementation constraints, API/event expectations, and required example/test coverage. Mobile targets (Android and iOS) are permanently excluded to preserve native desktop workstation perfection.
 
 Use this as the source of truth before implementing each new widget.
 
@@ -9,7 +9,7 @@ Use this as the source of truth before implementing each new widget.
 - Keep the shared API small and portable.
 - Prefer widgets that map cleanly to both GTK4 and Win32 common controls.
 - Define behavior and test expectations before writing backend code.
-- Keep desktop widget additions independent from the future mobile host-driven lifecycle contract; do not add Android or iOS types to the shared prelude as part of a desktop widget change.
+- Focus exclusively on native desktop workstation platforms (Windows, Linux, macOS).
 
 ## Priority tiers
 

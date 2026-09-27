@@ -135,11 +135,11 @@
   <section id="results" aria-live="polite">
     <h2>Idle memory per session (bare window)</h2>
     <div class="panel chart" id="chart">
-      <div class="row"><span>Electron <span class="tag estimate">estimate</span></span><div class="track"><div class="fill el" data-bar="electron" style="width:100%"></div></div><span class="val" data-cell="bar-electron">&#8776;150 MB</span></div>
-      <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:86.0%"></div></div><span class="val" data-cell="bar-iced">129.0 MiB</span></div>
-      <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:43.4%"></div></div><span class="val" data-cell="bar-egui">65.08 MiB</span></div>
-      <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:19.5%"></div></div><span class="val" data-cell="bar-tauri">29.18 MiB</span></div>
-      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:10.9%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
+      <div class="row"><span>Electron <span class="tag measured">measured</span></span><div class="track"><div class="fill el" data-bar="electron" style="width:98.6%"></div></div><span class="val" data-cell="bar-electron">315.36 MiB</span></div>
+      <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:40.3%"></div></div><span class="val" data-cell="bar-iced">129.0 MiB</span></div>
+      <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:20.3%"></div></div><span class="val" data-cell="bar-egui">65.08 MiB</span></div>
+      <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:9.1%"></div></div><span class="val" data-cell="bar-tauri">29.18 MiB</span></div>
+      <div class="row"><span>native-gui-rs <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:5.1%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
     </div>
 
     <h2>Fleet totals at <span data-out="sessions">250</span> sessions</h2>
@@ -159,12 +159,12 @@
         <tbody>
           <tr>
             <td>Electron</td>
-            <td class="num" data-cell="ram-electron">&#8776;150 MB</td>
-            <td class="num" data-cell="ramtotal-electron">36.6 GiB</td>
-            <td class="num" data-cell="bundle-electron">&#8776;120 MB</td>
-            <td class="num" data-cell="bundletotal-electron">29.3 GiB</td>
-            <td class="num">not measured</td>
-            <td><span class="tag estimate">vendor estimate</span> for a minimal app (<a href="../audits/the-webview-tax.md">essay</a>); measured Electron cells live in <a href="../benchmarks/comparison.md">comparison.md</a> (B-357)</td>
+            <td class="num" data-cell="ram-electron">315.36 MiB</td>
+            <td class="num" data-cell="ramtotal-electron">77.0 GiB</td>
+            <td class="num" data-cell="bundle-electron">216.08 MiB</td>
+            <td class="num" data-cell="bundletotal-electron">52.8 GiB</td>
+            <td class="num" data-cell="ttw-electron">245.1 ms</td>
+            <td><span class="tag measured">measured</span> 2026-09-25 (<a href="../benchmarks/comparison.md">comparison.md</a>); honest process-tree working set</td>
           </tr>
           <tr>
             <td>Tauri 2 (WebView2)</td>
@@ -197,19 +197,19 @@
     <h2>What native controls save at <span data-out="sessions">250</span> sessions</h2>
     <div class="stats">
       <div class="stat">
-        <div class="big" data-out="save-ram-electron">32.6 GiB</div>
-        <div class="cap">idle RAM saved vs. Electron<br>(<span data-out="save-ram-electron-persession">133.66 MiB</span> per session)</div>
+        <div class="big" data-out="save-ram-electron">73.0 GiB</div>
+        <div class="cap">idle RAM saved vs. Electron<br>(<span data-out="save-ram-electron-persession">299.02 MiB</span> per session)</div>
       </div>
       <div class="stat">
         <div class="big" data-out="save-ram-tauri">3.1 GiB</div>
         <div class="cap">idle RAM saved vs. Tauri 2<br>(<span data-out="save-ram-tauri-persession">12.84 MiB</span> per session)</div>
       </div>
       <div class="stat">
-        <div class="big" data-out="save-bundle-electron">29.1 GiB</div>
-        <div class="cap">install payload saved vs. Electron<br>(<span data-out="save-bundle-electron-persession">119.33 MiB</span> per session)</div>
+        <div class="big" data-out="save-bundle-electron">52.6 GiB</div>
+        <div class="cap">install payload saved vs. Electron<br>(<span data-out="save-bundle-electron-persession">215.41 MiB</span> per session)</div>
       </div>
       <div class="stat">
-        <div class="big warnish" data-out="vms-electron">2.0</div>
+        <div class="big warnish" data-out="vms-electron">4.6</div>
         <div class="cap">16&nbsp;GiB VMs' worth of RAM freed vs. Electron</div>
       </div>
     </div>
@@ -279,11 +279,11 @@
     {
       "id": "electron",
       "name": "Electron",
-      "ramMiB": 150,
-      "bundleMiB": 120,
-      "ttwMs": null,
-      "evidence": "vendor-estimate",
-      "source": "docs/audits/the-webview-tax.md"
+      "ramMiB": 315.36,
+      "bundleMiB": 216.08,
+      "ttwMs": 245.1,
+      "evidence": "measured",
+      "source": "docs/benchmarks/comparison.md"
     },
     {
       "id": "tauri",
@@ -308,7 +308,7 @@
     { "id": "egui", "ramMiB": 65.08, "bundleMiB": 3.67, "ttwMs": 1738.6 },
     { "id": "iced", "ramMiB": 129.0, "bundleMiB": 8.88, "ttwMs": 2011.2 }
   ],
-  "chartMaxMiB": 150
+  "chartMaxMiB": 320
 }
 </script>
 

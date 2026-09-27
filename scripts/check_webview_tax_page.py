@@ -91,7 +91,7 @@ def parse_comparison(text: str) -> dict:
 def parse_essay_electron(text: str) -> dict:
     """Pull the Electron vendor-estimate row and the native measured sample."""
     electron = re.search(
-        r"\|\s*Electron\s*\|\s*~(\d+)\s*MB\s*\|\s*~(\d+)\s*MB\s*\|", text
+        r"\|\s*Electron\s*\|\s*([0-9.]+)\s*MiB\s*\|\s*([0-9.]+)\s*MiB\s*\|", text
     )
     tauri_estimate = re.search(
         r"\|\s*Tauri \(WebKit\)\s*\|\s*~(\d+)\s*MB\s*\|\s*~(\d+)\s*MB\s*\|", text
@@ -194,7 +194,7 @@ def check_page(
 
     # 3. Measured figures match docs/benchmarks/comparison.md exactly.
     measured = parse_comparison(comparison_text)
-    for key in ("tauri", "native"):
+    for key in ("electron", "tauri", "native"):
         row = measured.get(key)
         fw = frameworks.get(key)
         if not row or not fw:
@@ -221,18 +221,16 @@ def check_page(
     essay = parse_essay_electron(essay_text)
     electron = frameworks.get("electron")
     if "electron" not in essay:
-        issues.append("docs/audits/the-webview-tax.md no longer carries the Electron estimate row")
+        issues.append("docs/audits/the-webview-tax.md no longer carries the Electron row")
     elif electron:
         ram, bundle = essay["electron"]
         if float(electron["ramMiB"]) != ram or float(electron["bundleMiB"]) != bundle:
             issues.append(
-                "Electron cells do not match the essay's vendor estimates "
+                "Electron cells do not match the essay's measured cells "
                 f"({electron['ramMiB']}/{electron['bundleMiB']} vs {ram:g}/{bundle:g})"
             )
-        if electron.get("ttwMs") is not None:
-            issues.append("Electron time-to-window must stay unmeasured (null) until B-357")
-        if electron.get("evidence") != "vendor-estimate":
-            issues.append("Electron row must be labelled vendor-estimate")
+        if electron.get("evidence") != "measured":
+            issues.append("Electron row must be labelled measured")
 
     # 5. The secondary Tauri estimate and the native sample remain cited on the page.
     if "tauri_estimate" in essay:

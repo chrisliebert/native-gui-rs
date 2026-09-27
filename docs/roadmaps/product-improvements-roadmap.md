@@ -2,7 +2,7 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
-This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Android and iOS are intentionally outside this milestone set and are planned separately in [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md), backlog B-101 through B-117. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
+This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each milestone maps to one or more PRD user stories. Mobile targets (Android and iOS) are permanently excluded to maintain absolute dedication to native desktop workstation perfection (Windows Win32, Linux GTK4, macOS Cocoa). Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
 
 ## Program goals
 
@@ -10,7 +10,7 @@ This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each 
 - Improve developer productivity through stronger declarative UX and testing.
 - Increase production readiness: stability, accessibility, async behavior, and documentation.
 
-The desktop roadmap also supplies prerequisites for mobile: M4 establishes the UI-thread task bridge, M7 accessibility, M11 scale/DPI behavior, and M15 the threading contract. None of these milestones implies that a mobile backend is already supported.
+The desktop roadmap provides the architectural foundation: M4 establishes the UI-thread task bridge, M7 accessibility, M11 scale/DPI behavior, and M15 the threading contract across all three native desktop platforms.
 
 ## Milestone table
 
@@ -76,8 +76,7 @@ unfinished platform program.
   (B-047/B-153); extended MIME payloads and drag previews open (B-162).
 - **M14 — Planned:** window-state persistence tracked by B-269.
 - **M15 — In progress:** the bounded UI-thread command proxy and documented
-  Send/Sync rules shipped (B-149); the mobile-facing proxy contract is
-  still a design row (B-138).
+  Send/Sync rules shipped (B-149).
 - **M16 — Shipped (v1):** palette, retained canvas, inspector, preview,
   undo/redo, and versioned JSON (B-054-B-060); the five-year improvement
   program is B-292.

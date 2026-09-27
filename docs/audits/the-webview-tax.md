@@ -17,13 +17,11 @@ Let's look at the memory profile of a simple "Hello World" application:
 
 | Framework | RAM Usage (Idle) | Binary/Bundle Size |
 | :--- | :--- | :--- |
-| Electron | ~150 MB | ~120 MB |
+| Electron | 315.36 MiB | 216.08 MiB |
 | Tauri (WebKit) | ~50 MB | ~10 MB |
 | **native-gui-rs (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
 
-*native-gui-rs figures are measured (2026-09-13, single-window release build on
-Windows 11 ARM64: 16.31 MiB working set / 2.44 MiB private commit, 0.66 MiB
-binary); see [benchmark-results.md](../benchmarks/benchmark-results.md). Electron/Tauri
+*native-gui-rs and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
 figures are vendor estimates for comparable minimal apps, and the working-set
 metric is used consistently across rows.*
 

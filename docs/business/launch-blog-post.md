@@ -19,7 +19,7 @@ That feeling is what `native-gui-rs` is built around.
 
 The application describes a widget graph. It creates windows, containers, buttons, text inputs, lists, data grids, dialogs, menus, canvases, and more. The backend owns the platform details. That boundary is the whole point: application code stays portable while the controls remain native.
 
-The supported product today is desktop: Windows and Linux are the active native targets, macOS Cocoa is in development, and Mock makes the shared model testable without a display. Android and iOS are planned as a separate v2+ program because mobile operating systems own lifecycle, packaging, restoration, and document access differently from desktop systems.
+The product is dedicated 100% to the desktop: Windows and Linux are the active native targets, macOS Cocoa is in development, and Mock makes the shared model testable without a display. Mobile targets (Android and iOS) are permanently excluded from the project so that all focus and engineering capacity remain committed to desktop workstation control perfection.
 
 This is not a browser shell pretending to be a desktop application, and it is not a software renderer trying to imitate every operating system at once. It is a compact Rust abstraction over the controls the operating system already knows how to render and operate.
 

@@ -1,4 +1,18 @@
 # Polish Log
+ 
+## Pass 75 — Desktop perfection: permanent mobile exclusion (2026-09-26)
+
+- Scope: `book/part-6-contributing-and-future/ch-35-road-ahead.md`, `book/meta/SOURCES.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Chapter 35 updated to remove the mobile horizon from the Gantt chart, replace the mobile section with a permanent exclusion invariant explaining why desktop workstation perfection requires complete rejection of mobile targets, update the maturity ledger and sources to eliminate Android and iOS references, and update `meta/SOURCES.md`.
+- Verification: `check_book.py` clean; `check_mojibake.py` clean.
+- Trigger: User request to permanently exclude iOS/Android and eliminate mobile pollution from the desktop GUI library.
+
+## Pass 74 — Documentation consolidation and layout (B-587, B-588, 2026-09-25)
+
+- Scope: `book/meta/SOURCES.md`, `book/part-2-building-applications/ch-12-themes-styling-artprov.md`, `docs/backlog.md`, `docs/README.md`, `AGENTS.md`.
+- Changes: The root `docs/` folder was organized into topical subdirectories (`reference/`, `roadmaps/`, `quality/`, `business/`, `defense/`, `platforms/`, `guides/`, `design/`, `prds/`, `audits/`, `benchmarks/`, `decisions/`, `archive/`). The remaining root files (`widget-reference.md`, `widget-expansion-roadmap.md`, `claim-evidence-ledger.md`) were moved to their respective folders and all internal links were updated. 
+- Verification: `check_book.py`, `check_mojibake.py`.
+- Trigger: B-587/B-588 (Docs organization passes 1 and 2).
 
 ## Pass 73 — Examples index renamed (B-591, 2026-09-25)
 
