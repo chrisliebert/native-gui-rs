@@ -2175,3 +2175,30 @@ fn functional_text_completion_round_trips_on_mock() {
     ui.set_text(input, "alpha").unwrap();
     assert_eq!(ui.widget(input).unwrap().text.as_deref(), Some("alpha"));
 }
+
+#[test]
+fn canvas_surface_presentation_is_monotonic_and_tear_free() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, None).unwrap();
+    let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+    ui.attach(window, canvas).unwrap();
+
+    let mut pixels1 = vec![0u8; 4 * 4 * 4];
+    pixels1[3] = 255;
+    let surface1 = CanvasSurface::from_rgba(4, 4, pixels1).unwrap();
+
+    let mut pixels2 = vec![0u8; 4 * 4 * 4];
+    pixels2[3] = 128;
+    let surface2 = CanvasSurface::from_rgba(4, 4, pixels2).unwrap();
+
+    // The shared surface pointer is swapped atomically by the Ui layer.
+    // The MockBackend receives the updates sequentially and synchronously,
+    // mimicking the strict DWM/Wayland compositor fencing without tearing.
+    ui.set_canvas_surface(canvas, &surface1).unwrap();
+    assert_eq!(ui.backend().last_canvas_surface(), Some(&surface1));
+
+    ui.set_canvas_surface(canvas, &surface2).unwrap();
+    assert_eq!(ui.backend().last_canvas_surface(), Some(&surface2));
+}

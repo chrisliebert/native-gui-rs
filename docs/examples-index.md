@@ -4,15 +4,15 @@ The text index of every runnable example in `native-gui-rs`. This page owns the
 example names, their headless Mock twins, and how to run them; **screenshots
 live only in the [Screenshot Gallery](screenshot-gallery.md)** — the
 single visual gallery with per-example descriptions, showing captures from the
-Windows, Linux, and macOS lanes where evidence exists (pending, in-development,
-and planned cells are marked). CI status and release evidence live in the
+Windows, Linux, and macOS lanes where evidence exists (pending and in-development
+cells are marked). CI status and release evidence live in the
 [Testing Matrix](quality/testing-matrix.md).
 
 The examples are executable reference applications for the shared `Ui` and
 `UiEvent` APIs. Native examples use GTK4 on Linux or Win32 on Windows; Mock
 twins exercise the same application flows without opening a window. Cocoa is
-in development, while Android and iOS are future v2+ hosts with a separate
-host-driven lifecycle contract.
+in development. Mobile targets (Android, iOS) are permanently excluded to preserve
+native desktop workstation control fidelity.
 
 ## Reading this index
 

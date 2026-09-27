@@ -10,7 +10,7 @@ expands each layer of the shared API:
 - native file chooser and alert dialogs
 - window and menu callbacks
 
-The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Android and iOS are future v2+ targets: their hosts will drive lifecycle callbacks rather than using the desktop blocking event loop shown here. See the [mobile platform plan](../platforms/mobile-platform-five-year-plan.md) before designing shared code for those targets.
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Mobile targets (Android and iOS) are permanently excluded from native-gui-rs; the library focuses exclusively on desktop workstation controls.
 
 For the full documentation map and source-of-truth rules, see
 [docs/README.md](../README.md).
@@ -21,7 +21,7 @@ For the full documentation map and source-of-truth rules, see
 - Linux: GTK4 development libraries + `--features gtk-backend`
 - Windows: `--features windows-backend`
 
-This tutorial uses desktop filesystem paths and desktop menu/event-loop semantics. A future mobile application should use the planned opaque resource-handle and host-driven lifecycle APIs instead of assuming that a selected document is a filesystem path or that Rust owns the process event loop.
+This tutorial uses desktop filesystem paths, native desktop controls, and standard desktop menu/event-loop semantics.
 
 ## Your first app
 

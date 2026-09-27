@@ -9,7 +9,7 @@ merely imagined. Read it as an adoption brief.
 **In this chapter:**
 
 - The roadmap stack: PRD, product milestones, and the four five-year plans.
-- Mobile: a v2+ program with different semantics, not a checkbox.
+- Desktop perfection: why mobile targets are permanently excluded.
 - The advanced-controls and builder programs, in maturity order.
 - Capacity: the honest constraint, in engineer-years.
 - Risks, named.
@@ -17,7 +17,7 @@ merely imagined. Read it as an adoption brief.
 
 ## The roadmap stack
 
-Five documents, each owning a different horizon:
+Four planning documents, each owning a different horizon:
 
 | Document | Owns | Horizon |
 |---|---|---|
@@ -26,7 +26,6 @@ Five documents, each owning a different horizon:
 | `docs/roadmaps/five-year-concurrent-execution-plan.md` | Quarterly horizons, workstreams, file ownership, capacity gates | 2026–2031 |
 | `docs/roadmaps/advanced-controls-five-year-plan.md` | PropertyGrid / StyledText / WebView program (Chapter 28) | 2026–2031 |
 | `docs/roadmaps/wysiwyg-builder-five-year-plan.md` | Builder ingestion pipeline, UX program, code export (Chapter 32) | 2026–2031 |
-| `docs/platforms/mobile-platform-five-year-plan.md` | Android/iOS host architecture and lifecycle | v2+ |
 
 The plans share a discipline worth noting even if you never read them: each has
 **gates** (quarterly continue/pivot/defer decisions), **kill criteria**, and
@@ -55,27 +54,24 @@ gantt
     StyledText provider to GA       :a2, 2027-04-01, 2029-09-30
     WebView entry gate              :a3, 2027-04-01, 2027-09-30
     WebView build to GA candidate   :a4, 2029-07-01, 2031-03-31
-    section Mobile
-    Android host to GA gate         :m1, 2027-10-01, 2029-06-30
-    iOS foundation to GA candidate  :m2, 2029-04-01, 2031-03-31
 ```
 
 *Figure 35.1: The five-year execution plan's tracks at a glance (desktop, Canvas,
-the three advanced-control families, and the two mobile hosts), placed on their
-quarters — every band carries quarterly gates and kill criteria in the source
-document, and the mobile bands run on the v2+ reduced plan until ownership is
-funded (Chapter 35's capacity section).*
+and the three advanced-control families), placed on their quarters — every band
+carries quarterly gates and kill criteria in the source document.*
 
-## Mobile: different semantics, not a checkbox
+## Desktop perfection: why mobile is permanently excluded
 
-The mobile plan is explicit that Android and iOS are **not** "the desktop library
-with smaller windows." The documented architecture is host-driven: the platform owns
-the application lifecycle and event loop, and Rust participates as a hosted library;
-resources are opaque handles rather than filesystem paths; release gates and
-semantic profiles differ. That is why the answer to "does native-gui-rs support
-mobile?" is a document reference, not a yes — and why desktop application code
-should not be shaped around mobile hopes today. The mobile-program rows in
-`docs/backlog.md` are the work program.
+Cross-platform toolkits that pursue mobile targets (Android and iOS) inevitably
+compromise their desktop ergonomics. Touch-first sizing inflates padding and
+destroys information density; mobile navigation stacks break windowing concepts
+such as menu bars, dialogs, and dockable panels; lifecycle churn infects the event
+loop; and keyboard navigation becomes an afterthought.
+
+`native-gui-rs` rejects this compromise. Mobile targets are permanently out of
+scope. By dedicating all engineering capacity exclusively to desktop platforms
+(Windows, Linux, macOS), the library protects dense workstation layouts, true OS
+control hierarchies, keyboard accelerators, and desktop windowing semantics.
 
 ## Maturity by program
 
@@ -92,7 +88,7 @@ advanced-controls families (property model landed; hosting spike proven Mock+Win
 GTK hosting pending); DataGrid richness across lanes; tree expansion models;
 accessibility bridges beyond Win32.
 
-**Planned, not built.** Mobile hosts; StyledText and WebView engines; UIA adoption;
+**Planned, not built.** StyledText and WebView engines; UIA adoption;
 the builder's code-export tiers; anything a reader cannot find a row for in
 `docs/backlog.md`. If it is not in the backlog with a source, it is imagination —
 treat it accordingly.
@@ -165,10 +161,10 @@ know exactly what that contract is, what it covers, and what it does not.
 - The roadmap stack: PRD (current scope), product roadmap (near term), the five-year
   execution and program plans (horizons) — each with gates, and the programs with
   kill criteria.
-- Mobile is a v2+ host-driven program with different semantics — not desktop-with-
-  smaller-windows.
+- Desktop focus: mobile targets (Android, iOS) are permanently excluded to protect
+  dense workstation ergonomics and true OS control fidelity.
 - Maturity ledger: shipped (desktop core), in progress (Cocoa, advanced families),
-  planned (mobile, engines, UIA) — anything not in the backlog with a source is
+  planned (engines, UIA) — anything not in the backlog with a source is
   imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.
@@ -188,11 +184,10 @@ know exactly what that contract is, what it covers, and what it does not.
    matrix. Anything that moved tiers without evidence is a finding worth filing.
 
 *Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
-`docs/platforms/mobile-platform-five-year-plan.md`, `docs/roadmaps/five-year-concurrent-execution-plan.md`,
+`docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `B-068` (the advanced-controls
-capacity gate), `B-101`…`B-117` (the mobile program), `MATRIX-007` (the macOS
-evidence cell; Appendix C maps the cell set).
+capacity gate), `MATRIX-007` (the macOS evidence cell; Appendix C maps the cell set).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →

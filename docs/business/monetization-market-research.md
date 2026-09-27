@@ -133,7 +133,7 @@ No other Rust framework occupies this position. egui's own README: *"If you want
 | Tier | Price | Includes |
 |:---|:---|:---|
 | Community | Free (MIT) | Win32 + GTK4 + Mock, 25+ widgets |
-| Pro | $49/dev/mo ($499/yr) | + macOS, theming, async, a11y, basic mobile |
+| Pro | $49/dev/mo ($499/yr) | + macOS Cocoa, advanced theming, async bridge, full a11y |
 | Enterprise | $199/dev/mo ($1,999/yr) | + Advanced Controls, WYSIWYG, SLA |
 | Consortium | $50K–100K+/yr | + Dedicated engineering, roadmap steering |
 

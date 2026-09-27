@@ -13,8 +13,6 @@ Supported platforms:
   - Windows (Win32)
   - macOS (Cocoa)
   - Linux (GTK4)
-  - Android (Android View)
-  - iOS (UIKit)
 """
 
 import argparse
@@ -53,20 +51,6 @@ PLATFORMS = [
         "backend": "GTK4",
         "default_status": "pending",
         "badge": "GTK4",
-    },
-    {
-        "id": "android",
-        "name": "Android",
-        "backend": "Android View",
-        "default_status": "planned",
-        "badge": "Android View",
-    },
-    {
-        "id": "ios",
-        "name": "iOS",
-        "backend": "UIKit",
-        "default_status": "planned",
-        "badge": "UIKit",
     },
 ]
 
@@ -506,28 +490,23 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("# Screenshot Gallery")
     lines.append("")
     lines.append("The single screenshot gallery for `native-gui-rs`: one visual comparison matrix covering")
-    lines.append("every application, demonstration, and core widget, with per-lane cells for the five target")
-    lines.append("platform lanes — captured where evidence exists and marked pending, in development, or")
-    lines.append("planned otherwise.")
+    lines.append("every application, demonstration, and core widget across the three native desktop platform")
+    lines.append("lanes — captured where evidence exists and marked pending or in development otherwise.")
     lines.append("Runnable-example details live in the [Examples Index](examples-index.md); CI status and")
     lines.append("capture procedures live in the [Testing Matrix](quality/testing-matrix.md).")
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
     lines.append("")
-    lines.append("Platform backends behind the five target lanes (captured: Windows, Linux; in development:")
-    lines.append("macOS; planned: Android, iOS):")
+    lines.append("Platform backends behind the desktop lanes (captured: Windows, Linux; in development: macOS):")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
     lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
-    lines.append("- **Android**: Android View Hierarchy (`android-backend`, planned in 5-year mobile roadmap)")
-    lines.append("- **iOS**: UIKit Scene Hierarchy (`ios-backend`, planned in 5-year mobile roadmap)")
     lines.append("")
     lines.append("### How to read this gallery")
     lines.append("")
     lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
     lines.append("- *In Development (Cocoa)* describes backend maturity, not a failed capture.")
-    lines.append("- *Planned (Android View)* / *Planned (UIKit)* lanes are future v2+ mobile hosts, not current support claims.")
     lines.append("- Widget rows link to `widget-reference.md` sections; screenshots live only in this gallery,")
     lines.append("  and other documents link here instead of embedding images of their own.")
     lines.append("")
@@ -543,7 +522,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         stats = manifest["summary"][pid]
         captured = stats["captured"]
         pct = (captured / total_entries * 100.0) if total_entries > 0 else 0.0
-        status_label = "Live Reference" if pid == "linux" else ("Live / In-Progress" if pid == "windows" else ("In Development" if pid == "macos" else "Planned (v2 Mobile)"))
+        status_label = "Live Reference" if pid == "linux" else ("Live / In-Progress" if pid == "windows" else "In Development")
         lines.append(f"| **{p['name']}** | {p['backend']} | {status_label} | {captured} / {total_entries} | {pct:.1f}% |")
     lines.append("")
 
@@ -553,8 +532,8 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         lines.append("")
         lines.append(desc)
         lines.append("")
-        lines.append("| Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) | Android (View) | iOS (UIKit) |")
-        lines.append("|---|---|---|---|---|---|---|")
+        lines.append("| Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |")
+        lines.append("|---|---|---|---|---|")
 
         cat_entries = [e for e in manifest["entries"] if e["category"] == category_name]
         for e in cat_entries:
@@ -563,9 +542,7 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
             win_cell = format_matrix_cell(e["platforms"]["windows"], manifest["platforms"][0], e["title"])
             mac_cell = format_matrix_cell(e["platforms"]["macos"], manifest["platforms"][1], e["title"])
             lin_cell = format_matrix_cell(e["platforms"]["linux"], manifest["platforms"][2], e["title"])
-            and_cell = format_matrix_cell(e["platforms"]["android"], manifest["platforms"][3], e["title"])
-            ios_cell = format_matrix_cell(e["platforms"]["ios"], manifest["platforms"][4], e["title"])
-            lines.append(f"| {doc_link} | {desc_text} | {win_cell} | {mac_cell} | {lin_cell} | {and_cell} | {ios_cell} |")
+            lines.append(f"| {doc_link} | {desc_text} | {win_cell} | {mac_cell} | {lin_cell} |")
         lines.append("")
 
     # Applications

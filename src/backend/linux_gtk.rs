@@ -1390,6 +1390,12 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
         gtk::PolicyType::Never
     };
     container.scroller.set_policy(h_policy, v_policy);
+    // B-579: a scrollable container claims the available space along its
+    // scroll axis so a sibling with a fixed size request (the photo-gallery
+    // inspector) does not absorb the spare pixels. A `Never` axis keeps the
+    // default (no expand) so fixed-size panes stay rigid.
+    container.scroller.set_hexpand(horizontal);
+    container.scroller.set_vexpand(vertical);
 }
 
 struct NativeContainer {
@@ -4857,6 +4863,14 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let child_native = widget.widget();
+        if let Some(parent) = child_native.parent() {
+            if let Ok(fixed) = parent.downcast::<gtk::Fixed>() {
+                fixed.move_(child_native, x as f64, y as f64);
+                return Ok(());
+            }
+        }
+
         apply_widget_position(widget, x, y);
         Ok(())
     }
@@ -5536,7 +5550,11 @@ impl Backend for GtkBackend {
                 // per-window host box so every child survives (B-449).
                 let _host = self.ensure_window_host(parent, &window);
                 if let Some(fixed) = self.window_content_layers.get(&parent) {
-                    fixed.put(&child_native, 0.0, 0.0);
+                    let x = child_native.margin_start();
+                    let y = child_native.margin_top();
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    fixed.put(&child_native, x as f64, y as f64);
                 }
             }
             Attach::Container(content) => {

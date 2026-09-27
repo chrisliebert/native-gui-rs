@@ -19,7 +19,7 @@ paginate: true
 - **Subscriptions** — Pro and Enterprise add supported platform and productivity capabilities as they reach their own release gates.
 - **Premium components** — PropertyGrid and StyledText are separately gated; WebView remains optional embedded content, never the application shell.
 - **Services and sponsorship** — migration work, support, and consortium-funded milestones finance validated demand.
-- **Long-horizon investments** — cloud, compliance, visual tooling, and mobile remain conditional on capacity and adopter evidence.
+- **Long-horizon investments** — cloud, compliance, and visual tooling remain conditional on capacity and adopter evidence; mobile targets are permanently excluded.
 
 The wedge no competitor occupies:
 *egui's README: "If you want a GUI that looks native, egui is not for you."*
@@ -31,7 +31,7 @@ The wedge no competitor occupies:
 | Tier | Price | Includes |
 |---|---|---|
 | Community | Free (MIT) | Win32 + GTK4 + Mock, portable core widgets |
-| Pro | $49/dev/mo ($499/yr) | Released macOS, theming, async, accessibility, and eligible mobile capabilities |
+| Pro | $49/dev/mo ($499/yr) | Released macOS, theming, async, and accessibility |
 | Enterprise | $199/dev/mo ($1,999/yr) | Released advanced controls, builder capabilities, support SLA |
 | Consortium Sponsor | $50K+/yr | + Dedicated engineering time, roadmap steering, custom provider integrations |
 
@@ -65,7 +65,7 @@ Target mix by Year 3: **60% subscriptions / 25% sponsorships / 15% services**.
 | CAC (content-led + enterprise sales) | $500–1,500/seat |
 | Gross margin (software) | 90% |
 | Opex (7-8 FTEs) | ~$1.2M/yr Y1 → $1.8M/yr Y3 |
-| Gate | Seed funding plus capacity/owner gates before Mobile or Advanced Controls scaling |
+| Gate | Seed funding plus capacity/owner gates before Advanced Controls scaling |
 
 ---
 
@@ -163,14 +163,14 @@ flowchart LR
   B --> C["M7–9: launch Pro, breakeven"]
   C --> D["M10–12: Enterprise + consulting"]
   D --> E["Y2–3: scale seats, sponsored milestones"]
-  A["Y1: Desktop Parity + Substrates"] --> B["Y2: PropertyGrid + Android Alpha"]
-  B --> C["Y3: iOS Alpha + StyledText GA"]
-  C --> D["Y4: Mobile GA + WebView Alpha"]
+  A["Y1: Desktop Parity + Substrates"] --> B["Y2: PropertyGrid Alpha"]
+  B --> C["Y3: StyledText GA"]
+  C --> D["Y4: WebView Alpha"]
   D --> E["Y5: Advanced Controls GA"]
 ```
 
 Every paid milestone maps to a roadmap ID (M1, M2–M4, M5–M7, M9).
-Five-Year concurrent execution plans ensure Mobile and Advanced Controls run in parallel without destabilizing Desktop v1.
+Five-Year concurrent execution plans ensure Advanced Controls run in parallel without destabilizing Desktop v1.
 
 ---
 
@@ -189,7 +189,7 @@ Five-Year concurrent execution plans ensure Mobile and Advanced Controls run in 
 | MRR | $20K | $80K | $250K |
 | Enterprise Sponsors | 3 | 8 | 15 |
 | Logo churn (mo) | <2% | <2% | <2% |
-| Cross-platform parity % | 100% Core | 100% Android | 100% iOS |
+| Cross-platform parity % | 100% Core | 100% GTK4 | 100% Win32 |
 
 ---
 
@@ -203,7 +203,6 @@ Five-Year concurrent execution plans ensure Mobile and Advanced Controls run in 
 | Webview incumbents out-market | Compete on specificity: benchmarks + comparison page |
 | Legal exposure | EULA + counsel review before first invoice |
 | Capital intensity (7 FTEs required) | Secure $3M+ Seed round early; fallback to delayed 5-year plan |
-| Mobile lifecycle complexity | Prove dual-host disconfirming spikes (Android/iOS) before committing APIs |
 | WebView security liability | Treat WebView as optional embedded content, not a required shell |
 | Webview incumbents out-market | Compete on specificity: real platform controls, zero shell overhead |
 | Enterprise adoption stalls | Stand up WYSIWYG editor internally as first PropertyGrid adopter |
@@ -217,12 +216,12 @@ Five-Year concurrent execution plans ensure Mobile and Advanced Controls run in 
 3. ✅ Recruit **3 paid design partners** from the WinForms/WPF migration niche
 4. ✅ Launch Pro at month ~9, breakeven at ~15 seats
 1. ✅ Commit to **open-core + paid premium/enterprise** (core stays MIT)
-2. 🔄 **Raise $3M-$4M Seed round** to fund the 7-FTE capacity required for the 5-year plans.
-3. 🔄 Recruit **3 Consortium Sponsors** ($50K+/yr) to co-fund Mobile and Advanced Controls development.
+2. 🔄 **Raise $3M-$4M Seed round** to fund the capacity required for the 5-year plans.
+3. 🔄 Recruit **3 Consortium Sponsors** ($50K+/yr) to co-fund Advanced Controls development.
 4. ✅ Execute the multi-agent **Five-Year Concurrent Execution Plan**.
 
 **The market is real (iced 2.67M downloads, Tauri 110k stars).**
 **The market is real (Tauri 110k stars, iced 2.67M downloads).**
 **The gap is declared (egui's non-goal).**
 **The model is proven (Slint sells exactly this).**
-**The product vision spans Desktop to Mobile.**
+**The product vision achieves desktop perfection across Windows, Linux, and macOS.**

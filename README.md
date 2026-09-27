@@ -15,9 +15,9 @@ If you are building a desktop app in Rust, you should not have to choose between
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
 - 🍎 **macOS** — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)
 
-Android and iOS are not supported backends today. A future host-driven mobile architecture is documented in the [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-plan.md); it is a v2+ program with separate lifecycle, packaging, and capability semantics.
+Android, iOS, and mobile targets are permanently out of scope. `native-gui-rs` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
 
-📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such (Android and iOS appear as planned lanes only).
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
 
 ### Why native-gui-rs?
 

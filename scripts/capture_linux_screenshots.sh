@@ -318,15 +318,18 @@ capture_window() {
   esac
 }
 
-# Largest visible window of the PID other than <exclude>, at least 120x120
-# (the View menu popup is 148x108, so it can never win), or an empty string.
-# Used to pick up the builder preview window (B-577). xdotool only.
+# Largest visible window of the PID other than the space-separated <excludes>
+# list, at least 120x120 (the View menu popup is 148x108, so it can never
+# win), or an empty string. Used to pick up the builder preview window
+# (B-577). xdotool only.
 secondary_window_for_pid() {
-  local pid="$1" exclude="$2"
+  local pid="$1" excludes="$2"
   local best="" best_area=0 wid geometry width height area
   while IFS= read -r wid; do
     [[ -n "${wid}" ]] || continue
-    [[ "${wid}" == "${exclude}" ]] && continue
+    case " ${excludes} " in
+      *" ${wid} "*) continue ;;
+    esac
     if ! geometry="$(xdotool getwindowgeometry --shell "${wid}" 2>/dev/null)"; then
       continue
     fi
@@ -399,9 +402,35 @@ capture_preview() {
     return 0
   fi
 
+  # The preview opens at (0,0) on top of the editor, so the editor's menus
+  # would not receive the seed clicks. Raise the editor first, then load the
+  # Dialog form template: the open preview auto-syncs the document change and
+  # is recreated as a new window carrying the design content.
+  xdotool windowraise "${main_wid}" >/dev/null 2>&1 || true
+  sleep 0.5
+  xdotool mousemove $((wx + PREVIEW_FILE_MENU_OFFSET_X)) $((wy + PREVIEW_FILE_MENU_OFFSET_Y)); sleep 0.4
+  xdotool click 1; sleep 1.0
+  xdotool mousemove $((wx + PREVIEW_TEMPLATE_OFFSET_X)) $((wy + PREVIEW_TEMPLATE_OFFSET_Y)); sleep 1.0
+  xdotool click 1; sleep 0.8
+  xdotool mousemove $((wx + PREVIEW_TEMPLATE_ITEM_OFFSET_X)) $((wy + PREVIEW_TEMPLATE_ITEM_OFFSET_Y)); sleep 0.4
+  xdotool click 1
+
+  # Wait for the recreated preview window (largest visible window other than
+  # the editor and the first preview window); fall back to the first one if
+  # the preview updated in place instead.
+  local seeded_wid=""
+  deadline=$((SECONDS + 10))
+  while ((SECONDS < deadline)); do
+    if ! kill -0 "${app_pid}" >/dev/null 2>&1; then break; fi
+    seeded_wid="$(secondary_window_for_pid "${app_pid}" "${main_wid} ${preview_wid}")"
+    [[ -n "${seeded_wid}" ]] && break
+    sleep 0.25
+  done
+  [[ -n "${seeded_wid}" ]] || seeded_wid="${preview_wid}"
+
   sleep "${STARTUP_DELAY}"
-  if capture_window "${preview_wid}" "${preview_file}"; then
-    echo "[ok] ${preview_file} (window ${preview_wid})"
+  if capture_window "${seeded_wid}" "${preview_file}"; then
+    echo "[ok] ${preview_file} (window ${seeded_wid})"
   else
     echo "[note] ${example}: capture of the preview window failed"
   fi

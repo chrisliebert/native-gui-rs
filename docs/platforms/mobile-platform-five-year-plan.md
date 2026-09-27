@@ -1,6 +1,12 @@
-# Strategy Document: Native Mobile Backends, 2026-2031
+# [ARCHIVED / DEPRECATED] Strategy Document: Native Mobile Backends (Permanently Retired)
 
-> **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
+> **STATUS: PERMANENTLY RETIRED & EXCLUDED (2026-09-26)**
+>
+> All work on mobile targets (Android and iOS) has been completely cancelled and permanently removed from the active roadmap and backlog.
+> `native-gui-rs` is committed exclusively to desktop workstation control perfection (Windows Win32, Linux GTK4, macOS Cocoa).
+> This document is retained solely as an architectural archive of historical mobile analysis.
+
+> **Date:** 2026-09-12 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Status:** Retired | **Review:** Complete (Out of Scope)
 >
 > **Scope note:** This is a v2+ companion to the desktop v1 roadmap. It does not change the `prd.md` decision that Android and iOS are out of scope for v1. Delivery dates assume the dedicated capacity in section 7 and do not reuse capacity already assigned to the advanced-controls program.
 >

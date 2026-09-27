@@ -14,7 +14,7 @@ sponsorship bounty.
 Canonical v1.0 requirements and user stories live in `prd.md` (`GH-005`); this document details the Cocoa backend specifically.
 
 ### Overview
-The macOS backend will provide native desktop GUI rendering for `native-gui-rs` applications running on macOS. It uses the `cocoa` and `objc` crates to interface with AppKit. This AppKit backend is distinct from the future iOS UIKit backend: shared Rust widget semantics may transfer, but scene lifecycle, packaging, resource handles, and device adaptation are governed by the [mobile platform plan](mobile-platform-five-year-plan.md), not this document.
+The macOS backend provides native desktop GUI rendering for `native-gui-rs` applications running on macOS. It uses the `cocoa` and `objc` crates to interface with AppKit controls directly.
 
 ### Functional Requirements
 1. **Window Management:** Create, show, and handle events for native macOS windows (`NSWindow`).
