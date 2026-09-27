@@ -1,8 +1,8 @@
-﻿# Documentation Map
+# Documentation Map
 
 Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
-Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS and mobile strategy), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), `mobile-design/`, and `defense/` (defense and review archive).
+Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
 **Docs organization (2026-09-25).** Two organization passes (B-587, B-588) grouped the former flat root into the subfolders above: pass 1 moved 36 files into their topical folders; pass 2 moved the widget reference, the widget expansion roadmap, and the claim-to-evidence ledger into `reference/`, `roadmaps/`, and `quality/`. Living references were retargeted to the new paths; historical records (wave dispatch notes) keep their original wording.
 
@@ -14,7 +14,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 
 | Page | What It Contains | Audience |
 |---|---|---|
-| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget. Windows, Linux, and macOS captures where they exist, pending cells marked; the Android and iOS lanes are planned, not captured. **Generated.** | Evaluators, docs, release material |
+| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across Windows, Linux, and macOS captures where they exist, pending cells marked. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](examples-index.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 | **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
@@ -47,10 +47,9 @@ python scripts/update_screenshot_gallery.py
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
-- [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, advanced controls, and mobile.
+- [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) — Multi-agent workstreams, quarterly horizons, file ownership boundaries, and capacity gates across desktop, Canvas, and advanced controls.
 - [Advanced Controls Five-Year Plan](roadmaps/advanced-controls-five-year-plan.md) — 2026-2031 strategy for complex native controls (PropertyGrid, StyledText, RichText, and WebView wrappers).
 - [Advanced Controls Architecture RFC](spikes/advanced-control-architecture-rfc.md) — RFC detailing control lifecycle and cross-platform contracts for advanced widgets (ADV-002).
-- [Mobile Platform Five-Year Plan](platforms/mobile-platform-five-year-plan.md) — Host-driven Android (View) and iOS (UIKit) architecture, semantic profiles, package boundaries, and mobile release gates (v2+).
 - [Drawing API for wxWidgets Migration](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) — Canvas lifecycle audit, API options, migration contracts, and renderer conformance strategy.
 - [App-Authoring DX Research](spikes/app-authoring-dx-research.md) — Developer experience audit, ergonomics inventory, and staged DX-002–DX-009 high-level authoring plan.
 - [MCP Development Acceleration](spikes/mcp-development-acceleration.md) — Model Context Protocol integration tiers, tool inventory, security model, and stdio protocol acceleration.
@@ -134,8 +133,6 @@ python scripts/update_screenshot_gallery.py
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
 - `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017 / B-445.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
-- `screenshots/android/` — Planned Android View host captures.
-- `screenshots/ios/` — Planned iOS UIKit scene host captures.
 - `screenshots/manifest.json` — Machine-readable cross-platform screenshot metadata manifest.
 - `screenshots/blog/` — Curated, cropped, and annotated cards for marketing and blog posts.
 - `screenshots/brand/` — Vector and raster brand marks and logos.
@@ -164,7 +161,7 @@ python scripts/update_screenshot_gallery.py
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
-| [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and mobile |
+| [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and advanced controls |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
 | [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for native-gui-rs vs egui, iced, and Tauri |
 | [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
@@ -174,7 +171,6 @@ python scripts/update_screenshot_gallery.py
 | [Marketing Launch Kit](business/marketing-launch-kit.md) | Marketing | Social copy, press kit, and outreach materials |
 | [MCP Development Acceleration](spikes/mcp-development-acceleration.md) | Spikes / RFC | Model Context Protocol integration and developer acceleration |
 | [Win32 Modular Refactor Plan](spikes/win32-modular-refactor-plan.md) | Spikes / RFC | Win32 lane module boundaries and the 14k-line execution trigger |
-| [Mobile Platform Five-Year Plan](platforms/mobile-platform-five-year-plan.md) | Strategy | Host-driven Android & iOS mobile architecture strategy |
 | [Monetization Market Research](business/monetization-market-research.md) | Business | GUI ecosystem market research and commercial models |
 | [Notepad & Calculator Defense Analysis](defense/notepad-calculator-defense-analysis.md) | Reviews | Example application defense review and remediation history |
 | [Paint App PRD](prds/prd-paint-app.md) | PRDs | Raster paint editor product requirements |
@@ -190,7 +186,7 @@ python scripts/update_screenshot_gallery.py
 | [Qt Sample Audit](audits/qt-sample-audit.md) | Audits | Comparison with Qt widget and application examples |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
-| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
+| [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 3-lane desktop comparison matrix (generated) |
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
@@ -214,7 +210,7 @@ python scripts/update_screenshot_gallery.py
 3. CI cells, capture status, and release evidence live in `docs/quality/testing-matrix.md`.
 4. **Within the docs set, all screenshots live in exactly one place**: the generated [Screenshot Gallery](screenshot-gallery.md). No other page under `docs/` embeds gallery images — link to the gallery instead. The book (`book/`) embeds its own authored figures from the same capture library.
 5. Runnable examples and their headless twins are indexed in `examples-index.md` (generated tables, no images).
-6. Mobile lifecycle, semantic profiles, and Android/iOS platform scope live in `docs/platforms/mobile-platform-five-year-plan.md`; the desktop matrix does not imply mobile support.
+6. Mobile targets (Android, iOS) are permanently excluded to preserve native desktop workstation perfection; the library focuses exclusively on Windows, Linux, and macOS.
 7. Product scope lives in `prd.md` and feature-specific PRDs; analysis documents explain decisions but do not redefine scope.
 8. Generated screenshot logs and alternate captures are evidence from a run, not normative documentation.
 

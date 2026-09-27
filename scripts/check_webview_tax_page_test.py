@@ -63,7 +63,7 @@ def main() -> int:
 
     failures += not run_case(
         "static fallback drift is caught",
-        pristine.replace(">36.6 GiB<", ">99.9 GiB<"),
+        pristine.replace(">77.0 GiB<", ">99.9 GiB<"),
         expect_issue=True,
         expect_needle="ramtotal-electron",
     )

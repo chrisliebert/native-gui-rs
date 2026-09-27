@@ -2,7 +2,9 @@
 
 > **Date:** 2026-09-12 | **Horizon:** 2026 Q4 through 2031 Q3 | **Status:** Planning baseline | **Review cadence:** monthly execution review, quarterly gate review
 >
-> This document turns the desktop, Canvas, advanced-controls, and mobile strategies into a concurrency model for multiple coding agents. It does not replace the capability manifests or product strategies. It defines who can work in parallel, what must be serialized, and what evidence allows the next lane to start.
+> This document turns the desktop, Canvas, and advanced-controls strategies into a concurrency model for multiple coding agents. It does not replace the capability manifests or product strategies. It defines who can work in parallel, what must be serialized, and what evidence allows the next lane to start.
+>
+> **Update 2026-09-26 (Permanent Mobile Cancellation):** All mobile workstreams (W7 Mobile architecture, W8 Android, W9 iOS) and mobile backlog rows (B-101–B-117, B-132–B-143) have been completely cancelled and removed. `native-gui-rs` focuses exclusively on desktop workstation perfection (Windows, Linux, macOS). Mobile tracks in the historical tables below are retired.
 >
 > **Update 2026-09-25:** first execution record appended (section 10) covering the 2026-09-24 to 2026-09-25 dispatch window — active-lane/ownership decisions, file-boundary collision checks, dependency promotions, reduced-plan notes, and the W0-W10 snapshot.
 
@@ -37,22 +39,22 @@ A sprint is ready to claim only when its row names:
 | Lane | Mission | Primary backlog | Stable ownership boundary | Can run in parallel with | Must not overlap |
 |---|---|---|---|---|---|
 | W0 Release and coordination | Capacity, claims, dependency graph, release gates, docs index, CI policy | B-068, B-070, B-100, B-102, B-117, B-143, B-144 | `docs/`, CI manifests, test reports, backlog governance | Every implementation lane | Do not edit implementation files while coordinating a claimed row |
-| W1 Desktop platform parity | Cocoa parity, desktop lifecycle, accessibility, DPI, threading, existing examples | M1-M15, Cocoa backlog work, B-068, B-134 | `src/backend/macos_cocoa.rs`, desktop docs, macOS test plan | W2, W3, W4, W5, W6, W7 after contracts | Do not redesign shared mobile lifecycle or advanced-control extension contracts |
-| W2 Canvas and drawing | Dedicated Canvas contract, reference renderer, native paint evidence, migration guide | B-118-B-131 | Canvas types/backend branches, drawing spike, Canvas tests | W1, W3, W7, docs lane | Do not change mobile lifecycle APIs; mobile consumes the Canvas contract |
-| W3 Shared advanced substrate | Optional backend extension traits, capabilities, operation/decision tokens, batching, conformance | B-069-B-070, B-103-B-106, B-132-B-140 | Shared extension modules, capability/error/event contracts, Mock fixtures | W1, W2, provider spikes | No family-specific native implementation until the contract gate passes |
-| W4 PropertyGrid | Typed model, editors, validation, WYSIWYG migration | B-071-B-076 | PropertyGrid model/facade and WYSIWYG inspector integration | W1, W2, W5, W7 after B-069 | Do not modify StyledText/WebView providers or mobile host projects |
-| W5 StyledText | Scintilla/Lexilla spike, bounded document API, editor capabilities | B-077-B-083 | StyledText feature modules, provider packaging, editor examples | W1, W2, W4, W7 after B-069 | Do not expose raw Scintilla messages through shared APIs |
-| W6 WebView | Provider/security spike, optional browser engine, policy and script bridge | B-084-B-090 | WebView feature modules, provider adapters, security fixtures | W1, W2, W5, W7 after B-069 and entry gate | Do not add browser dependencies to default features or base `Backend` |
-| W7 Mobile architecture | Host lifecycle, semantic profile, resource handles, bridge ABI, Mock mobile simulator | B-103-B-106, B-132-B-143 | Mobile design docs, `src/mobile/`, Mock mobile host, host ABI schemas | W1, W2, W3, provider/document research | Do not touch Android/iOS native controls until B-105 and B-143 gates pass |
-| W8 Android | Activity/View host, JNI bridge, package, controls, services, Android conformance | B-107-B-111 | Android host project, Android backend module, Android CI/device fixtures | W1, W2, W4-W6 after B-105 | Do not change shared lifecycle/capability schemas without W7 owner review |
-| W9 iOS | UIKit scene host, XCFramework, controls, services, iOS conformance | B-112-B-116 | iOS host project, iOS backend module, Apple CI/device fixtures | W1, W2, W4-W6 after B-105 and Apple gate | Do not infer iOS semantics from Android implementation without a shared-profile review |
-| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-111, B-116, B-117, B-131 and family delivery rows | `examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
+| W1 Desktop platform parity | Cocoa parity, desktop lifecycle, accessibility, DPI, threading, existing examples | M1-M15, Cocoa backlog work, B-068 | `src/backend/macos_cocoa.rs`, desktop docs, macOS test plan | W2, W3, W4, W5, W6 | Do not redesign shared advanced-control extension contracts |
+| W2 Canvas and drawing | Dedicated Canvas contract, reference renderer, native paint evidence, migration guide | B-118-B-131 | Canvas types/backend branches, drawing spike, Canvas tests | W1, W3, docs lane | Preserve Canvas contracts across native desktop backends |
+| W3 Shared advanced substrate | Optional backend extension traits, capabilities, operation/decision tokens, batching, conformance | B-069-B-070 | Shared extension modules, capability/error/event contracts, Mock fixtures | W1, W2, provider spikes | No family-specific native implementation until the contract gate passes |
+| W4 PropertyGrid | Typed model, editors, validation, WYSIWYG migration | B-071-B-076 | PropertyGrid model/facade and WYSIWYG inspector integration | W1, W2, W5 | Do not modify StyledText/WebView providers |
+| W5 StyledText | Scintilla/Lexilla spike, bounded document API, editor capabilities | B-077-B-083 | StyledText feature modules, provider packaging, editor examples | W1, W2, W4 | Do not expose raw Scintilla messages through shared APIs |
+| W6 WebView | Provider/security spike, optional browser engine, policy and script bridge | B-084-B-090 | WebView feature modules, provider adapters, security fixtures | W1, W2, W5 | Do not add browser dependencies to default features or base `Backend` |
+| W7 Mobile architecture | *(Retired / Cancelled)* | — | Retired — mobile targets permanently excluded | None | Mobile targets permanently cancelled |
+| W8 Android | *(Retired / Cancelled)* | — | Retired — mobile targets permanently excluded | None | Mobile targets permanently cancelled |
+| W9 iOS | *(Retired / Cancelled)* | — | Retired — mobile targets permanently excluded | None | Mobile targets permanently cancelled |
+| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-131 and family delivery rows | `examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
 
 ### File ownership rules
 
-- `src/ui.rs`, `src/events.rs`, `src/widgets.rs`, and `src/error.rs` are **shared-contract files**. Only W0/W3/W7 contract rows may edit them during a sprint; all other lanes submit a narrowly scoped follow-up request.
+- `src/ui.rs`, `src/events.rs`, `src/widgets.rs`, and `src/error.rs` are **shared-contract files**. Only W0/W3 contract rows may edit them during a sprint; all other lanes submit a narrowly scoped follow-up request.
 - `src/backend/linux_gtk.rs`, `src/backend/windows_win32.rs`, and `src/backend/macos_cocoa.rs` are **desktop backend files** owned by W1 unless a Canvas row explicitly claims its Canvas section with W2 coordination.
-- Mobile host projects are isolated under the paths decided by B-132. Android and iOS agents must not place Kotlin, Swift, JNI, or Objective-C types in `src/` shared modules.
+- Mobile host projects (Android, iOS) are permanently excluded from native-gui-rs; no mobile code exists or is permitted in `src/`.
 - `examples/common/` is application-core territory. Native entry points may be edited by W10 or a feature owner, but platform branches belong in library backends.
 - `docs/backlog.md`, capability manifests, and test matrices are W0-owned coordination surfaces. Agents append result notes; they do not rewrite another lane's history.
 
@@ -66,15 +68,15 @@ The five-year plans are not executable with one engineer. The following is the m
 | S2 | Desktop/Cocoa or native backend owner | 1.0 FTE | Every quarter until Cocoa parity and desktop release gates pass |
 | S3 | Canvas/reference renderer owner | 0.5 FTE | Years 1-3; then maintenance |
 | S4 | Advanced-control family owner | 1.0 FTE | Years 1-5 if advanced-controls program is funded |
-| S5 | Mobile architecture/Android owner | 1.0 FTE | Years 1-3 of mobile program |
-| S6 | Apple/iOS and release-quality owner | 0.5-1.0 FTE | Year 1 spike, then Years 3-5 |
+| S5 | Mobile architecture/Android owner | *(Retired)* | Mobile cancelled |
+| S6 | Apple/iOS owner | *(Retired)* | Mobile cancelled |
 | S7 | Docs/CI/integration owner | 0.25-0.5 FTE | Every quarter; can rotate but cannot be implicit |
 
-The mobile plan's two dedicated FTE and advanced-controls plan's four FTE are additive reference teams. If the same person is assigned to two slots, the quarterly gate must explicitly reduce scope. Never count a person as both W3 and W7 at 100% in the same quarter.
+The mobile workstreams are permanently cancelled; advanced-controls plan's four FTE are an additive reference team. If the same person is assigned to two slots, the quarterly gate must explicitly reduce scope.
 
 ### Agent concurrency limits
 
-- **Maximum shared-contract edits:** one active W3/W7 contract row at a time.
+- **Maximum shared-contract edits:** one active W3 contract row at a time.
 - **Maximum native backend edits per backend file:** one active row per backend file.
 - **Maximum docs coordination edits:** one W0 row at a time; feature docs can be edited by their owning lane when the source contract is stable.
 - **Provider spikes:** may run in parallel because they are isolated experiments, but only one provider decision can enter the shared API at a time.

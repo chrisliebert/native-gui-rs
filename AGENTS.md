@@ -62,7 +62,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 
 - `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
 - `docs/roadmaps/widget-expansion-roadmap.md` — source of truth for new widget design.
-- `docs/platforms/mobile-platform-five-year-plan.md` — source of truth for future Android/iOS lifecycle, semantic profiles, host packaging, and mobile backlog B-101–B-117. Mobile work is v2+ and must not be mixed into the desktop v1 backend matrix.
+- Mobile targets (Android, iOS) are permanently excluded from native-gui-rs; the library focuses exclusively on desktop OS control perfection.
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/reference/widget-reference.md` — per-widget API reference.
 - `docs/quality/test-plan.md` — test conventions.
