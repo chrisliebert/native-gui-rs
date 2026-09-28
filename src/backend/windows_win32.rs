@@ -456,16 +456,16 @@ unsafe fn apply_link_style(hwnd: HWND) {
             Some(WPARAM(font.0 as usize)),
             Some(LPARAM(1)),
         );
-        let _ = SetPropW(hwnd, w!("NGRS_LINK_FONT"), Some(HANDLE(font.0)));
+        let _ = SetPropW(hwnd, w!("NRG_LINK_FONT"), Some(HANDLE(font.0)));
     }
 
     // The marker carries the window handle itself: `GetPropW` only needs a
     // non-null value to tell link statics apart in `WM_CTLCOLORSTATIC`.
-    let _ = SetPropW(hwnd, w!("NGRS_LINK"), Some(HANDLE(hwnd.0)));
+    let _ = SetPropW(hwnd, w!("NRG_LINK"), Some(HANDLE(hwnd.0)));
     let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
     let _ = SetPropW(
         hwnd,
-        w!("NGRS_LINK_PROC"),
+        w!("NRG_LINK_PROC"),
         Some(HANDLE(original as usize as *mut core::ffi::c_void)),
     );
     SetWindowLongPtrW(
@@ -491,7 +491,7 @@ unsafe extern "system" fn link_static_proc(
         return LRESULT(1);
     }
 
-    let original = GetPropW(hwnd, w!("NGRS_LINK_PROC"));
+    let original = GetPropW(hwnd, w!("NRG_LINK_PROC"));
     if original.0.is_null() {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
@@ -1031,7 +1031,7 @@ impl Win32Backend {
                 }
             }
 
-            let grid_class_name_w = to_wide("NgrsDataGrid");
+            let grid_class_name_w = to_wide("NrgDataGrid");
             let grid_wc = WNDCLASSW {
                 hCursor: cursor,
                 hInstance: hinstance.into(),
@@ -1045,7 +1045,7 @@ impl Win32Backend {
             if grid_atom == 0 {
                 let err = GetLastError();
                 if err.0 != 1410 {
-                    return Err(windows_error("RegisterClassW (NgrsDataGrid)", err.0));
+                    return Err(windows_error("RegisterClassW (NrgDataGrid)", err.0));
                 }
             }
 
@@ -2209,7 +2209,7 @@ unsafe extern "system" fn window_proc(
         // the app answers through `set_close_guard` + `remove` and the window
         // stays alive in the meantime. Unguarded windows fall through to the
         // default handling (destroy + `WM_DESTROY`).
-        if !GetPropW(hwnd, w!("NGRS_CLOSE_GUARD")).0.is_null() {
+        if !GetPropW(hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_CLOSE_REQUEST, WPARAM(0), LPARAM(0));
             return LRESULT(0);
         }
@@ -2219,7 +2219,7 @@ unsafe extern "system" fn window_proc(
         // MSAA clients (and the UIA MSAA bridge) ask for the client object.
         if lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
                 return LresultFromObject(&IAccessible::IID, wparam, &accessible);
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -2228,7 +2228,7 @@ unsafe extern "system" fn window_proc(
         if lparam.0 as i32 == UiaRootObjectId {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                 let provider: IRawElementProviderSimple =
-                    NgrsUiaProvider::from_snapshot(snapshot, hwnd).into();
+                    NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
                 return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -2257,7 +2257,7 @@ unsafe extern "system" fn window_proc(
         // control modes. Programmatic changes carry the silent marker, so
         // setters stay echo-free (the `LISTBOX` path never echoes either).
         if is_list_view_control(header.hwndFrom)
-            && GetPropW(header.hwndFrom, w!("NGRS_LISTVIEW_SILENT"))
+            && GetPropW(header.hwndFrom, w!("NRG_LISTVIEW_SILENT"))
                 .0
                 .is_null()
         {
@@ -2473,7 +2473,7 @@ unsafe extern "system" fn window_proc(
         // a menu attached through `attach_context_menu` keep the native popup
         // path below.
         let child = HWND(wparam.0 as *mut _);
-        if !child.0.is_null() && !GetPropW(child, w!("NGRS_TOOLBAR_TIPS")).0.is_null() {
+        if !child.0.is_null() && !GetPropW(child, w!("NRG_TOOLBAR_TIPS")).0.is_null() {
             let _ = PostMessageW(
                 Some(hwnd),
                 WM_BRIDGED_TOOLBAR_CONTEXT,
@@ -2485,7 +2485,7 @@ unsafe extern "system" fn window_proc(
         // Pop up the menu attached via `attach_context_menu`. The chosen
         // command is bridged through WM_BRIDGED_COMMAND so the backend maps
         // it to `UiEvent::MenuItemSelected` like any other menu selection.
-        let prop = GetPropW(hwnd, w!("NGRS_CONTEXT_MENU"));
+        let prop = GetPropW(hwnd, w!("NRG_CONTEXT_MENU"));
         if !prop.0.is_null() {
             let menu = HMENU(prop.0);
             let x = ((lparam.0 as u32) & 0xFFFF) as i32;
@@ -2532,16 +2532,16 @@ unsafe extern "system" fn window_proc(
         // The child control about to paint is in lParam; answer with its
         // background brush when `set_background_color` attached one.
         let child = HWND(lparam.0 as *mut _);
-        let prop = GetPropW(child, w!("NGRS_BG_BRUSH"));
+        let prop = GetPropW(child, w!("NRG_BG_BRUSH"));
 
         // Theme application (CAP-004b) records the resolved text and surface
         // colors as window props; per-widget overrides replace them.
         {
             let hdc = HDC(wparam.0 as *mut _);
-            if let Some(foreground) = read_color_prop(child, w!("NGRS_FG_COLOR")) {
+            if let Some(foreground) = read_color_prop(child, w!("NRG_FG_COLOR")) {
                 let _ = SetTextColor(hdc, foreground);
             }
-            if let Some(surface) = read_color_prop(child, w!("NGRS_BG_COLOR")) {
+            if let Some(surface) = read_color_prop(child, w!("NRG_BG_COLOR")) {
                 let _ = SetBkColor(hdc, surface);
             }
         }
@@ -2557,7 +2557,7 @@ unsafe extern "system" fn window_proc(
         if msg == WM_CTLCOLORSTATIC {
             // `LinkLabel` statics mark themselves so their text paints in
             // the standard link blue instead of the system text color.
-            let link = GetPropW(child, w!("NGRS_LINK"));
+            let link = GetPropW(child, w!("NRG_LINK"));
             if !link.0.is_null() {
                 let hdc = HDC(wparam.0 as *mut _);
                 let _ = SetTextColor(hdc, COLORREF(0x00CC6600));
@@ -2585,13 +2585,13 @@ unsafe extern "system" fn window_proc(
                 // fallback (the parent paints behind the control).
                 let mut ancestor = GetParent(child).unwrap_or_default();
                 while !ancestor.0.is_null() {
-                    let ancestor_brush = GetPropW(ancestor, w!("NGRS_BG_BRUSH"));
+                    let ancestor_brush = GetPropW(ancestor, w!("NRG_BG_BRUSH"));
                     if !ancestor_brush.0.is_null() {
                         // Static text paints its box with the DC background
                         // color, so match it to the borrowed brush (B-253);
                         // the default white would box the glyphs and make
                         // themed labels illegible.
-                        if let Some(color) = read_color_prop(ancestor, w!("NGRS_BG_COLOR")) {
+                        if let Some(color) = read_color_prop(ancestor, w!("NRG_BG_COLOR")) {
                             let hdc = HDC(wparam.0 as *mut _);
                             let _ = SetBkColor(hdc, color);
                         }
@@ -2640,7 +2640,7 @@ unsafe extern "system" fn window_proc(
     if msg == WM_ERASEBKGND {
         // Themed windows fill with their attached brush instead of the
         // class stock background (CAP-004b); controls keep the default path.
-        let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
         if !prop.0.is_null() {
             let hdc = HDC(wparam.0 as *mut _);
             let mut rect = RECT::default();
@@ -2655,9 +2655,9 @@ unsafe extern "system" fn window_proc(
         // stored scene; both are attached as window properties by
         // `set_canvas_surface`/`set_canvas_scene`. The built-in demo cube is
         // a property too, so a later paint cannot erase it (B-457).
-        let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
-        let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
-        let demo_prop = GetPropW(hwnd, w!("NGRS_DEMO_CUBE"));
+        let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
+        let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+        let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
         if !surface_prop.0.is_null() || !scene_prop.0.is_null() || !demo_prop.0.is_null() {
             let mut ps = PAINTSTRUCT::default();
             let hdc = BeginPaint(hwnd, &mut ps);
@@ -2684,29 +2684,29 @@ unsafe extern "system" fn window_proc(
     if msg == WM_DESTROY {
         // Release the background brush attached by `set_background_color`
         // and clear the slot so no stale handle can be read back (B-556).
-        let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+        let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
         if !prop.0.is_null() {
             let _ = DeleteObject(HGDIOBJ(prop.0));
-            let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
+            let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
         }
         // Theme application attaches the packed surface/text colors as
         // window props; they carry no allocation of their own.
-        let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
-        let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
+        let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
         // Release the canvas scene attached by `set_canvas_scene`.
-        let scene_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+        let scene_prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
         if !scene_prop.0.is_null() {
             drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
         }
         // Release the raster surface attached by `set_canvas_surface`.
-        let surface_prop = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
+        let surface_prop = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
         if !surface_prop.0.is_null() {
             drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
         }
         // The demo-cube flag carries no allocation of its own.
-        let _ = RemovePropW(hwnd, w!("NGRS_DEMO_CUBE"));
+        let _ = RemovePropW(hwnd, w!("NRG_DEMO_CUBE"));
         // Release the toolbar tooltip table attached by `apply_toolbar_items`.
-        let tips_prop = GetPropW(hwnd, w!("NGRS_TOOLBAR_TIPS"));
+        let tips_prop = GetPropW(hwnd, w!("NRG_TOOLBAR_TIPS"));
         if !tips_prop.0.is_null() {
             drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
         }
@@ -2789,21 +2789,21 @@ fn fallback_snapshot(kind: WidgetKind) -> A11ySnapshot {
 unsafe fn write_a11y_snapshot(hwnd: HWND, snapshot: A11ySnapshot) {
     drop_a11y_snapshot(hwnd);
     let boxed = Box::into_raw(Box::new(snapshot));
-    let _ = SetPropW(hwnd, w!("NGRS_A11Y"), Some(HANDLE(boxed as *mut _)));
+    let _ = SetPropW(hwnd, w!("NRG_A11Y"), Some(HANDLE(boxed as *mut _)));
 }
 
 /// Releases the accessibility snapshot stored on `hwnd`.
 unsafe fn drop_a11y_snapshot(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NGRS_A11Y"));
+    let prop = GetPropW(hwnd, w!("NRG_A11Y"));
     if !prop.0.is_null() {
         drop(Box::from_raw(prop.0 as *mut A11ySnapshot));
-        let _ = RemovePropW(hwnd, w!("NGRS_A11Y"));
+        let _ = RemovePropW(hwnd, w!("NRG_A11Y"));
     }
 }
 
 /// Clones the accessibility snapshot stored on `hwnd`, when present.
 unsafe fn read_a11y_snapshot(hwnd: HWND) -> Option<A11ySnapshot> {
-    let prop = GetPropW(hwnd, w!("NGRS_A11Y"));
+    let prop = GetPropW(hwnd, w!("NRG_A11Y"));
     if prop.0.is_null() {
         None
     } else {
@@ -2828,13 +2828,13 @@ unsafe fn update_a11y_snapshot(
 /// `FocusChanged` events (B-224), and raw keys, committed characters, and
 /// the IME composition lifecycle answer as the CAP-002c keyboard events.
 /// The previous procedure is parked in a window property, so the subclass
-/// composes with the other standard-control subclasses (`NGRS_ORIG_PROC` for
-/// Enter handling, `NGRS_LINK_PROC` for the link cursor).
+/// composes with the other standard-control subclasses (`NRG_ORIG_PROC` for
+/// Enter handling, `NRG_LINK_PROC` for the link cursor).
 unsafe fn install_control_subclass(hwnd: HWND) {
     let original = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
     let _ = SetPropW(
         hwnd,
-        w!("NGRS_A11Y_ORIG_PROC"),
+        w!("NRG_A11Y_ORIG_PROC"),
         Some(HANDLE(original as usize as *mut core::ffi::c_void)),
     );
     SetWindowLongPtrW(
@@ -2875,7 +2875,7 @@ unsafe extern "system" fn control_subclass_proc(
 
     if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
         if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-            let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+            let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
             return LresultFromObject(&IAccessible::IID, wparam, &accessible);
         }
     }
@@ -2907,10 +2907,10 @@ unsafe extern "system" fn control_subclass_proc(
         // INPUT-001b: the completion bridge observes the shell popup rather
         // than consuming keys, so it records when a composition owns the
         // keyboard and stays silent until the composition ends (CAP-002c).
-        let _ = SetPropW(hwnd, w!("NGRS_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
+        let _ = SetPropW(hwnd, w!("NRG_IME_COMPOSING"), Some(HANDLE(hwnd.0)));
     }
     if msg == WM_IME_ENDCOMPOSITION {
-        let _ = RemovePropW(hwnd, w!("NGRS_IME_COMPOSING"));
+        let _ = RemovePropW(hwnd, w!("NRG_IME_COMPOSING"));
     }
     if msg == WM_IME_STARTCOMPOSITION || msg == WM_IME_COMPOSITION || msg == WM_IME_ENDCOMPOSITION {
         // IME commit results (B-228): a standard text control processes its
@@ -2939,7 +2939,7 @@ unsafe extern "system" fn control_subclass_proc(
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
         }
     }
-    if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+    if msg == WM_LBUTTONDOWN && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
         // Row drag arming (FS-311/B-485): remember where the press landed.
         // The drag only starts once the pointer moves past the system drag
         // threshold, so a plain click or double-click keeps its native
@@ -2947,17 +2947,17 @@ unsafe extern "system" fn control_subclass_proc(
         let packed = ((lparam.0 as u32) & 0xFFFF) | (((lparam.0 as u32) >> 16) & 0xFFFF) << 16;
         let _ = SetPropW(
             hwnd,
-            w!("NGRS_DRAG_PRESS"),
+            w!("NRG_DRAG_PRESS"),
             Some(HANDLE(packed as usize as *mut core::ffi::c_void)),
         );
-        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
     }
     if msg == WM_MOUSEMOVE
-        && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null()
-        && !GetPropW(hwnd, w!("NGRS_DRAG_PRESS")).0.is_null()
-        && GetPropW(hwnd, w!("NGRS_DRAG_ACTIVE")).0.is_null()
+        && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null()
+        && !GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0.is_null()
+        && GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null()
     {
-        let press = GetPropW(hwnd, w!("NGRS_DRAG_PRESS")).0 as usize;
+        let press = GetPropW(hwnd, w!("NRG_DRAG_PRESS")).0 as usize;
         let press_x = ((press & 0xFFFF) as u16) as i16 as i32;
         let press_y = (((press >> 16) & 0xFFFF) as u16) as i16 as i32;
         let current_x = (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32;
@@ -2966,18 +2966,18 @@ unsafe extern "system" fn control_subclass_proc(
         let threshold_y = GetSystemMetrics(SM_CYDRAG).max(2);
         if (current_x - press_x).abs() > threshold_x || (current_y - press_y).abs() > threshold_y {
             // Mark the drag before bridging so further moves stay silent.
-            let _ = SetPropW(hwnd, w!("NGRS_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
+            let _ = SetPropW(hwnd, w!("NRG_DRAG_ACTIVE"), Some(HANDLE(hwnd.0)));
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_DRAG_START, wparam, lparam);
         }
     }
-    if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+    if msg == WM_LBUTTONUP && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
         // A release only completes a drag when the pointer actually crossed
         // the threshold; the drop target is resolved in screen space because
         // the release goes to the captured drag source, not to the control
         // under the pointer (cross-control drops: grid -> tree/places).
-        let dragging = !GetPropW(hwnd, w!("NGRS_DRAG_ACTIVE")).0.is_null();
-        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
-        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+        let dragging = !GetPropW(hwnd, w!("NRG_DRAG_ACTIVE")).0.is_null();
+        let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
+        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
         if dragging {
             let mut point = POINT {
                 x: (((lparam.0 as u32) & 0xFFFF) as u16) as i16 as i32,
@@ -2996,11 +2996,11 @@ unsafe extern "system" fn control_subclass_proc(
             );
         }
     }
-    if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NGRS_DRAG_SOURCE")).0.is_null() {
+    if msg == WM_CAPTURECHANGED && !GetPropW(hwnd, w!("NRG_DRAG_SOURCE")).0.is_null() {
         // The press was lost (another window took capture): disarm without
         // bridging a drop.
-        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
-        let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+        let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
+        let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
     }
     if msg == WM_DESTROY {
         drop_a11y_snapshot(hwnd);
@@ -3011,7 +3011,7 @@ unsafe extern "system" fn control_subclass_proc(
         // `VulkanCanvas` is a standard STATIC control, so its own paint would
         // erase the built-in demo cube; when the window carries the flag,
         // replay the cube here instead (B-457).
-        let demo_prop = GetPropW(hwnd, w!("NGRS_DEMO_CUBE"));
+        let demo_prop = GetPropW(hwnd, w!("NRG_DEMO_CUBE"));
         if !demo_prop.0.is_null() {
             let mut ps = PAINTSTRUCT::default();
             let hdc = BeginPaint(hwnd, &mut ps);
@@ -3023,7 +3023,7 @@ unsafe extern "system" fn control_subclass_proc(
         }
     }
 
-    let original = GetPropW(hwnd, w!("NGRS_A11Y_ORIG_PROC"));
+    let original = GetPropW(hwnd, w!("NRG_A11Y_ORIG_PROC"));
     if original.0.is_null() {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
@@ -3216,13 +3216,13 @@ fn direction_gap(navdir: u32, from: &RECT, to: &RECT) -> Option<i64> {
 /// back to walking window handles and location to the window rect, so the
 /// replacement never loses the navigation the system object would provide.
 #[windows::core::implement(IAccessible)]
-struct NgrsAccessible {
+struct NrgAccessible {
     snapshot: A11ySnapshot,
     hwnd: isize,
     standard: Option<IAccessible>,
 }
 
-impl NgrsAccessible {
+impl NrgAccessible {
     fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
         Self {
             snapshot,
@@ -3322,7 +3322,7 @@ impl NgrsAccessible {
 }
 
 #[allow(non_snake_case)]
-impl IAccessible_Impl for NgrsAccessible_Impl {
+impl IAccessible_Impl for NrgAccessible_Impl {
     fn accParent(&self) -> windows::core::Result<IDispatch> {
         // Prefer the parent window's own accessible object (queried through
         // its `WM_GETOBJECT`). The harness-owned standard object resolves
@@ -3770,14 +3770,14 @@ fn variant_bstr(value: &str) -> VARIANT {
     IRawElementProviderFragmentRoot,
     ISelectionProvider
 )]
-struct NgrsUiaProvider {
+struct NrgUiaProvider {
     /// Snapshot captured when `WM_GETOBJECT` answered, used when the live
     /// window property is gone (the widget was removed).
     snapshot: A11ySnapshot,
     hwnd: isize,
 }
 
-impl NgrsUiaProvider {
+impl NrgUiaProvider {
     fn from_snapshot(snapshot: A11ySnapshot, hwnd: HWND) -> Self {
         Self {
             snapshot,
@@ -3798,7 +3798,7 @@ impl NgrsUiaProvider {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
+impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
         // Server-side provider hosted in an HWND. Non-grid classes answer
         // from window state (properties, focus, visibility) that is safe to
@@ -3874,7 +3874,7 @@ impl IRawElementProviderSimple_Impl for NgrsUiaProvider_Impl {
             UIA_IsOffscreenPropertyId => {
                 variant_bool(!(unsafe { IsWindowVisible(self.handle()) }.as_bool()))
             }
-            UIA_FrameworkIdPropertyId => variant_bstr("native-gui-rs"),
+            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
             // DEFENSE-007b (d): the shared widget id doubles as the UIA
             // automation id, so a client can target the element by the same
             // id the application model uses.
@@ -4129,15 +4129,15 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
     let _ = InvalidateRect(Some(hwnd), None, true);
 }
 
-impl NgrsUiaProvider {
+impl NrgUiaProvider {
     /// The UIA fragment for one `DataGrid` row.
     fn row_fragment(&self, row: usize) -> IRawElementProviderFragment {
-        NgrsUiaGridRow::new(self.handle(), row).into()
+        NrgUiaGridRow::new(self.handle(), row).into()
     }
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragment_Impl for NgrsUiaProvider_Impl {
+impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
     fn Navigate(
         &self,
         direction: NavigateDirection,
@@ -4187,7 +4187,7 @@ impl IRawElementProviderFragment_Impl for NgrsUiaProvider_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragmentRoot_Impl for NgrsUiaProvider_Impl {
+impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
     fn ElementProviderFromPoint(
         &self,
         x: f64,
@@ -4219,7 +4219,7 @@ impl IRawElementProviderFragmentRoot_Impl for NgrsUiaProvider_Impl {
 }
 
 #[allow(non_snake_case)]
-impl ISelectionProvider_Impl for NgrsUiaProvider_Impl {
+impl ISelectionProvider_Impl for NrgUiaProvider_Impl {
     fn GetSelection(&self) -> windows::core::Result<*mut SAFEARRAY> {
         let hwnd = self.handle();
         let rows = unsafe { grid_selected_rows(hwnd) };
@@ -4232,7 +4232,7 @@ impl ISelectionProvider_Impl for NgrsUiaProvider_Impl {
             ));
         }
         for (index, row) in rows.iter().enumerate() {
-            let provider: IUnknown = NgrsUiaGridRow::new(hwnd, *row).into();
+            let provider: IUnknown = NrgUiaGridRow::new(hwnd, *row).into();
             let raw = provider.as_raw();
             let element = index as i32;
             // `SafeArrayPutElement` takes the interface pointer itself for
@@ -4270,12 +4270,12 @@ impl ISelectionProvider_Impl for NgrsUiaProvider_Impl {
     ISelectionItemProvider,
     IScrollItemProvider
 )]
-struct NgrsUiaGridRow {
+struct NrgUiaGridRow {
     grid: isize,
     row: usize,
 }
 
-impl NgrsUiaGridRow {
+impl NrgUiaGridRow {
     fn new(grid: HWND, row: usize) -> Self {
         Self {
             grid: grid.0 as isize,
@@ -4288,10 +4288,10 @@ impl NgrsUiaGridRow {
     }
 
     /// The grid element provider this row hangs from.
-    fn grid_root_provider(&self) -> NgrsUiaProvider {
+    fn grid_root_provider(&self) -> NrgUiaProvider {
         let snapshot = unsafe { read_a11y_snapshot(self.handle()) }
             .unwrap_or_else(|| fallback_snapshot(WidgetKind::DataGrid));
-        NgrsUiaProvider::from_snapshot(snapshot, self.handle())
+        NrgUiaProvider::from_snapshot(snapshot, self.handle())
     }
 
     /// Replaces the grid selection with this row and reports the change the
@@ -4343,7 +4343,7 @@ impl NgrsUiaGridRow {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderSimple_Impl for NgrsUiaGridRow_Impl {
+impl IRawElementProviderSimple_Impl for NrgUiaGridRow_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
         // Server-side provider; rows read the grid model, which the UI
         // thread owns, so UIA keeps its queries on the UI thread.
@@ -4380,7 +4380,7 @@ impl IRawElementProviderSimple_Impl for NgrsUiaGridRow_Impl {
             UIA_IsOffscreenPropertyId => {
                 variant_bool(unsafe { grid_row_screen_rect(hwnd, row) }.is_none())
             }
-            UIA_FrameworkIdPropertyId => variant_bstr("native-gui-rs"),
+            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
             _ => VARIANT::default(),
         };
         Ok(value)
@@ -4393,7 +4393,7 @@ impl IRawElementProviderSimple_Impl for NgrsUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IRawElementProviderFragment_Impl for NgrsUiaGridRow_Impl {
+impl IRawElementProviderFragment_Impl for NrgUiaGridRow_Impl {
     fn Navigate(
         &self,
         direction: NavigateDirection,
@@ -4403,13 +4403,13 @@ impl IRawElementProviderFragment_Impl for NgrsUiaGridRow_Impl {
         }
         if direction == NavigateDirection_PreviousSibling {
             if self.row > 0 {
-                return Ok(NgrsUiaGridRow::new(self.handle(), self.row - 1).into());
+                return Ok(NrgUiaGridRow::new(self.handle(), self.row - 1).into());
             }
             return uia_null_interface();
         }
         if direction == NavigateDirection_NextSibling {
             if self.row + 1 < unsafe { grid_row_count(self.handle()) } {
-                return Ok(NgrsUiaGridRow::new(self.handle(), self.row + 1).into());
+                return Ok(NrgUiaGridRow::new(self.handle(), self.row + 1).into());
             }
             return uia_null_interface();
         }
@@ -4460,7 +4460,7 @@ impl IRawElementProviderFragment_Impl for NgrsUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl ISelectionItemProvider_Impl for NgrsUiaGridRow_Impl {
+impl ISelectionItemProvider_Impl for NrgUiaGridRow_Impl {
     fn Select(&self) -> windows::core::Result<()> {
         unsafe { self.select_row() };
         Ok(())
@@ -4488,7 +4488,7 @@ impl ISelectionItemProvider_Impl for NgrsUiaGridRow_Impl {
 }
 
 #[allow(non_snake_case)]
-impl IScrollItemProvider_Impl for NgrsUiaGridRow_Impl {
+impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
     fn ScrollIntoView(&self) -> windows::core::Result<()> {
         unsafe { scroll_grid_row_into_view(self.handle(), self.row) };
         Ok(())
@@ -4834,7 +4834,7 @@ impl Backend for Win32Backend {
                     480,
                 ),
                 WidgetKind::DataGrid => (
-                    w!("NgrsDataGrid"),
+                    w!("NrgDataGrid"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_HSCROLL,
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
@@ -5018,7 +5018,7 @@ impl Backend for Win32Backend {
                 // `paint_image_asset` reads the fit mode from this property.
                 let _ = SetPropW(
                     hwnd,
-                    w!("NGRS_IMAGE_FIT"),
+                    w!("NRG_IMAGE_FIT"),
                     Some(HANDLE(image_fit_code(spec.image_fit) as usize as *mut _)),
                 );
             }
@@ -5052,7 +5052,7 @@ impl Backend for Win32Backend {
                     {
                         let boxed = Box::into_raw(Box::new(scene.clone()));
                         let _ =
-                            SetPropW(hwnd, w!("NGRS_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+                            SetPropW(hwnd, w!("NRG_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
                     }
                 }
                 if let Some(surface) = &spec.canvas_surface {
@@ -5060,7 +5060,7 @@ impl Backend for Win32Backend {
                     let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
                     let _ = SetPropW(
                         hwnd,
-                        w!("NGRS_CANVAS_SURFACE"),
+                        w!("NRG_CANVAS_SURFACE"),
                         Some(HANDLE(boxed as *mut _)),
                     );
                 }
@@ -5120,7 +5120,7 @@ impl Backend for Win32Backend {
                 // The click path reads the mode from this property (PG-103).
                 let _ = SetPropW(
                     hwnd,
-                    w!("NGRS_FILE_CHOOSER_MODE"),
+                    w!("NRG_FILE_CHOOSER_MODE"),
                     Some(HANDLE(
                         file_chooser_mode_code(spec.file_chooser_mode) as usize as *mut _,
                     )),
@@ -5292,7 +5292,7 @@ impl Backend for Win32Backend {
         // Store the menu handle as a window prop so the shared `window_proc`
         // can pop it up on WM_CONTEXTMENU without global state.
         unsafe {
-            let _ = SetPropW(widget.hwnd, w!("NGRS_CONTEXT_MENU"), Some(HANDLE(menu.0)));
+            let _ = SetPropW(widget.hwnd, w!("NRG_CONTEXT_MENU"), Some(HANDLE(menu.0)));
         }
         self.context_menus.insert(widget_id, menu_id);
         Ok(())
@@ -5328,11 +5328,11 @@ impl Backend for Win32Backend {
                 // Presence of the property is the guard (the WM_CLOSE paths
                 // test `is_null`), so store the real window handle instead
                 // of a fabricated sentinel pointer.
-                let _ = SetPropW(hwnd, w!("NGRS_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
+                let _ = SetPropW(hwnd, w!("NRG_CLOSE_GUARD"), Some(HANDLE(hwnd.0)));
             }
         } else {
             unsafe {
-                let _ = RemovePropW(hwnd, w!("NGRS_CLOSE_GUARD"));
+                let _ = RemovePropW(hwnd, w!("NRG_CLOSE_GUARD"));
             }
         }
         Ok(())
@@ -5944,11 +5944,11 @@ impl Backend for Win32Backend {
         if let Some(hwnd) = self.widgets.get(&widget_id).map(|widget| widget.hwnd) {
             unsafe {
                 if self.row_drag_sources.contains(&widget_id) {
-                    let _ = SetPropW(hwnd, w!("NGRS_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
+                    let _ = SetPropW(hwnd, w!("NRG_DRAG_SOURCE"), Some(HANDLE(hwnd.0)));
                 } else {
-                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_SOURCE"));
-                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_PRESS"));
-                    let _ = RemovePropW(hwnd, w!("NGRS_DRAG_ACTIVE"));
+                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_SOURCE"));
+                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_PRESS"));
+                    let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
                 }
             }
         }
@@ -6624,8 +6624,8 @@ impl Backend for Win32Backend {
         }
         unsafe {
             detach_background_brush(hwnd);
-            let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
-            let _ = RemovePropW(hwnd, w!("NGRS_CONTROL_FONT"));
+            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NRG_CONTROL_FONT"));
         }
 
         // Fall back to the active theme (or to the system message font) so
@@ -6669,7 +6669,7 @@ impl Backend for Win32Backend {
         unsafe {
             let _ = SetPropW(
                 hwnd,
-                w!("NGRS_IMAGE_FIT"),
+                w!("NRG_IMAGE_FIT"),
                 Some(HANDLE(image_fit_code(fit) as usize as *mut _)),
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
@@ -6691,7 +6691,7 @@ impl Backend for Win32Backend {
         unsafe {
             let _ = SetPropW(
                 hwnd,
-                w!("NGRS_FILE_CHOOSER_MODE"),
+                w!("NRG_FILE_CHOOSER_MODE"),
                 Some(HANDLE(file_chooser_mode_code(mode) as usize as *mut _)),
             );
         }
@@ -6885,7 +6885,7 @@ impl Backend for Win32Backend {
             // real handle instead of a fabricated pointer (B-347 pattern).
             let _ = SetPropW(
                 widget.hwnd,
-                w!("NGRS_DEMO_CUBE"),
+                w!("NRG_DEMO_CUBE"),
                 Some(HANDLE(widget.hwnd.0)),
             );
             draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -7018,12 +7018,12 @@ impl Backend for Win32Backend {
         unsafe {
             // The native window owns the painted scene through a property so
             // `window_proc` can replay it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NGRS_CANVAS_SCENE"));
+            let existing = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
             if !existing.0.is_null() {
                 drop(Box::from_raw(existing.0 as *mut CanvasScene));
             }
             let boxed = Box::into_raw(Box::new(scene.clone()));
-            let _ = SetPropW(hwnd, w!("NGRS_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(hwnd, w!("NRG_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
             let _ = InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
@@ -7043,14 +7043,14 @@ impl Backend for Win32Backend {
         unsafe {
             // The native window owns the display bitmap through a property so
             // `window_proc` can blit it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NGRS_CANVAS_SURFACE"));
+            let existing = GetPropW(hwnd, w!("NRG_CANVAS_SURFACE"));
             if !existing.0.is_null() {
                 drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
             }
             let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
             let _ = SetPropW(
                 hwnd,
-                w!("NGRS_CANVAS_SURFACE"),
+                w!("NRG_CANVAS_SURFACE"),
                 Some(HANDLE(boxed as *mut _)),
             );
             let _ = InvalidateRect(Some(hwnd), None, true);
@@ -7180,25 +7180,25 @@ impl Backend for Win32Backend {
             // The grid paint reads its UI font back through this prop
             // (B-500); drop it with the window so a stale handle can never
             // be selected.
-            let _ = RemovePropW(hwnd, w!("NGRS_CONTROL_FONT"));
+            let _ = RemovePropW(hwnd, w!("NRG_CONTROL_FONT"));
             // Child controls do not run `window_proc`, so release their
             // background brush and clear the slot here before the window
             // dies (B-556, matching `detach_background_brush`).
-            let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+            let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
             if !prop.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(prop.0));
-                let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
+                let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
             }
-            let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
-            let _ = RemovePropW(hwnd, w!("NGRS_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NRG_FG_COLOR"));
             // Link statics own an underlined font created by
             // `apply_link_style`.
-            let link_font = GetPropW(hwnd, w!("NGRS_LINK_FONT"));
+            let link_font = GetPropW(hwnd, w!("NRG_LINK_FONT"));
             if !link_font.0.is_null() {
                 let _ = DeleteObject(HGDIOBJ(link_font.0));
             }
             // Image statics own a decoded bitmap parked in a window prop.
-            let asset_prop = GetPropW(hwnd, w!("NGRS_IMAGE_ASSET"));
+            let asset_prop = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
             if !asset_prop.0.is_null() {
                 let asset = Box::from_raw(asset_prop.0 as *mut ImageAsset);
                 let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
@@ -8116,18 +8116,18 @@ fn decode_image(path: &str) -> GuiResult<ImageAsset> {
 unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
     let asset = decode_image(path)?;
 
-    let old = GetPropW(hwnd, w!("NGRS_IMAGE_ASSET"));
+    let old = GetPropW(hwnd, w!("NRG_IMAGE_ASSET"));
     if !old.0.is_null() {
         let previous = Box::from_raw(old.0 as *mut ImageAsset);
         let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
     }
     let boxed = Box::into_raw(Box::new(asset));
-    let _ = SetPropW(hwnd, w!("NGRS_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
+    let _ = SetPropW(hwnd, w!("NRG_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
     let _ = InvalidateRect(Some(hwnd), None, true);
     Ok(())
 }
 
-/// Encodes an `ImageFit` for the `NGRS_IMAGE_FIT` window property.
+/// Encodes an `ImageFit` for the `NRG_IMAGE_FIT` window property.
 fn image_fit_code(fit: ImageFit) -> u32 {
     match fit {
         ImageFit::Contain => 0,
@@ -8137,7 +8137,7 @@ fn image_fit_code(fit: ImageFit) -> u32 {
     }
 }
 
-/// Decodes an `NGRS_IMAGE_FIT` window-property value (unknown -> `Contain`).
+/// Decodes an `NRG_IMAGE_FIT` window-property value (unknown -> `Contain`).
 fn image_fit_from_code(code: usize) -> ImageFit {
     match code {
         1 => ImageFit::Cover,
@@ -8226,7 +8226,7 @@ fn image_fit_geometry(
 unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
     let _ = FillRect(hdc, rect, HBRUSH(GetStockObject(WHITE_BRUSH).0));
 
-    let prop = GetPropW(item_hwnd, w!("NGRS_IMAGE_ASSET"));
+    let prop = GetPropW(item_hwnd, w!("NRG_IMAGE_ASSET"));
     if prop.0.is_null() {
         return;
     }
@@ -8243,7 +8243,7 @@ unsafe fn paint_image_asset(hdc: HDC, item_hwnd: HWND, rect: &RECT) {
 
     let width = rect.right - rect.left;
     let height = rect.bottom - rect.top;
-    let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NGRS_IMAGE_FIT")).0 as usize);
+    let fit = image_fit_from_code(GetPropW(item_hwnd, w!("NRG_IMAGE_FIT")).0 as usize);
     if let Some(geometry) = image_fit_geometry(width, height, asset.width, asset.height, fit) {
         let _ = SetStretchBltMode(hdc, HALFTONE);
         let _ = StretchBlt(
@@ -8676,27 +8676,27 @@ unsafe fn attach_background_brush(hwnd: HWND, color: Color) -> GuiResult<()> {
     if brush.0.is_null() {
         return Err(creation_failure("CreateSolidBrush", GetLastError().0));
     }
-    let old = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
-    if let Err(error) = SetPropW(hwnd, w!("NGRS_BG_BRUSH"), Some(HANDLE(brush.0))) {
+    let old = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
+    if let Err(error) = SetPropW(hwnd, w!("NRG_BG_BRUSH"), Some(HANDLE(brush.0))) {
         let _ = DeleteObject(HGDIOBJ(brush.0));
         return Err(windows_error_from("SetPropW", &error));
     }
     if !old.0.is_null() {
         let _ = DeleteObject(HGDIOBJ(old.0));
     }
-    set_color_prop(hwnd, w!("NGRS_BG_COLOR"), color);
+    set_color_prop(hwnd, w!("NRG_BG_COLOR"), color);
     Ok(())
 }
 
 /// Releases the background brush and packed surface color attached by
 /// [`attach_background_brush`] (or an explicit `set_background_color`).
 unsafe fn detach_background_brush(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NGRS_BG_BRUSH"));
+    let prop = GetPropW(hwnd, w!("NRG_BG_BRUSH"));
     if !prop.0.is_null() {
         let _ = DeleteObject(HGDIOBJ(prop.0));
-        let _ = RemovePropW(hwnd, w!("NGRS_BG_BRUSH"));
+        let _ = RemovePropW(hwnd, w!("NRG_BG_BRUSH"));
     }
-    let _ = RemovePropW(hwnd, w!("NGRS_BG_COLOR"));
+    let _ = RemovePropW(hwnd, w!("NRG_BG_COLOR"));
 }
 
 /// Switches a plain push button to `BS_OWNERDRAW` when a background brush is
@@ -8772,7 +8772,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
     let color = if (item.itemState.0 & ODS_DISABLED.0) != 0 {
         COLORREF(0x0080_8080)
     } else {
-        read_color_prop(hwnd, w!("NGRS_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
+        read_color_prop(hwnd, w!("NRG_FG_COLOR")).unwrap_or(COLORREF(0x0000_0000))
     };
     let _ = SetTextColor(hdc, color);
 
@@ -8799,7 +8799,7 @@ unsafe fn paint_background_button(item: &DRAWITEMSTRUCT) {
 
 /// Records the widget text color answered by the `WM_CTLCOLOR*` paths.
 unsafe fn attach_foreground_color(hwnd: HWND, color: Color) {
-    set_color_prop(hwnd, w!("NGRS_FG_COLOR"), color);
+    set_color_prop(hwnd, w!("NRG_FG_COLOR"), color);
 }
 
 /// Stores a packed color as a window property. `SetPropW` treats a null
@@ -9274,7 +9274,7 @@ impl Win32Backend {
                 IsWindowVisible(old_hwnd).as_bool(),
                 SendMessageW(old_hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))),
                 read_a11y_snapshot(old_hwnd),
-                GetPropW(old_hwnd, w!("NGRS_BG_BRUSH")),
+                GetPropW(old_hwnd, w!("NRG_BG_BRUSH")),
             )
         };
 
@@ -9341,10 +9341,10 @@ impl Win32Backend {
             }
             install_control_subclass(new_hwnd);
             if !brush.0.is_null() {
-                let _ = SetPropW(new_hwnd, w!("NGRS_BG_BRUSH"), Some(brush));
+                let _ = SetPropW(new_hwnd, w!("NRG_BG_BRUSH"), Some(brush));
             }
             if self.row_drag_sources.contains(&widget_id) {
-                let _ = SetPropW(new_hwnd, w!("NGRS_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
+                let _ = SetPropW(new_hwnd, w!("NRG_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
             }
             if self.file_drop_targets.contains(&widget_id) {
                 DragAcceptFiles(new_hwnd, true);
@@ -9486,7 +9486,7 @@ impl Win32Backend {
             // Custom-painted windows (DataGrid) read the font back through
             // this prop because `WM_SETFONT` has no default handling for
             // them (B-500).
-            let _ = SetPropW(hwnd, w!("NGRS_CONTROL_FONT"), Some(HANDLE(font.0)));
+            let _ = SetPropW(hwnd, w!("NRG_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -9504,7 +9504,7 @@ impl Win32Backend {
             apply_control_font(hwnd, font);
             // Same stored-font prop as the themed path (B-500): the grid
             // paint selects it into the DC.
-            let _ = SetPropW(hwnd, w!("NGRS_CONTROL_FONT"), Some(HANDLE(font.0)));
+            let _ = SetPropW(hwnd, w!("NRG_CONTROL_FONT"), Some(HANDLE(font.0)));
         }
         Ok(())
     }
@@ -9693,7 +9693,7 @@ impl Win32Backend {
             // A guarded window does not close on WM_CLOSE (PA-101f): the
             // bridged request carries `CloseRequested` while the window stays
             // alive.
-            if !GetPropW(msg.hwnd, w!("NGRS_CLOSE_GUARD")).0.is_null() {
+            if !GetPropW(msg.hwnd, w!("NRG_CLOSE_GUARD")).0.is_null() {
                 return None;
             }
             if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
@@ -10403,11 +10403,11 @@ unsafe fn read_ime_result(hwnd: HWND) -> Option<String> {
 /// queue keeps every commit in message order even when several commits
 /// arrive before the application pumps.
 unsafe fn store_ime_result(hwnd: HWND, text: String) {
-    let mut prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    let mut prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
     if prop.0.is_null() {
         let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
-        let _ = SetPropW(hwnd, w!("NGRS_IME_RESULT"), Some(HANDLE(queue as *mut _)));
-        prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+        let _ = SetPropW(hwnd, w!("NRG_IME_RESULT"), Some(HANDLE(queue as *mut _)));
+        prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
         if prop.0.is_null() {
             // The property could not be attached; reclaim the queue.
             drop(Box::from_raw(queue));
@@ -10420,14 +10420,14 @@ unsafe fn store_ime_result(hwnd: HWND, text: String) {
 /// Pops the oldest queued IME commit result from `hwnd`, releasing the queue
 /// when it empties.
 unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
-    let prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
     if prop.0.is_null() {
         return None;
     }
     let queue = &mut *(prop.0 as *mut VecDeque<String>);
     let text = queue.pop_front();
     if queue.is_empty() {
-        let _ = RemovePropW(hwnd, w!("NGRS_IME_RESULT"));
+        let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
         drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
     }
     text
@@ -10435,10 +10435,10 @@ unsafe fn take_ime_result(hwnd: HWND) -> Option<String> {
 
 /// Releases any queued IME commit results on `hwnd` (window destruction).
 unsafe fn drop_ime_result(hwnd: HWND) {
-    let prop = GetPropW(hwnd, w!("NGRS_IME_RESULT"));
+    let prop = GetPropW(hwnd, w!("NRG_IME_RESULT"));
     if !prop.0.is_null() {
         drop(Box::from_raw(prop.0 as *mut VecDeque<String>));
-        let _ = RemovePropW(hwnd, w!("NGRS_IME_RESULT"));
+        let _ = RemovePropW(hwnd, w!("NRG_IME_RESULT"));
     }
 }
 
@@ -10690,9 +10690,9 @@ unsafe fn apply_list_view_rows(hwnd: HWND, rows: &[Vec<String>]) {
 /// state changes fire `LVN_ITEMCHANGED`, and the shared contract keeps
 /// setters silent (the `LISTBOX` path never echoes either) - B-562.
 unsafe fn mark_list_view_silent(hwnd: HWND, apply: impl FnOnce()) {
-    let _ = SetPropW(hwnd, w!("NGRS_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
+    let _ = SetPropW(hwnd, w!("NRG_LISTVIEW_SILENT"), Some(HANDLE(hwnd.0)));
     apply();
-    let _ = RemovePropW(hwnd, w!("NGRS_LISTVIEW_SILENT"));
+    let _ = RemovePropW(hwnd, w!("NRG_LISTVIEW_SILENT"));
 }
 
 /// Selected item indices of a report-mode list view (B-562).
@@ -11213,7 +11213,7 @@ unsafe extern "system" fn data_grid_subclass_proc(
         }
     }
 
-    let original = GetPropW(hwnd, w!("NGRS_ORIG_PROC"));
+    let original = GetPropW(hwnd, w!("NRG_ORIG_PROC"));
     if original.0.is_null() {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
@@ -11462,7 +11462,7 @@ unsafe extern "system" fn data_grid_window_proc(
         // MSAA clients (and the UIA MSAA bridge) ask for the client object.
         if lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NgrsAccessible::from_snapshot(snapshot, hwnd).into();
+                let accessible: IAccessible = NrgAccessible::from_snapshot(snapshot, hwnd).into();
                 return LresultFromObject(&IAccessible::IID, wparam, &accessible);
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -11471,7 +11471,7 @@ unsafe extern "system" fn data_grid_window_proc(
         if lparam.0 as i32 == UiaRootObjectId {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
                 let provider: IRawElementProviderSimple =
-                    NgrsUiaProvider::from_snapshot(snapshot, hwnd).into();
+                    NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
                 return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -11609,7 +11609,7 @@ unsafe extern "system" fn data_grid_window_proc(
             // typography, or the system message font) into the DC for the
             // whole cell loop; a widget that was never themed falls back to
             // a freshly built message font.
-            let stored_font = GetPropW(hwnd, w!("NGRS_CONTROL_FONT"));
+            let stored_font = GetPropW(hwnd, w!("NRG_CONTROL_FONT"));
             let mut owned_ui_font: Option<windows::Win32::Graphics::Gdi::HFONT> = None;
             let previous_ui_font = if !stored_font.0.is_null() {
                 windows::Win32::Graphics::Gdi::SelectObject(
@@ -11882,7 +11882,7 @@ unsafe extern "system" fn data_grid_window_proc(
                     );
                     let _ = SetPropW(
                         edit_hwnd,
-                        w!("NGRS_ORIG_PROC"),
+                        w!("NRG_ORIG_PROC"),
                         Some(windows::Win32::Foundation::HANDLE(
                             original as usize as *mut core::ffi::c_void,
                         )),
@@ -16601,7 +16601,7 @@ mod tests {
         }
 
         let _guard = native_test_guard();
-        let backend = Win32Backend::new("NgrsScalingRealDpiSmoke").expect("backend");
+        let backend = Win32Backend::new("NrgScalingRealDpiSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         // What a thread scoped to unaware still sees (Windows' virtualized
@@ -18036,7 +18036,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
-        let backend = Win32Backend::new("NgrsBrushSwapSmoke").expect("backend");
+        let backend = Win32Backend::new("NrgBrushSwapSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -18085,7 +18085,7 @@ mod tests {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
-        let backend = Win32Backend::new("NgrsDemoCubeSmoke").expect("backend");
+        let backend = Win32Backend::new("NrgDemoCubeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -18142,7 +18142,7 @@ mod tests {
         let _guard = native_test_guard();
         const WM_GETFONT: u32 = 0x0031;
 
-        let backend = Win32Backend::new("NgrsThemeSmoke").expect("backend");
+        let backend = Win32Backend::new("NrgThemeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
