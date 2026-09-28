@@ -52,7 +52,7 @@ That one sentence encodes an architectural bet with three payoffs:
 2. **The shell stays thin.** `gui_notepad` contains widgets and event translation —
    and almost no logic. When you find a bug in the *rules*, you fix it in one place
    that has tests.
-3. **The headless twin is honest.** `mock_notepad` drives the same core through the
+3. **The headless twin is faithful.** `mock_notepad` drives the same core through the
    same operations the native app performs, so "it works headlessly" is a statement
    about application behavior, not about widget plumbing.
 
@@ -323,7 +323,7 @@ the re-entrancy rules that motivate the pattern.
 
 After the pass, the shell applies the actions against the core:
 
-- **New** — refuse when dirty (status message explains; see the honesty note below),
+- **New** — refuse when dirty (status message explains; see the note below),
   otherwise `new_document()` and refresh the text area via `ui.set_text`.
 - **Open** — read through `Document::open`; on success refresh the text area, the
   window title, and the status; on failure report to the status label. A failed open
@@ -398,7 +398,7 @@ shows it again on demand. The window is not the feature: its buttons read the in
 call the core, and write the answer back into the text area and the status lines.
 Nothing about searching is implemented in the shell, which is why `find_next` can
 wrap, count ordinals, and stay in bounds on multi-byte text without a pixel involved.
-This is also the chapter's payoff for the "no caret API yet" honesty: the *report* is
+This is also the chapter's payoff for the "no caret API yet" gap: the *report* is
 text (`match 2 of 3 at byte 12`) while the *truth* is a core offset, so when a
 selection surface lands only the presentation changes.
 
@@ -407,7 +407,7 @@ the shell projects its MRU into the `Recent Files` submenu after load, save, rem
 or clear; selecting a row reuses the same dirty-guarded load path as Open. The
 create-once picker window (`DataList` plus `Open` / `Remove` / `Clear List`) remains
 reachable through `Open Recent...` where a backend returns the typed
-`dynamic_menu_items` capability refusal. This keeps the model and fallback honest
+`dynamic_menu_items` capability refusal. This keeps the model and fallback consistent
 while Win32 and Mock exercise the mutable-row contract (B-395).
 
 ## The headless twin: `mock_notepad`

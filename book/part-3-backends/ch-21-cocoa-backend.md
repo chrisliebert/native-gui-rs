@@ -152,7 +152,7 @@ show you the evidence, and this chapter should be rewritten to say so.
 - The `cocoa`/`objc` → `objc2`/`objc2-app-kit` migration is scheduled lane work
   (`B-150`/`B-152`), kept out of the shared model.
 - Verification from any host uses `macos-verify` cross-compile checks —
-  "compile-verified only" is an honest evidence tier, not a euphemism.
+  "compile-verified only" is a real evidence tier, not a euphemism.
 - `MATRIX-007` is the macOS evidence cell; screenshots join the common manifest.
 - Contributing without a Mac is a supported workflow, with explicit evidence levels
   in PRs and backlog rows.

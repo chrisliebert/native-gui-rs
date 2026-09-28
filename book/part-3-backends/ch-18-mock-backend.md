@@ -141,7 +141,7 @@ simulator of any one platform.
 
 ## What Mock proves — and what it cannot
 
-Honesty requires a clear line, and the repository draws it explicitly.
+A clear line is required, and the repository draws it explicitly.
 
 **Mock proves:**
 

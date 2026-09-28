@@ -201,8 +201,8 @@ pub enum GuiError {
   the name identifies the operation.
 - `UnsupportedCapability(name)` — the operation is valid, but this backend does not
   implement it; degradation is expected and explicit. A lane that cannot honor a
-  request never silently ignores it — this variant is the whole
-  honesty mechanism in one line.
+    request never silently ignores it — this variant is the whole
+    refusal mechanism in one line.
 - `Backend(message)` — a platform call failed; the backend supplies context.
 
 Because `GuiError` implements `std::error::Error` and `main` may return

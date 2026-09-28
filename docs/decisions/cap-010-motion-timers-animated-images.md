@@ -236,7 +236,7 @@ Cocoa compile lane + Mac runtime lanes).
   widget-removal cancellation, progress math tests.
 - **Phase 3 - GTK timers + motion**, then **Phase 4 - Win32**, then **Phase 5 - Cocoa**
   (compile lane; runtime queued to the Mac lanes). Each phase includes its capability-note
-  update in `docs/widget-reference.md` when it lands.
+   update in `docs/reference/widget-reference.md` when it lands.
 - **Phase 6 - animated images:** resource model + pre-decoded playback on Mock first, then
   per-backend frame control; decode provider coordination with B-175 recorded as a dependency,
   not assumed.

@@ -65,7 +65,7 @@ and task ids.
 **Parity** — The project's done-definition: Mock + GTK4 + Win32, demonstrated by
 tests and examples; Cocoa is outside the gate while in development (Chapter 22).
 
-**Platform note** — A book callout for behavior that honestly differs between
+**Platform note** — A book callout for behavior that differs between
 backends, with the reason.
 
 **Seam** — The single platform boundary: the `Backend` trait. "The only platform

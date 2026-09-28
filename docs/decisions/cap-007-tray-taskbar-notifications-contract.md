@@ -312,7 +312,7 @@ flag stays false.
 4. **Deterministic teardown.** `Ui` teardown removes the tray icon before windows; removing the
    icon clears its pending events; a failed registration leaves no half-registered icon;
    notifications are transient and leave no state.
-5. **Docs parity.** `docs/widget-reference.md` gains a desktop-services section and the support
+5. **Docs parity.** `docs/reference/widget-reference.md` gains a desktop-services section and the support
    matrix once implemented; the book chapter on platform services is updated through the
    book-update skill when the implementation lands (not by this design row).
 
@@ -336,7 +336,7 @@ flag stays false.
   notifications, `NSSound` sound; compile-verified on the cross lane, runtime evidence queued for
   the Mac lanes.
 - **Phase 5 - examples + docs:** a desktop-services example pair (native + headless) under the
-  app-example conventions, `docs/widget-reference.md`, README if a new capability surface is
+  app-example conventions, `docs/reference/widget-reference.md`, README if a new capability surface is
   user-facing, capture needs recorded for the capture lane.
 - Each phase may be delivered by the implementation row(s) as they are scheduled; the Mock phase
   is the merge gate for everything after it.

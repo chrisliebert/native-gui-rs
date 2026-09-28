@@ -66,7 +66,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 A few mappings deserve a note because they reveal design decisions:
 
 - **`TreeView` and `ListView` are both `ListBox`-based** in the current first cut.
-  Trees render as selectable indented rows (Chapter 13's honesty note); migrating to
+  Trees render as selectable indented rows (Chapter 13's note); migrating to
   `gtk::TreeView`/`TreeStore` or an expander-based list is tracked in the roadmap
   (`FS-006`). The shared model does not pretend the first cut is a full tree widget
   — but the *contract* (selection by index, `set_tree_items` content) holds today.
@@ -207,7 +207,7 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | gesture controllers (`GestureClick`, focus controllers) | DrawingArea (Canvas), grid views | `PointerDown/Move/Up`, `KeyDown/KeyUp`, focus transitions |
 | drop/drag controllers | row widgets with `set_row_drag` | `DragStarted` / `Dropped` |
 
-Two habits keep this table honest as the lane grows:
+Two habits keep this table accurate as the lane grows:
 
 - **One signal, one event push.** Handlers extract the payload and enqueue; no
   branching policy inside signal closures (policy lives in `Ui` and the app).

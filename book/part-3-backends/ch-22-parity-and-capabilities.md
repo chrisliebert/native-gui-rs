@@ -85,7 +85,7 @@ evidence rules. The families you will meet in this book and the docs:
 
 Two conventions make this system work, and they are the ones to copy:
 
-**Queries answer honestly.** `theme_capabilities()`, `art_capabilities()`, and the
+**Queries answer directly.** `theme_capabilities()`, `art_capabilities()`, and the
 advanced-controls `AdvancedHostCapabilities`/`EngineInfo` records tell you what a
 lane *actually* does — version numbers, flags, supported sub-features. Honest "none"
 beats aspirational "yes."
@@ -156,7 +156,7 @@ process artifact this project has to offer:
 - Cells `MATRIX-001`…`MATRIX-007` and levels `L0–L4` grade evidence from
   compile-check to captured screenshot; quote the tier you actually have.
 - Capability families (`CAP-*`, `PA-*`, `ADV-*`) model non-widget surfaces with the
-  same honesty: queries answer, setters refuse, names travel in typed errors.
+   same pattern: queries answer, setters refuse, names travel in typed errors.
 - "Not supported" has four typed answers; silent success is not among them.
 - Parity thinking transfers to your own applications: lanes, testable done,
   reference lane, named refusals, recorded evidence.

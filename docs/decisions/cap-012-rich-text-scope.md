@@ -6,7 +6,7 @@
   printing substrate only. No rich-document widget family is committed.
 - **Sources read:** `prd.md`, `docs/roadmaps/product-improvements-roadmap.md`,
   `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
-  `docs/widget-expansion-roadmap.md`, `docs/audits/wxwidgets-sample-audit.md`, `docs/backlog.md`
+  `docs/roadmaps/widget-expansion-roadmap.md`, `docs/audits/wxwidgets-sample-audit.md`, `docs/backlog.md`
   (rows B-077-B-083, B-126, B-128, B-164, B-170), `src/widgets.rs`, `src/ui.rs`, `src/advanced.rs`.
 
 ## 1. Problem statement

@@ -8,7 +8,7 @@
   command enum), not new chrome; a first-class model requires the full gate.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
-  `docs/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
+  `docs/roadmaps/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
   B-390-B-394), `src/toolbar.rs`, `src/events.rs`, `src/menus.rs`, `src/routes.rs`, `ADOPTERS.md`.
 
 ## 1. Problem statement
@@ -42,7 +42,7 @@ with no bespoke rendering."*
   regressions.
 - The Toolbar roadmap section already excludes this work from v1: *"Non-goals. Docking/ribbon
   (B-168/B-176), per-tool custom popup rendering beyond menus, drag-to-rearrange, toolbar
-  persistence"* (`docs/widget-expansion-roadmap.md` section 14).
+  persistence"* (`docs/roadmaps/widget-expansion-roadmap.md` section 14).
 
 **Command interoperability exists and is the right substrate.**
 
@@ -162,7 +162,7 @@ example, or dependency lands from this decision.
 - `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md` -
   `ribbon` sample scope (pages/panels/galleries/key tips via generic renderers); Defer
   recommendation for `aui`/`ribbon` workspaces.
-- `docs/widget-expansion-roadmap.md` section 14 - Toolbar T1-T4, backend compositions, and the
+- `docs/roadmaps/widget-expansion-roadmap.md` section 14 - Toolbar T1-T4, backend compositions, and the
   v1 non-goals that already exclude ribbon.
 - `docs/backlog.md` - B-098/B-099 (Toolbar program), B-390-B-394 (children and adoption),
   B-168 (docking, sibling deferral).

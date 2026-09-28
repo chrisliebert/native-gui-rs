@@ -9,7 +9,7 @@ everywhere"; it shows *how* each lane honors the contract, *where* each lane sti
 falls short, and *how the project proves the difference*.
 
 - **Chapter 17 — The Backend Contract.** The trait, method group by method group,
-  with the rules that keep it honest: guards, default implementations, and typed
+  with the rules that keep it consistent: guards, default implementations, and typed
   capability errors.
 - **Chapter 18 — The Mock Backend.** The semantic reference: how a headless
   implementation of a GUI contract works, and why it is the project's most valuable

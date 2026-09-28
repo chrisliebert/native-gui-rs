@@ -106,7 +106,7 @@ against them in `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-
 *Composable* (buildable from existing primitives), *Blocked* (needs a library
 capability), or *Out of scope*, with the reason recorded.
 
-That discipline produces honest sentences like this one from the wxWidgets audit: the
+That discipline produces sentences like this one from the wxWidgets audit: the
 `notebook` family — tabs in their listbook/choicebook/treebook variants — is
 **covered** for its common form; the other navigation styles "can be composed or
 added only with adopter demand." No capability is claimed that an adopter cannot
@@ -127,14 +127,14 @@ everything" is how projects lose their identity.
   code written against this library does not automatically become a mobile app, and
   the book does not pretend otherwise.
 - **Not a web toolkit.** There is no HTML story and no browser target. If the web is
-  your primary surface, a webview shell is the honest choice.
+  your primary surface, a webview shell is the right choice.
 - **Not a drawing framework.** `Canvas` and `CanvasSurface` (Chapter 14) give you a
   retained primitives scene and a raster surface for embedded rendering — including a
   Vulkan host surface — but the philosophy is "native controls with an escape hatch,"
   not "everything is a canvas."
 - **Not a styling engine.** There is no CSS. Theming is a token system
   (`Theme`, `ThemeMode`; Chapter 12) plus per-widget overrides, mapping to each
-  platform's native facilities where they exist — and reporting honestly where they
+  platform's native facilities where they exist — and reporting where they
   do not.
 - **Not an ecosystem yet.** Established frameworks have thousands of answered forum
   questions; this project has a book, a documentation set, and a very active backlog.
@@ -151,7 +151,7 @@ everything" is how projects lose their identity.
 | A Rust desktop app where the UI *is* the product's differentiator | Either native wrappers or custom rendering | Depends on whether "differentiator" means OS-faithful or pixel-custom |
 | A small internal tool by one developer, shipped yesterday | Immediate-mode renderer | The native path is heavier to learn first |
 
-The last two rows are the honest gray zone. This book exists to make the native
+The last two rows are the gray zone. This book exists to make the native
 choice less intimidating than it used to be — not to claim it is always correct.
 
 ## Summary

@@ -90,7 +90,7 @@ in-progress stroke lives in the scene (Chapter 30), and it is the seam where a f
 typed image-resource system (source rectangles, sampling) is planned — tracked in
 `docs/design/canvas-api-rfc.md` (`B-125` scope).
 
-The trait defaults keep lanes honest here too: `set_canvas_surface` defaults to
+The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
 loudly on a lane that cannot paint them.
 

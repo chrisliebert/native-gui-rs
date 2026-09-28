@@ -238,7 +238,7 @@ UiEvent::CloseRequested { widget_id } => {
 While guarded, an OS close request (the X button, Alt+F4, the system menu) becomes a
 `CloseRequested` event and **the window stays open** until your application approves
 the close — typically by lifting the guard and removing the window. The capability
-follows the honesty rule: `set_close_guard` defaults to `UnsupportedCapability` on
+follows the same rule: `set_close_guard` defaults to `UnsupportedCapability` on
 lanes without interception, so a guard you rely on cannot silently fail.
 
 Approve-close mechanics: the guarded window remains under the platform's ownership

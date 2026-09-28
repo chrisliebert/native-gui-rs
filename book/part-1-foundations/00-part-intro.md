@@ -6,7 +6,7 @@ Part I is the part you read once and return to. It answers three questions befor
 write a line of application code:
 
 1. **Why does this library exist?** Chapter 1 makes the case for native controls
-   with measured evidence, and states honestly where webviews and custom renderers
+   with measured evidence, and states where webviews and custom renderers
    are the better choice.
 2. **Where does it sit?** Chapter 2 maps the Rust GUI landscape into four families
    and places `native-gui-rs` — with its closed vocabulary and its headless Mock
