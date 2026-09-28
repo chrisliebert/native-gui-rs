@@ -150,7 +150,7 @@ windows").
 ## Color and font pickers: the shared foundation
 
 The colour picker (`ColorDialog`) and font picker (`FontDialog`) families are the
-next native productivity controls on the roadmap (`docs/widget-expansion-roadmap.md`
+next native productivity controls on the roadmap (`docs/roadmaps/widget-expansion-roadmap.md`
 sections 12–14). Their *data* layer landed first, in `src/pickers.rs`, because
 preferences must validate and round-trip identically on every lane no matter which
 native dialog eventually presents them:
@@ -330,6 +330,6 @@ tokens, not as dialog choreography.
 *Sources:* `src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
 `src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
 `examples/gui_widget_alert_dialog.rs`, `examples/common/file_manager_ops.rs`,
-`docs/widget-reference.md`.
+`docs/reference/widget-reference.md`.
 
 **Next:** [Chapter 12 — Themes, Styling, and Stock Art](ch-12-themes-styling-artprov.md) →

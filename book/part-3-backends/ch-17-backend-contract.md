@@ -410,6 +410,6 @@ first.
    in the `add-widget` skill and count what you forgot.
 
 *Sources:* `src/ui.rs` (`pub trait Backend`), `src/error.rs`,
-`docs/guides/backend-development.md`, `docs/widget-expansion-roadmap.md`.
+`docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →

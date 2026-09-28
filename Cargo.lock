@@ -1198,7 +1198,14 @@ dependencies = [
 
 [[package]]
 name = "native-gui-rs"
-version = "0.1.1"
+version = "1.0.0"
+dependencies = [
+ "nrg",
+]
+
+[[package]]
+name = "nrg"
+version = "1.0.0"
 dependencies = [
  "ash",
  "cocoa",
@@ -1208,6 +1215,7 @@ dependencies = [
  "gdk4-x11",
  "gtk4",
  "image",
+ "native-gui-rs",
  "objc",
  "open",
  "pretty_assertions",
@@ -1221,10 +1229,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "ngrs-mcp"
-version = "0.1.0"
+name = "nrg-mcp"
+version = "1.0.0"
 dependencies = [
  "native-gui-rs",
+ "nrg",
  "serde_json",
 ]
 

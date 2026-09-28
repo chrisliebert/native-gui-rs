@@ -1,8 +1,8 @@
 # Appendix A — Widget Quick Reference
 
 One table for the whole vocabulary at the tracked version (`native-gui-rs 0.1.1`).
-For full per-widget detail see `docs/widget-reference.md` in the repository (the
-canonical reference); for design intent see `docs/widget-expansion-roadmap.md`.
+For full per-widget detail see `docs/reference/widget-reference.md` in the repository (the
+canonical reference); for design intent see `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Reading the columns.** *Key setters* lists the `Ui::set_*` calls that apply to the
 kind (all setters guard their kind — Chapter 5). *Key events* names the `UiEvent`
@@ -131,7 +131,7 @@ lifecycle (`show`, `hide`, `remove`, `set_enabled`, `activate`, `reparent`).
 **Canary contract:** `tests/functional_flow.rs` enumerates every kind above; adding
 a variant without updating it fails the suite (Chapter 23).
 
-*Sources:* `src/widgets.rs`, `src/ui.rs`, `docs/widget-reference.md`,
+*Sources:* `src/widgets.rs`, `src/ui.rs`, `docs/reference/widget-reference.md`,
 `.github/skills/add-widget/SKILL.md`.
 
 **See also:** Chapter 5 (the widget model), Chapter 17 (the contract), Chapter 23

@@ -94,7 +94,7 @@ Supported examples from the repository's documentation: `Ctrl+Q`, `Ctrl+Shift+S`
 `Alt+F4`, `F5`.
 
 Alternatively, `add_menu_item` accepts the shortcut directly on some paths; check
-`docs/widget-reference.md` for the current signature set — the reference is the
+`docs/reference/widget-reference.md` for the current signature set — the reference is the
 source of truth and this book tracks it.
 
 ### Access keys
@@ -319,6 +319,6 @@ chapter names the keys; the platform owns the chord glyphs users see.
 
 *Sources:* `src/menus.rs`, `src/ui.rs` (menu APIs), `README.md` (shortcut formats),
 `examples/gui_menu_example.rs`, `examples/gui_file_manager.rs` (context menu usage),
-`docs/widget-reference.md`.
+`docs/reference/widget-reference.md`.
 
 **Next:** [Chapter 11 — Dialogs, Pickers, and Modals](ch-11-dialogs-and-modals.md) →

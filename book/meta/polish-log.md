@@ -1,5 +1,44 @@
 # Polish Log
  
+# Polish Log
+
+## Pass 76 — Docs organization passes 1+2 (B-587, B-588, 2026-09-25)
+
+- Scope: `book/meta/SOURCES.md`, `book/meta/polish-log.md`,
+  `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/appendices/ap-a-widget-quick-reference.md`,
+  `book/appendices/ap-b-event-catalog.md`,
+  `book/appendices/ap-d-glossary.md`,
+  `book/appendices/ap-e-further-reading.md`,
+  `book/front/01-preface.md`,
+  `book/front/02-reading-paths.md`,
+  `book/part-1-foundations/ch-05-widget-model.md`,
+  `book/part-2-building-applications/ch-09-events-and-input.md`,
+  `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`,
+  `book/part-2-building-applications/ch-11-dialogs-and-modals.md`,
+  `book/part-2-building-applications/ch-13-data-widgets.md`,
+  `book/part-3-backends/ch-17-backend-contract.md`,
+  `book/part-3-backends/ch-19-win32-backend.md`,
+  `book/part-3-backends/ch-23-porting-a-widget.md`,
+  `book/README.md`.
+- Changes: two organization passes grouped the former flat `docs/` root into
+  topical subfolders. Pass 1 (B-587) moved 36 files into `guides/`,
+  `reference/`, `quality/`, `roadmaps/`, `platforms/`, `design/`, `prds/`,
+  `audits/`, `benchmarks/`, `decisions/`, and `archive/`. Pass 2 (B-588)
+  moved the three remaining root files — `widget-reference.md` to
+  `reference/`, `widget-expansion-roadmap.md` to `roadmaps/`, and
+  `claim-evidence-ledger.md` to `quality/` — and retargeted references
+  inside them and inside the pass-1 exclusion set (backlog path strings,
+  CHANGELOG, book ch-12, this log). The generator constants
+  (`update_screenshot_gallery.py` `widget_doc`, `check_claims.py`
+  `LEDGER_PATH`) were pinned to the new paths. Historical entries in this
+  log keep the old names by design. No prose, figure, or page-count
+  changes.
+- Verification: `python scripts/check_book.py` 0 issues; `python
+  scripts/check_claims.py` 22/0; `python scripts/check_backlog.py` 0 issues;
+  `python scripts/check_mojibake.py` clean; `git diff --check` clean.
+- Trigger: B-587/B-588 (docs organization passes 1 and 2).
+
 ## Pass 75 — Desktop perfection: permanent mobile exclusion (2026-09-26)
 
 - Scope: `book/part-6-contributing-and-future/ch-35-road-ahead.md`, `book/meta/SOURCES.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.

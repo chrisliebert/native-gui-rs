@@ -32,7 +32,7 @@ the book's namesake (Chapter 17).
 **Deferred action** — The translate-then-act pattern: event handlers record intents;
 side effects apply after the dispatch pass (Chapters 6, 9).
 
-**Doc-first** — The rule that designs land in `docs/widget-expansion-roadmap.md`
+**Doc-first** — The rule that designs land in `docs/roadmaps/widget-expansion-roadmap.md`
 before code (AGENTS.md).
 
 **Evidence tier / test level** — `L0`–`L4`, from compile-check to captured

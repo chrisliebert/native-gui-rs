@@ -11,7 +11,7 @@ maintained entry point. The parts of it this book draws on most:
   persistence, background work, menus, theming, accessibility).
 - `docs/examples-index.md` — text index of runnable examples and their
   headless twins (screenshots live in the gallery).
-- `docs/widget-reference.md` — the canonical per-widget reference (Appendix A's
+- `docs/reference/widget-reference.md` — the canonical per-widget reference (Appendix A's
   source).
 - `docs/quality/test-plan.md`, `docs/quality/testing-matrix.md` — test levels, lanes, and live
   status (Chapter 24).
@@ -19,7 +19,7 @@ maintained entry point. The parts of it this book draws on most:
 **Design and architecture**
 - `docs/guides/backend-development.md` — the maintainer's guide to the lanes (Chapters
   19–21's source).
-- `docs/widget-expansion-roadmap.md` — doc-first designs for new widgets and
+- `docs/roadmaps/widget-expansion-roadmap.md` — doc-first designs for new widgets and
   capabilities (Chapter 23).
 - `docs/design/canvas-api-rfc.md` — the drawing model (Chapter 14).
 - `docs/design/wysiwyg-editor-design.md` + `docs/design/wysiwyg-coverage.md` — the builder

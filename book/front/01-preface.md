@@ -55,7 +55,7 @@ experience, and it does not assume any of the three native toolkits.
 
 ## What this book is not
 
-- **Not a replacement for the API reference.** `docs/widget-reference.md` in the
+- **Not a replacement for the API reference.** `docs/reference/widget-reference.md` in the
   repository remains the terse, exhaustive reference. This book explains, motivates,
   and connects; the reference lists.
 - **Not marketing.** The project has marketing material — `README.md`,
