@@ -1,23 +1,22 @@
 [package]
-name = "native-gui-rs"
-version = "0.1.1"
+name = "nrg"
+version = "1.0.0"
 edition = "2021"
 # Real floor: `slice::as_chunks`/`as_chunks_mut` stabilized in 1.88 (and
 # `is_multiple_of` in 1.87) - proven by `cargo +1.88 check --lib`; see B-503.
 rust-version = "1.88"
-description = "Cross-platform native GUI abstraction for Windows (windows-rs) and Linux (gtk4-rs)."
+description = "High-energy, cross-platform native GUI library for Windows, Linux, and macOS."
 license = "MIT"
 
 [lib]
-name = "native_gui_rs"
+name = "nrg"
 path = "src/lib.rs"
 
-# Development tooling lives in workspace members under `tools/`. The root
-# package stays the default `cargo test` target, so existing lanes are
-# untouched; see `tools/mcp/README.md` for the MCP server.
+# Development tooling lives in workspace members under `tools/` and shims under `crates/`.
+# The root package stays the default `cargo test` target, so existing lanes are untouched.
 [workspace]
 resolver = "2"
-members = ["tools/mcp"]
+members = ["tools/mcp", "crates/native-gui-rs"]
 
 [features]
 default = []
@@ -83,6 +82,7 @@ windows = { version = "0.62.2", optional = true, features = [
 windows-core = { version = "0.62.2", optional = true }
 
 [dev-dependencies]
+native-gui-rs = { path = "crates/native-gui-rs" }
 pretty_assertions = "1.4"
 dirs = "6.0"
 open = "5"
