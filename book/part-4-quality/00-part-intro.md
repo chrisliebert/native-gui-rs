@@ -13,7 +13,7 @@ for your own applications.
   verification script, and how visual regressions are caught and reviewed.
 - **Chapter 26 — Performance and Benchmarks.** The Criterion suite, memory and
   binary-size measurement, the cross-framework comparison protocol, and the
-  honesty rules that keep numbers comparable.
+  rules that keep numbers comparable.
 - **Chapter 27 — Cross-Platform Pitfalls: A Field Guide.** The failure catalog:
   message bridging, focus races, IME echo, painting orders, path and locale
   differences — each with the symptom, the cause, and the fix pattern.

@@ -1113,6 +1113,27 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-09-27 — Removed the "honest/honestly/honesty" rhetorical crutch (B-595)
+
+- Files: every book file carrying the crutch — front matter, Parts 1–6,
+  appendices, `book/README.md` — plus `book/meta/STYLE.md` (new guard rule)
+  and this log.
+- Trigger: user feedback — the book "uses the word honesty a lot, like it's
+  constantly trying to preach its own richness"; the "honestly" framing is
+  "word salad that is not actually useful to say."
+- Changes: rewrote every self-referential prose occurrence of
+  honest/honestly/honesty into a direct factual statement (e.g., "the honest
+  choice" → "the right choice", "kept honest" → "kept in sync", "honest
+  assessment" → "clear assessment"). Kept the structural `> **Honesty.**`
+  callouts, the convention definitions (preface, reading paths, glossary,
+  STYLE.md "Honest" voice rule), and the historical defense/polish-log
+  records. Added a STYLE.md guard rule forbidding the crutch in future prose.
+- Verification: repo-wide grep confirms the crutch is gone from prose and
+  only the callout mechanism and its definitions remain. `python
+  scripts/check_book.py` could not be run in this session (terminal
+  unavailable); the edits are sentence-level and change no links, structure,
+  or page count.
+
 ### 2026-09-18 — macOS screenshot lane sync (GALLERY-018, B-446/B-448)
 
 - Files: `book/part-4-quality/ch-25-screenshots-visual-qa.md` (the macOS lane

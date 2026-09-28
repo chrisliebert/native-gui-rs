@@ -1,7 +1,7 @@
 # Chapter 26 — Performance and Benchmarks
 
 Performance claims are the easiest thing in software to fake and the most expensive
-to inherit. This project's countermeasure is a small, honest measurement system:
+to inherit. This project's countermeasure is a small, careful measurement system:
 Criterion benchmarks for the framework's own costs, memory and binary-size scripts
 with stated protocols, a cross-framework comparison harness that regenerates the
 numbers it quotes, and writing rules that attach a host and a command to every
@@ -152,7 +152,7 @@ The transferable checklist:
 1. **Benchmark the framework's costs first** on the reference lane (headless): graph
    construction, event dispatch, layout — so application regressions have a floor to
    compare against.
-2. **Measure the floor honestly**: bare window, release build, fixed sample delay,
+2. **Measure the floor**: bare window, release build, fixed sample delay,
    stated exclusions.
 3. **Set two budgets**: an envelope and a scaling slope. Record host and date.
 4. **Know the OS resource ceilings.** Beyond memory, native GUIs are bounded by

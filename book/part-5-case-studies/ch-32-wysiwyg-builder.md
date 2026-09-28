@@ -148,7 +148,7 @@ status (palette, scene, inspector, preview, design JSON), regenerated with
 cargo run --example mock_wysiwyg_editor -- --coverage
 ```
 
-Drift tests keep it honest: if a widget kind gains an ingestion path (or loses one)
+Drift tests keep it in sync: if a widget kind gains an ingestion path (or loses one)
 without the ledger changing, the test fails. This is the repository's answer to
 "documentation that quietly rots," applied to a matrix where rot is guaranteed by
 design (every new `WidgetKind` changes the coverage surface). The ledger's method —

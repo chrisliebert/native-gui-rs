@@ -132,7 +132,7 @@ Two testing patterns from the paint core are worth naming:
 2. **The architecture survives a pixel-dominated app.** The UI thread never blocks
    on codecs for small images; large operations belong in the proxy-command pattern
    (Chapter 15), and the example's structure leaves room for that without a rewrite.
-3. **Honesty scales to drawing.** Lane limits (GDI scene images, surface support)
+3. **Status scales to drawing.** Lane limits (GDI scene images, surface support)
    are known, typed, and designed around — not discovered in bug reports.
 
 ## Summary

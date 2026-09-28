@@ -102,7 +102,7 @@ python scripts/check_example_coverage.py            # coverage conformance
   (`MATRIX-002`, plus `L0` for the full Win32 lane that other hosts cannot build).
 - **`cocoa-macos` job** — macOS runner: `cocoa-backend` build with a deprecation-noise
   policy (the `cargo-clippy` cfg lint configuration in `Cargo.toml` exists to keep
-  this lane honest — Chapter 21).
+   this lane accurate — Chapter 21).
 - **`mock-macos` / `MATRIX-006`** — the headless suite on macOS, proving the shared
   model is not accidentally Linux-shaped.
 - Nextest profile: `.config/nextest.toml` defines the `ci` profile
@@ -161,7 +161,7 @@ surface appears — not for every test. The checklist that keeps the matrix a ma
    (Chapter 25), not the matrix.
 4. **Record prerequisites.** Packages, display servers, devices, toolchains. A cell
    that fails for environmental reasons on half the hosts must say so up front
-   (`not-run` is an honest state; a silent skip is not).
+   (`not-run` is a real state; a silent skip is not).
 5. **Wire it into CI or the run scripts** and attach its artifacts (logs, JUnit
    report, manifest) where reviewers can see them.
 6. **Update the documents in the same change:** the plan's cell table, the live

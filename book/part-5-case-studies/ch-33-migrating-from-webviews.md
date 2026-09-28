@@ -13,7 +13,7 @@ webview comparison evidence.
 - The sample audits as migration maps (Covered / Composable / Blocked / Out of scope).
 - Translation tables: wxWidgets, Qt, and GTK idioms → shared model.
 - The staged migration plan that keeps you shippable.
-- Traps, honestly listed.
+- Traps, listed.
 
 ## From a webview shell
 
@@ -200,7 +200,7 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
    module + unit tests, no UI. Measure how much behavior was hiding in event
    handlers.
 3. Read `docs/audits/qt-sample-audit.md` or `docs/audits/wxwidgets-sample-audit.md` end to end and
-   note two *Composable* verdicts: they are the honest cost center of migration
+  note two *Composable* verdicts: they are the cost center of migration
    plans, and worth quoting in your own estimates.
 
 *Sources:* `docs/audits/the-webview-tax.md`, `docs/benchmarks/comparison.md`,

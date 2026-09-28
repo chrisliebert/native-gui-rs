@@ -13,6 +13,10 @@ sessions. These rules are binding for every chapter and every maintenance update
 - **Honest.** Never describe a capability as working if it is partial, Mock-only, or
   in development. Every such statement carries either an inline note or a pointer to
   `docs/backlog.md` IDs and the platform matrix.
+- **No self-congratulation.** Do not announce the book's own honesty in prose
+  ("honestly", "the honest choice", "the honesty machinery"). State the fact
+  directly; reserve the word for the `> **Honesty.**` callout and its
+  definitions.
 - **Calm.** No hype adjectives ("amazing", "revolutionary"). The project's marketing
   material lives in `docs/business/launch-blog-post.md`; the book argues with facts.
 
