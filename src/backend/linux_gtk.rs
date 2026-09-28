@@ -5826,7 +5826,7 @@ mod tests {
         // (B-471, reproduced under parallel load; serial runs exit before
         // the next process starts and never collide).
         GtkBackend::new(&format!(
-            "com.native_gui_rs.tests.t{}.n{id}",
+            "dev.nrg.tests.t{}.n{id}",
             std::process::id()
         ))
     }

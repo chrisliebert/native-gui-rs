@@ -7,8 +7,8 @@
 //! stays free of `#[cfg]` plumbing:
 //!
 //! ```no_run
-//! use native_gui_rs::app::{self, App, AppFlow};
-//! use native_gui_rs::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+//! use nrg::app::{self, App, AppFlow};
+//! use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 //!
 //! struct Counter {
 //!     count: i32,
@@ -73,10 +73,10 @@ use crate::backend::windows_win32::Win32Backend;
 
 /// Win32 window class used by [`run`].
 ///
-/// Keeps the `NativeGuiRs` prefix that platform tooling (screenshot capture,
+/// Keeps the `NRG` prefix that platform tooling (screenshot capture,
 /// window discovery) recognizes.
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-const WIN32_CLASS_NAME: &str = "NativeGuiRsApp";
+const WIN32_CLASS_NAME: &str = "NRGApp";
 
 /// Whether this build has a native backend compiled in.
 ///
@@ -244,7 +244,7 @@ fn gtk_app_id(title: &str) -> String {
 
     let cleaned = mapped.trim_matches('-');
     let segment = if cleaned.is_empty() {
-        "native-gui-rs-app"
+        "nrg-app"
     } else {
         cleaned
     };
