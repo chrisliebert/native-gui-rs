@@ -232,7 +232,7 @@ evidence; until then the setter refuses with the identifier.
 - **Phase 4 - Cocoa:** NSPasteboard-backed text/custom types + `NSDraggingItem` preview on the
   existing NSTableBridge surface; **fix the `set_file_drop_target` silent stub** (bridge or
   typed refusal); compile-lane evidence, runtime Mac-gated.
-- **Phase 5 - docs/examples:** `docs/widget-reference.md` drag-and-drop section, a headless
+- **Phase 5 - docs/examples:** `docs/reference/widget-reference.md` drag-and-drop section, a headless
   walkthrough example exercising a text drop and a cancelled session; capture needs recorded
   for the capture lane (captures belong to that lane).
 - Dependency note: the preview half should land after or together with the `ImageResourceId`

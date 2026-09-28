@@ -35,14 +35,14 @@ flowchart TB
 ## Step 0 — Design first, in the roadmap
 
 No widget lands because someone felt like it. The source of truth for design is
-`docs/widget-expansion-roadmap.md`: control mapping per lane, metadata fields, event
+`docs/roadmaps/widget-expansion-roadmap.md`: control mapping per lane, metadata fields, event
 expectations, example and test plans. The rule in `AGENTS.md` is explicit — *update
 the roadmap before writing code*.
 
 For the tree port, the design section described nested items, a content API
 (`set_tree_items`), selection expectations, and a **reduced first cut**: render as
 selectable indented rows, defer real expansion until the lanes can afford it. That
-last sentence is the most important part of the design, because it sets the honesty
+last sentence is the most important part of the design, because it sets the status
 baseline the implementation had to hit: rows that select by index, content that
 round-trips, and *no claim of a full tree widget*.
 
@@ -198,9 +198,9 @@ Three additions, all mandatory:
 
 The definition of done includes the paper trail:
 
-- `docs/widget-reference.md` — the widget's section: creation, configuration, events.
+- `docs/reference/widget-reference.md` — the widget's section: creation, configuration, events.
 - README widget table — the shared vocabulary list.
-- `docs/widget-expansion-roadmap.md` — mark the design as delivered (or "first cut,
+- `docs/roadmaps/widget-expansion-roadmap.md` — mark the design as delivered (or "first cut,
   as designed" — the honest phrasing the tree port used).
 - The testing matrix row and screenshot status (Chapters 24–25 own the mechanics).
 
@@ -259,12 +259,12 @@ documentation language differ.
    first port.
 2. Add a tiny capability-guarded setter end to end (for example
    `set_split_ratio`) using the checklist, ending with the canary and the docs sync.
-3. Review the tree port's honesty statements across the roadmap, widget reference,
+3. Review the tree port's status statements across the roadmap, widget reference,
    and Chapter 13 of this book. Find one place where the first-cut caveat is missing;
    fix it via the book-update workflow.
 
 *Sources:* `.github/skills/add-widget/SKILL.md`, `src/widgets.rs`, `src/ui.rs`,
 `src/backend/*`, `tests/functional_flow.rs`, `scripts/check_example_coverage.py`,
-`docs/widget-expansion-roadmap.md`, `docs/widget-reference.md`.
+`docs/roadmaps/widget-expansion-roadmap.md`, `docs/reference/widget-reference.md`.
 
 **Next:** [Part IV — Quality and Operations](../part-4-quality/00-part-intro.md) →

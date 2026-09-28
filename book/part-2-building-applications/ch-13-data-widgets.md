@@ -295,7 +295,7 @@ Why this order, and where each part lives:
    tags) happens in one function — one place to fix a format bug; the file
    manager's `format_row` and `type_tag` are exactly this seam. The tag set is
    deliberately plain ASCII: a GDI list box cannot render emoji, so the portable
-   strings are the honest choice (Chapter 19, `B-482`).
+  strings are the right choice (Chapter 19, `B-482`).
 5. **Write once.** The pipeline ends in a single `set_rows`/`set_data_grid_rows`
    call. Per-row writes are how scroll positions die (Chapter 27, #2).
 

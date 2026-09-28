@@ -15,7 +15,7 @@
   with responses queued into `pending_events`), `src/backend/macos_cocoa.rs` (`NSAlert`
   confirm bridge), `docs/decisions/cap-008-extended-windows-contract.md` (owner/transient
   vocabulary, exactly-once dismissal discipline), `docs/decisions/cap-009-drag-mime-preview-contract.md`,
-  `docs/decisions/cap-010-motion-timers-animated-images.md`, `docs/widget-reference.md`
+   `docs/decisions/cap-010-motion-timers-animated-images.md`, `docs/reference/widget-reference.md`
   (ProgressBar), `docs/backlog.md` (B-032, B-149, B-171, B-309, B-520, B-573, B-576).
 
 ## 1. Problem statement
@@ -269,7 +269,7 @@ copied**; the chosen mechanism must prove modal-owner semantics and the Escape p
    touching the backend.
 4. **Deterministic teardown.** Closing/removing the owner, finishing, and Ui teardown all
    leave no pending events and no hidden state; a closed session's id is dead (never reused).
-5. **Docs parity.** `docs/widget-reference.md` gains a progress-dialog section and the
+5. **Docs parity.** `docs/reference/widget-reference.md` gains a progress-dialog section and the
    capability table once implemented; the dialogs chapter of the book is updated through the
    book-update skill when implementation lands (not by this design row).
 
@@ -291,7 +291,7 @@ copied**; the chosen mechanism must prove modal-owner semantics and the Escape p
   compile-verified on the cross lane, runtime evidence queued for the Mac lanes.
 - **Phase 5 - examples + docs:** a headless walkthrough exercising cancel and completion
   (the download-manager pair, B-309, is the natural first adopter and remains the app-side
-  reference); `docs/widget-reference.md` section; capture needs recorded for the capture
+   reference); `docs/reference/widget-reference.md` section; capture needs recorded for the capture
   lane (captures themselves belong to that lane).
 
 The Mock phase is the merge gate for everything after it. An implementation row is expected

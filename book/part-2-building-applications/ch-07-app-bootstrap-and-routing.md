@@ -250,7 +250,7 @@ the widget) is *not provided*, and the reason is documented in the module:
 > The IME echo rules from B-016/B-225/B-228 must settle first, because writing text
 > into a focused input can reset an in-progress composition.
 
-This is the honesty pattern again, at API scale: rather than ship a convenient
+This is the same pattern at API scale: rather than ship a convenient
 two-way binding that silently breaks CJK input on some lanes, the project ships the
 safe half and tracks the hard half in the backlog. Your takeaway as an application
 developer: keep the model authoritative, treat widget text events as *input

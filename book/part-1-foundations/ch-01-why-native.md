@@ -71,7 +71,7 @@ Time-to-window is the column to be most careful with. On this host, under concur
 development load, medians moved by hundreds of milliseconds between runs; the raw
 figures put native-gui-rs and Tauri within noise of each other, which is exactly what
 the harness documentation says to assume until a quiesced runner reproduces a
-difference. The honest summary: **native shows up early and stays small; webviews
+difference. The summary: **native shows up early and stays small; webviews
 show up late and stay large; neither startup rank is proven at sub-200 ms
 resolution.** Every number here regenerates with
 `scripts/benchmarks/run_comparison.ps1`, and the raw protocol lives in
@@ -192,7 +192,7 @@ The promise the rest of this book examines, in exact terms:
    is testable in CI without a display server. This is the project's most unusual
    decision and, arguably, its most important: it turns "does this work on macOS?"
    from a hope into a matrix row.
-4. **Honest capability reporting.** When a lane cannot honor a request, the library
+4. **Explicit capability reporting.** When a lane cannot honor a request, the library
    returns `GuiError::UnsupportedCapability` or `GuiError::UnsupportedWidget` with a
    named capability — never a silent no-op. A capability system (Chapters 22 and 28)
    extends this to features beyond the base contract.

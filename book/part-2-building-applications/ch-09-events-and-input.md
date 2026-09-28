@@ -317,7 +317,7 @@ The event model currently projects all spatial input (mouse, touch, stylus) into
   commit/end-marker order is platform-defined — treat them independently and never
   echo text into a focused input per frame.
 - Focus has a compiled exhaustiveness-guarded default table, an override, traversal,
-  and a sync event; native application status is tracked honestly (`B-224`).
+  and a sync event; native application status is tracked (`B-224`).
 - Mock makes every contract in this chapter testable without a display.
 
 ## Try it

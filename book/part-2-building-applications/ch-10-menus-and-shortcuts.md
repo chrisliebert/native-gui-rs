@@ -78,7 +78,7 @@ The Mock backend records labels and ordering for tests, and Win32 maps the opera
 to the native menu APIs. Other lanes currently return the typed
 `UnsupportedCapability("dynamic_menu_items")` rather than pretending a dynamic list
 updated. `gui_notepad` uses this for its `Recent Files` submenu when available and
-keeps its picker as the honest fallback (MENU-002, B-395).
+keeps its picker as the fallback (MENU-002, B-395).
 
 ### Shortcut syntax
 

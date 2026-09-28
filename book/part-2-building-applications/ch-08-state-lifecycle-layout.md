@@ -153,7 +153,7 @@ will observe:
 - **Leaf widgets can report natural sizes.** `Backend::natural_size(widget_id)`
   lets a lane tell the engine a control's intrinsic size; the engine seeds leaf
   styles with it so auto-sized rows and labels get real heights instead of zero.
-  This is layout's version of the honesty principle: a lane that cannot measure
+  This is layout's version of the same rule: a lane that cannot measure
   returns `None` and the flex style stands.
 - **App-requested sizes survive the pass.** `Ui::set_size` pins the request into
   the widget's Taffy style, so a later `compute_layout` pass keeps it — computed

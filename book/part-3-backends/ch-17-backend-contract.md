@@ -250,7 +250,7 @@ a taxonomy worth naming, because it is the design rule for every future method:
 | Flavor | Meaning | Examples |
 |---|---|---|
 | **Delegate / benign no-op** | A sane shared behavior exists; the lane inherits it | `reparent` → `add_child`; clipboard mirror in `Ui`; `wake_handle` → `None` |
-| **Capability query** | The method asks *can you?*; an honest "no" is the default | `theme_capabilities()`, `art_capabilities()` |
+| **Capability query** | The method asks *can you?*; a "no" is the default | `theme_capabilities()`, `art_capabilities()` |
 | **Refusing setter** | The operation is user-visible; silence would be a bug | `set_focus`, `set_theme`, `set_close_guard`, `set_accessible_name`, `set_image_fit`, `host_advanced_control` |
 
 The test for a new method is mechanical: *if this silently did nothing, would a user
@@ -375,7 +375,7 @@ look when a lane misbehaves:
 - **Events/tasks/advanced (4):** `poll_event`, `wait_event`, `wake_handle`,
   `host_advanced_control`\*.
 
-\* = carries a default that either answers a capability query honestly or refuses
+\* = carries a default that either answers a capability query or refuses
 with `UnsupportedCapability` until a lane provides a real implementation (the
 taxonomy above). The unmarked methods are the universal floor: a lane that cannot
 answer these is not a lane yet.

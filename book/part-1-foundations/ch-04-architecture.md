@@ -14,7 +14,7 @@ handler.
 - The seam: what crosses the `Backend` trait and what never does.
 - One click, traced end to end.
 - Compile-time configuration: features, targets, and one-backend-per-build.
-- The contract's honesty rules — guards, defaults, and capability errors.
+- The contract's refusal rules — guards, defaults, and capability errors.
 
 ## Layers
 
@@ -272,7 +272,7 @@ the library, and it is worth adopting in your own applications.
 - Every widget operation crosses the seam as `WidgetSpec` data; every input returns
   as a normalized `UiEvent`.
 - The contract stays additive through default implementations: delegate, answer
-  capability queries honestly, or refuse with `UnsupportedCapability` — never
+  capability queries, or refuse with `UnsupportedCapability` — never
   silently no-op.
 - One click travels: toolkit → backend translation → `Ui` drain (tasks, layout,
   focus, callbacks) → `App::update` → setters → backend → toolkit.

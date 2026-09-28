@@ -192,7 +192,7 @@ A short, opinionated checklist distilled from the applications' choices:
   source, rebuild the cache).
 - Anything containing secrets in plain files without the platform's credential
   facilities; this library does not ship a keychain yet, and pretending a JSON file
-  is one would be dishonest.
+  is one would be misleading.
 - Widget internals (scroll offsets are nice-to-have; focus rings are noise).
 - Absolute paths to platform-managed resources that may move; store handles or
   re-resolve at launch.

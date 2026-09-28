@@ -609,7 +609,7 @@ A portable Canvas release is credible when:
 4. Replace silent `Image` skipping with implemented rendering or `UnsupportedCapability`.
 5. Correct backend coverage docs based on executable results.
 
-Status 2026-09-12 (B-201): item 2 is done for Rect/Line/Text on Win32 (GDI replay + invalidation + resize repaint); item 4 is done on Win32 (typed `UnsupportedWidget("canvas_image")`); items 1 and 3 are tracked as B-203 (paint-evidence harness) and B-202 (GTK visual truth + editor decorations); item 5 is applied to `docs/widget-reference.md` and the backend table above.
+Status 2026-09-12 (B-201): item 2 is done for Rect/Line/Text on Win32 (GDI replay + invalidation + resize repaint); item 4 is done on Win32 (typed `UnsupportedWidget("canvas_image")`); items 1 and 3 are tracked as B-203 (paint-evidence harness) and B-202 (GTK visual truth + editor decorations); item 5 is applied to `docs/reference/widget-reference.md` and the backend table above.
 
 ### Phase 1: stabilize the lifecycle, not the entire graphics world
 

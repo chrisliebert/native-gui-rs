@@ -3,7 +3,7 @@
 A desktop application that freezes is a desktop application users distrust. The rule
 is absolute: **never block the UI thread.** The library makes that rule livable with
 one carefully bounded mechanism — `UiProxy` — plus task lifecycle events that let
-your UI stay honest about what workers are doing. This chapter covers the command
+your UI stay accurate about what workers are doing. This chapter covers the command
 queue's exact guarantees, the patterns for progress and results, and the design
 philosophy that keeps the shared model free of an async runtime.
 

@@ -10,7 +10,7 @@ interface once in HTML and CSS, wrap it in a native shell, and ship it everywher
 works — until you measure it. Your "native" application now starts a browser engine,
 carries a renderer and a JavaScript runtime, inherits a web platform's security
 surface, and looks like a web page wearing a desktop costume. Chapter 1 examines that
-trade honestly, including where the webview actually wins, because a book that only
+trade in both directions, including where the webview actually wins, because a book that only
 argues one side is not worth your time.
 
 The hard answer is to use the operating system's own controls. Every desktop platform
@@ -93,7 +93,7 @@ the platform matrix, a glossary, sources, and the book's own maintenance process
 
 ## How this manuscript is built
 
-This book is a living document, and it is honest about that:
+This book is a living document:
 
 1. **It lives in the repository** under `book/`, so any change to the library and its
    documentation can carry the corresponding book change in the same review.
@@ -150,7 +150,7 @@ cargo run --features windows-backend --example gui_widget_button   # Windows
 Everything else the book references — the test suite, the examples, the backlog, the
 planning documents — is in that tree.
 
-## A closing note on honesty
+## A closing note
 
 Cross-platform GUI work has a long tradition of overselling. "Write once, run
 anywhere" has usually meant "debug never, ship everywhere, apologize quietly." This

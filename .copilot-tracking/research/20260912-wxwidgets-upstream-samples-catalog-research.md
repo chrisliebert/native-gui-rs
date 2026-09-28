@@ -17,7 +17,7 @@
   - Multi-program areas are `html` (8 executables), `opengl` (4), `ipc` (4), `sockets` (4), `dll` (2 executables plus 1 DLL), and `webview` (main executable plus a conditional CEF helper process).
 - `docs/example-gallery.md`
   - Local examples already cover five complete app workflows (TODO board, file manager, notepad, calculator, WYSIWYG designer), baseline/event/menu demonstrations, and focused examples for the implemented widget set.
-- `docs/widget-expansion-roadmap.md`
+- `docs/roadmaps/widget-expansion-roadmap.md`
   - Local portability policy prioritizes behavior mapping cleanly to GTK4 and Win32, a small shared API, Mock coverage, and backend parity. Current examples already cover common controls, data views, trees, split panes, dialogs, menus, retained canvas, and Vulkan hosting.
 
 ### Code Search Results

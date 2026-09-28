@@ -505,7 +505,7 @@ Required scenarios (each is also a B-143 manifest candidate):
 | `src/ui.rs` | `OperationRecord` map; `begin_operation`, `operation_scope`, `operation_generation`, `shutdown_task_channel`, `task_channel_stats`; substrate fence/close hooks (R6.1-R6.4, called by `UiHost`); drain-side stale classification; `#[cfg(feature = "property-grid")]` removal on `next_operation_id`. |
 | `tests/common/worker_harness.rs`, `tests/mobile_thread_proxy.rs` | Harness + S-001...S-014. |
 | Desktop examples/tests using `TaskId`/string `Failed` | Mechanical migration (alias keeps most call sites; pattern matches on `Failed { message }` move to `error.message()`). |
-| Docs | `docs/widget-reference.md` (async section), CHANGELOG, book threading chapter - after implementation, via the book-update skill. |
+| Docs | `docs/reference/widget-reference.md` (async section), CHANGELOG, book threading chapter - after implementation, via the book-update skill. |
 
 ---
 

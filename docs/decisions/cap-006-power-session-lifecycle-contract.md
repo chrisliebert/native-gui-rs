@@ -225,7 +225,7 @@ the setter returns the typed identifier.
 4. **Deterministic teardown.** Removing the last window tears down any registered power/session
    notifications; no pending `PowerChanged` / `SessionChanged` events are delivered after
    teardown.
-5. **Docs parity.** `docs/widget-reference.md` gains a power/session section and the support
+5. **Docs parity.** `docs/reference/widget-reference.md` gains a power/session section and the support
    matrix once implemented; the book chapter on platform services is updated through the
    book-update skill when the implementation lands (not by this design row).
 
@@ -247,7 +247,7 @@ the setter returns the typed identifier.
   `NSProcessInfo` power-state notifications; compile-verified on the cross lane, runtime evidence
   queued for the Mac lanes.
 - **Phase 5 - examples + docs:** a power/session example pair (native + headless) under the
-  app-example conventions, `docs/widget-reference.md`, README if the capability surface is
+  app-example conventions, `docs/reference/widget-reference.md`, README if the capability surface is
   user-facing, capture needs recorded for the capture lane.
 - Each phase may be delivered by the implementation row(s) as they are scheduled; the Mock phase
   is the merge gate for everything after it.

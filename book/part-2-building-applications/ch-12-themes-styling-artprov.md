@@ -105,7 +105,7 @@ if caps.system_detection {
 }
 ```
 
-- `ThemeCapabilities { system_detection, change_events }` — an honest report of what
+- `ThemeCapabilities { system_detection, change_events }` — a report of what
   the lane can do; a backend that cannot observe the OS preference reports
   `none()`.
 - `ThemeChanged { mode }` — arrives when the OS preference *transitions* (backends
@@ -334,7 +334,7 @@ keep widgets out of the localization layer.
    pixels.
 3. Subscribe your app to `ThemeChanged` and log transitions. On a lane without
    `change_events`, verify your startup-time `system_theme_mode()` fallback is what
-   keeps the app honest.
+  keeps the app in sync.
 
 *Sources:* `src/theme.rs`, `src/artprov.rs`, `src/i18n.rs`, `src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,

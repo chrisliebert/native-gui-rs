@@ -252,7 +252,7 @@ columns, and no support claim may be published without it (plan Recommendation
 | Evidence | link to the recorded test run/screenshot/device matrix entry |
 
 A row missing an ID, tier, or scenario **blocks release** (the plan's stated
-gate). Operation docs in `docs/widget-reference.md` may add mobile notes but the
+gate). Operation docs in `docs/reference/widget-reference.md` may add mobile notes but the
 conformance table remains the single support claim.
 
 ## 8. Mock snapshot fixture and consistency suite (expectations frozen here)

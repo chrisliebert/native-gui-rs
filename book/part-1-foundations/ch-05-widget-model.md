@@ -181,7 +181,7 @@ example uses to route its Open menu item to the toolbar's file chooser.
 
 Every property mutation in the library is spelled `Ui::set_<property>`, and every one
 of them follows the same four-step shape. This is not a style preference; it is the
-mechanism that keeps four backends honest.
+mechanism that keeps four backends in step.
 
 ```rust
 // The shape, from src/ui.rs:
