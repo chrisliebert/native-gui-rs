@@ -10,7 +10,7 @@
 // bridge), the application menu bar, programmatic confirm dialogs (`NSAlert`),
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
-// `Canvas` (an `NGRSCanvasView` subclass that replays `CanvasScene`
+// `Canvas` (an `NRGCanvasView` subclass that replays `CanvasScene`
 // primitives in `drawRect:`). `VulkanCanvas` returns a structured
 // `UnsupportedWidget` because macOS has no portable Vulkan equivalent.
 //
@@ -52,7 +52,7 @@
 //
 // The collection controls (ListView, TreeView, DataList, DataGrid) map to
 // `NSTableView`/`NSOutlineView` inside an `NSScrollView`, driven by a
-// runtime-declared `NGRSTableBridge` data source/delegate (B-200): the bridge
+// runtime-declared `NRGTableBridge` data source/delegate (B-200): the bridge
 // answers `numberOfRowsInTableView:`/`tableView:objectValueForTableColumn:row:`
 // for the flat kinds and `outlineView:numberOfChildrenOfItem:`/`child:ofItem:`
 // for the tree, reports `SelectionChanged`/`MultiSelectionChanged` from
@@ -348,7 +348,7 @@ thread_local! {
 }
 
 thread_local! {
-    /// Latest `CanvasScene` per canvas widget id; `NGRSCanvasView` replays it
+    /// Latest `CanvasScene` per canvas widget id; `NRGCanvasView` replays it
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
     static CANVAS_SCENES: RefCell<HashMap<u64, crate::CanvasScene>> =
         RefCell::new(HashMap::new());
@@ -383,9 +383,9 @@ fn drain_bridged_events() -> Vec<UiEvent> {
 /// target object's ivars carry `(kind, first_id, second_id)`.
 extern "C" fn handle_action(this: &Object, _cmd: Sel, sender: id) {
     unsafe {
-        let kind: u64 = *this.get_ivar("ngrsKind");
-        let first: u64 = *this.get_ivar("ngrsFirstId");
-        let second: u64 = *this.get_ivar("ngrsSecondId");
+        let kind: u64 = *this.get_ivar("nrgKind");
+        let first: u64 = *this.get_ivar("nrgFirstId");
+        let second: u64 = *this.get_ivar("nrgSecondId");
         let event = match kind {
             ACTION_KIND_CLICKED => UiEvent::Clicked {
                 widget_id: WidgetId(first),
@@ -438,7 +438,7 @@ extern "C" fn handle_action(this: &Object, _cmd: Sel, sender: id) {
 /// instances wired to this selector report `Activated`, keeping the
 /// click-then-activate order the GTK lane produces.
 extern "C" fn handle_image_activated(this: &Object, _cmd: Sel, _sender: id) {
-    let first: u64 = unsafe { *this.get_ivar("ngrsFirstId") };
+    let first: u64 = unsafe { *this.get_ivar("nrgFirstId") };
     push_bridged_event(UiEvent::Activated {
         widget_id: WidgetId(first),
         index: None,
@@ -447,7 +447,7 @@ extern "C" fn handle_image_activated(this: &Object, _cmd: Sel, _sender: id) {
 
 extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         push_bridged_event(UiEvent::WindowClosed {
             widget_id: WidgetId(widget_id),
         });
@@ -456,7 +456,7 @@ extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: 
 
 extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let window: id = msg_send![notification, object];
         if window == nil {
             return;
@@ -476,21 +476,21 @@ extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: i
 
 /// Returns the process-wide action target class, registering it on first use.
 fn action_target_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSActionTarget") {
+    if let Some(class) = Class::get("NRGActionTarget") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSActionTarget", class!(NSObject))
-        .expect("NGRSActionTarget class registration");
-    decl.add_ivar::<u64>("ngrsKind");
-    decl.add_ivar::<u64>("ngrsFirstId");
-    decl.add_ivar::<u64>("ngrsSecondId");
+    let mut decl = ClassDecl::new("NRGActionTarget", class!(NSObject))
+        .expect("NRGActionTarget class registration");
+    decl.add_ivar::<u64>("nrgKind");
+    decl.add_ivar::<u64>("nrgFirstId");
+    decl.add_ivar::<u64>("nrgSecondId");
     unsafe {
         decl.add_method(
-            sel!(ngrsHandleAction:),
+            sel!(nrgHandleAction:),
             handle_action as extern "C" fn(&Object, Sel, id),
         );
         decl.add_method(
-            sel!(ngrsHandleImageActivated:),
+            sel!(nrgHandleImageActivated:),
             handle_image_activated as extern "C" fn(&Object, Sel, id),
         );
         decl.add_method(
@@ -503,12 +503,12 @@ fn action_target_class() -> &'static Class {
 
 /// Returns the process-wide window delegate class, registering it on first use.
 fn window_delegate_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSWindowDelegate") {
+    if let Some(class) = Class::get("NRGWindowDelegate") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSWindowDelegate", class!(NSObject))
-        .expect("NGRSWindowDelegate class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
+        .expect("NRGWindowDelegate class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
     unsafe {
         decl.add_method(
             sel!(windowWillClose:),
@@ -525,14 +525,14 @@ fn window_delegate_class() -> &'static Class {
 /// Returns the process-wide appearance observer class, registering it on
 /// first use (CAP-004c).
 fn appearance_observer_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSAppearanceObserver") {
+    if let Some(class) = Class::get("NRGAppearanceObserver") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSAppearanceObserver", class!(NSObject))
-        .expect("NGRSAppearanceObserver class registration");
+    let mut decl = ClassDecl::new("NRGAppearanceObserver", class!(NSObject))
+        .expect("NRGAppearanceObserver class registration");
     unsafe {
         decl.add_method(
-            sel!(ngrsAppearanceChanged:),
+            sel!(nrgAppearanceChanged:),
             handle_appearance_change as extern "C" fn(&Object, Sel, id),
         );
     }
@@ -572,16 +572,16 @@ unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
 /// Creates an action-target instance carrying `(kind, first, second)`.
 unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
     let target: id = msg_send![action_target_class(), new];
-    (*target).set_ivar("ngrsKind", kind);
-    (*target).set_ivar("ngrsFirstId", first);
-    (*target).set_ivar("ngrsSecondId", second);
+    (*target).set_ivar("nrgKind", kind);
+    (*target).set_ivar("nrgFirstId", first);
+    (*target).set_ivar("nrgSecondId", second);
     target
 }
 
 /// Creates a window delegate instance bound to `widget_id`.
 unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     let delegate: id = msg_send![window_delegate_class(), new];
-    (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+    (*delegate).set_ivar("nrgWidgetId", widget_id.0);
     delegate
 }
 
@@ -915,10 +915,10 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
 }
 
 /// Draws the owning widget's scene; registered as `drawRect:` on
-/// `NGRSCanvasView`.
+/// `NRGCanvasView`.
 extern "C" fn draw_canvas_rect(this: &Object, _cmd: Sel, _dirty: CanvasDirtyRect) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
         let scene = CANVAS_SCENES.with(|scenes| scenes.borrow().get(&widget_id).cloned());
         // White background, then the raster surface, then scene primitives.
@@ -1004,7 +1004,7 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
 /// `CompositionChanged` yet.
 extern "C" fn canvas_key_down(this: &Object, _cmd: Sel, event: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
@@ -1028,7 +1028,7 @@ extern "C" fn canvas_key_down(this: &Object, _cmd: Sel, event: id) {
 /// Reports the release of a canvas stroke as `KeyUp` (B-225).
 extern "C" fn canvas_key_up(this: &Object, _cmd: Sel, event: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
         let (ctrl, shift, alt) = event_modifiers(event);
         push_bridged_event(UiEvent::KeyUp {
@@ -1058,12 +1058,12 @@ unsafe impl Encode for BridgePoint {
 
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSCanvasView") {
+    if let Some(class) = Class::get("NRGCanvasView") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSCanvasView", class!(NSView))
-        .expect("NGRSCanvasView class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NRGCanvasView", class!(NSView))
+        .expect("NRGCanvasView class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
     unsafe {
         decl.add_method(
             sel!(drawRect:),
@@ -1095,12 +1095,12 @@ fn canvas_view_class() -> &'static Class {
 /// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
 /// `wire_events`.
 fn image_view_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSImageView") {
+    if let Some(class) = Class::get("NRGImageView") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSImageView", class!(NSImageView))
-        .expect("NGRSImageView class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NRGImageView", class!(NSImageView))
+        .expect("NRGImageView class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
     unsafe {
         decl.add_method(
             sel!(acceptsFirstResponder),
@@ -1134,7 +1134,7 @@ extern "C" fn image_key_down(this: &Object, _cmd: Sel, event: id) {
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
         if text == "\r" || text == " " {
-            let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+            let widget_id: u64 = *this.get_ivar("nrgWidgetId");
             push_bridged_event(UiEvent::Activated {
                 widget_id: WidgetId(widget_id),
                 index: None,
@@ -2799,7 +2799,7 @@ extern "C" fn table_height_of_row(this: &Object, _cmd: Sel, table: id, row: i64)
 /// from the sender's `clickedRow`.
 extern "C" fn table_handle_activation(this: &Object, _cmd: Sel, sender: id) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
         if row >= 0 {
             push_bridged_event(UiEvent::Activated {
@@ -2832,25 +2832,25 @@ unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
     item
 }
 
-/// `NGRSTableBridge` data source: drag payload for a table row.
+/// `NRGTableBridge` data source: drag payload for a table row.
 extern "C" fn table_pasteboard_writer(this: &Object, _cmd: Sel, _table: id, row: i64) -> id {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         row_pasteboard_writer(widget_id, row)
     }
 }
 
-/// `NGRSTableBridge` data source: drag payload for an outline node (the
+/// `NRGTableBridge` data source: drag payload for an outline node (the
 /// display row is what the shared event contract carries).
 extern "C" fn outline_pasteboard_writer(this: &Object, _cmd: Sel, outline: id, item: id) -> id {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let row: i64 = msg_send![outline, rowForItem: item];
         row_pasteboard_writer(widget_id, row)
     }
 }
 
-/// `NGRSTableBridge` delegate: a row drag began on a table.
+/// `NRGTableBridge` delegate: a row drag began on a table.
 extern "C" fn table_drag_begin(
     this: &Object,
     _cmd: Sel,
@@ -2860,7 +2860,7 @@ extern "C" fn table_drag_begin(
     row_indexes: id,
 ) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let indices = index_set_values(row_indexes);
         if !indices.is_empty() {
             push_bridged_event(UiEvent::DragStarted {
@@ -2871,7 +2871,7 @@ extern "C" fn table_drag_begin(
     }
 }
 
-/// `NGRSTableBridge` delegate: a row drag began on an outline view.
+/// `NRGTableBridge` delegate: a row drag began on an outline view.
 extern "C" fn outline_drag_begin(
     this: &Object,
     _cmd: Sel,
@@ -2881,7 +2881,7 @@ extern "C" fn outline_drag_begin(
     items: id,
 ) {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let mut indices = Vec::new();
         if items != nil {
             let count: u64 = msg_send![items, count];
@@ -2902,7 +2902,7 @@ extern "C" fn outline_drag_begin(
     }
 }
 
-/// `NGRSTableBridge` data source: accept the row payload on drag-enabled
+/// `NRGTableBridge` data source: accept the row payload on drag-enabled
 /// tables.
 extern "C" fn table_validate_drop(
     this: &Object,
@@ -2912,7 +2912,7 @@ extern "C" fn table_validate_drop(
     _row: i64,
     _operation: u64,
 ) -> u64 {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
     } else {
@@ -2920,7 +2920,7 @@ extern "C" fn table_validate_drop(
     }
 }
 
-/// `NGRSTableBridge` data source: report the dropped rows.
+/// `NRGTableBridge` data source: report the dropped rows.
 extern "C" fn table_accept_drop(
     this: &Object,
     _cmd: Sel,
@@ -2930,7 +2930,7 @@ extern "C" fn table_accept_drop(
     _operation: u64,
 ) -> BOOL {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let source_indices = pasteboard_row_indices(info);
         if source_indices.is_empty() {
             return NO;
@@ -2951,7 +2951,7 @@ extern "C" fn table_accept_drop(
     }
 }
 
-/// `NGRSTableBridge` data source: accept the row payload on drag-enabled
+/// `NRGTableBridge` data source: accept the row payload on drag-enabled
 /// outline views.
 extern "C" fn outline_validate_drop(
     this: &Object,
@@ -2961,7 +2961,7 @@ extern "C" fn outline_validate_drop(
     _item: id,
     _child_index: i64,
 ) -> u64 {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
     } else {
@@ -2969,7 +2969,7 @@ extern "C" fn outline_validate_drop(
     }
 }
 
-/// `NGRSTableBridge` data source: report the dropped outline rows. The
+/// `NRGTableBridge` data source: report the dropped outline rows. The
 /// `(item, child_index)` target is mapped to a display-row insertion index.
 extern "C" fn outline_accept_drop(
     this: &Object,
@@ -2980,7 +2980,7 @@ extern "C" fn outline_accept_drop(
     child_index: i64,
 ) -> BOOL {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let source_indices = pasteboard_row_indices(info);
         if source_indices.is_empty() {
             return NO;
@@ -3005,10 +3005,10 @@ extern "C" fn outline_accept_drop(
     }
 }
 
-/// `NGRSTableBridge` data source: children of an outline node (the root is
+/// `NRGTableBridge` data source: children of an outline node (the root is
 /// the `nil` item).
 extern "C" fn outline_number_of_children(this: &Object, _cmd: Sel, _outline: id, item: id) -> i64 {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS
         .with(|collections| {
             collections.borrow().get(&widget_id).map(|entry| {
@@ -3028,9 +3028,9 @@ extern "C" fn outline_number_of_children(this: &Object, _cmd: Sel, _outline: id,
         .map_or(0, |count| count as i64)
 }
 
-/// `NGRSTableBridge` data source: whether an outline node can be expanded.
+/// `NRGTableBridge` data source: whether an outline node can be expanded.
 extern "C" fn outline_is_expandable(this: &Object, _cmd: Sel, _outline: id, item: id) -> BOOL {
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     let expandable = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id) else {
@@ -3052,12 +3052,12 @@ extern "C" fn outline_is_expandable(this: &Object, _cmd: Sel, _outline: id, item
     }
 }
 
-/// `NGRSTableBridge` data source: child node identity of an outline node.
+/// `NRGTableBridge` data source: child node identity of an outline node.
 extern "C" fn outline_child(this: &Object, _cmd: Sel, _outline: id, index: i64, item: id) -> id {
     if index < 0 {
         return nil;
     }
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
     COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id) else {
@@ -3083,7 +3083,7 @@ extern "C" fn outline_child(this: &Object, _cmd: Sel, _outline: id, index: i64, 
     })
 }
 
-/// `NGRSTableBridge` data source: outline node label.
+/// `NRGTableBridge` data source: outline node label.
 extern "C" fn outline_object_value(
     this: &Object,
     _cmd: Sel,
@@ -3092,7 +3092,7 @@ extern "C" fn outline_object_value(
     item: id,
 ) -> id {
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let col = column_index(column);
         let value = COLLECTIONS.with(|collections| {
             collections
@@ -3119,12 +3119,12 @@ extern "C" fn outline_object_value(
 /// protocol is selector-sensitive, and the live macOS smoke in
 /// `docs/backlog.md` B-200 is what confirms the runtime wiring.
 fn table_bridge_class() -> &'static Class {
-    if let Some(class) = Class::get("NGRSTableBridge") {
+    if let Some(class) = Class::get("NRGTableBridge") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSTableBridge", class!(NSObject))
-        .expect("NGRSTableBridge class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NRGTableBridge", class!(NSObject))
+        .expect("NRGTableBridge class registration");
+    decl.add_ivar::<u64>("nrgWidgetId");
     unsafe {
         decl.add_method(
             sel!(numberOfRowsInTableView:),
@@ -3147,7 +3147,7 @@ fn table_bridge_class() -> &'static Class {
             table_height_of_row as extern "C" fn(&Object, Sel, id, i64) -> f64,
         );
         decl.add_method(
-            sel!(ngrsHandleActivation:),
+            sel!(nrgHandleActivation:),
             table_handle_activation as extern "C" fn(&Object, Sel, id),
         );
         decl.add_method(
@@ -3205,7 +3205,7 @@ fn table_bridge_class() -> &'static Class {
 /// Creates a bridge instance bound to `widget_id`.
 unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
     let bridge: id = msg_send![table_bridge_class(), new];
-    (*bridge).set_ivar("ngrsWidgetId", widget_id.0);
+    (*bridge).set_ivar("nrgWidgetId", widget_id.0);
     bridge
 }
 
@@ -3299,14 +3299,14 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
         WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
             let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
             NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            NSButton::setAction_(view, sel!(nrgHandleAction:));
             Ok(Some(target))
         }
         WidgetKind::LinkLabel => {
             // The clicked URL is resolved from the link registry at click time.
             let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
             NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            NSButton::setAction_(view, sel!(nrgHandleAction:));
             Ok(Some(target))
         }
         WidgetKind::FileChooserDialog => {
@@ -3317,14 +3317,14 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             });
             let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
             NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            NSButton::setAction_(view, sel!(nrgHandleAction:));
             Ok(Some(target))
         }
         WidgetKind::AlertDialog => {
             // The click shows the registered message as an `NSAlert`.
             let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
             NSButton::setTarget_(view, target);
-            NSButton::setAction_(view, sel!(ngrsHandleAction:));
+            NSButton::setAction_(view, sel!(nrgHandleAction:));
             Ok(Some(target))
         }
         WidgetKind::Image => {
@@ -3333,7 +3333,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             // retained target; the double-click selector reports `Activated`.
             let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
             let single: id = msg_send![class!(NSClickGestureRecognizer), alloc];
-            let click_action: Sel = sel!(ngrsHandleAction:);
+            let click_action: Sel = sel!(nrgHandleAction:);
             let single: id = msg_send![single, initWithTarget: target action: click_action];
             if single == nil {
                 return Err(GuiError::Backend(
@@ -3343,7 +3343,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let _: () = msg_send![view, addGestureRecognizer: single];
             release_object(single); // the view retains it
             let double: id = msg_send![class!(NSClickGestureRecognizer), alloc];
-            let activated_action: Sel = sel!(ngrsHandleImageActivated:);
+            let activated_action: Sel = sel!(nrgHandleImageActivated:);
             let double: id = msg_send![double, initWithTarget: target action: activated_action];
             if double == nil {
                 return Err(GuiError::Backend(
@@ -3377,7 +3377,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let _: () = msg_send![table, setDataSource: bridge];
             let _: () = msg_send![table, setDelegate: bridge];
             let _: () = msg_send![table, setTarget: bridge];
-            let _: () = msg_send![table, setDoubleAction: sel!(ngrsHandleActivation:)];
+            let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
             Ok(Some(bridge))
         }
         _ => Ok(None),
@@ -3399,7 +3399,7 @@ unsafe fn populate_combo_items(combo: id, items: &[String]) {
 ///
 /// The values used here are `NSImageScaleAxesIndependently` (1),
 /// `NSImageScaleNone` (2), and `NSImageScaleProportionallyUpOrDown` (3).
-/// `Cover` needs the `NGRSImageView` draw path (scale to fill plus center
+/// `Cover` needs the `NRGImageView` draw path (scale to fill plus center
 /// crop), so it reports a typed capability error until that lands with the
 /// macOS smoke lane instead of silently letterboxing.
 fn ns_image_scaling(fit: ImageFit) -> Option<u64> {
@@ -4514,7 +4514,7 @@ impl Backend for MacosBackend {
             let item: id = NSMenuItem::initWithTitle_action_keyEquivalent_(
                 NSMenuItem::alloc(nil),
                 title,
-                sel!(ngrsHandleAction:),
+                sel!(nrgHandleAction:),
                 key_string,
             );
             release_object(title);
@@ -5778,7 +5778,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         if kind == WidgetKind::Image {
-            // `NGRSImageView` has no button-style click action; queue the
+            // `NRGImageView` has no button-style click action; queue the
             // event a real pointer click produces (PG-101).
             push_bridged_event(UiEvent::Clicked { widget_id });
             return Ok(());
