@@ -11,7 +11,7 @@ merely imagined. Read it as an adoption brief.
 - The roadmap stack: PRD, product milestones, and the four five-year plans.
 - Desktop perfection: why mobile targets are permanently excluded.
 - The advanced-controls and builder programs, in maturity order.
-- Capacity: the honest constraint, in engineer-years.
+- Capacity: the real constraint, in engineer-years.
 - Risks, named.
 - An adoption checklist grounded in evidence.
 
@@ -152,7 +152,7 @@ capability system that refuses loudly, an evidence matrix, and a backlog that
 records every promise with its source.
 
 *The Native Contract* documents that machinery and the applications built on it. It
-is maintained with the code, versioned against the library, and honest by policy. If
+is maintained with the code, versioned against the library, and accurate by policy. If
 you adopt the library, you inherit the contract — and if you have read this far, you
 know exactly what that contract is, what it covers, and what it does not.
 

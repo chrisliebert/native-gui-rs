@@ -15,7 +15,7 @@ human review process that closes the loop.
 - The gallery document and the examples index, and how they are generated.
 - Cross-platform capture: Windows, Linux, macOS, and the planned mobile lanes.
 - The human review loop (the `gallery-review` workflow).
-- Honesty in visual claims: pending states, captures vs ideals.
+- Accuracy in visual claims: pending states, captures vs ideals.
 
 ## The capture pipeline (Linux/GTK reference lane)
 
@@ -209,7 +209,7 @@ let a stale image speak for current code.
   status source.
 - Human review (the `gallery-review` workflow) sweeps lanes for defect classes and
   re-captures suspects to separate stale assets from real bugs.
-- Honesty: pending is a visible state, captures prove rendering not correctness, and
+- Accuracy: pending is a visible state, captures prove rendering not correctness, and
   capture conditions are part of the evidence.
 
 ## Try it

@@ -11,7 +11,7 @@ future:
   and the release checklist.
 - **Chapter 35 — The Road Ahead.** The roadmap stack: product milestones, the mobile
   five-year plan, the advanced-controls program, the WYSIWYG builder plan — and an
-  honest assessment of maturity, commitments, and risks.
+  a clear assessment of maturity, commitments, and risks.
 
 If you are evaluating the library for adoption, Chapter 35 is the one to read before
 you commit; it states plainly what is shipped, what is promised, and what is merely

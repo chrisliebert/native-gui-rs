@@ -29,7 +29,7 @@ capability system.
 ## Who it is for
 
 - **Application developers** who want to ship a native desktop app in Rust and need a
-  complete, honest API guide.
+  complete API guide.
 - **Contributors and backend engineers** working on Win32, GTK4, Cocoa, or Mock.
 - **Reviewers, testers, and release engineers** responsible for cross-platform evidence.
 - **Decision makers** evaluating native controls versus webview shells.

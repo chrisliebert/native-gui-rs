@@ -52,7 +52,7 @@ reason it exists.
    touched files, the outline, and the polish log, via the `book-update` skill.
    *Why:* documentation that is not maintained in the same session as the code is
    documentation that is wrong by Friday (this very chapter is maintained this way).
-10. **Release messaging stays honest.** `CHANGELOG.md` reflects real work; `README`
+10. **Release messaging stays accurate.** `CHANGELOG.md` reflects real work; `README`
     claims match the matrix. *Why:* the project's credibility is its product.
 
 ## The backlog protocol

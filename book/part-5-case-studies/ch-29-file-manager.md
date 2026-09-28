@@ -82,7 +82,7 @@ the backlog rows read like a works-cited list of Part II:
 - **Folder tree sidebar** needed tree content → the library gained `TreeItem` +
   `Ui::set_tree_items` with the indented-rows first cut (`B-039`, FS-201). The app
   then built expansion as *rebuild-with-expanded-set* against that contract — a
-  pattern honest about the first cut's limits (Chapter 13's note comes from here).
+  pattern that names the first cut's limits (Chapter 13's note comes from here).
 - **Multi-tab browsing** needed independent per-tab state → the model simply became
   `Vec<FileManagerModel>` with an active index; the tab *bar* was rebuilt from
   buttons (the `Tabs` widget has no label setter at the time — a library gap the

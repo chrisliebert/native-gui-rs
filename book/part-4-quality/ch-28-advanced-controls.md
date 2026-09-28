@@ -65,7 +65,7 @@ carries what really exists (see capabilities below).
 (`PropertyGridBackend` re-exported under the feature) rather than raw trait objects;
 the facade validates widget kinds, allocates operation ids, and forwards. Non-portable
 native extension traits are *explicitly permitted to differ* between lanes — the RFC
-names them as non-portable so the portable surface can stay small and honest.
+names them as non-portable so the portable surface can stay small.
 
 ## Capability records: the truth channel
 
@@ -340,7 +340,7 @@ The honesty ledger at the tracked version:
   batch coalescing. The one outstanding proof named in the backlog is **real GTK
   hosting** — the GTK lane currently carries the typed pending default, and the
   parent row (`B-069`) closes when the Linux lane catches up. That sentence is the
-  honesty system at its best: the gap is a tracked, named row.
+  the system at its best: the gap is a tracked, named row.
 - **Method semantics (`PG-003`+).** Native editors and their commit/cancel focus
   behavior, selection/columns/filtering, extensibility, virtualization — designed and
   sequenced in the backlog rows (`B-074`…`B-076` for PropertyGrid alone). The
