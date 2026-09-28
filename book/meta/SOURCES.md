@@ -14,7 +14,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 2 Landscape | DOC `docs/benchmarks/comparison.md`, DOC `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, SRC `Cargo.toml` |
 | 3 Hello, Window | EX `starter-template/src/main.rs`, SRC `src/app.rs`, SRC `src/prelude.rs`, SRC `src/backend/mod.rs` |
 | 4 Architecture | SRC `src/lib.rs`, `src/ui.rs` (`Backend`), `src/widgets.rs`, `src/events.rs`, DOC `docs/guides/backend-development.md` |
-| 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), SRC `src/toolbar.rs`, DOC `docs/widget-reference.md` |
+| 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), SRC `src/toolbar.rs`, DOC `docs/reference/widget-reference.md` |
 | 6 Notepad | EX `examples/gui_notepad.rs`, `examples/mock_notepad.rs`, `examples/common/notepad_core.rs` |
 | 7 Bootstrap & Routing | SRC `src/app.rs`, `src/routes.rs`, `src/bindings.rs`, `src/prelude.rs`, EX `examples/first_app.rs`, `examples/dx_api_prototype.rs` |
 | 8 State, Lifecycle, Layout | SRC `src/state.rs`, `src/declarative.rs`, SRC `src/ui.rs` (`compute_layout`, `set_layout_root`), EX `examples/gui_declarative_demo.rs`, `examples/gui_taborder.rs`, `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs` |
@@ -26,12 +26,12 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 14 Canvas & Painting | SRC `src/widgets.rs` (`CanvasScene`, `CanvasSurface`, primitives), SRC `src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`), EX `examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`, DOC `docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md` |
 | 15 Background Work | SRC `src/async_ui.rs`, SRC `src/ui.rs` (`task_proxy`, `drain_task_commands`, `wake_handle`), EX `examples/gui_background_tasks.rs`, `examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`, `examples/mock_process_monitor.rs`, `examples/gui_folder_watcher.rs`/`examples/mock_folder_watcher.rs` |
 | 16 Persistence | SRC `src/ui.rs` (`app_data_dir`), EX `examples/gui_preferences.rs`, `examples/mock_preferences.rs`, `examples/gui_calendar_planner.rs`, `examples/mock_calendar_planner.rs`, `examples/common/calendar_planner_core.rs`, `examples/common/todo_board.rs` (versioned persistence) |
-| 17 Backend Contract | SRC `src/ui.rs` (`pub trait Backend`), SRC `src/error.rs`, DOC `docs/guides/backend-development.md`, DOC `docs/widget-expansion-roadmap.md` |
+| 17 Backend Contract | SRC `src/ui.rs` (`pub trait Backend`), SRC `src/error.rs`, DOC `docs/guides/backend-development.md`, DOC `docs/roadmaps/widget-expansion-roadmap.md` |
 | 18 Mock Backend | SRC `src/backend/mock.rs`, DOC `docs/quality/test-plan.md`, EX `examples/mock_demo.rs`, `examples/mock_widget_*.rs` |
 | 19 Win32 | SRC `src/backend/windows_win32.rs`, SRC `build.rs` (embedded manifest: DPI awareness), DOC `docs/guides/backend-development.md`, SCRIPT `scripts/capture_windows_screenshots.ps1` |
 | 20 GTK4 | SRC `src/backend/linux_gtk.rs`, DOC `docs/guides/backend-development.md`, SCRIPT `scripts/capture_gui_widget_screenshots.sh` |
 | 21 Cocoa | SRC `src/backend/macos_cocoa.rs`, DOC `docs/platforms/macos.md` (requirements, design, test plan, runbook), DOC `docs/backlog.md` (MATRIX-007, B-150/B-152) |
-| 22 Parity & Capabilities | SRC `src/access.rs`, `src/theme.rs`, `src/focus.rs`, `src/artprov.rs`, `src/displays.rs`, DOC `docs/quality/testing-matrix.md`, `docs/widget-expansion-roadmap.md`, `plan/infrastructure-testing-matrix-1.md` |
+| 22 Parity & Capabilities | SRC `src/access.rs`, `src/theme.rs`, `src/focus.rs`, `src/artprov.rs`, `src/displays.rs`, DOC `docs/quality/testing-matrix.md`, `docs/roadmaps/widget-expansion-roadmap.md`, `plan/infrastructure-testing-matrix-1.md` |
 | 23 Porting a Widget | `.github/skills/add-widget/SKILL.md`, SRC `src/backend/mock.rs` + `windows_win32.rs` + `linux_gtk.rs`, EX `examples/gui_widget_*.rs` + `examples/mock_widget_*.rs`, SCRIPT `scripts/check_example_coverage.py` |
 | 24 Test Matrix | DOC `plan/infrastructure-testing-matrix-1.md`, DOC `docs/quality/testing-matrix.md`, DOC `docs/quality/test-plan.md`, SCRIPT `scripts/run_widget_examples*.sh`, `.github/workflows/ci.yml` |
 | 25 Screenshots | SCRIPT `scripts/capture_gui_widget_screenshots.sh`, `scripts/capture_linux_canvas_surface_evidence.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/crop_macos_screenshots.py`, `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`, DOC `docs/screenshot-gallery.md` (single gallery), `docs/examples-index.md` (examples index), `docs/quality/testing-matrix.md` |
@@ -45,8 +45,8 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 33 Migration | DOC `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`, DOC `docs/audits/the-webview-tax.md`, DOC `docs/benchmarks/comparison.md` |
 | 34 Working in the Repo | DOC `AGENTS.md`, `CONTRIBUTING.md`, DOC `docs/backlog.md` (protocol), SCRIPT `scripts/check_backlog.py`, `scripts/check_example_coverage.py` |
 | 35 Road Ahead | DOC `docs/roadmaps/product-improvements-roadmap.md`, `docs/roadmaps/five-year-concurrent-execution-plan.md`, `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`, `prd.md`, `CHANGELOG.md` |
-| A Widget Quick Reference | SRC `src/widgets.rs`, DOC `docs/widget-reference.md` |
-| B Event Catalog | SRC `src/events.rs`, DOC `docs/widget-reference.md` |
+| A Widget Quick Reference | SRC `src/widgets.rs`, DOC `docs/reference/widget-reference.md` |
+| B Event Catalog | SRC `src/events.rs`, DOC `docs/reference/widget-reference.md` |
 | C Feature/Platform Matrix | SRC `Cargo.toml`, DOC `docs/quality/testing-matrix.md`, `README.md` widget rows |
 | D Glossary | SRC public exports (`src/lib.rs`), DOC `docs/README.md` |
 | E Further Reading | DOC `docs/README.md`, the docs set |

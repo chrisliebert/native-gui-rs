@@ -103,7 +103,7 @@ its sources do. When a code appears without surrounding context, look it up here
 | `DX-nnn` | A developer-experience workstream | `docs/spikes/app-authoring-dx-research.md` |
 | `PA-nnn` | The paint-app program's workstream | `docs/prds/prd-paint-app.md`, the backlog |
 | `PG-nnn` | The PropertyGrid program's workstream | `docs/roadmaps/advanced-controls-five-year-plan.md` |
-| `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/widget-expansion-roadmap.md` |
+| `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/roadmaps/widget-expansion-roadmap.md` |
 | `FS-nnn` | The file-manager program's workstream | `docs/prds/prd-file-manager.md` |
 | `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/roadmaps/advanced-controls-five-year-plan.md` |
 | `IRB-nnn` / `RBE-nnn` | Review-board and safety-evidence items | `docs/defense/`, the backlog |

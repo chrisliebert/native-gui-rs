@@ -259,7 +259,7 @@ implementation:
 The last two rows are the kind of documentation this lane keeps in its source
 comments — if you port or extend Win32 widgets, keep the same habit: **every
 platform quirk that could cost a future maintainer an afternoon gets a comment at
-the site and, if user-visible, a note in `docs/widget-reference.md`.**
+the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
 
 ![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)
 *Figure 19.3: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*

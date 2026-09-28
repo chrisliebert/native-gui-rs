@@ -1390,10 +1390,14 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
         gtk::PolicyType::Never
     };
     container.scroller.set_policy(h_policy, v_policy);
-    // B-579: a scrollable container claims the available space along its
-    // scroll axis so a sibling with a fixed size request (the photo-gallery
-    // inspector) does not absorb the spare pixels. A `Never` axis keeps the
-    // default (no expand) so fixed-size panes stay rigid.
+    // B-579: a scrollable container propagates its content's natural size
+    // and claims the available space along its scroll axis, so a sibling
+    // with a fixed size request (the photo-gallery inspector) stays at its
+    // requested width instead of absorbing the spare pixels. A `Never` axis
+    // keeps the default (no propagation, no expand) so fixed-size panes
+    // stay rigid at their size request.
+    container.scroller.set_propagate_natural_width(horizontal);
+    container.scroller.set_propagate_natural_height(vertical);
     container.scroller.set_hexpand(horizontal);
     container.scroller.set_vexpand(vertical);
 }

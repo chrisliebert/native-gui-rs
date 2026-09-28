@@ -91,7 +91,7 @@ ui.set_tree_items(tree_view, &[tree])?;
 > **Honesty.** The first cut renders trees as *selectable indented rows* — the
 > library flattens `TreeItem`s with `indented_rows()` (two spaces per depth) and
 > reports plain row selections. Expand/collapse event models are designed in
-> `docs/widget-expansion-roadmap.md` (FS-006) and land as capabilities arrive. The
+> `docs/roadmaps/widget-expansion-roadmap.md` (FS-006) and land as capabilities arrive. The
 > file manager demonstrates the working pattern: rebuild `set_tree_items` with the
 > expanded set each time navigation changes, and map row indices to paths in
 > parallel (Chapter 29).

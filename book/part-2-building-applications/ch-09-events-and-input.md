@@ -332,7 +332,7 @@ The event model currently projects all spatial input (mouse, touch, stylus) into
    is answered is legal) and route both `DialogResponse` events correctly by token.
 
 *Sources:* `src/events.rs`, `src/ui.rs` (runners, dialogs, focus APIs), `src/focus.rs`,
-`docs/widget-reference.md` (event notes), `examples/gui_keyboard.rs`,
+`docs/reference/widget-reference.md` (event notes), `examples/gui_keyboard.rs`,
 `examples/gui_event_dispatch.rs`.
 
 **Next:** [Chapter 10 — Menus, Shortcuts, and Context Menus](ch-10-menus-and-shortcuts.md) →

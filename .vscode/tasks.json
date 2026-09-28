@@ -1,0 +1,10 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Get UTC time",
+			"type": "shell",
+			"command": "powershell -NoProfile -Command \"Get-Date -AsUTC -Format 'yyyy-MM-dd HH:mm:ss'\""
+		}
+	]
+}

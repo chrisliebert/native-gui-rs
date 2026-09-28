@@ -118,7 +118,7 @@ book changes with it, in the same session:
   and [`meta/defense-remediation-2026-09-14.md`](meta/defense-remediation-2026-09-14.md).
 
 Corrections should be made directly in the affected chapter, with the source of truth
-being the code, then `docs/widget-reference.md`, exactly as `docs/README.md` defines for
+being the code, then `docs/reference/widget-reference.md`, exactly as `docs/README.md` defines for
 the rest of the documentation set.
 
 ## Contents

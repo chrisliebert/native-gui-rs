@@ -86,7 +86,7 @@ Chapter 9. (Internal variant `TasksPending` is listed for completeness and is
 - Per-event processing: task commands → layout recompute → focus bookkeeping →
   registered callbacks → your handler.
 
-*Sources:* `src/events.rs`, `src/ui.rs`, `src/async_ui.rs`, `docs/widget-reference.md`.
+*Sources:* `src/events.rs`, `src/ui.rs`, `src/async_ui.rs`, `docs/reference/widget-reference.md`.
 
 **See also:** Chapter 9 (events in context), Chapter 15 (task events and the
 proxy).

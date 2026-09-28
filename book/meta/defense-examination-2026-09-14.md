@@ -72,7 +72,7 @@ a monograph? The genre decides which failures are disqualifying.
 **Assessment.** The manuscript is a *teaching-led companion*: Parts I–II teach,
 Parts III–VI document a system and its culture, the appendices reference. The reading
 paths page makes the genre explicit per audience, and the reference function is
-delegated to `docs/widget-reference.md` rather than duplicated. Strong (4/5).
+delegated to `docs/reference/widget-reference.md` rather than duplicated. Strong (4/5).
 *Finding BD-10:* the honesty statement appears four times (title, preface, README,
 `AGENTS.md`). The board accepts the redundancy — authority statements bear
 repetition — and takes no action beyond this note.

@@ -438,6 +438,6 @@ container placement fields — and nothing platform-specific has been typed yet.
    strict.)
 
 *Sources:* `src/widgets.rs`, `src/ui.rs` (create/attach/lifecycle/setters),
-`src/focus.rs`, `src/access.rs`, `docs/widget-reference.md`.
+`src/focus.rs`, `src/access.rs`, `docs/reference/widget-reference.md`.
 
 **Next:** [Part II — Building Applications](../part-2-building-applications/00-part-intro.md) →
