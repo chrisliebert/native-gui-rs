@@ -19,7 +19,7 @@ contributor's guide, not a feature tour.
 - The matrix cell: `MATRIX-007`, `B-150`, `B-152`.
 - How to contribute without a Mac.
 
-## Status, honestly
+## Status
 
 | Aspect | State |
 |---|---|
@@ -135,7 +135,7 @@ The practical loop, in order:
 
 ## Why the lane matters to the book
 
-The macOS lane is where the project's honesty discipline is most visible. Three
+The macOS lane is where the project's status discipline is most visible. Three
 sentences you will find throughout this book — "Cocoa is in development," "not part
 of the Mock + GTK + Win32 gate," "compile-verified only where no host exists" — are
 not disclaimers bolted on; they are the project's evidence system working. When you

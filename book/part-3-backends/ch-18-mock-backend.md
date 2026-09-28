@@ -78,7 +78,7 @@ Every setter in the library has tests shaped like this, including negative cases
 attach, show, remove, hide, enable — plus the canary test that must enumerate *every*
 `WidgetKind` variant (`functional_all_widget_kinds_create_attach_show`). The canary
 matters: adding a widget kind without wiring it through the functional suite fails
-the suite, which keeps the "new kind" checklist honest (Chapter 23, step 8).
+the suite, which keeps the "new kind" checklist accurate (Chapter 23, step 8).
 
 ### Level 3: application walkthroughs
 

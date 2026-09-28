@@ -202,7 +202,7 @@ fn art_capabilities(&self) -> ArtCapabilities;                                  
 fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon>; // default: refusal
 ```
 
-This group encodes the chapter's deepest convention: **queries answer honestly;
+This group encodes the chapter's deepest convention: **queries answer directly;
 setters refuse loudly.** `theme_capabilities()` returning `none()` is a truthful
 answer about the lane; `set_theme` failing with `UnsupportedCapability` is the
 truthful response to a request the lane cannot fulfill. Neither is ever a silent
@@ -255,7 +255,7 @@ a taxonomy worth naming, because it is the design rule for every future method:
 
 The test for a new method is mechanical: *if this silently did nothing, would a user
 eventually notice?* If yes, it refuses. If no, it may delegate. If it is a question,
-it answers honestly.
+it answers directly.
 
 ## The guard rules
 
@@ -317,7 +317,7 @@ pre-conditions, post-conditions, and structural invariants that every lane must 
 
 ## Implementing a minimal backend
 
-The smallest honest backend is a struct and an impl — Mock is ~one file, and it is
+The smallest backend is a struct and an impl — Mock is ~one file, and it is
 the template to read. The shape:
 
 ```rust

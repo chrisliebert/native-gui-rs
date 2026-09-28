@@ -87,7 +87,7 @@ Two conventions make this system work, and they are the ones to copy:
 
 **Queries answer directly.** `theme_capabilities()`, `art_capabilities()`, and the
 advanced-controls `AdvancedHostCapabilities`/`EngineInfo` records tell you what a
-lane *actually* does — version numbers, flags, supported sub-features. Honest "none"
+lane *actually* does — version numbers, flags, supported sub-features. A "none"
 beats aspirational "yes."
 
 **Setters refuse loudly.** `GuiError::UnsupportedCapability("<name>")` is the
