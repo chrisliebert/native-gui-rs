@@ -1204,6 +1204,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngrs-mcp"
+version = "1.0.0"
+dependencies = [
+ "native-gui-rs",
+ "nrg",
+ "serde_json",
+]
+
+[[package]]
 name = "nrg"
 version = "1.0.0"
 dependencies = [
@@ -1226,15 +1235,6 @@ dependencies = [
  "ureq",
  "windows 0.62.2",
  "windows-core 0.62.2",
-]
-
-[[package]]
-name = "nrg-mcp"
-version = "1.0.0"
-dependencies = [
- "native-gui-rs",
- "nrg",
- "serde_json",
 ]
 
 [[package]]
