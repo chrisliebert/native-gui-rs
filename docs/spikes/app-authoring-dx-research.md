@@ -4,7 +4,7 @@ Status: research complete — proposals filed as DX-002 … DX-009 in `docs/back
 Date: 2026-09-13 · Backlog: **B-246** · Prototype: `examples/dx_api_prototype.rs`
 
 Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
-`docs/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
+`docs/roadmaps/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
 `examples/common/platform_backend.rs`, `src/state.rs`, `src/declarative.rs`,
 `src/ui.rs`, `src/async_ui.rs`.
 
@@ -184,7 +184,7 @@ rebuilding rows.
 **Fix class.** Short term, `DX-005`'s memoized `rows()` (prototype proven: no reload when rows are
 unchanged). Medium term, `DX-009`: a doc-first, Mock-first design for keyed row updates
 (`set_rows_keyed`-style API with stable keys), which needs backend work (GTK/Win32 list rebuild
-semantics) and therefore starts with `docs/widget-expansion-roadmap.md`, per `AGENTS.md`.
+semantics) and therefore starts with `docs/roadmaps/widget-expansion-roadmap.md`, per `AGENTS.md`.
 
 ### F6 — Two declarative surfaces, neither complete (S2)
 
@@ -347,7 +347,7 @@ attaches, and returns named menu/item ids; both documented as macros over the sa
 landed with `Ui::set_container_gap`/`Ui::set_container_padding` (+ `WidgetSpec` fields and
 `WidgetProperty` rows restricted to `Container`/`GroupBox`), uniform logical-pixel values, GTK box
 spacing plus CSS padding and the Win32 planner gap/inset, documented in
-`docs/widget-expansion-roadmap.md` section "Container gap and padding (DX-006b, B-389)".
+`docs/roadmaps/widget-expansion-roadmap.md` section "Container gap and padding (DX-006b, B-389)".
 **Evidence plan.** Doctests + Mock tests (attribute → `WidgetSpec`), menu test emitting
 `MenuItemSelected`, plus one real example rewritten.
 **Kill criterion.** If macro grammar needs error-prone punctuation (lookahead hacks), stop at
@@ -373,7 +373,7 @@ theming); `docs/example-gallery.md` before/after entry; roadmap M8 status correc
 
 ### DX-009 — Keyed collection updates (B-263, P2, design-first)
 
-**Outcome.** Doc-first design in `docs/widget-expansion-roadmap.md` for stable-key row updates
+**Outcome.** Doc-first design in `docs/roadmaps/widget-expansion-roadmap.md` for stable-key row updates
 (`set_rows_keyed` or `RowSet` with keys) including removal/insert/update semantics per backend,
 selection preservation, and Mock reference behavior; implementation only after the design passes
 review (same pattern as B-039/B-040).

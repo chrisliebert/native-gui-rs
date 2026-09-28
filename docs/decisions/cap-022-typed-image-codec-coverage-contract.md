@@ -295,7 +295,7 @@ fixture tests pass in CI with the feature enabled.
 4. **Determinism.** Lossless round-trips are byte-exact; SVG fixtures are text-free; JPEG
    fidelity is asserted as tolerance, never as a hash. Fixtures do not depend on the host's
    fonts, codecs, or locale.
-5. **Docs parity.** `docs/widget-reference.md` gains an image-codec section and the
+5. **Docs parity.** `docs/reference/widget-reference.md` gains an image-codec section and the
    capability table once implemented; the Canvas/book chapter updates ride the book-update
    skill when implementation lands (not by this design row).
 
@@ -317,7 +317,7 @@ fixture tests pass in CI with the feature enabled.
 - **Phase 5 - fallback + docs + examples:** B-128 export coordination implemented or
   explicitly deferred with the `image_svg` refusal in place; a headless walkthrough example
   pair exercising decode -> transform -> encode and an SVG-dependent scene fallback;
-  `docs/widget-reference.md` section; capture needs recorded for the capture lane (captures
+   `docs/reference/widget-reference.md` section; capture needs recorded for the capture lane (captures
   belong to that lane).
 
 The Mock/default-feature phase is the merge gate for everything after it. The implementation

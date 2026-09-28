@@ -5,6 +5,11 @@
 			"label": "Get UTC time",
 			"type": "shell",
 			"command": "powershell -NoProfile -Command \"Get-Date -AsUTC -Format 'yyyy-MM-dd HH:mm:ss'\""
+		},
+		{
+			"label": "test_runner",
+			"type": "shell",
+			"command": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Write-Output 'TASK_TEST_OUTPUT'\""
 		}
 	]
 }

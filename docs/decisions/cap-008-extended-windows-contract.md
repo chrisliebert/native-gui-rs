@@ -269,7 +269,7 @@ as false and the setter returns the typed identifier.
 4. **Deterministic teardown.** Removing a window removes its options; a dismissed popup leaves
    no pending events; `WindowClosed` for an owner is preceded by its popups'
    `PopupDismissed` events.
-5. **Docs parity.** `docs/widget-reference.md` gains a window-capabilities section and the
+5. **Docs parity.** `docs/reference/widget-reference.md` gains a window-capabilities section and the
    support matrix once implemented; the book chapter on windows is updated through the
    book-update skill when the implementation lands (not by this design row).
 
@@ -290,7 +290,7 @@ as false and the setter returns the typed identifier.
 - **Phase 4 - Cocoa:** AppKit mapping (child window, level, style mask, alpha, corner radius),
   compile-verified on the cross lane, runtime evidence queued for the Mac lanes.
 - **Phase 5 - examples + docs:** a window-capabilities example pair (native + headless) under
-  the app-example conventions, `docs/widget-reference.md`, README widget table if a new
+  the app-example conventions, `docs/reference/widget-reference.md`, README widget table if a new
   capability surface is user-facing, capture needs recorded for the L6 capture lane (captures
   themselves belong to that lane).
 - Each phase may be delivered by the implementation row(s) as they are scheduled; the Mock

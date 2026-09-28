@@ -304,7 +304,7 @@ wave - the implementation row must claim that edit explicitly.
 5. **Ordering.** All pointer/gesture events travel the one FIFO event queue - no reordering
    against task, timer, or widget events; inside `run_modal_loop`, scripted events keep
    serving first (B-520).
-6. **Docs parity.** `docs/widget-reference.md` gains a canvas-input section and the
+6. **Docs parity.** `docs/reference/widget-reference.md` gains a canvas-input section and the
    capability table once implemented; the Canvas/book chapter is updated through the
    book-update skill when implementation lands (not by this design row).
 
@@ -328,7 +328,7 @@ wave - the implementation row must claim that edit explicitly.
   rotate), hover tracking areas; compile-verified on the cross lane, runtime evidence queued
   for the Mac lanes.
 - **Phase 5 - examples + docs:** the `stylus` and `touchtest` example pairs (native +
-  headless per the app-example conventions) that this row unblocks, `docs/widget-reference.md`
+  headless per the app-example conventions) that this row unblocks, `docs/reference/widget-reference.md`
   section, and capture needs recorded for the capture lane (captures belong to that lane).
 
 The Mock phase is the merge gate for everything after it; an implementation row should be

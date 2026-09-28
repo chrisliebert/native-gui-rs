@@ -193,7 +193,7 @@ evidence, not as a single big-bang change; the Win32 lane is the critical path.
    tested (frames ⇒ identical legacy events for mouse input).
 3. Per-lane capability rows: GTK stylus/multi-touch, then Win32 pointer stack, each
    with runtime evidence per the testing matrix; Cocoa follows its port rows.
-4. Update Chapter 9 and `docs/widget-reference.md`; add `gui_widget_canvas`-scale
+4. Update Chapter 9 and `docs/reference/widget-reference.md`; add `gui_widget_canvas`-scale
    evidence and a `mock_*` walkthrough for contact streams.
 5. Only then evaluate derived gesture recognition as a separate RFC.
 

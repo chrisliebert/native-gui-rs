@@ -8,9 +8,9 @@
   built.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`help`, `html`, `htlbox`, `vscroll` rows),
   `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4, W1-W12), `docs/backlog.md` (B-084-B-090,
-  B-125, B-126, B-128, B-149, B-170), `docs/widget-expansion-roadmap.md`,
+  B-125, B-126, B-128, B-149, B-170), `docs/roadmaps/widget-expansion-roadmap.md`,
   `docs/roadmaps/product-improvements-roadmap.md`, `src/widgets.rs`, `src/ui.rs`, `src/events.rs`,
-  `src/artprov.rs`, `src/routes.rs`, `docs/widget-reference.md`, example sources.
+  `src/artprov.rs`, `src/routes.rs`, `docs/reference/widget-reference.md`, example sources.
 
 ## 1. Problem statement
 
@@ -163,7 +163,7 @@ three credible adopters, no maintainer path, or default-deny policy cannot be en
 - `docs/backlog.md` - B-084-B-090 (WebView), B-125 (images), B-126 (Canvas text), B-128
   (export), B-149 (UiProxy), B-170 (printing).
 - `src/events.rs` (`LinkActivated`), `src/routes.rs` (`Routes<M>`), `src/artprov.rs`
-  (`IconRole::Help`), `src/widgets.rs` (`DataListItems`), `docs/widget-reference.md`
+  (`IconRole::Help`), `src/widgets.rs` (`DataListItems`), `docs/reference/widget-reference.md`
   (LinkLabel, tooltips, containers/scrolling).
 - Related decision: `docs/decisions/cap-012-rich-text-scope.md` (B-165) - rich-document
   *editing* is delegated; rich *display* for content is this decision's Tier 1/Tier 2 surface.
