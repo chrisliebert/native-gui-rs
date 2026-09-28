@@ -13,7 +13,7 @@ beside ordinary controls.
 - `CanvasSurface`: raw RGBA pixels, shared and clipped.
 - Pointer and keyboard events on a canvas.
 - `VulkanCanvas` and `VulkanCanvasHandle`: the native GPU boundary.
-- Where each lane's canvas lands today, honestly.
+- Where each lane's canvas lands today.
 - Patterns: retained scenes vs immediate repaint, and hit-testing.
 
 ## The retained scene: `CanvasScene`

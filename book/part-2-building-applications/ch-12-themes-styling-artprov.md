@@ -180,7 +180,7 @@ help, preferences) through `SHGetStockIconInfo` shell stock icons — with the
 legacy `IDI_QUESTION` resource covering the one role the shell id set does not —
 GTK looks roles up in the icon theme and falls back to the `-symbolic` rendition
 where a theme ships only that, and Cocoa resolves SF Symbols on macOS 11+ with
-`NSImageName*` assets as the pre-11 fallback. And here, the honesty machinery is at
+`NSImageName*` assets as the pre-11 fallback. And here, the machinery is at
 its sharpest:
 
 - A lane without a native mapping returns `UnsupportedCapability` — it does **not**
@@ -282,7 +282,7 @@ assert!(l10n.missing_keys().iter().any(|k| k == "missing.key"));
 The design decisions are frozen in the module and worth repeating as guidance:
 platform resource formats are never hard-wired into the shared API (unknown input
 passes through unchanged), and plural rules are a small deterministic model rather
-than a full CLDR database — honest scope that travels identically across lanes.
+than a full CLDR database — a scope that travels identically across lanes.
 The families covered today: English-style `one`/`other` (also German, Dutch,
 Spanish, Italian, Portuguese, Swedish), French zero-as-singular, the Slavic
 `one`/`few`/`many` modulo sets (Polish and the East Slavic pair differ on `one`:

@@ -94,7 +94,7 @@ auditable and regressions of quality have a place to be caught.
 Find the chapter owning the affected sources (`meta/SOURCES.md`), verify the current
 behavior against code, apply the smallest correct edit, and add a maintenance entry
 with the evidence. If the correction reveals a *library* gap rather than a book
-error, file a backlog row too — the book's honesty is downstream of the project's,
+error, file a backlog row too — the book's accuracy is downstream of the project's,
 and the backlog is where the project's promises live.
 
 *Sources:* `book/meta/*`, `.github/skills/book-update/SKILL.md`, `AGENTS.md`.

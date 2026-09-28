@@ -1,5 +1,5 @@
 [package]
-name = "nrg-mcp"
+name = "ngrs-mcp"
 version = "1.0.0"
 edition = "2021"
 description = "MCP (Model Context Protocol) stdio server exposing read-only NRG (Native Rust GUI) development knowledge to agent tooling."
@@ -12,5 +12,5 @@ native-gui-rs = { path = "../../crates/native-gui-rs" }
 serde_json = "1.0.151"
 
 [[bin]]
-name = "nrg-mcp"
+name = "ngrs-mcp"
 path = "src/main.rs"

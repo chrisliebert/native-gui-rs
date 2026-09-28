@@ -75,7 +75,7 @@ A few mappings deserve a note because they reveal design decisions:
   deliberately refuses the per-cell metric setters with the typed `data_grid_metrics`
   capability, which the spreadsheet example soft-degrades around (B-362, B-437). The
   file manager chose `ListView` when it needed per-row drag rather than fighting the
-  grid — a legitimate application-level decision the book documents honestly
+  grid — a legitimate application-level decision the book documents
   (Chapter 29).
 - **`ColorDialog` and `FontDialog` do not exist on this lane yet.** They refuse the
   kind with `UnsupportedWidget` until the native mappings land (tracked as `B-095`

@@ -5,7 +5,7 @@ results — the data widget is where your core model meets the user's eyes, and 
 scale, selection, and identity bugs concentrate. This chapter covers the shared
 data-widget family — `DataList`, `ListView`, `TreeView`, `DataGrid` — their models,
 their event contracts, their drag-and-drop integration, and the patterns that keep
-large data sets honest.
+large data sets manageable.
 
 **In this chapter:**
 
