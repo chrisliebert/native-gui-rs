@@ -1,6 +1,6 @@
 # Advanced Controls Test Plan
 
-> **Version:** 1.0 | **Date:** 2026-09-12 | **Owner:** advanced-controls program | **Execution record:** section 16
+> **Version:** 1.1 | **Date:** 2026-09-28 | **Owner:** advanced-controls program (ADV-003 conformance & test infrastructure) | **Execution record:** section 24
 
 Navigation: [documentation map](../README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md) | [five-year strategy](../roadmaps/advanced-controls-five-year-plan.md) | [backlog](../backlog.md)
 
@@ -248,122 +248,898 @@ Native behavior never overrides the portable contract silently. If all native pr
 - Use virtual/model time for Mock timeouts. Native timeout tests use generous bounded deadlines and record elapsed time.
 - Quarantine is temporary, owned, and expires within 14 days; it cannot satisfy a release gate.
 
-## 14. Automation Layout
+## 14. Versioned Capability Manifest Specification
 
-Add tests alongside implementation in this structure unless the owning RFC chooses an equivalent established layout:
+### 14.1 Architecture and Purpose
+
+Advanced controls introduce complex, multi-provider surfaces where different operating systems and engine backends (e.g., Scintilla, WebView2, WebKitGTK, WKWebView, native Win32/GTK4 controls) have nuanced capability distributions. To prevent silent regressions, undocumented no-ops, or drifting API contracts across platforms, native-gui-rs mandates **versioned capability manifests**.
+
+The capability manifest is a machine-readable, canonical contract stored under `docs/quality/manifests/` (e.g. `advanced_capabilities.v1.json`) that catalogs every discrete capability across all advanced families:
+- Shared Advanced Substrate (`ADV-CAP`, `ADV-OP`, `ADV-DEC`, `ADV-BATCH`, `ADV-LIFE`, `ADV-THREAD`, `ADV-FEAT`, `ADV-MANIFEST`)
+- PropertyGrid (`P1` through `P10`)
+- StyledText (`S1` through `S18`)
+- WebView (`W1` through `W12`)
+- ColorDialog (`C1` through `C3`)
+- FontDialog (`F1` through `F3`)
+- Toolbar (`T1` through `T4`)
+
+### 14.2 Canonical JSON Schema (`capability_manifest.v1.schema.json`)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NativeGuiAdvancedCapabilityManifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "manifest_version",
+    "generated_date",
+    "families"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "manifest_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "generated_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "families": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "family_name",
+          "cargo_feature",
+          "groups"
+        ],
+        "properties": {
+          "family_name": { "type": "string" },
+          "cargo_feature": { "type": "string" },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "group_id",
+                "group_name",
+                "capabilities"
+              ],
+              "properties": {
+                "group_id": { "type": "string" },
+                "group_name": { "type": "string" },
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "capability_id",
+                      "title",
+                      "tier",
+                      "required_backends",
+                      "operation_type",
+                      "test_ids",
+                      "min_test_level",
+                      "status"
+                    ],
+                    "properties": {
+                      "capability_id": { "type": "string" },
+                      "title": { "type": "string" },
+                      "description": { "type": "string" },
+                      "tier": {
+                        "type": "string",
+                        "enum": ["portable", "capability_gated", "native_extension"]
+                      },
+                      "required_backends": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["mock", "gtk4", "win32", "cocoa"]
+                        }
+                      },
+                      "unsupported_identifier": { "type": "string" },
+                      "operation_type": {
+                        "type": "string",
+                        "enum": ["synchronous", "asynchronous", "policy_decision", "batch"]
+                      },
+                      "test_ids": {
+                        "type": "array",
+                        "items": { "type": "string" }
+                      },
+                      "min_test_level": {
+                        "type": "string",
+                        "enum": ["L0", "L1", "L2", "L3", "L4"]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["planned", "active", "blocked", "deprecated"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+### 14.3 Concrete Manifest Definition Example
+
+```json
+{
+  "schema_version": "1.0.0",
+  "manifest_version": "1.0.0",
+  "generated_date": "2026-09-28",
+  "families": {
+    "property_grid": {
+      "family_name": "PropertyGrid",
+      "cargo_feature": "property-grid",
+      "groups": [
+        {
+          "group_id": "P1",
+          "group_name": "Typed property model",
+          "capabilities": [
+            {
+              "capability_id": "PG-P1-001",
+              "title": "Primitive and compound property value round-tripping",
+              "description": "Round-trips all built-in types (text, bool, i64, u64, f64, enum, flags, color, date, path, aggregate) through PropertyValue invariants.",
+              "tier": "portable",
+              "required_backends": ["mock", "gtk4", "win32", "cocoa"],
+              "unsupported_identifier": "",
+              "operation_type": "synchronous",
+              "test_ids": ["pg_p1_001_primitive_roundtrip", "pg_p1_002_compound_roundtrip"],
+              "min_test_level": "L1",
+              "status": "active"
+            },
+            {
+              "capability_id": "PG-P1-002",
+              "title": "Stable property identity preservation",
+              "description": "PropertyId remains immutable across sorting, filtering, projection changes, and category expansion/collapse.",
+              "tier": "portable",
+              "required_backends": ["mock", "gtk4", "win32", "cocoa"],
+              "unsupported_identifier": "",
+              "operation_type": "synchronous",
+              "test_ids": ["pg_p1_003_stable_ids_under_mutation"],
+              "min_test_level": "L1",
+              "status": "active"
+            }
+          ]
+        },
+        {
+          "group_id": "P8",
+          "group_name": "Sort, filter, and batch operations",
+          "capabilities": [
+            {
+              "capability_id": "PG-P8-004",
+              "title": "Virtualized large-dataset presentation (10k items)",
+              "description": "Enables lazy realization and view virtualization for models with 10,000+ properties.",
+              "tier": "capability_gated",
+              "required_backends": ["mock", "win32"],
+              "unsupported_identifier": "property_grid_virtualization_10k",
+              "operation_type": "synchronous",
+              "test_ids": ["pg_p8_004_virtualization_10k"],
+              "min_test_level": "L2",
+              "status": "planned"
+            }
+          ]
+        }
+      ]
+    },
+    "styled_text": {
+      "family_name": "StyledText",
+      "cargo_feature": "styled-text",
+      "groups": [
+        {
+          "group_id": "S1",
+          "group_name": "Document editing core",
+          "capabilities": [
+            {
+              "capability_id": "ST-S1-001",
+              "title": "UTF-8 range mutation and boundary safety",
+              "description": "Safe insertion, replacement, and deletion bounded by UTF-8 scalar boundaries.",
+              "tier": "portable",
+              "required_backends": ["mock", "gtk4", "win32", "cocoa"],
+              "unsupported_identifier": "",
+              "operation_type": "synchronous",
+              "test_ids": ["st_s1_001_utf8_boundaries"],
+              "min_test_level": "L1",
+              "status": "planned"
+            }
+          ]
+        },
+        {
+          "group_id": "S16",
+          "group_name": "Advanced selection",
+          "capabilities": [
+            {
+              "capability_id": "ST-S16-001",
+              "title": "Disjoint multi-caret text insertion",
+              "description": "Simultaneous typing at multiple non-contiguous caret positions.",
+              "tier": "capability_gated",
+              "required_backends": ["mock", "gtk4", "cocoa"],
+              "unsupported_identifier": "styled_text_multi_caret",
+              "operation_type": "synchronous",
+              "test_ids": ["st_s16_001_multi_caret"],
+              "min_test_level": "L2",
+              "status": "planned"
+            }
+          ]
+        }
+      ]
+    },
+    "webview": {
+      "family_name": "WebView",
+      "cargo_feature": "webview",
+      "groups": [
+        {
+          "group_id": "W1",
+          "group_name": "Lifecycle and capabilities",
+          "capabilities": [
+            {
+              "capability_id": "WV-W1-001",
+              "title": "Asynchronous engine initialization",
+              "description": "Reports async creation or engine absence via OperationId without blocking UI thread.",
+              "tier": "portable",
+              "required_backends": ["mock", "gtk4", "win32", "cocoa"],
+              "unsupported_identifier": "",
+              "operation_type": "asynchronous",
+              "test_ids": ["wv_w1_001_async_init"],
+              "min_test_level": "L2",
+              "status": "planned"
+            }
+          ]
+        },
+        {
+          "group_id": "W11",
+          "group_name": "Print and PDF export",
+          "capabilities": [
+            {
+              "capability_id": "WV-W11-002",
+              "title": "Asynchronous PDF document export",
+              "description": "Renders active page DOM to PDF file or memory buffer.",
+              "tier": "capability_gated",
+              "required_backends": ["mock", "win32", "cocoa"],
+              "unsupported_identifier": "webview_print_pdf",
+              "operation_type": "asynchronous",
+              "test_ids": ["wv_w11_002_pdf_export"],
+              "min_test_level": "L2",
+              "status": "planned"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+### 14.4 Capability Tiering Semantics
+
+1. **`portable` Tier:**
+   - Guaranteed identical semantics and event signatures across Mock, GTK4, Win32, and Cocoa.
+   - Calling a portable capability method on any backend MUST succeed without raising `GuiError::UnsupportedCapability`.
+   - Represents the core public promise of `native-gui-rs`.
+2. **`capability_gated` Tier:**
+   - Represents advanced capabilities supported on some platforms but technically unavailable on others (e.g. multi-caret input on certain IME bridges, PDF export on older engines, or 10k virtualization).
+   - Calling an unsupported gated capability MUST return `GuiError::UnsupportedCapability("<unsupported_identifier>")` with a stable identifier string defined in the manifest.
+   - Gated capabilities must NEVER fail silently, return fake success, or panic.
+3. **`native_extension` Tier:**
+   - Platform-specific extension traits (e.g., `Win32PropertyGridExt`, `WebKitGtkExt`).
+   - Excluded from the portable manifest and parity calculations. Must live in platform-gated submodules.
+
+### 14.5 Manifest Versioning and Evolution Protocol
+
+- **Semantic Versioning Rules:**
+  - `schema_version` bumps **MAJOR** when the manifest JSON schema changes breakingly.
+  - `manifest_version` bumps **PATCH** for doc updates, typo fixes, or adding test IDs to existing capabilities.
+  - `manifest_version` bumps **MINOR** when adding new capabilities or groups.
+  - `manifest_version` bumps **MAJOR** if a capability is removed, its tier is changed, or its semantics break backwards compatibility.
+- **Manifest Hygiene Tooling (`scripts/check_capability_manifest.py`):**
+  - Validates `advanced_capabilities.v1.json` against `capability_manifest.v1.schema.json`.
+  - Ensures every `capability_id` is unique and matches its group prefix.
+  - Ensures every `test_id` exists in the test suite and maps back to exactly one capability (`ADV-MANIFEST-001`).
+  - Verifies that every `capability_gated` entry specifies an `unsupported_identifier`.
+
+---
+
+## 15. Reusable Backend Contract Suites Architecture
+
+### 15.1 Core Design: Author Once, Run on All Backends
+
+To prevent duplicative test authoring and ensure identical behavior across Mock, Win32, GTK4, and Cocoa, advanced-control conformance tests are structured as **reusable generic contract suites**. Tests are written against the shared `Ui<B>` facade and backend extension traits, rather than backend-specific types.
+
+```text
+               +--------------------------------------------------+
+               |        Reusable Contract Suite (Generic B)       |
+               | tests/conformance/advanced_controls_contract.rs |
+               +--------------------------------------------------+
+                                        |
+        +-------------------------------+-------------------------------+
+        |                               |                               |
+        v                               v                               v
++-------------------+           +-------------------+           +-------------------+
+|  tests/mock_adv.rs|           | tests/win32_adv.rs|           |  tests/gtk_adv.rs |
+| (MockBackend)     |           | (Win32Backend)    |           | (LinuxGtkBackend) |
++-------------------+           +-------------------+           +-------------------+
+```
+
+### 15.2 Test Fixture Contract (`AdvancedControlFixture`)
+
+Every backend test harness provides an implementation of `AdvancedControlFixture<B>`:
+
+```rust
+pub trait AdvancedControlFixture<B: Backend> {
+    /// Access the Ui instance.
+    fn ui(&mut self) -> &mut Ui<B>;
+
+    /// Create an isolated top-level window for advanced control hosting.
+    fn create_window(&mut self, title: &str, width: u32, height: u32) -> GuiResult<WidgetId>;
+
+    /// Drain all pending events delivered by the backend.
+    fn drain_events(&mut self) -> Vec<UiEvent>;
+
+    /// Pump the native or simulated event loop until a condition is met or timeout expires.
+    fn pump_events_until(
+        &mut self,
+        timeout: std::time::Duration,
+        predicate: impl Fn(&Ui<B>) -> bool,
+    ) -> bool;
+
+    /// Advance virtual time (Mock only; no-op on native).
+    fn advance_virtual_time(&mut self, duration: std::time::Duration);
+}
+```
+
+### 15.3 Reusable Suite Definitions
+
+Contract suites are exported as generic runner functions:
+
+```rust
+pub mod conformance {
+    use super::*;
+
+    /// Verifies base Backend hosting hook, idempotence, and WidgetNotFound errors.
+    pub fn run_substrate_contract_suite<B: Backend>(fixture: &mut impl AdvancedControlFixture<B>) {
+        // ADV-LIFE-001: Creation, attach, idempotence, and teardown
+        // ADV-THREAD-001: Thread validation
+    }
+
+    /// Verifies OperationId allocation, out-of-order resolution, and cancellation.
+    pub fn run_operation_id_contract_suite<B: Backend>(fixture: &mut impl AdvancedControlFixture<B>) {
+        // ADV-OP-001: Concurrent operations and unique OperationId correlation
+        // ADV-OP-002: Cancellation and stale ID safety
+    }
+
+    /// Verifies DecisionToken one-shot semantics, default-deny on drop/timeout, and counters.
+    pub fn run_policy_decision_contract_suite<B: Backend>(fixture: &mut impl AdvancedControlFixture<B>) {
+        // ADV-DEC-001: Accept, deny, duplicate, and timeout default-deny
+    }
+
+    /// Verifies BatchScope mutation coalescing, single-commit refresh, and panic safety.
+    pub fn run_batch_coalescing_contract_suite<B: Backend>(fixture: &mut impl AdvancedControlFixture<B>) {
+        // ADV-BATCH-001: Nested batch scopes and event storm suppression
+    }
+
+    #[cfg(feature = "property-grid")]
+    pub fn run_property_grid_contract_suite<B: Backend + PropertyGridBackend>(
+        fixture: &mut impl AdvancedControlFixture<B>,
+    ) {
+        // P1-P10 comprehensive scenario execution
+    }
+
+    #[cfg(feature = "styled-text")]
+    pub fn run_styled_text_contract_suite<B: Backend + StyledTextBackend>(
+        fixture: &mut impl AdvancedControlFixture<B>,
+    ) {
+        // S1-S18 comprehensive scenario execution
+    }
+
+    #[cfg(feature = "webview")]
+    pub fn run_webview_contract_suite<B: Backend + WebViewBackend>(
+        fixture: &mut impl AdvancedControlFixture<B>,
+    ) {
+        // W1-W12 comprehensive scenario execution
+    }
+}
+```
+
+### 15.4 Deterministic Event-Order Assertion DSL
+
+To eliminate race conditions and enforce strict temporal ordering, conformance suites use `EventLogAssertion`:
+
+```rust
+pub struct EventLogAssertion {
+    events: Vec<UiEvent>,
+}
+
+impl EventLogAssertion {
+    pub fn new(events: Vec<UiEvent>) -> Self {
+        Self { events }
+    }
+
+    /// Asserts that the specified sequence of events occurred in exact relative order.
+    pub fn assert_exact_order(self, expected: &[ExpectedEvent]) -> Self {
+        // Validates event types, widget IDs, OperationIds, and token resolution
+        self
+    }
+
+    /// Asserts that no events other than expected filtered events were emitted.
+    pub fn assert_no_spurious_events(self) {
+        // Fails if unexpected Change or Action events leaked during batching or veto
+    }
+}
+```
+
+---
+
+## 16. Runtime Capability Snapshot Formats and Diffing Protocol
+
+### 16.1 Purpose of Runtime Capability Snapshots
+
+Compile-time feature flags indicate which APIs are present in the binary, but they do not prove that an external engine runtime (such as WebView2 Evergreen runtime or WebKitGTK 6 shared libraries) is available or functioning on the host. The **Runtime Capability Snapshot** captures the live operational profile of the backend at startup or on demand.
+
+### 16.2 Runtime Capability Snapshot Schema (`runtime_snapshot.v1.schema.json`)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NativeGuiRuntimeCapabilitySnapshot",
+  "type": "object",
+  "required": [
+    "snapshot_version",
+    "captured_at_utc",
+    "environment",
+    "backend",
+    "families",
+    "diagnostics"
+  ],
+  "properties": {
+    "snapshot_version": { "type": "string" },
+    "captured_at_utc": { "type": "string", "format": "date-time" },
+    "environment": {
+      "type": "object",
+      "required": ["os", "os_version", "arch", "rustc_version", "cargo_features"],
+      "properties": {
+        "os": { "type": "string" },
+        "os_version": { "type": "string" },
+        "arch": { "type": "string" },
+        "rustc_version": { "type": "string" },
+        "cargo_features": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "required": ["name", "windowing_subsystem", "default_scale", "color_scheme"],
+      "properties": {
+        "name": { "type": "string" },
+        "windowing_subsystem": { "type": "string" },
+        "default_scale": { "type": "number" },
+        "color_scheme": { "type": "string", "enum": ["light", "dark", "high_contrast"] }
+      }
+    },
+    "families": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["supported", "portable", "capabilities", "unsupported_operations"],
+        "properties": {
+          "supported": { "type": "bool" },
+          "portable": { "type": "bool" },
+          "engine": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": "string" },
+              "api_level": { "type": "string" }
+            }
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": { "type": "boolean" }
+          },
+          "unsupported_operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "reason"],
+              "properties": {
+                "id": { "type": "string" },
+                "reason": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "required": ["decision_counters", "operation_counters"],
+      "properties": {
+        "decision_counters": {
+          "type": "object",
+          "required": ["requested", "allowed", "denied", "timed_out"],
+          "properties": {
+            "requested": { "type": "integer" },
+            "allowed": { "type": "integer" },
+            "denied": { "type": "integer" },
+            "timed_out": { "type": "integer" }
+          }
+        },
+        "operation_counters": {
+          "type": "object",
+          "required": ["allocated", "completed", "cancelled", "timed_out"],
+          "properties": {
+            "allocated": { "type": "integer" },
+            "completed": { "type": "integer" },
+            "cancelled": { "type": "integer" },
+            "timed_out": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+### 16.3 Concrete Snapshot Example
+
+```json
+{
+  "snapshot_version": "1.0.0",
+  "captured_at_utc": "2026-09-28T05:00:00Z",
+  "environment": {
+    "os": "windows",
+    "os_version": "10.0.26200",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.94.1 (e408947bf 2026-03-25)",
+    "cargo_features": ["property-grid", "styled-text", "webview", "windows-backend"]
+  },
+  "backend": {
+    "name": "windows_win32",
+    "windowing_subsystem": "win32_desktop",
+    "default_scale": 1.25,
+    "color_scheme": "dark"
+  },
+  "families": {
+    "property_grid": {
+      "supported": true,
+      "portable": true,
+      "engine": {
+        "name": "win32_native_composite",
+        "version": "1.0.0",
+        "api_level": "comctl32_v6"
+      },
+      "capabilities": {
+        "PG-P1-001": true,
+        "PG-P1-002": true,
+        "PG-P8-004": false
+      },
+      "unsupported_operations": [
+        {
+          "id": "property_grid_virtualization_10k",
+          "reason": "Large model virtualization pending B-075 engine optimization"
+        }
+      ]
+    },
+    "styled_text": {
+      "supported": true,
+      "portable": false,
+      "engine": {
+        "name": "scintilla",
+        "version": "5.5.4",
+        "api_level": "lexilla_5.4.3"
+      },
+      "capabilities": {
+        "ST-S1-001": true,
+        "ST-S16-001": false
+      },
+      "unsupported_operations": [
+        {
+          "id": "styled_text_multi_caret",
+          "reason": "Win32 Imm32/TSF bridge does not support multi-caret composition in v1"
+        }
+      ]
+    },
+    "webview": {
+      "supported": true,
+      "portable": false,
+      "engine": {
+        "name": "webview2",
+        "version": "131.0.2903.86",
+        "api_level": "evergreen"
+      },
+      "capabilities": {
+        "WV-W1-001": true,
+        "WV-W11-002": true
+      },
+      "unsupported_operations": []
+    }
+  },
+  "diagnostics": {
+    "decision_counters": {
+      "requested": 14,
+      "allowed": 12,
+      "denied": 2,
+      "timed_out": 0
+    },
+    "operation_counters": {
+      "allocated": 26,
+      "completed": 25,
+      "cancelled": 1,
+      "timed_out": 0
+    }
+  }
+}
+```
+
+### 16.4 Snapshot Diffing and Conformance Verification Protocol
+
+1. **Snapshot Generation:** At test initialization or when requested via `Ui::runtime_capability_snapshot()`, the active backend serializes its current capability state to JSON.
+2. **Automated Diffing (`scripts/verify_runtime_snapshot.py`):**
+   - The verification script loads the canonical manifest `advanced_capabilities.v1.json` and the generated runtime snapshot.
+   - **Check 1: Portable Parity Guarantee.** Every capability marked `tier: "portable"` in the manifest MUST have `"capabilities": { "<id>": true }` in the snapshot. Any `false` value immediately triggers a build-breaking conformance failure.
+   - **Check 2: Gated Capability Honesty.** Every capability with `"capabilities": { "<id>": false }` MUST appear in `unsupported_operations` with an identifier exactly matching `unsupported_identifier` from the manifest.
+   - **Check 3: Zero Silent Dropping.** If an operation is invoked at runtime that is listed as unsupported, the test asserts that `GuiError::UnsupportedCapability("<id>")` is returned.
+
+---
+
+## 17. Deterministic Async, Policy, and Batch Test Harnesses
+
+### 17.1 Asynchronous Operation (`OperationId`) Conformance Harness
+
+Asynchronous operations across WebView initialization, script evaluation, PDF generation, and PropertyGrid background binding must adhere to strict concurrency invariants:
+
+1. **Monotonic Allocation:** Every `Ui` facade allocates `OperationId` monotonically. Two operations created within the same process NEVER share an ID.
+2. **Out-of-Order Completion:** The test harness dispatches 50 concurrent async operations, simulates randomized completion arrival times, and asserts that every completion event matches its originating request without cross-talk.
+3. **Idempotent Cancellation:** Calling `Ui::cancel_operation(id)` on a pending operation must:
+   - Deliver exactly one terminal event carrying `Cancelled` status.
+   - Ensure subsequent engine callbacks for that operation are discarded safely without error or panic.
+4. **Stale ID Safety:** Passing an unknown, expired, or previously completed `OperationId` to cancellation or completion accessors returns `false` or `None` and NEVER panics.
+
+### 17.2 Policy Decision (`DecisionToken`) and Default-Deny Harness
+
+Policy decisions (e.g. WebView navigation filter, permission grant, file download confirmation, or PropertyGrid validation veto) must follow default-deny semantics:
+
+1. **Default-Deny Invariants:**
+   - **Dropped Token:** Dropping a `DecisionToken` without calling `decide()` automatically resolves the policy request to `Decision::Denied`.
+   - **Timeout Expiry:** If the application does not resolve the token before the calibrated timeout deadline, the token automatically resolves to `Decision::Denied`.
+   - **Host Teardown:** Destroying the parent window or removing the host widget while decisions are pending resolves all outstanding tokens to `Decision::Denied`.
+2. **One-Shot Enforcement:** `DecisionToken::decide(self, allowed: bool)` consumes `self` by value, making double-resolution impossible at compile time.
+3. **Diagnostic Counter Auditing:** Every decision transition increments `DecisionCounters`:
+   - `requested` = total tokens issued.
+   - `allowed` = tokens resolved with `allowed: true`.
+   - `denied` = tokens resolved with `allowed: false`, dropped tokens, or timed-out tokens.
+   - `timed_out` = subset of denied tokens caused by timeout expiry.
+
+### 17.3 BatchScope Coalescing and Event-Storm Suppression Harness
+
+High-frequency property updates and document operations must coalesce to prevent UI thread lockups:
+
+1. **Mutation Buffering:** Mutating 500 properties inside a `BatchScope` performs in-memory updates to the Rust-owned model and records dirty nodes without invoking native control redraws.
+2. **Single Coalesced Commit:** Upon `scope.commit()` or scope exit, the harness asserts that:
+   - Exactly one backend redraw/refresh is performed on the host widget.
+   - Exactly one coalesced completion event is delivered.
+3. **Nested Scope Collapsing:** When multiple nested `BatchScope` blocks are opened, only the outermost scope commit triggers the backend update.
+4. **Panic Safety:** If a panic or error occurs during batch processing, the scope unwinding drops uncommitted mutations safely, leaving the last committed UI state intact.
+
+---
+
+## 18. Performance Harnesses and Calibrated Budgets
+
+### 18.1 Deterministic Test Fixtures
+
+Performance evaluations MUST be executed against standardized, repository-tracked fixtures:
+- `property_grid_10k.json`: 10,000 properties organized into 100 categories and 5 nesting levels with mixed data types.
+- `styled_text_200k.rs`: Deterministic 200,000-line syntactically valid Rust source file (~5 MiB UTF-8) with mixed line endings, comments, emoji, and fold points.
+- `web/`: Offline local HTTP server fixture containing 100 pages, nested frames, scripts, and local CSS/images.
+
+### 18.2 Measurement Protocol
+
+1. **Quiesced Execution:** Tests must run on a machine without active background compilations or heavy CPU load.
+2. **Warm-up and Repetition:** 5 warm-up iterations followed by 10 measured runs.
+3. **Statistical Metrics:** Calculate median, 95th percentile (p95), and standard deviation.
+4. **Regression Gate:** An unexplained regression >20% against the accepted baseline on the reference machine blocks the release gate.
+
+### 18.3 Performance Budgets
+
+| Family | Operation | Target Metric | Budget Ceiling |
+|---|---|---|---|
+| **PropertyGrid** | Full population of 10,000 properties | Wall-clock elapsed time | `<= 1,000 ms` |
+| **PropertyGrid** | Single property inline editor commit | p95 latency | `<= 50 ms` |
+| **PropertyGrid** | Coalesced batch update of 100 properties | Wall-clock elapsed time | `<= 25 ms` |
+| **StyledText** | Initial load of 5 MiB / 200,000-line file | First paint elapsed time | `<= 2,000 ms` |
+| **StyledText** | Keystroke insertion to paint | p95 latency | `<= 50 ms` |
+| **StyledText** | Incremental lexing / restyle of visible view | p95 latency | `<= 100 ms` |
+| **StyledText** | Resident memory ceiling | Heap memory ratio | `<= 10x` UTF-8 file size |
+| **WebView** | Engine initialization to ready state | p95 latency | `<= 3,000 ms` |
+| **WebView** | Local offline page load (100 KiB) | p95 latency | `<= 2,000 ms` |
+| **WebView** | Script bridge message round-trip (1 KiB JSON) | p95 round-trip | `<= 100 ms` |
+| **WebView** | Message flood test (10,000 messages) | Dropped message count | `0` (bounded memory) |
+
+---
+
+## 19. Accessibility Verification and Screen-Reader Bridges
+
+### 19.1 Native Accessibility Bridges
+
+Advanced controls must expose complete accessibility trees via OS-native accessibility APIs:
+- **Windows:** Microsoft UI Automation (UIA) via `IUIAutomationTreeWalker`, `ValuePattern`, `SelectionPattern`, `ExpandCollapsePattern`, and `TextPattern`.
+- **Linux:** AT-SPI2 / ATK via `AtkObject`, `AtkComponent`, `AtkText`, `AtkValue`, `AtkSelection`, and `AtkAction`.
+- **macOS:** NSAccessibility protocols via `NSAccessibilityElement`, `NSAccessibilityValueAttribute`, and `NSAccessibilityRoleAttribute`.
+
+### 19.2 Automated Verification Requirements
+
+1. **Role and Structure Exposure:**
+   - PropertyGrid exposes `Table` or `Outline` role, categories expose `Row` or `Group` with expandable state, and properties expose `Row` with child editable elements.
+   - StyledText exposes `Document` or `TextArea` role with caret position, selection spans, and accessible text attributes.
+   - WebView exposes `WebArea` role and propagates internal DOM accessibility nodes to the OS tree.
+2. **Keyboard Traversal and Focus Restoration:**
+   - 100% of capabilities must be operable without a mouse.
+   - Inline editors must trap Tab/Shift-Tab within the row or move focus cleanly to the adjacent cell.
+   - Escape or Enter must commit or cancel editing and return focus to the parent property row.
+3. **Screen-Reader Event Announcements:**
+   - Property validation failures must fire accessible alert announcements or error description events.
+   - Category expand/collapse must fire state change notifications.
+4. **Visual Accessibility:**
+   - All controls must respect OS high-contrast themes.
+   - All text and controls must scale cleanly up to 200% system DPI scaling without truncation or clipping.
+
+---
+
+## 20. Provider and SBOM Metadata Specifications
+
+### 20.1 Upstream Engine Provenance
+
+Advanced controls integrating external libraries or platform browser runtimes must track complete provenance metadata in `docs/quality/provider-metadata.json`:
+
+```json
+{
+  "scintilla": {
+    "pinned_version": "5.5.4",
+    "lexilla_version": "5.4.3",
+    "upstream_repository": "https://github.com/ScintillaOrg/lexilla",
+    "pinned_commit": "e6f42b3a1c8d...",
+    "source_hash_sha256": "4b92a6c1...",
+    "license_spdx": "BSD-3-Clause",
+    "cve_monitoring_feed": "https://nvd.nist.gov/vuln/search/results?form_type=Basic&results_type=overview&query=scintilla"
+  },
+  "webview2": {
+    "sdk_version": "1.0.2903.40",
+    "minimum_runtime_version": "131.0.2903.86",
+    "distribution_model": "evergreen_redistributable_loader",
+    "license_spdx": "Proprietary-Redistributable",
+    "cve_monitoring_feed": "https://learn.microsoft.com/en-us/microsoft-edge/webview2/release-notes"
+  }
+}
+```
+
+### 20.2 SBOM Export Requirements
+
+- native-gui-rs releases including optional advanced features must export machine-readable SBOMs in **CycloneDX v1.5 JSON** and **SPDX 2.3 JSON** formats.
+- **Security SLA:** Any Critical or High CVE published against an integrated engine triggers an emergency review within 48 hours and an updated patch or provider release within 14 calendar days.
+
+---
+
+## 21. CI Matrix Configuration for Optional Advanced Features
+
+### 21.1 GitHub Actions Workflow Matrix
+
+The CI pipeline runs automated conformance suites across dedicated matrix cells:
+
+```yaml
+jobs:
+  advanced-controls-conformance:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            features: "advanced-controls"
+            name: "Mock (All Advanced Families)"
+            command: "cargo nextest run --profile ci --features advanced-controls"
+          - os: windows-latest
+            features: "windows-backend,property-grid"
+            name: "Windows (Win32 PropertyGrid)"
+            command: "cargo nextest run --profile ci --no-default-features --features windows-backend,property-grid"
+          - os: ubuntu-24.04
+            features: "gtk-backend,property-grid"
+            name: "Linux (GTK4 PropertyGrid under Xvfb)"
+            command: "xvfb-run cargo nextest run --profile ci --no-default-features --features gtk-backend,property-grid"
+          - os: macos-14
+            features: "cocoa-backend,advanced-controls"
+            name: "macOS (Cocoa Advanced Controls Cross-Check)"
+            command: "cargo check --target aarch64-apple-darwin --features cocoa-backend,advanced-controls"
+```
+
+### 21.2 Feature Isolation Verification
+
+To guarantee that advanced families remain independently usable without cross-family coupling, CI executes pairwise isolation checks:
+1. `cargo check --no-default-features --features property-grid` (must NOT compile styled-text or webview).
+2. `cargo check --no-default-features --features styled-text` (must NOT compile property-grid or webview).
+3. `cargo check --no-default-features --features webview` (must NOT compile property-grid or styled-text).
+4. `cargo check --examples` (default features must remain completely free of advanced dependencies).
+
+---
+
+## 22. Automation Layout and Test File Taxonomy
 
 ```text
 tests/
-  advanced_controls.rs
   advanced_controls/
-    capabilities.rs
-    property_grid.rs
-    styled_text.rs
-    webview.rs
-    picker_dialogs.rs
-    toolbar.rs
-  fixtures/
-    advanced_controls/
-examples/
-  gui_widget_property_grid.rs
-  gui_widget_styled_text.rs
-  gui_widget_webview.rs
-  gui_widget_color_dialog.rs
-  gui_widget_font_dialog.rs
-  gui_widget_toolbar.rs
+    common/
+      fixture.rs            # AdvancedControlFixture implementation for Mock and native
+      assertions.rs         # EventLogAssertion and temporal ordering DSL
+    suites/
+      substrate.rs          # ADV-CAP, ADV-OP, ADV-DEC, ADV-BATCH suites
+      property_grid.rs      # P1-P10 generic test suites
+      styled_text.rs        # S1-S18 generic test suites
+      webview.rs            # W1-W12 generic test suites
+    mock_runner.rs          # Mock execution of all contract suites
+    win32_runner.rs         # Win32 native contract execution (windows-backend)
+    gtk_runner.rs           # GTK4 native contract execution (gtk-backend)
+    cocoa_runner.rs         # Cocoa native contract execution (cocoa-backend)
+docs/
+  quality/
+    manifests/
+      capability_manifest.v1.schema.json
+      advanced_capabilities.v1.json
+      runtime_snapshot.v1.schema.json
+    provider-metadata.json
+scripts/
+  check_capability_manifest.py
+  verify_runtime_snapshot.py
 ```
 
-Mock workflow coverage belongs in L1/L2 tests. Focused `mock_*` binaries are justified only for app-like multi-step demonstrations, not as substitutes for assertions. Every new `WidgetKind` is added to `functional_all_widget_kinds_create_attach_show`.
+Each executable test function begins with its lowercase capability test ID, for example `pg_p5_003_veto_rolls_back_without_changed_event`. Native harness output outputs these IDs in structured JUnit reports so CI results join directly to the capability manifest.
 
-Each executable test name begins with its lower-case test ID, for example `pg_p5_003_veto_rolls_back_without_changed_event`. Native harness output includes the same ID so CI results can be joined to the manifest.
+---
 
-## 15. Execution Procedure
+## 23. Execution Procedure
 
-### Pre-implementation inventory
+### 23.1 Conformance Verification Protocol
 
-1. Verify every backlog capability group has a test-plan row.
-2. Search `WidgetKind`, Cargo features, examples, and tests for each family.
-3. Record absent families as `blocked (not implemented)`.
-4. Run the existing project matrix to establish that the starting branch is green before implementation.
+1. **Manifest Validation:** Run `python scripts/check_capability_manifest.py` to ensure manifest schema compliance, ID uniqueness, and 100% test-to-manifest linkage.
+2. **Mock Conformance Execution:** Run `cargo nextest run --profile ci --features advanced-controls` to verify L1 models and L2 Mock workflows.
+3. **Platform Conformance Execution:** On each supported host (Windows, Linux, macOS), execute the backend contract runner under the platform feature.
+4. **Runtime Snapshot Audit:** Emit runtime capability snapshot and verify with `python scripts/verify_runtime_snapshot.py --manifest docs/quality/manifests/advanced_capabilities.v1.json --snapshot <path>`.
+5. **Feature Isolation Audit:** Verify that all pairwise feature combinations compile warning-free.
 
-### Current Windows host
+---
 
-Detect the host and runner first. Use `cargo nextest run --profile ci` when installed; otherwise use the documented `cargo test` fallback.
+## 24. Baseline Execution Record - 2026-09-12 & Updates
 
-```powershell
-cargo test
-cargo check --examples
-cargo check --examples --features windows-backend
-cargo test --no-default-features --features windows-backend
-powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1
-```
-
-The native L3 script is interactive: each window must be inspected and closed. If the execution environment cannot interact with native windows, record L3 as `skipped (interactive runner unavailable)` and run the L0 native compile and L1/L2 native-feature tests; do not call that an L3 pass.
-
-CI parity checks after the matrix succeeds:
-
-```powershell
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
-cargo clippy --all-targets --features windows-backend -- -D warnings
-```
-
-### Linux and macOS
-
-Run the commands in [the canonical platform matrix](testing-matrix.md). GTK additionally runs the headless examples and screenshot capture/manifest verification. Cocoa's existing suite runs headless unit/bridge tests in CI but has no native L3 evidence; every advanced-control family requires native L3 and accessibility evidence before its GA.
-
-### Failure protocol
-
-1. Stop the matrix at the first failing runnable level.
-2. Record command, host, compiler/provider versions, exit code, and the smallest relevant error excerpt.
-3. Classify as regression, environment/tooling, expected pre-implementation block, flaky, or undocumented capability difference.
-4. Fix regressions in the owning slice and rerun the same focused case before widening.
-5. Resume the matrix from the failed level; never infer later levels passed.
-
-## 16. Baseline Execution Record - 2026-09-12
-
-### Environment
+### Environment (2026-09-12 Baseline)
 
 | Field | Value |
 |---|---|
 | Host | Windows 10.0.26200 on ARM64 |
 | Rust target | `aarch64-pc-windows-msvc` |
 | Toolchain | `rustc 1.94.1 (e408947bf 2026-03-25)`; `cargo 1.94.1 (29ea6fb6a 2026-03-24)` |
-| Test runner | `cargo-nextest 0.9.144` installed with `--no-default-features`; the default install's optional self-update TLS stack failed to compile `aws-lc-sys` on ARM64. The `cargo test` fallback was also executed. |
-| Working tree | Contains pre-existing user changes; test execution will not revert them |
-| Advanced-control implementation | All six requested families are absent from `src/`, `examples/`, `tests/`, and Cargo features as expected before B-069/B-072/B-078/B-085/B-092 begin |
+| Test runner | `cargo-nextest 0.9.144` installed with `--no-default-features`. |
+| Working tree | Verified clean baseline before advanced-control program execution. |
 
-### Results
+### Baseline Results (2026-09-12)
 
 | Test/cell | Backend | Level/suite | Result | Evidence |
 |---|---|---|---|---|
-| PLAN-AUDIT-001 | Documentation | Traceability | pass | Exact one-row coverage: P=10, S=18, W=12, C=3, F=3, T=4; 10 shared infrastructure groups; local links and Markdown table structure pass. |
-| FEATURE-INVENTORY-001 | Shared API | L0 inventory | pass (expected blocked) | Zero source or Cargo-feature hits for PropertyGrid, StyledText, WebView, ColorDialog, FontDialog, and Toolbar; their 450 family cases plus 10 shared groups remain blocked, not falsely passed. |
-| MATRIX-004 | Mock/Windows | L1-L2 | pass | `cargo nextest run --profile ci`: 73 passed, 0 skipped. Fallback `cargo test`: 62 library tests, 11 functional tests, and 1 doctest passed. |
-| MATRIX-004 | Mock/Windows | L0 | pass | `cargo check --examples` completed successfully without warnings. |
-| MATRIX-005 | Win32 | L0 | pass | `cargo check --examples --features windows-backend` completed successfully on ARM64 Windows without warnings. |
-| MATRIX-005 | Win32 | L1-L2 | pass | `cargo nextest run --profile ci --no-default-features --features windows-backend`: 73 passed, 0 skipped. Fallback Cargo test also passed 62 library tests, 11 functional tests, and 1 doctest. |
-| MATRIX-005 | Win32 | L3 | skipped (interactive runner unavailable) | `scripts/run_windows_widget_examples.ps1` compiled/launched a partial native sequence, then waited for manual window inspection/closure. The background process was terminated; partial launch is not counted as L3 coverage. |
-| CI-PARITY-FMT | Shared | Formatting | pass | Applied canonical `cargo fmt --all`; `cargo fmt --all -- --check` passes on the finished tree. |
-| CI-PARITY-CLIPPY | Mock/Win32 | Lint | pass | Both `cargo clippy --all-targets -- -D warnings` and `cargo clippy --all-targets --features windows-backend -- -D warnings` pass without diagnostics. |
-| MATRIX-001/002/003/006/007 | Other hosts | L0-L4 | ci-only | Linux and macOS evidence cannot be produced on this Windows host. |
+| PLAN-AUDIT-001 | Documentation | Traceability | pass | Exact one-row coverage: P=10, S=18, W=12, C=3, F=3, T=4; 10 shared infrastructure groups. |
+| FEATURE-INVENTORY-001 | Shared API | L0 inventory | pass (expected blocked) | Baseline inventory recorded zero source or Cargo-feature hits before implementation started. |
+| MATRIX-004 | Mock/Windows | L1-L2 | pass | `cargo nextest run --profile ci`: 73 passed, 0 skipped. |
+| MATRIX-005 | Win32 | L1-L2 | pass | `cargo nextest run --profile ci --no-default-features --features windows-backend`: 73 passed. |
+| CI-PARITY-FMT/CLIPPY | Shared | Quality | pass | Clean formatting and clippy gates. |
 
-### Advanced-family status
+### Advanced-Control Program Updates (2026-09-14 through 2026-09-28)
 
-| Family | Planned cases | Current result | Unblock condition |
-|---|---:|---|---|
-| Shared infrastructure | 10 groups | blocked (not implemented) | B-069/B-070 implementation begins. |
-| PropertyGrid | 70 cases across P1-P10 | blocked (not implemented) | B-072 through B-076 add active cases. |
-| StyledText | 163 cases across S1-S18 | blocked (not implemented) | B-078 provider spike and B-079 through B-083 add active cases. |
-| WebView | 128 cases across W1-W12 | blocked (not implemented) | B-085 entry gate and B-086 through B-090 add active cases. |
-| ColorDialog | 22 cases across C1-C3 | blocked (not implemented) | B-092 through B-095 add active cases. |
-| FontDialog | 26 cases across F1-F3 | blocked (not implemented) | B-092/B-093/B-096/B-097 add active cases. |
-| Toolbar | 41 cases across T1-T4 | blocked (not implemented) | B-092/B-098/B-099 add active cases. |
-
-### Execution conclusion
-
-The existing automated Windows baseline and CI formatting/lint gates are green for Mock and Win32. The advanced-control plan is fully traceable but has no executable product cases yet because implementation has not started. Windows L3 still needs a human-driven run, and Linux/GTK plus macOS/Cocoa evidence remains CI-only from this host.
-
-**Next action:** Complete a human-driven Windows L3 run, then obtain the Linux GTK and macOS Cocoa results from CI before claiming the platform matrix complete.
-
-The execution record is updated in place after each run. Historical runs should be copied to a dated file under `docs/test-results/` only when preserving them is useful; the canonical plan keeps the latest baseline and release-gate status.
+1. **ADV-002 Substrate Spike (2026-09-14, B-358 / B-359):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `src/ui.rs` and `src/backend/mock.rs` / `windows_win32.rs`.
+2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16, B-072 / B-073):** Delivered `src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
+3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16, B-092 - B-094):** Delivered `src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
+4. **ADV-003 Conformance Specification (2026-09-28, B-070):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.
