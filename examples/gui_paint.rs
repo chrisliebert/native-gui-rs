@@ -407,7 +407,7 @@ fn native_main() {
     }
 
     let open_chooser = ui
-        .create(WidgetKind::FileChooserDialog, Some("Open Image…"))
+        .create(WidgetKind::FileChooserDialog, Some("Open Image"))
         .expect("file chooser");
     ui.set_size(open_chooser, 130, 30).expect("chooser size");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
