@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Mobile targets (Android, iOS) are permanently excluded from native-gui-rs to preserve desktop workstation control fidelity and perfection.
+Canonical current platform/backend test matrix for `native-gui-rs`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The detailed plan behind the matrix is `plan/infrastructure-testing-matrix-1.md`; the workflow is `.github/workflows/ci.yml`. Mobile targets (Android, iOS) are permanently excluded from native-gui-rs to preserve desktop workstation control fidelity and perfection. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
 
 ## Test levels
 
@@ -18,7 +18,7 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MATRIX-001 | ubuntu-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | `target/nextest/ci/junit.xml` | Live |
 | MATRIX-002 | ubuntu-latest | GTK4 (X11) | `gtk-backend` | L0–L4 | `cargo check --examples --features gtk-backend`; `cargo nextest run --profile ci --no-default-features --features gtk-backend`; `bash scripts/run_widget_examples_headless.sh`; `bash scripts/capture_gui_widget_screenshots.sh`; `bash scripts/verify_screenshot_manifest.sh`; `bash scripts/capture_linux_canvas_scene_evidence.sh` | junit + `docs/screenshots/linux/widgets/*.png` + `docs/screenshots/widgets/manifest.json` | Live |
-| MATRIX-003 | ubuntu-latest | GTK4 (Wayland) | `gtk-backend` | L0–L3 | `cargo check --examples --features gtk-backend` under `weston`/`wayland` headless | junit | Deferred |
+| MATRIX-003 | ubuntu-latest | GTK4 (Wayland) | `gtk-backend` | L0–L3 | `cargo check --examples --features gtk-backend` under `weston`/`wayland` headless | junit | Out of scope (desktop CI targets X11) |
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
@@ -26,49 +26,50 @@ Canonical current platform/backend test matrix for `native-gui-rs`. This documen
 
 ### Canvas paint evidence
 
-A stored canvas scene is not render evidence. The Win32 cell captures real
-pixels through the runtime harness
-`canvas_paint_evidence_captures_show_replace_invalidate_resize`
-(`src/backend/windows_win32.rs`, DRAW-001c/B-203): the test drives Canvas
-through show, scene replacement, forced invalidation, and resize, writes
-`BitBlt` PNG artifacts to `target/canvas-evidence/win32/`
-(`01-show.png`, `02-replace.png`, `03-invalidate.png`, `04-resize.png`), and
-asserts the painted colors per stage — the scene present after show, the
-replaced shape gone, invalidation byte-identical, and the background filling
-the enlarged client area. The GTK/Xvfb half that produces the comparable
-MATRIX-002 artifacts is DRAW-001d (B-356, runtime-verified on the Ubuntu
-24.04 / GTK 4.14.5 lane): `bash scripts/capture_linux_canvas_scene_evidence.sh`
-builds the WYSIWYG fixture under Xvfb and captures `01-show-red.png`,
-`02-replace-blue.png`, `03-invalidate-blue.png`, and `04-resize-blue.png`
-into `target/canvas-evidence/gtk-scene/`, polling each expected color before
-asserting it so a stored scene cannot silently pass as render evidence; the
-CI `gtk` cell runs the script next to the CanvasSurface evidence step. The GTK CanvasSurface
-smoke for the paint application is owned by PA-101c (B-303):
+A stored canvas scene is not render evidence. Canvas paint evidence verifies real pixel rendering across state transitions and surfaces through runtime harnesses and capture scripts.
 
-```bash
-bash scripts/capture_linux_canvas_surface_evidence.sh
-```
+#### Win32 canvas paint evidence (DRAW-001c / B-203)
 
-That command builds `gui_paint` with `gtk-backend`, launches its deterministic
-`NGRS_PAINT_SELF_DEMO` fixture under Xvfb, and asserts real pixels instead of a
-non-blank heuristic: the self-demo stroke's exact-colour connected component must
-span image (8,8)..(312,192) — which also locates the canvas — a diagonal-free
-120x40 canvas region must match `examples/assets/image.png` pixel-for-pixel
-(catches an injected editor grid, scaling, or a stale surface), and an X11
-`xdotool` click at image (250,60) must paint its dab at exactly that pixel
-(pointer-to-pixel mapping). The post-click frame is saved beside the base
-capture (`gui_paint_surface_post_click.png`). The script is also run by the
-`gtk-ubuntu` CI cell (which installs `xdotool` for it) and writes its artifacts
-under `target/canvas-evidence/gtk/`.
+- **Command**: `cargo test --features windows-backend canvas_paint_evidence_captures_show_replace_invalidate_resize`
+- **Artifact directory**: `target/canvas-evidence/win32/` (`01-show.png`, `02-replace.png`, `03-invalidate.png`, `04-resize.png`)
+- **Assertion**: Asserts painted colors per stage via `BitBlt` capture — scene present after show, replaced shape gone, invalidation byte-identical, and background filling enlarged client area.
 
-### Planned mobile matrix
+<details>
+<summary>Win32 execution details</summary>
 
-| Planned Cell | Host | Backend | Required profile | Status |
-|---|---|---|---|---|
-| MOBILE-001 | Linux/Windows host plus Android emulator/device | Android View host | Mock/Android mobile profile MOB-C01-C10 + Canvas | Planned; B-106/B-107 |
-| MOBILE-002 | macOS host plus iOS simulator/device | UIKit scene host | Mock/iOS mobile profile MOB-C01-C10 + Canvas | Planned; B-106/B-112 |
+Defined in `src/backend/windows_win32.rs` (DRAW-001c / B-203): the runtime harness drives Canvas through show, scene replacement, forced invalidation, and resize, capturing real pixels to verify the Win32 painting lifecycle without relying on stored heuristics.
+</details>
 
-These cells require the mobile host projects, package templates, emulator/simulator jobs, and physical-device evidence described in B-106 through B-117. They must not be reported as desktop backend coverage or substituted for Cocoa desktop parity.
+#### GTK scene paint evidence (DRAW-001d / B-356)
+
+- **Command**: `bash scripts/capture_linux_canvas_scene_evidence.sh`
+- **Artifact directory**: `target/canvas-evidence/gtk-scene/` (`01-show-red.png`, `02-replace-blue.png`, `03-invalidate-blue.png`, `04-resize-blue.png`)
+- **Assertion**: Asserts expected color per stage under Xvfb (polling each expected color before asserting) so a stored scene cannot silently pass as render evidence.
+
+<details>
+<summary>GTK scene execution details</summary>
+
+Owned by DRAW-001d (B-356, runtime-verified on Ubuntu 24.04 / GTK 4.14.5): builds the WYSIWYG fixture under Xvfb and produces the comparable MATRIX-002 artifacts to Win32. The CI `gtk` cell runs this script next to the CanvasSurface evidence step.
+</details>
+
+#### GTK CanvasSurface paint evidence (PA-101c / B-303)
+
+- **Command**: `bash scripts/capture_linux_canvas_surface_evidence.sh`
+- **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_paint_surface_base.png`, `gui_paint_surface_post_click.png`)
+- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
+
+<details>
+<summary>GTK CanvasSurface execution details</summary>
+
+Owned by PA-101c (B-303): builds `gui_paint` with `gtk-backend` and launches under Xvfb. Instead of a non-blank heuristic, it verifies:
+1. Exact-colour connected component stroke spanning image (8,8)..(312,192), which also locates the canvas.
+2. Diagonal-free 120x40 canvas region matching `examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
+3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_paint_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
+</details>
+
+### Retired mobile matrix
+
+Mobile targets (Android, iOS) are permanently excluded from `native-gui-rs`; the former MOBILE-001/MOBILE-002 cells and B-101–B-117 rows were cancelled (see [Five-Year Concurrent Execution Plan](../roadmaps/five-year-concurrent-execution-plan.md), 2026-09-26 update, and archived [Mobile Platform Five-Year Plan](../platforms/mobile-platform-five-year-plan.md)). Mobile host work historically entailed Android View and UIKit scene embedding, emulator/simulator harness automation, and physical touch device verification, but is now retired from active scope.
 
 ### Local parity
 
