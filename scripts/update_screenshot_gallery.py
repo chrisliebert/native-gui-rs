@@ -197,6 +197,37 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps.",
         "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider-cap-004d",
     },
+    "gui_calendar_planner": {
+        "title": "Calendar Planner",
+        "category": "demo",
+        "description": "Date-driven appointment planner combining DatePicker and collection controls with persistent local storage.",
+        "widget_doc": "reference/widget-reference.md#datepicker",
+    },
+    "gui_download_manager": {
+        "title": "Download Manager",
+        "category": "demo",
+        "description": "Worker-thread download manager streaming byte and percent progress through `UiProxy` with cancellation and retry flows.",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
+    },
+    "gui_folder_watcher": {
+        "title": "Folder Watcher",
+        "category": "demo",
+        "description": "Background directory monitor streaming debounced filesystem change events into a live activity log through `UiProxy`.",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
+    },
+    "gui_socket_chat": {
+        "title": "Socket Chat",
+        "category": "demo",
+        "description": "Event-driven TCP socket chat client streaming incoming messages and outbox queues through `UiProxy` with retained history.",
+        "widget_doc": "examples-index.md#application-and-api-demonstrations",
+    },
+    "gui_spreadsheet": {
+        "title": "Spreadsheet",
+        "category": "demo",
+        "description": "Interactive spreadsheet table utilizing DataGrid inline cell editors and attributes with dynamic formula calculation.",
+        "widget_doc": "reference/widget-reference.md#datagrid",
+    },
+
 
     # Core Widgets
     "gui_widget_window": {
