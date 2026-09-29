@@ -776,5 +776,5 @@ Gated (do NOT dispatch this wave): B-594 (REBRAND-001 — in-flight, owns `book/
 
 Wave house rules: one item per session at a time; claim as `GitHub Copilot (cli-dispatch L<n> <lane>) <UTC timestamp>`; no `git commit`, `git push`, `git checkout`, `git reset`, or `git stash` from lane sessions; release a row back to `open` with a progress note rather than leaving it claimed; re-read files immediately before editing (the tree is shared).
 
-Confirmed claims: PENDING — dispatch attempt in progress (2026-09-28 ~15:05 UTC); appended as each lane's first claim lands.
+Confirmed claims: NONE — dispatch attempted 2026-09-29 ~07:00 UTC but `invoke_subagent` is not exposed in the dispatching session's toolset (framework returned "tool does not exist"); the terminal is also non-functional (no output for any command), so no lane could be spawned and no verification could run. Wave 18 staging (this section + the four `target/dispatch/L*-*.txt` briefs) is complete and dispatch-ready for a session that has the `agent`/`invoke_subagent` tool and a working terminal.
 
