@@ -41,8 +41,8 @@ fn main() {
     use std::time::{Duration, Instant};
 
     use native_gui_rs::{
-        Backend, Color, ContainerDirection, FileChooserMode, ImageFit, TaskEvent, Ui, UiEvent,
-        WidgetId, WidgetKind,
+        Backend, Color, ContainerDirection, FileChooserMode, ImageFit, RowSet, TaskEvent, Ui,
+        UiEvent, WidgetId, WidgetKind,
     };
     use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
@@ -854,13 +854,12 @@ fn main() {
     };
 
     let places = shell::places();
-    let _ = ui.set_data_list_items(
-        places_list,
-        &places
-            .iter()
-            .map(|place| place.name.to_owned())
-            .collect::<Vec<_>>(),
-    );
+    let row_sets: Vec<RowSet> = places
+        .iter()
+        .enumerate()
+        .map(|(idx, place)| RowSet::new(idx as u64 + 1, &[&place.name]))
+        .collect();
+    let _ = ui.set_rows_keyed(places_list, &row_sets);
     let _ = ui.set_tree_items(collections, &shell::collection_items());
 
     let mut state = ShellState::new(shell::DEFAULT_TILES_PER_PAGE);

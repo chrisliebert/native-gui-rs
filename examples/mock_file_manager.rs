@@ -327,7 +327,11 @@ fn main() {
             },
         );
         let _ = tx.send(result);
-        let _ = worker_proxy.finish(&worker_token);
+        if let Err(err) = worker_proxy
+            .finish_lossless(&worker_token, std::time::Duration::from_secs(5))
+        {
+            eprintln!("mock paste worker failed to post completion: {err:?}");
+        }
     });
     let mut percents: Vec<f64> = Vec::new();
     let mut finished = false;
@@ -389,7 +393,11 @@ fn main() {
             &mut |_, _| {},
         );
         let _ = tx.send(result);
-        let _ = worker_proxy.finish(&worker_token);
+        if let Err(err) = worker_proxy
+            .finish_lossless(&worker_token, std::time::Duration::from_secs(5))
+        {
+            eprintln!("mock cancel worker failed to post completion: {err:?}");
+        }
     });
     let mut finished = false;
     while !finished && std::time::Instant::now() < deadline {

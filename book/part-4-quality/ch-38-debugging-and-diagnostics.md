@@ -1,0 +1,272 @@
+# Chapter 38 — Debugging and Diagnostics
+
+Debugging a cross-platform native GUI application is fundamentally different from debugging a web page or a command-line tool. You cannot simply open a browser DOM inspector to inspect elements, nor can you rely exclusively on `println!` statements when the operating system's native message pump is running. When a window fails to render, when an event handler triggers a deadlock, or when a widget behaves differently on Linux than on Windows, you need concrete diagnostics: native toolkit inspectors, system debuggers, event trace logging, and headless deterministic simulation. This chapter provides recipes for debugging *native-gui-rs* applications across all supported lanes, diagnosing frozen event loops, and using the headless Mock backend as a diagnostic oracle.
+
+**In this chapter:**
+- **The diagnostic layers.** Distinguishing shared model logic bugs from platform-specific window procedure errors.
+- **The Mock backend as an oracle.** Reproducing, capturing, and asserting UI event flows in a deterministic, headless environment.
+- **Windows diagnostics.** Inspecting window hierarchies with Spy++, verifying control properties with Accessibility Insights, and capturing native Win32 errors.
+- **Linux diagnostics.** Using the GTK4 Interactive Inspector (`GTK_DEBUG=interactive`), environment logging (`G_MESSAGES_DEBUG`), and GDB.
+- **macOS diagnostics.** Attaching LLDB, running Apple Instruments (Allocations, Time Profiler), and diagnosing AppKit runloop stalls.
+- **When the event loop hangs.** Identifying the three root causes of UI freezes: synchronous OS re-entrancy, UI thread disk/network I/O, and worker thread channel backpressure.
+
+---
+
+## 1. The Diagnostic Philosophy: Model vs. Substrate
+
+When an application defect occurs in *native-gui-rs*, it falls into one of two distinct categories:
+
+```mermaid
+flowchart TD
+    Bug[Observed Defect] --> TestModel{Reproduces on MockBackend?}
+    TestModel -- Yes --> ModelBug[Shared Model Defect<br>State transition, event routing, widget tree mutation]
+    TestModel -- No --> NativeBug[Platform Substrate Defect<br>Win32 message loop, GTK CSS/allocation, Cocoa runloop]
+
+    ModelBug --> ActionModel[Write Headless Unit Test & Fix in Pure Rust]
+    NativeBug --> ActionNative[Attach Native Platform Tools: Spy++, GTK Inspector, Instruments]
+```
+*Figure 38.1: Diagnostic triage: isolating application logic from platform message loops.*
+
+1. **Shared model defects:** An event handler updates application state incorrectly, a widget ID is dropped, or a layout constraint in Taffy produces an unexpected rectangle. Because the shared model is backend-agnostic, these bugs reproduce identically on `MockBackend`.
+2. **Platform substrate defects:** A control fails to repaint due to a missing `WM_PAINT` or `InvalidateRect`, GTK reports a CSS constraint warning, or a subpixel rounding error clips an edit control on a 150% scaled display. These bugs are specific to an operating system's native window procedure.
+
+By testing first against `MockBackend`, you eliminate 80% of GUI debugging overhead before launching a native platform debugger.
+
+---
+
+## 2. Using MockBackend as a Diagnostic Oracle
+
+The `MockBackend` (detailed in Chapter 18) is not merely a test stub; it is a **diagnostic oracle**. Because it runs headlessly without opening an OS display connection, you can programmatically inject sequences of events, run event loops step-by-step, and inspect the exact sequence of backend calls:
+
+```rust
+#[test]
+fn diagnose_flaky_selection_flow() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    // 1. Recreate the exact UI layout
+    let window = ui.create_widget(WidgetSpec::new(WidgetId(1), WidgetKind::Window)).unwrap();
+    let list = ui.create_widget(WidgetSpec::new(WidgetId(2), WidgetKind::ListView)).unwrap();
+    ui.attach_widget(list, window).unwrap();
+    ui.show(window).unwrap();
+
+    // 2. Synthesize input events directly
+    ui.backend().push_event(UiEvent::SelectionChanged {
+        widget_id: list,
+        selected: true,
+        text: "Item 3".to_string(),
+        index: 2,
+    });
+
+    // 3. Step the event dispatcher
+    let event = ui.wait_event().expect("event received");
+    
+    // 4. Assert invariants against the mock state
+    assert_eq!(ui.backend().shown, vec![window]);
+    assert_eq!(ui.backend().widget_count(), 2);
+}
+```
+
+If the bug reproduces in this test, you can set standard Rust breakpoints in `cargo test` and step through your business logic without dealing with asynchronous window message pumps.
+
+---
+
+## 3. Windows Diagnostics: Win32, Spy++, and UIA
+
+When debugging on Windows (`--features windows-backend`), you interact directly with the Win32 API and Common Controls v6.
+
+### 1. Visualizing Window Hierarchies with Spy++
+
+Every widget in *native-gui-rs* on Windows is a real `HWND`. Tools such as Microsoft's **Spy++** (included with Visual Studio) let you inspect live window trees:
+
+1. Launch your application: `cargo run --example gui_notepad --features windows-backend`.
+2. In Spy++, choose **Spy -> Find Window** and drag the crosshairs over your application.
+3. Inspect the window class (`NRG_Window`, `BUTTON`, `EDIT`, `SysListView32`).
+4. Select **Messages** to view live Win32 messages (`WM_COMMAND`, `WM_NOTIFY`, `WM_SIZE`, `WM_PAINT`) flowing into the window procedure in real time.
+
+### 2. Inspecting Accessibility and Control Boundaries with Accessibility Insights
+
+Microsoft's free **Accessibility Insights for Windows** is an essential diagnostic tool for verifying control bounding boxes and UI Automation properties:
+- Live Inspect highlights the active control under the cursor.
+- It displays the resolved UIA ControlType, Name, BoundingRectangle, and ClickablePoint.
+- If an edit box or button has a bounding rectangle with zero width or height (a common symptom of layout calculation bugs), Accessibility Insights flags it immediately.
+
+### 3. Trapping Native Error Codes
+
+Win32 functions report failures via `GetLastError()`. In *native-gui-rs*, native failures are captured in `GuiError::Backend(String)`. When running under a debugger, set a breakpoint on Win32 errors in Visual Studio or WinDbg:
+
+```cmd
+# Running under WinDbg
+windbg target\debug\examples\gui_notepad.exe
+```
+
+In WinDbg, you can break on window creation failures by evaluating `eax`/`rax` after `CreateWindowExW`:
+
+```text
+bp user32!CreateWindowExW "gu; r rax; gc"
+```
+
+---
+
+## 4. Linux Diagnostics: GTK4 Inspector and Environment Tracing
+
+On Linux (`--features gtk-backend`), the GTK4 toolkit provides sophisticated built-in debugging surfaces that require no external binary downloads.
+
+### 1. The GTK4 Interactive Inspector
+
+GTK4 includes a full interactive DOM-style inspector. You can launch any *native-gui-rs* application with the inspector enabled by setting the `GTK_DEBUG` environment variable:
+
+```bash
+GTK_DEBUG=interactive cargo run --example gui_notepad --features gtk-backend
+```
+
+The inspector window opens alongside your application, providing:
+- **Object Tree:** Visualizing the hierarchy of `GtkWindow`, `GtkBox`, `GtkButton`, and custom layout nodes.
+- **CSS Nodes:** Inspecting live CSS styling, margins, padding, and theme colors applied by Adwaita.
+- **Allocation View:** Highlighting bounding rectangles and identifying which widget is demanding excessive space (the root cause of window expansion balloons, as described in backlog item B-574).
+
+```mermaid
+flowchart LR
+    App[Running App Process] -->|GTK_DEBUG=interactive| Inspector[GTK Interactive Inspector]
+    Inspector --> Tree[Widget & Box Hierarchy]
+    Inspector --> CSS[Live CSS Rules & Themes]
+    Inspector --> Alloc[Pixel Allocations & Min-Sizes]
+```
+*Figure 38.2: The GTK Interactive Inspector interface.*
+
+### 2. Verbose Toolkit Logging
+
+If GTK fails to initialize a display, crashes on Wayland, or prints warnings about unmapped signals, activate GLib and GTK diagnostic logging:
+
+```bash
+# Log all GLib and GTK messages
+G_MESSAGES_DEBUG=all cargo run --example gui_notepad --features gtk-backend
+
+# Trace layout and constraint solving
+GTK_DEBUG=layout,size-allocate cargo run --example gui_notepad --features gtk-backend
+```
+
+### 3. Running Under GDB
+
+To catch memory violations or inspect native backtraces:
+
+```bash
+gdb --args target/debug/examples/gui_notepad
+(gdb) run
+(gdb) bt
+```
+
+---
+
+## 5. macOS Diagnostics: Cocoa, LLDB, and Instruments
+
+On macOS (`--features cocoa-backend`), AppKit applications execute within the Darwin runtime and Objective-C runtime bridge.
+
+### 1. Debugging with LLDB
+
+Launch your application under LLDB to trace AppKit exceptions and view stack frames:
+
+```bash
+lldb target/debug/examples/gui_notepad
+(lldb) breakpoint set --name -[NSApplication run]
+(lldb) run
+```
+
+If an Objective-C exception occurs (e.g., unrecognized selector on an `NSView`), catch it before the process aborts:
+
+```text
+(lldb) breakpoint set -E objc
+(lldb) c
+```
+
+### 2. Profiling with Apple Instruments
+
+Use Xcode's **Instruments** suite for deep runtime analysis:
+- **Time Profiler:** Identifies which Rust functions or AppKit layout routines consume CPU time during window resizing or data scrolling.
+- **Allocations:** Verifies that Objective-C wrapper objects (`NSWindow`, `NSButton`) are freed when widgets are removed via `Ui::remove`, confirming zero memory leaks across the FFI seam.
+
+---
+
+## 6. When the Event Loop Hangs: The Anatomy of a UI Freeze
+
+The single most common bug reported in GUI programming is the "hung window"—the application stops responding to clicks, the operating system marks it as *"Not Responding"*, and the window fails to repaint. In *native-gui-rs*, event loop hangs stem from three architectural antipatterns:
+
+### Root Cause 1: Blocking I/O on the UI Thread
+
+`Ui<B>` is strictly single-threaded and bound to the main thread's OS message pump (`!Send`, `!Sync`). If an event callback executes synchronous disk I/O, network requests, or long computations, the main thread cannot call `wait_event()` or process OS window messages:
+
+```rust
+// ANTIPATTERN: Blocking the UI thread
+ui.on_click(button, move |_| {
+    // This blocks the entire OS message pump for 5 seconds!
+    let data = reqwest::blocking::get("https://api.example.com/data").unwrap();
+    println!("Got data: {:?}", data);
+});
+```
+
+**The Fix:** Offload long-running work to a background thread using `UiProxy` (as detailed in Chapter 15).
+
+### Root Cause 2: Synchronous Message Re-Entrancy
+
+In native toolkits, certain setter methods synchronously trigger native message handlers. For example, on Windows, calling `SetWindowTextW` may synchronously send `WM_COMMAND` to the window procedure before returning. If your callback attempts to recursively acquire a mutable reference to application state while handling that same event, a panic or deadlock occurs:
+
+```text
+Native Event (WM_LBUTTONUP)
+  └─> WNDPROC -> push UiEvent
+        └─> App Event Handler
+              └─> ui.set_text(...)
+                    └─> SetWindowTextW
+                          └─> Synchronous WM_COMMAND
+                                └─> App Event Handler (Deadlock / BorrowMutError!)
+```
+
+**The Fix:** *native-gui-rs* uses **deferred action queues**. Never execute synchronous domain mutations directly inside low-level platform signals; queue actions and process them on discrete drain cycles.
+
+### Root Cause 3: Worker Channel Backpressure Deadlocks
+
+When background threads communicate with the UI via `UiProxy`, they write to a bounded channel (`sync_channel(256)`). If the worker posts commands in a tight loop without yielding:
+
+```rust
+// Danger: Flooding the UI channel
+loop {
+    proxy.send(TaskCommand::Progress(counter)).unwrap(); // Blocks when buffer is full (256)!
+}
+```
+
+If the UI thread is waiting for the worker to complete before draining its channel, both threads deadlock. Always design background workers to yield periodically and handle `TaskSendError::Full` gracefully.
+
+---
+
+## 7. Diagnostic Checklist
+
+Before filing a bug or debugging deep native FFI code, run through this verification checklist:
+
+| Check | Tool / Command | What It Proves |
+|---|---|---|
+| **Does it reproduce on Mock?** | `cargo test --test functional_flow` | Confirms bug is in shared Rust logic, not native OS |
+| **Are layout sizes valid?** | Check for `NaN`, `<= 0.0`, or unbounded flex | Prevents Taffy constraint panics |
+| **Is the event loop draining?** | `ui.run_until_closed()` or trace loop | Verifies `UiEvent`s are not being starved |
+| **Are window IDs unique?** | Check `WidgetId` allocation | Prevents messages routing to stale or reused handles |
+| **Is High-DPI scaling active?** | Inspect with Accessibility Insights | Verifies PerMonitorV2 manifest is loaded |
+
+---
+
+## Summary
+
+- **Distinguish model bugs from platform bugs.** If an issue reproduces on `MockBackend`, it is a logic bug in pure Rust. If it only reproduces on a native backend, inspect the native OS message stream.
+- **MockBackend is a deterministic diagnostic tool.** Use it to reproduce timing-dependent event ordering issues headlessly in unit tests.
+- **Windows relies on Spy++ and Accessibility Insights.** Use Spy++ to trace `HWND` message traffic and Accessibility Insights to verify visual bounding rectangles.
+- **Linux leverages the GTK4 Interactive Inspector.** Run with `GTK_DEBUG=interactive` to inspect CSS rules, container allocations, and widget trees in real time.
+- **UI hangs stem from message pump starvation.** Never perform blocking I/O on the UI thread, guard against synchronous re-entrancy loops, and monitor worker channel capacities.
+
+---
+
+## Try it
+
+1. **Launch the GTK Interactive Inspector.** On Linux (or WSL with X11/Wayland), execute `GTK_DEBUG=interactive cargo run --example gui_notepad --features gtk-backend`. Explore the Object tab and highlight the main text view to inspect its margin and padding nodes.
+2. **Trace headless mock events.** In a unit test, create a `Ui<MockBackend>`, attach an event callback, simulate a series of button clicks using `backend().push_event(...)`, and assert that the callback receives each event in exact FIFO order.
+3. **Inspect Win32 window properties.** On Windows, run `cargo run --example gui_widget_button --features windows-backend`. Open PowerShell and inspect the process using `Get-Process gui_widget_button | Select-Object MainWindowTitle, MainWindowHandle`.
+
+---
+
+*Sources:* `src/ui.rs`, `src/error.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `src/async_ui.rs`.

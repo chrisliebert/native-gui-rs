@@ -14,13 +14,16 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskSendError, TaskToken, UiProxy, WidgetId};
+use native_gui_rs::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+
+/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Log lines kept in the log widget at once (older lines scroll away).
 pub const LOG_LINES: usize = 12;
@@ -398,8 +401,16 @@ pub fn run_process(
         Err(error) => {
             let end = RunEnd::SpawnFailed(error.to_string());
             let text = final_line(&end, 0);
-            let _ = proxy.set_text(targets.status, &text);
-            let _ = proxy.fail(token, text);
+            let _ = proxy.send_lossless(
+                TaskCommand::SetText {
+                    widget_id: targets.status,
+                    text: text.clone(),
+                },
+                WORKER_TIMEOUT,
+            );
+            if let Err(err) = proxy.fail_lossless(token, text, WORKER_TIMEOUT) {
+                eprintln!("process monitor failed to post failure: {err:?}");
+            }
             return end;
         }
     };

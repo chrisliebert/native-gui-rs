@@ -27,6 +27,8 @@
 - [Chapter 14: Canvas, Surfaces, and Custom Painting](part-2-building-applications/ch-14-canvas-and-painting.md)
 - [Chapter 15: Background Work and Async UI](part-2-building-applications/ch-15-background-work.md)
 - [Chapter 16: Persistence and Settings](part-2-building-applications/ch-16-persistence-settings.md)
+- [Chapter 36: Packaging, Distribution, and Shipping](part-2-building-applications/ch-36-packaging-and-shipping.md)
+- [Chapter 37: Accessibility](part-2-building-applications/ch-37-accessibility.md)
 
 # Part III — The Backends
 
@@ -38,6 +40,7 @@
 - [Chapter 21: Cocoa: The Road to macOS](part-3-backends/ch-21-cocoa-backend.md)
 - [Chapter 22: Parity, Capabilities, and the Platform Matrix](part-3-backends/ch-22-parity-and-capabilities.md)
 - [Chapter 23: Porting a Widget End to End](part-3-backends/ch-23-porting-a-widget.md)
+- [Chapter 39: Error Handling and the GuiError Taxonomy](part-3-backends/ch-39-error-handling.md)
 
 # Part IV — Quality and Operations
 
@@ -47,6 +50,7 @@
 - [Chapter 26: Performance and Benchmarks](part-4-quality/ch-26-performance.md)
 - [Chapter 27: Cross-Platform Pitfalls: A Field Guide](part-4-quality/ch-27-pitfalls-field-guide.md)
 - [Chapter 28: Advanced Controls: The Frontier](part-4-quality/ch-28-advanced-controls.md)
+- [Chapter 38: Debugging and Diagnostics](part-4-quality/ch-38-debugging-and-diagnostics.md)
 
 # Part V — Case Studies
 

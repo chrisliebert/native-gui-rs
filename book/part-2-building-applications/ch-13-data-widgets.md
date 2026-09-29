@@ -67,9 +67,10 @@ trailing cells render empty, and extras are ignored (`B-528`). **Keyed updates**
 run the other way: `Ui::set_rows_keyed` diffs a keyed `RowSet` (`RowKey`
 identity), forwards only the changed rows, and returns a `RowDelta`; the
 companion reads `clear_selection`, `visible_anchor`, and `selected_row_key` keep
-selection and scroll position observable across the patch (`B-396`). `MockBackend`
-is the reference for both contracts; native mappings land per lane and are tracked
-in the backlog (`B-562`–`B-564`, `B-568`–`B-570`).
+selection and scroll position observable across the patch (`B-396`). Native
+mappings are live across Win32 (`B-568`), GTK4 (`B-569`), and Cocoa (`B-570`),
+with in-place patches on same-length updates, native scroll anchoring, and
+real-app adoption in the file manager and photo gallery (`B-571`).
 
 ### Trees
 

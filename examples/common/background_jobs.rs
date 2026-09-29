@@ -12,10 +12,13 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskSendError, TaskToken, UiProxy, WidgetId};
+use native_gui_rs::{TaskCommand, TaskSendError, TaskToken, UiProxy, WidgetId};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+
+/// Deadline for worker lifecycle completions and transactional commits (B-506/B-530).
+pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// One entry in the jobs list: a named simulated unit of work.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,8 +126,16 @@ pub fn run_job(proxy: &UiProxy, token: &TaskToken, targets: JobTargets, spec: &J
     }
 
     let cancelled = token.is_cancelled();
-    let _ = proxy.set_text(targets.status, final_line(&spec.name, cancelled));
-    let _ = proxy.finish(token);
+    let _ = proxy.send_lossless(
+        TaskCommand::SetText {
+            widget_id: targets.status,
+            text: final_line(&spec.name, cancelled),
+        },
+        WORKER_TIMEOUT,
+    );
+    if let Err(err) = proxy.finish_lossless(token, WORKER_TIMEOUT) {
+        eprintln!("background job failed to post completion: {err:?}");
+    }
 }
 
 /// Spawns the simulated job on a worker thread.
@@ -176,7 +187,13 @@ impl HistoryList {
             guard.push(line);
             guard.clone()
         };
-        proxy.set_data_list_items(self.widget, rows)
+        proxy.send_lossless(
+            TaskCommand::SetDataListItems {
+                widget_id: self.widget,
+                items: rows,
+            },
+            WORKER_TIMEOUT,
+        )
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
