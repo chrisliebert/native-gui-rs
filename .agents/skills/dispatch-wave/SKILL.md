@@ -19,6 +19,16 @@ Turns the open backlog into N conflict-free lanes, dispatches one concurrent Ant
 1. **Host dispatch mechanism**: You must have access to the `invoke_subagent` tool.
 2. **Backlog state**: `python scripts/check_backlog.py` must be green (0 issues) before you touch the file; note open/claimed counts and the current highest `B-` id.
 3. **Wave size**: ~5 lanes on a 12-core/32 GB host. More lanes queue on the shared cargo target-dir lock and multiply model-rate pressure; fewer underuse the host.
+4. **Terminal / pty host alive**: `run_in_terminal` must actually execute a command — verify with a side-effect probe (write a scratch file, read it back). If every command returns "Command produced no output" and probe files are never created, the window's **pty host is dead**; see the section below. Do not design or dispatch a wave on a dead terminal: every verification gate and the `code chat` CLI dispatch path go through it.
+
+## Terminal / pty host — when every command returns no output
+
+If `run_in_terminal` (and `run_task`) return "Command produced no output" for every command, and a side-effect probe (e.g. `Set-Content`/`echo ... > file` to a scratch path) never creates the file, the window's **pty host process is dead** — commands are not executing at all. This is worse than a shell-integration timeout (where the command runs but its output is not captured).
+
+- **Confirm** in `~/.vscode/logs/<latest>/main.log` for `No ptyHost heartbeat after N seconds`, and in `terminal.log` for `Shell integration failed to add capabilities` / `Using 'none' execute strategy ... result.length 0`.
+- **It is not a VS Code version regression.** The pty host death is a runtime state of a long-running window; other windows in the same install dispatch fine. Do not roll back the VS Code build to "fix" it.
+- **Fix**: reload the window (`Developer: Reload Window`) or restart VS Code to restart the pty host, then re-run the side-effect probe to confirm before dispatching.
+- **Proven dispatch mechanism — the `code chat` CLI.** In this workspace the working dispatch (2026-09-25 wave) was the `code chat` CLI run via `run_in_terminal`, one background session per lane: `code chat "You are operating Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended." -m agent`. It returns immediately and the session runs in the background; verify liveness by the lane's first row turning `claimed`. This path is launched through the terminal, so a dead pty host blocks it too.
 
 ## Step 1 — Design conflict-free lanes
 
@@ -55,6 +65,7 @@ Use the `invoke_subagent` tool to dispatch the concurrent agents. Pass an array 
 Hard-won mechanics:
 - **Keep the subagent prompt short and single-line; point at the brief file.** Do not paste huge briefs/multiline content directly into the tool argument.
 - **Verify liveness by the backlog**: the lane's first row must turn `claimed` (with the expected claimant name). If a subagent reports a failure or hangs, you can use `send_message` with their ConversationId to prompt them to retry.
+- **No `invoke_subagent` in the toolset?** Fall back to the proven `code chat` CLI path (see the terminal section above): one `code chat "<lane prompt>" -m agent` per lane via `run_in_terminal`. The prompt is the same single-line brief-pointer. Verify liveness the same way — the lane's first row must turn `claimed`.
 
 ## Step 4 — Operate the wave
 
