@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 /// Schema version written to disk; foreign versions are rejected on load.
 pub const SCHEMA_VERSION: u32 = 1;
 /// Application folder inside `Ui::app_data_dir()`.
-pub const APP_DIR: &str = "native-gui-rs";
+pub const APP_DIR: &str = "nrg";
 /// Settings file name inside the application folder.
 pub const FILE_NAME: &str = "preferences.json";
 
