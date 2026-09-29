@@ -776,5 +776,5 @@ Gated (do NOT dispatch this wave): B-594 (REBRAND-001 — in-flight, owns `book/
 
 Wave house rules: one item per session at a time; claim as `GitHub Copilot (cli-dispatch L<n> <lane>) <UTC timestamp>`; no `git commit`, `git push`, `git checkout`, `git reset`, or `git stash` from lane sessions; release a row back to `open` with a progress note rather than leaving it claimed; re-read files immediately before editing (the tree is shared).
 
-Confirmed claims: PENDING — appended as each lane's first claim lands.
+Confirmed claims: PENDING — dispatch attempt in progress (2026-09-28 ~15:05 UTC); appended as each lane's first claim lands.
 
