@@ -433,6 +433,9 @@ impl LabState {
                 format!("activate  widget={} index={:?}", widget_id.0, index)
             }
             UiEvent::WindowResized { width, height, .. } => {
+                if *width == 0 && *height == 0 {
+                    return false;
+                }
                 format!("resize    {width}x{height}")
             }
             UiEvent::WindowClosed { widget_id } => format!("closed    widget={}", widget_id.0),
