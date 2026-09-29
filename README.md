@@ -312,8 +312,6 @@ flowchart TB
     UI -->|"constructed with"| BE
 ```
 
-The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
-
 ## How nrg compares
 
 | | **nrg** | iced | egui | Slint | Tauri |

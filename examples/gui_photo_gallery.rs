@@ -795,7 +795,7 @@ fn main() {
     let store_path = ui
         .app_data_dir()
         .map(|dir| {
-            dir.join("native-gui-rs")
+            dir.join("nrg")
                 .join("photo-gallery")
                 .join("gallery.json")
         })

@@ -1,7 +1,7 @@
-# `ngrs-mcp` — MCP stdio server for native-gui-rs tooling
+# `ngrs-mcp` — MCP stdio server for nrg tooling
 
 A small Model Context Protocol server that lets agent tooling inspect
-native-gui-rs repository knowledge, coordinate through the shared backlog,
+nrg repository knowledge, coordinate through the shared backlog,
 route/run verification lanes, and generate authoring snippets over
 newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport — without
 shelling out to ad-hoc commands. Knowledge tools are read-only; the backlog
@@ -55,7 +55,7 @@ cargo run -p ngrs-mcp -- --tool design_to_rust --args-file design.json
 cargo run -p ngrs-mcp -- --tool new_example_pair '{"name":"download_manager"}'
 
 # Read repository data from another checkout.
-cargo run -p ngrs-mcp -- --repo-root /path/to/native-gui-rs --tool widget_catalog
+cargo run -p ngrs-mcp -- --repo-root /path/to/nrg --tool widget_catalog
 
 # Unit tests (protocol, tools, parsing, concurrency) and the stdio smoke.
 cargo test -p ngrs-mcp
@@ -70,14 +70,14 @@ paths, and both servers resolve from `PATH` or the workspace checkout.
 | Server | Command | Serves |
 | --- | --- | --- |
 | `rustAnalyzer` | `rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
-| `native-gui-rs` | `cargo run --quiet -p ngrs-mcp` | This server's tools (below). |
+| `nrg` | `cargo run --quiet -p ngrs-mcp` | This server's tools (below). |
 
 Any editor that speaks MCP can use the same stanza:
 
 ```json
 {
   "servers": {
-    "native-gui-rs": {
+    "nrg": {
       "type": "stdio",
       "command": "cargo",
       "args": ["run", "--quiet", "-p", "ngrs-mcp"]
@@ -107,7 +107,7 @@ to the checkout that contains this crate). The first three are read-only; the
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `widget_catalog` | none | `count` + `kinds` — the portable widget kinds, read from `native_gui_rs::abstractable_widget_types`. |
+| `widget_catalog` | none | `count` + `kinds` — the portable widget kinds, read from `nrg::abstractable_widget_types`. |
 | `example_parity` | none | `gui_count`, `mock_count`, `pair_count`, `pairs`, `gui_only`, `mock_only` — `examples/` twin coverage. |
 | `backlog_query` | `id`, `status` (`open`/`claimed`/`done`), `priority` (`P0`–`P3`), `limit` (1–200) | `matched`, `returned`, `limit`, `malformed_rows`, `rows` (id, priority, item, status, claimed_by). |
 | `backlog_validate` | none | `rows`, `issue_count`/`issues`, `warning_count`/`warnings` — cell count, id shape, duplicate ids, vocabulary, claimants on claimed rows, done rows without a result note (warning). |
@@ -238,7 +238,7 @@ identity (`agent` on claims), so the audit trail mirrors the backlog's
 `Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
 regression in the refusal paths fails the build.
 
-## Adopter guide: use native-gui-rs from your agent (MCP-005, B-285)
+## Adopter guide: use nrg from your agent (MCP-005, B-285)
 
 Application developers get the same server that maintains this repository's
 knowledge tools: point an MCP-capable agent at a checkout and let it answer
@@ -317,7 +317,7 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
 Five read-only tools cover the authoring loop; all answer from library
 metadata and the checkout, and all return text the caller applies:
 
-- **`widget_props`** serves the `native_gui_rs::WidgetProperty` table — the
+- **`widget_props`** serves the `nrg::WidgetProperty` table — the
   single source of truth behind every `Ui::set_*` kind guard — with the
   per-kind view that an editor or reviewer needs.
 - **`ui_snippet`** generates `ui!` (DX-006 attributes), `Node` (dynamic
@@ -339,7 +339,7 @@ that crate is editor application state (document-local `NodeId`s, editor
 caps, inspector rules), not a GUI contract the library must carry, and
 example modules are not importable from a workspace member. `src/design.rs`
 mirrors the *on-disk contract* instead, with two drift guards: kind names are
-resolved from `native_gui_rs::abstractable_widget_types()` (a new portable
+resolved from `nrg::abstractable_widget_types()` (a new portable
 kind is accepted without editing the mirror), and the golden fixtures under
 `tests/fixtures/` pin the remaining rules. If the schema ever moves into the
 library, `src/design.rs` is replaced by direct calls.

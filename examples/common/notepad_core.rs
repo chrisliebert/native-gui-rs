@@ -403,7 +403,7 @@ impl RecentFiles {
     /// The default storage path under an application data directory.
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir
-            .join("native-gui-rs")
+            .join("nrg")
             .join("notepad")
             .join("recent.json")
     }
