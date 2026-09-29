@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the `native-gui-rs` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
+Welcome to the `nrg` documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, and widget-expansion plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (retired coordination staging files), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
@@ -76,7 +76,7 @@ python scripts/update_screenshot_gallery.py
 ## 📊 Audits, Benchmarks & Industry Comparisons
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
-- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui-rs` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `nrg` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
 - [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
 - [wxWidgets Sample Audit](audits/wxwidgets-sample-audit.md) — Complete upstream sample family comparison, API coverage audit, and recommended example additions.
 - [Qt Sample Audit](audits/qt-sample-audit.md) — Qt widget and application example comparison, coverage mapping, and example parity audit.
@@ -99,7 +99,7 @@ python scripts/update_screenshot_gallery.py
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 - The defense and review archive lives in `defense/`:
   - [Doctoral Confirmation Defense (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) — Confirmation defense after the 2026-09-16 re-examination, assessing outstanding remediation items.
-  - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the native-gui-rs architecture.
+  - [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) — Complete transcript and academic examination of the nrg architecture.
   - [PhD Defense Re-examination (2026-09-16)](defense/phd-defense-reexamination-2026-09-16.md) — Re-examination defense proceeding reviewing applied architectural remediations.
   - [PhD Defense Review Board Remediation](defense/phd-defense-review-board-remediation.md) — Review board findings, action items, and structural remediations across the codebase.
   - [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) — Second-board critique focused on release truthfulness, evidence reproducibility, accessibility validation, and documentation governance.
@@ -115,7 +115,7 @@ python scripts/update_screenshot_gallery.py
 - [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
 - [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
 - [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
-- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and native-gui-rs; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
+- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and nrg; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
 - [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
 
 ---
@@ -163,7 +163,7 @@ python scripts/update_screenshot_gallery.py
 | [File Manager PRD](prds/prd-file-manager.md) | PRDs | Dual-pane desktop file browser product requirements |
 | [Five-Year Concurrent Execution Plan](roadmaps/five-year-concurrent-execution-plan.md) | Strategy | Multi-agent execution plan across desktop, Canvas, and advanced controls |
 | [Fluent Catalog Evaluation](spikes/defense-009-fluent-evaluation.md) | Spikes / RFC | Localization catalog evaluation vs Rust catalog |
-| [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for native-gui-rs vs egui, iced, and Tauri |
+| [Framework Comparison](benchmarks/comparison.md) | Benchmarks | Benchmark numbers for nrg vs egui, iced, and Tauri |
 | [GTK Sample Audit](audits/gtk-sample-audit.md) | Audits | Comparison with GTK4 demo and GNOME applications |
 | [Independent PhD Review Board Report](defense/phd-defense-independent-review-2026-09-15.md) | Reviews | Independent second-board critique and governance remediation ARs |
 | [Launch Blog Post](business/launch-blog-post.md) | Marketing | Public project introduction and visual launch article |
@@ -190,7 +190,7 @@ python scripts/update_screenshot_gallery.py
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
-| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui-rs fleet calculator backed by the measured comparison table (B-193) |
+| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/nrg fleet calculator backed by the measured comparison table (B-193) |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |

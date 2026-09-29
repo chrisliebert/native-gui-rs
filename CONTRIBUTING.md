@@ -1,6 +1,6 @@
-# Contributing to native-gui-rs
+# Contributing to nrg
 
-Thank you for helping improve native-gui-rs.
+Thank you for helping improve nrg.
 
 ## What to work on first
 
@@ -115,4 +115,4 @@ cross-compile checks you can run without a Mac.
 
 ## Community and sponsorship
 
-If your company depends on native-gui-rs, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.
+If your company depends on nrg, consider sponsoring maintenance and roadmap work. See docs/business/marketing-launch-kit.md for sponsor messaging and positioning collateral.
