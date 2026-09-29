@@ -1,25 +1,25 @@
-# native-gui-rs
+# nrg
 
-[![CI](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
+[![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Crates.io](https://img.shields.io/crates/v/native-gui-rs.svg)](https://crates.io/crates/native-gui-rs)
+[![Crates.io](https://img.shields.io/crates/v/nrg.svg)](https://crates.io/crates/nrg)
 
 **Write once. Ship native. Test anywhere.**
 
-If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui-rs` gives you a shared widget model while leaving rendering and interaction to the native backend.
+If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `nrg` gives you a shared widget model while leaving rendering and interaction to the native backend.
 
-`native-gui-rs` is the antidote. It is a cross-platform desktop GUI library with a single shared widget API that compiles down to each supported platform's *genuine* OS controls:
+`nrg` is the antidote. It is a cross-platform desktop GUI library with a single shared widget API that compiles down to each supported platform's *genuine* OS controls:
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI
 - 🍎 **macOS** — Cocoa backend in active development (compile-verified plus a headless unit/bridge suite on CI; live runtime smoke evidence in progress)
 
-Android, iOS, and mobile targets are permanently out of scope. `native-gui-rs` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
+Android, iOS, and mobile targets are permanently out of scope. `nrg` focuses exclusively on desktop workstation controls, fidelity, and native OS integration.
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
 
-### Why native-gui-rs?
+### Why nrg?
 
 - **No webview shell:** Your application UI is composed from platform controls rather than an embedded browser runtime.
 - **Native control behavior:** Win32 and GTK4 own the control rendering, text interaction, menus, dialogs, and accessibility integration for the backends they implement.
@@ -28,7 +28,7 @@ Android, iOS, and mobile targets are permanently out of scope. `native-gui-rs` f
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
-cargo add native-gui-rs
+cargo add nrg
 ```
 
 ## What you get
@@ -81,7 +81,7 @@ cargo add native-gui-rs
 
 ```rust
 use ash::vk;
-use native_gui_rs::VulkanCanvasHandle;
+use nrg::VulkanCanvasHandle;
 
 let handle = ui.vulkan_canvas_handle(canvas_id)?;
 
@@ -181,7 +181,7 @@ cargo run --features <gtk-backend|windows-backend> --bin gui_builder_app
 
 ## Architecture
 
-`native-gui-rs` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
+`nrg` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
 
 ### Layered architecture
 
@@ -314,9 +314,9 @@ flowchart TB
 
 The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-plan.md) defines the planned portable/adapted/capability-gated mobile profile. It is not part of the current backend matrix or v1 support claim.
 
-## How native-gui-rs compares
+## How nrg compares
 
-| | **native-gui-rs** | iced | egui | Slint | Tauri |
+| | **nrg** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
 | Rendering | **Native OS widgets** (Win32 / GTK4) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
 | Cross-platform | Windows, Linux, macOS in development; Android/iOS planned separately | ✅ | ✅ | ✅ | ✅ |
@@ -325,7 +325,7 @@ The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-pl
 | Embedded GPU canvas | ✅ `VulkanCanvas` | ✅ | ✅ | ✅ | ✅ (web) |
 | Footprint | 0.7 MB binary / 16 MB RSS, no browser ([measured](docs/benchmarks/benchmark-results.md)) | Small | Small | Small | Ships a webview |
 
-**The one-liner:** `native-gui-rs` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
+**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend. Android and iOS are future hosts with a distinct lifecycle contract, not current support claims.
 
 ## Visual gallery and examples
 
@@ -404,7 +404,7 @@ The [Mobile Platform Five-Year Plan](docs/platforms/mobile-platform-five-year-pl
 
 ## Contributing
 
-`native-gui-rs` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
+`nrg` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
 
 Start here:
 
@@ -423,7 +423,7 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 ### Sponsorships & funding
 
-This project is **MIT licensed** and free forever. If `native-gui-rs` helps you ship, consider supporting sustainable development:
+This project is **MIT licensed** and free forever. If `nrg` helps you ship, consider supporting sustainable development:
 
 - 🍎 **The macOS Bounty:** We are actively crowdsourcing the Cocoa backend development! Read the [macOS Bounty Details](docs/platforms/macos.md#backend-bounty) to contribute or sponsor.
 - 🚀 **Sponsor the project** (GitHub Sponsors) to keep CI green, docs current, and backends maintained.
@@ -433,7 +433,7 @@ Your sponsorship directly funds the work that keeps this the *native* choice for
 
 ## License
 
-MIT © `native-gui-rs` contributors.
+MIT © `nrg` contributors.
 
 ### Tool binary
 

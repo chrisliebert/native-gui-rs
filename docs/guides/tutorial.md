@@ -10,7 +10,7 @@ expands each layer of the shared API:
 - native file chooser and alert dialogs
 - window and menu callbacks
 
-The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Mobile targets (Android and iOS) are permanently excluded from native-gui-rs; the library focuses exclusively on desktop workstation controls.
+The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development. Mobile targets (Android and iOS) are permanently excluded from nrg; the library focuses exclusively on desktop workstation controls.
 
 For the full documentation map and source-of-truth rules, see
 [docs/README.md](../README.md).
@@ -28,7 +28,7 @@ This tutorial uses desktop filesystem paths, native desktop controls, and standa
 This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -96,13 +96,13 @@ project scaffolding. Its manifest is the pattern to copy:
 
 ```toml
 [dependencies]
-native-gui-rs = { version = "0.1", default-features = false }
+nrg = { version = "0.1", default-features = false }
 
 [features]
 default = []
-windows-backend = ["native-gui-rs/windows-backend"]
-gtk-backend = ["native-gui-rs/gtk-backend"]
-cocoa-backend = ["native-gui-rs/cocoa-backend"]
+windows-backend = ["nrg/windows-backend"]
+gtk-backend = ["nrg/gtk-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]
 ```
 
 No backend is enabled by default: `cargo run` builds the headless Mock
@@ -119,7 +119,7 @@ scroll state). `Bindings` remembers the last value written per widget and
 skips unchanged writes:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 let mut bindings = Bindings::new();
 
@@ -143,7 +143,7 @@ after changing widgets outside the binding set.
 directly:
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 let mut ui = Ui::new(MockBackend::default());
 
@@ -166,7 +166,7 @@ cargo run --features windows-backend --example gui_multi_widget
 Create a window and root container, then split content into a vertical and a horizontal section.
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 let mut ui = Ui::new(backend);
 
@@ -188,7 +188,7 @@ ui.attach(root, content)?;
 ## Step 3: Add controls
 
 ```rust
-let title = ui.create(WidgetKind::Label, Some("native-gui-rs tutorial"))?;
+let title = ui.create(WidgetKind::Label, Some("nrg tutorial"))?;
 let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
 let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
 let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
@@ -222,7 +222,7 @@ Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 ## Step 5: Add native dialogs
 
 ```rust
-use native_gui_rs::AlertLevel;
+use nrg::AlertLevel;
 
 let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
 let info_alert = ui.create(WidgetKind::AlertDialog, Some("Operation completed"))?;
@@ -314,7 +314,7 @@ layer of documentation:
 cargo run --features gtk-backend --example gui_widget_data_grid
 cargo run --example mock_widget_data_grid
 
-# The editor built on native-gui-rs itself.
+# The editor built on nrg itself.
 cargo run --features gtk-backend --example gui_wysiwyg_editor
 cargo run --example mock_wysiwyg_editor
 
