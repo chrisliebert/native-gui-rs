@@ -46,7 +46,7 @@ use windows::Win32::System::Memory::{
 use windows::Win32::System::Ole::{SafeArrayCreateVector, SafeArrayDestroy, SafeArrayPutElement};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::System::Variant::{
-    VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
+    VariantClear, VARIANT, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I4, VT_UNKNOWN,
 };
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CreateStdAccessibleObject, IAccessible, IAccessible_Impl,
@@ -83,6 +83,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_IsSelectionItemPatternAvailablePropertyId, UIA_IsSelectionPatternAvailablePropertyId,
     UIA_RangeValuePatternId, UIA_ScrollItemPatternId, UIA_SelectionItemIsSelectedPropertyId,
     UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UiaAppendRuntimeId,
+    UiaClientsAreListening, UiaDisconnectProvider, UiaRaiseAutomationPropertyChangedEvent,
     UiaRect,
 };
 use windows::Win32::UI::Controls::Dialogs::{
@@ -2224,11 +2225,9 @@ unsafe extern "system" fn window_proc(
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
-        // UIA clients ask for the root object provider (DEFENSE-007/B-332).
+        // UIA clients ask for the root object provider (DEFENSE-007b/B-554).
         if lparam.0 as i32 == UiaRootObjectId {
-            if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let provider: IRawElementProviderSimple =
-                    NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
                 return UiaReturnRawElementProvider(hwnd, wparam, lparam, &provider);
             }
             return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -2710,6 +2709,8 @@ unsafe extern "system" fn window_proc(
         if !tips_prop.0.is_null() {
             drop(Box::from_raw(tips_prop.0 as *mut Vec<u16>));
         }
+        // Release the UI Automation provider cache (DEFENSE-007b/B-554).
+        drop_uia_provider(hwnd);
         // Release the accessibility snapshot attached by `create_widget`.
         drop_a11y_snapshot(hwnd);
         if GetParent(hwnd).unwrap_or(HWND(null_mut())).0.is_null() {
@@ -3003,6 +3004,7 @@ unsafe extern "system" fn control_subclass_proc(
         let _ = RemovePropW(hwnd, w!("NRG_DRAG_ACTIVE"));
     }
     if msg == WM_DESTROY {
+        drop_uia_provider(hwnd);
         drop_a11y_snapshot(hwnd);
         drop_ime_result(hwnd);
     }
@@ -3797,6 +3799,60 @@ impl NrgUiaProvider {
     }
 }
 
+/// Retrieves the cached root UI Automation provider for `hwnd`, or creates and caches
+/// one if an accessibility snapshot is attached (DEFENSE-007b, part e).
+fn get_or_create_uia_provider(hwnd: HWND) -> Option<IRawElementProviderSimple> {
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
+        if !prop.0.is_null() {
+            let provider_ref = &*(prop.0 as *const IRawElementProviderSimple);
+            return Some(provider_ref.clone());
+        }
+        let snapshot = read_a11y_snapshot(hwnd)?;
+        let provider: IRawElementProviderSimple =
+            NrgUiaProvider::from_snapshot(snapshot, hwnd).into();
+        let boxed = Box::into_raw(Box::new(provider.clone()));
+        let _ = SetPropW(hwnd, w!("NRG_UIA_PROVIDER"), Some(HANDLE(boxed as *mut _)));
+        Some(provider)
+    }
+}
+
+/// Disconnects and releases the cached UI Automation provider for `hwnd` (DEFENSE-007b, part e).
+fn drop_uia_provider(hwnd: HWND) {
+    unsafe {
+        let prop = GetPropW(hwnd, w!("NRG_UIA_PROVIDER"));
+        if !prop.0.is_null() {
+            let _ = RemovePropW(hwnd, w!("NRG_UIA_PROVIDER"));
+            let boxed = Box::from_raw(prop.0 as *mut IRawElementProviderSimple);
+            let _ = UiaDisconnectProvider(&*boxed);
+            drop(boxed);
+        }
+    }
+}
+
+/// Raises a UIA property changed event if any UIA clients are listening (DEFENSE-007b, part c).
+fn uia_notify_property_changed(
+    hwnd: HWND,
+    prop_id: UIA_PROPERTY_ID,
+    mut old_value: VARIANT,
+    mut new_value: VARIANT,
+) {
+    unsafe {
+        if UiaClientsAreListening().as_bool() {
+            if let Some(provider) = get_or_create_uia_provider(hwnd) {
+                let _ = UiaRaiseAutomationPropertyChangedEvent(
+                    &provider,
+                    prop_id,
+                    &old_value,
+                    &new_value,
+                );
+            }
+        }
+        let _ = VariantClear(&mut old_value);
+        let _ = VariantClear(&mut new_value);
+    }
+}
+
 #[allow(non_snake_case)]
 impl IRawElementProviderSimple_Impl for NrgUiaProvider_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
@@ -4129,10 +4185,123 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
     let _ = InvalidateRect(Some(hwnd), None, true);
 }
 
+/// Raw `CanvasScene` pointer for `hwnd`, when the window carries one
+/// (DEFENSE-007b canvas item providers read the scene through it).
+unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
+    let prop = GetPropW(hwnd, w!("NRG_CANVAS_SCENE"));
+    if prop.0.is_null() {
+        None
+    } else {
+        Some(prop.0 as *const CanvasScene)
+    }
+}
+
+unsafe fn canvas_primitive_count(hwnd: HWND) -> usize {
+    canvas_scene_ptr(hwnd).map_or(0, |ptr| (*ptr).primitives.len())
+}
+
+unsafe fn canvas_primitive_name(hwnd: HWND, index: usize) -> String {
+    let Some(ptr) = canvas_scene_ptr(hwnd) else {
+        return format!("Primitive {}", index + 1);
+    };
+    let scene = &*ptr;
+    match scene.primitives.get(index) {
+        Some(CanvasPrimitive::Rect { .. }) => format!("Rect {}", index + 1),
+        Some(CanvasPrimitive::Line { .. }) => format!("Line {}", index + 1),
+        Some(CanvasPrimitive::Text { text, .. }) => {
+            if text.trim().is_empty() {
+                format!("Text {}", index + 1)
+            } else {
+                text.clone()
+            }
+        }
+        Some(CanvasPrimitive::Image { source, .. }) => {
+            if source.trim().is_empty() {
+                format!("Image {}", index + 1)
+            } else {
+                source.clone()
+            }
+        }
+        None => format!("Primitive {}", index + 1),
+    }
+}
+
+unsafe fn canvas_primitive_control_type(hwnd: HWND, index: usize) -> UIA_CONTROLTYPE_ID {
+    let Some(ptr) = canvas_scene_ptr(hwnd) else {
+        return UIA_PaneControlTypeId;
+    };
+    let scene = &*ptr;
+    match scene.primitives.get(index) {
+        Some(CanvasPrimitive::Text { .. }) => UIA_TextControlTypeId,
+        Some(CanvasPrimitive::Image { .. }) => UIA_ImageControlTypeId,
+        Some(CanvasPrimitive::Line { .. }) => UIA_SeparatorControlTypeId,
+        Some(CanvasPrimitive::Rect { .. }) | None => UIA_PaneControlTypeId,
+    }
+}
+
+unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32, i32, i32)> {
+    let ptr = canvas_scene_ptr(hwnd)?;
+    let scene = &*ptr;
+    let prim = scene.primitives.get(index)?;
+    let (x, y, w, h) = match prim {
+        CanvasPrimitive::Rect { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
+        CanvasPrimitive::Line { from, to, width, .. } => {
+            let x = from.0.min(to.0);
+            let y = from.1.min(to.1);
+            let w = (from.0 - to.0).abs().max(*width as i32);
+            let h = (from.1 - to.1).abs().max(*width as i32);
+            (x, y, w, h)
+        }
+        CanvasPrimitive::Text { pos, text, size, .. } => {
+            let h = (*size as i32).max(12);
+            let w = (text.len() as i32 * (h / 2).max(6)).max(8);
+            (pos.0, pos.1, w, h)
+        }
+        CanvasPrimitive::Image { rect, .. } => (rect.x, rect.y, rect.width, rect.height),
+    };
+    Some((x, y, w.max(1), h.max(1)))
+}
+
+unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT> {
+    let (x, y, w, h) = canvas_primitive_bounds(hwnd, index)?;
+    let mut points = [
+        POINT { x, y },
+        POINT {
+            x: x + w,
+            y: y + h,
+        },
+    ];
+    let _ = MapWindowPoints(Some(hwnd), None, &mut points);
+    Some(RECT {
+        left: points[0].x,
+        top: points[0].y,
+        right: points[1].x,
+        bottom: points[1].y,
+    })
+}
+
+unsafe fn canvas_primitive_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
+    let ptr = canvas_scene_ptr(hwnd)?;
+    let count = (*ptr).primitives.len();
+    for i in (0..count).rev() {
+        if let Some((px, py, pw, ph)) = canvas_primitive_bounds(hwnd, i) {
+            if x >= px && x < px + pw && y >= py && y < py + ph {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
 impl NrgUiaProvider {
     /// The UIA fragment for one `DataGrid` row.
     fn row_fragment(&self, row: usize) -> IRawElementProviderFragment {
         NrgUiaGridRow::new(self.handle(), row).into()
+    }
+
+    /// The UIA fragment for one `Canvas` primitive.
+    fn canvas_fragment(&self, index: usize) -> IRawElementProviderFragment {
+        NrgUiaCanvasPrimitive::new(self.handle(), index).into()
     }
 }
 
@@ -4144,12 +4313,19 @@ impl IRawElementProviderFragment_Impl for NrgUiaProvider_Impl {
     ) -> windows::core::Result<IRawElementProviderFragment> {
         let hwnd = self.handle();
         if direction == NavigateDirection_FirstChild {
+            if unsafe { canvas_primitive_count(hwnd) } > 0 {
+                return Ok(self.canvas_fragment(0));
+            }
             if unsafe { grid_row_count(hwnd) } > 0 {
                 return Ok(self.row_fragment(0));
             }
             return uia_null_interface();
         }
         if direction == NavigateDirection_LastChild {
+            let canvas_count = unsafe { canvas_primitive_count(hwnd) };
+            if canvas_count > 0 {
+                return Ok(self.canvas_fragment(canvas_count - 1));
+            }
             let count = unsafe { grid_row_count(hwnd) };
             if count > 0 {
                 return Ok(self.row_fragment(count - 1));
@@ -4199,6 +4375,9 @@ impl IRawElementProviderFragmentRoot_Impl for NrgUiaProvider_Impl {
             y: y as i32,
         };
         let _ = unsafe { ScreenToClient(hwnd, &mut point) };
+        if let Some(index) = unsafe { canvas_primitive_at_point(hwnd, point.x, point.y) } {
+            return Ok(self.canvas_fragment(index));
+        }
         if let Some(row) = unsafe { grid_row_at_point(hwnd, point.x, point.y) } {
             return Ok(self.row_fragment(row));
         }
@@ -4492,6 +4671,151 @@ impl IScrollItemProvider_Impl for NrgUiaGridRow_Impl {
     fn ScrollIntoView(&self) -> windows::core::Result<()> {
         unsafe { scroll_grid_row_into_view(self.handle(), self.row) };
         Ok(())
+    }
+}
+
+/// UIA element provider for one `Canvas` primitive (DEFENSE-007b, part b): the
+/// primitive appears as a virtual fragment under the canvas element, announces
+/// its name and control type, and serves bounding rect and fragment navigation.
+#[windows::core::implement(
+    IRawElementProviderSimple,
+    IRawElementProviderFragment
+)]
+struct NrgUiaCanvasPrimitive {
+    canvas: isize,
+    index: usize,
+}
+
+impl NrgUiaCanvasPrimitive {
+    fn new(canvas: HWND, index: usize) -> Self {
+        Self {
+            canvas: canvas.0 as isize,
+            index,
+        }
+    }
+
+    fn handle(&self) -> HWND {
+        HWND(self.canvas as *mut core::ffi::c_void)
+    }
+
+    /// The canvas element provider this primitive hangs from.
+    fn canvas_root_provider(&self) -> NrgUiaProvider {
+        let snapshot = unsafe { read_a11y_snapshot(self.handle()) }
+            .unwrap_or_else(|| fallback_snapshot(WidgetKind::Canvas));
+        NrgUiaProvider::from_snapshot(snapshot, self.handle())
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderSimple_Impl for NrgUiaCanvasPrimitive_Impl {
+    fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
+        Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
+    }
+
+    fn GetPatternProvider(&self, _patternid: UIA_PATTERN_ID) -> windows::core::Result<IUnknown> {
+        uia_null_interface()
+    }
+
+    #[allow(non_upper_case_globals)]
+    fn GetPropertyValue(&self, propertyid: UIA_PROPERTY_ID) -> windows::core::Result<VARIANT> {
+        let hwnd = self.handle();
+        let index = self.index;
+        let value = match propertyid {
+            UIA_NamePropertyId => {
+                let name = unsafe { canvas_primitive_name(hwnd, index) };
+                if name.is_empty() {
+                    VARIANT::default()
+                } else {
+                    variant_bstr(&name)
+                }
+            }
+            UIA_AutomationIdPropertyId => variant_bstr(&format!("primitive-{}", index)),
+            UIA_ControlTypePropertyId => {
+                let ctype = unsafe { canvas_primitive_control_type(hwnd, index) };
+                variant_i4(ctype.0)
+            }
+            UIA_IsEnabledPropertyId
+            | UIA_IsContentElementPropertyId
+            | UIA_IsControlElementPropertyId => variant_bool(true),
+            UIA_IsKeyboardFocusablePropertyId | UIA_HasKeyboardFocusPropertyId => {
+                variant_bool(false)
+            }
+            UIA_IsOffscreenPropertyId => {
+                variant_bool(unsafe { canvas_primitive_screen_rect(hwnd, index) }.is_none())
+            }
+            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
+            _ => VARIANT::default(),
+        };
+        Ok(value)
+    }
+
+    fn HostRawElementProvider(&self) -> windows::core::Result<IRawElementProviderSimple> {
+        uia_null_interface()
+    }
+}
+
+#[allow(non_snake_case)]
+impl IRawElementProviderFragment_Impl for NrgUiaCanvasPrimitive_Impl {
+    fn Navigate(
+        &self,
+        direction: NavigateDirection,
+    ) -> windows::core::Result<IRawElementProviderFragment> {
+        if direction == NavigateDirection_Parent {
+            return Ok(self.canvas_root_provider().into());
+        }
+        if direction == NavigateDirection_PreviousSibling {
+            if self.index > 0 {
+                return Ok(NrgUiaCanvasPrimitive::new(self.handle(), self.index - 1).into());
+            }
+            return uia_null_interface();
+        }
+        if direction == NavigateDirection_NextSibling {
+            if self.index + 1 < unsafe { canvas_primitive_count(self.handle()) } {
+                return Ok(NrgUiaCanvasPrimitive::new(self.handle(), self.index + 1).into());
+            }
+            return uia_null_interface();
+        }
+        uia_null_interface()
+    }
+
+    fn GetRuntimeId(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        let hwnd = self.canvas as u64;
+        Ok(unsafe {
+            uia_runtime_id(&[
+                hwnd as u32 as i32,
+                (hwnd >> 32) as u32 as i32,
+                self.index as i32,
+            ])
+        })
+    }
+
+    fn BoundingRectangle(&self) -> windows::core::Result<UiaRect> {
+        Ok(
+            match unsafe { canvas_primitive_screen_rect(self.handle(), self.index) } {
+                Some(rect) => uia_rect(&rect),
+                None => UiaRect {
+                    left: 0.0,
+                    top: 0.0,
+                    width: 0.0,
+                    height: 0.0,
+                },
+            },
+        )
+    }
+
+    fn GetEmbeddedFragmentRoots(&self) -> windows::core::Result<*mut SAFEARRAY> {
+        Ok(core::ptr::null_mut())
+    }
+
+    fn SetFocus(&self) -> windows::core::Result<()> {
+        unsafe {
+            let _ = SetFocus(Some(self.handle()));
+        }
+        Ok(())
+    }
+
+    fn FragmentRoot(&self) -> windows::core::Result<IRawElementProviderFragmentRoot> {
+        Ok(self.canvas_root_provider().into())
     }
 }
 
@@ -5606,10 +5930,18 @@ impl Backend for Win32Backend {
             }
             _ => text.to_owned(),
         };
+        let old_text = unsafe { window_text(widget.hwnd) };
         let text_w = to_wide(&text);
         unsafe {
             SetWindowTextW(widget.hwnd, PCWSTR(text_w.as_ptr()))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        let has_explicit_name =
+            unsafe { read_a11y_snapshot(widget.hwnd).and_then(|s| s.name).is_some() };
+        if !has_explicit_name && old_text != text {
+            let old_var = variant_bstr(&old_text);
+            let new_var = variant_bstr(&text);
+            uia_notify_property_changed(widget.hwnd, UIA_NamePropertyId, old_var, new_var);
         }
         Ok(())
     }
@@ -7203,6 +7535,7 @@ impl Backend for Win32Backend {
                 let asset = Box::from_raw(asset_prop.0 as *mut ImageAsset);
                 let _ = DeleteObject(HGDIOBJ(asset.bitmap.0));
             }
+            drop_uia_provider(hwnd);
             let _ = DestroyWindow(hwnd);
         }
 
@@ -7285,11 +7618,21 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let old_enabled = unsafe {
+            read_a11y_snapshot(widget.hwnd)
+                .map(|s| s.state.enabled)
+                .unwrap_or(true)
+        };
         unsafe {
             let _ = EnableWindow(widget.hwnd, enabled);
             update_a11y_snapshot(widget.hwnd, widget.kind, |snapshot| {
                 snapshot.state.enabled = enabled;
             });
+        }
+        if old_enabled != enabled {
+            let old_var = variant_bool(old_enabled);
+            let new_var = variant_bool(enabled);
+            uia_notify_property_changed(widget.hwnd, UIA_IsEnabledPropertyId, old_var, new_var);
         }
         Ok(())
     }
@@ -7518,11 +7861,16 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let (hwnd, kind) = (widget.hwnd, widget.kind);
-        unsafe {
+        let (old_var, new_var) = unsafe {
+            let old_name = read_a11y_snapshot(hwnd).and_then(|s| s.name);
+            let old_var = old_name.as_deref().map(variant_bstr).unwrap_or_default();
             update_a11y_snapshot(hwnd, kind, |snapshot| {
                 snapshot.name = Some(name.to_owned());
             });
-        }
+            let new_var = variant_bstr(name);
+            (old_var, new_var)
+        };
+        uia_notify_property_changed(hwnd, UIA_NamePropertyId, old_var, new_var);
         Ok(())
     }
 
@@ -7535,11 +7883,16 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let (hwnd, kind) = (widget.hwnd, widget.kind);
-        unsafe {
+        let (old_var, new_var) = unsafe {
+            let old_desc = read_a11y_snapshot(hwnd).and_then(|s| s.description);
+            let old_var = old_desc.as_deref().map(variant_bstr).unwrap_or_default();
             update_a11y_snapshot(hwnd, kind, |snapshot| {
                 snapshot.description = Some(description.to_owned());
             });
-        }
+            let new_var = variant_bstr(description);
+            (old_var, new_var)
+        };
+        uia_notify_property_changed(hwnd, UIA_HelpTextPropertyId, old_var, new_var);
         Ok(())
     }
 
@@ -14180,6 +14533,174 @@ mod tests {
         if initialized {
             unsafe { CoUninitialize() };
         }
+    }
+
+    /// DEFENSE-007b (B-554) runtime evidence (Canvas primitives fragment hierarchy):
+    /// the `Canvas` element serves its primitives as virtual UIA fragments.
+    /// Each primitive announces its name, control type, automation id, and
+    /// bounding rectangle to a real `CUIAutomation` client.
+    #[test]
+    fn uia_canvas_serves_primitives_as_fragments() {
+        use windows::Win32::UI::Accessibility::{
+            CUIAutomation, IUIAutomation, TreeScope_Children,
+            UIA_PaneControlTypeId, UIA_SeparatorControlTypeId,
+            UIA_TextControlTypeId,
+        };
+
+        let _guard = native_test_guard();
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
+
+        let backend = Win32Backend::new("NgrsUiaCanvasSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("UIA canvas smoke"))
+            .expect("window");
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .expect("canvas");
+        ui.attach(window, canvas).expect("attach");
+        ui.set_position(canvas, 10, 10).expect("position");
+        ui.set_size(canvas, 320, 240).expect("size");
+
+        let mut scene = CanvasScene::new(320.0, 240.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 10,
+                y: 10,
+                width: 100,
+                height: 50,
+            },
+            fill: None,
+            stroke: None,
+            stroke_width: 1,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (20, 20),
+            text: "Hello Canvas".to_string(),
+            color: Color::rgb(0, 0, 0),
+            size: 14,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (0, 0),
+            to: (60, 60),
+            color: Color::rgb(255, 0, 0),
+            width: 2,
+        });
+        ui.set_canvas_scene(canvas, &scene).expect("scene");
+        ui.show(window).expect("show");
+
+        let canvas_hwnd = ui.backend().widgets.get(&canvas).expect("canvas").hwnd;
+        let automation: IUIAutomation = unsafe {
+            CoCreateInstance(&CUIAutomation, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
+                .expect("UIA client")
+        };
+        let element = unsafe { automation.ElementFromHandle(canvas_hwnd) }.expect("canvas element");
+
+        assert_eq!(
+            unsafe { element.CurrentAutomationId() }
+                .expect("automation id")
+                .to_string(),
+            canvas.0.to_string()
+        );
+
+        let condition = unsafe { automation.CreateTrueCondition() }.expect("condition");
+        let children =
+            unsafe { element.FindAll(TreeScope_Children, &condition) }.expect("children");
+        let child_count = unsafe { children.Length() }.expect("length");
+        assert_eq!(child_count, 3, "canvas scene has three primitives");
+
+        let prim0 = unsafe { children.GetElement(0) }.expect("prim0");
+        assert_eq!(
+            unsafe { prim0.CurrentControlType() }.expect("control type"),
+            UIA_PaneControlTypeId
+        );
+        assert_eq!(
+            unsafe { prim0.CurrentName() }.expect("name").to_string(),
+            "Rect 1"
+        );
+        assert_eq!(
+            unsafe { prim0.CurrentAutomationId() }.expect("id").to_string(),
+            "primitive-0"
+        );
+
+        let prim1 = unsafe { children.GetElement(1) }.expect("prim1");
+        assert_eq!(
+            unsafe { prim1.CurrentControlType() }.expect("control type"),
+            UIA_TextControlTypeId
+        );
+        assert_eq!(
+            unsafe { prim1.CurrentName() }.expect("name").to_string(),
+            "Hello Canvas"
+        );
+        assert_eq!(
+            unsafe { prim1.CurrentAutomationId() }.expect("id").to_string(),
+            "primitive-1"
+        );
+
+        let prim2 = unsafe { children.GetElement(2) }.expect("prim2");
+        assert_eq!(
+            unsafe { prim2.CurrentControlType() }.expect("control type"),
+            UIA_SeparatorControlTypeId
+        );
+        assert_eq!(
+            unsafe { prim2.CurrentName() }.expect("name").to_string(),
+            "Line 3"
+        );
+        assert_eq!(
+            unsafe { prim2.CurrentAutomationId() }.expect("id").to_string(),
+            "primitive-2"
+        );
+
+        ui.remove(canvas).ok();
+        ui.remove(window).ok();
+
+        if initialized {
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    /// DEFENSE-007b (B-554) part (e): UI Automation providers are cached per-HWND
+    /// to prevent churning allocations on repeated queries, and `UiaDisconnectProvider`
+    /// releases the cache on window destruction without leaks.
+    #[test]
+    fn uia_provider_caching_and_disconnect() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NgrsUiaCacheSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("UIA cache smoke"))
+            .expect("window");
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container");
+        ui.attach(window, container).expect("attach");
+        ui.show(window).expect("show");
+
+        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+
+        let provider1 = get_or_create_uia_provider(container_hwnd)
+            .expect("provider should be created");
+        let provider2 = get_or_create_uia_provider(container_hwnd)
+            .expect("provider should be returned from cache");
+
+        assert_eq!(
+            provider1.as_raw(),
+            provider2.as_raw(),
+            "cached provider should return the identical interface pointer"
+        );
+
+        let prop = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        assert!(!prop.0.is_null(), "provider pointer should be stored on the window property");
+
+        drop_uia_provider(container_hwnd);
+        let prop_after = unsafe { GetPropW(container_hwnd, w!("NRG_UIA_PROVIDER")) };
+        assert!(prop_after.0.is_null(), "drop_uia_provider should clear the window property");
+
+        // Idempotent drop should not panic.
+        drop_uia_provider(container_hwnd);
+
+        ui.remove(container).ok();
+        ui.remove(window).ok();
     }
 
     /// Serializes the Win32 runtime tests (B-330/B-314): each test drives its

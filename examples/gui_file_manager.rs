@@ -43,8 +43,8 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    ContainerDirection, IconRole, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem,
-    TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
+    ContainerDirection, IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec,
+    ToolbarItem, TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -432,8 +432,12 @@ fn refresh_places<B: native_gui_rs::Backend>(
     let rows = file_manager_ops::place_rows(home, &bookmarks.paths);
     paths.clear();
     paths.extend(rows.iter().map(|row| row.path.clone()));
-    let labels: Vec<String> = rows.iter().map(|row| row.name.clone()).collect();
-    let _ = ui.set_data_list_items(places, &labels);
+    let row_sets: Vec<RowSet> = rows
+        .iter()
+        .enumerate()
+        .map(|(idx, row)| RowSet::new(idx as u64 + 1, &[&row.name]))
+        .collect();
+    let _ = ui.set_rows_keyed(places, &row_sets);
 }
 
 /// Folder name shown by a tab bar button.
@@ -631,6 +635,14 @@ enum OpResult {
     Search(Result<file_manager_core::SearchOutcome, file_manager_core::FsError>),
 }
 
+/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Worker-local `RealFs` (the model's `Fs` is not `Send`), chunked `TaskEvent`
 /// progress, and cooperative cancellation through the task token.
 #[cfg(any(
@@ -671,8 +683,15 @@ fn spawn_paste_worker(
                 }
             },
         );
-        let _ = tx.send(OpResult::Transfer(result));
-        let _ = proxy.finish(&token);
+        if tx.send(OpResult::Transfer(result)).is_err() {
+            let _ = proxy.fail_lossless(
+                &token,
+                "transfer receiver disconnected",
+                WORKER_TIMEOUT,
+            );
+        } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
+            eprintln!("paste worker failed to post completion: {err:?}");
+        }
     });
     (handle, rx)
 }
@@ -710,8 +729,15 @@ fn spawn_move_worker(
                 }
             },
         );
-        let _ = tx.send(OpResult::Transfer(result));
-        let _ = proxy.finish(&token);
+        if tx.send(OpResult::Transfer(result)).is_err() {
+            let _ = proxy.fail_lossless(
+                &token,
+                "move receiver disconnected",
+                WORKER_TIMEOUT,
+            );
+        } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
+            eprintln!("move worker failed to post completion: {err:?}");
+        }
     });
     (handle, rx)
 }
@@ -749,8 +775,15 @@ fn spawn_search_worker(
                 }
             },
         );
-        let _ = tx.send(OpResult::Search(result));
-        let _ = proxy.finish(&token);
+        if tx.send(OpResult::Search(result)).is_err() {
+            let _ = proxy.fail_lossless(
+                &token,
+                "search receiver disconnected",
+                WORKER_TIMEOUT,
+            );
+        } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
+            eprintln!("search worker failed to post completion: {err:?}");
+        }
     });
     (handle, rx)
 }
@@ -2322,7 +2355,19 @@ fn main() {
             // search-results overlay (FS-314), the empty-state placeholder,
             // the loading marker, or the truncation note (FS-320).
             let (texts, map, total) = view_grid(&tabs[active_tab], render_limit);
-            let _ = ui.set_data_list_items(grid, &texts);
+            let row_sets: Vec<RowSet> = texts
+                .iter()
+                .zip(map.iter())
+                .enumerate()
+                .map(|(pos, (text, maybe_idx))| {
+                    let key = match maybe_idx {
+                        Some(idx) => *idx as u64 + 1,
+                        None => u64::MAX - pos as u64,
+                    };
+                    RowSet::new(key, &[text])
+                })
+                .collect();
+            let _ = ui.set_rows_keyed(grid, &row_sets);
             grid_texts = texts;
             grid_map = map;
             if render_limit < total {
@@ -2353,8 +2398,20 @@ fn main() {
         }
         if right_dirty {
             if let Some(right) = right_model.as_ref() {
-                let (right_texts, _) = grid_rows(right);
-                let _ = ui.set_data_list_items(grid2, &right_texts);
+                let (right_texts, right_indices) = grid_rows(right);
+                let row_sets: Vec<RowSet> = right_texts
+                    .iter()
+                    .zip(right_indices.iter())
+                    .enumerate()
+                    .map(|(pos, (text, maybe_idx))| {
+                        let key = match maybe_idx {
+                            Some(idx) => *idx as u64 + 1,
+                            None => u64::MAX - pos as u64,
+                        };
+                        RowSet::new(key, &[text])
+                    })
+                    .collect();
+                let _ = ui.set_rows_keyed(grid2, &row_sets);
             }
             right_dirty = false;
         }

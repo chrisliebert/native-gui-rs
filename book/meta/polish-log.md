@@ -1,6 +1,80 @@
 # Polish Log
- 
-# Polish Log
+
+## Pass 81 — Keyed collection updates adoption and documentation (B-571, 2026-09-29)
+
+- Scope: `book/part-2-building-applications/ch-13-data-widgets.md`, `book/meta/polish-log.md`.
+- Changes: Updated Chapter 13 "Columns and keyed updates" to document that the DX-009
+  keyed collection updates (`Ui::set_rows_keyed`, `RowSet`, `RowKey`, `RowDelta`,
+  `clear_selection`, `visible_anchor`, `selected_row_key`) are live across Win32 (`B-568`),
+  GTK4 (`B-569`), and Cocoa (`B-570`), with in-place patches on same-length updates,
+  native scroll anchoring, and live adoption in `gui_file_manager` (file grid and places)
+  and `gui_photo_gallery` (places list).
+- Verification: Structure, outline parity, relative links, and clean doc checks.
+- Trigger: B-571 (DX-009d keyed-model adoption and documentation).
+
+## Pass 80 — Error handling and the GuiError taxonomy (B-613, 2026-09-29)
+
+- Scope: `book/part-3-backends/ch-39-error-handling.md`,
+  `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`,
+  `book/meta/polish-log.md`.
+- Changes: Added Chapter 39 detailing the `GuiResult<T>` and `GuiError` model:
+  exhaustive 6-variant taxonomy table (`WidgetNotFound`, `InvalidParentChild`,
+  `UnsupportedWidget`, `UnsupportedCapability`, `Backend`, `ResourceExhausted`),
+  disentanglement of structural invariant errors vs typed capability refusals
+  vs runtime substrate failures, graceful degradation patterns for `UnsupportedCapability`,
+  OS resource exhaustion and Windows GDI handle bounds (`is_resource_exhaustion()`),
+  production handling idioms (stale ID guards, fallback chains, error dialogs), and
+  testing error paths with `MockBackend`. Wired into SUMMARY.md, OUTLINE.md, and SOURCES.md.
+- Verification: Structure, outline parity, relative links, and skeletons verified.
+- Trigger: B-613 (missing topic: error handling and the GuiError taxonomy).
+
+## Pass 79 — Debugging and diagnostics (B-611, 2026-09-29)
+
+- Scope: `book/part-4-quality/ch-38-debugging-and-diagnostics.md`,
+  `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`,
+  `book/meta/polish-log.md`.
+- Changes: Added Chapter 38 covering native application debugging: shared model
+  vs platform substrate triage, MockBackend as a deterministic diagnostic oracle,
+  Win32 tools (Spy++ message inspection, Accessibility Insights bounding box audit,
+  WinDbg/Visual Studio breakpoints), Linux diagnostics (GTK4 interactive inspector
+  `GTK_DEBUG=interactive`, `G_MESSAGES_DEBUG`, GDB), macOS diagnostics (LLDB,
+  Instruments Time Profiler and Allocations), root causes and fixes for hung event
+  loops (UI thread blocking I/O, synchronous message re-entrancy, worker channel
+  backpressure deadlocks), and the diagnostic verification checklist. Wired into
+  SUMMARY.md, OUTLINE.md, and SOURCES.md.
+- Verification: Structure, outline parity, relative links, and skeletons verified.
+- Trigger: B-611 (missing topic: debugging and diagnostics).
+
+## Pass 78 — Accessibility as a first-class chapter (B-610, 2026-09-29)
+
+- Scope: `book/part-2-building-applications/ch-37-accessibility.md`,
+  `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`,
+  `book/meta/polish-log.md`.
+- Changes: Added Chapter 37 covering the accessibility contract (`AccessibilitySpec`,
+  `AccessibleRole`, `AccessibleAction`, `AccessibilityState`), automatic native
+  control semantics, developer responsibilities (labeling icon-only buttons, form
+  field associations, keyboard navigation), backend architectures (Win32 UIA
+  `WM_GETOBJECT`, GTK4 `GtkAccessible` / AT-SPI2, macOS `NSAccessibility`), the
+  doctoral review's virtualized data control boundary tension (B-507), headless
+  CI auditing with MockBackend, and the per-backend capability and gap matrix.
+  Wired into SUMMARY.md, OUTLINE.md, and SOURCES.md.
+- Verification: Structure, outline parity, relative links, and skeletons verified.
+- Trigger: B-610 (missing topic: accessibility as a first-class chapter).
+
+## Pass 77 — Packaging, distribution, and shipping (B-609, 2026-09-29)
+
+- Scope: `book/part-2-building-applications/ch-36-packaging-and-shipping.md`,
+  `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`,
+  `book/meta/polish-log.md`.
+- Changes: Added Chapter 36 covering application shipping, native binary runtime
+  expectations, Windows manifests (ComCtl32 v6, DPI awareness, asInvoker) and
+  installers (WiX/MSI, Inno Setup), Linux dependencies and Flatpak manifests,
+  macOS .app bundle anatomy and notarization, Authenticode/Gatekeeper code signing,
+  and in-app vs OS package manager update strategies, with an explicit Honesty
+  callout outlining the library's packaging boundaries. Wired into SUMMARY.md,
+  OUTLINE.md, and SOURCES.md.
+- Verification: Structure, outline parity, relative links, and skeletons verified.
+- Trigger: B-609 (missing topic: packaging, distribution, and shipping).
 
 ## Pass 76 — Docs organization passes 1+2 (B-587, B-588, 2026-09-25)
 
