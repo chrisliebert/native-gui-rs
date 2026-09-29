@@ -1375,6 +1375,8 @@ fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind
     }
     if content.orientation() == gtk::Orientation::Horizontal {
         child.set_valign(gtk::Align::Start);
+    } else {
+        child.set_halign(gtk::Align::Start);
     }
 }
 
@@ -1390,14 +1392,12 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
         gtk::PolicyType::Never
     };
     container.scroller.set_policy(h_policy, v_policy);
-    // B-579: a scrollable container propagates its content's natural size
-    // and claims the available space along its scroll axis, so a sibling
-    // with a fixed size request (the photo-gallery inspector) stays at its
-    // requested width instead of absorbing the spare pixels. A `Never` axis
-    // keeps the default (no propagation, no expand) so fixed-size panes
-    // stay rigid at their size request.
-    container.scroller.set_propagate_natural_width(horizontal);
-    container.scroller.set_propagate_natural_height(vertical);
+    // B-621: Containers must propagate natural size by default to wrap their
+    // content in manual layouts. `set_size` disables this propagation when
+    // Taffy (or the app) assigns an explicit size, preserving B-579's rigid
+    // panes.
+    container.scroller.set_propagate_natural_width(true);
+    container.scroller.set_propagate_natural_height(true);
     container.scroller.set_hexpand(horizontal);
     container.scroller.set_vexpand(vertical);
 }
@@ -4490,6 +4490,15 @@ impl Backend for GtkBackend {
         if let NativeWidget::Window(value) = widget {
             value.set_default_size(width, height);
             return Ok(());
+        }
+
+        // B-621 / B-579: an explicitly sized container must not propagate its
+        // natural size, so fixed-size panes stay rigid instead of absorbing
+        // spare pixels. Manual containers default to true so they wrap their
+        // content.
+        if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
+            container.scroller.set_propagate_natural_width(false);
+            container.scroller.set_propagate_natural_height(false);
         }
 
         // B-547: on an image the explicit size is the floor; keep the picture

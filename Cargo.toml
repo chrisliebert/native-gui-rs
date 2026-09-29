@@ -16,7 +16,7 @@ path = "src/lib.rs"
 # The root package stays the default `cargo test` target, so existing lanes are untouched.
 [workspace]
 resolver = "2"
-members = ["tools/mcp", "crates/native-gui-rs"]
+members = ["tools/mcp", "crates/nrg_shim"]
 
 [features]
 default = []
@@ -82,7 +82,7 @@ windows = { version = "0.62.2", optional = true, features = [
 windows-core = { version = "0.62.2", optional = true }
 
 [dev-dependencies]
-native-gui-rs = { path = "crates/native-gui-rs" }
+nrg_shim = { path = "crates/nrg_shim", package = "native-gui-rs" }
 pretty_assertions = "1.4"
 dirs = "6.0"
 open = "5"
