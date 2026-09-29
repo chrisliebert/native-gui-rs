@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
@@ -22,6 +23,9 @@ use image::{ExtendedColorType, ImageEncoder};
 use native_gui_rs::{TaskToken, UiProxy};
 
 use super::library::{Photo, PhotoId};
+
+/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+pub const THUMB_WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Long edge geometry of every cached thumbnail (PRD section 7.4: 2x the
 /// 160x120 display tile).
@@ -226,6 +230,7 @@ pub struct ThumbnailPool {
     completed: Arc<AtomicUsize>,
     signal: TaskToken,
     cancel: TaskToken,
+    proxy: UiProxy,
 }
 
 impl ThumbnailPool {
@@ -297,6 +302,7 @@ impl ThumbnailPool {
             completed,
             signal,
             cancel,
+            proxy,
         }
     }
 
@@ -376,6 +382,9 @@ impl ThumbnailPool {
         self.sender.take();
         for handle in self.handles.drain(..) {
             let _ = handle.join();
+        }
+        if let Err(err) = self.proxy.finish_lossless(&self.signal, THUMB_WORKER_TIMEOUT) {
+            eprintln!("thumbnail pool failed to post finish: {err:?}");
         }
     }
 }

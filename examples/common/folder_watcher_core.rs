@@ -14,13 +14,16 @@
 
 #![allow(dead_code)]
 
-use native_gui_rs::{TaskToken, UiProxy, WidgetId};
+use native_gui_rs::{TaskCommand, TaskToken, UiProxy, WidgetId};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
+pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Debounce window: repeats for the same path inside this window coalesce.
 pub const DEBOUNCE_MS: u64 = 400;
@@ -461,12 +464,23 @@ pub fn spawn_pump(
             publish(&debouncer);
         }
         debouncer.stop();
-        let _ = proxy.set_text(log_widget, debouncer.render());
-        let _ = proxy.set_text(
-            status_widget,
-            debouncer.status_text(paused.load(Ordering::SeqCst)),
+        let _ = proxy.send_lossless(
+            TaskCommand::SetText {
+                widget_id: log_widget,
+                text: debouncer.render(),
+            },
+            WORKER_TIMEOUT,
         );
-        let _ = proxy.finish(&worker_token);
+        let _ = proxy.send_lossless(
+            TaskCommand::SetText {
+                widget_id: status_widget,
+                text: debouncer.status_text(paused.load(Ordering::SeqCst)),
+            },
+            WORKER_TIMEOUT,
+        );
+        if let Err(err) = proxy.finish_lossless(&worker_token, WORKER_TIMEOUT) {
+            eprintln!("folder watcher pump failed to post completion: {err:?}");
+        }
     });
     PumpHandle {
         token,
