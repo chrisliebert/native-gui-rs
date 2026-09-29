@@ -1,11 +1,11 @@
 # The Native Contract
 
-**Building cross-platform desktop applications in Rust with native-gui-rs**
+**Building cross-platform desktop applications in Rust with nrg**
 
 | | |
 |---|---|
 | **Edition** | First edition, living manuscript |
-| **Tracks** | native-gui-rs `0.1.1` |
+| **Tracks** | nrg `0.1.1` |
 | **Last synced** | 2026-09-14 |
 | **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
 | **License** | MIT, same as the project |
@@ -14,7 +14,7 @@
 
 ## What this book is
 
-This is the technical book for **native-gui-rs**, a cross-platform GUI library for Rust
+This is the technical book for **nrg**, a cross-platform GUI library for Rust
 that compiles one shared widget API down to genuine OS controls — real Win32 controls on
 Windows, real GTK4 controls on Linux, AppKit on macOS (in development) — plus a headless
 `Mock` backend that makes the whole widget graph testable without a display server.

@@ -1,4 +1,4 @@
-# native-gui-rs — Agent Guidelines
+# nrg — Agent Guidelines
 
 Cross-platform native GUI library in Rust. One shared widget API compiles down to native Win32 (Windows), GTK4 (Linux), and Cocoa (macOS, in development) controls, plus a headless `Mock` backend for tests and CI.
 
@@ -62,7 +62,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 
 - `prd.md` — canonical v1.0 product requirements (`GH-001`–`GH-019` user stories); source of truth for scope decisions.
 - `docs/roadmaps/widget-expansion-roadmap.md` — source of truth for new widget design.
-- Mobile targets (Android, iOS) are permanently excluded from native-gui-rs; the library focuses exclusively on desktop OS control perfection.
+- Mobile targets (Android, iOS) are permanently excluded from nrg; the library focuses exclusively on desktop OS control perfection.
 - `docs/platforms/macos.md` — the single macOS/Cocoa document: requirements, detailed design + AppKit mapping, test plan, contributor runbook (session checklist, capture/re-capture loop), and bounty. Pair it with the `cocoa-backend` and `macos-verify` skills before any macOS session.
 - `docs/reference/widget-reference.md` — per-widget API reference.
 - `docs/quality/test-plan.md` — test conventions.
