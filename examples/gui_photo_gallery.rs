@@ -1161,7 +1161,10 @@ fn main() {
                         }
                     }
                 }
-                UiEvent::Task(TaskEvent::Progress { task, .. }) if task == thumb_signal => {
+                UiEvent::Task(TaskEvent::Progress { task, .. })
+                | UiEvent::Task(TaskEvent::Finished { task })
+                    if task == thumb_signal =>
+                {
                     actions.push(Action::DrainThumbnails);
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {

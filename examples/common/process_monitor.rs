@@ -457,8 +457,16 @@ pub fn run_process(
     } else {
         RunEnd::Exited(source.exit_code())
     };
-    let _ = proxy.set_text(targets.status, final_line(&end, total));
-    let _ = proxy.finish(token);
+    let _ = proxy.send_lossless(
+        TaskCommand::SetText {
+            widget_id: targets.status,
+            text: final_line(&end, total),
+        },
+        WORKER_TIMEOUT,
+    );
+    if let Err(err) = proxy.finish_lossless(token, WORKER_TIMEOUT) {
+        eprintln!("process monitor failed to post completion: {err:?}");
+    }
     end
 }
 
