@@ -875,136 +875,124 @@ fn main() {
     let spacing = ui.theme().spacing;
 
     // --- Shell widgets -------------------------------------------------
-    let window = ui
-        .create(WidgetKind::Window, Some("File Manager"))
-        .expect("create window");
-    let column = ui
-        .create(WidgetKind::Container, None)
-        .expect("create column");
-    ui.set_container_direction(column, ContainerDirection::Vertical)
-        .expect("column direction");
-    let tab_bar = ui
-        .create(WidgetKind::Container, None)
-        .expect("create tab bar");
-    ui.set_container_direction(tab_bar, ContainerDirection::Horizontal)
-        .expect("tab bar direction");
-    // NPC-008e toolbar adoption (B-394): navigation is a real
-    // `WidgetKind::Toolbar` with stable tool ids instead of an ad-hoc button
-    // row. The path and filter inputs ride beside it in the same row - the
-    // shared toolbar model carries tools and separators, not embedded
-    // controls.
-    let toolbar_row = ui
-        .create(WidgetKind::Container, None)
-        .expect("create toolbar row");
-    ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal)
-        .expect("toolbar row direction");
+    let mut window = WidgetId(0);
+    let mut column = WidgetId(0);
+    let mut tab_bar = WidgetId(0);
+    let mut toolbar_row = WidgetId(0);
+    let mut crumb_bar = WidgetId(0);
+    let mut search_banner = WidgetId(0);
+    let mut search_banner_label = WidgetId(0);
+    let mut search_banner_close = WidgetId(0);
+    let mut split = WidgetId(0);
+    let mut places = WidgetId(0);
+    let mut left_col = WidgetId(0);
+    let mut tree = WidgetId(0);
+    let mut grid = WidgetId(0);
+    let mut grid2 = WidgetId(0);
+    let mut right_area = WidgetId(0);
+    let mut status = WidgetId(0);
+    let mut progress = WidgetId(0);
+    let mut cancel_btn = WidgetId(0);
+    let mut path_input = WidgetId(0);
+    let mut filter_input = WidgetId(0);
+
+    use native_gui_rs::declarative::{Container, DeclarativeUi, Node, Window};
+
+    let mut ui_node = Window::new("File Manager")
+        .bind_id(&mut window)
+        .child(
+            Container::vertical()
+                .bind_id(&mut column)
+                .flex_grow(1.0)
+                .padding(spacing.lg as f32)
+                .gap(spacing.md as f32, spacing.md as f32)
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut tab_bar)
+                        .gap(spacing.sm as f32, 0.0),
+                )
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut toolbar_row)
+                        .gap(spacing.sm as f32, 0.0)
+                        // Note: Toolbar is attached imperatively below
+                        .child(
+                            Node::new(WidgetKind::TextInput)
+                                .bind_id(&mut path_input)
+                                .flex_grow(0.8),
+                        )
+                        .child(
+                            Node::new(WidgetKind::TextInput)
+                                .bind_id(&mut filter_input)
+                                .flex_grow(0.2),
+                        ),
+                )
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut crumb_bar)
+                        .gap(spacing.sm as f32, 0.0),
+                )
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut search_banner)
+                        .gap(spacing.sm as f32, 0.0)
+                        .child(
+                            Node::new(WidgetKind::Label)
+                                .bind_id(&mut search_banner_label)
+                                .flex_grow(1.0),
+                        )
+                        .child(
+                            Node::new(WidgetKind::Button)
+                                .text("Close results")
+                                .bind_id(&mut search_banner_close),
+                        ),
+                )
+                .child(
+                    Node::new(WidgetKind::SplitPane)
+                        .bind_id(&mut split)
+                        .flex_grow(1.0)
+                        .child(
+                            Container::vertical()
+                                .bind_id(&mut left_col)
+                                .flex_grow(0.2)
+                                .gap(spacing.sm as f32, spacing.sm as f32)
+                                .child(Node::new(WidgetKind::DataList).bind_id(&mut places).flex_grow(0.3))
+                                .child(Node::new(WidgetKind::TreeView).bind_id(&mut tree).flex_grow(0.7)),
+                        )
+                        .child(
+                            Container::horizontal()
+                                .bind_id(&mut right_area)
+                                .flex_grow(0.8)
+                                .gap(spacing.sm as f32, spacing.sm as f32)
+                                .child(Node::new(WidgetKind::ListView).bind_id(&mut grid).flex_grow(1.0))
+                                .child(Node::new(WidgetKind::ListView).bind_id(&mut grid2).flex_grow(1.0)),
+                        ),
+                )
+                .child(Node::new(WidgetKind::ProgressBar).bind_id(&mut progress))
+                .child(Node::new(WidgetKind::Button).text("Cancel").bind_id(&mut cancel_btn))
+                .child(Node::new(WidgetKind::Label).text("Ready").bind_id(&mut status)),
+        );
+
+    ui.render(&mut ui_node).expect("render ui");
+
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {
             spec.toolbar_items = nav_toolbar_items();
         })
         .expect("create toolbar");
-    // Breadcrumbs get their own row: the navigation row already carries four
-    // buttons plus the path and filter fields, and cramming the crumb chain
-    // into it pushed the last crumbs past the window edge (B-482).
-    let crumb_bar = ui
-        .create(WidgetKind::Container, None)
-        .expect("create breadcrumb bar");
-    ui.set_container_direction(crumb_bar, ContainerDirection::Horizontal)
-        .expect("breadcrumb direction");
-    // Search-results banner (FS-314): shown while the active tab displays a
-    // search-results view, with a close affordance back to browsing.
-    let search_banner = ui
-        .create(WidgetKind::Container, None)
-        .expect("create search banner");
-    ui.set_container_direction(search_banner, ContainerDirection::Horizontal)
-        .expect("search banner direction");
-    let search_banner_label = ui
-        .create(WidgetKind::Label, Some(""))
-        .expect("create search banner label");
-    let search_banner_close = ui
-        .create(WidgetKind::Button, Some("Close results"))
-        .expect("create search banner close");
-    let split = ui
-        .create(WidgetKind::SplitPane, None)
-        .expect("create split");
-    let places = ui
-        .create(WidgetKind::DataList, None)
-        .expect("create places");
-    let left_col = ui
-        .create(WidgetKind::Container, None)
-        .expect("create left column");
-    let tree = ui.create(WidgetKind::TreeView, None).expect("create tree");
-    let grid = ui.create(WidgetKind::ListView, None).expect("create grid");
-    let grid2 = ui.create(WidgetKind::ListView, None).expect("create grid2");
-    let right_area = ui
-        .create(WidgetKind::Container, None)
-        .expect("create right area");
-    ui.set_container_direction(right_area, ContainerDirection::Horizontal)
-        .expect("right area direction");
-    let status = ui
-        .create(WidgetKind::Label, Some("Ready"))
-        .expect("create status");
-    let progress = ui
-        .create(WidgetKind::ProgressBar, None)
-        .expect("create progress");
-    // Cancel affordance for background transfers/searches (FS-313, B-487);
-    // hidden until an operation is running.
-    let cancel_btn = ui
-        .create(WidgetKind::Button, Some("Cancel"))
-        .expect("create cancel button");
-
-    let path_input = ui.create(WidgetKind::TextInput, None).expect("path input");
-    let filter_input = ui
-        .create(WidgetKind::TextInput, None)
-        .expect("filter input");
-
-    ui.attach(window, column).expect("attach column");
-    ui.attach(column, tab_bar).expect("attach tab bar");
-    ui.attach(column, toolbar_row).expect("attach toolbar row");
-    ui.attach(column, crumb_bar).expect("attach breadcrumb bar");
-    ui.attach(column, search_banner).expect("attach search banner");
-    ui.attach(search_banner, search_banner_label)
-        .expect("attach search banner label");
-    ui.attach(search_banner, search_banner_close)
-        .expect("attach search banner close");
-    ui.hide(search_banner).expect("banner starts hidden");
-    ui.attach(column, split).expect("attach split");
-    ui.attach(column, progress).expect("attach progress");
-    ui.hide(progress).expect("progress starts hidden (FS-319)");
-    ui.attach(column, cancel_btn).expect("attach cancel");
-    ui.hide(cancel_btn).expect("cancel starts hidden");
-    ui.attach(column, status).expect("attach status");
+    
+    // Attach toolbar to the start of the toolbar_row
+    // By re-attaching path_input and filter_input, they move to the end.
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
-    ui.attach(toolbar_row, path_input).expect("attach path");
-    ui.attach(toolbar_row, filter_input).expect("attach filter");
-    ui.set_container_direction(left_col, ContainerDirection::Vertical)
-        .expect("left column direction");
-    ui.attach(left_col, places).expect("attach places");
-    ui.attach(left_col, tree).expect("attach tree");
-    ui.attach(split, left_col).expect("attach left column");
-    ui.attach(split, right_area).expect("attach right area");
-    ui.attach(right_area, grid).expect("attach grid");
-    ui.attach(right_area, grid2).expect("attach grid2");
+    ui.attach(toolbar_row, path_input).expect("reattach path");
+    ui.attach(toolbar_row, filter_input).expect("reattach filter");
+
+    ui.hide(search_banner).expect("banner starts hidden");
+    ui.hide(progress).expect("progress starts hidden (FS-319)");
+    ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
 
-    // Window gutters and bar rhythm from the theme spacing scale (DX-010):
-    // the root column insets the whole shell, the bars space their controls.
-    ui.set_container_padding(column, spacing.lg)
-        .expect("column padding");
-    ui.set_container_gap(column, spacing.md)
-        .expect("column gap");
-    ui.set_container_gap(tab_bar, spacing.sm)
-        .expect("tab bar gap");
-    ui.set_container_gap(toolbar_row, spacing.sm)
-        .expect("toolbar row gap");
-    ui.set_container_gap(crumb_bar, spacing.sm)
-        .expect("crumb bar gap");
-    ui.set_container_gap(search_banner, spacing.sm)
-        .expect("search banner gap");
-    ui.set_container_gap(left_col, spacing.sm)
-        .expect("left column gap");
-    ui.set_container_gap(right_area, spacing.sm)
-        .expect("right area gap");
+    // Window gutters and bar rhythm from the theme spacing scale (DX-010) are now handled by DeclarativeUi.
 
     // --- Menu bar ------------------------------------------------------
     // FS-312/GH-032: every PRD shortcut is registered on its menu item, so
@@ -1148,7 +1136,7 @@ fn main() {
     let bookmarks_file = ui
         .app_data_dir()
         .map(|dir| {
-            dir.join("native-gui-rs")
+            dir.join("nrg")
                 .join("file-manager")
                 .join("bookmarks.json")
         })

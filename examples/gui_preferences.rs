@@ -74,19 +74,32 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let window = ui
         .create(WidgetKind::Window, Some("Preferences"))
         .expect("window should be created");
+    ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 640, 520).expect("size window");
+
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("create root container");
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root direction");
+    ui.set_container_padding(root, 20).expect("root padding");
+    ui.set_container_gap(root, 10).expect("root gap");
+    ui.attach(window, root).expect("attach root");
 
     let tabs = ui
         .create(WidgetKind::Tabs, None)
         .expect("tabs should be created");
-    ui.attach(window, tabs).expect("attach tabs");
-    ui.set_position(tabs, 20, 20).expect("position tabs");
+    ui.attach(root, tabs).expect("attach tabs");
     ui.set_size(tabs, 600, 330).expect("size tabs");
 
     // --- General page -------------------------------------------------------
     let general = ui
         .create(WidgetKind::Container, None)
         .expect("general page should be created");
+    ui.set_container_direction(general, ContainerDirection::Vertical)
+        .expect("general direction");
+    ui.set_container_padding(general, 10).expect("general padding");
+    ui.set_container_gap(general, 10).expect("general gap");
     ui.attach(tabs, general).expect("attach general page");
 
     let restore = ui
@@ -94,35 +107,25 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("restore checkbox should be created");
     ui.attach(general, restore)
         .expect("attach restore checkbox");
-    ui.set_position(restore, 20, 20)
-        .expect("position restore checkbox");
-    ui.set_size(restore, 260, 24)
-        .expect("size restore checkbox");
+    ui.set_size(restore, 260, 24).expect("size restore checkbox");
 
     let updates = ui
         .create(WidgetKind::Checkbox, Some("Check for updates"))
         .expect("updates checkbox should be created");
     ui.attach(general, updates)
         .expect("attach updates checkbox");
-    ui.set_position(updates, 20, 50)
-        .expect("position updates checkbox");
-    ui.set_size(updates, 260, 24)
-        .expect("size updates checkbox");
+    ui.set_size(updates, 260, 24).expect("size updates checkbox");
 
     let theme_label = ui
         .create(WidgetKind::Label, Some("Theme"))
         .expect("theme label should be created");
     ui.attach(general, theme_label).expect("attach theme label");
-    ui.set_position(theme_label, 20, 90)
-        .expect("position theme label");
     ui.set_size(theme_label, 200, 20).expect("size theme label");
 
     let theme_list = ui
         .create(WidgetKind::DataList, None)
         .expect("theme list should be created");
     ui.attach(general, theme_list).expect("attach theme list");
-    ui.set_position(theme_list, 20, 115)
-        .expect("position theme list");
     ui.set_size(theme_list, 220, 90).expect("size theme list");
     let theme_rows: Vec<String> = Theme::ALL
         .iter()
@@ -135,22 +138,22 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let editor = ui
         .create(WidgetKind::Container, None)
         .expect("editor page should be created");
+    ui.set_container_direction(editor, ContainerDirection::Vertical)
+        .expect("editor direction");
+    ui.set_container_padding(editor, 10).expect("editor padding");
+    ui.set_container_gap(editor, 10).expect("editor gap");
     ui.attach(tabs, editor).expect("attach editor page");
 
     let font_label = ui
         .create(WidgetKind::Label, Some("Font size (pt)"))
         .expect("font label should be created");
     ui.attach(editor, font_label).expect("attach font label");
-    ui.set_position(font_label, 20, 20)
-        .expect("position font label");
     ui.set_size(font_label, 200, 20).expect("size font label");
 
     let font_spin = ui
         .create(WidgetKind::SpinBox, None)
         .expect("font spin box should be created");
     ui.attach(editor, font_spin).expect("attach font spin box");
-    ui.set_position(font_spin, 20, 45)
-        .expect("position font spin box");
     ui.set_size(font_spin, 120, 28).expect("size font spin box");
     ui.set_range(font_spin, 8, 32).expect("font range");
     ui.set_step(font_spin, 1).expect("font step");
@@ -159,8 +162,6 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .create(WidgetKind::Checkbox, Some("Wrap long lines"))
         .expect("wrap checkbox should be created");
     ui.attach(editor, wrap).expect("attach wrap checkbox");
-    ui.set_position(wrap, 20, 90)
-        .expect("position wrap checkbox");
     ui.set_size(wrap, 260, 24).expect("size wrap checkbox");
 
     let recent_label = ui
@@ -168,20 +169,14 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("recent label should be created");
     ui.attach(editor, recent_label)
         .expect("attach recent label");
-    ui.set_position(recent_label, 20, 130)
-        .expect("position recent label");
-    ui.set_size(recent_label, 200, 20)
-        .expect("size recent label");
+    ui.set_size(recent_label, 200, 20).expect("size recent label");
 
     let recent_spin = ui
         .create(WidgetKind::SpinBox, None)
         .expect("recent spin box should be created");
     ui.attach(editor, recent_spin)
         .expect("attach recent spin box");
-    ui.set_position(recent_spin, 20, 155)
-        .expect("position recent spin box");
-    ui.set_size(recent_spin, 120, 28)
-        .expect("size recent spin box");
+    ui.set_size(recent_spin, 120, 28).expect("size recent spin box");
     ui.set_range(recent_spin, 0, 20).expect("recent range");
     ui.set_step(recent_spin, 1).expect("recent step");
 
@@ -189,6 +184,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let advanced = ui
         .create(WidgetKind::Container, None)
         .expect("advanced page should be created");
+    ui.set_container_direction(advanced, ContainerDirection::Vertical)
+        .expect("advanced direction");
+    ui.set_container_padding(advanced, 10).expect("advanced padding");
+    ui.set_container_gap(advanced, 10).expect("advanced gap");
     ui.attach(tabs, advanced).expect("attach advanced page");
 
     // Page labels follow the attached pages in attach order (B-349).
@@ -206,8 +205,6 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .create(WidgetKind::Checkbox, Some("Show advanced settings"))
         .expect("expand checkbox should be created");
     ui.attach(advanced, expand).expect("attach expand checkbox");
-    ui.set_position(expand, 20, 20)
-        .expect("position expand checkbox");
     ui.set_size(expand, 300, 24).expect("size expand checkbox");
 
     let advanced_box = ui
@@ -217,28 +214,21 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("attach advanced box");
     ui.set_container_direction(advanced_box, ContainerDirection::Vertical)
         .expect("advanced box should be vertical");
-    ui.set_position(advanced_box, 20, 55)
-        .expect("position advanced box");
-    ui.set_size(advanced_box, 480, 200)
-        .expect("size advanced box");
+    ui.set_container_gap(advanced_box, 10).expect("advanced box gap");
+    ui.set_size(advanced_box, 480, 200).expect("size advanced box");
 
     let logging = ui
         .create(WidgetKind::Checkbox, Some("Enable advanced logging"))
         .expect("logging checkbox should be created");
     ui.attach(advanced_box, logging)
         .expect("attach logging checkbox");
-    ui.set_position(logging, 10, 10)
-        .expect("position logging checkbox");
-    ui.set_size(logging, 320, 24)
-        .expect("size logging checkbox");
+    ui.set_size(logging, 320, 24).expect("size logging checkbox");
 
     let level_label = ui
         .create(WidgetKind::Label, Some("Log level"))
         .expect("level label should be created");
     ui.attach(advanced_box, level_label)
         .expect("attach level label");
-    ui.set_position(level_label, 10, 50)
-        .expect("position level label");
     ui.set_size(level_label, 200, 20).expect("size level label");
 
     let level_list = ui
@@ -246,8 +236,6 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("level list should be created");
     ui.attach(advanced_box, level_list)
         .expect("attach level list");
-    ui.set_position(level_list, 10, 75)
-        .expect("position level list");
     ui.set_size(level_list, 200, 110).expect("size level list");
     let level_rows: Vec<String> = LogLevel::ALL
         .iter()
@@ -257,12 +245,18 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("level rows should be set");
 
     // --- Footer -------------------------------------------------------------
+    let footer_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("create footer row");
+    ui.set_container_direction(footer_row, ContainerDirection::Horizontal)
+        .expect("footer row direction");
+    ui.set_container_gap(footer_row, 10).expect("footer row gap");
+    ui.attach(root, footer_row).expect("attach footer row");
+
     let save_button = ui
         .create(WidgetKind::Button, Some("Save"))
         .expect("save button should be created");
-    ui.attach(window, save_button).expect("attach save button");
-    ui.set_position(save_button, 20, 365)
-        .expect("position save button");
+    ui.attach(footer_row, save_button).expect("attach save button");
     ui.set_size(save_button, 120, 32).expect("size save button");
     ui.set_tooltip(save_button, "Write preferences.json")
         .expect("tooltip save");
@@ -273,35 +267,27 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let reset_button = ui
         .create(WidgetKind::Button, Some("Reset defaults"))
         .expect("reset button should be created");
-    ui.attach(window, reset_button)
+    ui.attach(footer_row, reset_button)
         .expect("attach reset button");
-    ui.set_position(reset_button, 150, 365)
-        .expect("position reset button");
-    ui.set_size(reset_button, 150, 32)
-        .expect("size reset button");
+    ui.set_size(reset_button, 150, 32).expect("size reset button");
 
     let revert_button = ui
         .create(WidgetKind::Button, Some("Revert"))
         .expect("revert button should be created");
-    ui.attach(window, revert_button)
+    ui.attach(footer_row, revert_button)
         .expect("attach revert button");
-    ui.set_position(revert_button, 310, 365)
-        .expect("position revert button");
-    ui.set_size(revert_button, 120, 32)
-        .expect("size revert button");
+    ui.set_size(revert_button, 120, 32).expect("size revert button");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label should be created");
-    ui.attach(window, status).expect("attach status");
-    ui.set_position(status, 20, 410).expect("position status");
+    ui.attach(root, status).expect("attach status");
     ui.set_size(status, 600, 20).expect("size status");
 
     let message = ui
         .create(WidgetKind::Label, Some(""))
         .expect("message label should be created");
-    ui.attach(window, message).expect("attach message");
-    ui.set_position(message, 20, 435).expect("position message");
+    ui.attach(root, message).expect("attach message");
     ui.set_size(message, 600, 60).expect("size message");
 
     // Initial synchronization + visibility of the collapsible section.

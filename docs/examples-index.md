@@ -1,6 +1,6 @@
 # Examples Index
 
-The text index of every runnable example in `native-gui-rs`. This page owns the
+The text index of every runnable example in `nrg`. This page owns the
 example names, their headless Mock twins, and how to run them; **screenshots
 live only in the [Screenshot Gallery](screenshot-gallery.md)** — the
 single visual gallery with per-example descriptions, showing captures from the
@@ -40,9 +40,9 @@ template ran ~70 lines for this app):
 
 ```rust
 #[cfg(not(any(feature = "windows-backend", all(feature = "gtk-backend", target_os = "linux"))))]
-use native_gui_rs::backend::mock::MockBackend as CurrentBackend;
+use nrg::backend::mock::MockBackend as CurrentBackend;
 #[cfg(feature = "windows-backend")]
-use native_gui_rs::backend::windows_win32::Win32Backend as CurrentBackend;
+use nrg::backend::windows_win32::Win32Backend as CurrentBackend;
 // ...30+ more lines of cfg-selected backend construction and GTK init...
 
 fn main() {
@@ -65,7 +65,7 @@ fn main() {
 `examples/first_app.rs`):
 
 ```rust
-use native_gui_rs::prelude::*;
+use nrg::prelude::*;
 
 impl<B: Backend> App<B> for Hello {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
@@ -87,7 +87,7 @@ fn main() -> GuiResult<()> {
 
 The DX program behind this — `app::run` (DX-002), handler context (DX-003),
 typed `Routes` (DX-004), memoized `Bindings` (DX-005), and the
-`native_gui_rs::prelude` (DX-008) — is documented in the
+`nrg::prelude` (DX-008) — is documented in the
 [App-Authoring DX Research](spikes/app-authoring-dx-research.md) and applied
 by the [tutorial](guides/tutorial.md) and [cookbook](guides/cookbook.md). Existing
 examples remain valid: manual `Ui` loops are still the right tool for
