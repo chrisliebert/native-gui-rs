@@ -1,11 +1,14 @@
 //! Mock-only prototype for DX-009 keyed collection updates (backlog B-263).
 //!
-//! The design lives in `docs/widget-expansion-roadmap.md` ("Keyed collection
-//! updates (DX-009)"); this file is its executable specification, following the
-//! `canvas_api_prototype` pattern: the proposed `RowSet`/`RowDelta` model and
-//! the selection rules are implemented in pure Rust and applied to a
-//! `MockBackend` `DataList`, with unit tests, *before* any of it lands in
-//! `src/`. Native lanes get no code until the design is reviewed.
+//! **SUPERSEDED / RETIRED**: The DX-009 keyed collection update model is fully
+//! implemented in core (`src/widgets.rs`, `src/ui.rs`) and native backends
+//! (Win32 B-568, GTK B-569, Cocoa B-570) with live adoption in `gui_file_manager`
+//! and `gui_photo_gallery` (B-571). This prototype is retained for historical
+//! specification reference.
+//!
+//! The design lives in `docs/roadmaps/widget-expansion-roadmap.md` ("Keyed collection
+//! updates (DX-009)"); this file was its executable specification, following the
+//! `canvas_api_prototype` pattern.
 
 use std::collections::{HashMap, HashSet};
 

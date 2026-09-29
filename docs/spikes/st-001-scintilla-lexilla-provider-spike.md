@@ -1,9 +1,11 @@
 # Scintilla/Lexilla provider and packaging spike (ST-001)
 
-Status: **spike findings landed** (B-078, 2026-09-25) — integration-path comparison, per-lane
-findings, recommendation, and the go/no-go decision. The empirical per-lane proof required by
-the row is itemised in §8 and remains open work. Nothing here stabilizes a public API, no
-dependency has been added, and `styled-text` stays an empty placeholder feature.
+Status: **spike closed** (B-078 close-out 2026-09-29) — integration-path comparison, per-lane
+findings, recommendation, and go/no-go decision verified against codebase (empty `styled-text`
+feature, no `StyledText` widget). Conditional GO for vendored Win32/Cocoa Scintilla 5.6.6 + Lexilla 5.5.3
+prototype; NO-GO for all-lane bundled Scintilla (GTK4 provider split). Experiments E1–E3/E5–E6 pass
+to implementation rows B-079..B-083. Nothing here stabilizes a public API, no dependency has been added,
+and `styled-text` stays an empty placeholder feature.
 Source of intent: `docs/roadmaps/advanced-controls-five-year-plan.md` Bet 3 and the Year 1
 provider gate, the StyledText manifest S1-S18, and `docs/quality/advanced-controls-test-plan.md`
 §8 (StyledText cases) and §13 (performance fixture).

@@ -1,10 +1,10 @@
 # WebView entry gate and provider spike (WV-001)
 
-Status: **entry-gate evaluation landed** (B-085, 2026-09-25) — **the gate is not passed; B-086
-through B-090 stay deferred.** Findings are published under the reduced plan's rule ("publish
-WebView spike findings but do not add `WidgetKind::WebView` or a support promise"). No
-implementation row is started, no feature default changes, and `webview` remains an empty
-placeholder feature.
+Status: **spike closed** (B-085 close-out 2026-09-29) — **gate decision confirmed: DEFER; B-086
+through B-090 stay deferred.** Verified against repository state: 0 of 3 adopter use cases collected,
+no platform owner path, `webview` remains an empty placeholder feature in `Cargo.toml`, and no
+`WidgetKind::WebView` exists. "No webview shell" positioning approved conditional. Findings published
+under the reduced plan's rule; no support promise made.
 Source of intent: `docs/roadmaps/advanced-controls-five-year-plan.md` Bet 4, the Year 4 Q1
 entry gate, and the WebView manifest W1-W12; `docs/quality/advanced-controls-test-plan.md` §9
 (WebView cases, local-fixture rules); `prd.md` positioning.

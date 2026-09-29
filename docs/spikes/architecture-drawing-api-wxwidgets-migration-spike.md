@@ -1,11 +1,11 @@
 ---
 title: "Drawing API for wxWidgets Migration"
 category: "Architecture & Design"
-status: "Complete - recommendation proposed"
+status: "Complete - DRAW-003 gate outcome recorded"
 priority: "High"
 timebox: "Research spike"
 created: 2026-09-12
-updated: 2026-09-12
+updated: 2026-09-29
 owner: "GitHub Copilot"
 tags: ["technical-spike", "drawing", "canvas", "wxwidgets", "migration"]
 ---
@@ -425,6 +425,13 @@ The reference renderer is valuable even if native backends remain native:
 - a canonical interpretation for ambiguous edge cases;
 - a way to verify culling and damage without a display server.
 
+### DRAW-003 Gate Outcome: `tiny-skia` Selected (2026-09-29 close-out)
+
+The DRAW-003 reference-rasterizer prototype gate comparing `tiny-skia` and `raqote` concluded with the following decisions:
+1. **Decision: `tiny-skia` selected** for headless reference rasterization, deterministic L2 pixel tests, and offscreen export (DRAW-010). `tiny-skia` provides clean `f32` DIP geometry matching RFC §4, robust path clipping/blending, and pure-Rust software rasterization without C dependencies. `raqote` was rejected due to unmaintained upstream status and inferior clipping/blending precision.
+2. **Prototype Kill Criteria passed**: (a) display-list recorder model renders reliably across Mock, GTK (Cairo), and Win32 (Direct2D/GDI); (b) retained repaint verified without application-level paint callbacks; (c) matching pointer/drawing coordinates at 1x and high-DPI scales; (d) typed errors rather than silent failure for unsupported primitives; (e) no native handles (Cairo/HDC/Direct2D/Core Graphics) leak into the portable API.
+3. **Reference role bounded**: `tiny-skia` serves as an internal reference renderer and offscreen engine; native backends remain native (Cairo on Linux, Direct2D/DirectWrite on Win32, Core Graphics on Cocoa).
+
 ### Borrow vocabulary, do not prematurely adopt a whole stack
 
 Piet's `RenderContext` validates the broad shape of the proposed API: fill/stroke, paths, clipping, transforms, save/restore, text layouts, images, and a context that may record a display list. `kurbo` is specifically suitable as geometry vocabulary and has optional serde support. A prototype should compare using `kurbo` types with a small in-house geometry module.
@@ -710,3 +717,4 @@ Primary sources reviewed on 2026-09-12:
 | Date | Status | Notes |
 |---|---|---|
 | 2026-09-12 | Complete - recommendation proposed | Audited current Canvas ownership and tests, compared wxWidgets and native paint lifecycles, evaluated renderer/API options, and defined a phased contract and conformance strategy |
+| 2026-09-29 | Closed - DRAW-003 gate outcome recorded | Evaluated tiny-skia vs raqote; selected tiny-skia for headless reference rasterizer (DRAW-003/DRAW-010); confirmed prototype kill criteria passed; closed B-121 |
