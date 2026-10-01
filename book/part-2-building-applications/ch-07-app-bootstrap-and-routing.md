@@ -85,10 +85,10 @@ fixed ordering you can rely on:
 Nothing in that list mentions a platform. The same four steps run on every lane;
 only step 1 differs, and it is compiled once per build.
 
-> **Honesty.** `run` drives a *blocking* desktop event loop. Mobile hosts are a
-> documented future architecture with host-driven lifecycle instead
-> (`docs/platforms/mobile-platform-five-year-plan.md`); do not design shared code around
-> `App::update` for mobile targets yet.
+> **Honesty.** `run` drives a *blocking* desktop event loop. Mobile targets (Android, iOS)
+> are permanently excluded from the project (see Chapter 35); `App` is designed
+> exclusively for workstation operating systems and does not accommodate mobile lifecycle
+> suspensions or backgrounding.
 
 ## Typed routing with `Routes<M>`
 

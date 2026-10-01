@@ -122,10 +122,9 @@ need. The audits are the project doing that work for the ecosystems it came from
 A landscape chapter must end with fences, because "framework that does a bit of
 everything" is how projects lose their identity.
 
-- **Not a mobile toolkit today.** Android and iOS are a documented v2+ program with
-  host-driven lifecycle semantics (`docs/platforms/mobile-platform-five-year-plan.md`). Desktop
-  code written against this library does not automatically become a mobile app, and
-  the book does not pretend otherwise.
+- **Not a mobile toolkit.** Android and iOS are permanently excluded from the project
+  to preserve desktop ergonomic fidelity, information density, and OS control depth
+  (see Chapter 35). Desktop code written against this library will not become a mobile app.
 - **Not a web toolkit.** There is no HTML story and no browser target. If the web is
   your primary surface, a webview shell is the right choice.
 - **Not a drawing framework.** `Canvas` and `CanvasSurface` (Chapter 14) give you a

@@ -301,6 +301,9 @@ impl<B: Backend> App<B> for ControlsLabApp {
                 rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
                 log_event(ui, ids.log_label, &mut self.lab, &event);
             }
+            UiEvent::WindowResized { width, height, .. } if width <= 0 || height <= 0 => {
+                // Suppress anomalous 0x0 resize startup events during window initialization.
+            }
             other => {
                 log_event(ui, ids.log_label, &mut self.lab, &other);
             }

@@ -433,7 +433,7 @@ impl LabState {
                 format!("activate  widget={} index={:?}", widget_id.0, index)
             }
             UiEvent::WindowResized { width, height, .. } => {
-                if *width == 0 && *height == 0 {
+                if *width <= 0 || *height <= 0 {
                     return false;
                 }
                 format!("resize    {width}x{height}")
@@ -616,5 +616,37 @@ mod tests {
         assert!(summary.contains("30 entries"));
         assert!(summary.contains("1 visible"));
         assert!(summary.contains("value=35"));
+    }
+
+    #[test]
+    fn suppresses_zero_dimension_window_resize() {
+        let mut lab = LabState::new();
+        let widget_id = WidgetId(1);
+        assert!(!lab.record_event(&UiEvent::WindowResized {
+            widget_id,
+            width: 0,
+            height: 0,
+        }));
+        assert!(!lab.record_event(&UiEvent::WindowResized {
+            widget_id,
+            width: 0,
+            height: 600,
+        }));
+        assert!(!lab.record_event(&UiEvent::WindowResized {
+            widget_id,
+            width: 800,
+            height: 0,
+        }));
+        assert!(!lab.record_event(&UiEvent::WindowResized {
+            widget_id,
+            width: -1,
+            height: -1,
+        }));
+        assert!(lab.record_event(&UiEvent::WindowResized {
+            widget_id,
+            width: 900,
+            height: 620,
+        }));
+        assert_eq!(lab.log(), &["resize    900x620".to_string()]);
     }
 }

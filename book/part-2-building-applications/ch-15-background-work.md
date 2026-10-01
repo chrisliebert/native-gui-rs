@@ -250,9 +250,8 @@ the design:
 
 > **Honesty.** The wake hook, proxy, and task events are implemented across Mock,
 > GTK, and Win32; a lane without the hook applies commands at the next event, as
-> described. The design notes for a future mobile proxy (`B-138`) reuse the same
-> operation-id contract, which is a good sign for the mechanism's durability — and a
-> reminder that it is a mechanism, not a framework.
+> described. Mobile hosts are permanently excluded from the project (Chapter 35); the
+> operation-id and wake-hook contract is dedicated to desktop operating system event loops.
 
 ## Summary
 

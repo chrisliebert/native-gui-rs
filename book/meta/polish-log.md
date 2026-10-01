@@ -1,5 +1,45 @@
 # Polish Log
 
+## Pass 83 — Benchmark figures refresh in ch-01 and ch-26 (B-608, 2026-09-30)
+
+- Scope: `book/part-1-foundations/ch-01-why-native.md`,
+  `book/part-4-quality/ch-26-performance.md`,
+  `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Refreshed benchmark figures in Chapter 1 and Chapter 26 to match
+  `docs/benchmarks/comparison.md` (2026-09-25 measurement: Win32 native 0.67 MiB exe,
+  443.5 ms time-to-window median, 16.34 MiB working set; Tauri 2 6.70 MiB exe, 686.9 ms,
+  29.18 MiB; egui 0.32 3.67 MiB exe, 1738.6 ms, 65.08 MiB; iced 0.13 8.88 MiB exe,
+  2011.2 ms, 129.00 MiB; plus measured Electron comparator cells: 216.08 MiB launcher,
+  245.1 ms time-to-window, 105.12 MiB main process, 315.36 MiB process tree floor).
+  Updated the mermaid gantt chart in Chapter 26 (Figure 26.1) and caption to 2026-09-25
+  figures, re-checked the sub-200 ms ranking caveat in Chapter 26 prose, and synced
+  chapter and section page counts in `OUTLINE.md`.
+- Verification: Grep audit confirmed zero occurrences of obsolete benchmark numbers
+  (16.84, 415.4, 29.64, 391.3, 738.8, 1222), outline parity, UTF-8 clean.
+- Trigger: B-608 (BOOK-016: benchmark figures in ch-01 and ch-26).
+
+## Pass 82 — Mobile-exclusion residue sweep in the book (B-607, 2026-09-30)
+
+- Scope: `book/part-1-foundations/ch-01-why-native.md`,
+  `book/part-1-foundations/ch-02-rust-gui-landscape.md`,
+  `book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md`,
+  `book/part-2-building-applications/ch-15-background-work.md`,
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`,
+  `book/appendices/ap-c-feature-platform-matrix.md`,
+  `book/appendices/ap-e-further-reading.md`,
+  `book/part-6-contributing-and-future/00-part-intro.md`,
+  `book/meta/polish-log.md`.
+- Changes: Swept living references to mobile across the book to align with the
+  permanent exclusion invariant from Chapter 35 and the 2026-09-26 five-year plan
+  update. Replaced descriptions of mobile as an active "v2+ program" or "planned lane"
+  in ch-01 (alternative choices table), ch-02 ("what the library deliberately is not"),
+  ch-07 (event loop Honesty callout), ch-15 (proxy and wake hook Honesty callout),
+  ch-25 (cross-platform capture overview, manifest scaling, gallery description, and
+  mobile lane note), ap-c (platform table Android/iOS row marked permanently excluded),
+  ap-e (removed cancelled mobile plan link), and Part VI intro (Chapter 35 summary).
+- Verification: Structure, UTF-8 hygiene, outline parity, and cross-references verified.
+- Trigger: B-607 (BOOK-015: mobile-exclusion residue sweep in the book).
+
 ## Pass 81 — Keyed collection updates adoption and documentation (B-571, 2026-09-29)
 
 - Scope: `book/part-2-building-applications/ch-13-data-widgets.md`, `book/meta/polish-log.md`.

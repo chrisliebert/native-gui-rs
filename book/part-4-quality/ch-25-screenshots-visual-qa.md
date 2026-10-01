@@ -13,7 +13,7 @@ human review process that closes the loop.
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
 - The gallery document and the examples index, and how they are generated.
-- Cross-platform capture: Windows, Linux, macOS, and the planned mobile lanes.
+- Cross-platform capture: Windows, Linux, and macOS.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -99,8 +99,7 @@ The manifest is deliberately small and boring — a machine-readable claim list:
 
 Everything downstream (galleries, review tooling, release assets) reads the manifest,
 not the filesystem. That indirection is why the system scales across lanes — three
-captured desktop lanes today (Windows, Linux, macOS), two planned mobile lanes
-tomorrow — each lane producing the same artifact shape.
+desktop lanes (Windows, Linux, macOS) — each lane producing the same artifact shape.
 
 ## The gallery
 
@@ -108,7 +107,7 @@ One gallery plus two text companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, and the planned mobile columns |
+| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, and Linux |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
@@ -143,10 +142,8 @@ Each lane has its own capture script because each OS has its own automation real
   `screencapture -l` cannot use and which once made it silently save the whole
   display), grabs that window, and validates every saved PNG against the
   window's size before keeping it — a mismatch is deleted and reported.
-- **Mobile**: `scripts/capture_mobile_screenshots.sh` and the
-  `docs/screenshots/{android,ios}/` directories are **planned lanes** — the scripts
-  exist as placeholders and the directories say "planned" until the mobile program
-  delivers real hosts (Chapter 35). The honesty rule applies to directories too.
+- **Mobile**: Mobile targets (Android, iOS) are permanently excluded from the library
+  (Chapter 35); no mobile capture lanes or screenshot directories are maintained.
 
 ## The human review loop
 
