@@ -15,6 +15,7 @@ write to widgets only when the value changed.
 - The layout engine: Taffy behind `compute_layout` and `set_layout_root`.
 - The declarative builder: describing a window as data (`ui.render`).
 - The sync discipline: dirty flags, `Bindings`, and per-frame costs.
+- DPI, scaling, and multi-monitor: PerMonitorV2, Retina, Wayland, and live scale transitions.
 
 ## Your model and the UI thread
 
@@ -295,6 +296,286 @@ the viewport changed. Compare that with the webview tax model from Chapter 1 —
 serialized patch across a runtime boundary — and the architectural difference is
 plain.
 
+## DPI, scaling, and multi-monitor
+
+A desktop application does not live in an idealized grid of uniform pixels. A user
+might run your application on a 13-inch laptop with a 2880×1800 display scaled to
+200% (192 DPI), drag it onto an external 27-inch 4K monitor scaled to 150% (144 DPI),
+and then onto an older 1080p side display scaled to 100% (96 DPI). If a GUI framework
+treats pixels as fixed hardware points, the window oscillates between postage-stamp
+miniatures and blurry upscaled canvases as it crosses monitor boundaries.
+
+Native controls solve this problem by delegating rasterization and geometry to the
+operating system's display compositor. However, for a cross-platform library like
+`nrg`, this delegation requires an uncompromising contract: **all layout coordinates,
+widget sizes, margins, and padding operate strictly in Device-Independent Pixels
+(DIPs) at a 96-DPI baseline.** The library takes responsibility for negotiating with
+the platform display server, managing font scaling, and triggering re-layout when scale
+factors change dynamically.
+
+### The 96-DPI baseline and logical coordinates
+
+In `nrg`, 1 DIP corresponds to exactly 1 physical pixel at 100% scale (96 DPI, the
+standard Windows and X11 baseline). At higher display densities, the physical pixel
+count scales proportionally while the logical coordinate space remains stable:
+
+| Scale factor | Effective DPI | Physical pixels per DIP | Typical hardware profile |
+|:---:|:---:|:---:|---|
+| **100%** | 96 DPI | 1.0 px | 24" 1080p desktop display, older laptop panels |
+| **125%** | 120 DPI | 1.25 px | 14" 1080p laptop screen (Windows default) |
+| **150%** | 144 DPI | 1.5 px | 27" 4K desktop monitor, 15" 1440p displays |
+| **175%** | 168 DPI | 1.75 px | 13" QHD ultrabook panels |
+| **200%** | 192 DPI | 2.0 px | 13"/15" 4K displays, Apple Retina displays (2×) |
+| **300%** | 288 DPI | 3.0 px | Ultra-dense workstation displays, 8K panels |
+
+When you declare a widget width of `240.0` or a button height of `32.0` in a Taffy
+style or `WidgetSpec`, you are specifying DIPs. You never multiply by an ad-hoc
+`scale_factor` in your application logic. The layout engine solves flexbox and grid
+constraints in DIPs, ensuring that element proportions, line wraps, and hierarchy
+remain mathematically identical regardless of the target monitor density.
+
+### The per-backend DPI architecture
+
+Each major desktop operating system implements display scaling through distinct
+subsystems and coordinate conventions. `nrg` abstracts these into a unified lifecycle
+while respecting each platform's native mechanics.
+
+```mermaid
+flowchart TD
+    subgraph OS ["Operating System Compositor"]
+        W10["Windows 10/11: PerMonitorV2"]
+        Wayland["Linux: Wayland wp_fractional_scale_v1"]
+        CocoaOS["macOS: Quartz backingScaleFactor"]
+    end
+
+    subgraph Backends ["Native Backends (nrg)"]
+        WinLane["windows_win32.rs<br/>WM_DPICHANGED, GetDpiForWindow"]
+        GtkLane["linux_gtk.rs<br/>GdkSurface scale-factor notify"]
+        CocoaLane["macos_cocoa.rs<br/>windowDidChangeBackingProperties"]
+    end
+
+    subgraph Core ["Shared Model (src/)"]
+        DIP["96-DPI Logical Coordinates (DIPs)"]
+        TaffyLayout["Taffy compute_layout Engine"]
+        DisplayEvent["UiEvent::DisplayChanged(scale)"]
+    end
+
+    W10 -->|WM_DPICHANGED| WinLane
+    Wayland -->|surface scale notify| GtkLane
+    CocoaOS -->|backing properties| CocoaLane
+
+    WinLane -->|Scale font handles & reposition| DIP
+    GtkLane -->|CSS & Cairo surface units| DIP
+    CocoaLane -->|Point-to-DIP identity| DIP
+
+    DIP --> TaffyLayout
+    DIP --> DisplayEvent
+```
+
+#### Windows: Win32 and PerMonitorV2
+
+Historically, Windows applications were system-DPI aware: the entire process scaled
+to whichever monitor was primary at launch, and dragging to a secondary monitor with
+a different scale resulted in blurry bitmap stretching performed by the Desktop Window
+Manager (DWM).
+
+To achieve crisp native rendering, `nrg` targets **PerMonitorV2**, the modern DPI
+awareness context introduced in Windows 10 (Creators Update, build 1703):
+
+1. **Manifest configuration.** Application binaries embed an XML manifest declaring
+   `PerMonitorV2` awareness. For dynamic binaries or test harnesses, the backend falls
+   back to calling `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)`
+   during backend initialization before creating any window handles (`HWND`).
+2. **Automatic non-client scaling.** Under PerMonitorV2, Windows automatically scales
+   the non-client window frame, title bar, caption buttons, scroll bars, and standard
+   dialog menus according to the monitor hosting the window.
+3. **Control font management.** Win32 common controls (`BUTTON`, `EDIT`, `COMBOBOX`,
+   `SysTreeView32`, etc.) do not automatically resize their typography when DPI changes.
+   `windows_win32.rs` intercepts `WM_DPICHANGED`, calculates the new font height in
+   logical units (`-MulDiv(point_size, dpi, 72)`), calls `CreateFontIndirectW`, and sends
+   `WM_SETFONT` to every child control handle registered in the window.
+4. **Suggested rect application.** When `WM_DPICHANGED` fires, Windows provides a recommended
+   bounding rectangle in `LPARAM` (`RECT*`) that prevents the window from warping or
+   jumping across monitor borders. The backend calls `SetWindowPos` with `SWP_NOZORDER | SWP_NOACTIVATE`
+   to commit the new bounds smoothly.
+
+#### Linux: GTK4 and Wayland fractional scaling
+
+On Linux, display scaling depends heavily on the windowing protocol:
+
+- **Wayland.** Wayland historically supported only integer scaling factors (1×, 2×),
+  forcing 150% displays to render at 2× and scale down in the compositor, causing GPU
+  overhead and text degradation. Modern Wayland compositors (GNOME Mutter, KDE KWin)
+  support the `wp_fractional_scale_v1` protocol. GTK4 negotiates directly with this
+  protocol, allocating surface buffers at the exact physical pixel dimensions required.
+  Pango text rendering and Cairo/Vulkan pipelines rasterize font glyphs directly to the
+  fractional pixel grid.
+- **X11.** Under the legacy X11 server, GTK reads the `Xft.dpi` resource from the root
+  window or queries `GdkDisplay` monitors. Since X11 lacks true per-window multi-DPI
+  awareness, scaling is global or simulated via RandR scaling transforms. GTK handles
+  the coordinate conversion internally, exposing standard logical units to the `Ui`
+  container.
+
+When a GTK window moves between outputs with differing scales, `linux_gtk.rs` connects to
+the `notify::scale-factor` signal on the underlying `GdkSurface`. When fired, the backend
+invalidates layout and issues a re-render pass.
+
+#### macOS: Cocoa and Retina backing store
+
+macOS adopted high-density displays early with the introduction of Retina screens in 2012.
+AppKit uses a points-based coordinate model where 1 point equals 1/72 inch logically.
+In `nrg`, macOS points map 1:1 to logical DIPs.
+
+- `NSWindow` exposes `backingScaleFactor`, which returns `1.0` on standard displays and
+  `2.0` on Retina displays.
+- Sub-pixel anti-aliasing and font metrics are handled transparently by Core Graphics.
+- When an `NSWindow` moves between a built-in Retina screen and an external standard
+  monitor, macOS dispatches `NSWindowDidChangeBackingPropertiesNotification`.
+- `macos_cocoa.rs` hooks this notification, resynchronizes the backing store scale, and
+  notifies the shared event loop.
+
+### Live DPI changes and multi-monitor drag
+
+The acid test for any GUI framework's DPI subsystem is dragging a window halfway across
+the boundary between two monitors with divergent scale factors (for example, 100% and 200%).
+
+During a cross-monitor drag:
+
+```
+[ Monitor 1: 100% DPI (96 DPI) ]   |   [ Monitor 2: 200% DPI (192 DPI) ]
++-------------------------------+   |   +-------------------------------+
+|                               |   |   |                               |
+|        +----------------+     |   |   |                               |
+|        | nrg Window     |     |   |   |                               |
+|        | (dragged right)+=====+===+==>|                               |
+|        +----------------+     |   |   |                               |
++-------------------------------+   |   +-------------------------------+
+                                    |
+                    Window midpoint crosses boundary:
+                    1. OS sends WM_DPICHANGED / scale notify
+                    2. Backend updates scale factor and control fonts
+                    3. Backend repositions window to suggested bounds
+                    4. Backend emits UiEvent::DisplayChanged { scale: 2.0 }
+                    5. Taffy recomputes layout at new viewport dimensions
+```
+
+1. **The midpoint crossing.** The operating system decides which monitor "owns" the window
+   based on the center point of the window rectangle or the cursor position during the drag.
+2. **The message arrival.** The moment ownership crosses the boundary, the OS dispatches
+   its scale notification (`WM_DPICHANGED` on Win32, `scale-factor` notify on GTK, or
+   `windowDidChangeBackingProperties` on Cocoa).
+3. **Internal synchronization.** The backend updates its cached scale factor and recreates
+   any scale-dependent resources (such as Win32 GDI font handles).
+4. **Layout recomputation.** If a layout root was established with `ui.set_layout_root(root_id)`,
+   the backend resizes the root container to match the new client bounds and calls
+   `ui.compute_layout()`. All child widgets are repositioned to their new physical coordinates.
+5. **Event dispatch.** The backend pushes `UiEvent::DisplayChanged { scale }` into the event
+   queue. Application code that maintains custom drawing canvases or bitmap caches can
+   intercept this event to refresh its offscreen surfaces.
+
+```rust
+// Handling dynamic scale changes in an application event loop
+while let Some(event) = ui.poll_event() {
+    match event {
+        UiEvent::DisplayChanged { scale } => {
+            println!("Display scale factor transitioned to: {:.2}x", scale);
+            // Refresh custom drawing surfaces or reload image assets
+            canvas.set_surface_scale(scale);
+            ui.mark_dirty(canvas_id);
+        }
+        UiEvent::Clicked(button_id) => {
+            // Standard widget events remain unchanged
+        }
+        _ => {}
+    }
+}
+```
+
+### Layout integration: DIPs in Taffy
+
+`nrg` delegates flexbox and grid calculations to the Taffy layout engine (`src/ui.rs`).
+Taffy operates strictly on floating-point numbers without knowledge of physical screen
+pixels. This abstraction provides clean separation of concerns:
+
+- **Style declaration.** Padding, margin, gap, and dimension properties (`Dimension::Length`,
+  `Dimension::Percent`) are fed to Taffy directly as DIPs.
+- **Intrinsic sizing.** Widgets that report intrinsic sizes (such as labels measuring text
+  extents via `natural_size`) calculate their measurements in DIPs using the backend's
+  font metrics.
+- **Layout resolution.** `ui.compute_layout()` evaluates the layout tree in DIP space.
+- **Physical lowering.** When the backend applies the computed layout rectangles (`LayoutRect`)
+  to real controls, it converts DIPs to physical pixels right at the native API seam:
+
+$$\text{pixels} = \left\lfloor \text{dips} \times \frac{\text{DPI}}{96} + 0.5 \right\rfloor$$
+
+This rounding step guarantees that adjacent controls do not suffer from sub-pixel gaps or
+unwanted 1-pixel overlaps ("pixel jitter") when fractional scaling factors (such as 125% or
+175%) are in effect.
+
+### Vector art vs. raster image assets
+
+Display density scaling impacts icons and images differently depending on their asset format:
+
+```
+[ Vector Art (ArtProvider) ]                [ Raster Bitmaps (PNG/JPEG) ]
+   Analytical Bezier Curves                    Fixed Pixel Grid (e.g., 24x24)
+              |                                              |
+      Scales Infinitely                             Scaled with Bilinear Filter
+   Crisp at 100%, 150%, 200%                    Blurry at 150%, Pixelated at 200%
+              |                                              |
+     Zero Asset Overhead                        Requires @1x, @2x, @3x Variants
+```
+
+1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`src/artprov.rs`,
+   Chapter 12) defines icons using vector commands and stroke geometry. When rendered onto
+   native buttons, menu items, or tree nodes, the icons are rasterized at the current
+   target DPI with 4×4 supersampling. They remain razor-sharp at 100%, 150%, 200%, and beyond
+   with zero blurriness.
+2. **Raster images (`WidgetKind::Image`).** When using static raster bitmaps, rendering a
+   96-DPI image on a 200% display requires upscaling. Standard nearest-neighbor scaling looks
+   jagged, while bilinear filtering produces noticeable softness. To maintain crisp visuals,
+   applications should either:
+   - Provide multi-resolution image sources (`icon.png`, `icon@2x.png`, `icon@3x.png`),
+     allowing the library's image loader to select the closest match.
+   - Size image containers in DIPs and configure the image view's scale mode (`Fit`,
+     `Fill`, or `Center`) to preserve aspect ratio without non-uniform distortion.
+
+### Developer responsibilities
+
+While `nrg` automates window positioning, font scaling, and layout recomputation,
+developers building production applications should observe three rules:
+
+1. **Never hardcode physical pixel assumptions.** If you write `let x = 100;`, understand
+   that this means 100 DIPs. Never query the screen width in physical pixels and divide by
+   a hardcoded 96 without querying the active window's actual DPI.
+2. **Isolate custom canvas painting.** If your application uses `WidgetKind::Canvas`
+   (Chapter 14) for direct 2D drawing, you must be DPI-aware. Obtain the active scale
+   factor via `ui.display_scale()`, configure your transform matrix to scale by that factor,
+   and allocate your backing render target in physical pixels while issuing drawing commands
+   in DIPs.
+3. **Test across scaling boundaries.** Test your application by configuring Windows or
+   Linux display settings to 125% or 175%, and verify that text does not truncate inside
+   buttons and that borders align cleanly.
+
+> [!NOTE]
+> **Honesty Callout: Platform Parity and Multi-Monitor Edge Cases**
+>
+> - **Win32 Fractional Scaling:** Windows PerMonitorV2 is the most robust implementation
+>   in `nrg` today, thoroughly validated across 100%, 125%, 150%, 175%, and 200% DPI scales.
+>   However, non-standard Win32 custom controls that perform manual GDI painting outside
+>   `nrg` must ensure they do not reuse cached GDI pens or brushes created under a previous
+>   DPI context.
+> - **X11 Multi-Monitor Gaps:** On Linux under legacy X11, true per-monitor DPI is not
+>   natively supported by the X server architecture. While GTK4 attempts to accommodate
+>   mixed monitors via cairo surface scaling, dragging a window across monitors with
+>   substantially different physical pixel pitches under X11 may display slight visual
+>   popping compared to Wayland. Wayland with `wp_fractional_scale_v1` is the recommended
+>   Linux deployment target for pristine high-DPI behavior.
+> - **Cocoa Headless Verification:** The Cocoa backend's DPI logic (`backingScaleFactor`
+>   handling and backing store notification hooks) is verified through headless bridge tests
+>   in macOS CI. Physical multi-monitor drag validation is verified on dedicated hardware
+>   workstations in accordance with the macOS test plan (`docs/platforms/macos.md`).
+
 ## Summary
 
 - The UI thread owns widgets and UI-touched state; everything cross-thread travels
@@ -311,6 +592,8 @@ plain.
   and `menu!` does the same for a menu bar; dynamic layout stays on `Node`.
 - Sync discipline: dirty flags in the model, change-only writes via `Bindings`,
   event-driven layout — idle frames cost nothing.
+- DPI and multi-monitor: all layout operates in 96-DPI DIPs; backends handle PerMonitorV2,
+  Wayland, and Retina scaling automatically; live DisplayChanged events report scale transitions.
 
 ## Try it
 
@@ -325,7 +608,9 @@ plain.
    sentence each) what layer 2 and layer 3 would do with the same change.
 
 *Sources:* `src/state.rs`, `src/declarative.rs`, `src/ui.rs` (`compute_layout`,
-`set_layout_root`, lifecycle), `src/bindings.rs`, `examples/gui_declarative_demo.rs`,
+`set_layout_root`, lifecycle), `src/bindings.rs`, `src/displays.rs`,
+`src/backend/windows_win32.rs` (PerMonitorV2 DPI), `src/backend/linux_gtk.rs`,
+`src/backend/macos_cocoa.rs`, `examples/gui_declarative_demo.rs`,
 `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
 `examples/common/todo_board.rs`.
 

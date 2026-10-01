@@ -1395,14 +1395,16 @@ fn set_container_scroll_policy(container: &NativeContainer, vertical: bool, hori
         gtk::PolicyType::Never
     };
     container.scroller.set_policy(h_policy, v_policy);
-    // B-621: Containers must propagate natural size by default to wrap their
-    // content in manual layouts. `set_size` disables this propagation when
-    // Taffy (or the app) assigns an explicit size, preserving B-579's rigid
-    // panes.
+    // B-621 / B-579: Containers must propagate natural size by default to wrap
+    // their content in manual layouts. `set_size` disables this propagation
+    // and expansion when an explicit size is assigned, preserving B-579's rigid panes.
     container.scroller.set_propagate_natural_width(true);
     container.scroller.set_propagate_natural_height(true);
-    container.scroller.set_hexpand(horizontal);
-    container.scroller.set_vexpand(vertical);
+    // B-579: Unconstrained containers expand by default so flexible panes absorb
+    // spare space in parent boxes, keeping explicitly sized panes (sidebars,
+    // inspector) rigid at their requested size.
+    container.scroller.set_hexpand(true);
+    container.scroller.set_vexpand(true);
 }
 
 struct NativeContainer {
@@ -2023,6 +2025,11 @@ impl GtkBackend {
         }
         let host = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let fixed = gtk::Fixed::new();
+        // B-574, B-584: fixed content layer must expand to fill the window
+        // host so positioned children layout across the full window area
+        // without margin-stacking or allocation mismatches.
+        fixed.set_hexpand(true);
+        fixed.set_vexpand(true);
         host.append(&fixed);
         window.set_child(Some(&host));
         self.window_hosts.insert(window_id, host.clone());
@@ -2630,6 +2637,14 @@ impl Backend for GtkBackend {
                     spec.container_scroll_vertical,
                     spec.container_scroll_horizontal,
                 );
+                // B-579: if creation spec has an explicit size, enforce rigidity
+                if let Some((width, height)) = spec.size {
+                    container.scroller.set_propagate_natural_width(false);
+                    container.scroller.set_propagate_natural_height(false);
+                    container.scroller.set_hexpand(false);
+                    container.scroller.set_vexpand(false);
+                    container.scroller.set_size_request(width, height);
+                }
                 NativeWidget::Container(container)
             }
             WidgetKind::GroupBox => {
@@ -2651,6 +2666,14 @@ impl Backend for GtkBackend {
                     spec.container_scroll_vertical,
                     spec.container_scroll_horizontal,
                 );
+                // B-579: if creation spec has an explicit size, enforce rigidity
+                if let Some((width, height)) = spec.size {
+                    container.scroller.set_propagate_natural_width(false);
+                    container.scroller.set_propagate_natural_height(false);
+                    container.scroller.set_hexpand(false);
+                    container.scroller.set_vexpand(false);
+                    container.scroller.set_size_request(width, height);
+                }
                 NativeWidget::GroupBox(container)
             }
             WidgetKind::SplitPane => {
@@ -4497,12 +4520,14 @@ impl Backend for GtkBackend {
         }
 
         // B-621 / B-579: an explicitly sized container must not propagate its
-        // natural size, so fixed-size panes stay rigid instead of absorbing
-        // spare pixels. Manual containers default to true so they wrap their
-        // content.
+        // natural size, and must not expand, so fixed-size panes stay rigid
+        // instead of absorbing spare pixels. Manual containers default to true
+        // so they wrap their content and expand to absorb available layout space.
         if let NativeWidget::Container(container) | NativeWidget::GroupBox(container) = widget {
             container.scroller.set_propagate_natural_width(false);
             container.scroller.set_propagate_natural_height(false);
+            container.scroller.set_hexpand(false);
+            container.scroller.set_vexpand(false);
         }
 
         // B-547: on an image the explicit size is the floor; keep the picture
@@ -8766,6 +8791,58 @@ mod tests {
             gtk::Align::Start,
             "button in vertical container must have halign Start to avoid stretching horizontally"
         );
+    }
+
+    /// GALLERY-027b (B-579): Unconstrained containers expand to absorb layout space
+    /// while explicitly sized containers remain rigid (hexpand/vexpand false, propagate false).
+    #[test]
+    fn container_sizing_rigid_panes_do_not_expand() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 80, WidgetKind::Window, Some("Panes"));
+        let flexible = create(&mut backend, 81, WidgetKind::Container, None);
+        let rigid = create(&mut backend, 82, WidgetKind::Container, None);
+
+        backend.set_size(rigid, 226, 620).unwrap();
+
+        let NativeWidget::Container(flex_c) = backend.widgets.get(&flexible).unwrap() else {
+            panic!("flexible container");
+        };
+        assert!(flex_c.scroller.hexpand(), "unconstrained container must hexpand");
+        assert!(flex_c.scroller.vexpand(), "unconstrained container must vexpand");
+        assert!(flex_c.scroller.propagate_natural_width(), "unconstrained container propagates width");
+        assert!(flex_c.scroller.propagate_natural_height(), "unconstrained container propagates height");
+
+        let NativeWidget::Container(rigid_c) = backend.widgets.get(&rigid).unwrap() else {
+            panic!("rigid container");
+        };
+        assert!(!rigid_c.scroller.hexpand(), "rigid container must not hexpand");
+        assert!(!rigid_c.scroller.vexpand(), "rigid container must not vexpand");
+        assert!(!rigid_c.scroller.propagate_natural_width(), "rigid container must not propagate width");
+        assert!(!rigid_c.scroller.propagate_natural_height(), "rigid container must not propagate height");
+    }
+
+    /// GALLERY-018 (B-584): Window content layer fixed container expands to fill the window
+    /// so positioned direct children layout cleanly across the window area.
+    #[test]
+    fn window_content_layer_fixed_expands_to_window() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 90, WidgetKind::Window, Some("Fixed Layer"));
+        let button = create(&mut backend, 91, WidgetKind::Button, Some("Direct"));
+
+        backend.add_child(window, button).unwrap();
+        backend.set_position(button, 20, 30).unwrap();
+
+        let fixed = backend.window_content_layers.get(&window).expect("fixed content layer");
+        assert!(fixed.hexpand(), "window fixed content layer must hexpand");
+        assert!(fixed.vexpand(), "window fixed content layer must vexpand");
+
+        let button_widget = backend.widgets.get(&button).unwrap().widget();
+        assert_eq!(button_widget.margin_start(), 0, "margin_start migrated to fixed coord");
+        assert_eq!(button_widget.margin_top(), 0, "margin_top migrated to fixed coord");
     }
 }
 

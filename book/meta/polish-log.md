@@ -1,5 +1,42 @@
 # Polish Log
 
+## Pass 85 — Chapter 30 Paint App deep architectural case study expansion (B-615, 2026-10-01)
+
+- Scope: `book/part-5-case-studies/ch-30-paint-app.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Expanded Chapter 30 from ~1,080 words (4.3 pp) to ~3,450 words (13.8 pp)
+  into a deep, production-grade architectural case study. Added comprehensive component
+  topology and architecture diagram (Mermaid & ASCII) covering UI Shell, Engine Core,
+  and Backend Bridge. Added five deep architectural decisions with tradeoffs: (1) "surface
+  under, scene over" dual-tier rendering, (2) codec isolation in example/app code vs. library
+  core, (3) command-pattern undo/redo and pointer-event coalescing, (4) coordinate space
+  reconciliation (DIPs vs. physical device pixels and fractional high-DPI scaling), and
+  (5) color and tool polymorphism without dynamic dispatch overhead in the inner paint loop.
+  Added historical war stories ("What Went Wrong") covering Vulkan canvas startup/resize
+  blanking (B-457), tool label typo and dialog focus regressions (B-625), ungated platform
+  imports (B-001, B-008), and high-DPI fractional coordinate clipping (B-558). Added
+  retrospective architectural reflection ("What I Would Do Differently") and headless
+  verification analysis. Updated Chapter 30 page count (4.3 → 13.8 pp), Part V total
+  (29.0 → 38.5 pp), and Book total (272.0 → 281.5 pp) in `OUTLINE.md`.
+- Verification: Structure, chapter skeleton, relative links, UTF-8 hygiene clean.
+- Trigger: B-615 (BOOK-023: depth expansion - Part V Case Studies: ch-30 Paint App).
+
+## Pass 84 — DPI, scaling, and multi-monitor expansion in ch-08 (B-612, 2026-10-01)
+
+- Scope: `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`,
+  `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`, `book/meta/polish-log.md`.
+- Changes: Added dedicated "DPI, scaling, and multi-monitor" section to Chapter 8
+  covering the 96-DPI logical baseline (DIPs) in Taffy layout, the per-backend DPI
+  architecture (Windows PerMonitorV2 manifest, WM_DPICHANGED, and GetDpiForWindow font scaling;
+  GTK4 Wayland wp_fractional_scale_v1 and Xft.dpi; Cocoa backingScaleFactor and Retina point mapping),
+  live cross-monitor window dragging and scale transition lifecycle (WM_DPICHANGED,
+  UiEvent::DisplayChanged), vector ArtProvider 4×4 supersampling vs raster image asset handling,
+  developer responsibilities, and a platform honesty callout for X11 multi-monitor limitations
+  and Cocoa headless validation. Updated Chapter 8 intro and summary bullets, synced Chapter 8
+  sources in SOURCES.md, and resynced Chapter 8 (8.1 → 12.8 pp) and Part II / Total page counts
+  in OUTLINE.md.
+- Verification: Structure, chapter skeleton, relative links, UTF-8 hygiene clean.
+- Trigger: B-612 (BOOK-020: missing topic - DPI, scaling, and multi-monitor).
+
 ## Pass 83 — Benchmark figures refresh in ch-01 and ch-26 (B-608, 2026-09-30)
 
 - Scope: `book/part-1-foundations/ch-01-why-native.md`,

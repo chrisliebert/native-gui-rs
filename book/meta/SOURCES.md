@@ -17,7 +17,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 5 Widget Model | SRC `src/widgets.rs`, SRC `src/ui.rs` (create/attach/setters), SRC `src/toolbar.rs`, DOC `docs/reference/widget-reference.md` |
 | 6 Notepad | EX `examples/gui_notepad.rs`, `examples/mock_notepad.rs`, `examples/common/notepad_core.rs` |
 | 7 Bootstrap & Routing | SRC `src/app.rs`, `src/routes.rs`, `src/bindings.rs`, `src/prelude.rs`, EX `examples/first_app.rs`, `examples/dx_api_prototype.rs` |
-| 8 State, Lifecycle, Layout | SRC `src/state.rs`, `src/declarative.rs`, SRC `src/ui.rs` (`compute_layout`, `set_layout_root`), EX `examples/gui_declarative_demo.rs`, `examples/gui_taborder.rs`, `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs` |
+| 8 State, Lifecycle, Layout | SRC `src/state.rs`, `src/declarative.rs`, SRC `src/ui.rs` (`compute_layout`, `set_layout_root`), SRC `src/displays.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, EX `examples/gui_declarative_demo.rs`, `examples/gui_taborder.rs`, `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs` |
 | 9 Events & Input | SRC `src/events.rs`, `src/ui.rs` (`dispatch_events`, `wait_event`, `run_until_closed`), `src/focus.rs`, EX `examples/gui_keyboard.rs`, `examples/gui_event_dispatch.rs` |
 | 10 Menus & Shortcuts | SRC `src/menus.rs`, SRC `src/ui.rs` (menu APIs), SRC `src/toolbar.rs` (tool strips), EX `examples/gui_menu_example.rs`, `examples/gui_widget_toolbar.rs` |
 | 11 Dialogs & Modals | SRC `src/ui.rs` (`show_confirm_dialog`, close guard), SRC `src/pickers.rs`, EX `examples/gui_widget_file_chooser_dialog.rs`, `examples/gui_widget_alert_dialog.rs`, `examples/gui_widget_window.rs`, `examples/gui_wizard.rs`, `examples/mock_wizard.rs` |
