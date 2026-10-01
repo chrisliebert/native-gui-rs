@@ -1351,6 +1351,20 @@ impl Backend for MockBackend {
         Ok(self.displays.clone())
     }
 
+    /// EVENT-009 (B-526): the Mock reports the scale of the display fixture
+    /// (primary, else the first display) so `Ui::logical_pointer_projection`
+    /// is deterministic under test. With no fixture it reports `1.0`, the
+    /// identity — the Mock emits logical coordinates, so the projection is a
+    /// no-op unless a fixture models a scaled display.
+    fn widget_scale_factor(&self, _widget_id: WidgetId) -> f64 {
+        self.displays
+            .iter()
+            .find(|display| display.primary)
+            .or_else(|| self.displays.first())
+            .map(|display| display.scale_factor)
+            .unwrap_or(1.0)
+    }
+
     fn wake_handle(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         let flag = Arc::clone(&self.wake_flag);
         let signal = Arc::clone(&self.wake_signal);

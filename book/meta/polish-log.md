@@ -1,5 +1,72 @@
 # Polish Log
 
+## Pass 88 — Appendix B UiEvent Catalog exhaustive depth expansion (B-617, 2026-10-01)
+
+- Scope: `book/appendices/ap-b-event-catalog.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Expanded Appendix B from ~650 words (2.2 pp) to ~2,100 words (6.0 pp) into an
+  authoritative, exhaustive reference catalog covering all 47 `UiEvent` variants in the `nrg`
+  runtime model across 10 functional domains: Interaction & Value, Selection & DataGrid,
+  Toolbar, Menus/Dialogs/Lifecycle, Native Picker Dialogs, Drag & Drop, Pointer & Canvas,
+  Keyboard & Text Input, Focus/Theme/Displays, and Background Tasks/Engine. Documented the
+  three-phase `pre_dispatch` pipeline and state synchronization invariants (task commands drain,
+  layout root recompute, picker state mirroring, focus target tracking). Documented key ordering
+  contracts: keystroke progression (`KeyDown` → `Char` → `KeyUp`), accelerator interception
+  delivering trailing `KeyUp`, IME composition isolation (`CompositionChanged` vs. `Char`),
+  and live picker preview candidate rollback (`ColorChanged`/`FontChanged` cancelled by `None`).
+  Provided exact Rust signatures, producing widget kinds, native platform substrate origins
+  (Win32 `WM_*` messages, GTK4 signals/controllers, Cocoa target/actions and notifications,
+  Mock synthetic fixtures), and practical pattern-matching handling examples for each variant.
+  Synced Appendix B page count (2.2 → 6.0 pp), Appendices section total (15.0 → 18.8 pp), and
+  Book grand total (297.6 → 301.4 pp) in `OUTLINE.md`.
+- Verification: Validated file integrity, outline parity, relative cross-links, and UTF-8 hygiene.
+- Trigger: B-617 (BOOK-025: Appendices depth expansion — Appendix B UiEvent Catalog).
+
+## Pass 87 — Chapter 24 Test Matrix deep architectural expansion (B-616, 2026-10-01)
+
+- Scope: `book/part-4-quality/ch-24-test-matrix.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Expanded Chapter 24 from ~1,300 words (5.6 pp) to ~3,370 words (13.5 pp)
+  into an authoritative guide on testing matrix architecture, verification levels, and
+  CI operations. Added full semantic boundaries for the five-level evidence ladder (L0–L4),
+  defining exact scopes, execution environments, primary commands, and generated artifacts.
+  Documented the complete 7-cell platform/backend matrix (`MATRIX-001` through `MATRIX-007`)
+  with honest platform scope callouts (X11 vs. Wayland CI standardization, macOS Cocoa live
+  evidence roadmap, and permanent mobile platform exclusion). Added deep treatment of Canvas
+  Paint Evidence (`target/canvas-evidence/`), explaining why stored scene graphs are not render
+  evidence, and detailing the Win32 `BitBlt` 4-stage harness and Linux GTK Xvfb connected-stroke
+  and `xdotool` coordinate probes. Added a worked change trace walking `ProgressBar` mode
+  evolution from L1 Mock semantics to L4 visual capture. Documented the 18-pair App Twin
+  architecture (`gui_*` and `mock_*`) and automated coverage enforcement via
+  `scripts/check_example_coverage.py`. Documented operational runbooks for Windows `LNK1104`
+  binary lock remediation via `check_stale_target_processes.ps1`, Nextest CI configuration with
+  flaky test overrides, and the four-step diagnostic triage ladder. Updated Chapter 24 page
+  count (5.6 → 13.5 pp), Part IV total (33.1 → 41.0 pp), and Book total (289.7 → 297.6 pp)
+  in `OUTLINE.md`.
+- Verification: Structure, chapter skeleton, relative links, UTF-8 hygiene clean.
+- Trigger: B-616 (BOOK-024: depth expansion - Part IV Quality and Operations: ch-24 Test Matrix).
+
+## Pass 86 — Chapter 21 Cocoa backend deep architectural expansion (B-614, 2026-10-01)
+
+- Scope: `book/part-3-backends/ch-21-cocoa-backend.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Expanded Chapter 21 from ~1,380 words (4.6 pp) to ~3,200 words (12.8 pp)
+  into a comprehensive architectural guide grounded in `src/backend/macos_cocoa.rs`.
+  Added complete 27-variant `WidgetKind` AppKit mapping table detailing native views,
+  configuration selectors, and operational notes. Added thorough treatment of the
+  event-bridge architecture with Mermaid topology, describing the four Objective-C
+  bridge classes (`NRGActionTarget`, `NRGWindowDelegate`, `NRGTableBridge`, `NRGAppearanceObserver`)
+  and the staged thread-local `BRIDGED_EVENTS` queue that isolates AppKit dispatch from the
+  application loop. Added an 8-step worked event trace following a physical mouse click
+  through to `UiEvent::Clicked`. Detailed memory management and runtime lifetimes, including
+  AppKit's weak target/delegate reference trap, retained `event_object` ownership, and
+  retained `NSNumber` outline node identities. Covered Cartesian coordinate space
+  reconciliation via dynamic parent-height frame Y-inversion and `isFlipped:YES` canvas
+  views. Detailed the `objc2`/`objc2-app-kit` migration design tenets, the capability gap
+  taxonomy with structured honesty callouts (`VulkanCanvas`, dialog sheets, vertical toolbars,
+  `image_fit_cover`), and cross-host verification with `macos-verify`. Updated Chapter 21
+  page count (4.6 → 12.8 pp), Part III total (48.0 → 56.2 pp), and Book total
+  (281.5 → 289.7 pp) in `OUTLINE.md`.
+- Verification: Structure, chapter skeleton, relative links, UTF-8 hygiene clean.
+- Trigger: B-614 (BOOK-022: depth expansion - Part III The Backends: ch-21 Cocoa).
+
 ## Pass 85 — Chapter 30 Paint App deep architectural case study expansion (B-615, 2026-10-01)
 
 - Scope: `book/part-5-case-studies/ch-30-paint-app.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.

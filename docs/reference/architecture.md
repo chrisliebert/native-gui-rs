@@ -76,6 +76,17 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`src/backend/linux_gtk.rs`).
 
+The reverse direction — a physical-pixel pointer back onto its logical target — is
+the caller's opt-in, not a normalized event coordinate. `Ui::logical_pointer_projection`
+(B-526 / EVENT-009) divides a physical pointer by the widget's active scale factor,
+reported by `Backend::widget_scale_factor` (`GetDpiForWindow / 96` on Win32, the
+primary display's `scale_factor` on Mock, identity elsewhere), via the pure
+`logical_pointer_projection` in `src/displays.rs`. It exists because Win32 pointer
+events arrive in physical pixels while Taffy hit-tests in logical ones; GTK4 gestures
+already emit logical pixels, so the projection is a no-op there. The remaining gap is
+that incoming `UiEvent::Pointer*` coordinates stay backend-dependent — normalizing
+them inside the backend is the follow-up this API does not yet perform.
+
 Evidence lanes: the layout and guard-matrix suites in `tests/functional_flow.rs`;
 [testing-matrix.md](../quality/testing-matrix.md) owns the cell list and capture workflow for the
 visual lanes.

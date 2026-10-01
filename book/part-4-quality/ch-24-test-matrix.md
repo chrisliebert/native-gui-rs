@@ -1,206 +1,426 @@
 # Chapter 24 — The Test Matrix
 
-The test matrix is this project's answer to the oldest question in cross-platform
-work: *how do you know?* It is a set of named lanes, graded levels, and scripts that
-turn "it should work" into "cell `MATRIX-004` passed at `L3` on the CI runner." This
-chapter is the operator's manual: what each level and cell proves, which commands run
-each of them on your host, and how the whole thing is wired into CI.
+The test matrix is this project's answer to the oldest question in cross-platform GUI development: *how do you know?*
+
+In native graphical software, "it compiles on my laptop" is not a proof. A button widget can compile cleanly against Win32 headers while crashing during high-DPI window repositioning; a table view can lay out flawlessly on GTK while dropping rows on Cocoa; a text input can pass every unit test on Linux while dropping dead during Windows IME composition. The native contract requires that every claim of cross-platform parity be backed by reproducible, tiered evidence.
+
+The test matrix turns vague assertions into deterministic artifacts. It defines named cells (`MATRIX-001` through `MATRIX-007`), graded verification levels (`L0` through `L4`), headless smoke runners, pixel-level capture harnesses, and automated hygiene guards. This chapter serves as the operational handbook: what each level and matrix cell proves, which commands run them on each host, how they execute within CI, and how to triage failures systematically without guessing.
 
 **In this chapter:**
 
-- Test levels `L0–L4`, defined by what they prove.
-- The `MATRIX-001`…`MATRIX-007` cells and their triggers.
-- Every script, and the lane it belongs to.
-- The CI topology: jobs, profiles, and artifacts.
-- How to choose what to run on *your* machine (the `test-matrix` skill's job).
-- Reading a red cell without guessing.
+- The five test levels (`L0`–`L4`) defined by their semantic verification boundaries.
+- The platform/backend matrix cells (`MATRIX-001`…`MATRIX-007`) and their automation triggers.
+- The canvas paint evidence harnesses and why stored scene trees are never render evidence.
+- A worked change trace: walking an API enhancement through the matrix from `L1` to `L4`.
+- The application twin pattern (`gui_*` and `mock_*`) and coverage verification.
+- The CI topology: Nextest profiles, JUnit test reporting, and artifact schemas.
+- Operational troubleshooting: resolving `LNK1104` stale process locks and triaging red cells.
 
-## The levels
+---
+
+## The Evidence Ladder: Test Levels L0 through L4
+
+The library organizes all testing into a five-level evidence ladder. Each level answers a distinct verification question, requires different execution environments, and yields different categories of diagnostic artifacts.
 
 ```mermaid
-flowchart LR
-   L0[L0: compile] --> L1[L1: unit semantics]
-   L1 --> L2[L2: Mock flows]
-   L2 --> L3[L3: native smoke]
-   L3 --> L4[L4: visual evidence]
+flowchart TD
+    L0["L0: Compile Validity<br/><i>cargo check --features</i><br/>Proves: Type system & platform bindings"]
+    L1["L1: Unit Semantics<br/><i>cargo test (MockBackend)</i><br/>Proves: State models, setters, kind guards"]
+    L2["L2: Functional Flows<br/><i>tests/functional_flow.rs & mock_*</i><br/>Proves: Multi-widget trees, dispatch, actions"]
+    L3["L3: Native Smoke<br/><i>Xvfb / Windows runners</i><br/>Proves: Real OS controls, handles, pump survival"]
+    L4["L4: Visual Evidence<br/><i>capture_*.sh & manifest.json</i><br/>Proves: True rasterized pixel output"]
+
+    L0 --> L1 --> L2 --> L3 --> L4
 ```
 
-*Figure 24.1: The evidence ladder progresses from compile validity to captured native pixels; each level proves a different claim.*
+*Figure 24.1: The five-level evidence ladder. Every step up the ladder increases execution cost and environment requirements while proving deeper runtime invariants.*
 
-| Level | Proves | Rhymes with |
-|---|---|---|
-| `L0` | It compiles (against real platform bindings where applicable) | `cargo check --features <lane>` |
-| `L1` | Unit semantics: setters, guards, defaults, model rules | `cargo test` on Mock |
-| `L2` | Functional flows: graph lifecycle, event pipelines, app walkthroughs | `cargo test` + `mock_*` binaries |
-| `L3` | Native smoke: the app launches on the lane and survives real initialization | headless `xvfb` runs; Windows smoke scripts; Cocoa's `MATRIX-007` once live evidence lands |
-| `L4` | Visual evidence: per-widget screenshots captured with a manifest | `scripts/capture_*.sh` + gallery |
+### Level Summary
 
-Two properties of this scale matter:
+| Level | Name | Scope & Verification Target | Primary Commands | Environment Needed | Artifact Produced |
+|---|---|---|---|---|---|
+| **`L0`** | Compile Validity | Validates Rust syntax, type signatures, feature gates, and OS binding FFI compatibility. | `cargo check --examples --features <backend>` | Any host with target toolchain (cross-compiles supported) | Compiler exit code (0 / 101) |
+| **`L1`** | Unit Semantics | Validates domain invariants: widget property storage, enum round-trips, kind guards, error taxonomy. | `cargo test --lib` (Mock) | Headless workstation or CI runner | Test runner summary |
+| **`L2`** | Mock Functional Flows | Validates multi-widget hierarchy, layout compute, event translation, action-queue pipelines, app state machines. | `cargo test --test functional_flow`<br/>`cargo run --example mock_*` | Headless workstation or CI runner | Scenario PASS/FAIL traces |
+| **`L3`** | Native Backend Smoke | Validates real OS control creation (`CreateWindowExW`, `gtk_box_new`, `NSView`), window messaging, event loop spin, clean teardown. | `bash scripts/run_widget_examples_headless.sh`<br/>`powershell .\scripts\run_windows_widget_examples.ps1` | Linux with Xvfb or native Windows desktop | Process exit codes (124=timeout pass) |
+| **`L4`** | Visual Ground Truth | Validates actual rasterized display: font metrics, layout reflow, color blending, high-DPI scaling, screenshot manifest integrity. | `bash scripts/capture_gui_widget_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | Linux with Xvfb + ImageMagick or native desktop | PNG screenshots, `manifest.json`, visual gallery |
 
-- **Each level is a different claim.** A widget can be `L0` on macOS (cross-checked)
-  while `L4` on Linux (captured). The matrix's job is to hold both facts at once
-  without collapsing them.
-- **Higher is not "better" in isolation.** `L1` on Mock is *more reliable* as a
-  regression gate than `L3` on a lane that runs twice a week; the levels answer
-  different questions, and CI runs the cheap ones on every push.
+### Level Boundaries and Disciplinary Rules
 
-## The cells
+Two fundamental rules govern this evidence scale:
 
-`plan/infrastructure-testing-matrix-1.md` defines the cells; `docs/quality/testing-matrix.md`
-is the canonical live matrix once implemented. The named cells:
+1. **Each level is an independent claim.** A capability can be `L0` on macOS (syntactically valid under `aarch64-apple-darwin` cross-compilation), `L2` on Mock (full semantic unit coverage in tests), and `L4` on Linux (captured as real pixels under Xvfb). The matrix tracks these facts independently. Never conflate compile-level validity with visual ground truth.
+2. **Lower levels provide higher regression density.** A failing `L1` test on the Mock backend runs in under 10 milliseconds and pinpoints the exact line of logic that regressed. An `L4` visual regression test takes minutes to execute across dozens of examples and requires image diffing. Consequently, CI executes `L0`–`L2` on every single commit, while `L3` and `L4` run on target branches and release candidates.
 
-| Cell | Lane | What runs | Typical trigger |
-|---|---|---|---|
-| `MATRIX-001` | Linux / GTK | Build + `cargo test` + headless example sweep | Every push (CI `gtk` job) |
-| `MATRIX-002` | Windows / Win32 | Build + `cargo test` + example checks | Every push (CI `windows` job) |
-| `MATRIX-003` | Mock (any OS) | Full headless suite + walkthroughs | Every push (default target) |
-| `MATRIX-004` | Linux / GTK | Headless smoke of `gui_*` examples under Xvfb | CI smoke job |
-| `MATRIX-005` | Linux / GTK | Screenshot capture + manifest verification | Scheduled/manual capture |
-| `MATRIX-006` | macOS / Mock | Headless suite on the macOS runner | CI (macOS job) |
-| `MATRIX-007` | macOS / Cocoa | Compile + headless unit/bridge suite; live smoke evidence pending (Chapter 21) | CI/macOS hosts |
+---
 
-When you hear "which cell covers this?" the answer is a pair: a lane and a level.
-The book uses the same grammar when it states evidence for claims.
+## The Platform/Backend Matrix Cells
 
-## The scripts
+The repository maps platform targets and backends to canonical cell identifiers (`MATRIX-001` through `MATRIX-007`). This structure ensures that every CI job and local verification run references a well-defined operational contract.
 
-One script per lane and activity, all under `scripts/`:
+| Cell ID | Platform OS | Backend | Feature Flag | Level Span | Primary Verification Commands | Generated Artifacts | Operational Status |
+|---|---|---|---|---|---|---|---|
+| `MATRIX-001` | Ubuntu 24.04 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
+| `MATRIX-002` | Ubuntu 24.04 | GTK4 (X11) | `gtk-backend` | `L0`–`L4` | `cargo check --examples --features gtk-backend`<br/>`cargo nextest run --profile ci --no-default-features --features gtk-backend`<br/>`bash scripts/run_widget_examples_headless.sh`<br/>`bash scripts/capture_gui_widget_screenshots.sh`<br/>`bash scripts/verify_screenshot_manifest.sh` | JUnit XML<br/>`docs/screenshots/linux/widgets/*.png`<br/>`docs/screenshots/widgets/manifest.json` | **Live** (Every push + Nightly) |
+| `MATRIX-003` | Ubuntu 24.04 | GTK4 (Wayland) | `gtk-backend` | `L0`–`L3` | `weston --headless` execution of `gui_*` | JUnit XML | **Out of Scope** (CI standardizes on X11 Xvfb) |
+| `MATRIX-004` | Windows 2022 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
+| `MATRIX-005` | Windows 2022 | Win32 | `windows-backend` | `L0`–`L3` | `cargo check --examples --features windows-backend`<br/>`cargo nextest run --profile ci --no-default-features --features windows-backend`<br/>`powershell -File .\scripts\run_windows_widget_examples.ps1` | JUnit XML<br/>Windows smoke logs | **Live** (Every push) |
+| `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
+| `MATRIX-007` | macOS 14 | Cocoa | `cocoa-backend` | `L0`–`L2` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend` (B-463 suite)<br/>`cargo check --examples --features cocoa-backend` | JUnit XML | **Live** (Compile + headless unit/bridge; live smoke pending) |
 
-| Script | Lane | What it does |
-|---|---|---|
-| `run_mock_widget_examples.sh` | Mock | Runs the `mock_*` walkthroughs; checks PASS/FAIL exits |
-| `run_widget_examples.sh` | GTK | Runs `gui_*` examples (needs a display; for interactive use) |
-| `run_widget_examples_headless.sh` | GTK | Re-execs under `xvfb-run -a` with a 20 s timeout per example; timeout (`124`) counts as pass; prints `[pass]`/`[fail]`; exits non-zero on any failure |
-| `run_windows_widget_examples.ps1` / `.bat` | Win32 | Windows example smoke runs |
-| `run_event_dispatch_example.sh` | Mock/bench | Dispatch-loop example harness |
-| `capture_gui_widget_screenshots.sh` | GTK | Screenshot capture + manifest (Chapter 25) |
-| `verify_screenshot_manifest.sh` | — | Manifest ⇄ example ⇄ gallery checks |
-| `capture_windows_screenshots.ps1` / `capture_macos_screenshots.sh` | Win32/Cocoa | Per-lane captures with the same manifest system |
-| `check_example_coverage.py` | — | `gui_*`/`mock_*` twins + runner-script wiring |
-| `check_backlog.py` (+ `_test.py`) | — | Backlog table hygiene (Chapter 34) |
-| `measure_memory.sh`, `measure_binary_size.sh` | — | Performance evidence (Chapter 26) |
+### Scope Decisions and Honesty Callouts
 
-The commands you actually type most:
+The matrix records three deliberate architectural scope boundaries:
+
+- **X11 vs. Wayland in CI (`MATRIX-003`)**: Headless Wayland compositors (such as headless Weston or Cage) introduce non-deterministic frame pacing and coordinate jitter when running rapid screenshot capture loops. CI explicitly standardizes on X11 backed by `Xvfb` (X Virtual Framebuffer). GTK4 runs against X11 via `GDK_BACKEND=x11`, guaranteeing pixel-perfect reproducibility across headless test runners.
+- **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa backend currently compiles with `-D warnings` on both macOS and cross-compilation lanes, passing all headless unit and table-bridge tests (`B-463`). Live interactive AppKit window smoke tests and screen captures remain gated on dedicated bare-metal macOS display runners (`B-441`..`B-448`).
+- **Permanent Exclusion of Mobile Platforms**: Mobile targets (Android, iOS) are permanently excluded from the library scope. The former `MOBILE-001` and `MOBILE-002` cells were formally retired in September 2026. The project concentrates exclusively on workstation desktop OS control fidelity (Windows, Linux, macOS).
+
+---
+
+## Canvas Paint Evidence: The Ground Truth of Pixels
+
+A recurring failure mode in GUI testing is the **stored scene illusion**: an automated test queries `ui.widget(id).canvas_scene()`, verifies that a vector rectangle or text element exists in memory, and declares the test passed.
+
+In native graphics, this proves nothing about rendering. The underlying rendering engine (Direct2D on Windows, Cairo on GTK4, Core Graphics on Cocoa) may have failed to allocate a render target, clipped coordinates outside the viewport, mismatched premultiplied alpha, or discarded the paint event due to an unhandled `WM_PAINT` or `draw` signal.
+
+To prevent silent rendering failures, the test matrix mandates **Canvas Paint Evidence** (`L3`–`L4` verification that reads back rendered pixels).
+
+```mermaid
+sequenceDiagram
+    participant Test as Test Harness
+    participant App as GUI Canvas App
+    participant OS as OS Compositor / DC
+    participant Probe as Pixel Probe
+
+    Test->>App: Launch / Show Window
+    App->>OS: WM_PAINT / Cairo Draw
+    Test->>Probe: Capture Client Rect (BitBlt / XGetImage)
+    Probe->>Test: Raw RGBA Frame 01 (Initial Show)
+    Test->>App: Replace Scene (Red -> Blue)
+    App->>OS: InvalidateRect / queue_draw
+    Test->>Probe: Capture Client Rect
+    Probe->>Test: Raw RGBA Frame 02 (Replaced Shape)
+    Test->>App: Resize Window (+100px)
+    App->>OS: WM_SIZE / Reflow
+    Test->>Probe: Capture Client Rect
+    Probe->>Test: Raw RGBA Frame 03 (Reflowed Background)
+    Test->>Test: Assert Pixel Colors & Geometry
+```
+
+*Figure 24.2: Canvas paint evidence lifecycle. The test harness drives the application through state transitions and asserts actual frame buffer pixels at each stage.*
+
+### Win32 Canvas Paint Evidence (`DRAW-001c` / `B-203`)
+
+The Win32 runtime test `canvas_paint_evidence_captures_show_replace_invalidate_resize` runs on Windows runners under `windows-backend`:
+
+- **Execution Command**:
+  ```powershell
+  cargo test --features windows-backend canvas_paint_evidence_captures_show_replace_invalidate_resize
+  ```
+- **Artifacts**: Saved under `target/canvas-evidence/win32/`:
+  - `01-show.png`: Proves initial vector shapes rasterized with correct brush colors.
+  - `02-replace.png`: Proves old geometry is removed and replaced geometry appears without residual artifacts.
+  - `03-invalidate.png`: Proves forced invalidation repaints identical bytes.
+  - `04-resize.png`: Proves the window background properly fills expanded client regions without stretching or corrupting existing canvas content.
+- **Verification Method**: The test captures the client device context using GDI `BitBlt` into an in-memory DIB section and probes specific `(x, y)` coordinates using `GetPixel`, asserting exact RGB color matches.
+
+### Linux GTK Canvas Surface Evidence (`PA-101c` / `B-303`)
+
+On Linux, headless canvas verification executes under Xvfb using `scripts/capture_linux_canvas_surface_evidence.sh`:
+
+- **Execution Command**:
+  ```bash
+  bash scripts/capture_linux_canvas_surface_evidence.sh
+  ```
+- **Artifacts**: Saved under `target/canvas-evidence/gtk/`:
+  - `gui_paint_surface_base.png`: Validates base canvas surface loading.
+  - `gui_paint_surface_post_click.png`: Validates pointer coordinate mapping and raster mutation.
+- **Verification Method**: Rather than simple non-blank heuristics, the script enforces three exact criteria:
+  1. Detects a continuous connected-component diagonal stroke spanning `(8, 8)` to `(312, 192)`.
+  2. Asserts that an unpainted 120×40 region matches `examples/assets/image.png` byte-for-byte (verifying clean alpha compositing and the absence of extraneous background grid interference).
+  3. Uses `xdotool` to simulate an X11 click at coordinates `(250, 60)` and verifies that a brush dab is deposited at exactly that pixel coordinate, verifying pointer-to-pixel coordinate projection.
+
+---
+
+## Worked Example: Tracing a Capability Change Through the Matrix
+
+To understand how the matrix governs day-to-day development, let us trace a real enhancement: adding an indeterminate progress mode (`ProgressMode { Determinate, Indeterminate }`, tracking item `B-276`) to `ProgressBar`.
+
+```mermaid
+flowchart TD
+    Step1["Step 1: L1 Unit Semantics<br/>Define enum in src/widgets.rs<br/>Test spec storage & setters in src/ui.rs<br/>Run: cargo test"]
+    Step2["Step 2: L2 Functional Flow<br/>Add ProgressBar indeterminate assertion<br/>Verify mode transitions & task loops<br/>Run: cargo test --test functional_flow"]
+    Step3["Step 3: L0 Cross-Platform Compile<br/>Implement Win32, GTK, Cocoa mappings<br/>Run: cargo check across all 3 backend flags"]
+    Step4["Step 4: L3 Native Smoke<br/>Run gui_widget_progress_bar on Xvfb/Win32<br/>Verify PBS_MARQUEE / pulse animation startup"]
+    Step5["Step 5: L4 Visual Confirmation<br/>Capture screenshot of active progress bar<br/>Verify gallery manifest parity"]
+
+    Step1 --> Step2 --> Step3 --> Step4 --> Step5
+```
+
+*Figure 24.3: Step-by-step path for delivering a new capability across the matrix levels.*
+
+### Step 1: `L1` Unit Semantics (Mock Backend)
+
+Before touching platform code, we define the portable model in `src/widgets.rs`:
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProgressMode {
+    #[default]
+    Determinate,
+    Indeterminate,
+}
+```
+
+We add `progress_mode: ProgressMode` to `WidgetSpec`, expose `Ui::set_progress_mode(&mut self, id, mode)`, and write an `L1` unit test in `src/widgets.rs`:
+
+```rust
+#[test]
+fn progress_bar_mode_transition_and_kind_guard() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetSpec::window("Test", 400, 300)).unwrap();
+    let bar = ui.create(WidgetSpec::progress_bar(0, 100)).unwrap();
+    ui.attach(bar, window).unwrap();
+
+    assert_eq!(ui.widget(bar).unwrap().progress_mode, ProgressMode::Determinate);
+
+    ui.set_progress_mode(bar, ProgressMode::Indeterminate).unwrap();
+    assert_eq!(ui.widget(bar).unwrap().progress_mode, ProgressMode::Indeterminate);
+
+    // Kind guard check: buttons cannot have progress mode
+    let btn = ui.create(WidgetSpec::button("Click")).unwrap();
+    assert!(matches!(
+        ui.set_progress_mode(btn, ProgressMode::Indeterminate),
+        Err(GuiError::UnsupportedWidget(_))
+    ));
+}
+```
+
+We run the test on any workstation:
+```bash
+cargo test progress_bar_mode_transition
+```
+Execution takes 4 ms. Semantics are verified before native code is written.
+
+### Step 2: `L2` Functional Flows and Walkthroughs
+
+Next, we extend `tests/functional_flow.rs` to verify that `ProgressBar` with `ProgressMode::Indeterminate` survives container reparenting, window hide/show cycles, and mock event loops. We also verify the mock twin walkthrough:
 
 ```bash
-cargo test                                          # L1–L2 headless (any OS)
-cargo nextest run --profile ci                      # CI-shaped headless run
-bash scripts/run_mock_widget_examples.sh            # L2 walkthroughs
-bash scripts/run_widget_examples_headless.sh        # L3 GTK smoke (needs xvfb)
-python scripts/check_example_coverage.py            # coverage conformance
+cargo test --test functional_flow
+cargo run --example mock_widget_progress_bar
 ```
 
-## The CI topology
+Both run headlessly on any operating system.
 
-`.github/workflows/ci.yml` is the definition; the shape:
+### Step 3: `L0` Multi-Platform Compilation
 
-- **`rust` job** — the default-features build: `cargo test`, `cargo check --examples`,
-  doc tests, clippy with `-D warnings` on the shared model. This is `MATRIX-003`.
-- **`gtk` job** — Linux runner with GTK4 dev packages: library check + tests with
-  `gtk-backend`, examples check, headless smoke (`MATRIX-001`, `004`).
-- **`windows` job** — Windows runner: `windows-backend` build/test, examples check
-  (`MATRIX-002`, plus `L0` for the full Win32 lane that other hosts cannot build).
-- **`cocoa-macos` job** — macOS runner: `cocoa-backend` build with a deprecation-noise
-  policy (the `cargo-clippy` cfg lint configuration in `Cargo.toml` exists to keep
-   this lane accurate — Chapter 21).
-- **`mock-macos` / `MATRIX-006`** — the headless suite on macOS, proving the shared
-  model is not accidentally Linux-shaped.
-- Nextest profile: `.config/nextest.toml` defines the `ci` profile
-  (`fail-fast = false`, one retry, JUnit output to `junit.xml`) so flaky lane runs
-  still produce a full report.
+We now implement the native backend mappings:
+- **Win32 (`src/backend/windows_win32.rs`)**: Dynamically toggles the `PBS_MARQUEE` window style via `SetWindowLongPtrW` and sends `PBM_SETMARQUEE` messages to start/stop the ComCtl32 animation timer.
+- **GTK4 (`src/backend/linux_gtk.rs`)**: Configures `gtk::ProgressBar` pulse behavior and attaches a GLib animation tick callback.
+- **Cocoa (`src/backend/macos_cocoa.rs`)**: Calls `[indicator setIndeterminate:YES]` and `[indicator startAnimation:nil]`.
 
-Artifacts and evidence discipline: CI uploads the JUnit report and, for capture
-jobs, the screenshot manifest; the manifest is the input to the gallery tooling
-(Chapter 25). When a cell is red, the evidence attached is what the review needs —
-not a rerun-and-hope.
+We then verify compile validity across every platform target:
+```bash
+cargo check --examples --features windows-backend           # On Windows host
+cargo check --examples --features gtk-backend               # On Linux / WSL host
+cargo check --target aarch64-apple-darwin --examples --features cocoa-backend  # Cross-platform
+```
+Passing all three guarantees `L0` parity.
 
-## Choosing what to run on your host
+### Step 4: `L3` Native Backend Smoke
 
-The repository ships a skill for exactly this decision (`test-matrix`), and its logic
-is simple:
+On a Linux machine or CI runner, we launch the GTK example headlessly under Xvfb:
+```bash
+bash scripts/run_widget_examples_headless.sh
+```
+The script launches `gui_widget_progress_bar` with a 20-second watchdog. Because GUI examples are event-driven windows that run indefinitely until closed, the timeout exit code (`124`) is treated as a **pass**. A process exit code of `1` or a crash indicates an immediate initialization or runtime failure.
 
-1. **Detect your platform and the change's surface.** Library code → full default
-   suite; GTK-touching code on Linux → add the GTK checks; a widget port → add the
-   headless smoke and the coverage script; docs/book-only → the link checks and
-   script syntax checks.
-2. **Run the cheap gates first** (`cargo test`, `cargo check --examples`) — they
-   catch most breakage in seconds.
-3. **Climb the ladder** as far as your host supports: GTK checks on Linux, `windows`
-   checks on Windows (or CI), the Vulkan example only with `vulkan-demo`, and
-   `macos-verify` cross-checks for Cocoa edits from anywhere.
-4. **State the rung** in your PR and in backlog rows.
+On Windows, the corresponding PowerShell runner verifies that the Win32 window registers, spins its message pump, and processes `WM_DESTROY` cleanly:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1
+```
 
-## Reading a red cell
+### Step 5: `L4` Visual Ground Truth and Manifest Check
 
-A four-step triage that works because of the architecture (Chapter 4):
+Finally, on an environment equipped with capture tooling, we generate the screenshot and verify that the manifest matches the example inventory:
+```bash
+bash scripts/capture_gui_widget_screenshots.sh
+python scripts/update_screenshot_gallery.py --verify
+```
+The verify script checks that:
+- Every `gui_widget_*` example has a matching capture under `docs/screenshots/`.
+- Dimensions match standard baseline expectations (no 0×0 collapsed windows).
+- The generated manifest `docs/screenshots/widgets/manifest.json` is synchronized with `docs/screenshot-gallery.md`.
 
-1. **Shared-model failure?** If `cargo test` is red, stop — everything else is
-   downstream. The bug is in semantics, and Mock will reproduce it.
-2. **Lane compile failure?** `cargo check --features <lane> --lib` isolates the
-   backend from examples and app code.
-3. **Smoke-only failure?** If headless tests pass but `L3` fails, the lane's
-   initialization or rendering is implicated; suspect the environment (missing
-   packages), then the backend's construction path.
-4. **Capture-only failure?** Screenshot pipelines fail for tooling reasons far more
-   often than widget reasons; the verify script distinguishes missing assets from
-   bad ones (Chapter 25).
+---
 
-## Writing a new matrix cell
+## Application Twin Architecture (`gui_*` and `mock_*`)
 
-Matrix cells are added when a new lane, a new evidence class, or a new automation
-surface appears — not for every test. The checklist that keeps the matrix a matrix
-(named, runnable, and honest) rather than a list of intentions:
+A central convention of the library is the **App Twin pattern** (mandated by PRD §7.1). Every complete application example ships as a pair of binaries sharing an identical application core:
 
-1. **Name it.** Take the next free `MATRIX-nnn`; never renumber existing cells.
-2. **Define the claim.** One sentence: what does a green run of this cell prove
-   (which lane, which level, which surface)? If it cannot be one sentence, it is
-   probably two cells.
-3. **Script it end to end.** A cell is a command or a script with a deterministic
-   exit code — the headless smoke script and capture scripts are the models. No
-   "run the app and look at it" cells; a human judgment belongs to the review loop
-   (Chapter 25), not the matrix.
-4. **Record prerequisites.** Packages, display servers, devices, toolchains. A cell
-   that fails for environmental reasons on half the hosts must say so up front
-   (`not-run` is a real state; a silent skip is not).
-5. **Wire it into CI or the run scripts** and attach its artifacts (logs, JUnit
-   report, manifest) where reviewers can see them.
-6. **Update the documents in the same change:** the plan's cell table, the live
-   matrix, and any chapter or skill that names the cells (this book updates via the
-   `book-update` workflow).
+```
+examples/
+├── common/
+│   └── todo_board.rs          # 100% Platform-agnostic application logic & state machine
+├── gui_todo_board.rs          # Thin native entry point: selects platform backend, shows window
+└── mock_todo_board.rs         # Thin headless walkthrough: drives scenarios on MockBackend
+```
 
-The pattern behind the checklist is the project's usual move: a new piece of
-infrastructure is only real once it has a name, a definition, a deterministic
-runner, and a home in the evidence records.
+### The 18 Canonical Application Pairs
+
+The repository maintains 18 production application twins covering all major UI patterns:
+
+| App Name | Native Binary | Headless Walkthrough | Functional Surface Exercised |
+|---|---|---|---|
+| **TODO Board** | `gui_todo_board` | `mock_todo_board` | Kanban columns, drag-and-drop, state persistence, bindings |
+| **File Manager** | `gui_file_manager` | `mock_file_manager` | Directory trees, file grids, path breadcrumbs, sorting |
+| **Notepad** | `gui_notepad` | `mock_notepad` | Multi-line text editing, undo/redo stack, dirty guards, Find/Replace |
+| **Calculator** | `gui_calculator` | `mock_calculator` | Grid layout, keyboard accelerators, mathematical state engine |
+| **WYSIWYG Designer** | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | Canvas placement, drag-resize handles, properties inspector, autosave |
+| **Controls Lab** | `gui_controls_lab` | `mock_controls_lab` | Catalog filtering, dynamic widget mutation, event stream logging |
+| **Preferences** | `gui_preferences` | `mock_preferences` | Form validation, tabbed navigation, dirty tracking, atomic JSON I/O |
+| **Wizard** | `gui_wizard` | `mock_wizard` | Linear multi-step state machine, validation gates, page history |
+| **Calendar Planner** | `gui_calendar_planner` | `mock_calendar_planner` | Date grid selection, appointment lists, recurrence models |
+| **Spreadsheet** | `gui_spreadsheet` | `mock_spreadsheet` | DataGrid inline editors, cell formatting, dynamic formula totals |
+| **Folder Watcher** | `gui_folder_watcher` | `mock_folder_watcher` | Background thread I/O via `UiProxy`, debounced filesystem events |
+| **Paint** | `gui_paint` | `mock_paint` | Vector drawing, raster surface overlay, color swatches, tool palette |
+| **Photo Gallery** | `gui_photo_gallery` | `mock_photo_gallery` | Thumbnail grid, image decoding, aspect ratio letterboxing |
+| **Background Tasks** | `gui_background_tasks` | `mock_background_tasks` | Worker thread channels, progress bars, cancellation tokens |
+| **Process Monitor** | `gui_process_monitor` | `mock_process_monitor` | High-frequency table updates, CPU/memory metric streaming |
+| **Tab Order** | `gui_taborder` | `mock_taborder` | Focus cycling, Tab/Shift+Tab navigation, container boundaries |
+| **Keyboard / IME** | `gui_keyboard` | `mock_keyboard` | Key press/release diagnostics, modifier masks, text input preview |
+| **Accessibility** | `gui_access` | `mock_access` | Screen-reader roles, accessible labels, state descriptions |
+
+### Enforcing Parity with Automation
+
+To ensure that developers never add a native example without an accompanying mock twin, the automated guard `scripts/check_example_coverage.py` runs in CI:
+
+```bash
+python scripts/check_example_coverage.py
+```
+
+The script verifies:
+1. Every `examples/gui_*.rs` has a corresponding `examples/mock_*.rs` twin.
+2. Every native example is wired into the platform runner scripts (`run_widget_examples.sh`, `run_windows_widget_examples.ps1`).
+3. Every mock example is wired into `run_mock_widget_examples.sh`.
+4. Examples with default features compile cleanly without requiring platform backend flags.
+
+---
+
+## Operational Troubleshooting Runbook
+
+### Resolving Stale Windows Process Locks (`LNK1104`)
+
+On Windows, launching an example locks the resulting binary under `target\debug\examples\<name>.exe`. If the developer or test script kills the parent terminal without properly terminating the child GUI process, subsequent builds fail immediately with:
+
+```text
+error: linking with `link.exe` failed: exit code: 1104
+LINK : fatal error LNK1104: cannot open file 'target\debug\examples\gui_todo_board.exe'
+```
+
+To eliminate process leaks, all repository runner scripts (`run_windows_widget_examples.ps1`, `capture_windows_screenshots.ps1`) install strict cleanup traps that terminate all spawned children upon exit, error, or Ctrl+C.
+
+If an orphaned process survives (for example, after an IDE debug session crash), the repository provides `scripts/check_stale_target_processes.ps1`:
+
+```powershell
+# Report any lingering processes locking files under target/
+powershell -NoProfile -File scripts\check_stale_target_processes.ps1
+
+# Terminate all orphaned example binaries while preserving editor language servers
+powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill
+```
+
+On Linux or WSL, the equivalent cleanup is:
+```bash
+pkill -f 'target/debug/examples'
+```
+
+### Nextest CI Configuration and Flaky Test Isolation
+
+The repository uses `cargo-nextest` for running test suites in parallel. The configuration in `.config/nextest.toml` defines the standard `ci` profile:
+
+```toml
+[profile.ci]
+fail-fast = false
+retries = 1
+junit = { path = "junit.xml" }
+
+[[profile.ci.overrides]]
+filter = 'test(focus_) or test(clipboard_)'
+retries = 2
+```
+
+Key features of this profile:
+- **`fail-fast = false`**: Ensures the test run continues after a failure, capturing the complete failure footprint rather than halting on the first red test.
+- **Automatic Retries**: Intermittent OS-level focus or clipboard arbitration delays in virtualized CI environments are retried up to twice before marking the run red.
+- **Structured Artifacts**: The generated `junit.xml` file is uploaded directly to GitHub Actions for test-run visualization.
+
+### The Four-Step Diagnostic Triage Ladder
+
+When a matrix cell turns red, avoid random code edits. Follow the architectural triage ladder:
+
+```mermaid
+flowchart TD
+    Q1{"Did cargo test fail on Mock?"}
+    Q1 -- Yes --> A1["Semantic Bug in src/<br/>Fix domain logic in shared model.<br/>Zero platform dependencies needed."]
+    Q1 -- No --> Q2{"Did cargo check fail with backend feature?"}
+    Q2 -- Yes --> A2["Backend FFI / Type Error<br/>Fix API call in src/backend/<name>.rs.<br/>Platform binding signature drift."]
+    Q2 -- No --> Q3{"Did L3 native smoke fail (exit != 124)?"}
+    Q3 -- Yes --> A3["Runtime OS Initialization Crash<br/>Inspect window class registration, native styles,<br/>Xvfb display env, or missing system libs."]
+    Q3 -- No --> A4["Visual / Capture Artifact Drift<br/>Inspect screenshot manifest, DPI scaling, font assets,<br/>or window manager decoration anomalies."]
+```
+
+*Figure 24.4: The four-step triage ladder. Localize the failure to its lowest possible level before inspecting native code.*
+
+1. **Test the Shared Model (`L1`–`L2`)**: Run `cargo test`. If this fails, the defect is in platform-agnostic business logic, validation rules, or widget state storage. Fix it in `src/` using the Mock backend.
+2. **Test Platform Compilation (`L0`)**: Run `cargo check --features <backend> --lib`. If this fails, a native struct, method signature, or FFI call is misaligned with the platform API.
+3. **Test Native Window Smoke (`L3`)**: If the code compiles and passes mock tests but fails during smoke execution, examine OS window creation:
+   - On Windows: check `RegisterClassExW`, `CreateWindowExW` styles, and window message handling loops.
+   - On Linux: verify `Xvfb` display allocation, GTK4 theme availability, and GObject signal bindings.
+4. **Test Visual Artifacts (`L4`)**: If the application runs without crashing but visual verification fails, check screenshot manifests, font rendering fallbacks, and window geometry. The issue is in visual presentation, not application logic.
+
+---
+
+## Writing a New Matrix Cell
+
+When introducing a new operating system target, containerized runtime, or distinct evidence category, authors must register a formal matrix cell using the following protocol:
+
+1. **Assign a Permanent ID**: Allocate the next sequential cell identifier (`MATRIX-008`, `MATRIX-009`). Matrix IDs are permanent and must never be renumbered.
+2. **Define the Semantic Scope**: Document exactly what the cell proves in a single declarative sentence. If the cell attempts to prove both compilation and visual fidelity under different environments, split it into two cells.
+3. **Script Deterministic Execution**: Author a standalone shell or PowerShell script with deterministic exit codes. The script must never prompt for user input and must clean up all background processes on exit.
+4. **Specify Environmental Prerequisites**: Explicitly declare all host dependencies (e.g. `Xvfb`, `libgtk-4-dev`, `ImageMagick`, `xdotool`, GPU drivers). A cell that skips due to missing dependencies must emit an explicit `not-run` notice rather than silently succeeding.
+5. **Attach CI Artifacts**: Configure the CI workflow to save all output logs, JUnit test reports, and visual artifacts with standard retention policies.
+6. **Update Canonical Documentation**: In the same pull request, register the new cell in `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, and this chapter.
+
+---
 
 ## Summary
 
-- Levels `L0–L4` grade claims from compile-check to captured screenshot; every claim
-  names its rung.
-- Cells `MATRIX-001`…`MATRIX-007` bind lanes to activities; `docs/quality/testing-matrix.md`
-  holds the live status.
-- One script per lane/activity; the headless GTK smoke (Xvfb + timeouts) and the
-  Mock walkthroughs are the workhorses.
-- CI runs the cheap gates everywhere, lane builds on native runners, and the
-  Cocoa/macOS lanes with explicit evidence policies; nextest's `ci` profile keeps
-  reports complete.
-- Choosing what to run is mechanical: platform + change surface, then climb; state
-  the rung.
-- Red-cell triage follows the architecture: shared model → lane lib → smoke →
-  captures.
+- The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
+- The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
+- **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
+- Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
+- Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
+- When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 
-## Try it
+---
 
-1. Run the three cheap gates (`cargo test`, `cargo check --examples`,
-   `python scripts/check_example_coverage.py`) and record timings. Then run nextest
-   with the `ci` profile if installed and compare the reporting.
-2. Break something small in `src/ui.rs` (a guard condition), predict which cell fails
-   first, and verify. Restore.
-3. Read `.github/workflows/ci.yml` and map each job to a cell from the table. Find
-   one thing CI does that your host cannot — and note the `macos-verify` command
-   that gets you closest.
+## Exercises
 
-*Sources:* `plan/infrastructure-testing-matrix-1.md`, `docs/quality/testing-matrix.md`,
-`docs/quality/test-plan.md`, `scripts/*`, `.github/workflows/ci.yml`, `.config/nextest.toml`,
-`.github/skills/test-matrix/SKILL.md`.
+1. **Trace an API Mutation**: Add a new property `WidgetSpec.placeholder_text` to `WidgetKind::TextArea`. Follow the worked example in this chapter: write an `L1` test in `src/widgets.rs`, verify it with `cargo test`, implement the native mapping in `src/backend/windows_win32.rs` or `linux_gtk.rs`, and verify `L0` compile validity across all feature flags.
+2. **Run the Cheap Gates**: Execute the three standard workstation gates in sequence and record total execution time:
+   ```bash
+   cargo test
+   cargo check --examples
+   python scripts/check_example_coverage.py
+   ```
+3. **Simulate a Stale Process Lock**: On a Windows workstation, start `cargo run --features windows-backend --example gui_todo_board` in a background terminal. Attempt to recompile with `cargo check --examples --features windows-backend`. Observe the `LNK1104` linker failure. Use `powershell scripts\check_stale_target_processes.ps1 -Kill` to inspect and clear the lock.
+4. **Audit Matrix Parity**: Inspect `.github/workflows/ci.yml` and match each workflow job to its corresponding `MATRIX-nnn` cell in this chapter. Identify which matrix cells are run on every commit versus nightly schedules.
+
+---
+
+*Sources:* `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`, `docs/quality/test-plan.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_gui_widget_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

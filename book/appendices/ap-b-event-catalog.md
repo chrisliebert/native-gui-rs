@@ -1,92 +1,633 @@
 # Appendix B — The UiEvent Catalog
 
-Every variant of `UiEvent` at the tracked version, with producer, payload meaning,
-and the chapter that teaches it in context. Ordering contracts and processing rules:
-Chapter 9. (Internal variant `TasksPending` is listed for completeness and is
-**never returned to application code**.)
+Every variant of `UiEvent` in the `nrg` runtime model, detailing payload structures,
+producing widgets, native platform substrate sources, and lifecycle invariants.
 
-## Interaction values
+Ordering contracts, dispatch pipelines, and handler patterns are introduced in
+Chapter 9 (*The Event Loop and Event Handling*); asynchronous task events and the
+thread proxy are examined in Chapter 15 (*Background Work and Threads*).
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `Clicked` | `widget_id` | Button, LinkLabel, FileChooserDialog, AlertDialog; synthesized by `Ui::activate` |
-| `Toggled` | `widget_id`, `checked` | Checkbox, RadioButton |
-| `TextChanged` | `widget_id`, `text` | TextInput, TextArea (per edit, incl. IME commits) |
-| `TextSubmitted` | `widget_id`, `text` | TextInput (Enter) |
-| `ValueChanged` | `widget_id`, `value` | Slider, SpinBox |
-| `ProgressChanged` | `widget_id`, `value` (f64) | ProgressBar |
-| `DateChanged` | `widget_id`, `iso_date` (`YYYY-MM-DD`) | DatePicker |
-| `LinkActivated` | `widget_id`, `url` | LinkLabel |
+> **Internal Marker Variant.** The variant `TasksPending` is an internal engine wake
+> sentinel posted to the message pump. It is intercepted and consumed directly by
+> `Ui` during queue draining and is **never delivered to application code**.
 
-## Toolbar
+---
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `ToolActivated` | `widget_id`, `tool_id` | Toolbar plain tools (a click produces exactly one of activated/toggled/dropdown) |
-| `ToolToggled` | `widget_id`, `tool_id`, `checked` | Toolbar checkable tools — one event per changed tool, so a radio switch reports the uncheck and the check. Programmatic `set_tool_state` never emits it |
-| `ToolDropdown` | `widget_id`, `tool_id` | Toolbar dropdown tools; the menu itself stays app-composed |
-| `ToolHovered` | `widget_id`, `tool_id: Option<ToolId>` | Toolbar hot-item tracking where the lane reports it (capability-gated) |
-| `ToolContext` | `widget_id`, `tool_id` | Toolbar right-click (context request) |
+## 1. The Dispatch and Processing Pipeline
 
-## Selection
+Every event dequeued by the event loop passes through the three-phase pipeline
+inside `Ui::dispatch_event` (and the `pre_dispatch` hook) before reaching application
+handlers:
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `SelectionChanged` | `widget_id`, `selected: Option<String>`, `index: Option<usize>` | ListView, DataList, TreeView, Tabs, ComboBox, FileChooserDialog. **Prefer `index`** — titles are not unique |
-| `MultiSelectionChanged` | `widget_id`, `indices: Vec<usize>` | List/Tree widgets in multi-select mode |
-| `Activated` | `widget_id`, `index: Option<usize>` | Row widgets, DataGrid lines (double-click) |
-| `GridCellClicked` | `widget_id`, `row`, `col` | DataGrid |
-| `GridSelectionChanged` | `widget_id`, `selected_ranges: Vec<(usize, usize)>` | DataGrid |
-| `GridCellEditingStarted` / `GridCellEditingFinished` | `widget_id`, `row`, `col`, (`new_value` on finish) | DataGrid |
+```
+[ Native OS Message Pump / Mock Event Queue ]
+                     │
+                     ▼
+┌─────────────────────────────────────────────────────────┐
+│ Phase 1: Pre-Dispatch Invariants & State Synchronization│
+│  - Drain asynchronous task commands from UiProxy        │
+│  - Recompute layout tree if layout root was invalidated │
+│  - Mirror toggle/selection state (e.g. remember picker) │
+│  - Track keyboard focus target across widgets           │
+└────────────────────────────┬────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────┐
+│ Phase 2: Widget-Registered Direct Callbacks             │
+│  - Execute closures registered via ui.on_click(), etc.  │
+│  - Handlers execute with immediate immutable spec view  │
+└────────────────────────────┬────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────┐
+│ Phase 3: Application Event Handler or Message Route     │
+│  - Handlers passed to Ui::run_until_closed_with(&mut Ui)│
+│  - Or translated via Routes<M> to typed app messages   │
+└─────────────────────────────────────────────────────────┘
+```
 
-## Menus and lifecycle
+### Ordering Contracts
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `MenuItemSelected` | `menu_id`, `item_id` | Menu bar, context menus, accelerators |
-| `WindowResized` | `widget_id`, `width`, `height` | Windows (auto-recompute for a registered layout root) |
-| `WindowClosed` | `widget_id` | Windows |
-| `CloseRequested` | `widget_id` | Guarded windows only (`set_close_guard`) |
-| `DialogResponse` | `token: u64`, `confirmed: bool` | Answers to `Ui::show_confirm_dialog` |
+1. **Text Keystrokes:** Key events strictly follow `KeyDown` → `Char` (committed text) → `KeyUp`.
+2. **Accelerators:** Keystrokes claimed by a menu accelerator emit `MenuItemSelected` instead of
+   `KeyDown` or `Char`. However, the trailing `KeyUp` is **still delivered** so applications can
+   reliably clear modifier and key-hold state.
+3. **IME Preedit & Commits:** Preedit strings arrive in `CompositionChanged(Some(...))`.
+   When committed, `Char` carries the text and `CompositionChanged(None)` signals end-of-composition.
+   Because platform ordering varies (Win32 commits before clearing preedit; GTK clears preedit first),
+   applications must treat both signals independently without assuming relative arrival order.
+4. **Picker Previews:** Pickers emitting live candidate changes (`ColorChanged`, `FontChanged`)
+   guarantee that an eventual cancellation emits `ColorSelected(None)` or `FontSelected(None)`.
+   Applications rendering live previews must restore their prior state upon receiving a `None` result.
 
-## Drag and drop
+---
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `DragStarted` | `widget_id`, `indices` | Drag-enabled row widgets |
-| `Dropped` | `widget_id`, `target_index`, `source_indices` | Drop-target widgets |
-| `FilesDropped` | `widget_id`, `paths: Vec<String>` | File drop targets (`set_file_drop_target`) — external OS drops |
+## 2. Interaction and Value Events
 
-## Pointer and keyboard
+These events signal primary user interactions with interactive controls.
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `PointerDown` / `PointerUp` | `widget_id`, `x`, `y`, `button` | Canvas |
-| `PointerMove` | `widget_id`, `x`, `y` | Canvas |
-| `KeyDown` / `KeyUp` | `widget_id`, `key`, `ctrl`, `shift`, `alt` | Focused widgets |
-| `Char` | `widget_id`, `text` | Focused widgets — committed text (keys and IME) |
-| `CompositionChanged` | `widget_id`, `text: Option<String>` | IME-active widgets — preedit bracketing |
+### `Clicked`
+```rust
+UiEvent::Clicked {
+    widget_id: WidgetId,
+}
+```
+- **Produced By:** `Button`, `LinkLabel`, `Image` (when enabled via `set_clickable`),
+  `FileChooserDialog` (activation button), `AlertDialog` (confirmation button). Synthesized
+  programmatically by `Ui::activate`.
+- **Native Origin:**
+  - **Win32:** `WM_COMMAND` with notification code `BN_CLICKED` or `STN_CLICKED` on subclassed controls.
+  - **GTK4:** `gtk::Button::connect_clicked` signal; `gtk::GestureClick` on custom widgets.
+  - **Cocoa:** Target-action callback from `NSButton`, `NSClickGestureRecognizer` on `NSImageView`.
+  - **Mock:** `MockBackend::click`, `MockBackend::activate`.
+- **Handling Example:**
+  ```rust
+  UiEvent::Clicked { widget_id } if widget_id == submit_btn => {
+      ui.set_enabled(submit_btn, false)?;
+      start_processing(&mut ui)?;
+  }
+  ```
 
-## Focus, theme, tasks
+### `Toggled`
+```rust
+UiEvent::Toggled {
+    widget_id: WidgetId,
+    checked: bool,
+}
+```
+- **Produced By:** `Checkbox`, `RadioButton`.
+- **Native Origin:**
+  - **Win32:** `WM_COMMAND` with `BN_CLICKED`, reading `BM_GETCHECK`.
+  - **GTK4:** `gtk::CheckButton::connect_toggled` signal.
+  - **Cocoa:** Target-action selector inspecting `NSButton.state`.
+  - **Mock:** `MockBackend::toggle`, `MockBackend::set_checked`.
+- **Invariants:** Programmatic `Ui::set_checked` does **not** emit `Toggled` (programmatic-echo suppression).
 
-| Variant | Fields | Produced by |
-|---|---|---|
-| `FocusChanged` | `widget_id`, `focused` | Programmatic focus and native transitions (per lane, `B-224`) |
-| `ThemeChanged` | `mode` | Backends with system-theme change events (informational) |
-| `TasksPending` | — | Wake hook marker; consumed by `Ui` (internal) |
-| `Task(TaskEvent)` | `Progress`/`Finished`/`Failed` per task | `UiProxy` lifecycle posts |
+### `TextChanged`
+```rust
+UiEvent::TextChanged {
+    widget_id: WidgetId,
+    text: String,
+}
+```
+- **Produced By:** `TextInput`, `TextArea`. Emitted per individual keystroke or paste edit.
+- **Native Origin:**
+  - **Win32:** `WM_COMMAND` with `EN_CHANGE` on `EDIT` controls.
+  - **GTK4:** `gtk::Editable::connect_changed` on `Entry`, `GtkTextBuffer::connect_changed` on `TextView`.
+  - **Cocoa:** `NSControlTextDidChangeNotification` via delegate.
+  - **Mock:** `MockBackend::set_text` when user-simulated.
 
-## Ordering contracts (summary)
+### `TextSubmitted`
+```rust
+UiEvent::TextSubmitted {
+    widget_id: WidgetId,
+    text: String,
+}
+```
+- **Produced By:** `TextInput` (single-line text field when user presses Enter/Return).
+- **Native Origin:**
+  - **Win32:** Subclassed `WM_CHAR` / `WM_KEYDOWN` intercepting `VK_RETURN` (without `ES_WANTRETURN`).
+  - **GTK4:** `gtk::Entry::connect_activate` signal.
+  - **Cocoa:** `NSControlTextEditingDelegate` selector `control:textView:doCommandBySelector:` with `insertNewline:`.
+  - **Mock:** `MockBackend::submit_text`.
 
-- Text strokes: `KeyDown` → `Char` → `KeyUp`.
-- Accelerator-claimed strokes: `MenuItemSelected` instead of `KeyDown`/`Char`;
-  **`KeyUp` still delivered**.
-- IME: commit (`Char`) and composition end (`None`) are independent; their relative
-  order is platform-defined.
-- Per-event processing: task commands → layout recompute → focus bookkeeping →
-  registered callbacks → your handler.
+### `SuggestionSelected` & `SuggestionDismissed`
+```rust
+UiEvent::SuggestionSelected {
+    widget_id: WidgetId,
+    text: String,
+}
 
-*Sources:* `src/events.rs`, `src/ui.rs`, `src/async_ui.rs`, `docs/reference/widget-reference.md`.
+UiEvent::SuggestionDismissed {
+    widget_id: WidgetId,
+}
+```
+- **Produced By:** `TextInput` with completion items installed (`INPUT-001`).
+- **Semantics:** `SuggestionSelected` occurs when the user confirms a dropdown suggestion item with Enter or
+  click. The app applies the selected text via `Ui::set_text`. If the popup closes without a choice (Escape,
+  click away, blur), `SuggestionDismissed` is emitted instead. Exactly one of the two events concludes a popup session.
 
-**See also:** Chapter 9 (events in context), Chapter 15 (task events and the
-proxy).
+### `ValueChanged`
+```rust
+UiEvent::ValueChanged {
+    widget_id: WidgetId,
+    value: i32,
+}
+```
+- **Produced By:** `Slider`, `SpinBox`.
+- **Native Origin:**
+  - **Win32:** `WM_HSCROLL` / `WM_VSCROLL` for Trackbar (`TBM_SETPOS`); `WM_NOTIFY` with `UDN_DELTAPOS` on UpDown.
+  - **GTK4:** `gtk::Range::connect_value_changed` / `gtk::SpinButton::connect_value_changed`.
+  - **Cocoa:** Target-action from `NSSlider` and `NSStepper`.
+  - **Mock:** `MockBackend::set_value`.
+
+### `DateChanged`
+```rust
+UiEvent::DateChanged {
+    widget_id: WidgetId,
+    iso_date: String, // Format: YYYY-MM-DD
+}
+```
+- **Produced By:** `DatePicker`.
+- **Payload:** Strictly validated ISO 8601 calendar date (`YYYY-MM-DD`).
+- **Native Origin:**
+  - **Win32:** `WM_NOTIFY` with `DTN_DATETIMECHANGE` from `SysDateTimePick32`.
+  - **GTK4:** `gtk::Calendar` day-selected signal.
+  - **Cocoa:** `NSDatePicker` target-action selector.
+
+### `LinkActivated`
+```rust
+UiEvent::LinkActivated {
+    widget_id: WidgetId,
+    url: String,
+}
+```
+- **Produced By:** `LinkLabel`.
+- **Semantics:** User activated a hyperlink button. Default handlers open the system browser via platform URL hooks.
+
+### `ProgressChanged`
+```rust
+UiEvent::ProgressChanged {
+    widget_id: WidgetId,
+    value: f64,
+}
+```
+- **Produced By:** `ProgressBar`. Emitted when progress transitions (range `0.0` to `1.0`).
+
+---
+
+## 3. Selection and DataGrid Events
+
+Events for list structures, hierarchical trees, and virtualized tabular grids.
+
+### `SelectionChanged`
+```rust
+UiEvent::SelectionChanged {
+    widget_id: WidgetId,
+    selected: Option<String>,
+    index: Option<usize>,
+}
+```
+- **Produced By:** `ListView`, `DataList`, `TreeView`, `Tabs`, `ComboBox`, `FileChooserDialog`.
+- **Guideline:** **Always match on `index`** rather than `selected` text. Text labels can collide, be localized,
+  or be dynamically reformatted, while `index` represents the stable model row or tab position.
+
+### `MultiSelectionChanged`
+```rust
+UiEvent::MultiSelectionChanged {
+    widget_id: WidgetId,
+    indices: Vec<usize>,
+}
+```
+- **Produced By:** Multi-select enabled `ListView`, `DataList`, and `TreeView`.
+- **Payload:** Sorted vector of zero-based selected indices.
+
+### `Activated`
+```rust
+UiEvent::Activated {
+    widget_id: WidgetId,
+    index: Option<usize>,
+}
+```
+- **Produced By:** Row lists (`ListView`, `DataList`), `DataGrid` lines, and `Image` widgets.
+- **Trigger:** Double-clicking a row/cell or pressing Enter on an item with focus.
+
+### `GridCellClicked` & `GridSelectionChanged`
+```rust
+UiEvent::GridCellClicked {
+    widget_id: WidgetId,
+    row: usize,
+    col: usize,
+}
+
+UiEvent::GridSelectionChanged {
+    widget_id: WidgetId,
+    selected_ranges: Vec<(usize, usize)>,
+}
+```
+- **Produced By:** `DataGrid`. `GridCellClicked` provides point selection; `GridSelectionChanged` provides
+  bounding box coordinates for 2D cell selections.
+
+### `GridCellEditingStarted` & `GridCellEditingFinished`
+```rust
+UiEvent::GridCellEditingStarted {
+    widget_id: WidgetId,
+    row: usize,
+    col: usize,
+}
+
+UiEvent::GridCellEditingFinished {
+    widget_id: WidgetId,
+    row: usize,
+    col: usize,
+    new_value: String,
+}
+```
+- **Produced By:** `DataGrid` with editable column delegates installed.
+- **Invariants:** `GridCellEditingFinished` is emitted when the user presses Enter or tabs away. If editing is
+  cancelled via Escape, `GridCellEditingFinished` is **not** emitted, and the grid discards the in-flight draft.
+
+---
+
+## 4. Toolbar Events
+
+Native toolbars (`WidgetKind::Toolbar`, `NPC-007`) emit specialized events identifying actions by `ToolId`.
+
+### `ToolActivated`
+```rust
+UiEvent::ToolActivated {
+    widget_id: WidgetId,
+    tool_id: ToolId,
+}
+```
+- **Produced By:** Plain (push-button) tools. Disabled or hidden tools consume clicks without emitting events.
+
+### `ToolToggled`
+```rust
+UiEvent::ToolToggled {
+    widget_id: WidgetId,
+    tool_id: ToolId,
+    checked: bool,
+}
+```
+- **Produced By:** Checkable or radio tools.
+- **Radio Exclusivity Invariant:** When switching tools in a radio group, two events arrive in toolbar sequence:
+  first `ToolToggled { tool_id: old_id, checked: false }`, then `ToolToggled { tool_id: new_id, checked: true }`.
+  Programmatic calls to `Ui::set_tool_state` do **not** echo this event.
+
+### `ToolDropdown`
+```rust
+UiEvent::ToolDropdown {
+    widget_id: WidgetId,
+    tool_id: ToolId,
+}
+```
+- **Produced By:** Dropdown tools when the chevron or tool face is activated. The application is expected to
+  anchor and open a context menu using `Ui::attach_context_menu`.
+
+### `ToolHovered` & `ToolContext`
+```rust
+UiEvent::ToolHovered {
+    widget_id: WidgetId,
+    tool_id: Option<ToolId>,
+}
+
+UiEvent::ToolContext {
+    widget_id: WidgetId,
+    tool_id: ToolId,
+}
+```
+- **Semantics:** `ToolHovered` signals pointer enter (`Some(ToolId)`) or pointer exit (`None`) for hot-tracking
+  and status bar hints. `ToolContext` signals a secondary right-click on the tool.
+
+---
+
+## 5. Menus, Dialogs, and Window Lifecycle
+
+### `MenuItemSelected`
+```rust
+UiEvent::MenuItemSelected {
+    menu_id: MenuId,
+    item_id: MenuItemId,
+}
+```
+- **Produced By:** Window menu bar items, context popup menus, and keyboard accelerators.
+- **Handling Example:**
+  ```rust
+  UiEvent::MenuItemSelected { item_id, .. } => match item_id {
+      ID_FILE_OPEN => show_open_dialog(&mut ui)?,
+      ID_FILE_SAVE => save_current_file(&mut ui)?,
+      ID_APP_EXIT  => ui.close_window(main_window)?,
+      _ => {}
+  }
+  ```
+
+### `DialogResponse`
+```rust
+UiEvent::DialogResponse {
+    token: u64,
+    confirmed: bool,
+}
+```
+- **Produced By:** Asynchronous response from programmatic confirm dialogs (`Ui::show_confirm_dialog`).
+  The `token` correlates with the return value of `show_confirm_dialog`.
+
+### `WindowResized`
+```rust
+UiEvent::WindowResized {
+    widget_id: WidgetId,
+    width: i32,
+    height: i32,
+}
+```
+- **Produced By:** Top-level windows. Automatically triggers Taffy layout recomputations when a layout root
+  is registered on the window via `Ui::set_layout_root`.
+
+### `CloseRequested`
+```rust
+UiEvent::CloseRequested {
+    widget_id: WidgetId,
+}
+```
+- **Produced By:** Windows with close-guard protection enabled (`Ui::set_close_guard(window, true)`).
+- **Semantics:** The native window manager close button or shortcut was activated. The window **remains open**
+  until the application explicitly invokes `Ui::close_window(widget_id)` (e.g. after verifying unsaved changes).
+
+### `WindowClosed`
+```rust
+UiEvent::WindowClosed {
+    widget_id: WidgetId,
+}
+```
+- **Produced By:** Windows after native teardown has completed. The runner loop terminates when all windows close.
+
+---
+
+## 6. Native Picker Dialogs
+
+Strongly typed dialogs for color and font selection (`NPC-003`, `NPC-005`).
+
+### `ColorChanged` & `ColorSelected`
+```rust
+UiEvent::ColorChanged {
+    widget_id: WidgetId,
+    color: Rgba,
+}
+
+UiEvent::ColorSelected {
+    widget_id: WidgetId,
+    color: Option<Rgba>,
+}
+```
+- **Produced By:** `WidgetKind::ColorDialog`.
+- **Preview Rollback Contract:** `ColorChanged` represents live hover/candidate previews while the dialog is open.
+  `ColorSelected` is the terminal event: `Some(Rgba)` if accepted, or `None` if cancelled. An app applying live
+  previews must revert to its original color if `ColorSelected` receives `None`.
+
+### `FontChanged`, `FontSelected` & `HelpRequested`
+```rust
+UiEvent::FontChanged {
+    widget_id: WidgetId,
+    descriptor: FontDescriptor,
+}
+
+UiEvent::FontSelected {
+    widget_id: WidgetId,
+    selection: Option<(FontDescriptor, FontEffects)>,
+}
+
+UiEvent::HelpRequested {
+    widget_id: WidgetId,
+}
+```
+- **Produced By:** `WidgetKind::FontDialog`.
+- **Semantics:** Mirrors the color picker contract. `selection` in `FontSelected` carries the chosen font
+  descriptor and effects (underline, strikeout, color) or `None` if cancelled. `HelpRequested` indicates the
+  user clicked the dialog's Help affordance on platforms supporting it.
+
+---
+
+## 7. Drag and Drop Events
+
+In-process row reordering and OS-level file drops.
+
+### `DragStarted` & `Dropped`
+```rust
+UiEvent::DragStarted {
+    widget_id: WidgetId,
+    indices: Vec<usize>,
+}
+
+UiEvent::Dropped {
+    widget_id: WidgetId,
+    target_index: usize,
+    source_indices: Vec<usize>,
+}
+```
+- **Produced By:** Drag-and-drop enabled collection widgets (`ListView`, `DataList`).
+- **Semantics:** Enables internal reordering without custom OS clipboard serialization.
+
+### `FilesDropped`
+```rust
+UiEvent::FilesDropped {
+    widget_id: WidgetId,
+    paths: Vec<String>,
+}
+```
+- **Produced By:** Windows or widgets configured via `Ui::set_file_drop_target`.
+- **Native Origin:**
+  - **Win32:** `WM_DROPFILES` (`HDROP` shell API).
+  - **GTK4:** `GtkDropTarget` configured for `G_TYPE_FILE`.
+  - **Cocoa:** `NSDraggingDestination` accepting `NSPasteboardTypeFileURL`.
+
+---
+
+## 8. Pointer and Canvas Input
+
+Delivered directly for custom-drawn `Canvas` controls (`B-057`, `B-058`).
+
+```rust
+UiEvent::PointerDown {
+    widget_id: WidgetId,
+    x: f32,
+    y: f32,
+    button: u8, // 1 = Left, 2 = Middle, 3 = Right
+}
+
+UiEvent::PointerMove {
+    widget_id: WidgetId,
+    x: f32,
+    y: f32,
+}
+
+UiEvent::PointerUp {
+    widget_id: WidgetId,
+    x: f32,
+    y: f32,
+    button: u8,
+}
+```
+- **Coordinates:** Expressed in logical device-independent pixels (DIPs) relative to the Canvas origin `(0.0, 0.0)`.
+
+---
+
+## 9. Keyboard and Text Input
+
+Hardware keystrokes and internationalized input method (IME) composition.
+
+### `KeyDown` & `KeyUp`
+```rust
+UiEvent::KeyDown {
+    widget_id: WidgetId,
+    key: String,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+}
+
+UiEvent::KeyUp {
+    widget_id: WidgetId,
+    key: String,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+}
+```
+- **Text-Editing Exception:** When focus is held by an active text entry (`TextInput`, `TextArea`), standard
+  clipboard keys (Ctrl+C/V/X), undo/redo (Ctrl+Z/Y), Delete, and Backspace are processed directly by the control
+  and never intercepted by application-level menu accelerators.
+
+### `Char` & `CompositionChanged`
+```rust
+UiEvent::Char {
+    widget_id: WidgetId,
+    text: String,
+}
+
+UiEvent::CompositionChanged {
+    widget_id: WidgetId,
+    text: Option<String>,
+}
+```
+- **Semantics:** `Char` delivers layout-committed text (including multi-byte Unicode scalars).
+  `CompositionChanged(Some(preedit))` delivers uncommitted candidate text during IME composition.
+  `CompositionChanged(None)` signals composition termination.
+
+---
+
+## 10. Focus, Theme, Displays, and Async Tasks
+
+### `FocusChanged`
+```rust
+UiEvent::FocusChanged {
+    widget_id: WidgetId,
+    focused: bool,
+}
+```
+- **Produced By:** Focusable controls upon focus gain (`true`) or loss (`false`).
+
+### `ThemeChanged`
+```rust
+UiEvent::ThemeChanged {
+    mode: ThemeMode,
+}
+```
+- **Produced By:** Backends with OS theme monitoring. Informs the application that the system switched
+  between light and dark modes.
+
+### `DisplayChanged`
+```rust
+UiEvent::DisplayChanged {
+    display: DisplayInfo,
+}
+```
+- **Produced By:** Window migration across monitors with distinct scale factors or resolution transitions.
+
+### `TasksPending` & `Task`
+```rust
+UiEvent::TasksPending // Internal sentinel
+
+UiEvent::Task(TaskEvent) // Asynchronous background task notification
+```
+- **`TasksPending`:** Private engine wake hook. Consumed during event draining; never exposed to user code.
+- **`Task`:** Carries `Progress { task_id, progress }`, `Finished { task_id, result }`, or `Failed { task_id, error }`
+  posted by worker threads through `UiProxy`.
+
+---
+
+## 11. Complete Summary Reference Table
+
+| Variant | Payload Fields | Primary Widget Sources | Native Origin Mechanism |
+|---|---|---|---|
+| `Clicked` | `widget_id` | Button, LinkLabel, Image, Dialogs | Win32 `BN_CLICKED`, GTK `clicked`, Cocoa action |
+| `Toggled` | `widget_id`, `checked` | Checkbox, RadioButton | Win32 `BM_GETCHECK`, GTK `toggled`, Cocoa action |
+| `TextChanged` | `widget_id`, `text` | TextInput, TextArea | Win32 `EN_CHANGE`, GTK `changed`, Cocoa `textDidChange` |
+| `TextSubmitted` | `widget_id`, `text` | TextInput | Win32 `VK_RETURN`, GTK `activate`, Cocoa newline command |
+| `SuggestionSelected` | `widget_id`, `text` | TextInput | Completion popup accept (click or Enter) |
+| `SuggestionDismissed` | `widget_id` | TextInput | Completion popup dismissal (Escape or blur) |
+| `ValueChanged` | `widget_id`, `value` | Slider, SpinBox | Win32 `TBM_SETPOS` / `UDN_DELTAPOS`, GTK `value-changed` |
+| `DateChanged` | `widget_id`, `iso_date` | DatePicker | Win32 `DTN_DATETIMECHANGE`, GTK `day-selected` |
+| `LinkActivated` | `widget_id`, `url` | LinkLabel | Win32 link click, GTK `activate-link` |
+| `ProgressChanged` | `widget_id`, `value` | ProgressBar | Range update notification |
+| `SelectionChanged` | `widget_id`, `selected`, `index` | Lists, Trees, Tabs, Combos | Win32 `LBN_SELCHANGE`, GTK `changed`, Cocoa table selection |
+| `MultiSelectionChanged` | `widget_id`, `indices` | Multi-select Lists & Trees | Win32 multi-select query, GTK selection model |
+| `Activated` | `widget_id`, `index` | Lists, DataGrid, Image | Double-click or Return activation |
+| `GridCellClicked` | `widget_id`, `row`, `col` | DataGrid | Cell pointer hit |
+| `GridSelectionChanged` | `widget_id`, `selected_ranges` | DataGrid | Range box selection update |
+| `GridCellEditingStarted`| `widget_id`, `row`, `col` | DataGrid | Inline editor spawned |
+| `GridCellEditingFinished`| `widget_id`, `row`, `col`, `new_value`| DataGrid | Inline edit committed (Enter/Tab) |
+| `ToolActivated` | `widget_id`, `tool_id` | Toolbar | Plain tool button activation |
+| `ToolToggled` | `widget_id`, `tool_id`, `checked` | Toolbar | Checkable/radio tool toggle |
+| `ToolDropdown` | `widget_id`, `tool_id` | Toolbar | Dropdown chevron activation |
+| `ToolHovered` | `widget_id`, `tool_id` | Toolbar | Hot-item tracking enter/leave |
+| `ToolContext` | `widget_id`, `tool_id` | Toolbar | Tool secondary right-click |
+| `MenuItemSelected` | `menu_id`, `item_id` | Menus, Accelerators | Win32 `WM_COMMAND`, GTK `GAction`, Cocoa `NSMenuItem` action |
+| `DialogResponse` | `token`, `confirmed` | Window / App | `Ui::show_confirm_dialog` response |
+| `WindowResized` | `widget_id`, `width`, `height` | Window | Win32 `WM_SIZE`, GTK `resize`, Cocoa `windowDidResize` |
+| `CloseRequested` | `widget_id` | Window (Close Guard) | Win32 `WM_CLOSE`, GTK `close-request`, Cocoa window should close |
+| `WindowClosed` | `widget_id` | Window | Win32 `WM_DESTROY`, GTK window destroy |
+| `ColorChanged` | `widget_id`, `color` | ColorDialog | Color chooser live preview hover |
+| `ColorSelected` | `widget_id`, `color` | ColorDialog | Color chooser final selection or cancel |
+| `FontChanged` | `widget_id`, `descriptor` | FontDialog | Font chooser live preview hover |
+| `FontSelected` | `widget_id`, `selection` | FontDialog | Font chooser final selection or cancel |
+| `HelpRequested` | `widget_id` | FontDialog, ColorDialog | Dialog help button click |
+| `DragStarted` | `widget_id`, `indices` | Draggable Lists | Item drag threshold crossed |
+| `Dropped` | `widget_id`, `target_index`, `source_indices` | Drop Targets | Reorder drop completed |
+| `FilesDropped` | `widget_id`, `paths` | Window, File Drop Targets| Win32 `WM_DROPFILES`, GTK drop, Cocoa file URL drop |
+| `PointerDown` | `widget_id`, `x`, `y`, `button` | Canvas | Pointer press on Canvas surface |
+| `PointerMove` | `widget_id`, `x`, `y` | Canvas | Pointer movement on Canvas surface |
+| `PointerUp` | `widget_id`, `x`, `y`, `button` | Canvas | Pointer release on Canvas surface |
+| `KeyDown` | `widget_id`, `key`, modifiers | Focused Widget | Win32 `WM_KEYDOWN`, GTK `key-pressed`, Cocoa key down |
+| `KeyUp` | `widget_id`, `key`, modifiers | Focused Widget | Win32 `WM_KEYUP`, GTK `key-released`, Cocoa key up |
+| `Char` | `widget_id`, `text` | Focused Widget | Win32 `WM_CHAR`, GTK insert text, Cocoa insertText |
+| `CompositionChanged` | `widget_id`, `text` | Focused Widget | Win32 `WM_IME_COMPOSITION`, GTK preedit, Cocoa marked text |
+| `FocusChanged` | `widget_id`, `focused` | Focusable Widget | Win32 `WM_SETFOCUS`/`KILLFOCUS`, GTK focus, Cocoa responder |
+| `ThemeChanged` | `mode` | System Environment | OS light/dark mode switch |
+| `DisplayChanged` | `display` | Window Environment | Win32 `WM_DPICHANGED`, GTK surface change, Cocoa screen change |
+| `TasksPending` | *none* | Engine Internal | Thread wake hook pipe marker (filtered from app) |
+| `Task` | `TaskEvent` enum | Worker Threads | `UiProxy` background task notifications |
+
+---
+
+*Sources:* `src/events.rs`, `src/ui.rs`, `src/async_ui.rs`, `docs/reference/widget-reference.md`.  
+**See also:** Chapter 9 (*The Event Loop and Event Handling*), Chapter 15 (*Background Work and Threads*).

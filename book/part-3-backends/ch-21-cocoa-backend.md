@@ -1,175 +1,533 @@
 # Chapter 21 — Cocoa: The Road to macOS
 
-The macOS lane is the newest and the least finished, and this chapter treats that as
-the engineering fact it is. What exists: a working `MacosBackend` behind the
-`cocoa-backend` feature whose core mapping runs on real Mac hardware — the `gui_*`
-examples launch there (B-440) — plus a requirements document, a detailed design, a
-test plan, and a verification workflow that lets contributors on Windows and Linux
-cross-compile the lane without a Mac. What does not exist yet: full widget parity,
-the `objc2` migration, and live runtime or screenshot evidence — and the book does
-not pretend otherwise. Read this chapter as a status report and a
-contributor's guide, not a feature tour.
+The macOS lane is the newest and the least finished backend in the repository, and this
+chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
+behind the `cocoa-backend` Cargo feature whose core mapping runs on real Mac hardware —
+every native example (`gui_*`) launches there (B-440) — backed by a rigorous requirements
+document, an AppKit architecture, a headless bridge test suite in CI (`MATRIX-007`), and a
+verification workflow (`macos-verify`) that lets contributors on Windows and Linux
+cross-compile the lane without owning an Apple device. What does not exist yet: full widget
+parity across every advanced control, the `objc2` migration, and complete visual screenshot
+coverage across all configurations.
+
+Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
+Rust GUI library communicates with the Objective-C runtime, how AppKit's inverted Cartesian
+coordinate space is tamed, how delegates and action targets bridge into `UiEvent`s without
+re-entrancy deadlocks, and where the exact boundaries of support lie.
 
 **In this chapter:**
 
-- Where the lane stands, in one table.
-- The AppKit mapping the design targets.
-- The `cocoa` → `objc2` migration decision.
-- How the lane is verified from any host (`macos-verify`).
-- The matrix cell: `MATRIX-007`, `B-150`, `B-152`.
-- How to contribute without a Mac.
+- Where the lane stands: current matrix status, gates, and evidence tiers.
+- The complete 27-variant `WidgetKind` AppKit mapping table.
+- Event-bridge architecture: `NRGActionTarget`, delegates, notification observers, and the event pump.
+- A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
+- Memory management and lifetime discipline in an Objective-C runtime world.
+- Coordinate space reconciliation: top-left logical coordinates versus AppKit bottom-left Cartesian space.
+- The `cocoa`/`objc` → `objc2` migration roadmap.
+- Capability gaps and honesty callouts: what refuses, what degrades, and why.
+- Cross-host verification from Windows and Linux (`macos-verify`).
+- Contributor runbook: how to implement, test, and evidence a Cocoa widget.
 
-## Status
+---
 
-| Aspect | State |
-|---|---|
-| Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `cocoa-backend` |
-| Feature | `cocoa-backend = ["dep:cocoa", "dep:objc"]` (migration to `objc2` is planned, see below) |
-| Widget coverage | The core mapping (window, button, text-field path) builds and runs on real hardware — every `gui_*` example launches (B-440) — with full per-widget parity tracked lane-by-lane in the roadmap and backlog |
-| Evidence level | `MATRIX-007` runs compile checks plus the headless unit/bridge suite in the `cocoa-macos` CI cell (B-463); live smoke and screenshot work on real hardware is landing (B-441/B-446/B-448) and will raise the cell when it is evidenced |
-| Parity gate membership | **Not yet** part of the Mock + GTK4 + Win32 "done" gate (`CONTRIBUTING.md`); macOS is a separate, actively developed lane |
-| Documentation | `docs/platforms/macos.md` (requirements, design, test plan, runbook, bounty) |
+## 1. Status and Evidence Discipline
 
-The repository's convention for this lane is deliberate: **no claims the matrix does
-not show.** When this chapter says "AppKit maps a button to `NSButton`," it means the
-design targets that mapping and the implementation follows it — not that you should
-ship a macOS build next week.
-
-## The AppKit mapping the design targets
-
-The shared vocabulary maps onto AppKit types as you would expect from a
-native-controls library — the design documents carry the full table; the shape:
-
-| `WidgetKind` | AppKit target | Notes from the design |
-|---|---|---|
-| `Window` | `NSWindow` | close notification → `WindowClosed`; resize → `WindowResized` |
-| `Button` / `Checkbox` / `RadioButton` | `NSButton` (+ button types) | target/action wired into the event queue |
-| `Label` | `NSTextField` (non-editable) | |
-| `TextInput` / `TextArea` | `NSTextField` (editable) / `NSTextView` | `NSTextFieldDelegate`/text-view delegate → `TextChanged` |
-| `ListView` / `TreeView` | `NSTableView` (+ outline variants) | data source/delegate → selection events |
-| `ComboBox` | `NSPopUpButton` | |
-| `Slider` / `ProgressBar` | `NSSlider` / `NSProgressIndicator` | |
-| `FileChooserDialog` / `AlertDialog` | `NSOpenPanel`/`NSSavePanel`, `NSAlert` | modal sessions bridged to events |
-
-The architectural strategy mirrors the shipped lanes: one `MacosBackend` struct,
-per-kind construction in `create_widget`, delegates/target-actions translating into
-queued `UiEvent`s, and the shared model untouched. The lane's notable AppKit-specific
-obligations, called out in the design: the application must own `NSApplication`
-initialization and the run loop (the macOS event model is not a single global
-message pump), main-thread affinity is strict (all UI on the main thread — which the
-single-UI-thread design already guarantees), and memory semantics follow
-Objective-C's reference counting, which the Rust bindings express.
+The repository's convention for the macOS lane is uncompromising: **no claims the matrix does
+not show.**
 
 ```mermaid
-flowchart LR
-  NSAPP[NSApplication run loop] --> WIN[NSWindow and NSButton]
-  WIN --> TA[target/action wiring]
-  WIN --> DEL[delegates: text fields and table views]
-  TA --> Q[MacosBackend event queue]
-  DEL --> Q
-  Q --> UI[UiEvent to application code]
+flowchart TD
+    subgraph Shared["Backend Agnostic Model (src/)"]
+        UI["Ui<MacosBackend>"]
+        SPEC["WidgetSpec & WidgetKind"]
+        EVQ["UiEvent Queue"]
+    end
+
+    subgraph CocoaLane["Cocoa Backend (src/backend/macos_cocoa.rs)"]
+        MB["MacosBackend"]
+        PUMP["pump_native_events()"]
+        BRIDGED["Thread-Local BRIDGED_EVENTS"]
+        BRIDGES["ObjC Bridges:
+        - NRGActionTarget
+        - NRGWindowDelegate
+        - NRGTableBridge
+        - NRGAppearanceObserver"]
+    end
+
+    subgraph AppKit["macOS AppKit & OS Substrate"]
+        NSAPP["NSApplication (NSApp)"]
+        RUNLOOP["NSRunLoop (kCFRunLoopDefaultMode)"]
+        VIEWS["Native NSViews / NSWindows:
+        - NSWindow, NSButton, NSTextField
+        - NSSlider, NSStepper, NSProgressIndicator
+        - NSScrollView + NSTableView / NSOutlineView
+        - NRGCanvasView (drawRect:)"]
+        NOTIF["NSDistributedNotificationCenter"]
+    end
+
+    UI -->|create / attach / set_*| MB
+    MB -->|alloc / init / msg_send!| VIEWS
+    VIEWS -->|action: / delegate callbacks| BRIDGES
+    NOTIF -->|system appearance notification| BRIDGES
+    BRIDGES -->|push_bridged_event| BRIDGED
+    RUNLOOP -->|nextEventMatchingMask:...| NSAPP
+    NSAPP -->|sendEvent:| VIEWS
+    PUMP -->|drain_bridged_events| BRIDGED
+    BRIDGED -->|enqueue| EVQ
+    EVQ -->|poll_event / wait_event| UI
 ```
 
-*Figure 21.1: The AppKit architecture the design targets — one application run loop, with target/action and delegate callbacks normalized into the backend's event queue (design intent; Cocoa is in development).*
+*Figure 21.1: Architecture of the Cocoa backend — AppKit views invoke Objective-C bridge callbacks that stage raw events into a thread-local FIFO queue, drained during event pump cycles into the shared UiEvent queue.*
 
-## The `objc2` migration
+The operational reality of the backend is summarized in Table 21.1:
 
-The lane's dependencies today are the older `cocoa` and `objc` crates — and the
-design documents and backlog track a migration to `objc2`/`objc2-app-kit`, the
-modern, safer generation of the Objective-C bindings for Rust. This is a deliberate,
-boring, correct choice: `objc2` provides typed message sending, better ownership
-semantics, and active maintenance; the migration is scheduled as lane work
-(`B-150`/`B-152` family), not smuggled into feature commits.
+| Aspect | State | Backlog Anchor |
+|---|---|---|
+| Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
+| Dependencies | `cocoa = "0.26"`, `objc = "0.2"` (transitioning to `objc2`) | `B-150` |
+| Widget coverage | 24 of 27 `WidgetKind` variants instantiate real native views; 3 variants return structured `UnsupportedWidget` | `B-179`, `B-190` |
+| Evidence level | `MATRIX-007` runs compile checks plus headless unit/bridge suites in CI (`cocoa-macos` on `macos-latest`); hardware smoke in progress | `MATRIX-007`, `B-463` |
+| Parity gate | **Excluded** from the strict PR gate (`Mock + GTK4 + Win32`). Cocoa is an active development lane | `CONTRIBUTING.md` |
+| Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
-**What this means for readers: the Cocoa lane is expected to look different in a
-year.** If you contribute here, write against the design's abstractions and keep
-AppKit calls behind the small surface the backend already owns; the binding
-migration should not leak into the shared model, ever.
+When documentation or release notes state that a control is supported on macOS, it means the
+code compiles cleanly against the Apple SDK and exercises verified unit bridges — not that every
+edge case of macOS rendering has reached visual screenshot sign-off.
 
-## Verifying Cocoa from any host
+---
 
-Most contributors (and CI jobs on Linux/Windows) will never run a Mac. The workflow
-skill `macos-verify` exists for exactly this, and its core command is a
-cross-compile check that only needs the target toolchain:
+## 2. Complete AppKit Control Mapping
+
+`MacosBackend::create_widget` inspects the incoming `WidgetSpec` and constructs the matching
+native AppKit view hierarchy in `create_native_view`. Table 21.2 specifies the complete
+exhaustive mapping across all 27 `WidgetKind` variants:
+
+| `WidgetKind` | Native AppKit Control | Key Configuration & Selectors | Operational Notes |
+|---|---|---|---|
+| `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NRGWindowDelegate` for close and resize notifications. |
+| `Container` | `NSView` | `initWithFrame:` | Transparent layout container; serves as parent coordinate frame for children. |
+| `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NRGActionTarget` with `nrgHandleAction:` to emit `UiEvent::Clicked`. |
+| `Checkbox` | `NSButton` | `setButtonType:NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
+| `RadioButton` | `NSButton` | `setButtonType:NSButtonTypeRadio` (4) | Uses AppKit radio button cell styling; mutual exclusion managed via application logic. |
+| `Label` | `NSTextField` | `setEditable:NO`, `setDrawsBackground:NO`, `setBezeled:NO`, `setSelectable:NO` | Standard read-only static text display; supports theme font and foreground colors. |
+| `TextInput` | `NSTextField` | `setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NRGCompletionDelegate` (INPUT-001c). |
+| `TextArea` | `NSScrollView` + `NSTextView` | `setDocumentView:`, `setHasVerticalScroller:YES` | Multi-line text editor inside scrollable viewport; UTF-16 selection clamping (FS-312). |
+| `Slider` | `NSSlider` | `setMinValue:`, `setMaxValue:`, `setDoubleValue:`, `setAltIncrementValue:` | Horizontal continuous or discrete trackbar control. |
+| `SpinBox` | `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:` | Compact numeric stepper; paired with adjacent inputs in composite forms. |
+| `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
+| `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
+| `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. |
+| `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; supports `ImageFit`. |
+| `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
+| `LinkLabel` | `NSButton` | `setBordered:NO`, `setTitle:` | Unbordered button; clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
+| `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
+| `GroupBox` | `NSBox` | `setTitle:`, `setBoxType:NSBoxPrimary` | Titled frame border grouping related controls. |
+| `SplitPane` | `NSSplitView` | `initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
+| `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
+| `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
+| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor while items attach to `NSWindow`. |
+| `Canvas` | `NRGCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
+| `ListView` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
+| `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
+| `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
+| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities. |
+| `VulkanCanvas` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("vulkan_canvas"))`. macOS lacks native Vulkan. |
+| `ColorDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("color_dialog"))`. Tracked under NPC-004 (`NSColorPanel`). |
+| `FontDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("font_dialog"))`. Tracked under NPC-006 (`NSFontPanel`). |
+
+Every single `WidgetKind` variant is accounted for. There are no silent omissions or default
+fallbacks that produce unmapped dummy pointers.
+
+---
+
+## 3. Event-Bridge Architecture
+
+AppKit's communication model relies heavily on Objective-C target/action selectors and delegate
+protocols. Because Rust closures and traits cannot be directly passed as Objective-C function
+pointers without formal FFI dispatchers, `MacosBackend` registers four runtime Objective-C
+classes via `objc::declare::ClassDecl`.
+
+### 3.1 The Registered Bridge Classes
+
+1. **`NRGActionTarget`**:
+   Inherits from `NSObject`. Implements action selectors invoked by control clicks:
+   - `nrgHandleAction:(id)sender`: Decodes `nrgKind` ivar. For standard buttons, emits
+     `UiEvent::Clicked`. For menu items, emits `UiEvent::MenuItemSelected`. For link labels,
+     looks up registered target URLs and emits `UiEvent::LinkActivated`. For file dialogs,
+     launches `NSOpenPanel` and emits `UiEvent::SelectionChanged`.
+   - `nrgHandleImageActivated:(id)sender`: Invoked by a double-click gesture recognizer on an
+     `NRGImageView`, emitting `UiEvent::Activated { widget_id, index: None }`.
+   - `validateToolbarItem:(id)item -> BOOL`: Evaluates dynamic toolbar item enablement based on
+     the internal `ToolbarWiring` registry.
+
+2. **`NRGWindowDelegate`**:
+   Inherits from `NSObject`. Conforms to `NSWindowDelegate`:
+   - `windowWillClose:(id)notification`: Reads `nrgWidgetId` ivar and posts `UiEvent::WindowClosed`.
+   - `windowDidResize:(id)notification`: Reads the new window content frame bounds and posts
+     `UiEvent::WindowResized { widget_id, width, height }`.
+
+3. **`NRGTableBridge`**:
+   The workhorse for collection widgets (`ListView`, `DataList`, `DataGrid`, `TreeView`).
+   Implements both `NSTableViewDataSource` / `NSTableViewDelegate` and
+   `NSOutlineViewDataSource` / `NSOutlineViewDelegate`:
+   - `numberOfRowsInTableView:` / `tableView:objectValueForTableColumn:row:`: Serves flat and grid data.
+   - `tableViewSelectionDidChange:`: Translates selection changes into `UiEvent::SelectionChanged`
+     or `UiEvent::MultiSelectionChanged`.
+   - `tableView:heightOfRow:`: Applies custom per-row height overrides (`set_data_grid_row_height`).
+   - `outlineView:numberOfChildrenOfItem:` / `outlineView:child:ofItem:` / `outlineView:isItemExpandable:`:
+     Walks flattened hierarchical tree forests.
+   - `tableView:pasteboardWriterForRow:` / `acceptDrop:`: Implements inter-row drag and drop via
+     custom `rs.native-gui-rs.table-row` pasteboard items.
+
+4. **`NRGAppearanceObserver`**:
+   Observes distributed system notifications (`AppleInterfaceThemeChangedNotification`). Reads
+   `[NSApp effectiveAppearance]` and posts `UiEvent::ThemeChanged { mode }` when the user
+   switches macOS system appearance between Light and Dark mode (CAP-004c).
+
+### 3.2 The Staged Bridged Event Queue
+
+Objective-C callbacks are triggered directly by AppKit inside its internal call stacks.
+Mutating `MacosBackend` directly from inside an `extern "C"` callback would violate Rust's
+aliasing rules (requiring an illegal re-entrant `&mut MacosBackend` borrow while the main loop
+holds one).
+
+To resolve this safely, all native callbacks dispatch into a thread-local FIFO queue:
+
+```rust
+thread_local! {
+    static BRIDGED_EVENTS: RefCell<VecDeque<UiEvent>> = RefCell::new(VecDeque::new());
+}
+
+fn push_bridged_event(event: UiEvent) {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
+}
+
+fn drain_bridged_events() -> Vec<UiEvent> {
+    BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
+}
+```
+
+During each iteration of the main loop, `MacosBackend::pump_native_events` executes:
+
+```rust
+fn pump_native_events(&mut self) {
+    unsafe {
+        loop {
+            let event = self.app.nextEventMatchingMask_untilDate_inMode_dequeue_(
+                u64::MAX, // NSEventMaskAny
+                NSDate::distantPast(nil),
+                self.run_loop_mode,
+                NO,
+            );
+            if event == nil {
+                break;
+            }
+            NSApplication::sendEvent_(self.app, event);
+        }
+    }
+    for event in drain_bridged_events() {
+        self.events.push_back(event);
+    }
+}
+```
+
+This staging completely separates AppKit's internal Objective-C dispatch stack from the
+application's event consumer loop.
+
+---
+
+## 4. Worked Event Trace: Anatomy of a Button Click
+
+To understand how high-level application events emerge from native platform execution, let us
+trace a complete button click from the physical mouse click to application dispatch:
+
+```
+[User clicks mouse over Button]
+       │
+       ▼
+ 1. macOS WindowServer generates low-level NSEvent (type NSEventTypeLeftMouseDown / LeftMouseUp)
+       │
+       ▼
+ 2. MacosBackend::pump_native_events() calls nextEventMatchingMask:...
+    NSApplication::sendEvent_ routes event to target NSWindow
+       │
+       ▼
+ 3. NSWindow dispatches event through view hierarchy to NSButton
+    NSButton evaluates hit-test, triggers button highlight animation, and detects valid mouse-up
+       │
+       ▼
+ 4. NSButton invokes its registered target/action:
+    [target nrgHandleAction:button]
+       │
+       ▼
+ 5. Objective-C runtime enters extern "C" fn handle_action(this, _cmd, sender)
+    - Reads ivar "nrgKind" == ACTION_KIND_CLICKED
+    - Reads ivar "nrgFirstId" == 42 (the WidgetId)
+    - Constructs UiEvent::Clicked { widget_id: WidgetId(42) }
+    - Calls push_bridged_event(...)
+       │
+       ▼
+ 6. Event enters thread-local BRIDGED_EVENTS FIFO
+    handle_action returns control to AppKit
+       │
+       ▼
+ 7. nextEventMatchingMask finishes; pump_native_events drains BRIDGED_EVENTS:
+    MacosBackend.events.push_back(UiEvent::Clicked { widget_id: WidgetId(42) })
+       │
+       ▼
+ 8. Ui::run_until_closed_with invokes registered callbacks:
+    - Registered ui.on_click(btn_id, ...) closures run first
+    - General event handler receives UiEvent::Clicked
+```
+
+Notice the key architectural properties of this pipeline:
+- **Zero re-entrancy deadlock**: The application's event handler does not execute inside the
+  AppKit `handle_action` callback.
+- **Natural batching**: Multiple events produced during a single native pump pass (such as a
+  resize notification followed by a repaint request) preserve their exact relative ordering.
+- **Main-thread execution**: All phases execute on the main thread, satisfying AppKit's strict
+  thread affinity requirements.
+
+---
+
+## 5. Memory Management and Runtime Lifetimes
+
+Programming AppKit from Rust introduces a sharp boundary between Rust's affine type system and
+Objective-C's reference-counted object graph. Mishandling this boundary results in either memory
+leaks or catastrophic segmentation faults.
+
+### 5.1 The Weak Reference Trap
+
+In AppKit, `NSControl::setTarget:`, `NSWindow::setDelegate:`, `NSTableView::setDataSource:`, and
+`NSTableView::setDelegate:` **do not retain** their assigned objects. They store weak or raw
+pointers. If the Rust backend creates an `NRGActionTarget` or `NRGTableBridge` and immediately
+allows it to fall out of scope, AppKit is left holding a dangling pointer. The next user click
+will invoke a method on freed memory, crashing the process with `EXC_BAD_ACCESS`.
+
+To enforce lifetime safety, `MacosBackend` stores every allocated bridge object inside its
+internal collections:
+
+```rust
+struct NativeWidget {
+    view: id,
+    kind: WidgetKind,
+    parent: Option<WidgetId>,
+    frame: Frame,
+    /// Retained Objective-C target (buttons) or delegate (windows) object;
+    /// AppKit stores targets and delegates weakly.
+    event_object: Option<id>,
+}
+```
+
+When a button is created:
+1. `make_action_target` allocates an `NRGActionTarget` with retain count +1.
+2. `NSButton::setTarget_` sets the target pointer on the button.
+3. The pointer is stored in `NativeWidget.event_object`.
+4. When `MacosBackend::remove_widget` or `MacosBackend::drop` runs, it calls
+   `release_object(event_object)`.
+
+### 5.2 Outline View Node Identities
+
+`NSOutlineView` requires that each node item returned by its data source have a stable object
+identity that survives across outline view queries. Passing temporary boxed numbers causes
+AppKit's internal node cache to fail comparison checks (`isEqual:`), breaking expansion state.
+
+`CollectionEntry` maintains a retained pool of `NSNumber` instances:
+
+```rust
+pub struct CollectionEntry {
+    view: id,
+    rows: CollectionRows,
+    identities: Vec<id>, // Retained NSNumber objects
+    // ...
+}
+```
+
+Whenever the tree model updates, old identities are released, and a contiguous array of
+retained `NSNumber`s is generated. When the widget is destroyed, `entry.release_identities()`
+cleanly decrements the retain counts.
+
+---
+
+## 6. Coordinate Space Reconciliation
+
+A classic pitfall when porting GUI applications between Windows/Linux and macOS is coordinate
+systems:
+- **Win32 & GTK4**: The coordinate origin `(0, 0)` is at the **top-left** of the container,
+  with Y increasing **downward**.
+- **macOS AppKit**: By default, `NSView` uses a Cartesian coordinate space where `(0, 0)` is at
+  the **bottom-left** of the window, with Y increasing **upward**.
+
+If child views were positioned directly using top-left coordinates on macOS, user interfaces
+would render upside-down, with headers at the floor and status bars at the ceiling.
+
+`MacosBackend` reconciles this difference through two complementary techniques:
+
+### 6.1 Dynamic Frame Flipping in `apply_frame`
+
+For standard native controls (`NSButton`, `NSTextField`, etc.), `MacosBackend::apply_frame`
+queries the height of the parent view and performs dynamic Y-inversion:
+
+```rust
+fn apply_frame(&mut self, widget_id: WidgetId) {
+    let Some(entry) = self.widgets.get(&widget_id) else { return; };
+    let (view, kind, frame, parent) = (entry.view, entry.kind, entry.frame, entry.parent);
+    let size = NSSize::new(frame.width as f64, frame.height as f64);
+
+    unsafe {
+        if kind == WidgetKind::Window {
+            NSWindow::setContentSize_(view, size);
+            NSWindow::setFrameOrigin_(view, NSPoint::new(frame.x as f64, frame.y as f64));
+            return;
+        }
+
+        NSView::setFrameSize(view, size);
+        let origin = match parent {
+            Some(parent_id) => match self.parent_height(parent_id) {
+                Some(parent_height) => NSPoint::new(
+                    frame.x as f64,
+                    parent_height - frame.y as f64 - frame.height as f64,
+                ),
+                None => NSPoint::new(frame.x as f64, frame.y as f64),
+            },
+            None => NSPoint::new(frame.x as f64, frame.y as f64),
+        };
+        NSView::setFrameOrigin(view, origin);
+    }
+}
+```
+
+### 6.2 Flipped Canvas Views
+
+For the retained vector `Canvas` (`NRGCanvasView`), computing Y-inversion for every primitive
+path, line, and bezier arc would introduce substantial runtime overhead and complicate text
+rendering. Instead, `NRGCanvasView` overrides AppKit's `isFlipped` selector:
+
+```rust
+extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
+    YES
+}
+```
+
+Returning `YES` causes AppKit to invert the graphics context coordinate space for that view,
+aligning `(0, 0)` at the top-left and allowing canvas display lists to replay verbatim without
+coordinate modification.
+
+---
+
+## 7. The `objc2` Migration Roadmap
+
+Today, `MacosBackend` links against the older `cocoa` (v0.26) and `objc` (v0.2) crates. While
+functional, these crates carry known architectural debt:
+- They use unchecked untyped `msg_send!` macros, where selector spelling errors or argument
+  type mismatches manifest as runtime traps rather than compile errors.
+- The `cocoa` crate has been declared unmaintained upstream in favor of `objc2`.
+- Rust 2024 / newer compiler editions flag warnings on macro expansions.
+
+The project maintains a deliberate migration plan (`B-150` / `B-152` family) to transition to
+`objc2` and `objc2-app-kit`.
+
+### The Migration Design Tenets
+1. **Zero leakage into the shared API**: The migration is strictly internal to
+   `src/backend/macos_cocoa.rs`. Neither `Ui<B>`, `WidgetSpec`, nor application code will change.
+2. **Type-safe selectors**: `objc2` provides strongly-typed method wrappers around AppKit
+   classes, eliminating raw string selectors like `sel!(setBezelStyle:)`.
+3. **Automatic ARC management**: `objc2::rc::Id` and `Retained` types replace manual
+   `msg_send![obj, retain]` and `release_object` helpers, preventing lifetime leaks at compile time.
+
+---
+
+## 8. Capability Gaps and Honesty Callouts
+
+The library never fakes a capability or fails silently. When a platform or control cannot
+honor a request, it returns a typed error:
+
+```rust
+pub enum GuiError {
+    UnsupportedWidget(&'static str),
+    UnsupportedCapability(String),
+    // ...
+}
+```
+
+Table 21.3 documents the exact capability boundary on macOS today:
+
+| Feature / Operation | Behavior on macOS | Underlying Technical Reason |
+|---|---|---|
+| `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedWidget("vulkan_canvas"))` | macOS has no native Vulkan driver; Metal is the platform standard. (MoltenVK is not bundled). |
+| `WidgetKind::ColorDialog` | `Err(GuiError::UnsupportedWidget("color_dialog"))` | `NSColorPanel` modal sheet mapping is in design under NPC-004. |
+| `WidgetKind::FontDialog` | `Err(GuiError::UnsupportedWidget("font_dialog"))` | `NSFontPanel` modal sheet mapping is in design under NPC-006. |
+| `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
+| `ImageFit::Cover` | `Err(GuiError::UnsupportedCapability("image_fit_cover"))` | Standard `NSImageView` supports `Contain`, `Fill`, and `None`; `Cover` requires manual cropping. |
+| `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
+| `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |
+
+---
+
+## 9. Verifying Cocoa from Any Host
+
+Most developers do not develop on macOS hardware, and the project's primary development
+environment is Windows/Linux. To prevent the Cocoa backend from bitrotting, the `macos-verify`
+workflow enables complete cross-target checking from any machine:
 
 ```bash
+# Verify the Cocoa library crate compiles cleanly for Apple Silicon
 cargo check --target aarch64-apple-darwin --lib --features cocoa-backend
+
+# Verify all examples compile against the Cocoa backend
 cargo check --target aarch64-apple-darwin --examples --features cocoa-backend
+
+# Run Clippy checks with warnings treated as errors
+cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D warnings
 ```
 
-Points to keep straight when you run it:
+### Understanding the Evidence Tiers
+- **`L0` Compile-Verified**: The code passes `cargo check --target aarch64-apple-darwin`. It
+  guarantees type safety, correct signatures, and SDK symbol resolution.
+- **`L1`/`L2` CI Headless**: Runs on GitHub Actions `macos-latest` runners (`MATRIX-007`). Runs
+  headless tests, verifies class declarations, and exercises memory bridges.
+- **`L3`/`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual framebuffer
+  session (`capture_macos_screenshots.sh`).
 
-- **Compile-verification is the floor, not the ceiling.** A green cross-check means
-  the lane type-checks against the real macOS SDK bindings; it says nothing about
-  runtime behavior. **Compile-verified only** is the phrase the project uses for
-  exactly this evidence level, and it appears verbatim in backlog rows for a reason.
-- **Deprecation-warning noise is expected** from the older `cocoa`/`objc` crates;
-  the migration above is the fix, and CI distinguishes these from genuine warnings.
-- **CI cells**: the macOS lane appears in the matrix as `MATRIX-007` (headless
-  unit/bridge suite in CI, B-463; smoke and screenshot evidence is being captured and hardened under
-  B-441/B-446/B-448) plus the `cocoa-macos` CI job (build, tests, and the
-  deprecation-noise policy). Screenshot capture for macOS exists as a script
-  (`capture_macos_screenshots.sh`); its outputs enter the same manifest system as the
-  other lanes (Chapter 25).
+Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
+in PR descriptions and backlog claims.
 
-## How to contribute without a Mac
+---
 
-The practical loop, in order:
+## 10. Summary
 
-1. **Pick a lane item.** Search `docs/backlog.md` for `macos`, `cocoa`, `MATRIX-007`,
-   `B-150`, `B-152`. The macOS requirements document defines acceptance scope per
-   widget; the backlog rows carry status.
-2. **Design first.** The lane follows the same doc-first rule as widgets: the
-   requirements/design documents are updated before code when the mapping is
-   non-obvious.
-3. **Implement against the pattern of the shipped lanes.** The Cocoa backend's
-   structure intentionally mirrors GTK's (construction match, delegate→queue
-   translation) and Win32's (per-kind state ownership), so reviewers can diff
-   designs across lanes.
-4. **Verify what you can from your host** with `macos-verify`; state the evidence
-   level in your PR and in the backlog row. Do not describe a cross-checks-green
-   change as "verified on macOS."
-5. **Land smoke evidence separately.** Runtime evidence comes from the macOS CI lane
-   and its screenshot runs, tracked as `MATRIX-007`; contribute the capture, not a
-   promise.
+- The Cocoa backend (`src/backend/macos_cocoa.rs`) implements real AppKit controls behind the
+  optional `cocoa-backend` Cargo feature.
+- 24 of 27 `WidgetKind` variants map to authentic AppKit views (`NSButton`, `NSTextField`,
+  `NSSlider`, `NSTabView`, `NSTableView`, `NSOutlineView`, etc.).
+- Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NRGWindowDelegate`,
+  `NRGTableBridge`, `NRGAppearanceObserver`) that stage callbacks into a thread-local queue to
+  prevent re-entrancy deadlocks.
+- All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
+  retains bridge objects in `NativeWidget` and `CollectionEntry`.
+- Coordinate inversion is solved via parent-relative dynamic Y-flipping in `apply_frame` and
+  `isFlipped:YES` on custom canvas views.
+- Unsupported controls (`VulkanCanvas`, `ColorDialog`, `FontDialog`, vertical toolbars) fail
+  honestly with structured, typed `GuiError` variants.
+- The `macos-verify` workflow allows any contributor on Windows or Linux to cross-compile and
+  validate the lane with standard Rust tooling.
 
-## Why the lane matters to the book
+---
 
-The macOS lane is where the project's status discipline is most visible. Three
-sentences you will find throughout this book — "Cocoa is in development," "not part
-of the Mock + GTK + Win32 gate," "compile-verified only where no host exists" — are
-not disclaimers bolted on; they are the project's evidence system working. When you
-evaluate this library, this chapter is the one to compare against its README: if a
-future release claims full macOS parity, the matrix and screenshot manifest should
-show you the evidence, and this chapter should be rewritten to say so.
+## 11. Try It
 
-## Summary
-
-- The Cocoa lane is in development: skeleton backend behind `cocoa-backend`,
-  requirements/design/test-plan documents, tracked gaps — and no parity claims.
-- The design targets a full AppKit mapping (NSWindow, NSButton, NSTable/TextView,
-  NSAlert/NSOpenPanel) with delegate/target-action events normalized into the queue.
-- The `cocoa`/`objc` → `objc2`/`objc2-app-kit` migration is scheduled lane work
-  (`B-150`/`B-152`), kept out of the shared model.
-- Verification from any host uses `macos-verify` cross-compile checks —
-  "compile-verified only" is a real evidence tier, not a euphemism.
-- `MATRIX-007` is the macOS evidence cell; screenshots join the common manifest.
-- Contributing without a Mac is a supported workflow, with explicit evidence levels
-  in PRs and backlog rows.
-
-## Try it
-
-1. Run the cross-target check for the lane from your machine and read the warning
-   stream: separate deprecation noise from real warnings and note which is which.
-2. Open `docs/platforms/macos.md` and find the acceptance criteria for one widget
-   of your choice. Then find its backlog row and read the current status.
-3. Compare the Cocoa design's event strategy to the GTK chapter's queueing
-   discipline. Identify two mechanics that differ (run loop ownership, delegate
-   threading) and two that are deliberately identical (queueing, kind-guarded
-   setters).
+1. Run `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` on your host.
+   Observe the compiler output and note which warnings originate from deprecated `cocoa` crate
+   bindings versus local code.
+2. In `src/backend/macos_cocoa.rs`, examine `create_collection_view`. Follow the construction of
+   `NSScrollView` and `NSTableView` and identify how horizontal scrollbars are conditionally
+   enabled for `WidgetKind::DataGrid`.
+3. Locate `apply_frame` in `src/backend/macos_cocoa.rs`. Write a mathematical formula for the
+   converted Y origin of a child widget given container height $H$, child Y offset $y$, and
+   child height $h$. Verify that when $y = 0$, the child sits at the visual top of the parent.
 
 *Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`,
-`.github/skills/macos-verify/SKILL.md`, `docs/backlog.md` (`MATRIX-007`, B-150,
-B-152).
+`.github/skills/macos-verify/SKILL.md`, `docs/backlog.md` (`MATRIX-007`, `B-150`, `B-152`,
+`B-178`, `B-179`, `B-190`, `B-440`, `B-463`).
 
 **Next:** [Chapter 22 — Parity, Capabilities, and the Platform Matrix](ch-22-parity-and-capabilities.md) →

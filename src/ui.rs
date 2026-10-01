@@ -627,6 +627,22 @@ pub trait Backend: TextMeasure {
     fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
         Ok(self.displays()?.into_iter().find(|display| display.primary))
     }
+    /// Reports the display scale factor (relative to 96 DPI) of the display
+    /// hosting `widget_id` (EVENT-009, B-526).
+    ///
+    /// The value feeds [`Ui::logical_pointer_projection`], which inverts the
+    /// OS scaling matrix so a pointer coordinate in the display's native
+    /// pixel space maps back onto the logical coordinates Taffy lays out
+    /// against. Lanes that emit pointer coordinates in logical pixels
+    /// (GTK4 gestures, the Mock backend) report `1.0`, making the projection
+    /// the identity; lanes that emit physical pixels (Win32 under Per-Monitor
+    /// v2) report the window's effective DPI divided by 96.
+    ///
+    /// Default: `1.0` — an honest identity for a lane that does not report
+    /// scaling, so the projection is a no-op rather than a guess.
+    fn widget_scale_factor(&self, _widget_id: WidgetId) -> f64 {
+        1.0
+    }
     /// Blocks until the next UI event is available.
     ///
     /// Unlike `poll_event`, this parks the thread inside the platform's
@@ -2757,6 +2773,26 @@ impl<B: Backend> Ui<B> {
     /// succeeds but reports no primary.
     pub fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
         self.backend.primary_display()
+    }
+
+    /// Projects a pointer coordinate from the display's native pixel space
+    /// into logical (96-DPI) coordinates for `widget_id` (EVENT-009, B-526).
+    ///
+    /// Pointer events carry coordinates in the display's native pixel space:
+    /// Win32 emits physical pixels under Per-Monitor v2, while GTK4 gestures
+    /// and the Mock backend already emit logical pixels. This resolves the
+    /// widget's display scale through [`Backend::widget_scale_factor`] and
+    /// inverts the OS scaling matrix via
+    /// [`crate::logical_pointer_projection`], so the result lines up with the
+    /// logical coordinates Taffy lays out against. Apps hit-test against the
+    /// projected position instead of the raw event coordinate.
+    ///
+    /// On lanes that report a scale of `1.0` (GTK4, Mock) the projection is
+    /// the identity; on a 125 % Win32 display a physical `(125, 250)` maps to
+    /// logical `(100, 200)`.
+    pub fn logical_pointer_projection(&self, widget_id: WidgetId, x: f32, y: f32) -> (f32, f32) {
+        let scale = self.backend.widget_scale_factor(widget_id);
+        crate::logical_pointer_projection(x, y, scale)
     }
 
     /// Returns the OS light/dark preference when the backend can detect it
