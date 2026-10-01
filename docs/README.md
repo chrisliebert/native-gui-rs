@@ -44,6 +44,14 @@ python scripts/update_screenshot_gallery.py
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
 - [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
+- [Contract: CAP-001d Cocoa NSAccessibility Mapping](decisions/cap-001d-cocoa-accessibility-contract.md) — Normative decision contract on AppKit NSAccessibility formal protocol mapping, role projection, and read-back verification protocol (B-207).
+- [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) — Normative decision contract on Win32/GTK4/Cocoa/Mock native focus transitions, loss-before-gain invariant, and focus event bridging (B-224).
+- [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) — Normative decision contract on KeyDown/Char/KeyUp ordering, IME preedit/commit lifecycle, accelerator precedence, and caret metrics (B-225).
+- [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) — Normative decision contract on Win32 GDI brushes/DWM dark mode, GTK4 single-display CssProvider, Cocoa NSAppearance/NSColor, and per-widget overrides (B-230).
+- [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) — Normative decision contract on ThemeCapabilities discovery, informational ThemeChanged events, and OS notification bridges (B-231).
+- [Contract: COCOA-003c Table View Collection Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) — Normative decision contract on NSTableView/NSOutlineView data source and delegate runtime bridge, selection, and drag/drop (B-200).
+- [Contract: PG-116 EXIF Orientation & Decode Limits](decisions/pg-116-exif-orientation-contract.md) — Normative decision contract on 8 EXIF orientation tags, downscale-on-load DCT sub-sampling, and orientation-aware cache hashing (B-244).
+- [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) — Normative decision contract on Canvas affine transforms, discrete zoom ladder (25%–800%), drag-pan clamping, and fit-only fallback (B-245).
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
 - [WYSIWYG Builder Five-Year Plan](roadmaps/wysiwyg-builder-five-year-plan.md) — 2026-2031 strategy for the visual designer: feature-ingestion pipeline, UI/UX quality program, templates, and capacity model.
@@ -156,6 +164,14 @@ python scripts/update_screenshot_gallery.py
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
+| [Contract: CAP-001d Cocoa Accessibility](decisions/cap-001d-cocoa-accessibility-contract.md) | Architecture | AppKit NSAccessibility formal protocol mapping contract |
+| [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) | Architecture | Native focus transitions and event ordering contract |
+| [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) | Architecture | KeyDown, Char, IME, and caret metrics contract |
+| [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) | Architecture | Native theme token styling and override contract |
+| [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) | Architecture | System light/dark detection and change notification contract |
+| [Contract: COCOA-003c Table View Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) | Architecture | NSTableView/NSOutlineView collection bridge contract |
+| [Contract: PG-116 EXIF Orientation](decisions/pg-116-exif-orientation-contract.md) | Architecture | EXIF rotation and decode limits contract |
+| [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) | Architecture | Photo viewer Canvas transform and zoom ladder contract |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
