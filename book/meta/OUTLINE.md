@@ -34,7 +34,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.9 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.7 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 8.1 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 12.8 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.8 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
@@ -75,7 +75,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 5.8 | polished* |
-| 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 4.3 | polished* |
+| 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.8 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.0 | polished* |
 | 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.0 | polished* |
@@ -109,7 +109,7 @@ Taxonomy in Chapter 15, and the formal Contract Invariants and Operational
 Semantics in Chapter 17; earlier the Pass 68 FS-313 background-transfer sync in
 Chapter 29 and the Pass 67 FS-312 keyboard-contract sync):
 35 chapters + 6 appendices + front matter + part intros = 50 content files,
-80,129 words ≈ **267.1 pages** (`python scripts/check_book.py --pages` is
+82,499 words ≈ **276.6 pages** (`python scripts/check_book.py --pages` is
 authoritative). The section totals and the touched chapter rows are resynced to
 this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -121,13 +121,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.5 |
-| Part II | 138 | 86.6 |
+| Part II | 138 | 91.3 |
 | Part III | 104 | 48.0 |
 | Part IV | 68 | 33.1 |
-| Part V | 74 | 29.0 |
+| Part V | 74 | 38.5 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 15.0 |
-| **Total** | **523** | **267.3** |
+| **Total** | **523** | **281.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
