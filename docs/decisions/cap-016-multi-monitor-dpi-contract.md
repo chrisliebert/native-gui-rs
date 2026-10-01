@@ -68,7 +68,7 @@ This contract formalizes:
 1. **No per-window display lookup:** `Backend` has no `window_display(window_id: WidgetId) -> GuiResult<DisplayInfo>`. Callers cannot determine which monitor a window is currently on.
 2. **No window repositioning across displays:** There is no portable primitive to position a window on a non-primary display (e.g. `center_on(display_id)` or `fit_work_area(display_id)`).
 3. **No window DPI transition event:** `UiEvent::DisplayChanged` is dispatched globally without indicating *which* window crossed a monitor boundary or what suggested bounds the OS supplied.
-4. **No logical/physical coordinate conversions:** `Ui` provides no helper methods to project between DIPs and physical pixels using a window's active scale factor.
+4. **Logical/physical coordinate conversion (partial, B-526):** `Ui::logical_pointer_projection(widget_id, x, y)` now inverts a widget's active scale factor (reported by `Backend::widget_scale_factor`, `GetDpiForWindow / 96` on Win32) to map a physical-pixel pointer onto its logical (Taffy) target. The remaining gap is that incoming `UiEvent::Pointer*` coordinates are still backend-dependent — Win32 emits physical pixels while GTK4 gestures emit logical pixels — so the projection is a caller opt-in rather than a normalized event coordinate.
 
 ---
 
