@@ -74,8 +74,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     let window = ui
         .create(WidgetKind::Window, Some("Preferences"))
         .expect("window should be created");
-    ui.set_layout_root(window).expect("register layout root");
-    ui.set_size(window, 640, 520).expect("size window");
+    ui.set_size(window, 640, 540).expect("size window");
 
     let root = ui
         .create(WidgetKind::Container, None)
@@ -90,7 +89,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .create(WidgetKind::Tabs, None)
         .expect("tabs should be created");
     ui.attach(root, tabs).expect("attach tabs");
-    ui.set_size(tabs, 600, 330).expect("size tabs");
+    ui.set_size(tabs, 600, 300).expect("size tabs");
 
     // --- General page -------------------------------------------------------
     let general = ui
