@@ -38,7 +38,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 8.7 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 6.8 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 7.7 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 13.8 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.2 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 4.9 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 7.4 | polished* |
@@ -69,6 +69,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.2 | draft |
+| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 7.5 | polished* |
 
 ## Part V — Case Studies
 
@@ -108,8 +109,8 @@ remediations — the Re-Entrancy Isolation Theorem in Chapter 4, the Backpressur
 Taxonomy in Chapter 15, and the formal Contract Invariants and Operational
 Semantics in Chapter 17; earlier the Pass 68 FS-313 background-transfer sync in
 Chapter 29 and the Pass 67 FS-312 keyboard-contract sync):
-35 chapters + 6 appendices + front matter + part intros = 50 content files,
-82,499 words ≈ **276.6 pages** (`python scripts/check_book.py --pages` is
+36 chapters + 6 appendices + front matter + part intros = 51 content files,
+84,750 words ≈ **284.1 pages** (`python scripts/check_book.py --pages` is
 authoritative). The section totals and the touched chapter rows are resynced to
 this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
@@ -121,13 +122,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.5 |
-| Part II | 138 | 91.3 |
+| Part II | 138 | 97.4 |
 | Part III | 104 | 56.2 |
-| Part IV | 68 | 41.0 |
+| Part IV | 68 | 48.5 |
 | Part V | 74 | 38.5 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 18.8 |
-| **Total** | **523** | **301.4** |
+| **Total** | **523** | **315.0** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

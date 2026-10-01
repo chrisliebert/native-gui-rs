@@ -1,5 +1,36 @@
 # Polish Log
 
+## Pass 90 — Chapter 40 Security Considerations authored in Part IV (B-620, 2026-10-01)
+
+- Scope: `book/part-4-quality/ch-40-security-considerations.md` (NEW), `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`, `book/meta/polish-log.md`.
+- Changes: Authored Chapter 40 (Security Considerations) in `book/part-4-quality/ch-40-security-considerations.md` (~2,250 words, 7.5 pp) establishing an authoritative desktop security guide for *native-gui-rs*. Documented the desktop threat model and trust boundaries separating safe Rust core abstractions from native C/FFI seams (Win32 HWND, GTK4 GtkWidget, Cocoa NSView); analyzed input bounds, the 10 MB text paste denial-of-service attack, UTF-8 validity guarantees, non-finite float coordinate rejection via `CanvasScene::validate()`, and stack-overflow mitigations for deep container nesting; detailed path traversal vulnerabilities, directory escape prevention via `canonicalize()`, Windows reserved names (CON, NUL, COM1) and device namespaces (`\\.\`, `\\?\`), and C FFI null-byte (`\0`) sanitization; formalized thread boundaries, `UiProxy` command serialization, worker thread panic isolation via `catch_unwind()`, and message channel backpressure; established that `MockBackend` is an in-process semantic test oracle rather than an execution sandbox, analyzing native OS sandboxing facilities (Windows MSIX AppContainer and UIPI, Linux Flatpak/Bubblewrap and XDG Portals, macOS App Sandbox entitlements and Powerbox dialogs); and provided a practical 5-domain Application Developer Security Checklist. Synced `SUMMARY.md`, added Chapter 40 to `OUTLINE.md` (Part IV 41.0 → 48.5 pp; Book total 307.5 → 315.0 pp; 51 content files), and mapped sources in `SOURCES.md`.
+- Verification: Validated file structure, chapter skeleton, relative links, UTF-8 hygiene, outline totals, and SUMMARY parity.
+- Trigger: B-620 (BOOK-028: security considerations - Part IV Quality and Operations).
+
+## Pass 89 — Chapter 12 Internationalization and Shaping depth expansion (B-619, 2026-10-01)
+
+- Scope: `book/part-2-building-applications/ch-12-themes-styling-artprov.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Expanded Chapter 12 from ~2,300 words (7.7 pp) to ~4,150 words (13.8 pp)
+  into an authoritative deep dive into native internationalization, bidirectional text,
+  and native font rendering boundaries. Added comprehensive CLDR plural classification
+  tables across cardinal categories (Germanic/Romance, French zero-as-singular, Polish
+  genitive plural, East Slavic three-branch, Arabic six-form paradigm, East Asian zero-inflection)
+  and ordinal rules (English 1st-4th, French -ième, Arabic positional suffixes). Documented
+  Bidirectional text (BiDi) and RTL layout, detailing `is_rtl_locale`, the BiDi spillover
+  hazard where embedded LTR tokens corrupt enclosing RTL sentence punctuation, Unicode
+  directional isolation marks (`\u{2067}`, `\u{2066}`, `\u{2069}`) via `isolate_text`, and
+  Taffy flexbox layout mirroring (`row-reverse`) vs. physical coordinate rendering.
+  Directly addressed Doctoral Defense Critique 4 by formalizing the native text shaping
+  boundary: `nrg` passes clean UTF-8 text buffers with isolate markers, while DirectWrite
+  on Win32, Pango+HarfBuzz on Linux GTK4, and CoreText on macOS Cocoa execute complex OpenType
+  glyph substitutions, ligature formation, and cursive joining—explaining why `nrg` delegates
+  shaping to host OS substrates rather than statically linking ICU4X or HarfBuzz. Detailed
+  platform font fallback cascades across Windows, Linux Fontconfig, and macOS CoreText,
+  and provided developer typography guidelines. Updated Chapter 12 page count (7.7 → 13.8 pp),
+  Part II total (91.3 → 97.4 pp), and Book total (301.4 → 307.5 pp) in `OUTLINE.md`.
+- Verification: Validated file integrity, outline parity, relative cross-links, and UTF-8 hygiene.
+- Trigger: B-619 (BOOK-027: depth expansion - Part II Building Applications: ch-12 Themes, Styling, Stock Art).
+
 ## Pass 88 — Appendix B UiEvent Catalog exhaustive depth expansion (B-617, 2026-10-01)
 
 - Scope: `book/appendices/ap-b-event-catalog.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
