@@ -7761,6 +7761,24 @@ impl Backend for Win32Backend {
         Ok(displays)
     }
 
+    /// EVENT-009 (B-526): the display scale of the monitor hosting the
+    /// widget's window, as an effective-DPI-over-96 factor. Win32 pointer
+    /// events carry physical pixels under Per-Monitor v2, so the app divides
+    /// by this through `Ui::logical_pointer_projection` to recover the
+    /// logical coordinates Taffy lays out against. A missing widget (or a
+    /// DPI read that fails) falls back to `1.0`, the identity.
+    fn widget_scale_factor(&self, widget_id: WidgetId) -> f64 {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return 1.0;
+        };
+        let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(widget.hwnd) };
+        if dpi > 0 {
+            dpi as f64 / 96.0
+        } else {
+            1.0
+        }
+    }
+
     fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
         let Some(system_art) = win32_stock_icon(role) else {
             return Err(crate::artprov::unsupported_native_icon(
@@ -17193,6 +17211,61 @@ mod tests {
         }
 
         ui.remove(grid).ok();
+        ui.remove(window).ok();
+    }
+
+    /// B-526 (EVENT-009) runtime evidence: `widget_scale_factor` reports the
+    /// window's real display scale and `logical_pointer_projection` inverts
+    /// it, so a physical-pixel pointer lands on the logical (Taffy) target.
+    ///
+    /// Since B-559 the process declares Per-Monitor v2 before any window
+    /// exists, so a window created through the backend reports the display's
+    /// real DPI — 120 on the authoring host (125%), 96 on a 100% host. The
+    /// scale is `dpi / 96` and the projection divides the physical pointer by
+    /// that scale; on a 100% host the projection is the identity. The test
+    /// asserts the exact relationship against the live DPI rather than a fixed
+    /// number, so it stays host-tolerant.
+    #[test]
+    fn win32_logical_pointer_projection_inverts_display_scale() {
+        use windows::Win32::UI::HiDpi::GetDpiForWindow;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NrgPointerProjectionSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Pointer projection"))
+            .expect("window should be created");
+        ui.show(window).expect("show should succeed");
+
+        let hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let raw_dpi = unsafe { GetDpiForWindow(hwnd) };
+        assert!(
+            raw_dpi >= 96,
+            "the aware window reports its display's real DPI ({raw_dpi})"
+        );
+        let expected_scale = raw_dpi as f64 / 96.0;
+
+        let scale = ui.backend().widget_scale_factor(window);
+        assert!(
+            (scale - expected_scale).abs() < 1e-9,
+            "widget_scale_factor reports the display scale ({scale} vs {expected_scale})"
+        );
+
+        // A physical pointer at (125, 250) maps to the logical target by
+        // dividing by the scale; at 100% that is the identity.
+        let (lx, ly) = ui.logical_pointer_projection(window, 125.0, 250.0);
+        assert!(
+            (lx - 125.0 / scale as f32).abs() < 1e-3
+                && (ly - 250.0 / scale as f32).abs() < 1e-3,
+            "the projection inverts the scale: ({lx}, {ly}) for scale {scale}"
+        );
+
+        eprintln!(
+            "B-526 evidence: window DPI {raw_dpi} (scale {scale}); physical \
+             (125, 250) -> logical ({lx}, {ly})"
+        );
+
         ui.remove(window).ok();
     }
 

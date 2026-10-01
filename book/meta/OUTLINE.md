@@ -54,7 +54,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 5.2 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 6.9 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 6.8 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 4.6 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 12.8 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.3 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.7 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.8 | draft |
@@ -63,7 +63,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.6 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 13.5 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 5.8 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
@@ -92,7 +92,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.1 | polished* |
-| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 2.2 | polished* |
+| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 6.0 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.1 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.8 | polished* |
@@ -122,12 +122,12 @@ above.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.5 |
 | Part II | 138 | 91.3 |
-| Part III | 104 | 48.0 |
-| Part IV | 68 | 33.1 |
+| Part III | 104 | 56.2 |
+| Part IV | 68 | 41.0 |
 | Part V | 74 | 38.5 |
 | Part VI | 26 | 11.3 |
-| Appendices | 35 | 15.0 |
-| **Total** | **523** | **281.5** |
+| Appendices | 35 | 18.8 |
+| **Total** | **523** | **301.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

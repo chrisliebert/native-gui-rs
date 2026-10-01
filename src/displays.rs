@@ -152,6 +152,26 @@ impl DisplayCapabilities {
     }
 }
 
+/// Projects a pointer position from the display's native pixel space into
+/// logical (96-DPI) coordinates by dividing by `scale`.
+///
+/// `scale` is the display's scale factor relative to 96 DPI (`1.0` = 100 %,
+/// `1.25` = 125 %, …). Lanes that emit pointer coordinates in physical
+/// pixels (Win32 under Per-Monitor v2) divide by the scale to recover the
+/// logical position Taffy lays out against; lanes that already emit logical
+/// coordinates (GTK4 gestures, the Mock backend) report a scale of `1.0`,
+/// making this the identity. A scale at or below `1.0` is clamped to `1.0`
+/// so a hostile or unreported scale can never amplify a coordinate.
+///
+/// This is the shared half of the physical-to-logical input isomorphism
+/// (EVENT-009, B-526): the backend reports the scale through
+/// [`crate::Backend::widget_scale_factor`] and the app projects through
+/// [`crate::Ui::logical_pointer_projection`] before hit-testing.
+pub fn logical_pointer_projection(x: f32, y: f32, scale: f64) -> (f32, f32) {
+    let scale = scale.max(1.0) as f32;
+    (x / scale, y / scale)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -215,5 +235,31 @@ mod tests {
         };
         assert!(enumeration_only.is_supported());
         assert!(!DisplayCapabilities::none().is_supported());
+    }
+
+    #[test]
+    fn logical_pointer_projection_divides_by_scale() {
+        // 125 % display: 125 physical px -> 100 logical px.
+        assert_eq!(logical_pointer_projection(125.0, 250.0, 1.25), (100.0, 200.0));
+        // 150 % display: 300 physical px -> 200 logical px.
+        assert_eq!(logical_pointer_projection(300.0, 150.0, 1.5), (200.0, 100.0));
+        // 200 % display: 400 physical px -> 200 logical px.
+        assert_eq!(logical_pointer_projection(400.0, 400.0, 2.0), (200.0, 200.0));
+    }
+
+    #[test]
+    fn logical_pointer_projection_is_identity_at_100_percent() {
+        assert_eq!(logical_pointer_projection(10.0, 20.0, 1.0), (10.0, 20.0));
+        // Sub-100 % scales clamp to 1.0 (identity) so a hostile scale never
+        // amplifies a coordinate.
+        assert_eq!(logical_pointer_projection(10.0, 20.0, 0.5), (10.0, 20.0));
+        assert_eq!(logical_pointer_projection(10.0, 20.0, 0.0), (10.0, 20.0));
+        assert_eq!(logical_pointer_projection(10.0, 20.0, -3.0), (10.0, 20.0));
+    }
+
+    #[test]
+    fn logical_pointer_projection_preserves_negative_and_zero() {
+        assert_eq!(logical_pointer_projection(-125.0, 0.0, 1.25), (-100.0, 0.0));
+        assert_eq!(logical_pointer_projection(0.0, -250.0, 1.25), (0.0, -200.0));
     }
 }

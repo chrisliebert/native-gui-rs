@@ -2202,3 +2202,48 @@ fn canvas_surface_presentation_is_monotonic_and_tear_free() {
     ui.set_canvas_surface(canvas, &surface2).unwrap();
     assert_eq!(ui.backend().last_canvas_surface(), Some(&surface2));
 }
+
+/// EVENT-009 (B-526): the physical-to-logical input isomorphism round-trips
+/// through the shared model and the Mock reference lane. A display fixture
+/// with a 125 % scale makes `Ui::logical_pointer_projection` invert the OS
+/// scaling matrix (physical -> logical), while a lane with no fixture reports
+/// the identity so logical coordinates pass through untouched.
+#[test]
+fn functional_logical_pointer_projection_round_trips_on_mock() {
+    use native_gui_rs::{DisplayInfo, DisplayRect};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, None).unwrap();
+    let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+    ui.attach(window, canvas).unwrap();
+    ui.show(window).unwrap();
+
+    // No display fixture: the Mock reports the identity, so the projection
+    // leaves logical coordinates untouched.
+    assert_eq!(ui.logical_pointer_projection(canvas, 100.0, 200.0), (100.0, 200.0));
+
+    // Install a 125 % primary display: physical (125, 250) -> logical (100, 200).
+    ui.backend_mut().set_displays(vec![DisplayInfo::new(
+        1,
+        "mock-primary",
+        DisplayRect::new(0, 0, 1920, 1080),
+        DisplayRect::new(0, 0, 1920, 1040),
+        1.25,
+        true,
+    )]);
+    assert_eq!(ui.logical_pointer_projection(canvas, 125.0, 250.0), (100.0, 200.0));
+    assert_eq!(ui.logical_pointer_projection(canvas, 0.0, 0.0), (0.0, 0.0));
+
+    // A hostile sub-100 % scale clamps to the identity (never amplifies).
+    ui.backend_mut().set_displays(vec![DisplayInfo::new(
+        2,
+        "mock-hostile",
+        DisplayRect::new(0, 0, 800, 600),
+        DisplayRect::new(0, 0, 800, 560),
+        0.5,
+        true,
+    )]);
+    assert_eq!(ui.logical_pointer_projection(canvas, 10.0, 20.0), (10.0, 20.0));
+}

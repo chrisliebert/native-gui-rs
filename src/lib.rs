@@ -82,7 +82,9 @@ pub use async_ui::{
     DEFAULT_TASK_QUEUE_CAPACITY,
 };
 pub use bindings::Bindings;
-pub use displays::{DisplayCapabilities, DisplayInfo, DisplayRect};
+pub use displays::{
+    logical_pointer_projection, DisplayCapabilities, DisplayInfo, DisplayRect,
+};
 pub use error::{GuiError, GuiResult};
 pub use events::UiEvent;
 pub use focus::{default_focusable, is_focusable};
