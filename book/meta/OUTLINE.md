@@ -22,7 +22,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.3 | polished* |
+| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.4 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.2 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 5.8 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 6.9 | polished* |
@@ -65,7 +65,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 5.6 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 5.8 | polished* |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.1 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 6.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.2 | draft |
@@ -120,14 +120,14 @@ above.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 36.4 |
+| Part I | 68 | 36.5 |
 | Part II | 138 | 86.6 |
 | Part III | 104 | 48.0 |
-| Part IV | 68 | 33.0 |
+| Part IV | 68 | 33.1 |
 | Part V | 74 | 29.0 |
 | Part VI | 26 | 11.3 |
 | Appendices | 35 | 15.0 |
-| **Total** | **523** | **267.1** |
+| **Total** | **523** | **267.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

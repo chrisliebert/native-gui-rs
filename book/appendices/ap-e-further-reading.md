@@ -27,7 +27,7 @@ maintained entry point. The parts of it this book draws on most:
 - `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
   `docs/spikes/advanced-control-architecture-rfc.md` — the advanced program
   (Chapter 28).
-- `docs/platforms/mobile-platform-five-year-plan.md`, `docs/roadmaps/five-year-concurrent-execution-plan.md`,
+- `docs/roadmaps/five-year-concurrent-execution-plan.md`,
   `docs/roadmaps/wysiwyg-builder-five-year-plan.md` — the horizon documents (Chapter 35).
 - `plan/infrastructure-testing-matrix-1.md` — matrix cells and test levels.
 

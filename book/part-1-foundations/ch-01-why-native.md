@@ -52,28 +52,31 @@ hundreds of milliseconds, and the resident cost persists for the lifetime of the
 process. The project's own comparison harness measures bare windows only — no
 widgets beyond a default window — precisely so the numbers isolate framework cost
 from application work. Release-build results on the reference host (Windows 11
-ARM64, 12 logical processors, 2026-09-14):
+ARM64, 12 logical processors, 2026-09-25):
 
 | Framework | Release exe | Time-to-window (median) | Working set |
 |---|---|---|---|
-| **native-gui-rs (Win32)** | **0.67 MiB** | **415.4 ms** | **16.84 MiB** |
-| Tauri 2 (WebView2) | 6.68 MiB | 391.3 ms | 29.64 MiB |
-| egui 0.32 (glow) | 3.67 MiB | 738.8 ms | 65.58 MiB |
-| iced 0.13 (wgpu) | 8.88 MiB | 1222 ms | 129.71 MiB |
+| **native-gui-rs (Win32)** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** |
+| Tauri 2 (WebView2) | 6.70 MiB | 686.9 ms | 29.18 MiB |
+| egui 0.32 (glow) | 3.67 MiB | 1738.6 ms | 65.08 MiB |
+| iced 0.13 (wgpu) | 8.88 MiB | 2011.2 ms | 129.00 MiB |
+| Electron 44 (packaged) | 216.08 MiB | 245.1 ms | 105.12 MiB (tree: 315.36 MiB) |
 
 Read the table with its own caveats in mind. The executable size difference —
-roughly tenfold against Tauri — is unambiguous. The memory difference — about 1.8×
-against Tauri, 3.9× against egui, 7.7× against iced — is large and repeatable, but
-remember that a webview's number will grow with page complexity in a way a native
-window's will not: you are comparing a framework floor, not an application budget.
+tenfold against Tauri (0.67 vs 6.70 MiB) and over 300-fold against Electron (216.08 MiB
+launcher) — is unambiguous. The memory difference — about 1.8× against Tauri (29.18 MiB),
+4.0× against egui (65.08 MiB), 7.9× against iced (129.00 MiB), and 6.4× (105.12 MiB main
+process; 19.3× across the 315.36 MiB Chromium process tree) against Electron — is large
+and repeatable, but remember that a webview's number will grow with page complexity in a
+way a native window's will not: you are comparing a framework floor, not an application budget.
 
 Time-to-window is the column to be most careful with. On this host, under concurrent
-development load, medians moved by hundreds of milliseconds between runs; the raw
-figures put native-gui-rs and Tauri within noise of each other, which is exactly what
-the harness documentation says to assume until a quiesced runner reproduces a
-difference. The summary: **native shows up early and stays small; webviews
-show up late and stay large; neither startup rank is proven at sub-200 ms
-resolution.** Every number here regenerates with
+development load, medians moved by hundreds of milliseconds between runs; cross-framework
+differences under ~200 ms are unproven until a quiesced runner reproduces them. Note that
+webview shells (Tauri, Electron) display their shell window before embedded content finishes
+loading, so time-to-window is not page-ready. The summary: **native shows up early and
+stays small; webviews show up late and stay large; neither startup rank is proven at
+sub-200 ms resolution.** Every number here regenerates with
 `scripts/benchmarks/run_comparison.ps1`, and the raw protocol lives in
 `docs/benchmarks/comparison.md`.
 
@@ -172,7 +175,7 @@ An honest comparison needs the other column.
 | Rich text layout with complex styling is the core of the UI | The web platform's text engine is superb; a webview may earn its cost |
 | Your UI is a canvas: charts, games, node editors, timelines | Custom rendering (egui/iced) is designed for this |
 | You need pixel-identical rendering across all platforms, by contract | A custom renderer guarantees it; native controls intentionally differ |
-| You need mobile, web, and desktop from one codebase tomorrow | `native-gui-rs` does not support mobile today (a v2+ program is documented, but it is a plan, not a product) |
+| You need mobile, web, and desktop from one codebase tomorrow | `native-gui-rs` is desktop-only; mobile targets (Android, iOS) are permanently excluded from the project (Chapter 35) |
 | You need a shipped, battle-tested ecosystem with a decade of examples | Established frameworks, native or not, remain the conservative choice |
 
 None of those rows is a flaw in this project. They are the boundary of its claim, and
@@ -221,10 +224,10 @@ Chapters 4 and 17 take it apart in detail.
 - Native controls make the OS responsible for looks, behavior, and assistive
   technology; the cost is that three toolkits diverge, which the Backend contract and
   parity system exist to manage.
-- Measured on the reference host: 0.67 MiB binary and 16.84 MiB working set for a
-  bare Win32 window, versus 6.68 MiB / 29.64 MiB for Tauri and larger numbers for
-  egui and iced; regeneration instructions ship with the numbers.
-- The promise has boundaries — no mobile today, deliberately different (native)
+- Measured on the reference host: 0.67 MiB binary and 16.34 MiB working set for a
+  bare Win32 window, versus 6.70 MiB / 29.18 MiB for Tauri, 216.08 MiB / 105.12 MiB (315.36 MiB tree)
+  for Electron, and larger numbers for egui and iced; regeneration instructions ship with the numbers.
+- The promise has boundaries — mobile permanently excluded, deliberately different (native)
   looks across platforms, and a younger ecosystem — and the book states them.
 - The Mock lane plus the capability system are what make the native promise
   verifiable rather than aspirational.

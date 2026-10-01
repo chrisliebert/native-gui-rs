@@ -56,10 +56,10 @@ Two scripts take the framework-independent measurements users actually feel:
   distorts the comparison.
 
 The headline numbers reported for a bare Win32 window (release, Windows 11 ARM64
-reference host, 2026-09-14): **0.66–0.67 MiB executable, ≈16.3–16.8 MiB working set
+reference host, 2026-09-25): **0.66–0.67 MiB executable, ≈16.3 MiB working set
 (≈2.4 MiB private commit)**. The range reflects two documented runs of the same
 protocol on the same host family: the comparison run in
-`docs/benchmarks/comparison.md` (0.67 MiB / 16.84 MiB) and the adjacent measurement
+`docs/benchmarks/comparison.md` (0.67 MiB / 16.34 MiB) and the adjacent measurement
 recorded in `docs/benchmarks/benchmark-results.md` (0.66 MiB / 16.31 MiB) — both carry their
 hosts and dates, and both regenerate with the scripts below. Chapter 1 puts those
 beside the comparator frameworks;
@@ -79,30 +79,34 @@ Protocol rules that make such numbers fair game:
 
 `scripts/benchmarks/run_comparison.ps1` builds standalone comparator apps
 (egui/`eframe`, iced, Tauri — kept *outside* the workspace so `cargo test` never
-builds them) and rewrites `docs/benchmarks/comparison.md` with:
+builds them; plus separate webview comparator cells for Electron) and rewrites
+`docs/benchmarks/comparison.md` with:
 
 - release executable size per framework;
 - **time-to-window**: median of 5 cold launches from process start to first visible
   window;
 - working set and peak, sampled with the same 3-second protocol;
 - explicit `not-run` cells with reasons where a measurement is impossible on the
-  host.
+  host;
+- separate webview comparator cells (`docs/benchmarks/comparison.md` B-357) for
+  packaged Electron (216.08 MiB launcher, 245.1 ms cold launch, 105.12 MiB main
+  process, 315.36 MiB process tree floor) alongside Tauri's 1.54 MiB NSIS installer payload.
 
 On the reference host, the measurable time-to-window column reads like this:
 
 ```mermaid
 gantt
-    title Time-to-window medians (ms): bare-window cold launch, 2026-09-14 Windows 11 ARM64 host
+    title Time-to-window medians (ms): bare-window cold launch, 2026-09-25 Windows 11 ARM64 host
     dateFormat X
     axisFormat %s
     section Launch median
-    native-gui-rs 415 : a1, 0, 415
-    Tauri 391 : a2, 0, 391
-    egui 739 : a3, 0, 739
-    iced 1222 : a4, 0, 1222
+    native-gui-rs 444 : a1, 0, 444
+    Tauri 687 : a2, 0, 687
+    egui 1739 : a3, 0, 1739
+    iced 2011 : a4, 0, 2011
 ```
 
-*Figure 26.1: Bare-window time-to-window medians (native-gui-rs 415.4 ms, Tauri 391.3 ms, egui 738.8 ms, iced 1222 ms) from docs/benchmarks/comparison.md, measured 2026-09-14 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
+*Figure 26.1: Bare-window time-to-window medians (native-gui-rs 443.5 ms, Tauri 686.9 ms, egui 1738.6 ms, iced 2011.2 ms) from docs/benchmarks/comparison.md, measured 2026-09-25 on the Windows 11 ARM64 reference host — one host, one run; differences under ~200 ms are declared unproven, and Tauri's bar ends when the shell window appears, before WebView2 finishes loading.*
 
 What the document *refuses* to claim is as instructive as what it reports:
 
@@ -111,9 +115,10 @@ What the document *refuses* to claim is as instructive as what it reports:
   the doc says so in a dedicated section.
 - **No sub-200 ms ranking.** On a host under concurrent load, time-to-window medians
   moved by hundreds of milliseconds between runs; differences under ~200 ms are
-  declared unproven until a quiesced runner reproduces them. (The measured table
-  shows native-gui-rs and Tauri within noise on this metric — and the documentation
-  reports exactly that, rather than rounding the story to fit.)
+  declared unproven until a quiesced runner reproduces them. (While the latest run
+  shows native-gui-rs at 443.5 ms versus Tauri at 686.9 ms, both webview shells show
+  windows before embedded content finishes loading, and a busy host still demands
+  caution before claiming rank.)
 - **One host, one run.** "Engineering numbers to keep honest, not a published
   benchmark scoreboard. Re-run before quoting them publicly."
 
@@ -203,7 +208,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
 - Four Criterion suites measure framework costs on Mock: widget creation, event
   dispatch, layout computation, memory footprint.
 - Memory and binary size use released builds, fixed post-show delays, and stated
-  exclusions; the bare-window floor is ≈0.67 MiB / ≈16.8 MiB working set on the
+  exclusions; the bare-window floor is ≈0.67 MiB / ≈16.3 MiB working set on the
   reference Win32 host.
 - The cross-framework harness regenerates its own document, marks impossible cells
   `not-run`, refuses latency comparisons and sub-200 ms rankings, and calls its

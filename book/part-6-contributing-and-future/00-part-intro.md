@@ -9,9 +9,9 @@ future:
   navigable — the Mock-first rule, the `Ui::set_*` pattern, the examples discipline,
   the shared backlog protocol used by concurrent contributors and agent sessions,
   and the release checklist.
-- **Chapter 35 — The Road Ahead.** The roadmap stack: product milestones, the mobile
-  five-year plan, the advanced-controls program, the WYSIWYG builder plan — and an
-  a clear assessment of maturity, commitments, and risks.
+- **Chapter 35 — The Road Ahead.** The roadmap stack: product milestones, desktop
+  perfection and the permanent mobile exclusion, the advanced-controls program, the
+  WYSIWYG builder plan — and a clear assessment of maturity, commitments, and risks.
 
 If you are evaluating the library for adoption, Chapter 35 is the one to read before
 you commit; it states plainly what is shipped, what is promised, and what is merely
