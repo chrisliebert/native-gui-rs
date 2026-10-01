@@ -1363,20 +1363,23 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     )
 }
 
-/// Applies the box cross-axis rule to one child (B-567): a non-filling child
-/// of a horizontal box is top-aligned at its natural height instead of
-/// stretching to the box's full height. Vertical boxes keep GTK's fill
-/// behaviour - the lane's committed captures and the shared hit-testing
-/// assume the wrapped layout there, and the Win32 divergence in that axis is
-/// tracked separately.
+/// Applies the box cross-axis rule to one child (B-567, B-623): a non-filling child
+/// of a horizontal box is top-aligned at its natural height (`valign: Start`),
+/// and a non-filling child of a vertical box is start-aligned at its natural width
+/// (`halign: Start`), matching intrinsic Win32 sizing instead of stretching across
+/// the entire window or container width. Filling children stretch in both axes.
 fn apply_box_child_cross_alignment(content: &gtk::Box, child: &gtk::Widget, kind: WidgetKind) {
     if box_child_fills_cross_axis(kind) {
+        child.set_halign(gtk::Align::Fill);
+        child.set_valign(gtk::Align::Fill);
         return;
     }
     if content.orientation() == gtk::Orientation::Horizontal {
         child.set_valign(gtk::Align::Start);
+        child.set_halign(gtk::Align::Fill);
     } else {
         child.set_halign(gtk::Align::Start);
+        child.set_valign(gtk::Align::Fill);
     }
 }
 
@@ -1997,12 +2000,9 @@ impl GtkBackend {
     }
 
     /// Re-applies the box cross-axis rule to a container's direct children
-    /// (B-567): a direction flip changes which axis is the cross axis, so
+    /// (B-567, B-623): a direction flip changes which axis is the cross axis, so
     /// every child that must keep its natural cross size is re-aligned.
     fn reflow_box_children_cross_alignment(&self, content: &gtk::Box) {
-        if content.orientation() != gtk::Orientation::Horizontal {
-            return;
-        }
         for native in self.widgets.values() {
             let child = native.widget();
             if child.parent().as_ref() == Some(content.upcast_ref::<gtk::Widget>()) {
@@ -2687,6 +2687,10 @@ impl Backend for GtkBackend {
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((72, 48));
                 button.set_size_request(width, height);
+                // B-623: seed start alignment so buttons keep natural size
+                // instead of stretching to full window width.
+                button.set_halign(gtk::Align::Start);
+                button.set_valign(gtk::Align::Start);
                 // ARTPROV-UI-005: keep the label half so `set_icon`/
                 // `set_text` recompose the child from both halves.
                 self.button_labels.insert(spec.id, label);
@@ -8738,6 +8742,29 @@ mod tests {
                 button.widget().height() > 0
             }),
             "the flipped group never settled"
+        );
+    }
+
+    /// BUG (B-623): buttons in vertical/standard containers keep natural cross
+    /// size (halign: Start) matching Win32 instead of stretching across the
+    /// full container/window width.
+    #[test]
+    fn vertical_box_buttons_keep_natural_cross_size() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let window = create(&mut backend, 70, WidgetKind::Window, Some("Button Natural Size"));
+        let container = create(&mut backend, 71, WidgetKind::Container, None);
+        let button = create(&mut backend, 72, WidgetKind::Button, Some("Press"));
+
+        backend.add_child(window, container).unwrap();
+        backend.add_child(container, button).unwrap();
+        backend.show(window).unwrap();
+
+        assert_eq!(
+            backend.widgets.get(&button).unwrap().widget().halign(),
+            gtk::Align::Start,
+            "button in vertical container must have halign Start to avoid stretching horizontally"
         );
     }
 }
