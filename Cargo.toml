@@ -132,12 +132,19 @@ required-features = ["bench"]
 name = "memory_footprint"
 harness = false
 
+# Cocoa integration contract suite (runs directly on main thread for AppKit compliance).
+[[test]]
+name = "cocoa_contracts"
+harness = false
+required-features = ["cocoa-backend"]
+
+
 # `objc` 0.2's `msg_send!`/`sel_impl!` expansion evaluates `cfg(feature = "cargo-clippy")`
 # against the calling crate, which is what breaks the macOS `-D warnings` clippy lane
 # (CI `cocoa-macos`). Declaring the expected value here keeps that lane green while
 # still warning about genuine cfg typos in this crate. See backlog B-177.
 [lints.rust.unexpected_cfgs]
 level = "warn"
-check-cfg = ['cfg(feature, values("cargo-clippy"))']
+check-cfg = ['cfg(feature, values("cargo-clippy"))', 'cfg(test_standalone)']
 
 # Implemented open backlog items B-556 (unsafe audit) and B-554 (UIA) in this session.

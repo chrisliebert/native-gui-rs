@@ -43,7 +43,7 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    ContainerDirection, IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec,
+    IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec,
     ToolbarItem, TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
