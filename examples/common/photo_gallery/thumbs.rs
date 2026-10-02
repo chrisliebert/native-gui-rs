@@ -22,9 +22,98 @@ use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 
+#[cfg(not(test_standalone))]
 use native_gui_rs::{TaskToken, UiProxy};
 
+#[cfg(not(test_standalone))]
 use super::library::{Photo, PhotoId};
+
+#[cfg(test_standalone)]
+pub use standalone_stubs::*;
+
+#[cfg(test_standalone)]
+mod standalone_stubs {
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    #[derive(Debug, Clone, Default)]
+    pub struct TaskToken {
+        cancelled: Arc<AtomicBool>,
+    }
+
+    impl TaskToken {
+        pub fn new() -> Self {
+            Self {
+                cancelled: Arc::new(AtomicBool::new(false)),
+            }
+        }
+
+        pub fn cancel(&self) {
+            self.cancelled.store(true, Ordering::SeqCst);
+        }
+
+        pub fn is_cancelled(&self) -> bool {
+            self.cancelled.load(Ordering::SeqCst)
+        }
+    }
+
+    #[derive(Debug, Clone, Default)]
+    pub struct UiProxy {}
+
+    impl UiProxy {
+        pub fn new() -> Self {
+            Self {}
+        }
+
+        pub fn start_task(&self) -> TaskToken {
+            TaskToken::new()
+        }
+
+        pub fn progress(&self, _token: &TaskToken, _progress: f64) -> Result<(), ()> {
+            Ok(())
+        }
+
+        pub fn finish_lossless(&self, _token: &TaskToken, _timeout: Duration) -> Result<(), ()> {
+            Ok(())
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct PhotoId(pub String);
+
+    impl PhotoId {
+        pub fn from_path(path: &Path) -> Self {
+            Self(path.to_string_lossy().into_owned())
+        }
+
+        pub fn path(&self) -> PathBuf {
+            PathBuf::from(&self.0)
+        }
+
+        pub fn as_str(&self) -> &str {
+            &self.0
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Photo {
+        pub id: PhotoId,
+        pub size: u64,
+        pub modified: Option<u64>,
+    }
+
+    impl Photo {
+        pub fn from_parts(path: &Path, size: u64, modified: Option<u64>) -> Self {
+            Self {
+                id: PhotoId::from_path(path),
+                size,
+                modified,
+            }
+        }
+    }
+}
 
 /// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
 pub const THUMB_WORKER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -42,6 +131,12 @@ pub const MAX_WORKERS: usize = 2;
 
 /// Hard decode dimension ceiling per PG-116 Section 3.2.
 pub const HARD_DIMENSION_CEILING: u32 = 8192;
+
+/// Maximum buffer allocated for any single thumbnail generation step (PG-116 Section 8.2: 32 MB).
+pub const MAX_BUFFER_ALLOCATION_BYTES: usize = 32 * 1024 * 1024;
+
+/// Maximum allowable memory buffer for downscaled decode (PG-116 Section 4.1 & PG116-010: 16 MB).
+pub const MAX_DOWNSCALED_DECODE_BUFFER_BYTES: usize = 16 * 1024 * 1024;
 
 /// Maximum allowable pixel count for small files to contain decompression bombs (PG-116 Section 8.1).
 pub const DECOMPRESSION_BOMB_MAX_PIXELS: u64 = 100_000_000;
@@ -224,6 +319,35 @@ impl ExifOrientation {
     pub fn transform_coordinate(&self, x: u32, y: u32, width: u32, height: u32) -> (u32, u32) {
         self.affine_transform(width, height).apply(x, y)
     }
+
+    /// Maps visual coordinate `(vx, vy)` in the transformed image back to
+    /// raw source image coordinate `(x, y)` of dimensions `(src_width, src_height)`.
+    pub fn inverse_transform_coordinate(
+        &self,
+        vx: u32,
+        vy: u32,
+        src_width: u32,
+        src_height: u32,
+    ) -> (u32, u32) {
+        let w = src_width;
+        let h = src_height;
+        match self {
+            Self::Normal => (vx, vy),
+            Self::FlipHorizontal => (w.saturating_sub(1).saturating_sub(vx), vy),
+            Self::Rotate180 => (
+                w.saturating_sub(1).saturating_sub(vx),
+                h.saturating_sub(1).saturating_sub(vy),
+            ),
+            Self::FlipVertical => (vx, h.saturating_sub(1).saturating_sub(vy)),
+            Self::Transpose => (vy, vx),
+            Self::Rotate90Cw => (vy, h.saturating_sub(1).saturating_sub(vx)),
+            Self::Transverse => (
+                w.saturating_sub(1).saturating_sub(vy),
+                h.saturating_sub(1).saturating_sub(vx),
+            ),
+            Self::Rotate270Cw => (w.saturating_sub(1).saturating_sub(vy), vx),
+        }
+    }
 }
 
 /// 2x2 linear matrix operator $T$ representing rotation and reflection (PG-116 Section 2).
@@ -293,6 +417,7 @@ pub enum ThumbnailError {
     InvalidHeader,
     ImageExceedsSafeDimensionLimit,
     DecompressionBombDetected,
+    MemoryCeilingExceeded(String),
     IoError(String),
     DecodeError(String),
     EncodeError(String),
@@ -306,6 +431,7 @@ impl std::fmt::Display for ThumbnailError {
                 write!(f, "image dimensions exceed safe decode limit")
             }
             Self::DecompressionBombDetected => write!(f, "potential decompression bomb detected"),
+            Self::MemoryCeilingExceeded(msg) => write!(f, "memory ceiling exceeded: {msg}"),
             Self::IoError(msg) => write!(f, "I/O error: {msg}"),
             Self::DecodeError(msg) => write!(f, "decode error: {msg}"),
             Self::EncodeError(msg) => write!(f, "encode error: {msg}"),
@@ -492,6 +618,126 @@ impl ThumbnailCache {
     }
 }
 
+/// Discrete Cosine Transform (DCT) downscale sub-sampling factor $S \in \{1, 2, 4, 8\}$ (PG-116 Section 3.2).
+///
+/// In frequency-domain JPEG decoding, the Discrete Cosine Transform can decompress directly
+/// at 1/1 (full), 1/2, 1/4, or 1/8 scale, cutting pixel decode count and allocation by up to $64\times$.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(u32)]
+pub enum SubsamplingFactor {
+    /// Full resolution ($S = 1$, 1:1 scale).
+    #[default]
+    One = 1,
+    /// Half scale ($S = 2$, 1:2 scale, $4\times$ memory reduction).
+    Two = 2,
+    /// Quarter scale ($S = 4$, 1:4 scale, $16\times$ memory reduction).
+    Four = 4,
+    /// Eighth scale ($S = 8$, 1:8 scale, $64\times$ memory reduction).
+    Eight = 8,
+}
+
+impl SubsamplingFactor {
+    /// The integer subsampling factor $S \in \{1, 2, 4, 8\}$.
+    pub const fn factor(&self) -> u32 {
+        *self as u32
+    }
+
+    /// Alias for `factor()`.
+    pub const fn as_u32(&self) -> u32 {
+        *self as u32
+    }
+
+    /// Alias for `factor()`.
+    pub const fn divisor(&self) -> u32 {
+        *self as u32
+    }
+
+    /// The scale multiplier $\frac{1}{S}$ as a floating-point ratio.
+    pub const fn ratio(&self) -> f32 {
+        match self {
+            Self::One => 1.0,
+            Self::Two => 0.5,
+            Self::Four => 0.25,
+            Self::Eight => 0.125,
+        }
+    }
+
+    /// The memory reduction factor $S^2 \in \{1, 4, 16, 64\}$ achieved by this downscale factor.
+    pub const fn memory_reduction_factor(&self) -> u32 {
+        let f = self.factor();
+        f * f
+    }
+
+    /// Returns `true` if subsampling is active ($S > 1$).
+    pub const fn is_subsampled(&self) -> bool {
+        !matches!(self, Self::One)
+    }
+
+    /// Returns `true` if full resolution is decoded ($S = 1$).
+    pub const fn is_identity(&self) -> bool {
+        matches!(self, Self::One)
+    }
+
+    /// Clamps an arbitrary positive integer factor to the nearest valid power-of-two in $\{1, 2, 4, 8\}$.
+    pub const fn from_factor(factor: u32) -> Self {
+        if factor >= 8 {
+            Self::Eight
+        } else if factor >= 4 {
+            Self::Four
+        } else if factor >= 2 {
+            Self::Two
+        } else {
+            Self::One
+        }
+    }
+
+    /// Computes the integer power-of-two downscale subsampling factor $S \in \{1, 2, 4, 8\}$ (PG-116 Section 3.2):
+    /// $$S = \max\left(1, 2^{\lfloor \log_2(\min(W_{\text{src}}, H_{\text{src}}) / D_{\text{thumb}}) \rfloor}\right)$$
+    pub fn from_dimensions(src_width: u32, src_height: u32, target_thumb_size: u32) -> Self {
+        let raw = compute_subsampling_factor(src_width, src_height, target_thumb_size);
+        Self::from_factor(raw)
+    }
+
+    /// Scales a single dimension down by this subsampling factor: `(dim / S).max(1)`.
+    pub const fn scale_dimension(&self, dim: u32) -> u32 {
+        let scaled = dim / self.factor();
+        if scaled == 0 {
+            1
+        } else {
+            scaled
+        }
+    }
+
+    /// Scales `(width, height)` down by this subsampling factor: `((width / S).max(1), (height / S).max(1))`.
+    pub const fn scale_dimensions(&self, width: u32, height: u32) -> (u32, u32) {
+        (self.scale_dimension(width), self.scale_dimension(height))
+    }
+
+    /// Computes the uncompressed memory buffer size in bytes for downscaled dimensions
+    /// using checked arithmetic (PG-116 Section 8.3).
+    pub fn required_buffer_size(
+        &self,
+        width: u32,
+        height: u32,
+        bytes_per_pixel: usize,
+    ) -> Option<usize> {
+        let (sw, sh) = self.scale_dimensions(width, height);
+        checked_buffer_size(sw, sh, bytes_per_pixel)
+    }
+
+    /// Checks if decoding with this subsampling factor stays within the specified memory ceiling.
+    pub fn is_within_ceiling(
+        &self,
+        width: u32,
+        height: u32,
+        bytes_per_pixel: usize,
+        max_bytes: usize,
+    ) -> bool {
+        self.required_buffer_size(width, height, bytes_per_pixel)
+            .map_or(false, |sz| sz <= max_bytes)
+    }
+}
+
 /// Computes integer power-of-two downscale sub-sampling factor $S$ (PG-116 Section 3.2):
 /// $$S = \max\left(1, 2^{\lfloor \log_2(\min(W_{\text{src}}, H_{\text{src}}) / D_{\text{thumb}}) \rfloor}\right)$$
 pub fn compute_subsampling_factor(src_width: u32, src_height: u32, target_thumb_size: u32) -> u32 {
@@ -504,6 +750,208 @@ pub fn compute_subsampling_factor(src_width: u32, src_height: u32, target_thumb_
         1
     } else {
         1 << (31 - ratio.leading_zeros())
+    }
+}
+
+/// Computes the DCT downscale subsampling factor $S \in \{1, 2, 4, 8\}$ for source and target dimensions.
+pub fn compute_dct_subsampling_factor(
+    src_width: u32,
+    src_height: u32,
+    target_thumb_size: u32,
+) -> SubsamplingFactor {
+    SubsamplingFactor::from_dimensions(src_width, src_height, target_thumb_size)
+}
+
+/// Computes the required uncompressed pixel buffer size in bytes with checked arithmetic (PG-116 Section 8.3).
+pub fn checked_buffer_size(width: u32, height: u32, bytes_per_pixel: usize) -> Option<usize> {
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    pixels.checked_mul(bytes_per_pixel)
+}
+
+/// Validates that decoding with subsampling does not exceed safe memory ceilings (PG-116 Sections 3.2, 4.1 & 8.2).
+pub fn validate_decode_memory_ceiling(
+    width: u32,
+    height: u32,
+    subsampling: SubsamplingFactor,
+    bytes_per_pixel: usize,
+    max_bytes: usize,
+) -> Result<usize, ThumbnailError> {
+    let (sw, sh) = subsampling.scale_dimensions(width, height);
+    let bytes = checked_buffer_size(sw, sh, bytes_per_pixel)
+        .ok_or(ThumbnailError::ImageExceedsSafeDimensionLimit)?;
+    if bytes > max_bytes {
+        return Err(ThumbnailError::MemoryCeilingExceeded(format!(
+            "buffer size {bytes} bytes exceeds safe ceiling {max_bytes} bytes"
+        )));
+    }
+    Ok(bytes)
+}
+
+/// Axis-aligned integer bounding rectangle in image coordinate space (PG-116).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CropRect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl CropRect {
+    /// Constructs a new `CropRect`.
+    pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
+        Self { x, y, width, height }
+    }
+
+    /// Right edge coordinate: `x + width`.
+    pub const fn right(&self) -> u32 {
+        self.x.saturating_add(self.width)
+    }
+
+    /// Bottom edge coordinate: `y + height`.
+    pub const fn bottom(&self) -> u32 {
+        self.y.saturating_add(self.height)
+    }
+
+    /// Total pixel area: `width * height` (checked multiplication).
+    pub const fn area(&self) -> u64 {
+        (self.width as u64).saturating_mul(self.height as u64)
+    }
+
+    /// Whether coordinate `(px, py)` falls inside this rectangle.
+    pub const fn contains(&self, px: u32, py: u32) -> bool {
+        px >= self.x && px < self.right() && py >= self.y && py < self.bottom()
+    }
+
+    /// Scales down coordinates and dimensions by subsampling factor $S \in \{1, 2, 4, 8\}$.
+    pub const fn downscale(&self, factor: SubsamplingFactor) -> Self {
+        let s = factor.factor();
+        let w = self.width / s;
+        let h = self.height / s;
+        Self {
+            x: self.x / s,
+            y: self.y / s,
+            width: if w == 0 { 1 } else { w },
+            height: if h == 0 { 1 } else { h },
+        }
+    }
+}
+
+/// Orientation-aware cover-crop bounds computed for a source image and target thumbnail (PG-116).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CoverCropBounds {
+    /// Natural dimensions of the source image buffer (W_src, H_src).
+    pub source_dimensions: (u32, u32),
+    /// Visual dimensions after EXIF orientation transformation.
+    pub visual_dimensions: (u32, u32),
+    /// Target thumbnail dimensions (e.g. 320x240).
+    pub target_dimensions: (u32, u32),
+    /// EXIF orientation tag applied.
+    pub orientation: ExifOrientation,
+    /// Centered cover-crop rectangle in visual coordinate space.
+    pub visual_crop: CropRect,
+    /// Corresponding bounding box mapped back into raw source buffer coordinates.
+    pub source_crop: CropRect,
+    /// Subsampling factor S in {1, 2, 4, 8} selected for this source and target.
+    pub subsampling: SubsamplingFactor,
+}
+
+impl CoverCropBounds {
+    /// Computes the orientation-aware cover-crop rectangles and subsampling factor for a source image.
+    pub fn compute(
+        src_width: u32,
+        src_height: u32,
+        orientation: ExifOrientation,
+        target_width: u32,
+        target_height: u32,
+    ) -> Self {
+        let (vis_w, vis_h) = orientation.transform_dimensions(src_width, src_height);
+        let tw = target_width.max(1);
+        let th = target_height.max(1);
+
+        // Compute visual cover-crop rectangle: largest rect inside (vis_w, vis_h) matching aspect tw:th
+        let (crop_w, crop_h, crop_x, crop_y) = {
+            let num_w = (vis_h as u64).saturating_mul(tw as u64);
+            let num_h = (vis_w as u64).saturating_mul(th as u64);
+
+            if num_w <= num_h {
+                // Visual is wider than or equal to target aspect ratio: preserve height, crop width
+                let cw = (num_w / th as u64).min(vis_w as u64) as u32;
+                let ch = vis_h;
+                let cx = (vis_w.saturating_sub(cw)) / 2;
+                let cy = 0;
+                (cw.max(1), ch.max(1), cx, cy)
+            } else {
+                // Visual is taller than target aspect ratio: preserve width, crop height
+                let cw = vis_w;
+                let ch = (num_h / tw as u64).min(vis_h as u64) as u32;
+                let cx = 0;
+                let cy = (vis_h.saturating_sub(ch)) / 2;
+                (cw.max(1), ch.max(1), cx, cy)
+            }
+        };
+
+        let visual_crop = CropRect::new(crop_x, crop_y, crop_w, crop_h);
+
+        // Map 4 corners of visual crop back to source coordinate space
+        let c1 = orientation.inverse_transform_coordinate(visual_crop.x, visual_crop.y, src_width, src_height);
+        let c2 = orientation.inverse_transform_coordinate(
+            visual_crop.x + visual_crop.width.saturating_sub(1),
+            visual_crop.y,
+            src_width,
+            src_height,
+        );
+        let c3 = orientation.inverse_transform_coordinate(
+            visual_crop.x,
+            visual_crop.y + visual_crop.height.saturating_sub(1),
+            src_width,
+            src_height,
+        );
+        let c4 = orientation.inverse_transform_coordinate(
+            visual_crop.x + visual_crop.width.saturating_sub(1),
+            visual_crop.y + visual_crop.height.saturating_sub(1),
+            src_width,
+            src_height,
+        );
+
+        let min_x = c1.0.min(c2.0).min(c3.0).min(c4.0);
+        let max_x = c1.0.max(c2.0).max(c3.0).max(c4.0);
+        let min_y = c1.1.min(c2.1).min(c3.1).min(c4.1);
+        let max_y = c1.1.max(c2.1).max(c3.1).max(c4.1);
+
+        let source_crop = CropRect::new(
+            min_x,
+            min_y,
+            max_x.saturating_sub(min_x).saturating_add(1),
+            max_y.saturating_sub(min_y).saturating_add(1),
+        );
+
+        let subsampling = SubsamplingFactor::from_dimensions(src_width, src_height, tw.max(th));
+
+        Self {
+            source_dimensions: (src_width, src_height),
+            visual_dimensions: (vis_w, vis_h),
+            target_dimensions: (tw, th),
+            orientation,
+            visual_crop,
+            source_crop,
+            subsampling,
+        }
+    }
+
+    /// Returns the subsampled source cover-crop rectangle.
+    pub fn subsampled_source_crop(&self) -> CropRect {
+        self.source_crop.downscale(self.subsampling)
+    }
+
+    /// Returns the subsampled visual cover-crop rectangle.
+    pub fn subsampled_visual_crop(&self) -> CropRect {
+        self.visual_crop.downscale(self.subsampling)
+    }
+
+    /// Returns the estimated uncompressed buffer size in bytes for the downscaled source crop raster.
+    pub fn estimated_source_crop_buffer_bytes(&self, bytes_per_pixel: usize) -> usize {
+        let sub = self.subsampled_source_crop();
+        (sub.width as usize).saturating_mul(sub.height as usize).saturating_mul(bytes_per_pixel)
     }
 }
 
@@ -800,11 +1248,25 @@ pub fn produce_thumbnail_with_options(
     if let Ok(metadata) = fs::metadata(&source) {
         let file_size = metadata.len();
         if let Ok(header) = probe_image_header(&source) {
+            let subsampling = SubsamplingFactor::from_dimensions(
+                header.width,
+                header.height,
+                options.target_size,
+            );
             if let Err(err) = validate_dimensions(
                 header.width,
                 header.height,
                 file_size,
                 options.max_decode_dimension,
+            ) {
+                return ThumbOutcome::Failed(format!("decode failed: {err}"));
+            }
+            if let Err(err) = validate_decode_memory_ceiling(
+                header.width,
+                header.height,
+                subsampling,
+                4,
+                MAX_DOWNSCALED_DECODE_BUFFER_BYTES,
             ) {
                 return ThumbOutcome::Failed(format!("decode failed: {err}"));
             }
@@ -881,6 +1343,110 @@ pub fn write_fixture_png(path: &Path, width: u32, height: u32) -> io::Result<()>
     PngEncoder::new(file)
         .write_image(&pixels, width, height, ExtendedColorType::Rgba8)
         .map_err(io::Error::other)
+}
+
+/// Builds a synthetic JPEG bytestream simulating an image with specified dimensions and EXIF orientation tag (PG-116).
+///
+/// Generates a lightweight, valid JPEG header containing SOI, APP1 EXIF segment (Tag 0x0112),
+/// and SOF0 frame header with (width, height), without decompressing scanlines or inflating RAM.
+pub fn create_simulated_large_jpeg(width: u32, height: u32, orientation: ExifOrientation) -> Vec<u8> {
+    let mut tiff = Vec::new();
+    // TIFF Little Endian header
+    tiff.extend_from_slice(b"II\x2A\x00");
+    // Offset to IFD0 = 8
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    // Number of directory entries = 1
+    tiff.extend_from_slice(&1u16.to_le_bytes());
+    // Entry: tag 0x0112 (Orientation), type 3 (SHORT), count 1, value orientation
+    tiff.extend_from_slice(&0x0112u16.to_le_bytes());
+    tiff.extend_from_slice(&3u16.to_le_bytes());
+    tiff.extend_from_slice(&1u32.to_le_bytes());
+    tiff.extend_from_slice(&orientation.tag().to_le_bytes());
+    tiff.extend_from_slice(&[0u8, 0u8]); // padding for 4-byte value field
+    // Next IFD offset = 0
+    tiff.extend_from_slice(&0u32.to_le_bytes());
+
+    let mut jpeg = Vec::new();
+    jpeg.extend_from_slice(&[0xFF, 0xD8]); // SOI
+
+    // APP1 EXIF segment
+    jpeg.extend_from_slice(&[0xFF, 0xE1]);
+    let app1_len = (2 + 6 + tiff.len()) as u16;
+    jpeg.extend_from_slice(&app1_len.to_be_bytes());
+    jpeg.extend_from_slice(b"Exif\0\0");
+    jpeg.extend_from_slice(&tiff);
+
+    // SOF0 segment
+    jpeg.extend_from_slice(&[0xFF, 0xC0]);
+    let sof_len = (2 + 1 + 2 + 2 + 1) as u16; // 8 bytes
+    jpeg.extend_from_slice(&sof_len.to_be_bytes());
+    jpeg.push(8); // 8-bit precision
+    let clamped_h = height.min(65535) as u16;
+    let clamped_w = width.min(65535) as u16;
+    jpeg.extend_from_slice(&clamped_h.to_be_bytes());
+    jpeg.extend_from_slice(&clamped_w.to_be_bytes());
+    jpeg.push(3); // 3 components (YCbCr)
+
+    jpeg.extend_from_slice(&[0xFF, 0xD9]); // EOI
+    jpeg
+}
+
+/// Writes a synthetic JPEG fixture representing a large simulated image to disk (PG-116).
+pub fn write_simulated_large_jpeg(
+    path: &Path,
+    width: u32,
+    height: u32,
+    orientation: ExifOrientation,
+) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let bytes = create_simulated_large_jpeg(width, height, orientation);
+    fs::write(path, bytes)
+}
+
+/// Builds a synthetic PNG bytestream header simulating specified dimensions (PG-116).
+pub fn create_simulated_large_png(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+    bytes.extend_from_slice(&13u32.to_be_bytes());
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&width.to_be_bytes());
+    bytes.extend_from_slice(&height.to_be_bytes());
+    bytes.extend_from_slice(&[8, 6, 0, 0, 0]); // 8-bit RGBA
+    bytes.extend_from_slice(&[0, 0, 0, 0]); // CRC placeholder
+    bytes
+}
+
+/// Writes a synthetic PNG fixture representing a large simulated image header to disk (PG-116).
+pub fn write_simulated_large_png(path: &Path, width: u32, height: u32) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let bytes = create_simulated_large_png(width, height);
+    fs::write(path, bytes)
+}
+
+/// Creates a simulated JPEG file padded to a specific byte length (useful for decompression bomb testing).
+pub fn create_simulated_large_jpeg_with_size(
+    width: u32,
+    height: u32,
+    orientation: ExifOrientation,
+    target_file_size: usize,
+) -> Vec<u8> {
+    let mut bytes = create_simulated_large_jpeg(width, height, orientation);
+    while bytes.len() < target_file_size {
+        let eoi_pos = bytes.len() - 2;
+        let needed = target_file_size - bytes.len();
+        let chunk_data = (needed.saturating_sub(4)).min(65530).max(1);
+        let segment_len = (chunk_data + 2) as u16;
+        let mut com = Vec::with_capacity(segment_len as usize + 2);
+        com.extend_from_slice(&[0xFF, 0xFE]); // COM marker
+        com.extend_from_slice(&segment_len.to_be_bytes());
+        com.resize(segment_len as usize + 2, 0xAA);
+        bytes.splice(eoi_pos..eoi_pos, com);
+    }
+    bytes
 }
 
 /// Bounded worker pool producing thumbnails off the UI thread.
@@ -1057,7 +1623,9 @@ impl ThumbnailPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(test_standalone))]
     use native_gui_rs::backend::mock::MockBackend;
+    #[cfg(not(test_standalone))]
     use native_gui_rs::Ui;
     use std::time::{Duration, Instant};
 
@@ -1070,10 +1638,19 @@ mod tests {
     }
 
     fn token_and_proxy() -> (UiProxy, TaskToken) {
-        let mut ui = Ui::new(MockBackend::default());
-        let proxy = ui.task_proxy();
-        let token = proxy.start_task();
-        (proxy, token)
+        #[cfg(not(test_standalone))]
+        {
+            let mut ui = Ui::new(MockBackend::default());
+            let proxy = ui.task_proxy();
+            let token = proxy.start_task();
+            (proxy, token)
+        }
+        #[cfg(test_standalone)]
+        {
+            let proxy = UiProxy::new();
+            let token = proxy.start_task();
+            (proxy, token)
+        }
     }
 
     #[test]
@@ -1678,5 +2255,247 @@ mod tests {
         let corrupt_header = b"\xFF\xD8\xC0\x00\x02";
         let dim_result = probe_image_dimensions_from_bytes(corrupt_header);
         assert!(matches!(dim_result, Err(ThumbnailError::InvalidHeader)));
+    }
+
+    #[test]
+    fn b618_subsampling_factor_enum_s_in_1_2_4_8() {
+        // Factors 1, 2, 4, 8
+        assert_eq!(SubsamplingFactor::One.factor(), 1);
+        assert_eq!(SubsamplingFactor::Two.factor(), 2);
+        assert_eq!(SubsamplingFactor::Four.factor(), 4);
+        assert_eq!(SubsamplingFactor::Eight.factor(), 8);
+
+        // Memory reduction multipliers
+        assert_eq!(SubsamplingFactor::One.memory_reduction_factor(), 1);
+        assert_eq!(SubsamplingFactor::Two.memory_reduction_factor(), 4);
+        assert_eq!(SubsamplingFactor::Four.memory_reduction_factor(), 16);
+        assert_eq!(SubsamplingFactor::Eight.memory_reduction_factor(), 64);
+
+        // Ratios
+        assert_eq!(SubsamplingFactor::One.ratio(), 1.0);
+        assert_eq!(SubsamplingFactor::Two.ratio(), 0.5);
+        assert_eq!(SubsamplingFactor::Four.ratio(), 0.25);
+        assert_eq!(SubsamplingFactor::Eight.ratio(), 0.125);
+
+        // from_factor clamping
+        assert_eq!(SubsamplingFactor::from_factor(1), SubsamplingFactor::One);
+        assert_eq!(SubsamplingFactor::from_factor(2), SubsamplingFactor::Two);
+        assert_eq!(SubsamplingFactor::from_factor(3), SubsamplingFactor::Two);
+        assert_eq!(SubsamplingFactor::from_factor(4), SubsamplingFactor::Four);
+        assert_eq!(SubsamplingFactor::from_factor(7), SubsamplingFactor::Four);
+        assert_eq!(SubsamplingFactor::from_factor(8), SubsamplingFactor::Eight);
+        assert_eq!(SubsamplingFactor::from_factor(16), SubsamplingFactor::Eight);
+        assert_eq!(SubsamplingFactor::from_factor(64), SubsamplingFactor::Eight);
+
+        // Dimension scaling
+        assert_eq!(SubsamplingFactor::Eight.scale_dimensions(6000, 4000), (750, 500));
+        assert_eq!(SubsamplingFactor::Four.scale_dimensions(6000, 4000), (1500, 1000));
+        assert_eq!(SubsamplingFactor::Two.scale_dimensions(6000, 4000), (3000, 2000));
+        assert_eq!(SubsamplingFactor::One.scale_dimensions(6000, 4000), (6000, 4000));
+
+        // Subsampling predicate
+        assert!(!SubsamplingFactor::One.is_subsampled());
+        assert!(SubsamplingFactor::Two.is_subsampled());
+        assert!(SubsamplingFactor::Four.is_subsampled());
+        assert!(SubsamplingFactor::Eight.is_subsampled());
+    }
+
+    #[test]
+    fn b618_memory_ceiling_limits_and_buffer_bounds() {
+        // Constants verification per PG-116
+        assert_eq!(MAX_BUFFER_ALLOCATION_BYTES, 32 * 1024 * 1024);
+        assert_eq!(MAX_DOWNSCALED_DECODE_BUFFER_BYTES, 16 * 1024 * 1024);
+        assert_eq!(HARD_DIMENSION_CEILING, 8192);
+
+        // 6000x4000 full resolution RGBA8 is ~96 MB (exceeds 32 MB and 16 MB limits)
+        let uncompressed_6k = checked_buffer_size(6000, 4000, 4).expect("size");
+        assert_eq!(uncompressed_6k, 96_000_000);
+        assert!(uncompressed_6k > MAX_BUFFER_ALLOCATION_BYTES);
+
+        // With SubsamplingFactor::Eight (1/8 DCT downscale):
+        // Downscaled is 750x500 RGBA8 = 1.5 MB (safely bounded under 16 MB)
+        let s8 = SubsamplingFactor::Eight;
+        let buf_s8 = s8.required_buffer_size(6000, 4000, 4).expect("size");
+        assert_eq!(buf_s8, 750 * 500 * 4);
+        assert_eq!(buf_s8, 1_500_000);
+        assert!(buf_s8 < MAX_DOWNSCALED_DECODE_BUFFER_BYTES);
+        assert!(s8.is_within_ceiling(6000, 4000, 4, MAX_DOWNSCALED_DECODE_BUFFER_BYTES));
+
+        // Validation helper returns Ok with downscaled buffer size
+        let val_ok = validate_decode_memory_ceiling(
+            6000,
+            4000,
+            SubsamplingFactor::Eight,
+            4,
+            MAX_DOWNSCALED_DECODE_BUFFER_BYTES,
+        );
+        assert_eq!(val_ok, Ok(1_500_000));
+
+        // Full resolution without subsampling fails memory ceiling
+        let val_err = validate_decode_memory_ceiling(
+            6000,
+            4000,
+            SubsamplingFactor::One,
+            4,
+            MAX_DOWNSCALED_DECODE_BUFFER_BYTES,
+        );
+        assert!(matches!(val_err, Err(ThumbnailError::MemoryCeilingExceeded(_))));
+
+        // Checked arithmetic overflow protection
+        let overflow = checked_buffer_size(u32::MAX, u32::MAX, 4);
+        assert_eq!(overflow, None);
+    }
+
+    #[test]
+    fn b618_orientation_cover_crop_bounds_all_8_tags() {
+        // Source 6000x4000, target thumbnail 320x240 (aspect ratio 4:3)
+        // Tag 1 (Normal): visual is 6000x4000 (aspect 3:2 = 1.5).
+        // Since 1.5 > 1.333, width is cropped: 4000 * 320 / 240 = 5333.
+        // x offset is (6000 - 5333) / 2 = 333, y = 0.
+        let bounds_t1 = CoverCropBounds::compute(6000, 4000, ExifOrientation::Normal, 320, 240);
+        assert_eq!(bounds_t1.visual_dimensions, (6000, 4000));
+        assert_eq!(bounds_t1.visual_crop, CropRect::new(333, 0, 5333, 4000));
+        assert_eq!(bounds_t1.source_crop, CropRect::new(333, 0, 5333, 4000));
+        assert_eq!(bounds_t1.subsampling, SubsamplingFactor::Eight);
+
+        // Tag 6 (Rotate 90 CW): visual dimensions are swapped to 4000x6000 (portrait, aspect 0.667).
+        // Since 0.667 < 1.333, height is cropped: 4000 * 240 / 320 = 3000.
+        // y offset is (6000 - 3000) / 2 = 1500, x = 0.
+        let bounds_t6 = CoverCropBounds::compute(6000, 4000, ExifOrientation::Rotate90Cw, 320, 240);
+        assert_eq!(bounds_t6.visual_dimensions, (4000, 6000));
+        assert_eq!(bounds_t6.visual_crop, CropRect::new(0, 1500, 4000, 3000));
+        // Source crop is mapped back into raw 6000x4000 buffer:
+        // Visual (0..4000, 1500..4500) -> Source x in [1500, 4499], y in [0, 3999]
+        assert_eq!(bounds_t6.source_crop.x, 1500);
+        assert_eq!(bounds_t6.source_crop.y, 0);
+        assert_eq!(bounds_t6.source_crop.width, 3000);
+        assert_eq!(bounds_t6.source_crop.height, 4000);
+
+        // Tag 8 (Rotate 270 CW): visual is also 4000x6000, cropped to height 3000.
+        let bounds_t8 = CoverCropBounds::compute(6000, 4000, ExifOrientation::Rotate270Cw, 320, 240);
+        assert_eq!(bounds_t8.visual_crop, CropRect::new(0, 1500, 4000, 3000));
+        assert_eq!(bounds_t8.source_crop.width, 3000);
+        assert_eq!(bounds_t8.source_crop.height, 4000);
+
+        // Tag 3 (Rotate 180): visual is 6000x4000, width cropped to 5333.
+        let bounds_t3 = CoverCropBounds::compute(6000, 4000, ExifOrientation::Rotate180, 320, 240);
+        assert_eq!(bounds_t3.visual_crop, CropRect::new(333, 0, 5333, 4000));
+        assert_eq!(bounds_t3.source_crop.width, 5333);
+        assert_eq!(bounds_t3.source_crop.height, 4000);
+
+        // Verify all 8 tags compute valid within-bounds crop rectangles
+        let all_tags = [
+            ExifOrientation::Normal,
+            ExifOrientation::FlipHorizontal,
+            ExifOrientation::Rotate180,
+            ExifOrientation::FlipVertical,
+            ExifOrientation::Transpose,
+            ExifOrientation::Rotate90Cw,
+            ExifOrientation::Transverse,
+            ExifOrientation::Rotate270Cw,
+        ];
+
+        for orient in all_tags {
+            let b = CoverCropBounds::compute(6000, 4000, orient, 320, 240);
+            assert!(b.visual_crop.right() <= b.visual_dimensions.0);
+            assert!(b.visual_crop.bottom() <= b.visual_dimensions.1);
+            assert!(b.source_crop.right() <= 6000);
+            assert!(b.source_crop.bottom() <= 4000);
+            assert!(b.source_crop.area() > 0);
+        }
+    }
+
+    #[test]
+    fn b618_inverse_transform_roundtrip_all_orientations() {
+        let (w, h) = (600, 400);
+        let all_tags = [
+            ExifOrientation::Normal,
+            ExifOrientation::FlipHorizontal,
+            ExifOrientation::Rotate180,
+            ExifOrientation::FlipVertical,
+            ExifOrientation::Transpose,
+            ExifOrientation::Rotate90Cw,
+            ExifOrientation::Transverse,
+            ExifOrientation::Rotate270Cw,
+        ];
+
+        let sample_points = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (123, 234)];
+
+        for orient in all_tags {
+            for (sx, sy) in sample_points {
+                let (vx, vy) = orient.transform_coordinate(sx, sy, w, h);
+                let (rx, ry) = orient.inverse_transform_coordinate(vx, vy, w, h);
+                assert_eq!(
+                    (rx, ry),
+                    (sx, sy),
+                    "Orientation {:?} failed roundtrip for ({sx}, {sy}) -> ({vx}, {vy}) -> ({rx}, {ry})",
+                    orient
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn b618_fixture_test_generator_simulated_large_images() {
+        let root = temp_root("fixture-gen");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("create dir");
+
+        // 1. Generate simulated 8192x8192 JPEG with Orientation Tag 6
+        let jpeg_path = root.join("simulated_8k_tag6.jpg");
+        write_simulated_large_jpeg(&jpeg_path, 8192, 8192, ExifOrientation::Rotate90Cw)
+            .expect("write simulated jpeg");
+
+        assert!(jpeg_path.exists());
+        let meta = fs::metadata(&jpeg_path).expect("metadata");
+        assert!(meta.len() < 1024, "simulated JPEG file is lightweight (< 1 KB)");
+
+        // Probe header
+        let header = probe_image_header(&jpeg_path).expect("probe simulated jpeg");
+        assert_eq!(header.width, 8192);
+        assert_eq!(header.height, 8192);
+        assert_eq!(header.orientation, ExifOrientation::Rotate90Cw);
+
+        // 2. Generate simulated PNG
+        let png_path = root.join("simulated_6k.png");
+        write_simulated_large_png(&png_path, 6000, 4000).expect("write simulated png");
+        let png_dims = probe_image_dimensions_from_bytes(&fs::read(&png_path).expect("read"))
+            .expect("probe png dims");
+        assert_eq!(png_dims, (6000, 4000));
+
+        // 3. Decompression bomb threshold testing:
+        // Huge dimensions (60,000 x 60,000) with small file (< 100 KB) is rejected
+        let small_bomb_bytes = create_simulated_large_jpeg(60000, 60000, ExifOrientation::Normal);
+        assert!(small_bomb_bytes.len() < (DECOMPRESSION_BOMB_MIN_FILE_SIZE as usize));
+        let bomb_val = validate_dimensions(60000, 60000, small_bomb_bytes.len() as u64, 100000);
+        assert_eq!(bomb_val, Err(ThumbnailError::ImageExceedsSafeDimensionLimit));
+
+        // Padded file >= 100 KB with safe dimensions passes
+        let padded_safe = create_simulated_large_jpeg_with_size(
+            4000,
+            3000,
+            ExifOrientation::Normal,
+            120 * 1024,
+        );
+        assert!(padded_safe.len() >= 100 * 1024);
+        let safe_val = validate_dimensions(4000, 3000, padded_safe.len() as u64, 8192);
+        assert_eq!(safe_val, Ok(()));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn b618_subsampled_cover_crop_execution() {
+        let bounds = CoverCropBounds::compute(6000, 4000, ExifOrientation::Normal, 320, 240);
+        assert_eq!(bounds.subsampling, SubsamplingFactor::Eight);
+
+        let sub_source = bounds.subsampled_source_crop();
+        assert_eq!(sub_source.x, 333 / 8);
+        assert_eq!(sub_source.y, 0);
+        assert_eq!(sub_source.width, 5333 / 8);
+        assert_eq!(sub_source.height, 4000 / 8);
+
+        let est_bytes = bounds.estimated_source_crop_buffer_bytes(4);
+        assert!(est_bytes <= MAX_DOWNSCALED_DECODE_BUFFER_BYTES);
     }
 }
