@@ -47,6 +47,8 @@ pub enum PaintError {
     TooLarge { width: u32, height: u32 },
     /// Raw buffer length does not match the dimensions.
     BufferSize { expected: usize, actual: usize },
+    /// No selection active for operations requiring a selection (e.g. crop).
+    NoSelection,
 }
 
 impl std::fmt::Display for PaintError {
@@ -66,6 +68,7 @@ impl std::fmt::Display for PaintError {
                 formatter,
                 "pixel buffer has {actual} bytes but {expected} were expected"
             ),
+            PaintError::NoSelection => write!(formatter, "no selection active"),
         }
     }
 }
@@ -227,6 +230,86 @@ impl Rgba8Image {
         self.pixels[offset..offset + 4].copy_from_slice(&rgba);
         true
     }
+
+    /// Replaces the pixel buffer and dimensions of this image (used by canvas crop/resize undo/redo).
+    pub fn replace_with(
+        &mut self,
+        width: u32,
+        height: u32,
+        pixels: Vec<u8>,
+    ) -> Result<(), PaintError> {
+        validate_dimensions(width, height)?;
+        let expected = width as usize * height as usize * 4;
+        if pixels.len() != expected {
+            return Err(PaintError::BufferSize {
+                expected,
+                actual: pixels.len(),
+            });
+        }
+        self.width = width;
+        self.height = height;
+        self.pixels = pixels;
+        Ok(())
+    }
+
+    /// Extracts a sub-rectangle of this image, clamped to canvas bounds.
+    pub fn sub_image(&self, rect: SelectionRect) -> Result<Self, PaintError> {
+        let Some(clamped) = rect.clamp_to(self.width, self.height) else {
+            return Err(PaintError::InvalidDimensions {
+                width: 0,
+                height: 0,
+            });
+        };
+        validate_dimensions(clamped.width, clamped.height)?;
+        let mut pixels = Vec::with_capacity((clamped.width * clamped.height * 4) as usize);
+        let stride = self.width as usize;
+        for row in 0..clamped.height as usize {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + clamped.width as usize * 4;
+            pixels.extend_from_slice(&self.pixels[start..end]);
+        }
+        Self::from_pixels(clamped.width, clamped.height, pixels)
+    }
+
+    /// Blits a raw RGBA8 rectangle onto this image at `(dest_x, dest_y)`.
+    pub fn blit_pixels(
+        &mut self,
+        src_pixels: &[u8],
+        src_w: u32,
+        src_h: u32,
+        dest_x: i32,
+        dest_y: i32,
+    ) {
+        let src_width = src_w as i32;
+        let src_height = src_h as i32;
+        let dst_width = self.width as i32;
+        let dst_height = self.height as i32;
+
+        let start_x = dest_x.max(0);
+        let start_y = dest_y.max(0);
+        let end_x = (dest_x + src_width).min(dst_width);
+        let end_y = (dest_y + src_height).min(dst_height);
+
+        if start_x >= end_x || start_y >= end_y {
+            return;
+        }
+
+        for y in start_y..end_y {
+            let src_row = (y - dest_y) as usize;
+            let dst_row = y as usize;
+            let src_col = (start_x - dest_x) as usize;
+            let copy_width = (end_x - start_x) as usize;
+
+            let src_start = (src_row * src_w as usize + src_col) * 4;
+            let src_end = src_start + copy_width * 4;
+
+            let dst_start = (dst_row * self.width as usize + start_x as usize) * 4;
+            let dst_end = dst_start + copy_width * 4;
+
+            self.pixels[dst_start..dst_end].copy_from_slice(&src_pixels[src_start..src_end]);
+        }
+    }
 }
 
 /// Rectangle of pixels that changed, used for canvas damage invalidation.
@@ -236,6 +319,221 @@ pub struct DirtyRect {
     pub y: u32,
     pub width: u32,
     pub height: u32,
+}
+
+/// Rectangular selection area on the canvas (PA-103).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SelectionRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl SelectionRect {
+    /// Creates a selection rectangle with explicit origin and dimensions.
+    pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
+        Self { x, y, width, height }
+    }
+
+    /// Creates a selection rectangle normalized from two coordinate points
+    /// (inclusive of endpoints).
+    pub fn from_points(p1: (i32, i32), p2: (i32, i32)) -> Self {
+        let left = p1.0.min(p2.0);
+        let top = p1.1.min(p2.1);
+        let right = p1.0.max(p2.0);
+        let bottom = p1.1.max(p2.1);
+        Self {
+            x: left,
+            y: top,
+            width: (right - left + 1) as u32,
+            height: (bottom - top + 1) as u32,
+        }
+    }
+
+    /// Rightmost x coordinate (inclusive).
+    pub fn right(&self) -> i32 {
+        self.x + self.width.saturating_sub(1) as i32
+    }
+
+    /// Bottommost y coordinate (inclusive).
+    pub fn bottom(&self) -> i32 {
+        self.y + self.height.saturating_sub(1) as i32
+    }
+
+    /// Area in pixels.
+    pub fn area(&self) -> u64 {
+        u64::from(self.width) * u64::from(self.height)
+    }
+
+    /// Whether width or height is zero.
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+
+    /// Returns true if the coordinate is within the selection rectangle.
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        if self.is_empty() {
+            return false;
+        }
+        x >= self.x
+            && x < self.x + self.width as i32
+            && y >= self.y
+            && y < self.y + self.height as i32
+    }
+
+    /// Clamps the selection rectangle to the canvas boundaries `0..canvas_width` and `0..canvas_height`.
+    /// Returns `None` if the intersection has zero area.
+    pub fn clamp_to(&self, canvas_width: u32, canvas_height: u32) -> Option<SelectionRect> {
+        if self.is_empty() || canvas_width == 0 || canvas_height == 0 {
+            return None;
+        }
+        let left = self.x.max(0);
+        let top = self.y.max(0);
+        let right = (self.x + self.width as i32).min(canvas_width as i32);
+        let bottom = (self.y + self.height as i32).min(canvas_height as i32);
+
+        if left < right && top < bottom {
+            Some(SelectionRect {
+                x: left,
+                y: top,
+                width: (right - left) as u32,
+                height: (bottom - top) as u32,
+            })
+        } else {
+            None
+        }
+    }
+
+    /// Converts into a [`DirtyRect`] if the rectangle has non-zero size and non-negative origin.
+    pub fn to_dirty_rect(&self) -> Option<DirtyRect> {
+        if self.is_empty() || self.x < 0 || self.y < 0 {
+            None
+        } else {
+            Some(DirtyRect {
+                x: self.x as u32,
+                y: self.y as u32,
+                width: self.width,
+                height: self.height,
+            })
+        }
+    }
+
+    /// Shifts the rectangle origin by `(dx, dy)`.
+    pub fn translate(&self, dx: i32, dy: i32) -> Self {
+        Self {
+            x: self.x + dx,
+            y: self.y + dy,
+            width: self.width,
+            height: self.height,
+        }
+    }
+}
+
+/// Marquee selection state machine (PA-103).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum SelectionState {
+    /// No selection active.
+    #[default]
+    None,
+    /// Dragging a marquee to define a new selection rectangle.
+    Defining {
+        /// Drag origin where mouse-down occurred.
+        origin: (i32, i32),
+        /// Current mouse pointer coordinate.
+        current: (i32, i32),
+        /// Computed selection rectangle.
+        rect: SelectionRect,
+    },
+    /// A selection rectangle is established on the canvas.
+    Selected {
+        rect: SelectionRect,
+    },
+    /// A selection has been lifted from the canvas and is floating
+    /// (can be translated or transformed before committing).
+    Floating {
+        /// Original location on the canvas before lifting.
+        original_rect: SelectionRect,
+        /// Current location of the floating layer.
+        current_rect: SelectionRect,
+        /// RGBA8 pixel contents of the floating selection.
+        pixels: Vec<u8>,
+    },
+}
+
+impl SelectionState {
+    /// Helper to construct a `Defining` state from two points.
+    pub fn defining(origin: (i32, i32), current: (i32, i32)) -> Self {
+        Self::Defining {
+            origin,
+            current,
+            rect: SelectionRect::from_points(origin, current),
+        }
+    }
+
+    /// Helper to construct a `Selected` state.
+    pub fn selected(rect: SelectionRect) -> Self {
+        Self::Selected { rect }
+    }
+
+    /// Helper to construct a `Floating` state.
+    pub fn floating(
+        original_rect: SelectionRect,
+        current_rect: SelectionRect,
+        pixels: Vec<u8>,
+    ) -> Self {
+        Self::Floating {
+            original_rect,
+            current_rect,
+            pixels,
+        }
+    }
+
+    /// Returns the active selection rectangle if any.
+    pub fn rect(&self) -> Option<SelectionRect> {
+        match self {
+            SelectionState::None => None,
+            SelectionState::Defining { rect, .. } => Some(*rect),
+            SelectionState::Selected { rect } => Some(*rect),
+            SelectionState::Floating { current_rect, .. } => Some(*current_rect),
+        }
+    }
+
+    /// Whether there is an active selection (defining, selected, or floating).
+    pub fn is_active(&self) -> bool {
+        !matches!(self, SelectionState::None)
+    }
+
+    /// Whether a selection is defined or floating.
+    pub fn has_selection(&self) -> bool {
+        matches!(
+            self,
+            SelectionState::Selected { .. } | SelectionState::Floating { .. }
+        )
+    }
+
+    /// Whether the selection is in `Defining` state.
+    pub fn is_defining(&self) -> bool {
+        matches!(self, SelectionState::Defining { .. })
+    }
+
+    /// Whether the selection is in `Selected` state.
+    pub fn is_selected(&self) -> bool {
+        matches!(self, SelectionState::Selected { .. })
+    }
+
+    /// Whether the selection is in `Floating` state.
+    pub fn is_floating(&self) -> bool {
+        matches!(self, SelectionState::Floating { .. })
+    }
+
+    /// Returns borrowed floating pixel bytes if in `Floating` state.
+    pub fn floating_pixels(&self) -> Option<&[u8]> {
+        match self {
+            SelectionState::Floating { pixels, .. } => Some(pixels.as_slice()),
+            _ => None,
+        }
+    }
 }
 
 /// Drawing tools.
@@ -248,6 +546,7 @@ pub enum PaintTool {
     Ellipse,
     FloodFill,
     Eyedropper,
+    Select,
 }
 
 impl PaintTool {
@@ -261,11 +560,12 @@ impl PaintTool {
             PaintTool::Ellipse => "Ellipse",
             PaintTool::FloodFill => "Fill",
             PaintTool::Eyedropper => "Picker",
+            PaintTool::Select => "Select",
         }
     }
 
     /// Every tool, in toolbar order.
-    pub fn all() -> [PaintTool; 7] {
+    pub fn all() -> [PaintTool; 8] {
         [
             PaintTool::Pencil,
             PaintTool::Eraser,
@@ -274,6 +574,7 @@ impl PaintTool {
             PaintTool::Ellipse,
             PaintTool::FloodFill,
             PaintTool::Eyedropper,
+            PaintTool::Select,
         ]
     }
 }
