@@ -11,6 +11,7 @@ use native_gui_rs::{Backend, ContainerDirection, GuiResult, Ui, WidgetId};
 /// Proportional ratios for the left-column lists within available height.
 pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;
 pub const TREE_HEIGHT_RATIO: f32 = 0.35;
+#[allow(dead_code)]
 pub const RECENTS_HEIGHT_RATIO: f32 = 0.20;
 
 /// Uniform spacing between list controls in the left column.
