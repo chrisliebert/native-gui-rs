@@ -56,6 +56,7 @@ fn main() {
 
     automatic_flow_layout(&mut ui);
     link_and_toolbar_affordances(&mut ui);
+    separator_and_grid_stacking(&mut ui);
 }
 
 /// B-650: AppKit has no box layout, so the backend flows a container's
@@ -144,6 +145,45 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     assert!(items[1].1, "icon tool carries its image");
 
     ui.remove(window).expect("remove links window");
+}
+
+/// B-652: a separator flows as a full-width 1 pt rule between its
+/// neighbours (a full-height rule in a row), and a data grid's status
+/// label sits below the grid rather than over its header.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
+    let window = ui.create(WidgetKind::Window, Some("Rules")).expect("window");
+    ui.set_size(window, 400, 300).expect("window size");
+    let root = ui.create(WidgetKind::Container, None).expect("root");
+    let above = ui.create(WidgetKind::Label, Some("Above")).expect("above");
+    let rule = ui.create(WidgetKind::Separator, None).expect("rule");
+    let below = ui.create(WidgetKind::Label, Some("Below")).expect("below");
+    let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+    let status = ui.create(WidgetKind::Label, Some("Status")).expect("status");
+    ui.attach(window, root).expect("attach root");
+    for child in [above, rule, below, grid, status] {
+        ui.attach(root, child).expect("attach child");
+    }
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+    let (_, ay, _, ah) = frame(ui, above);
+    let (rx, ry, rw, rh) = frame(ui, rule);
+    let (_, by, _, bh) = frame(ui, below);
+    let (_, gy, _, gh) = frame(ui, grid);
+    let (_, sy, _, _) = frame(ui, status);
+    assert_eq!((rx, rw, rh), (0, 400, 1), "separator spans the container");
+    assert_eq!(ry, ay + ah + 8, "separator flows below the top label");
+    assert_eq!(by, ry + rh + 8, "bottom label flows below the separator");
+    assert_eq!(gy, by + bh + 8);
+    assert!(gh > 0);
+    assert_eq!(sy, gy + gh + 8, "status label sits below the grid");
+
+    ui.set_container_direction(root, nrg::ContainerDirection::Horizontal)
+        .expect("direction");
+    let (_, ry, rw, rh) = frame(ui, rule);
+    assert_eq!((ry, rw, rh), (0, 1, 300), "separator in a row is a vertical rule");
+
+    ui.remove(window).expect("remove rules window");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
