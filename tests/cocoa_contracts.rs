@@ -1,7 +1,7 @@
 #![cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 
-use native_gui_rs::backend::macos_cocoa::CocoaBackend;
-use native_gui_rs::{GuiError, Ui, WidgetKind};
+use nrg::backend::macos_cocoa::MacosBackend;
+use nrg::{GuiError, Ui, WidgetKind};
 
 /// THEOREM-001b (B-529): Cocoa native contract verification.
 ///
@@ -11,7 +11,7 @@ use native_gui_rs::{GuiError, Ui, WidgetKind};
 /// native surface only.
 #[test]
 fn cocoa_native_contract_invariants() {
-    let backend = CocoaBackend::new().expect("create backend");
+    let backend = MacosBackend::new().expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui.create(WidgetKind::Window, Some("Native Contracts")).expect("create window");
