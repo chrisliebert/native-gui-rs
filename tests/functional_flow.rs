@@ -2495,3 +2495,379 @@ fn functional_multiple_layout_roots_recompute_independently() {
         Some((120, 32))
     );
 }
+
+/// Theorem 3 / B-681: Bounded Task Liveness and headless event-loop wake drainage.
+///
+/// Verifies that:
+/// 1. `MockBackend`'s wake hook reliably unblocks `ui.wait_event()` when background
+///    worker threads post commands through `ui.task_proxy()`.
+/// 2. Both `ui.wait_event()` and `ui.poll_event()` consume the internal
+///    `UiEvent::TasksPending` wake marker cleanly and never leak it to application code.
+/// 3. Queued widget mutations and task lifecycle events from multiple concurrent
+///    worker threads are drained deterministically without loss or corruption.
+#[test]
+fn functional_async_proxy_task_drainage_and_wake_liveness() {
+    use std::collections::HashSet;
+    use std::sync::{Arc, Barrier, Mutex};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Liveness Test")).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("idle")).unwrap();
+    let progress = ui.create(WidgetKind::ProgressBar, None).unwrap();
+    let checkbox = ui.create(WidgetKind::Checkbox, Some("Worker Active")).unwrap();
+    ui.attach(window, label).unwrap();
+    ui.attach(window, progress).unwrap();
+    ui.attach(window, checkbox).unwrap();
+    ui.show(window).unwrap();
+
+    let proxy = ui.task_proxy();
+    assert_eq!(proxy.capacity(), 256);
+
+    // --- Phase 1: Pure wait_event wake liveness ---
+    // Background worker sleeps briefly, then posts a mutation and a finish token.
+    // The UI thread blocks in wait_event(); it must be unblocked by the wake signal
+    // promptly (without busy-looping or timing out) and must return the TaskEvent,
+    // NOT the internal TasksPending marker.
+    {
+        let worker_proxy = proxy.clone();
+        let wake_token = worker_proxy.start_task();
+        let wake_id = wake_token.id();
+
+        let worker = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(20));
+            worker_proxy
+                .set_text(label, "woken_by_worker")
+                .expect("set_text");
+            worker_proxy
+                .finish_lossless(&wake_token, Duration::from_secs(5))
+                .expect("finish_lossless");
+        });
+
+        let start = Instant::now();
+        let event = ui.wait_event().expect("wait_event should wake");
+        let elapsed = start.elapsed();
+
+        assert!(
+            elapsed < Duration::from_secs(5),
+            "wait_event wake hook should unblock promptly: elapsed={:?}",
+            elapsed
+        );
+        assert!(
+            !matches!(event, UiEvent::TasksPending),
+            "internal TasksPending marker must never leak to application code"
+        );
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Finished { task: wake_id }),
+            "expected finished task event from worker"
+        );
+
+        // Verify the mutation posted alongside the completion was applied during drainage
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("woken_by_worker")
+        );
+
+        worker.join().expect("phase 1 worker join");
+    }
+
+    // --- Phase 2: Multi-threaded worker queue drainage & wake liveness under load ---
+    // Spawn multiple worker threads concurrently submitting mutations, progress telemetry,
+    // and completion tokens. The UI thread pumps using both wait_event and poll_event.
+    const WORKERS: usize = 4;
+    const TASKS_PER_WORKER: usize = 25;
+    const TOTAL_TASKS: usize = WORKERS * TASKS_PER_WORKER;
+
+    let barrier = Arc::new(Barrier::new(WORKERS + 1));
+    let expected_task_ids = Arc::new(Mutex::new(HashSet::new()));
+    let mut worker_handles = Vec::with_capacity(WORKERS);
+
+    for worker_idx in 0..WORKERS {
+        let worker_proxy = proxy.clone();
+        let worker_barrier = Arc::clone(&barrier);
+        let worker_expected_ids = Arc::clone(&expected_task_ids);
+
+        let handle = thread::spawn(move || {
+            worker_barrier.wait();
+            for task_num in 0..TASKS_PER_WORKER {
+                let token = worker_proxy.start_task();
+                worker_expected_ids
+                    .lock()
+                    .unwrap()
+                    .insert(token.id());
+
+                // Post widget mutations via lossless path to guarantee application
+                let val = ((worker_idx * TASKS_PER_WORKER + task_num) % 100) as i32;
+                worker_proxy
+                    .send_lossless(
+                        TaskCommand::SetValue {
+                            widget_id: progress,
+                            value: val,
+                        },
+                        Duration::from_secs(5),
+                    )
+                    .expect("lossless set_value");
+
+                worker_proxy
+                    .send_lossless(
+                        TaskCommand::SetChecked {
+                            widget_id: checkbox,
+                            checked: task_num % 2 == 0,
+                        },
+                        Duration::from_secs(5),
+                    )
+                    .expect("lossless set_checked");
+
+                // Post lossy progress sample (telemetry can drop under pressure per Theorem 3)
+                let _ = worker_proxy.progress(&token, (task_num as f64) * 4.0);
+
+                // Post lossless completion
+                worker_proxy
+                    .finish_lossless(&token, Duration::from_secs(10))
+                    .expect("finish_lossless must succeed");
+
+                // Small yield to interleave with other workers and UI drain
+                if task_num % 5 == 0 {
+                    thread::yield_now();
+                }
+            }
+        });
+        worker_handles.push(handle);
+    }
+
+    // Release all workers simultaneously
+    barrier.wait();
+
+    let mut finished_tasks = HashSet::new();
+    let mut progress_count = 0usize;
+    let deadline = Instant::now() + Duration::from_secs(10);
+
+    // Pump events until all worker tasks have finished:
+    // Idiomatic GUI loop: drain pending queue via poll_event(), then wait_event() when empty
+    while finished_tasks.len() < TOTAL_TASKS && Instant::now() < deadline {
+        while let Some(event) = ui.poll_event().expect("poll_event failed") {
+            assert!(
+                !matches!(event, UiEvent::TasksPending),
+                "TasksPending wake marker leaked during poll_event"
+            );
+
+            match event {
+                UiEvent::Task(TaskEvent::Finished { task }) => {
+                    finished_tasks.insert(task);
+                }
+                UiEvent::Task(TaskEvent::Progress { .. }) => {
+                    progress_count += 1;
+                }
+                other => {
+                    panic!("unexpected event during task drainage: {:?}", other);
+                }
+            }
+        }
+
+        if finished_tasks.len() < TOTAL_TASKS {
+            let event = ui.wait_event().expect("wait_event failed");
+            assert!(
+                !matches!(event, UiEvent::TasksPending),
+                "TasksPending wake marker leaked during wait_event"
+            );
+
+            match event {
+                UiEvent::Task(TaskEvent::Finished { task }) => {
+                    finished_tasks.insert(task);
+                }
+                UiEvent::Task(TaskEvent::Progress { .. }) => {
+                    progress_count += 1;
+                }
+                other => {
+                    panic!("unexpected event during task drainage: {:?}", other);
+                }
+            }
+        }
+    }
+
+    for handle in worker_handles {
+        handle.join().expect("worker handle join");
+    }
+
+    // Drain any remaining events in the mailbox
+    while let Some(event) = ui.poll_event().expect("poll_event drain") {
+        assert!(
+            !matches!(event, UiEvent::TasksPending),
+            "TasksPending marker leaked in trailing drain"
+        );
+        match event {
+            UiEvent::Task(TaskEvent::Finished { task }) => {
+                finished_tasks.insert(task);
+            }
+            UiEvent::Task(TaskEvent::Progress { .. }) => {
+                progress_count += 1;
+            }
+            other => panic!("unexpected trailing event: {:?}", other),
+        }
+    }
+
+    let all_expected = expected_task_ids.lock().unwrap().clone();
+    assert_eq!(
+        finished_tasks.len(),
+        TOTAL_TASKS,
+        "every worker task must be drained and finished: received {} of {}",
+        finished_tasks.len(),
+        TOTAL_TASKS
+    );
+    assert_eq!(
+        finished_tasks, all_expected,
+        "set of finished tasks must exactly match set of started tasks"
+    );
+    assert!(
+        progress_count > 0,
+        "some progress telemetry should have been received"
+    );
+
+    // Verify widget spec mutations were applied
+    assert!(ui.widget(progress).and_then(|spec| spec.value).is_some());
+
+    // Final poll must be empty
+    assert_eq!(ui.poll_event().expect("final poll"), None);
+}
+
+/// Theorem 3.1 / B-681: TaskToken contention, atomic TaskId allocation uniqueness,
+/// and lossless task completion under queue pressure.
+///
+/// Verifies:
+/// 1. `UiProxy::start_task` under multi-threaded contention allocates strictly unique
+///    `TaskId`s without races or duplicates.
+/// 2. `TaskToken` cancellation (`token.cancel()`, `token.is_cancelled()`) operates
+///    thread-safely across producers and consumers.
+/// 3. Both `finish_lossless` and `fail_lossless` complete deterministically with zero
+///    dropped messages under channel saturation and thread contention.
+#[test]
+fn functional_async_proxy_start_task_contention_and_token_completion() {
+    use native_gui_rs::async_ui::TaskId;
+    use std::collections::HashSet;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let proxy = ui.task_proxy();
+
+    const THREADS: usize = 8;
+    const TASKS_PER_THREAD: usize = 50;
+    const TOTAL_TASKS: usize = THREADS * TASKS_PER_THREAD; // 400 tasks > capacity (256)
+    const CANCEL_INTERVAL: usize = 5;
+    const CANCELLED_PER_THREAD: usize = TASKS_PER_THREAD / CANCEL_INTERVAL; // 10 per thread
+    const EXPECTED_CANCELLED: usize = THREADS * CANCELLED_PER_THREAD; // 80
+    const EXPECTED_FINISHED: usize = TOTAL_TASKS - EXPECTED_CANCELLED; // 320
+
+    let barrier = Arc::new(Barrier::new(THREADS + 1));
+    let mut worker_handles = Vec::with_capacity(THREADS);
+
+    for _ in 0..THREADS {
+        let worker_proxy = proxy.clone();
+        let worker_barrier = Arc::clone(&barrier);
+
+        let handle = thread::spawn(move || {
+            worker_barrier.wait();
+            let mut thread_generated_ids = Vec::with_capacity(TASKS_PER_THREAD);
+            let mut thread_cancelled_ids = HashSet::new();
+
+            for i in 0..TASKS_PER_THREAD {
+                let token = worker_proxy.start_task();
+                let task_id = token.id();
+                thread_generated_ids.push(task_id);
+
+                // Cancel 1 out of 5 tasks (20%)
+                if i % CANCEL_INTERVAL == 0 {
+                    token.cancel();
+                    assert!(token.is_cancelled(), "token must report cancelled state");
+                    thread_cancelled_ids.insert(task_id);
+                    worker_proxy
+                        .fail_lossless(&token, "cancelled by token", Duration::from_secs(10))
+                        .expect("fail_lossless accepted");
+                } else {
+                    assert!(!token.is_cancelled(), "token must not be cancelled");
+                    worker_proxy
+                        .finish_lossless(&token, Duration::from_secs(10))
+                        .expect("finish_lossless accepted");
+                }
+            }
+            (thread_generated_ids, thread_cancelled_ids)
+        });
+        worker_handles.push(handle);
+    }
+
+    // Release all 8 threads simultaneously to create high contention on next_task atomic
+    // and the bounded channel
+    barrier.wait();
+
+    let mut finished_set = HashSet::new();
+    let mut failed_set = HashSet::new();
+    let deadline = Instant::now() + Duration::from_secs(15);
+
+    while (finished_set.len() + failed_set.len()) < TOTAL_TASKS && Instant::now() < deadline {
+        let event = ui.wait_event().expect("wait_event should not fail");
+        assert!(
+            !matches!(event, UiEvent::TasksPending),
+            "TasksPending marker leaked during contention drain"
+        );
+        match event {
+            UiEvent::Task(TaskEvent::Finished { task }) => {
+                let is_new = finished_set.insert(task);
+                assert!(is_new, "duplicate finished task event received: {:?}", task);
+            }
+            UiEvent::Task(TaskEvent::Failed { task, message }) => {
+                assert_eq!(message, "cancelled by token");
+                let is_new = failed_set.insert(task);
+                assert!(is_new, "duplicate failed task event received: {:?}", task);
+            }
+            other => panic!("unexpected event during contention drain: {:?}", other),
+        }
+    }
+
+    let mut all_generated_ids = Vec::with_capacity(TOTAL_TASKS);
+    let mut all_cancelled_ids = HashSet::new();
+
+    for handle in worker_handles {
+        let (gen_ids, cancel_ids) = handle.join().expect("thread join");
+        all_generated_ids.extend(gen_ids);
+        all_cancelled_ids.extend(cancel_ids);
+    }
+
+    // 1. Verify exact count
+    assert_eq!(all_generated_ids.len(), TOTAL_TASKS);
+
+    // 2. Verify all generated TaskIds are strictly unique (atomic contention safety)
+    let unique_generated: HashSet<TaskId> = all_generated_ids.iter().copied().collect();
+    assert_eq!(
+        unique_generated.len(),
+        TOTAL_TASKS,
+        "start_task must produce strictly unique TaskIds under contention: expected {}, got {}",
+        TOTAL_TASKS,
+        unique_generated.len()
+    );
+
+    // 3. Verify exactly 80 failed (cancelled) and 320 finished
+    assert_eq!(all_cancelled_ids.len(), EXPECTED_CANCELLED);
+    assert_eq!(failed_set.len(), EXPECTED_CANCELLED);
+    assert_eq!(finished_set.len(), EXPECTED_FINISHED);
+
+    // 4. Verify sets match exactly
+    assert_eq!(failed_set, all_cancelled_ids);
+    assert!(
+        finished_set.is_disjoint(&failed_set),
+        "finished and failed task sets must be disjoint"
+    );
+    let all_completed: HashSet<TaskId> = finished_set.union(&failed_set).copied().collect();
+    assert_eq!(
+        all_completed, unique_generated,
+        "all started tasks must complete either as Finished or Failed"
+    );
+
+    // 5. Verify mailbox is completely empty
+    assert_eq!(ui.poll_event().expect("poll empty"), None);
+}
