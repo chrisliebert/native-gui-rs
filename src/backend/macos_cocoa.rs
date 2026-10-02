@@ -243,6 +243,10 @@ const NS_DRAG_OPERATION_NONE: u64 = 0;
 const NS_DRAG_OPERATION_MOVE: u64 = 16;
 /// `NSTableViewGridStyleMask` solid horizontal + vertical grid lines.
 const NS_TABLE_GRID_LINES: u64 = 3;
+/// `NSBezelBorder`: the scroll-view frame Interface Builder gives tables and
+/// text views. AppKit's `NSNoBorder` default leaves an empty list or text
+/// area invisible on the white window background of current macOS (B-654).
+const NS_BEZEL_BORDER: u64 = 2;
 /// `NSTableViewAnimationEffectNone`: keyed row splices (DX-009) apply
 /// structurally without animating.
 const NS_TABLE_ANIMATION_NONE: u64 = 0;
@@ -1345,6 +1349,23 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
     let _: () = msg_send![alert, release];
     release_object(message_text);
     release_object(ok);
+}
+
+/// Gives a canvas a soft page shadow (Preview's document idiom) so its
+/// bounds stay visible on the white window background of current macOS
+/// without painting over any of its pixels (B-654).
+unsafe fn apply_canvas_page_shadow(view: id) {
+    unsafe {
+        let shadow: id = msg_send![class!(NSShadow), alloc];
+        let shadow: id = msg_send![shadow, init];
+        let color: id = msg_send![class!(NSColor), colorWithWhite: 0.0f64, alpha: 0.35f64];
+        let _: () = msg_send![shadow, setShadowColor: color];
+        let _: () = msg_send![shadow, setShadowBlurRadius: 3.0f64];
+        let _: () = msg_send![shadow, setShadowOffset: NSSize::new(0.0, -1.0)];
+        let _: () = msg_send![view, setWantsLayer: YES];
+        let _: () = msg_send![view, setShadow: shadow];
+        release_object(shadow);
+    }
 }
 
 /// Draws the owning widget's scene; registered as `drawRect:` on
@@ -3864,6 +3885,7 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         msg_send![table, initWithFrame: rect]
     };
     let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+    let _: () = msg_send![scroll, setBorderType: NS_BEZEL_BORDER];
     let _: () = msg_send![table, setHeaderView: nil];
     let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
     let _: () = msg_send![table, setAllowsEmptySelection: YES];
@@ -4270,6 +4292,32 @@ impl MacosBackend {
         unsafe {
             let rows: i64 = msg_send![table, numberOfRows];
             Some(rows.max(0) as usize)
+        }
+    }
+
+    /// Whether a list, grid, tree, text area, or canvas draws a visible
+    /// native boundary: a bezel-bordered scroll view, or the canvas page
+    /// shadow. A verification hook for native contract tests (B-654);
+    /// `None` for other widgets.
+    #[doc(hidden)]
+    pub fn native_has_boundary(&self, widget_id: WidgetId) -> Option<bool> {
+        let entry = self.widgets.get(&widget_id)?;
+        unsafe {
+            match entry.kind {
+                WidgetKind::ListView
+                | WidgetKind::DataList
+                | WidgetKind::DataGrid
+                | WidgetKind::TreeView
+                | WidgetKind::TextArea => {
+                    let border: u64 = msg_send![entry.view, borderType];
+                    Some(border == NS_BEZEL_BORDER)
+                }
+                WidgetKind::Canvas => {
+                    let shadow: id = msg_send![entry.view, shadow];
+                    Some(shadow != nil)
+                }
+                _ => None,
+            }
         }
     }
 
@@ -5548,6 +5596,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let scroll: id = msg_send![class!(NSScrollView), alloc];
             let scroll: id = msg_send![scroll, initWithFrame: rect];
             let _: () = msg_send![scroll, setHasVerticalScroller: YES];
+            let _: () = msg_send![scroll, setBorderType: NS_BEZEL_BORDER];
             let text: id = msg_send![class!(NSTextView), alloc];
             let text: id = msg_send![text, initWithFrame: rect];
             if let Some(value) = &spec.text {
@@ -5665,6 +5714,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let view: id = msg_send![canvas_view_class(), alloc];
             let view: id = msg_send![view, initWithFrame: rect];
             (*view).set_ivar("nrgWidgetId", spec.id.0);
+            apply_canvas_page_shadow(view);
             if let Some(scene) = &spec.canvas_scene {
                 CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(spec.id.0, scene.clone()));
             }

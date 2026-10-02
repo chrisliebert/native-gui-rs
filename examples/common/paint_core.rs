@@ -1222,6 +1222,22 @@ impl PaintTool {
         }
     }
 
+    /// Unicode icon for toolbar buttons — a single glyph that renders
+    /// distinctly in native toolkits without requiring an image asset.
+    pub fn icon(self) -> &'static str {
+        match self {
+            PaintTool::Pencil => "\u{270F}",
+            PaintTool::Eraser => "\u{232B}",
+            PaintTool::Line => "\u{2571}",
+            PaintTool::Rectangle => "\u{25AD}",
+            PaintTool::Ellipse => "\u{25EF}",
+            PaintTool::FloodFill => "\u{25BD}",
+            PaintTool::Eyedropper => "\u{2697}",
+            PaintTool::Select => "\u{2B1A}",
+            PaintTool::Text => "\u{1D423}",
+        }
+    }
+
     /// Every tool, in toolbar order.
     pub fn all() -> [PaintTool; 9] {
         [

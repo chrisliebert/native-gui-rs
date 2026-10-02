@@ -71,10 +71,10 @@ governed by typed command pipelines and event streams.
 |  [Menu Bar: File | Edit | View | Image | Help]                                   |
 |  +--------------------------+  +-----------------------------------------------+  |
 |  | Tool Palette             |  | Canvas Widget (WidgetKind::Canvas)            |  |
-|  |  [Pencil]    [Eraser]    |  |                                               |  |
-|  |  [Line]      [Rectangle] |  |  +-----------------------------------------+  |  |
-|  |  [Ellipse]   [FloodFill] |  |  | Scene Overlay: CanvasScene (Top Tier)   |  |  |
-|  |  [Eyedropper][Select]    |  |  |  - In-progress stroke previews          |  |  |
+|  |  [✏] [⌫] [╱] [▭] [◯]  |  |                                               |  |
+|  |  [▽] [⚗] [⬚] [𝐓]     |  |  +-----------------------------------------+  |  |
+|  |                          |  |  | Scene Overlay: CanvasScene (Top Tier)   |  |  |
+|  |                          |  |  |  - In-progress stroke previews          |  |  |
 |  |                          |  |  |  - Selection marquee and sizing handles |  |  |
 |  | Stroke Width: [===|====] |  |  +-----------------------------------------+  |  |
 |  | Color Swatches (16 RGBA) |  |  | Raster Surface: CanvasSurface (Bottom) |  |  |

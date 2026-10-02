@@ -127,6 +127,35 @@ now treats it like a collection on the cross axis: it stretches across the conta
 and keeps its 1 pt thickness on the main axis, and in a horizontal container its
 default size is swapped so it becomes a full-height vertical rule.
 
+**B-653 split panes and layout roots.** `NSSplitView` defaults to stacking its
+panes (`isVertical == NO`), the opposite of GTK `Paned` and the Win32 split, so
+creation now sets `setVertical:` unless the spec asks for `Vertical`. The backend
+owns pane frames the way `Paned` does: the first pane gets the ratio share of the
+extent minus the divider thickness and the second takes the rest, whatever
+geometry a layout-root pass pushed onto the panes. Like Win32, a `(0, 0)` position
+is not an anchor, because `Ui::compute_layout` emits it for every node it leaves
+to the native container. Two layout-root limits remain open and are shared with
+Win32 rather than specific to Cocoa: a hidden widget still takes up space in the
+taffy pass, and a tab strip whose pages are empty collapses to zero height. The
+WYSIWYG designer's tab strip shows both.
+
+**B-654 empty surfaces on a white window.** Current macOS draws
+`windowBackgroundColor` as white, and `NSScrollView` defaults to `NSNoBorder`,
+so an empty list or text area was just white space and a blank canvas had no
+visible edge. Collection views and `TextArea` now use the `NSBezelBorder` frame
+that Interface Builder gives tables and text views. The canvas gets a soft
+`NSShadow` page shadow, Preview's document idiom, which marks its bounds without
+covering any of its pixels. The Win32 capture of the paint app shows the same
+white-on-white canvas; only GTK's grey window background separates it there.
+
+**B-655 capture hygiene.** A blank `gui_spin_control` capture came from the
+capture script, not the backend. AppKit keeps an off-screen 500x500 helper
+window in the process, and window discovery picked the largest window owned by
+the PID, so it captured that invisible surface. Discovery now considers only
+on-screen windows. The same row found the toolbar capture was older than the
+B-651 stock-image work; the retaken capture shows SF Symbol glyphs, and the
+live contract test now checks each stock role for a native image.
+
 ---
 
 ## 2. Complete AppKit Control Mapping

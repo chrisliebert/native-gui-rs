@@ -1422,6 +1422,38 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-10-02 — macOS capture discovery and toolbar evidence (B-655)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-655 limited the capture script's window discovery to on-screen
+  windows (an off-screen AppKit helper window caused blank captures) and
+  replaced a stale toolbar capture.
+- Changes: Chapter 21 gained the B-655 paragraph; no GTK/Win32 runtime claims
+  were added.
+- Verification: `python scripts/check_book.py` clean; `tests/cocoa_contracts.rs`
+  toolbar image assertions pass on macOS; two macOS captures were retaken.
+
+### 2026-10-02 — Cocoa empty-surface boundaries (B-654)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-654 gave Cocoa list, grid, tree, and text-area scroll views a
+  bezel border and the canvas a page shadow, so empty surfaces stay visible.
+- Changes: Chapter 21 gained the B-654 paragraph; no GTK/Win32 runtime claims
+  were added.
+- Verification: `python scripts/check_book.py` clean; the live
+  `tests/cocoa_contracts.rs` boundary assertions pass on macOS; three macOS
+  captures were retaken.
+
+### 2026-10-02 — Cocoa split panes and layout roots (B-653)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-653 made Cocoa split panes lie side by side and own their pane
+  frames, and stopped `(0, 0)` layout-root positions from anchoring widgets.
+- Changes: Chapter 21 gained the B-653 paragraph, including the layout-root
+  limits shared with Win32; no GTK/Win32 runtime claims were added.
+- Verification: `python scripts/check_book.py` clean; live `tests/cocoa_contracts.rs`
+  split-pane assertions pass on macOS; six macOS captures were retaken.
+
 ### 2026-10-02 — Cocoa separator flow (B-652)
 
 - Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
