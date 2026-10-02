@@ -68,7 +68,7 @@ House rules:
 
 Dispatch and gates:
 - Copilot native session creation is the host dispatch path; `code chat` is not required. Full lane briefs are embedded in session prompts. Confirmed L1 handoffs: B-650 claimed by `GitHub Copilot (dispatch L1 cocoa-widget-defects) 2026-10-02 20:20 UTC` and completed; B-651 claimed by the same lane at 20:46 UTC.
-- L2 host session created with an embedded capture-only brief. B-650 is done, but B-656 remains deliberately open/unclaimed until L1 confirms its capture tooling is idle and pauses captures; session creation is not counted as claim confirmation. The capture process check showed none active at the time checked, but explicit cross-lane coordination is still pending.
+- L2 host session created with an embedded capture-only brief. B-650 is done, but B-656 remains deliberately open/unclaimed until L1 explicitly grants the serialized capture window; session creation is not counted as claim confirmation. L1's separator and scratch-batch captures were observed active and then exited; the latest process check shows no capture active, but L1 is still in its long-running turn and the queued handoff requests have not been acknowledged. L2 must wait for explicit confirmation before claiming/capturing.
 - **Gated:** B-646 was completed in wave 4. GTK4 and Win32 runtime evidence are not available in this macOS lane. Any item requiring either backend's runtime evidence must record the limitation and remain open unless independently verified.
 - Lanes L3-L4 are intentionally not fabricated: no further open file-disjoint rows remain after this B-655 split. Reassess the open backlog after the serial queue lands.
 
