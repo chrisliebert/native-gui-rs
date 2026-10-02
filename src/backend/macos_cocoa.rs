@@ -5082,6 +5082,29 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if matches!(
+            entry.kind,
+            WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
+        ) {
+            return None;
+        }
+        let (default_w, default_h) = default_size(entry.kind);
+        let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+        let width = if fitting.width > 0.0 {
+            fitting.width.ceil() as i32
+        } else {
+            default_w
+        };
+        let height = if fitting.height > 0.0 {
+            fitting.height.ceil() as i32
+        } else {
+            default_h
+        };
+        Some((width, height))
+    }
+
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataListItems)?;
