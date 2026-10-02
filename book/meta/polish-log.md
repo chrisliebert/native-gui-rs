@@ -1,5 +1,37 @@
 # Polish Log
 
+## Pass 97 — Ten focused documentation polish passes (B-673, 2026-10-02 UTC)
+
+- Trigger: requested ten-pass documentation polish; no native capability was
+  promoted to blanket parity.
+- Scope: `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/README.md`,
+  `docs/guides/tutorial.md`, `docs/guides/backend-development.md`,
+  `docs/examples-index.md`, `docs/quality/test-plan.md`, `book/README.md`,
+  `book/meta/STYLE.md`, `book/meta/OUTLINE.md`, Chapters 4, 20, and 25.
+- Ten outcomes:
+  1. Tightened README positioning and removed future-mobile promises.
+  2. Corrected backend routing and event-lifecycle descriptions.
+  3. Updated tutorial package, MSRV, feature selection, and legacy-template guidance.
+  4. Made contributor validation commands executable and host-specific.
+  5. Added reader-oriented documentation entry points and active/archive boundaries.
+  6. Distinguished Mock walkthroughs, native evidence, and desktop test scope.
+  7. Corrected GTK DatePicker composition and UI-thread guidance.
+  8. Refreshed Cocoa bindings, explicit ownership caveats, and verification lanes.
+  9. Updated book landing metadata, terminology, and architecture/GTK consumers.
+  10. Aligned screenshot generation, manifest fields, serialized scratch review,
+      and evidence classification with the actual capture workflow.
+- Verification: book hygiene 0 issues; checker self-test 4 fixture expectations
+  passed; 55 content files, 107,223 words, approximately 357.4 pages.
+  Mojibake guard checked 259 files with no issues; claim ledger checked 24 claims
+  with no issues; backlog hygiene checked 46 rows with no issues or warnings.
+  DX static metrics passed 4 checks (expected cargo-verification-skipped warning);
+  example coverage found 58 GUI, 55 Mock, and 31 widget examples with no issues
+  and 11 existing warnings. All 311 local link targets in the polished documents
+  resolved; generated example-index blocks were unchanged; `git diff --check`
+  passed. No native builds or captures were needed for this prose-only change.
+- Deferred: B-674 tracks starter-template package/version modernization; local
+  compatibility-shim rendering is not evidence that its published 0.1 pin works.
+
 ## Pass 96 — Synchronize The Native Contract monograph case studies (Chapter 32 WYSIWYG Builder) and accessibility architecture (Chapter 37) with Wave 7 proportional layout reflow (B-660) and live AppKit accessibility contracts (B-663) (B-671, 2026-10-02)
 
 - Scope: `book/part-5-case-studies/ch-32-wysiwyg-builder.md`, `book/part-2-building-applications/ch-37-accessibility.md`,

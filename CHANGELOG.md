@@ -6,6 +6,14 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+- Ten-pass documentation polish (`B-673`): tightened desktop-only positioning and
+  support boundaries, corrected tutorial dependency/features and contributor
+  commands, improved documentation navigation, refreshed GTK/Cocoa backend
+  guidance, and aligned the book's screenshot evidence pipeline and page ledger.
+  Starter-template published dependency modernization remains tracked separately
+  in `B-674`.
+
 ### Fixed
 - WYSIWYG editor left-column layout overlap (`B-660`): authored `examples/common/wysiwyg_editor/layout.rs` computing proportional heights (45% palette, 35% tree, 20% recents) and explicit vertical positions with 6pt gaps. Wired dynamic reflow into `examples/gui_wysiwyg_editor.rs` on window initialization, document switch, and `WindowResized` events. Added regression test `test_wysiwyg_editor_left_column_layout` in `tests/dialog_layout_regression.rs` and recaptured `docs/screenshots/macos/apps/gui_wysiwyg_editor.png`.
 - Dynamic typography-aware Tabs strip minimum height (`B-662`): replaced static 30.0pt floor with dynamic typography/DPI-aware tab strip height resolution via `backend.natural_size(id)` with a 30.0pt fallback in `src/ui.rs`. Documented behavior on `WidgetSpec::tab_items` and added unit test coverage in `src/ui.rs`.
