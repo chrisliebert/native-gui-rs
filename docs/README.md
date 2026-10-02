@@ -30,9 +30,11 @@ python scripts/update_screenshot_gallery.py
 
 - [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
 - [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
+- [Window Persistence Recipe](guides/window-persistence-recipe.md) — Practical guide for geometry restore on launch, multi-monitor clamping, and atomic save on close (B-603).
 - [Widget Reference](reference/widget-reference.md) — Exhaustive API reference for all shared widgets, container layout rules, dialog APIs, and event structures.
 - [Backend Development Guide](guides/backend-development.md) — Architectural guide for implementing or extending native platform backends via the `Backend` trait seam.
 - [Release Checklist](quality/release-checklist.md) — Pre-release validation steps, packaging verification, and release gating criteria.
+- [v1.0 Release Readiness Audit](quality/v1-release-readiness-audit.md) — Comprehensive audit covering the 31-widget catalog parity scorecard, SemVer stability, headless verification, and GA sign-off checklist (B-604).
 - [Claim-to-Evidence Ledger](quality/claim-evidence-ledger.md) — Checked map of every public support/parity claim to its evidence level, proving artifact, and open items; enforced by `scripts/check_claims.py` in the hygiene job.
 
 ---
@@ -44,12 +46,16 @@ python scripts/update_screenshot_gallery.py
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
 - [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) — Draft (EVENT-008 / B-517) critiquing the lossy `PointerMove` projection of touch/stylus input and specifying an `InputFrame` tensor algebra; feeds CAP-019 (B-172). **Draft — not implemented.**
 - [ADR: WidgetSpec Typing](decisions/adr-widgetspec-typing.md) — Architectural decision record on the flat `WidgetSpec` struct vs. per-kind typed specs (DEFENSE-006).
+- [Contract: CAP-001b GTK Accessibility Mapping](decisions/cap-001b-gtk-accessibility-contract.md) — Normative decision contract on GTK4 AT-SPI2 accessibility, live property updates, and headless validation (B-205).
 - [Contract: CAP-001d Cocoa NSAccessibility Mapping](decisions/cap-001d-cocoa-accessibility-contract.md) — Normative decision contract on AppKit NSAccessibility formal protocol mapping, role projection, and read-back verification protocol (B-207).
 - [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) — Normative decision contract on Win32/GTK4/Cocoa/Mock native focus transitions, loss-before-gain invariant, and focus event bridging (B-224).
 - [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) — Normative decision contract on KeyDown/Char/KeyUp ordering, IME preedit/commit lifecycle, accelerator precedence, and caret metrics (B-225).
 - [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) — Normative decision contract on Win32 GDI brushes/DWM dark mode, GTK4 single-display CssProvider, Cocoa NSAppearance/NSColor, and per-widget overrides (B-230).
 - [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) — Normative decision contract on ThemeCapabilities discovery, informational ThemeChanged events, and OS notification bridges (B-231).
+- [Contract: CAP-024 Calendar Widget](decisions/cap-024-calendar-widget-contract.md) — Normative decision contract on embedded month-view grid, range selection, locale-aware start of week, and multi-backend parity (B-264, B-602).
+- [Contract: CAP-025 Window State Persistence](decisions/cap-025-window-state-persistence-contract.md) — Normative decision contract on window geometry serialization, multi-monitor clamping, and atomic file persistence (B-269, B-601).
 - [Contract: COCOA-003c Table View Collection Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) — Normative decision contract on NSTableView/NSOutlineView data source and delegate runtime bridge, selection, and drag/drop (B-200).
+- [Contract: COCOA-004 Parity Evidence](decisions/cocoa-004-parity-evidence-contract.md) — Normative decision contract on macOS Cocoa parity evidence, cross-target compilation matrix, and runtime bridge (B-181, B-150).
 - [Contract: COCOA-005 Context Menus & Row Drag](decisions/cocoa-005-context-menu-drag-contract.md) — Normative decision contract on NSView.menu right-click hit-testing, action bridging, and table row drag/drop parity (B-189).
 - [Contract: NPC-008c Cocoa Toolbar Composition](decisions/npc-008c-cocoa-toolbar-contract.md) — Normative decision contract on window-owned NSToolbar, minted identifiers, dropdown items, and toolbar_vertical refusal (B-392).
 - [Contract: ADV-002 Advanced Controls Architecture RFC](decisions/adv-002-advanced-control-architecture-contract.md) — Normative decision contract on feature-gated backend extension traits, OperationId, DecisionToken default-deny, and BatchScope (B-069).
