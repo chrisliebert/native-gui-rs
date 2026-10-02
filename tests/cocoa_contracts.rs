@@ -78,7 +78,11 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
     }
 
     let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
-    assert_eq!(frame(ui, root), (0, 0, 500, 400), "root container fills the window");
+    assert_eq!(
+        frame(ui, root),
+        (0, 0, 500, 400),
+        "root container fills the window"
+    );
     let (lx, ly, _, lh) = frame(ui, label);
     let (sx, sy, sw, sh) = frame(ui, spin);
     let (tx, ty, tw, th) = frame(ui, tree);
@@ -99,7 +103,11 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
     let (_, label_y, label_w, _) = frame(ui, label);
     let (spin_x, spin_y, _, _) = frame(ui, spin);
     assert_eq!((label_y, spin_y), (0, 0));
-    assert_eq!(spin_x, label_w + 8, "horizontal flow places the spin box right of the label");
+    assert_eq!(
+        spin_x,
+        label_w + 8,
+        "horizontal flow places the spin box right of the label"
+    );
 
     ui.remove(window).expect("remove flow window");
 }
@@ -111,7 +119,9 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
 fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     use nrg::{IconRole, ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 
-    let window = ui.create(WidgetKind::Window, Some("Links")).expect("window");
+    let window = ui
+        .create(WidgetKind::Window, Some("Links"))
+        .expect("window");
     let root = ui.create(WidgetKind::Container, None).expect("root");
     let link = ui
         .create(WidgetKind::LinkLabel, Some("Open the docs"))
@@ -141,7 +151,11 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     .expect("toolbar items");
     let items = ui.backend().native_toolbar_items(toolbar).expect("items");
     assert_eq!(items.len(), 2);
-    assert_eq!(items[0], ("Sort task".to_owned(), false), "text-only tool is titled");
+    assert_eq!(
+        items[0],
+        ("Sort task".to_owned(), false),
+        "text-only tool is titled"
+    );
     assert!(items[1].1, "icon tool carries its image");
 
     ui.remove(window).expect("remove links window");
@@ -152,14 +166,18 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
 /// label sits below the grid rather than over its header.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
-    let window = ui.create(WidgetKind::Window, Some("Rules")).expect("window");
+    let window = ui
+        .create(WidgetKind::Window, Some("Rules"))
+        .expect("window");
     ui.set_size(window, 400, 300).expect("window size");
     let root = ui.create(WidgetKind::Container, None).expect("root");
     let above = ui.create(WidgetKind::Label, Some("Above")).expect("above");
     let rule = ui.create(WidgetKind::Separator, None).expect("rule");
     let below = ui.create(WidgetKind::Label, Some("Below")).expect("below");
     let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
-    let status = ui.create(WidgetKind::Label, Some("Status")).expect("status");
+    let status = ui
+        .create(WidgetKind::Label, Some("Status"))
+        .expect("status");
     ui.attach(window, root).expect("attach root");
     for child in [above, rule, below, grid, status] {
         ui.attach(root, child).expect("attach child");
@@ -181,7 +199,11 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     ui.set_container_direction(root, nrg::ContainerDirection::Horizontal)
         .expect("direction");
     let (_, ry, rw, rh) = frame(ui, rule);
-    assert_eq!((ry, rw, rh), (0, 1, 300), "separator in a row is a vertical rule");
+    assert_eq!(
+        (ry, rw, rh),
+        (0, 1, 300),
+        "separator in a row is a vertical rule"
+    );
 
     ui.remove(window).expect("remove rules window");
 }

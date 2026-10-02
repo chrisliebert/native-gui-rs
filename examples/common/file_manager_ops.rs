@@ -586,7 +586,8 @@ mod tests {
         );
         assert_dialog_geometry(&ui, &dialog);
 
-        show_delete_confirm(&mut ui, &dialog, "Move 1 item(s) to the trash?").expect("delete confirm");
+        show_delete_confirm(&mut ui, &dialog, "Move 1 item(s) to the trash?")
+            .expect("delete confirm");
         assert_eq!(
             ui.focused(),
             Some(dialog.ok),
