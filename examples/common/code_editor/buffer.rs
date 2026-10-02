@@ -985,7 +985,10 @@ impl PieceTableBuffer {
         self.transaction_depth -= 1;
 
         if self.transaction_depth == 0 {
-            if let Some(HistoryEntry::Group { token: tok, deltas, .. }) = self.undo_stack.last() {
+            if let Some(HistoryEntry::Group {
+                token: tok, deltas, ..
+            }) = self.undo_stack.last()
+            {
                 if *tok != token {
                     return Err(BufferError::UndoTransactionError(self.transaction_depth));
                 }
@@ -1555,5 +1558,123 @@ mod tests {
         buf.redo().unwrap();
         assert_eq!(buf.len(), large_string.len());
         assert_eq!(buf.line_count(), repeat_count + 1);
+    }
+
+    #[test]
+    fn test_crlf_line_endings() {
+        let text = "Header\r\nBody line 1\r\nBody line 2\r\nFooter";
+        let buf = PieceTableBuffer::new(text);
+        assert_eq!(buf.line_count(), 4);
+        assert_eq!(buf.get_line_content(0).unwrap(), "Header");
+        assert_eq!(buf.get_line_content(1).unwrap(), "Body line 1");
+        assert_eq!(buf.get_line_content(2).unwrap(), "Body line 2");
+        assert_eq!(buf.get_line_content(3).unwrap(), "Footer");
+    }
+
+    #[test]
+    fn test_out_of_bounds_and_invalid_ranges() {
+        let mut buf = PieceTableBuffer::new("abc");
+        assert_eq!(
+            buf.get_text_range(5, 10),
+            Err(BufferError::OutOfBounds {
+                start: 5,
+                end: 10,
+                length: 3
+            })
+        );
+        assert_eq!(
+            buf.get_text_range(2, 1),
+            Err(BufferError::InvalidRange { start: 2, end: 1 })
+        );
+        assert_eq!(
+            buf.delete(5, 6),
+            Err(BufferError::OutOfBounds {
+                start: 5,
+                end: 6,
+                length: 3
+            })
+        );
+        assert_eq!(
+            buf.line_to_byte(5),
+            Err(BufferError::OutOfBounds {
+                start: 5,
+                end: 5,
+                length: 1
+            })
+        );
+        assert_eq!(
+            buf.byte_to_line(10),
+            Err(BufferError::OutOfBounds {
+                start: 10,
+                end: 10,
+                length: 3
+            })
+        );
+    }
+
+    #[test]
+    fn test_transaction_errors() {
+        let mut buf = PieceTableBuffer::new("abc");
+        // Ending a transaction when none started
+        assert_eq!(
+            buf.end_undo_action(UndoTransactionToken(99)),
+            Err(BufferError::UndoTransactionError(0))
+        );
+
+        let token1 = buf.begin_undo_action().unwrap();
+        // Ending with wrong token
+        assert_eq!(
+            buf.end_undo_action(UndoTransactionToken(9999)),
+            Err(BufferError::UndoTransactionError(0))
+        );
+        // Correct token ends transaction
+        assert!(buf.end_undo_action(token1).is_ok());
+    }
+
+    #[test]
+    fn test_delete_across_multiple_split_pieces() {
+        let mut buf = PieceTableBuffer::new("Piece1");
+        buf.append_text("Piece2").unwrap();
+        buf.append_text("Piece3").unwrap();
+        buf.append_text("Piece4").unwrap();
+        buf.append_text("Piece5").unwrap();
+        assert_eq!(buf.get_text(), "Piece1Piece2Piece3Piece4Piece5");
+
+        // Delete from inside Piece2 to inside Piece4
+        // "Piece1Pi[ece2Piece3Piece]4Piece5"
+        let start = "Piece1Pi".len();
+        let end = "Piece1Piece2Piece3Piece".len();
+        buf.delete(start, end).unwrap();
+        assert_eq!(buf.get_text(), "Piece1Pi4Piece5");
+
+        // Undo restores all pieces and text exactly
+        buf.undo().unwrap();
+        assert_eq!(buf.get_text(), "Piece1Piece2Piece3Piece4Piece5");
+
+        // Redo restores deletion
+        buf.redo().unwrap();
+        assert_eq!(buf.get_text(), "Piece1Pi4Piece5");
+    }
+
+    #[test]
+    fn test_text_modification_events() {
+        let mut buf = PieceTableBuffer::new("Hello");
+
+        buf.insert(5, " World\nSecond").unwrap();
+        let m = buf.last_modification().unwrap();
+        assert_eq!(m.range, TextRange::from_bounds(5, 5));
+        assert_eq!(m.text, " World\nSecond");
+        assert_eq!(m.lines_added, 1);
+        assert!(!m.undo);
+
+        buf.delete(0, 5).unwrap();
+        let m2 = buf.last_modification().unwrap();
+        assert_eq!(m2.range, TextRange::from_bounds(0, 5));
+        assert_eq!(m2.lines_added, 0);
+        assert!(!m2.undo);
+
+        let undo_mod = buf.undo().unwrap().unwrap();
+        assert!(undo_mod.undo);
+        assert_eq!(undo_mod.text, "Hello");
     }
 }
