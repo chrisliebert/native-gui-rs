@@ -1480,6 +1480,7 @@ pub struct PaintDocument {
     dirty: bool,
     path: Option<PathBuf>,
     selection: SelectionState,
+    text_insertion: TextInsertionState,
 }
 
 impl PaintDocument {
@@ -1505,6 +1506,7 @@ impl PaintDocument {
             dirty: false,
             path: None,
             selection: SelectionState::None,
+            text_insertion: TextInsertionState::Inactive,
         })
     }
 
@@ -1522,6 +1524,7 @@ impl PaintDocument {
             dirty: false,
             path: Some(path.to_path_buf()),
             selection: SelectionState::None,
+            text_insertion: TextInsertionState::Inactive,
         })
     }
 
@@ -1647,6 +1650,9 @@ impl PaintDocument {
         if self.tool != PaintTool::Select && self.selection.is_floating() {
             let _ = self.commit_floating_selection();
         }
+        if self.tool != PaintTool::Text && self.text_insertion.is_active() {
+            let _ = self.commit_text_insertion();
+        }
         if self.stroke.is_some() {
             return StrokeOutcome::Busy;
         }
@@ -1668,6 +1674,17 @@ impl PaintDocument {
             PaintTool::Select => {
                 self.begin_selection(x, y);
                 self.stroke = Some(Stroke::new(PaintTool::Select, (x, y)));
+                StrokeOutcome::Started
+            }
+            PaintTool::Text => {
+                if let TextInsertionState::Active { bounding_box, .. } = self.text_insertion {
+                    if bounding_box.contains(x, y) {
+                        return StrokeOutcome::Started;
+                    }
+                }
+                let _ = self.commit_text_insertion();
+                let typo = TextTypography::default().with_color(self.primary);
+                let _ = self.begin_text_insertion(x, y, typo);
                 StrokeOutcome::Started
             }
             tool => {
@@ -1748,6 +1765,7 @@ impl PaintDocument {
                 self.update_selection(x, y);
                 true
             }
+            PaintTool::Text => false,
             PaintTool::FloodFill | PaintTool::Eyedropper => false,
         };
         if let Some(stroke) = self.stroke.as_mut() {
@@ -1763,6 +1781,9 @@ impl PaintDocument {
             let rect = self.end_selection()?;
             return rect.to_dirty_rect();
         }
+        if stroke.tool == PaintTool::Text {
+            return self.text_insertion.bounding_box().and_then(|r| r.to_dirty_rect());
+        }
         let rect = self.commit(stroke)?;
         self.dirty = true;
         Some(rect)
@@ -1773,6 +1794,9 @@ impl PaintDocument {
         let mut stroke = self.stroke.take()?;
         if stroke.tool == PaintTool::Select {
             return self.cancel_selection();
+        }
+        if stroke.tool == PaintTool::Text {
+            return self.cancel_text_insertion();
         }
         let (min_x, min_y, max_x, max_y) = stroke.bounds()?;
         let image = &mut self.image;
@@ -2151,6 +2175,9 @@ impl PaintDocument {
         if self.selection.is_floating() {
             let _ = self.commit_floating_selection();
         }
+        if self.text_insertion.is_active() {
+            let _ = self.commit_text_insertion();
+        }
 
         let Some(clamped) = rect.clamp_to(self.image.width(), self.image.height()) else {
             return Err(PaintError::InvalidDimensions {
@@ -2203,6 +2230,323 @@ impl PaintDocument {
     pub fn crop(&mut self) -> Result<DirtyRect, PaintError> {
         let rect = self.selection.rect().ok_or(PaintError::NoSelection)?;
         self.crop_to_rect(rect)
+    }
+
+    // =========================================================================
+    // Floating Text Insertion (PA-103, B-617)
+    // =========================================================================
+
+    /// Accesses the active or committed text insertion state.
+    pub fn text_insertion(&self) -> &TextInsertionState {
+        &self.text_insertion
+    }
+
+    /// Mutably accesses the text insertion state.
+    pub fn text_insertion_mut(&mut self) -> &mut TextInsertionState {
+        &mut self.text_insertion
+    }
+
+    /// Begins a floating text insertion session at `(origin_x, origin_y)`.
+    ///
+    /// If another text insertion or floating selection was active, it is committed
+    /// to the canvas first, returning any damage rectangle.
+    pub fn begin_text_insertion(
+        &mut self,
+        origin_x: i32,
+        origin_y: i32,
+        typography: TextTypography,
+    ) -> Result<Option<DirtyRect>, PaintError> {
+        if self.selection.is_floating() {
+            let _ = self.commit_floating_selection();
+        }
+        let prev_damage = if self.text_insertion.is_active() {
+            self.commit_text_insertion()?
+        } else {
+            None
+        };
+
+        self.text_insertion = TextInsertionState::active((origin_x, origin_y), typography);
+        Ok(prev_damage)
+    }
+
+    /// Inserts a single Unicode character at the current cursor position.
+    ///
+    /// Returns true if text insertion was active and updated.
+    pub fn insert_text_char(&mut self, c: char) -> bool {
+        if let TextInsertionState::Active {
+            ref mut buffer,
+            ref mut cursor,
+            ref typography,
+            ref mut bounding_box,
+            origin,
+        } = self.text_insertion
+        {
+            let byte_pos = (*cursor).min(buffer.len());
+            buffer.insert(byte_pos, c);
+            *cursor = byte_pos + c.len_utf8();
+            let (w, h) = measure_text_bounds(buffer, typography);
+            *bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Inserts a string slice at the current cursor position.
+    ///
+    /// Returns true if text insertion was active and updated.
+    pub fn insert_text_str(&mut self, text: &str) -> bool {
+        if let TextInsertionState::Active {
+            ref mut buffer,
+            ref mut cursor,
+            ref typography,
+            ref mut bounding_box,
+            origin,
+        } = self.text_insertion
+        {
+            let byte_pos = (*cursor).min(buffer.len());
+            buffer.insert_str(byte_pos, text);
+            *cursor = byte_pos + text.len();
+            let (w, h) = measure_text_bounds(buffer, typography);
+            *bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Deletes the character immediately preceding the cursor (Backspace).
+    pub fn delete_text_backspace(&mut self) -> bool {
+        if let TextInsertionState::Active {
+            ref mut buffer,
+            ref mut cursor,
+            ref typography,
+            ref mut bounding_box,
+            origin,
+        } = self.text_insertion
+        {
+            if *cursor > 0 {
+                let prev_idx = buffer[..*cursor]
+                    .char_indices()
+                    .last()
+                    .map(|(idx, _)| idx)
+                    .unwrap_or(0);
+                buffer.remove(prev_idx);
+                *cursor = prev_idx;
+                let (w, h) = measure_text_bounds(buffer, typography);
+                *bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        }
+    }
+
+    /// Deletes the character immediately following the cursor (Delete).
+    pub fn delete_text_delete(&mut self) -> bool {
+        if let TextInsertionState::Active {
+            ref mut buffer,
+            cursor,
+            ref typography,
+            ref mut bounding_box,
+            origin,
+        } = self.text_insertion
+        {
+            if cursor < buffer.len() {
+                buffer.remove(cursor);
+                let (w, h) = measure_text_bounds(buffer, typography);
+                *bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        }
+    }
+
+    /// Moves the text cursor by `delta` characters (negative for backward, positive for forward).
+    pub fn move_text_cursor(&mut self, delta: i32) -> bool {
+        if let TextInsertionState::Active {
+            ref buffer,
+            ref mut cursor,
+            ..
+        } = self.text_insertion
+        {
+            if delta < 0 {
+                let mut new_pos = *cursor;
+                for _ in 0..(-delta) {
+                    if let Some(prev) = buffer[..new_pos].char_indices().last().map(|(i, _)| i) {
+                        new_pos = prev;
+                    } else {
+                        break;
+                    }
+                }
+                let changed = new_pos != *cursor;
+                *cursor = new_pos;
+                changed
+            } else if delta > 0 {
+                let mut new_pos = *cursor;
+                for _ in 0..delta {
+                    if let Some(next_char) = buffer[new_pos..].chars().next() {
+                        new_pos += next_char.len_utf8();
+                    } else {
+                        break;
+                    }
+                }
+                let changed = new_pos != *cursor;
+                *cursor = new_pos;
+                changed
+            } else {
+                false
+            }
+        } else {
+            false
+        }
+    }
+
+    /// Sets the byte offset of the cursor, clamped to a valid UTF-8 boundary within the buffer.
+    pub fn set_text_cursor(&mut self, byte_offset: usize) -> bool {
+        if let TextInsertionState::Active {
+            ref buffer,
+            ref mut cursor,
+            ..
+        } = self.text_insertion
+        {
+            let clamped = byte_offset.min(buffer.len());
+            let valid = if buffer.is_char_boundary(clamped) {
+                clamped
+            } else {
+                (0..=clamped)
+                    .rev()
+                    .find(|&i| buffer.is_char_boundary(i))
+                    .unwrap_or(0)
+            };
+            let changed = *cursor != valid;
+            *cursor = valid;
+            changed
+        } else {
+            false
+        }
+    }
+
+    /// Updates active typography attributes and recalculates bounding box.
+    pub fn set_text_typography(&mut self, new_typography: TextTypography) -> bool {
+        if let TextInsertionState::Active {
+            ref buffer,
+            ref mut typography,
+            ref mut bounding_box,
+            origin,
+        } = self.text_insertion
+        {
+            *typography = new_typography;
+            let (w, h) = measure_text_bounds(buffer, typography);
+            *bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Translates the floating text insertion box by `(dx, dy)`.
+    pub fn move_text_insertion(&mut self, dx: i32, dy: i32) -> bool {
+        if let TextInsertionState::Active {
+            ref mut origin,
+            ref mut bounding_box,
+            ..
+        } = self.text_insertion
+        {
+            origin.0 += dx;
+            origin.1 += dy;
+            *bounding_box = bounding_box.translate(dx, dy);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Commits the active floating text insertion session, rasterizing its glyphs
+    /// and alpha-blending the result into the canvas image buffer.
+    ///
+    /// An undoable [`PixelPatch`] is pushed into history for the affected damage rectangle.
+    pub fn commit_text_insertion(&mut self) -> Result<Option<DirtyRect>, PaintError> {
+        let (origin, buffer, typography, _bounding_box) = match std::mem::replace(
+            &mut self.text_insertion,
+            TextInsertionState::Inactive,
+        ) {
+            TextInsertionState::Active {
+                origin,
+                buffer,
+                typography,
+                bounding_box,
+                ..
+            } => (origin, buffer, typography, bounding_box),
+            _ => return Ok(None),
+        };
+
+        if buffer.trim().is_empty() {
+            return Ok(None);
+        }
+
+        let (w, h, raster_pixels) = rasterize_text(&buffer, &typography);
+        let dest_rect = SelectionRect::new(origin.0, origin.1, w, h);
+        let Some(clamped) = dest_rect.clamp_to(self.image.width(), self.image.height()) else {
+            return Ok(None);
+        };
+
+        let cw = clamped.width as usize;
+        let ch = clamped.height as usize;
+        let stride = self.image.width() as usize;
+
+        // Capture 'before' pixels
+        let mut before = Vec::with_capacity(cw * ch * 4);
+        for row in 0..ch {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + cw * 4;
+            before.extend_from_slice(&self.image.pixels[start..end]);
+        }
+
+        // Alpha-blend rasterized text into canvas
+        self.image
+            .blend_pixels(&raster_pixels, w, h, origin.0, origin.1);
+
+        // Capture 'after' pixels
+        let mut after = Vec::with_capacity(cw * ch * 4);
+        for row in 0..ch {
+            let y = clamped.y as usize + row;
+            let start = (y * stride + clamped.x as usize) * 4;
+            let end = start + cw * 4;
+            after.extend_from_slice(&self.image.pixels[start..end]);
+        }
+
+        self.history.push_pixel(PixelPatch {
+            x: clamped.x as u32,
+            y: clamped.y as u32,
+            width: clamped.width,
+            height: clamped.height,
+            before,
+            after,
+        });
+
+        self.dirty = true;
+        self.text_insertion = TextInsertionState::Committed {
+            rect: dest_rect,
+            text: buffer,
+            typography,
+        };
+
+        Ok(clamped.to_dirty_rect())
+    }
+
+    /// Cancels any active text insertion session without mutating the canvas pixels.
+    pub fn cancel_text_insertion(&mut self) -> Option<DirtyRect> {
+        match std::mem::replace(&mut self.text_insertion, TextInsertionState::Inactive) {
+            TextInsertionState::Active { bounding_box, .. } => bounding_box.to_dirty_rect(),
+            _ => None,
+        }
     }
 
     fn apply_flood_fill(&mut self, x: i32, y: i32) -> bool {
@@ -3427,5 +3771,218 @@ mod tests {
         assert_eq!(doc.undo_depth(), 1);
         doc.undo().expect("undo second crop");
         assert_eq!(doc.width(), 10);
+    }
+
+    #[test]
+    fn text_insertion_lifecycle_and_character_editing() {
+        let mut doc = PaintDocument::new(80, 60).expect("doc");
+        assert!(doc.text_insertion().is_inactive());
+
+        // 1. Begin text insertion session at (10, 15)
+        let typo = TextTypography::default().with_size(16);
+        let prev = doc.begin_text_insertion(10, 15, typo).expect("begin");
+        assert_eq!(prev, None);
+        assert!(doc.text_insertion().is_active());
+        assert_eq!(doc.text_insertion().origin(), Some((10, 15)));
+        assert_eq!(doc.text_insertion().buffer(), Some(""));
+        assert_eq!(doc.text_insertion().cursor(), Some(0));
+
+        // 2. Insert chars "Hello"
+        for c in "Hello".chars() {
+            assert!(doc.insert_text_char(c));
+        }
+        assert_eq!(doc.text_insertion().buffer(), Some("Hello"));
+        assert_eq!(doc.text_insertion().cursor(), Some(5));
+
+        // 3. Insert str ", World!"
+        assert!(doc.insert_text_str(", World!"));
+        assert_eq!(doc.text_insertion().buffer(), Some("Hello, World!"));
+        assert_eq!(doc.text_insertion().cursor(), Some(13));
+
+        // 4. Backspace deletes '!'
+        assert!(doc.delete_text_backspace());
+        assert_eq!(doc.text_insertion().buffer(), Some("Hello, World"));
+        assert_eq!(doc.text_insertion().cursor(), Some(12));
+
+        // 5. Cursor navigation: move backward 6 characters to comma
+        assert!(doc.move_text_cursor(-6));
+        assert_eq!(doc.text_insertion().cursor(), Some(6));
+
+        // 6. Delete character at cursor (the space after comma)
+        assert!(doc.delete_text_delete());
+        assert_eq!(doc.text_insertion().buffer(), Some("Hello,World"));
+        assert_eq!(doc.text_insertion().cursor(), Some(6));
+
+        // 7. Insert space back
+        assert!(doc.insert_text_char(' '));
+        assert_eq!(doc.text_insertion().buffer(), Some("Hello, World"));
+        assert_eq!(doc.text_insertion().cursor(), Some(7));
+
+        // 8. Caret canvas position
+        let caret = doc.text_insertion().caret_position();
+        assert!(caret.is_some());
+        let (cx, cy, ch) = caret.unwrap();
+        assert!(cx > 10, "caret x advanced past origin");
+        assert_eq!(cy, 15, "caret y matches origin");
+        assert_eq!(ch, 20, "caret height matches line height (16 * 1.25)");
+    }
+
+    #[test]
+    fn text_insertion_typography_and_bounds_measurement() {
+        let typo = TextTypography::new(16, "sans-serif", true, true, red());
+        assert_eq!(typo.font_size, 16);
+        assert!(typo.bold);
+        assert!(typo.italic);
+        assert_eq!(typo.color, red());
+
+        // Single line bounds
+        let (w1, h1) = measure_text_bounds("Test", &typo);
+        assert!(w1 > 0);
+        assert_eq!(h1, typo.line_height());
+
+        // Multiline bounds
+        let (w2, h2) = measure_text_bounds("Test\nLonger line here\nThird", &typo);
+        assert!(w2 > w1);
+        assert_eq!(h2, typo.line_height() * 3);
+
+        // Rasterization returns expected buffer size
+        let (rw, rh, pixels) = rasterize_text("Hi", &typo);
+        assert_eq!(pixels.len(), (rw * rh * 4) as usize);
+
+        // Monospace check
+        let mono = TextTypography::default().with_family("Consolas");
+        assert!(mono.is_monospace());
+    }
+
+    #[test]
+    fn text_insertion_commit_blends_into_canvas_with_undo() {
+        let mut doc = PaintDocument::new(60, 40).expect("doc");
+        let initial_undo = doc.undo_depth();
+
+        // Begin text insertion and type "Hi"
+        let typo = TextTypography::default().with_color(red()).with_size(16);
+        doc.begin_text_insertion(5, 5, typo).expect("begin");
+        doc.insert_text_str("Hi");
+
+        // Commit text insertion to canvas
+        let dirty = doc.commit_text_insertion().expect("commit").expect("dirty");
+        assert_eq!(dirty.x, 5);
+        assert_eq!(dirty.y, 5);
+        assert!(dirty.width > 0);
+        assert!(dirty.height > 0);
+        assert!(doc.dirty());
+        assert_eq!(doc.undo_depth(), initial_undo + 1);
+        assert!(doc.text_insertion().is_committed());
+
+        // At least one pixel inside the damage region must have been painted red
+        let mut found_red = false;
+        for y in dirty.y..(dirty.y + dirty.height) {
+            for x in dirty.x..(dirty.x + dirty.width) {
+                if doc.pixel(x as i32, y as i32) == Some(red()) {
+                    found_red = true;
+                    break;
+                }
+            }
+            if found_red {
+                break;
+            }
+        }
+        assert!(found_red, "text rasterization painted red glyph ink");
+
+        // Undo commit restores white canvas
+        doc.undo().expect("undo text commit");
+        for y in dirty.y..(dirty.y + dirty.height) {
+            for x in dirty.x..(dirty.x + dirty.width) {
+                assert_eq!(doc.pixel(x as i32, y as i32), Some(WHITE));
+            }
+        }
+
+        // Redo re-blends text
+        doc.redo().expect("redo text commit");
+        let mut found_red_again = false;
+        for y in dirty.y..(dirty.y + dirty.height) {
+            for x in dirty.x..(dirty.x + dirty.width) {
+                if doc.pixel(x as i32, y as i32) == Some(red()) {
+                    found_red_again = true;
+                    break;
+                }
+            }
+        }
+        assert!(found_red_again, "redo restored text pixels");
+    }
+
+    #[test]
+    fn text_insertion_cancel_restores_state_without_canvas_mutation() {
+        let mut doc = PaintDocument::new(40, 40).expect("doc");
+        let undo_before = doc.undo_depth();
+
+        let typo = TextTypography::default().with_color(red());
+        doc.begin_text_insertion(10, 10, typo).expect("begin");
+        doc.insert_text_str("CancelMe");
+        assert!(doc.text_insertion().is_active());
+
+        // Cancel
+        let dirty = doc.cancel_text_insertion();
+        assert!(dirty.is_some());
+        assert!(doc.text_insertion().is_inactive());
+        assert_eq!(doc.undo_depth(), undo_before);
+        assert_eq!(doc.pixel(10, 10), Some(WHITE));
+    }
+
+    #[test]
+    fn text_insertion_empty_or_whitespace_commits_as_noop() {
+        let mut doc = PaintDocument::new(40, 40).expect("doc");
+        let undo_before = doc.undo_depth();
+
+        let typo = TextTypography::default();
+        doc.begin_text_insertion(5, 5, typo).expect("begin");
+        doc.insert_text_str("   \n \t ");
+
+        let outcome = doc.commit_text_insertion().expect("commit");
+        assert_eq!(outcome, None, "whitespace only commits as no-op");
+        assert_eq!(doc.undo_depth(), undo_before);
+        assert!(doc.text_insertion().is_inactive());
+    }
+
+    #[test]
+    fn text_insertion_move_translates_origin_and_bounding_box() {
+        let mut doc = PaintDocument::new(60, 60).expect("doc");
+        let typo = TextTypography::default().with_size(16);
+        doc.begin_text_insertion(10, 10, typo).expect("begin");
+        doc.insert_text_str("Move");
+
+        let bbox_before = doc.text_insertion().bounding_box().unwrap();
+        assert_eq!(bbox_before.x, 10);
+        assert_eq!(bbox_before.y, 10);
+
+        // Move by +15, +20
+        assert!(doc.move_text_insertion(15, 20));
+        assert_eq!(doc.text_insertion().origin(), Some((25, 30)));
+        let bbox_after = doc.text_insertion().bounding_box().unwrap();
+        assert_eq!(bbox_after.x, 25);
+        assert_eq!(bbox_after.y, 30);
+        assert_eq!(bbox_after.width, bbox_before.width);
+        assert_eq!(bbox_after.height, bbox_before.height);
+    }
+
+    #[test]
+    fn text_tool_integrated_into_stroke_workflow() {
+        let mut doc = PaintDocument::new(50, 50).expect("doc");
+        doc.set_tool(PaintTool::Text);
+        assert_eq!(doc.tool().label(), "Text");
+        assert!(PaintTool::all().contains(&PaintTool::Text));
+
+        // Click on canvas with Text tool starts text insertion
+        assert_eq!(doc.begin_stroke(12, 18), StrokeOutcome::Started);
+        assert!(doc.text_insertion().is_active());
+        assert_eq!(doc.text_insertion().origin(), Some((12, 18)));
+
+        // Typing updates text insertion
+        doc.insert_text_str("Typed");
+        assert_eq!(doc.text_insertion().buffer(), Some("Typed"));
+
+        // end_stroke returns damage rect
+        let dirty = doc.end_stroke();
+        assert!(dirty.is_some());
     }
 }
