@@ -2610,6 +2610,11 @@ impl<B: Backend> Ui<B> {
         if became_empty {
             self.children_index.remove(&parent);
         }
+        if let (Some(&parent_node), Some(&child_node)) =
+            (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
+        {
+            let _ = self.taffy.remove_child(parent_node, child_node);
+        }
     }
 
     /// Shows a widget, typically a top-level window.
