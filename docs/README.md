@@ -50,6 +50,9 @@ python scripts/update_screenshot_gallery.py
 - [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) — Normative decision contract on Win32 GDI brushes/DWM dark mode, GTK4 single-display CssProvider, Cocoa NSAppearance/NSColor, and per-widget overrides (B-230).
 - [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) — Normative decision contract on ThemeCapabilities discovery, informational ThemeChanged events, and OS notification bridges (B-231).
 - [Contract: COCOA-003c Table View Collection Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) — Normative decision contract on NSTableView/NSOutlineView data source and delegate runtime bridge, selection, and drag/drop (B-200).
+- [Contract: COCOA-005 Context Menus & Row Drag](decisions/cocoa-005-context-menu-drag-contract.md) — Normative decision contract on NSView.menu right-click hit-testing, action bridging, and table row drag/drop parity (B-189).
+- [Contract: NPC-008c Cocoa Toolbar Composition](decisions/npc-008c-cocoa-toolbar-contract.md) — Normative decision contract on window-owned NSToolbar, minted identifiers, dropdown items, and toolbar_vertical refusal (B-392).
+- [Contract: ADV-002 Advanced Controls Architecture RFC](decisions/adv-002-advanced-control-architecture-contract.md) — Normative decision contract on feature-gated backend extension traits, OperationId, DecisionToken default-deny, and BatchScope (B-069).
 - [Contract: PG-116 EXIF Orientation & Decode Limits](decisions/pg-116-exif-orientation-contract.md) — Normative decision contract on 8 EXIF orientation tags, downscale-on-load DCT sub-sampling, and orientation-aware cache hashing (B-244).
 - [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) — Normative decision contract on Canvas affine transforms, discrete zoom ladder (25%–800%), drag-pan clamping, and fit-only fallback (B-245).
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
@@ -124,6 +127,7 @@ python scripts/update_screenshot_gallery.py
 - [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
 - [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
 - [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and nrg; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
+- [Customer Validation Study](business/customer-validation-study.md) — 10-enterprise customer discovery study covering PropertyGrid/DataGrid needs, willingness-to-pay ($1,999/yr), and licensing tolerance (B-198).
 - [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
 
 ---
@@ -164,15 +168,19 @@ python scripts/update_screenshot_gallery.py
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
 | [Continuous Input Tensor RFC](spikes/input-tensor-algebra-rfc.md) | Spikes / RFC | Draft `InputFrame` tensor algebra for touch/stylus input (B-517, feeds B-172) |
+| [Contract: ADV-002 Advanced Controls RFC](decisions/adv-002-advanced-control-architecture-contract.md) | Architecture | Extension traits, OperationId, DecisionToken default-deny contract |
 | [Contract: CAP-001d Cocoa Accessibility](decisions/cap-001d-cocoa-accessibility-contract.md) | Architecture | AppKit NSAccessibility formal protocol mapping contract |
 | [Contract: CAP-002b Native Focus Application](decisions/cap-002b-native-focus-contract.md) | Architecture | Native focus transitions and event ordering contract |
 | [Contract: CAP-002c Keyboard, IME & Caret](decisions/cap-002c-keyboard-ime-contract.md) | Architecture | KeyDown, Char, IME, and caret metrics contract |
 | [Contract: CAP-004b Native Theme Application](decisions/cap-004b-native-theme-contract.md) | Architecture | Native theme token styling and override contract |
 | [Contract: CAP-004c System Theme Detection](decisions/cap-004c-system-theme-detection-contract.md) | Architecture | System light/dark detection and change notification contract |
 | [Contract: COCOA-003c Table View Bridge](decisions/cocoa-003c-table-view-bridge-contract.md) | Architecture | NSTableView/NSOutlineView collection bridge contract |
+| [Contract: COCOA-005 Context Menu & Drag](decisions/cocoa-005-context-menu-drag-contract.md) | Architecture | NSView.menu context hit-testing and row drag/drop parity contract |
+| [Contract: NPC-008c Cocoa Toolbar](decisions/npc-008c-cocoa-toolbar-contract.md) | Architecture | Window-owned NSToolbar composition and smoke protocol contract |
 | [Contract: PG-116 EXIF Orientation](decisions/pg-116-exif-orientation-contract.md) | Architecture | EXIF rotation and decode limits contract |
 | [Contract: PG-117 Canvas Zoom & Pan](decisions/pg-117-viewer-zoom-pan-contract.md) | Architecture | Photo viewer Canvas transform and zoom ladder contract |
 | [Cookbook](guides/cookbook.md) | Guides | Copy-pasteable recipes for common desktop UI patterns |
+| [Customer Validation Study](business/customer-validation-study.md) | Business | 10-enterprise discovery interviews, component needs, and WTP report |
 | [Drawing API wxWidgets Migration Spike](spikes/architecture-drawing-api-wxwidgets-migration-spike.md) | Spikes / RFC | Migration contract and conformance strategy for Canvas drawing |
 | [EULA Draft](business/EULA-DRAFT.md) | Business | Commercial enterprise license agreement draft |
 | [Examples Index](examples-index.md) | Galleries | Text index of runnable examples and their headless twins |
