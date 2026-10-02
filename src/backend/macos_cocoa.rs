@@ -3789,16 +3789,20 @@ impl MacosBackend {
                     if let Some(parent_entry) = self.widgets.get(&parent_id) {
                         if parent_entry.kind == WidgetKind::SplitPane {
                             let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
-                            let divider_pos = if is_vertical == YES {
-                                (frame.x + frame.width) as f64
-                            } else {
-                                (frame.y + frame.height) as f64
-                            };
-                            let _: () = msg_send![
-                                parent_entry.view,
-                                setPosition: divider_pos,
-                                ofDividerAtIndex: 0i64
-                            ];
+                            if (is_vertical == YES && frame.x == 0)
+                                || (is_vertical == NO && frame.y == 0)
+                            {
+                                let divider_pos = if is_vertical == YES {
+                                    frame.width as f64
+                                } else {
+                                    frame.height as f64
+                                };
+                                let _: () = msg_send![
+                                    parent_entry.view,
+                                    setPosition: divider_pos,
+                                    ofDividerAtIndex: 0i64
+                                ];
+                            }
                         }
                     }
                 }
