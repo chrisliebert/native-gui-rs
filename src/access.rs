@@ -85,6 +85,7 @@ impl AccessibleRole {
             WidgetKind::ColorDialog => Self::Dialog,
             WidgetKind::FontDialog => Self::Dialog,
             WidgetKind::Toolbar => Self::Toolbar,
+            WidgetKind::Calendar => Self::DatePicker,
         }
     }
 
