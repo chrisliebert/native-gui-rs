@@ -987,15 +987,15 @@ fn main() {
                         .child(
                             Container::vertical()
                                 .bind_id(&mut left_col)
-                                .flex_grow(0.2)
+                                .flex_grow(0.28)
                                 .gap(spacing.sm as f32, spacing.sm as f32)
-                                .child(Node::new(WidgetKind::DataList).bind_id(&mut places).flex_grow(0.3))
-                                .child(Node::new(WidgetKind::TreeView).bind_id(&mut tree).flex_grow(0.7)),
+                                .child(Node::new(WidgetKind::DataList).bind_id(&mut places).flex_grow(0.35))
+                                .child(Node::new(WidgetKind::TreeView).bind_id(&mut tree).flex_grow(0.65)),
                         )
                         .child(
                             Container::horizontal()
                                 .bind_id(&mut right_area)
-                                .flex_grow(0.8)
+                                .flex_grow(0.72)
                                 .gap(spacing.sm as f32, spacing.sm as f32)
                                 .child(Node::new(WidgetKind::ListView).bind_id(&mut grid).flex_grow(1.0))
                                 .child(Node::new(WidgetKind::ListView).bind_id(&mut grid2).flex_grow(1.0)),

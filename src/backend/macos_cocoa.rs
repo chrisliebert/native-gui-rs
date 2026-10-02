@@ -2641,6 +2641,10 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
                 let _: () = msg_send![column, setWidth: 800.0f64];
             }
             let _: () = msg_send![table, addTableColumn: column];
+            let is_outline: BOOL = msg_send![table, isKindOfClass: class!(NSOutlineView)];
+            if is_outline == YES {
+                let _: () = msg_send![table, setOutlineTableColumn: column];
+            }
             release_object(column);
         }
     }
@@ -3780,6 +3784,24 @@ impl MacosBackend {
                     None => NSPoint::new(frame.x as f64, frame.y as f64),
                 };
                 let _: () = msg_send![view, setFrameOrigin: origin];
+
+                if let Some(parent_id) = parent {
+                    if let Some(parent_entry) = self.widgets.get(&parent_id) {
+                        if parent_entry.kind == WidgetKind::SplitPane {
+                            let is_vertical: BOOL = msg_send![parent_entry.view, isVertical];
+                            let divider_pos = if is_vertical == YES {
+                                (frame.x + frame.width) as f64
+                            } else {
+                                (frame.y + frame.height) as f64
+                            };
+                            let _: () = msg_send![
+                                parent_entry.view,
+                                setPosition: divider_pos,
+                                ofDividerAtIndex: 0i64
+                            ];
+                        }
+                    }
+                }
             }
         }
 
@@ -5105,6 +5127,9 @@ impl Backend for MacosBackend {
             WidgetKind::Container | WidgetKind::GroupBox | WidgetKind::SplitPane
         ) {
             return None;
+        }
+        if entry.kind == WidgetKind::Toolbar {
+            return Some((0, 0));
         }
         let (default_w, default_h) = default_size(entry.kind);
         let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
