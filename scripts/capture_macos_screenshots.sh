@@ -162,8 +162,51 @@ window_info_ax() {
   printf 'ax - %s %s %s %s' "${ax}" "${ay}" "${aw}" "${ah}"
 }
 
+# Swift window discovery: query CoreGraphics CGWindowList directly, which
+# handles CFArrayRef and NSDictionary toll-free bridging natively without
+# requiring Accessibility permissions.
+window_info_swift() {
+  local pid="$1"
+  if ! command -v swift >/dev/null 2>&1; then
+    return 1
+  fi
+  swift - "${pid}" 2>/dev/null <<'EOF'
+import CoreGraphics
+import Foundation
+
+guard CommandLine.arguments.count > 1, let pid = Int(CommandLine.arguments[1]) else {
+    exit(1)
+}
+let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+var best: (id: Int, x: Double, y: Double, w: Double, h: Double, area: Double)?
+for w in list {
+    if let ownerPid = w[kCGWindowOwnerPID as String] as? Int, ownerPid == pid,
+       let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
+       let bounds = w[kCGWindowBounds as String] as? [String: Any],
+       let width = bounds["Width"] as? Double, width >= 50,
+       let height = bounds["Height"] as? Double, height >= 50,
+       let x = bounds["X"] as? Double,
+       let y = bounds["Y"] as? Double,
+       let winId = w[kCGWindowNumber as String] as? Int {
+        let area = width * height
+        if best == nil || area > best!.area {
+            best = (winId, x, y, width, height, area)
+        }
+    }
+}
+if let b = best {
+    print("\(b.id) \(b.x) \(b.y) \(b.w) \(b.h)")
+}
+EOF
+}
+
 window_info_for_pid() {
   local info
+  info="$(window_info_swift "$1")" || true
+  if [[ -n "${info}" ]]; then
+    printf 'cg %s' "${info}"
+    return 0
+  fi
   info="$(window_info_jxa "$1")" || true
   if [[ -n "${info}" ]]; then
     printf 'cg %s' "${info}"
