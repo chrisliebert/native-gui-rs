@@ -1,5 +1,24 @@
 # Polish Log
 
+## Pass 93 — Documentation currency and roadmap reconciliation (B-649, 2026-10-02)
+
+- Scope: `docs/platforms/macos.md`, `docs/roadmaps/product-improvements-roadmap.md`,
+  `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
+- Changes: Reconciled macOS platform documentation and product improvements roadmap
+  with delivered capabilities and verification evidence. Removed stale remaining-work
+  claims for B-181, B-189, and B-200 in `docs/platforms/macos.md`, documenting that
+  the `NSTableView`/`NSOutlineView` collection bridge, `platform_backend.rs` macOS arm,
+  and native context menus are fully implemented and verified on macOS with modern `objc2`.
+  Advanced Milestone M1 (macOS backend parity) to Shipped / verified, Milestone M14
+  (Window state persistence CAP-025, `src/window_state.rs`) from Planned to Shipped,
+  and Milestone M15 (Threading contract hardening) to Shipped to reflect the lossless
+  `UiProxy` command channel and Send/Sync policy.
+- Verification: `scripts/check_backlog.py` (0 issues, 0 warnings);
+  `scripts/check_mojibake.py` (255 files, no mojibake);
+  `scripts/check_book.py --pages` (55 content files, 103,117 words, 343.7 pp, 0 hygiene issues);
+  `git diff --check` passes cleanly.
+- Trigger: B-649 (Reconcile docs/platforms/macos.md and docs/roadmaps/product-improvements-roadmap.md).
+
 ## Pass 92 — Restore book structure and synchronize the manuscript (2026-10-02)
 
 - Scope: `book/SUMMARY.md`, `book/meta/OUTLINE.md`,

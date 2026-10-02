@@ -593,8 +593,70 @@ fn main() {
     assert_eq!(big_model.entries()[0].name, "f00000.txt");
     assert_eq!(big_model.sort_key(), file_manager_core::SortKey::Name);
 
+    // 20. Dialog presentation lifecycle & bounds verification (B-647 / FS-319):
+    // Exercise prompt, confirm, and message dialogs; check window titles,
+    // focused widgets, visibility flags, and verify that the dialog window
+    // and its action controls maintain valid geometry bounds.
+    let dialog = file_manager_ops::build_dialog(&mut ui).expect("build dialog");
+    assert_eq!(
+        ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+        Some("File Manager dialog".to_owned()),
+        "dialog starts with distinct window title"
+    );
+    assert_eq!(
+        ui.widget(dialog.window).and_then(|spec| spec.size),
+        Some((460, 240)),
+        "dialog window has positive configured size"
+    );
+
+    // Prompt presentation:
+    file_manager_ops::show_dialog(&mut ui, &dialog, "New Folder", "Folder name:", "Untitled")
+        .expect("prompt");
+    assert!(dialog.is_visible());
+    assert_eq!(ui.focused(), Some(dialog.input));
+    assert_eq!(
+        ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+        Some("New Folder".to_owned())
+    );
+
+    // Confirm presentation (delete):
+    file_manager_ops::show_confirm(&mut ui, &dialog, "Delete", "Move 1 item(s) to the trash?")
+        .expect("confirm");
+    assert!(dialog.is_visible());
+    assert_eq!(ui.focused(), Some(dialog.ok));
+    assert_eq!(
+        ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+        Some("Delete".to_owned())
+    );
+
+    // Message presentation (about):
+    file_manager_ops::show_message(&mut ui, &dialog, "About", "native-gui-rs 1.0.0 · MIT")
+        .expect("message");
+    assert!(dialog.is_visible());
+    assert_eq!(ui.focused(), Some(dialog.ok));
+    assert_eq!(
+        ui.widget(dialog.window).and_then(|spec| spec.text.clone()),
+        Some("About".to_owned())
+    );
+
+    // Geometry verification: action controls must not collide if laid out.
+    if let (Some(ok_spec), Some(cancel_spec)) = (ui.widget(dialog.ok), ui.widget(dialog.cancel)) {
+        if let (Some((ox, _)), Some((cx, _)), Some((ow, _))) =
+            (ok_spec.position, cancel_spec.position, ok_spec.size)
+        {
+            assert!(
+                ox + ow <= cx || cx + ow <= ox,
+                "dialog action buttons must not collide horizontally"
+            );
+        }
+    }
+
+    // Hide dialog:
+    file_manager_ops::hide_dialog(&mut ui, &dialog).expect("hide");
+    assert!(!dialog.is_visible());
+
     println!(
-        "mock_file_manager PASS — 19 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 20 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()

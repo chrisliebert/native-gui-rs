@@ -2366,3 +2366,129 @@ fn functional_calendar_round_trips_on_mock() {
         })
     );
 }
+
+#[test]
+fn functional_multiple_layout_roots_recompute_independently() {
+    use taffy::style::{Dimension, Style};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    // 1. Create primary main window with child button
+    let main_window = ui
+        .create(WidgetKind::Window, Some("Main"))
+        .expect("main window created");
+    let main_btn = ui
+        .create(WidgetKind::Button, Some("Main Button"))
+        .expect("main button created");
+    ui.attach(main_window, main_btn).expect("main attached");
+
+    if let Some(&node) = ui.taffy_nodes.get(&main_btn) {
+        let style = Style {
+            size: taffy::geometry::Size {
+                width: Dimension::length(120.0),
+                height: Dimension::length(32.0),
+            },
+            ..Default::default()
+        };
+        let _ = ui.taffy.set_style(node, style);
+    }
+
+    // 2. Create secondary dialog window with child button
+    let dialog_window = ui
+        .create(WidgetKind::Window, Some("Confirm Dialog"))
+        .expect("dialog window created");
+    let dialog_btn = ui
+        .create(WidgetKind::Button, Some("OK"))
+        .expect("dialog button created");
+    ui.attach(dialog_window, dialog_btn).expect("dialog attached");
+
+    if let Some(&node) = ui.taffy_nodes.get(&dialog_btn) {
+        let style = Style {
+            size: taffy::geometry::Size {
+                width: Dimension::length(80.0),
+                height: Dimension::length(28.0),
+            },
+            ..Default::default()
+        };
+        let _ = ui.taffy.set_style(node, style);
+    }
+
+    // 3. Register both windows as layout roots (B-648)
+    ui.set_layout_root(main_window).expect("main layout root set");
+    ui.add_layout_root(dialog_window).expect("dialog layout root added");
+
+    assert!(ui.is_layout_root(main_window));
+    assert!(ui.is_layout_root(dialog_window));
+    assert_eq!(ui.layout_roots().len(), 2);
+
+    // 4. Resize main window: only main window branch is laid out
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: main_window,
+        width: 800,
+        height: 600,
+    });
+    let count = ui.dispatch_events(|_| {}).expect("dispatch");
+    assert_eq!(count, 1);
+    assert_eq!(
+        ui.widget(main_btn).and_then(|spec| spec.size),
+        Some((120, 32))
+    );
+    assert_eq!(ui.widget(dialog_btn).and_then(|spec| spec.size), None);
+
+    // 5. Resize dialog window: dialog branch is laid out
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: dialog_window,
+        width: 400,
+        height: 200,
+    });
+    let count = ui.dispatch_events(|_| {}).expect("dispatch");
+    assert_eq!(count, 1);
+    assert_eq!(
+        ui.widget(dialog_btn).and_then(|spec| spec.size),
+        Some((80, 28))
+    );
+
+    // 6. Removing a layout root stops auto-layout on resize for that window
+    assert!(ui.remove_layout_root(dialog_window));
+    assert!(!ui.is_layout_root(dialog_window));
+    assert!(ui.is_layout_root(main_window));
+    assert_eq!(ui.layout_roots().len(), 1);
+
+    // Modify dialog style to prove resize doesn't trigger layout
+    if let Some(&node) = ui.taffy_nodes.get(&dialog_btn) {
+        let style = Style {
+            size: taffy::geometry::Size {
+                width: Dimension::length(150.0),
+                height: Dimension::length(50.0),
+            },
+            ..Default::default()
+        };
+        let _ = ui.taffy.set_style(node, style);
+    }
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: dialog_window,
+        width: 500,
+        height: 250,
+    });
+    let count = ui.dispatch_events(|_| {}).expect("dispatch");
+    assert_eq!(count, 1);
+    // Dialog button size still has old computed size (80, 28), not new style (150, 50)
+    assert_eq!(
+        ui.widget(dialog_btn).and_then(|spec| spec.size),
+        Some((80, 28))
+    );
+
+    // Main window still recomputes when resized
+    ui.backend_mut().push_event(UiEvent::WindowResized {
+        widget_id: main_window,
+        width: 1024,
+        height: 768,
+    });
+    let count = ui.dispatch_events(|_| {}).expect("dispatch");
+    assert_eq!(count, 1);
+    assert_eq!(
+        ui.widget(main_btn).and_then(|spec| spec.size),
+        Some((120, 32))
+    );
+}
