@@ -372,9 +372,9 @@ fn native_main() {
     let mut tool_buttons: Vec<(WidgetId, PaintTool)> = Vec::new();
     for tool in PaintTool::all() {
         let button = ui
-            .create(WidgetKind::Button, Some(tool.label()))
+            .create(WidgetKind::Button, Some(tool.icon()))
             .expect("tool button");
-        ui.set_size(button, 76, 30).expect("tool button size");
+        ui.set_size(button, 40, 30).expect("tool button size");
         ui.set_tooltip(button, &format!("{} tool", tool.label()))
             .ok();
         ui.attach(toolbar, button).expect("attach tool button");

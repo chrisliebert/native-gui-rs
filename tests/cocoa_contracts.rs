@@ -57,6 +57,8 @@ fn main() {
     automatic_flow_layout(&mut ui);
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
+    split_pane_side_by_side(&mut ui);
+    empty_surfaces_keep_boundaries(&mut ui);
 }
 
 /// B-650: AppKit has no box layout, so the backend flows a container's
@@ -158,6 +160,29 @@ fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
     );
     assert!(items[1].1, "icon tool carries its image");
 
+    // B-655: every art-provider role the toolbar example uses resolves to a
+    // native SF Symbol glyph rather than an empty bezel.
+    let roles = [
+        IconRole::New,
+        IconRole::Open,
+        IconRole::Save,
+        IconRole::Preferences,
+        IconRole::Delete,
+    ];
+    let tools = roles
+        .iter()
+        .enumerate()
+        .map(|(index, role)| {
+            ToolbarItem::Tool(ToolSpec::new(ToolId(100 + index as u64), "Tool").with_icon(*role))
+        })
+        .collect();
+    ui.set_toolbar_items(toolbar, tools).expect("role tools");
+    let items = ui.backend().native_toolbar_items(toolbar).expect("items");
+    assert_eq!(items.len(), roles.len());
+    for ((_, has_image), role) in items.iter().zip(roles) {
+        assert!(has_image, "{role:?} tool carries a native image");
+    }
+
     ui.remove(window).expect("remove links window");
 }
 
@@ -206,6 +231,88 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove rules window");
+}
+
+/// B-653: a split pane lays its two panes side by side by default (GTK/Win32
+/// `Horizontal` parity), sizes them by the split ratio around the divider,
+/// stacks them for `Vertical`, and keeps owning their frames when layout-root
+/// geometry lands on the panes.
+fn split_pane_side_by_side(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("Split"))
+        .expect("window");
+    ui.set_size(window, 600, 400).expect("window size");
+    let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+    let left = ui.create(WidgetKind::Container, None).expect("left");
+    let right = ui.create(WidgetKind::Container, None).expect("right");
+    let list = ui.create(WidgetKind::DataList, None).expect("list");
+    let label = ui
+        .create(WidgetKind::Label, Some("Inspector"))
+        .expect("label");
+    ui.attach(window, split).expect("attach split");
+    ui.attach(split, left).expect("attach left");
+    ui.attach(split, right).expect("attach right");
+    ui.attach(left, list).expect("attach list");
+    ui.attach(right, label).expect("attach label");
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+    let (_, _, sw, sh) = frame(ui, split);
+    assert_eq!((sw, sh), (600, 400), "a lone split fills the window");
+    let (lx, ly, lw, lh) = frame(ui, left);
+    let (rx, ry, rw, rh) = frame(ui, right);
+    assert_eq!((lx, ly, lh), (0, 0, 400), "first pane starts at the origin");
+    assert_eq!((ry, rh), (0, 400), "panes sit side by side");
+    assert!(rx > lw, "second pane starts after the divider");
+    assert_eq!(rx + rw, 600, "second pane reaches the trailing edge");
+    assert!((lw - rw).abs() <= 1, "default ratio is 50/50");
+    let (_, _, list_w, _) = frame(ui, list);
+    assert_eq!(list_w, lw, "pane content reflows to the pane width");
+
+    // Layout-root output (origin positions plus sizes) must not override
+    // the ratio: the split owns its panes like GTK `Paned`.
+    ui.set_position(left, 0, 0).expect("origin position");
+    ui.set_size(left, 120, 90).expect("pane size");
+    let (_, _, lw2, lh2) = frame(ui, left);
+    assert_eq!((lw2, lh2), (lw, 400), "split keeps owning pane frames");
+
+    ui.set_container_direction(split, nrg::ContainerDirection::Vertical)
+        .expect("direction");
+    let (_, _, lw, lh) = frame(ui, left);
+    let (rx, ry, rw, rh) = frame(ui, right);
+    assert_eq!((lw, rx, rw), (600, 0, 600), "vertical split stacks panes");
+    assert!(ry > lh, "second pane sits below the divider");
+    assert_eq!(ry + rh, 400);
+
+    ui.remove(window).expect("remove split window");
+}
+
+/// B-654: current macOS paints windows white, so an empty list, text area,
+/// or blank canvas needs its own native boundary to stay visible.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn empty_surfaces_keep_boundaries(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("Surfaces"))
+        .expect("window");
+    let kinds = [
+        WidgetKind::DataList,
+        WidgetKind::ListView,
+        WidgetKind::DataGrid,
+        WidgetKind::TreeView,
+        WidgetKind::TextArea,
+        WidgetKind::Canvas,
+    ];
+    for kind in kinds {
+        let widget = ui.create(kind, None).expect("surface");
+        ui.attach(window, widget).expect("attach surface");
+        assert_eq!(
+            ui.backend().native_has_boundary(widget),
+            Some(true),
+            "{kind:?} must draw a native boundary"
+        );
+    }
+    let button = ui.create(WidgetKind::Button, Some("Ok")).expect("button");
+    assert_eq!(ui.backend().native_has_boundary(button), None);
+    ui.remove(window).expect("remove surfaces window");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
