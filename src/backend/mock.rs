@@ -8,9 +8,9 @@ use crate::error::{GuiError, GuiResult};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData, FontEffects};
 use crate::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, ToolbarOrientation};
 use crate::{
-    AlertLevel, Backend, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit,
-    LoopFlow, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LoopFlow, MenuId, MenuItemId, Ui,
+    UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
@@ -385,6 +385,78 @@ impl MockBackend {
             ));
         }
         self.push_event(UiEvent::ToolContext { widget_id, tool_id });
+        Ok(())
+    }
+
+    /// Simulates a user click on a calendar date (CAP-024).
+    pub fn click_calendar_date(
+        &mut self,
+        widget_id: WidgetId,
+        date: CalendarDate,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+
+        if let Some(min) = spec.calendar_min_date {
+            if date < min {
+                return Ok(());
+            }
+        }
+        if let Some(max) = spec.calendar_max_date {
+            if date > max {
+                return Ok(());
+            }
+        }
+
+        match spec.calendar_selection_mode {
+            CalendarSelectionMode::Single => {
+                spec.calendar_selected_dates = vec![date];
+            }
+            CalendarSelectionMode::Multiple => {
+                if let Some(pos) = spec.calendar_selected_dates.iter().position(|d| *d == date) {
+                    spec.calendar_selected_dates.remove(pos);
+                } else {
+                    spec.calendar_selected_dates.push(date);
+                    spec.calendar_selected_dates.sort();
+                }
+            }
+            CalendarSelectionMode::Range => {
+                if spec.calendar_selected_dates.len() == 1 {
+                    let first = spec.calendar_selected_dates[0];
+                    spec.calendar_selected_dates = vec![first.min(date), first.max(date)];
+                } else {
+                    spec.calendar_selected_dates = vec![date];
+                }
+            }
+        }
+
+        let selected_dates = spec.calendar_selected_dates.clone();
+        self.push_event(UiEvent::CalendarDateSelected {
+            widget_id,
+            date,
+            selected_dates,
+        });
+        Ok(())
+    }
+
+    /// Simulates navigating a calendar to a different month/year (CAP-024).
+    pub fn navigate_calendar_month(
+        &mut self,
+        widget_id: WidgetId,
+        year: i32,
+        month: u32,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        self.push_event(UiEvent::CalendarMonthChanged {
+            widget_id,
+            year,
+            month,
+        });
         Ok(())
     }
 }
@@ -1226,6 +1298,61 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::ToolbarOrientation)?;
         spec.toolbar_orientation = orientation;
+        Ok(())
+    }
+
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.calendar_selected_dates = dates.to_vec();
+        Ok(())
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.calendar_min_date = min_date;
+        spec.calendar_max_date = max_date;
+        Ok(())
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.calendar_first_day_of_week = first_day;
+        Ok(())
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::CalendarDates)?;
+        spec.calendar_selection_mode = mode;
+        spec.calendar_selected_dates.clear();
         Ok(())
     }
 

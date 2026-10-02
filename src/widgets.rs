@@ -1789,7 +1789,8 @@ mod tests {
         assert!(list.contains(&WidgetKind::ColorDialog));
         assert!(list.contains(&WidgetKind::FontDialog));
         assert!(list.contains(&WidgetKind::Toolbar));
-        assert_eq!(list.len(), 30);
+        assert!(list.contains(&WidgetKind::Calendar));
+        assert_eq!(list.len(), 31);
     }
 
     #[test]
