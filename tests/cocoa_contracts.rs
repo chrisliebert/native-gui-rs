@@ -53,6 +53,48 @@ fn main() {
         1,
         "Remove cascade must leave only the slider in the native record"
     );
+
+    automatic_flow_layout(&mut ui);
+}
+
+/// B-650: AppKit has no box layout, so the backend flows a container's
+/// children itself. Live `NSView` frames must stack without overlap, fill
+/// the window, and keep a SpinBox's value field next to its stepper.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
+    let window = ui.create(WidgetKind::Window, Some("Flow")).expect("window");
+    ui.set_size(window, 500, 400).expect("window size");
+    let root = ui.create(WidgetKind::Container, None).expect("root");
+    let label = ui.create(WidgetKind::Label, Some("Value")).expect("label");
+    let spin = ui.create(WidgetKind::SpinBox, None).expect("spin");
+    let tree = ui
+        .create(WidgetKind::TreeView, Some("Root\n  Child"))
+        .expect("tree");
+    ui.attach(window, root).expect("attach root");
+    for child in [label, spin, tree] {
+        ui.attach(root, child).expect("attach child");
+    }
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+    assert_eq!(frame(ui, root), (0, 0, 500, 400), "root container fills the window");
+    let (lx, ly, _, lh) = frame(ui, label);
+    let (sx, sy, sw, sh) = frame(ui, spin);
+    let (tx, ty, tw, th) = frame(ui, tree);
+    assert_eq!((lx, ly), (0, 0));
+    assert_eq!((sx, sy), (0, ly + lh + 8), "spin box flows below the label");
+    assert_eq!((tx, ty), (0, sy + sh + 8), "tree flows below the spin box");
+    assert_eq!(tw, 500, "collections fill the cross axis");
+    assert!(sw >= 100 && th > 0);
+    assert_eq!(ui.backend().native_subview_count(spin), Some(2));
+
+    ui.set_container_direction(root, nrg::ContainerDirection::Horizontal)
+        .expect("direction");
+    let (_, label_y, label_w, _) = frame(ui, label);
+    let (spin_x, spin_y, _, _) = frame(ui, spin);
+    assert_eq!((label_y, spin_y), (0, 0));
+    assert_eq!(spin_x, label_w + 8, "horizontal flow places the spin box right of the label");
+
+    ui.remove(window).expect("remove flow window");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
