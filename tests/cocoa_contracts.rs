@@ -1,6 +1,6 @@
-#![cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::backend::macos_cocoa::MacosBackend;
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::{GuiError, Ui, WidgetKind};
 
 /// THEOREM-001b (B-529): Cocoa native contract verification.
@@ -9,8 +9,9 @@ use nrg::{GuiError, Ui, WidgetKind};
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
 /// tested via MockBackend in `tests/functional_flow.rs`; this suite targets the
 /// native surface only.
-#[test]
-fn cocoa_native_contract_invariants() {
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn main() {
+
     let backend = MacosBackend::new().expect("create backend");
     let mut ui = Ui::new(backend);
 
@@ -51,3 +52,7 @@ fn cocoa_native_contract_invariants() {
         "Remove cascade must leave only the slider in the native record"
     );
 }
+
+#[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
+fn main() {}
+

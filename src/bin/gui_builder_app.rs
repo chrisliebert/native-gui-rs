@@ -480,14 +480,13 @@ fn main() {
             }
             UiEvent::SelectionChanged {
                 widget_id,
-                ref selected,
+                selected: Some(ref kind_text),
                 index: _,
             } if widget_id == kind_combo => {
-                if let Some(kind_text) = selected {
-                    selected_kind = parse_widget_kind(kind_text);
-                    pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));
-                }
+                selected_kind = parse_widget_kind(kind_text);
+                pending_status = Some(format!("Selected: {}", kind_name(selected_kind)));
             }
+
             UiEvent::TextChanged { widget_id, text } if widget_id == text_input => {
                 draft_text = text;
             }
