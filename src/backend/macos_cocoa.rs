@@ -263,6 +263,36 @@ impl Frame {
     }
 }
 
+fn scroll_document_size(
+    viewport: Frame,
+    children: &[Frame],
+    vertical: bool,
+    horizontal: bool,
+) -> (i32, i32) {
+    let content_width = children
+        .iter()
+        .map(|child| child.x.saturating_add(child.width).max(0))
+        .max()
+        .unwrap_or(0);
+    let content_height = children
+        .iter()
+        .map(|child| child.y.saturating_add(child.height).max(0))
+        .max()
+        .unwrap_or(0);
+    (
+        if horizontal {
+            viewport.width.max(content_width)
+        } else {
+            viewport.width
+        },
+        if vertical {
+            viewport.height.max(content_height)
+        } else {
+            viewport.height
+        },
+    )
+}
+
 fn default_size(kind: WidgetKind) -> (i32, i32) {
     match kind {
         WidgetKind::Window => (800, 600),
@@ -698,6 +728,15 @@ unsafe impl objc2::encode::Encode for CanvasDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
 
+/// `NSRect` passed to the `NRGImageView` `drawRect:` override.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct ImageDirtyRect(NSRect);
+
+unsafe impl objc2::encode::Encode for ImageDirtyRect {
+    const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
+}
+
 /// Converts a shared-model canvas rectangle into an `NSRect`. The canvas view
 /// is flipped, so no coordinate translation is needed.
 fn canvas_rect(rect: CanvasRect) -> NSRect {
@@ -765,17 +804,48 @@ unsafe fn clear_view_background(view: id) {
     }
 }
 
+unsafe fn resolve_text_target(view: id) -> id {
+    let sel = sel!(documentView);
+    let has_doc: bool = msg_send![view, respondsToSelector: sel];
+    if has_doc {
+        let doc: id = msg_send![view, documentView];
+        if !doc.is_null() {
+            return doc;
+        }
+    }
+    view
+}
+
 /// Applies a system font size to an AppKit control/text view.
 unsafe fn apply_control_font(view: id, point_size: f32) {
-    let font: id = msg_send![class!(NSFont), systemFontOfSize: f64::from(point_size)];
-    let _: () = msg_send![view, setFont: font];
+    let target = resolve_text_target(view);
+    let sel = sel!(setFont:);
+    let responds: bool = msg_send![target, respondsToSelector: sel];
+    if responds {
+        let font: id = msg_send![class!(NSFont), systemFontOfSize: f64::from(point_size)];
+        let _: () = msg_send![target, setFont: font];
+    }
 }
 
 /// Restores the default control font after `clear_theme_overrides`.
 unsafe fn reset_control_font(view: id) {
-    let size: f64 = msg_send![class!(NSFont), systemFontSize];
-    let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
-    let _: () = msg_send![view, setFont: font];
+    let target = resolve_text_target(view);
+    let sel = sel!(setFont:);
+    let responds: bool = msg_send![target, respondsToSelector: sel];
+    if responds {
+        let size: f64 = msg_send![class!(NSFont), systemFontSize];
+        let font: id = msg_send![class!(NSFont), systemFontOfSize: size];
+        let _: () = msg_send![target, setFont: font];
+    }
+}
+
+unsafe fn apply_control_text_color(view: id, color: id) {
+    let target = resolve_text_target(view);
+    let sel = sel!(setTextColor:);
+    let responds: bool = msg_send![target, respondsToSelector: sel];
+    if responds {
+        let _: () = msg_send![target, setTextColor: color];
+    }
 }
 
 /// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
@@ -1206,10 +1276,15 @@ fn image_view_class() -> &'static Class {
     let mut decl = ClassDecl::new("NRGImageView", class!(NSImageView))
         .expect("NRGImageView class registration");
     decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u8>("nrgImageCover");
     unsafe {
         decl.add_method(
             sel!(acceptsFirstResponder),
             image_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(drawRect:),
+            image_draw_rect as unsafe extern "C-unwind" fn(id, Sel, ImageDirtyRect),
         );
         decl.add_method(
             sel!(keyDown:),
@@ -1246,6 +1321,59 @@ unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
             });
         }
     }
+}
+
+/// Draws `ImageFit::Cover` by cropping the centered source rect before AppKit
+/// scales it to the image view's bounds.
+unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDirtyRect) {
+    unsafe {
+        if *this.get_ivar::<u8>("nrgImageCover") == 0 {
+            let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
+            return;
+        }
+        let image: id = msg_send![this, image];
+        let bounds: NSRect = msg_send![this, bounds];
+        if image == nil {
+            return;
+        }
+        let image_size: NSSize = msg_send![image, size];
+        let Some(source) = image_cover_source_rect(image_size, bounds.size) else {
+            let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
+            return;
+        };
+        let _: () = msg_send![
+            image,
+            drawInRect: bounds,
+            fromRect: source,
+            operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
+            fraction: 1.0f64,
+            respectFlipped: YES,
+            hints: nil
+        ];
+    }
+}
+
+fn image_cover_source_rect(image_size: NSSize, bounds_size: NSSize) -> Option<NSRect> {
+    if image_size.width <= 0.0
+        || image_size.height <= 0.0
+        || bounds_size.width <= 0.0
+        || bounds_size.height <= 0.0
+    {
+        return None;
+    }
+    let image_aspect = image_size.width / image_size.height;
+    let bounds_aspect = bounds_size.width / bounds_size.height;
+    let (x, y, width, height) = if image_aspect > bounds_aspect {
+        let width = image_size.height * bounds_aspect;
+        ((image_size.width - width) / 2.0, 0.0, width, image_size.height)
+    } else {
+        let height = image_size.width / bounds_aspect;
+        (0.0, (image_size.height - height) / 2.0, image_size.width, height)
+    };
+    Some(NSRect::new(
+        NSPoint::new(x, y),
+        NSSize::new(width, height),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -3509,21 +3637,25 @@ unsafe fn populate_combo_items(combo: id, items: &[String]) {
     }
 }
 
-/// `NSImageScaling` value for a portable `ImageFit` (PG-102), or `None`
-/// where AppKit cannot express the mode.
+/// `NSImageScaling` value for a portable `ImageFit` (PG-102).
 ///
 /// The values used here are `NSImageScaleAxesIndependently` (1),
 /// `NSImageScaleNone` (2), and `NSImageScaleProportionallyUpOrDown` (3).
-/// `Cover` needs the `NRGImageView` draw path (scale to fill plus center
-/// crop), so it reports a typed capability error until that lands with the
-/// macOS smoke lane instead of silently letterboxing.
 fn ns_image_scaling(fit: ImageFit) -> Option<u64> {
     match fit {
         ImageFit::Contain => Some(3),
+        ImageFit::Cover => Some(3),
         ImageFit::Fill => Some(1),
         ImageFit::None => Some(2),
-        ImageFit::Cover => None,
     }
+}
+
+unsafe fn set_native_image_fit(image_view: id, fit: ImageFit) {
+    if let Some(scaling) = ns_image_scaling(fit) {
+        let _: () = msg_send![image_view, setImageScaling: scaling];
+    }
+    (*image_view).set_ivar("nrgImageCover", u8::from(fit == ImageFit::Cover));
+    let _: () = msg_send![image_view, setNeedsDisplay: YES];
 }
 
 /// Loads `source` into an `NSImageView`; missing or undecodable files leave
@@ -3579,6 +3711,11 @@ fn shortcut_parts(shortcut: &str) -> (String, NSEventModifierFlags) {
 
 struct NativeWidget {
     view: id,
+    /// Optional scroll wrapper; `view` remains the document view so children
+    /// and widget-specific operations target the container contents.
+    scroll_view: Option<id>,
+    scroll_vertical: bool,
+    scroll_horizontal: bool,
     kind: WidgetKind,
     parent: Option<WidgetId>,
     frame: Frame,
@@ -3709,7 +3846,7 @@ impl MacosBackend {
                 }
                 _ if theme_text_kind(kind) => {
                     let text = make_ns_color(theme.colors.text);
-                    let _: () = msg_send![view, setTextColor: text];
+                    apply_control_text_color(view, text);
                     apply_control_font(view, theme.typography.body_size);
                 }
                 _ if is_control(kind) => {
@@ -3726,7 +3863,7 @@ impl MacosBackend {
                         }
                         ThemeOverride::Foreground(color) if theme_text_kind(kind) => {
                             let text = make_ns_color(*color);
-                            let _: () = msg_send![view, setTextColor: text];
+                            apply_control_text_color(view, text);
                         }
                         ThemeOverride::FontSize(size)
                             if theme_text_kind(kind) || is_control(kind) =>
@@ -3758,13 +3895,59 @@ impl MacosBackend {
         }
     }
 
-    /// Applies the stored top-left frame to the native view, flipping Y for
-    /// AppKit's bottom-left origin.
-    fn apply_frame(&mut self, widget_id: WidgetId) {
+    fn update_scroll_document_size(&self, widget_id: WidgetId) {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return;
         };
-        let (view, kind, frame, parent) = (entry.view, entry.kind, entry.frame, entry.parent);
+        let Some(scroll_view) = entry.scroll_view else {
+            return;
+        };
+        let child_frames: Vec<Frame> = self
+            .widgets
+            .values()
+            .filter(|child| child.parent == Some(widget_id))
+            .map(|child| child.frame)
+            .collect();
+        let (width, height) = scroll_document_size(
+            entry.frame,
+            &child_frames,
+            entry.scroll_vertical,
+            entry.scroll_horizontal,
+        );
+        unsafe {
+            let _: () = msg_send![
+                entry.view,
+                setFrameSize: NSSize::new(width as f64, height as f64)
+            ];
+            if entry.scroll_vertical {
+                let clip_view: id = msg_send![scroll_view, contentView];
+                let bounds: NSRect = msg_send![clip_view, bounds];
+                let top = (height - entry.frame.height).max(0) as f64;
+                let _: () = msg_send![
+                    clip_view,
+                    scrollToPoint: NSPoint::new(bounds.origin.x, top)
+                ];
+                let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
+            }
+        }
+    }
+
+    /// Applies the stored top-left frame to the native view, flipping Y for
+    /// AppKit's bottom-left origin.
+    fn apply_frame(&mut self, widget_id: WidgetId) {
+        self.apply_frame_inner(widget_id, true);
+    }
+
+    fn apply_frame_inner(&mut self, widget_id: WidgetId, refresh_scroll_parent: bool) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return;
+        };
+        let (view, kind, frame, parent) = (
+            entry.scroll_view.unwrap_or(entry.view),
+            entry.kind,
+            entry.frame,
+            entry.parent,
+        );
         let size = NSSize::new(frame.width as f64, frame.height as f64);
 
         unsafe {
@@ -3824,14 +4007,35 @@ impl MacosBackend {
             }
         }
 
+        self.update_scroll_document_size(widget_id);
         let children: Vec<WidgetId> = self
             .widgets
             .iter()
             .filter(|(_, w)| w.parent == Some(widget_id))
             .map(|(id, _)| *id)
             .collect();
-        for child_id in children {
-            self.apply_frame(child_id);
+        for child_id in &children {
+            self.apply_frame_inner(*child_id, false);
+        }
+        if refresh_scroll_parent {
+            if let Some(parent_id) = parent {
+                if self
+                    .widgets
+                    .get(&parent_id)
+                    .is_some_and(|parent| parent.scroll_view.is_some())
+                {
+                    self.update_scroll_document_size(parent_id);
+                    let siblings: Vec<WidgetId> = self
+                        .widgets
+                        .iter()
+                        .filter(|(_, child)| child.parent == Some(parent_id))
+                        .map(|(id, _)| *id)
+                        .collect();
+                    for sibling_id in siblings {
+                        self.apply_frame_inner(sibling_id, false);
+                    }
+                }
+            }
         }
     }
 
@@ -3869,7 +4073,8 @@ impl MacosBackend {
             return Ok(());
         }
 
-        let child_view = self.native(child)?.view;
+        let child_entry = self.native(child)?;
+        let child_view = child_entry.scroll_view.unwrap_or(child_entry.view);
         unsafe {
             if parent_kind == WidgetKind::Tabs {
                 // Children of a tab view become pages: the tab item owns the
@@ -4047,6 +4252,9 @@ impl Drop for MacosBackend {
             for (_, entry) in self.widgets.drain() {
                 if let Some(event_object) = entry.event_object {
                     release_object(event_object);
+                }
+                if let Some(scroll_view) = entry.scroll_view {
+                    release_object(scroll_view);
                 }
                 release_object(entry.view);
             }
@@ -4475,9 +4683,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let image_view: id = msg_send![image_view_class(), alloc];
             let image_view: id = msg_send![image_view, initWithFrame: rect];
             (*image_view).set_ivar("nrgWidgetId", spec.id.0);
-            if let Some(scaling) = ns_image_scaling(spec.image_fit) {
-                let _: () = msg_send![image_view, setImageScaling: scaling];
-            }
+            set_native_image_fit(image_view, spec.image_fit);
             if let Some(source) = &spec.image_source {
                 apply_image_source(image_view, source);
             }
@@ -4622,12 +4828,22 @@ impl Backend for MacosBackend {
             spec.id,
             NativeWidget {
                 view,
+                scroll_view: None,
+                scroll_vertical: false,
+                scroll_horizontal: false,
                 kind: spec.kind,
                 parent: None,
                 frame,
                 event_object,
             },
         );
+        if spec.container_scroll_vertical || spec.container_scroll_horizontal {
+            self.set_container_scroll(
+                spec.id,
+                spec.container_scroll_vertical,
+                spec.container_scroll_horizontal,
+            )?;
+        }
         self.apply_frame(spec.id);
         // INPUT-001c: a declarative completion list binds exactly as
         // `set_text_completion_items` would (GTK/Win32 parity).
@@ -5553,7 +5769,7 @@ impl Backend for MacosBackend {
                         return Err(GuiError::UnsupportedWidget("set_theme_override"));
                     }
                     let text = make_ns_color(color);
-                    let _: () = msg_send![view, setTextColor: text];
+                    apply_control_text_color(view, text);
                 }
                 ThemeOverride::FontSize(size) => {
                     if !theme_text_kind(kind) && !is_control(kind) {
@@ -5586,7 +5802,7 @@ impl Backend for MacosBackend {
             clear_view_background(view);
             if theme_text_kind(kind) {
                 let text: id = msg_send![class!(NSColor), controlTextColor];
-                let _: () = msg_send![view, setTextColor: text];
+                apply_control_text_color(view, text);
             }
             if theme_text_kind(kind) || is_control(kind) {
                 reset_control_font(view);
@@ -5672,14 +5888,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::ImageFit)?;
-        let Some(scaling) = ns_image_scaling(fit) else {
-            return Err(GuiError::UnsupportedCapability(
-                "image_fit_cover".to_owned(),
-            ));
-        };
-        unsafe {
-            let _: () = msg_send![view, setImageScaling: scaling];
-        }
+        unsafe { set_native_image_fit(view, fit) };
         Ok(())
     }
 
@@ -5737,13 +5946,80 @@ impl Backend for MacosBackend {
     fn set_container_scroll(
         &mut self,
         widget_id: WidgetId,
-        _vertical: bool,
-        _horizontal: bool,
+        vertical: bool,
+        horizontal: bool,
     ) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
-        ensure_property(kind, WidgetProperty::ContainerScroll)?;
-        // Scrolling containers are tracked by B-156; accepting the flags keeps
-        // the call sequence identical to the other backends.
+        let (view, existing_scroll) = {
+            let entry = self.native(widget_id)?;
+            ensure_property(entry.kind, WidgetProperty::ContainerScroll)?;
+            (entry.view, entry.scroll_view)
+        };
+        let enabled = vertical || horizontal;
+        if enabled && existing_scroll.is_none() {
+            let frame = self.native(widget_id)?.frame;
+            let rect = NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(frame.width as f64, frame.height as f64),
+            );
+            unsafe {
+                let scroll: id = msg_send![class!(NSScrollView), alloc];
+                let scroll: id = msg_send![scroll, initWithFrame: rect];
+                if scroll == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: NSScrollView could not be created for container".to_owned(),
+                    ));
+                }
+                let superview: id = msg_send![view, superview];
+                let _: () = msg_send![scroll, setAutohidesScrollers: YES];
+                let _: () = msg_send![
+                    scroll,
+                    setHasVerticalScroller: if vertical { YES } else { NO }
+                ];
+                let _: () = msg_send![
+                    scroll,
+                    setHasHorizontalScroller: if horizontal { YES } else { NO }
+                ];
+                let _: () = msg_send![scroll, setDrawsBackground: NO];
+                let _: () = msg_send![scroll, setDocumentView: view];
+                if superview != nil {
+                    let _: () = msg_send![superview, addSubview: scroll];
+                }
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.scroll_view = Some(scroll);
+                }
+            }
+        } else if !enabled {
+            if let Some(scroll) = existing_scroll {
+                unsafe {
+                    let superview: id = msg_send![scroll, superview];
+                    let _: () = msg_send![scroll, setDocumentView: nil];
+                    let _: () = msg_send![scroll, removeFromSuperview];
+                    if superview != nil {
+                        let _: () = msg_send![superview, addSubview: view];
+                    }
+                    release_object(scroll);
+                }
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.scroll_view = None;
+                }
+            }
+        } else if let Some(scroll) = existing_scroll {
+            unsafe {
+                let _: () = msg_send![
+                    scroll,
+                    setHasVerticalScroller: if vertical { YES } else { NO }
+                ];
+                let _: () = msg_send![
+                    scroll,
+                    setHasHorizontalScroller: if horizontal { YES } else { NO }
+                ];
+            }
+        }
+        if let Some(entry) = self.widgets.get_mut(&widget_id) {
+            entry.scroll_vertical = vertical;
+            entry.scroll_horizontal = horizontal;
+        }
+        self.apply_frame(widget_id);
         Ok(())
     }
 
@@ -5946,7 +6222,12 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![entry.view, setDelegate: nil];
                 let _: () = msg_send![entry.view, close];
             } else {
-                let _: () = msg_send![entry.view, removeFromSuperview];
+                let outer_view = entry.scroll_view.unwrap_or(entry.view);
+                let _: () = msg_send![outer_view, removeFromSuperview];
+                if let Some(scroll_view) = entry.scroll_view {
+                    let _: () = msg_send![scroll_view, setDocumentView: nil];
+                    release_object(scroll_view);
+                }
             }
             if let Some(event_object) = entry.event_object {
                 release_object(event_object);
@@ -6017,19 +6298,29 @@ impl Backend for MacosBackend {
     }
 
     fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
-        let (view, kind) = {
-            let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
-        };
-        if !is_control(kind) {
-            return Err(GuiError::UnsupportedWidget("set_focusable"));
-        }
+        let entry = self.native(widget_id)?;
+        let view = entry.view;
         unsafe {
             // `NSControl` opts out of keyboard focus through
             // `refusesFirstResponder`; `acceptsFirstResponder` derives from
             // it, which is what `set_focus` checks.
             let refuses = if focusable { NO } else { YES };
-            let _: () = msg_send![view, setRefusesFirstResponder: refuses];
+            let sel = sel!(setRefusesFirstResponder:);
+            let responds: bool = msg_send![view, respondsToSelector: sel];
+            if responds {
+                let _: () = msg_send![view, setRefusesFirstResponder: refuses];
+            }
+            let doc_sel = sel!(documentView);
+            let has_doc: bool = msg_send![view, respondsToSelector: doc_sel];
+            if has_doc {
+                let doc: id = msg_send![view, documentView];
+                if !doc.is_null() {
+                    let doc_responds: bool = msg_send![doc, respondsToSelector: sel];
+                    if doc_responds {
+                        let _: () = msg_send![doc, setRefusesFirstResponder: refuses];
+                    }
+                }
+            }
         }
         Ok(())
     }
