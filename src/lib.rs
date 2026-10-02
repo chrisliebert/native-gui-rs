@@ -67,6 +67,7 @@ pub mod theme;
 pub mod toolbar;
 pub mod ui;
 pub mod widgets;
+pub mod window_state;
 
 pub use access::{AccessibilitySpec, AccessibilityState, AccessibleAction, AccessibleRole};
 pub use advanced::{
@@ -112,4 +113,8 @@ pub use widgets::{
     abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
     Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet,
     TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+};
+pub use window_state::{
+    clamp_to_displays, get_window_state_path, load_window_geometry_from_path,
+    save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
 };
