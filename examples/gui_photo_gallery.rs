@@ -401,7 +401,7 @@ fn main() {
         .expect("create right column");
     ui.set_container_direction(right, ContainerDirection::Vertical)
         .expect("right direction");
-    ui.set_container_gap(right, 8).expect("right gap");
+    ui.set_container_gap(right, 10).expect("right gap");
 
     let inspector = ui
         .create(WidgetKind::Container, None)
@@ -422,7 +422,7 @@ fn main() {
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
     ui.set_container_gap(toolbar, 8).expect("toolbar gap");
-    ui.set_size(toolbar, 640, 32).expect("toolbar size");
+    ui.set_size(toolbar, 640, 36).expect("toolbar size");
 
     let controls = ui
         .create(WidgetKind::Container, None)
@@ -430,7 +430,7 @@ fn main() {
     ui.set_container_direction(controls, ContainerDirection::Horizontal)
         .expect("controls direction");
     ui.set_container_gap(controls, 8).expect("controls gap");
-    ui.set_size(controls, 640, 28).expect("controls size");
+    ui.set_size(controls, 640, 32).expect("controls size");
 
     // Two control rows (B-461): search + filter and sort + descending. One
     // combined row measured ~824 px, which pushed the whole right column (and
@@ -442,7 +442,7 @@ fn main() {
     ui.set_container_direction(controls_sort, ContainerDirection::Horizontal)
         .expect("sort controls direction");
     ui.set_container_gap(controls_sort, 8).expect("sort controls gap");
-    ui.set_size(controls_sort, 640, 28).expect("sort controls size");
+    ui.set_size(controls_sort, 640, 32).expect("sort controls size");
 
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
