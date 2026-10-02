@@ -86,6 +86,11 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
     assert_eq!(tw, 500, "collections fill the cross axis");
     assert!(sw >= 100 && th > 0);
     assert_eq!(ui.backend().native_subview_count(spin), Some(2));
+    assert_eq!(
+        ui.backend().native_row_count(tree),
+        Some(2),
+        "indented tree text becomes an expanded outline"
+    );
 
     ui.set_container_direction(root, nrg::ContainerDirection::Horizontal)
         .expect("direction");

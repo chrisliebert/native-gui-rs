@@ -3987,6 +3987,12 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             let _: () = msg_send![table, setDelegate: bridge];
             let _: () = msg_send![table, setTarget: bridge];
             let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
+            if spec.kind == WidgetKind::TreeView {
+                // Creation-time expansion ran before the data source existed;
+                // expand again now that the outline can see its nodes (B-650).
+                let _: () = msg_send![table, reloadData];
+                let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
+            }
             Ok(Some(bridge))
         }
         _ => Ok(None),
@@ -4210,6 +4216,17 @@ impl MacosBackend {
             }
             let count: u64 = msg_send![subviews, count];
             Some(count as usize)
+        }
+    }
+
+    /// Visible native row count of a collection widget (expanded outline
+    /// rows for a TreeView); a live-geometry verification hook.
+    #[doc(hidden)]
+    pub fn native_row_count(&self, widget_id: WidgetId) -> Option<usize> {
+        let table = collection_view(widget_id)?;
+        unsafe {
+            let rows: i64 = msg_send![table, numberOfRows];
+            Some(rows.max(0) as usize)
         }
     }
 
@@ -6426,9 +6443,9 @@ impl Backend for MacosBackend {
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
-        let (view, kind) = {
+        let (view, kind, outer) = {
             let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
+            (entry.view, entry.kind, entry.wrapper.unwrap_or(entry.view))
         };
         unsafe {
             if kind == WidgetKind::Window {
@@ -6441,10 +6458,24 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![view, setBackgroundColor: ns_color];
                 return Ok(());
             }
+            if kind == WidgetKind::TextArea {
+                // `NSTextView` paints its own opaque background over any
+                // layer color, so color the text view itself (B-650).
+                let ns_color = make_ns_color(color);
+                let text: id = msg_send![view, documentView];
+                for target in [view, text] {
+                    if target != nil {
+                        let _: () = msg_send![target, setDrawsBackground: YES];
+                        let _: () = msg_send![target, setBackgroundColor: ns_color];
+                    }
+                }
+                return Ok(());
+            }
             // AppKit views have no background color of their own, so the color
             // is applied to a layer-backed view (mirrors the Mock/Win32
-            // behaviour of painting behind the widget).
-            apply_view_background(view, color)
+            // behaviour of painting behind the widget). Composites such as the
+            // SpinBox paint their wrapper so the whole control is covered.
+            apply_view_background(outer, color)
         }
     }
 
