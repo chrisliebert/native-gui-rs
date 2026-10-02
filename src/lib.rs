@@ -110,9 +110,10 @@ pub use toolbar::{
 };
 pub use ui::{Backend, LoopFlow, Ui, VulkanCanvasHandle};
 pub use widgets::{
-    abstractable_widget_types, AlertLevel, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface,
-    Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet,
-    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
+    CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet, TreeItem,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 pub use window_state::{
     clamp_to_displays, get_window_state_path, load_window_geometry_from_path,

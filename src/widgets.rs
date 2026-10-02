@@ -52,6 +52,8 @@ pub enum WidgetKind {
     /// radio tools, and dropdown requests. The native compositions land in
     /// NPC-008, so lanes without them report the typed unsupported error.
     Toolbar,
+    /// Portable calendar month grid (CAP-024).
+    Calendar,
 }
 
 /// Every [`WidgetKind`] variant, in declaration order (B-380).
@@ -90,6 +92,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::ColorDialog,
     WidgetKind::FontDialog,
     WidgetKind::Toolbar,
+    WidgetKind::Calendar,
 ];
 
 /// A kind-restricted widget property, shared by [`crate::Ui`] and the backends
@@ -217,6 +220,14 @@ pub enum WidgetProperty {
     /// Topmost-visible-row anchor query (`DataList`, `ListView`, `DataGrid`,
     /// DX-009).
     VisibleAnchor,
+    /// Calendar selected dates (`Calendar`, CAP-024).
+    CalendarDates,
+    /// Calendar min/max selectable bounds (`Calendar`, CAP-024).
+    CalendarBounds,
+    /// Calendar first day of week convention (`Calendar`, CAP-024).
+    CalendarFirstDayOfWeek,
+    /// Calendar selection mode (`Calendar`, CAP-024).
+    CalendarSelectionMode,
 }
 
 impl WidgetProperty {
@@ -269,6 +280,10 @@ impl WidgetProperty {
         WidgetProperty::KeyedRows,
         WidgetProperty::ClearSelection,
         WidgetProperty::VisibleAnchor,
+        WidgetProperty::CalendarDates,
+        WidgetProperty::CalendarBounds,
+        WidgetProperty::CalendarFirstDayOfWeek,
+        WidgetProperty::CalendarSelectionMode,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -360,6 +375,10 @@ impl WidgetProperty {
                 WidgetKind::DataGrid,
                 WidgetKind::TreeView,
             ],
+            WidgetProperty::CalendarDates
+            | WidgetProperty::CalendarBounds
+            | WidgetProperty::CalendarFirstDayOfWeek
+            | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
         }
     }
 
@@ -414,6 +433,10 @@ impl WidgetProperty {
             WidgetProperty::KeyedRows => "set_rows_keyed",
             WidgetProperty::ClearSelection => "clear_selection",
             WidgetProperty::VisibleAnchor => "visible_anchor",
+            WidgetProperty::CalendarDates => "set_calendar_selected_dates",
+            WidgetProperty::CalendarBounds => "set_calendar_bounds",
+            WidgetProperty::CalendarFirstDayOfWeek => "set_calendar_first_day_of_week",
+            WidgetProperty::CalendarSelectionMode => "set_calendar_selection_mode",
         }
     }
 
@@ -421,6 +444,75 @@ impl WidgetProperty {
     pub fn supports(self, kind: WidgetKind) -> bool {
         self.applicable_kinds().contains(&kind)
     }
+}
+
+/// A Gregorian calendar date with year, month (1..=12), and day (1..=31) (CAP-024).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct CalendarDate {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+}
+
+impl CalendarDate {
+    /// Creates a calendar date without validating bounds.
+    pub const fn new(year: i32, month: u32, day: u32) -> Self {
+        Self { year, month, day }
+    }
+
+    /// Returns `true` if the date is a valid Gregorian calendar date.
+    pub fn is_valid(&self) -> bool {
+        if self.year == 0 || self.month < 1 || self.month > 12 {
+            return false;
+        }
+        let max_days = Self::days_in_month(self.year, self.month);
+        self.day >= 1 && self.day <= max_days
+    }
+
+    /// Returns `true` if `year` is a leap year in the Gregorian calendar.
+    pub const fn is_leap_year(year: i32) -> bool {
+        (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+    }
+
+    /// Returns the number of days in `month` for `year`.
+    pub const fn days_in_month(year: i32, month: u32) -> u32 {
+        match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 => {
+                if Self::is_leap_year(year) {
+                    29
+                } else {
+                    28
+                }
+            }
+            _ => 0,
+        }
+    }
+}
+
+/// The first day of the week convention used in calendar views (CAP-024).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum CalendarFirstDayOfWeek {
+    /// Follow host platform or locale default convention.
+    #[default]
+    LocaleDefault,
+    /// Week starts on Sunday (e.g. US standard).
+    Sunday,
+    /// Week starts on Monday (ISO 8601 standard).
+    Monday,
+}
+
+/// Date selection mode supported by a calendar widget (CAP-024).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+pub enum CalendarSelectionMode {
+    /// Exactly one date can be selected at a time.
+    #[default]
+    Single,
+    /// A contiguous range of dates between a start and end date can be selected.
+    Range,
+    /// Arbitrary discrete dates can be selected.
+    Multiple,
 }
 
 /// Direction used by container widgets to stack their children.
@@ -1014,6 +1106,16 @@ pub struct WidgetSpec {
     pub toolbar_items: Vec<ToolbarItem>,
     /// Toolbar stacking orientation (NPC-007).
     pub toolbar_orientation: ToolbarOrientation,
+    /// Selected dates for calendar widgets (CAP-024).
+    pub calendar_selected_dates: Vec<CalendarDate>,
+    /// Minimum selectable date (CAP-024).
+    pub calendar_min_date: Option<CalendarDate>,
+    /// Maximum selectable date (CAP-024).
+    pub calendar_max_date: Option<CalendarDate>,
+    /// First day of week convention (CAP-024).
+    pub calendar_first_day_of_week: CalendarFirstDayOfWeek,
+    /// Selection mode for calendar widgets (CAP-024).
+    pub calendar_selection_mode: CalendarSelectionMode,
 }
 
 impl WidgetSpec {
@@ -1078,6 +1180,11 @@ impl WidgetSpec {
             font_dialog_data: None,
             toolbar_items: Vec::new(),
             toolbar_orientation: ToolbarOrientation::default(),
+            calendar_selected_dates: Vec::new(),
+            calendar_min_date: None,
+            calendar_max_date: None,
+            calendar_first_day_of_week: CalendarFirstDayOfWeek::default(),
+            calendar_selection_mode: CalendarSelectionMode::default(),
         }
     }
 
@@ -1359,6 +1466,44 @@ impl WidgetSpec {
         self.toolbar_orientation = orientation;
         self
     }
+
+    /// Sets the calendar selected dates (CAP-024).
+    pub fn with_calendar_selected_dates(
+        mut self,
+        dates: impl IntoIterator<Item = CalendarDate>,
+    ) -> Self {
+        self.calendar_selected_dates = dates.into_iter().collect();
+        self
+    }
+
+    /// Sets the calendar selectable min and max bounds (CAP-024).
+    pub fn with_calendar_bounds(
+        mut self,
+        min: Option<CalendarDate>,
+        max: Option<CalendarDate>,
+    ) -> Self {
+        self.calendar_min_date = min;
+        self.calendar_max_date = max;
+        self
+    }
+
+    /// Sets the calendar first day of the week convention (CAP-024).
+    pub fn with_calendar_first_day_of_week(
+        mut self,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> Self {
+        self.calendar_first_day_of_week = first_day;
+        self
+    }
+
+    /// Sets the calendar selection mode (CAP-024).
+    pub fn with_calendar_selection_mode(
+        mut self,
+        mode: CalendarSelectionMode,
+    ) -> Self {
+        self.calendar_selection_mode = mode;
+        self
+    }
 }
 
 /// Returns the set of widgets intended to be portable across backends.
@@ -1396,6 +1541,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::ColorDialog,
         WidgetKind::FontDialog,
         WidgetKind::Toolbar,
+        WidgetKind::Calendar,
     ]
 }
 
@@ -1687,6 +1833,26 @@ mod tests {
         assert_eq!(spec.split_ratio, Some(80));
     }
 
+    #[test]
+    fn calendar_date_and_spec_builder_validation() {
+        let valid_date = CalendarDate::new(2024, 2, 29);
+        assert!(valid_date.is_valid(), "2024 is leap year");
+        let invalid_date = CalendarDate::new(2023, 2, 29);
+        assert!(!invalid_date.is_valid(), "2023 is not leap year");
+
+        let spec = WidgetSpec::new(WidgetId(20), WidgetKind::Calendar)
+            .with_calendar_selected_dates(vec![valid_date])
+            .with_calendar_bounds(Some(CalendarDate::new(2024, 1, 1)), Some(CalendarDate::new(2024, 12, 31)))
+            .with_calendar_first_day_of_week(CalendarFirstDayOfWeek::Monday)
+            .with_calendar_selection_mode(CalendarSelectionMode::Range);
+
+        assert_eq!(spec.calendar_selected_dates, vec![valid_date]);
+        assert_eq!(spec.calendar_min_date, Some(CalendarDate::new(2024, 1, 1)));
+        assert_eq!(spec.calendar_max_date, Some(CalendarDate::new(2024, 12, 31)));
+        assert_eq!(spec.calendar_first_day_of_week, CalendarFirstDayOfWeek::Monday);
+        assert_eq!(spec.calendar_selection_mode, CalendarSelectionMode::Range);
+    }
+
     /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
     ///
     /// Adding a variant without listing it here fails to compile, which
@@ -1742,6 +1908,10 @@ mod tests {
             WidgetProperty::KeyedRows => 44,
             WidgetProperty::ClearSelection => 45,
             WidgetProperty::VisibleAnchor => 46,
+            WidgetProperty::CalendarDates => 47,
+            WidgetProperty::CalendarBounds => 48,
+            WidgetProperty::CalendarFirstDayOfWeek => 49,
+            WidgetProperty::CalendarSelectionMode => 50,
         }
     }
 

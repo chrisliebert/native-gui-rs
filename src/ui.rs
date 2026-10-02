@@ -15,8 +15,9 @@ use crate::routes::Routes;
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::widgets::{
-    diff_rows, AlertLevel, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit,
-    RowDelta, RowKey, RowSet, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, RowDelta, RowKey, RowSet, TreeItem,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
@@ -428,6 +429,39 @@ pub trait Backend: TextMeasure {
         _orientation: ToolbarOrientation,
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("toolbar"))
+    }
+    /// Sets selected dates for a calendar widget (CAP-024).
+    fn set_calendar_selected_dates(
+        &mut self,
+        _widget_id: WidgetId,
+        _dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("calendar"))
+    }
+    /// Sets selectable bounds for a calendar widget (CAP-024).
+    fn set_calendar_bounds(
+        &mut self,
+        _widget_id: WidgetId,
+        _min_date: Option<CalendarDate>,
+        _max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("calendar"))
+    }
+    /// Sets the first day of the week convention for a calendar widget (CAP-024).
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        _widget_id: WidgetId,
+        _first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("calendar"))
+    }
+    /// Sets the selection mode for a calendar widget (CAP-024).
+    fn set_calendar_selection_mode(
+        &mut self,
+        _widget_id: WidgetId,
+        _mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        Err(GuiError::UnsupportedWidget("calendar"))
     }
     /// Sets date value (`YYYY-MM-DD`) for date-capable widgets.
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()>;
@@ -1960,6 +1994,83 @@ impl<B: Backend> Ui<B> {
             .map_err(|error| GuiError::Backend(error.to_string()))?;
         let items = spec.toolbar_items.clone();
         self.backend.set_toolbar_items(widget_id, &items)
+    }
+
+    /// Sets the selected dates of a calendar widget (CAP-024).
+    pub fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::CalendarDates)?;
+        for date in dates {
+            if !date.is_valid() {
+                return Err(GuiError::Backend(format!(
+                    "Invalid calendar date: {}-{}-{}",
+                    date.year, date.month, date.day
+                )));
+            }
+        }
+        spec.calendar_selected_dates = dates.to_vec();
+        self.backend.set_calendar_selected_dates(widget_id, dates)
+    }
+
+    /// Sets selectable date bounds for a calendar widget (CAP-024).
+    pub fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::CalendarBounds)?;
+        if let Some(min) = min_date {
+            if !min.is_valid() {
+                return Err(GuiError::Backend(format!(
+                    "Invalid minimum calendar date: {}-{}-{}",
+                    min.year, min.month, min.day
+                )));
+            }
+        }
+        if let Some(max) = max_date {
+            if !max.is_valid() {
+                return Err(GuiError::Backend(format!(
+                    "Invalid maximum calendar date: {}-{}-{}",
+                    max.year, max.month, max.day
+                )));
+            }
+        }
+        if let (Some(min), Some(max)) = (min_date, max_date) {
+            if min > max {
+                return Err(GuiError::Backend(
+                    "Minimum calendar date must not exceed maximum date".to_owned(),
+                ));
+            }
+        }
+        spec.calendar_min_date = min_date;
+        spec.calendar_max_date = max_date;
+        self.backend.set_calendar_bounds(widget_id, min_date, max_date)
+    }
+
+    /// Sets the first day of the week convention for a calendar widget (CAP-024).
+    pub fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::CalendarFirstDayOfWeek)?;
+        spec.calendar_first_day_of_week = first_day;
+        self.backend.set_calendar_first_day_of_week(widget_id, first_day)
+    }
+
+    /// Sets the selection mode for a calendar widget (CAP-024).
+    pub fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::CalendarSelectionMode)?;
+        spec.calendar_selection_mode = mode;
+        self.backend.set_calendar_selection_mode(widget_id, mode)
     }
 
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.

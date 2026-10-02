@@ -354,4 +354,16 @@ pub enum UiEvent {
     /// Background-task lifecycle notification posted through a `UiProxy`.
     /// See `TaskEvent` for the per-task payloads.
     Task(TaskEvent),
+    /// A date was selected in a calendar widget (CAP-024).
+    CalendarDateSelected {
+        widget_id: WidgetId,
+        date: crate::widgets::CalendarDate,
+        selected_dates: Vec<crate::widgets::CalendarDate>,
+    },
+    /// The visible month in a calendar widget changed (CAP-024).
+    CalendarMonthChanged {
+        widget_id: WidgetId,
+        year: i32,
+        month: u32,
+    },
 }
