@@ -973,6 +973,24 @@ fn main() {
     // just scanned. Steering focus to the search input first keeps the
     // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
+    let _ = ui.compute_layout(window, 1100.0, 700.0);
+    for (name, id) in [
+        ("window", window),
+        ("root", root),
+        ("main_row", main_row),
+        ("left", left),
+        ("content_row", content_row),
+        ("right", right),
+        ("toolbar", toolbar),
+        ("controls", controls),
+        ("controls_sort", controls_sort),
+        ("grid", grid),
+        ("inspector", inspector),
+    ] {
+        if let Some(spec) = ui.widget(id) {
+            eprintln!("LAYOUT {:15}: pos={:?} size={:?}", name, spec.position, spec.size);
+        }
+    }
     ui.show(window).expect("show window");
 
     while !should_exit.get() {
