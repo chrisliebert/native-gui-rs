@@ -1,4 +1,4 @@
-# native-gui-rs starter template (DX-008).
+# nrg starter template (DX-008).
 #
 # Render it with cargo-generate (which substitutes `{{project-name}}`) or copy
 # the directory and rename the package manually. Run:
@@ -12,23 +12,23 @@
 # everywhere without a display or platform libraries.
 #
 # The empty [workspace] table keeps the template out of any enclosing
-# workspace: it builds standalone inside the native-gui-rs checkout and after
+# workspace: it builds standalone inside the nrg checkout and after
 # being copied elsewhere.
 [package]
 name = "{{project-name}}"
 version = "0.1.0"
 edition = "2021"
-description = "A native GUI application built with native-gui-rs"
+description = "A native GUI application built with nrg"
 
 [workspace]
 
 [dependencies]
-# Published crate; while working inside a native-gui-rs checkout, replace the
-# version with a path dependency: native-gui-rs = { path = "..", default-features = false }
-native-gui-rs = { version = "0.1", default-features = false }
+# Published crate; while working inside an nrg checkout, replace the
+# version with a path dependency: nrg = { path = "..", default-features = false }
+nrg = { version = "1.0", default-features = false }
 
 [features]
 default = []
-windows-backend = ["native-gui-rs/windows-backend"]
-gtk-backend = ["native-gui-rs/gtk-backend"]
-cocoa-backend = ["native-gui-rs/cocoa-backend"]
+windows-backend = ["nrg/windows-backend"]
+gtk-backend = ["nrg/gtk-backend"]
+cocoa-backend = ["nrg/cocoa-backend"]

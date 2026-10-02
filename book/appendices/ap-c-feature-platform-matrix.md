@@ -12,7 +12,7 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | *(default)* | Shared model + Mock backend | Always | `default = []` — no toolkit compiled |
 | `gtk-backend` | GTK4 lane | Linux target gate | Pulls `gtk4`, `gdk4-wayland`, `gdk4-x11` |
 | `windows-backend` | Win32 lane | Windows target gate | Pulls `windows` + `windows-core` with the Win32 feature set |
-| `cocoa-backend` | Cocoa lane (in development) | macOS target gate | Pulls `cocoa` + `objc`; `objc2` migration planned |
+| `cocoa-backend` | Cocoa lane (desktop parity shipped) | macOS target gate | Pulls `cocoa` + `objc`; 378 tests pass, 56/58 Retina captures (B-632, B-645); `objc2` migration planned |
 | `vulkan-demo` | Embedded Vulkan cube demo (ash) | Any | Example-level rendering code |
 | `property-grid` | PropertyGrid substrate + typed facades | Any | Advanced-controls family (Chapter 28) |
 | `styled-text` | StyledText family | Any | Placeholder until the provider spike lands |
@@ -29,10 +29,10 @@ the Mock lane. Application crates mirror the starter template's feature block
 
 | Lane | OS | Evidence cell | Status |
 |---|---|---|---|
-| Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle |
-| GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots |
-| Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots |
-| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (smoke) | In development; compile-verified plus the headless unit/bridge suite in CI (B-463); live capture evidence is landing via B-441/B-446/B-448 |
+| Mock | any | `MATRIX-003` | Reference lane; always compiled; semantic oracle; in-memory `wake_handle` unblocks `wait_event` |
+| GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666) |
+| Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NRG_WAKE` event-loop wake handle (B-149) |
+| Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Shipping / converged (M1; B-632, B-645); 378 tests pass, 56/58 Retina captures; core widgets, collections, dialogs, split views, and `CFRunLoopWakeUp` wake handle (B-666); VulkanCanvas pending CAP-026 GPU degradation / M17 Metal bridge |
 | Android / iOS | mobile | None (excluded) | Permanently excluded; desktop OS focus only (Chapter 35) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
@@ -43,10 +43,14 @@ screenshots. Always name the tier a claim actually reached (Chapter 22).
 
 | Family | Scope | Shared model | Native application |
 |---|---|---|---|
-| `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles/states) | Implemented | Win32 `IAccessible` + `WM_GETOBJECT` shipped; GTK/Cocoa bridges tracked (`B-205`…`B-207`); UIA on the roadmap (`B-374` family) |
+| `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles/states) | Implemented | Win32 `IAccessible` + `WM_GETOBJECT` shipped; GTK/Cocoa bridges shipped (`B-205`…`B-207`, `B-663`); UIA on the roadmap (`B-374` family) |
 | `CAP-002` (+`-c`) | Focus/tab order; keyboard & IME contracts | Implemented (`src/focus.rs`; event contracts) | Native focus per lane (`B-224`); IME per lane |
 | `CAP-004` (+`-c`, `-d`) | Theming; system mode detection; stock art | Implemented (tokens, capability queries, art provider) | Native theme application per lane (`B-230`); native art tier per lane |
 | `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors; `DisplayChanged`) | Implemented (`src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped; GTK/Cocoa lanes tracked (`B-383`) |
+| `CAP-016` / `M15` | Event loop wake handles & thread contract (`UiProxy`, `Backend::wake_handle`, `UiEvent::TasksPending`) | Implemented (`src/async_ui.rs`, `src/events.rs`, `B-149`) | Shipped across all backends (B-666): Win32 `WM_NRG_WAKE`, GTK4 `glib::MainContext::wakeup`, Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`, Mock atomic wake flag |
+| `CAP-025` / `M14` | Window state and geometry persistence (`WindowGeometry`, `WindowShowState`, display clamping, atomic JSON persistence) | Implemented (`src/window_state.rs`) | Shipped desktop persistence across Win32, GTK4, and Cocoa (B-269) |
+| `CAP-026` / `M17` | GPU surface degradation & capability discovery contract (`ui.supports_capability("vulkan_surface")`, `GuiError::UnsupportedCapability`, `StrictFail` / `DiagnosticPlaceholder` / `Canvas2DFallback`) | Implemented (`docs/decisions/cap-026-gpu-surface-contract.md`) | Shipped contract (B-664); Vulkan native on Win32/GTK; Cocoa graceful degradation with M17 native Apple Silicon Metal bridge (`CAMetalLayer`) on roadmap |
+| `LAY-001` / `Tabs` | Dynamic tab height measurement & empty page protection | Implemented (`src/ui.rs`, `src/widgets.rs`) | Dynamic DPI/typography natural height resolution via `backend.natural_size(id)` with 30.0pt fallback floor (`MIN_TABS_HEIGHT`) across all lanes (B-662) |
 | `PA-101` (`a`, `f`, …) | Paint program surfaces; close guards | Implemented (surfaces, `set_close_guard` + `CloseRequested`) | Per lane as designed |
 | `ADV-*` / `PG-*` | Advanced families (gated) | Property model + mutation/validation contract landed (`src/properties.rs`) | Hosting proven Mock + Win32; GTK pending; engines per manifest |
 
@@ -59,6 +63,8 @@ supported'"); the capability *names* travel in the error payloads, which is how 
 match on them programmatically.
 
 *Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`, `plan/infrastructure-testing-matrix-1.md`,
-`src/access.rs`, `src/focus.rs`, `src/theme.rs`, `src/artprov.rs`, `docs/backlog.md`.
+`src/access.rs`, `src/focus.rs`, `src/theme.rs`, `src/artprov.rs`, `src/async_ui.rs`, `src/window_state.rs`,
+`docs/decisions/cap-025-window-state-persistence-contract.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`.
 
 **See also:** Chapter 22 (parity and capabilities), Chapter 24 (the test matrix).

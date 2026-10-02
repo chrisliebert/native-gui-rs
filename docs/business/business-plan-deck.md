@@ -4,12 +4,12 @@ theme: default
 paginate: true
 ---
 
-# native-gui-rs
+# nrg (formerly native-gui-rs)
 ## Business Plan, Revenue Projections & Unit Economics
 
 **One API. Real OS widgets. A test backend that runs anywhere.**
 
-*Prepared 2026-09-15 · Directional estimates from public benchmarks and market research; not audited forecasts.*
+*Prepared 2026-09-15 · Refreshed 2026-10-02 (BIZ-002) · Directional estimates from public benchmarks and market research; not audited forecasts.*
 
 ---
 
@@ -17,7 +17,7 @@ paginate: true
 
 - **MIT core** — Win32, GTK4, and Mock form the adoption and CI wedge.
 - **Subscriptions** — Pro and Enterprise add supported platform and productivity capabilities as they reach their own release gates.
-- **Premium components** — PropertyGrid and StyledText are separately gated; WebView remains optional embedded content, never the application shell.
+- **Premium components** — Enterprise DataGrid and PropertyGrid are planned commercial commitments (delivery gated in Q4 2026); StyledText is separately gated; WebView remains optional embedded content, never the application shell.
 - **Services and sponsorship** — migration work, support, and consortium-funded milestones finance validated demand.
 - **Long-horizon investments** — cloud, compliance, and visual tooling remain conditional on capacity and adopter evidence; mobile targets are permanently excluded.
 
@@ -32,7 +32,7 @@ The wedge no competitor occupies:
 |---|---|---|
 | Community | Free (MIT) | Win32 + GTK4 + Mock, portable core widgets |
 | Pro | $49/dev/mo ($499/yr) | Released macOS, theming, async, and accessibility |
-| Enterprise | $199/dev/mo ($1,999/yr) | Released advanced controls, builder capabilities, support SLA |
+| Enterprise | $199/dev/mo ($1,999/yr) | Planned advanced controls (Enterprise DataGrid & PropertyGrid gated Q4 2026), builder capabilities, support SLA |
 | Consortium Sponsor | $50K+/yr | + Dedicated engineering time, roadmap steering, custom provider integrations |
 
 **Planning ARPU:** $1,200 / developer / year for the venture-backed base case.
@@ -42,12 +42,27 @@ Services: migrations $15–50K · sponsored milestones $25–100K.
 
 ---
 
+# Enterprise anchor delivery gates (BIZ-002)
+
+DataGrid (5.0/5.0 WTP) and PropertyGrid (4.7/5.0 WTP) drive ~90% of enterprise willingness-to-pay. Per BIZ-002 findings, these are **planned Q4 2026 commitments**, not marketed as shipped:
+
+- **Enterprise DataGrid (Target Gate: Q4 2026)**
+  - *Current baseline:* Core `WidgetKind::DataGrid` provides base tabular display.
+  - *Gate acceptance criteria:* Virtualized scrolling (100k+ rows @ 60 FPS), frozen columns/headers, in-place typed cell editors, and sub-millisecond cell update throughput.
+- **PropertyGrid (Target Gate: Q4 2026)**
+  - *Current baseline:* Feature placeholder (`property-grid = []`) in `Cargo.toml`.
+  - *Gate acceptance criteria:* Hierarchical property grouping, typed in-place editors (string, numeric, enum, color, file-path), validation/veto semantics, dirty-state tracking; dogfooded in WYSIWYG builder.
+- **Commercial availability policy:**
+  - Enterprise tier ($1,999/dev/yr) activates only upon passing these release gates; early access available to Design Partners and Consortium Sponsors.
+
+---
+
 # Five revenue pillars
 
 | Stream | Type | Margin | Notes |
 |---|---|---|---|
 | Tiered subscriptions | Recurring | 90–95% | Pro and Enterprise only after their included capabilities pass release gates |
-| Premium components | Recurring | 90–95% | PropertyGrid/StyledText demand is validated before commitment |
+| Premium components | Recurring | 90–95% | Enterprise DataGrid & PropertyGrid committed for Q4 2026 release gate; StyledText demand validated before commitment |
 | Infrastructure cloud | Recurring | 80–90% | Signing, update, and diagnostic services require explicit privacy review |
 | Compliance packs | Project/recurring | 70–85% | Medical, accessibility, and government evidence is product-specific |
 | Visual tooling and services | Mixed | 60–90% | Builder, migration consulting, support, and consortium sponsorship |
@@ -169,7 +184,7 @@ flowchart LR
   D --> E["Y5: Advanced Controls GA"]
 ```
 
-Every paid milestone maps to a roadmap ID (M1, M2–M4, M5–M7, M9).
+Every paid milestone maps to a roadmap ID (M1, M2–M4, M5–M7, M9). Enterprise anchor controls (DataGrid & PropertyGrid) are explicitly gated for Q4 2026 delivery rather than sold as already shipped.
 Five-Year concurrent execution plans ensure Advanced Controls run in parallel without destabilizing Desktop v1.
 
 ---

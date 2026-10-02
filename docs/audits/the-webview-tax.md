@@ -1,4 +1,4 @@
-# The Webview Tax: Why We Built native-gui-rs
+# The Webview Tax: Why We Built nrg (formerly native-gui-rs)
 
 When building desktop applications in Rust, the ecosystem pushes you toward two extremes:
 1. **The Webview Wrapper (Tauri / Electron):** You write HTML/CSS/JS, and ship an embedded browser to render it.
@@ -6,7 +6,7 @@ When building desktop applications in Rust, the ecosystem pushes you toward two 
 
 Both approaches are incredible feats of engineering. Both approaches also require massive compromises.
 
-We built `native-gui-rs` because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
+We built `nrg` (formerly `native-gui-rs`) because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
 
 ## What is the Webview Tax?
 
@@ -19,9 +19,9 @@ Let's look at the memory profile of a simple "Hello World" application:
 | :--- | :--- | :--- |
 | Electron | 315.36 MiB | 216.08 MiB |
 | Tauri (WebKit) | ~50 MB | ~10 MB |
-| **native-gui-rs (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
+| **nrg (Win32)** | **≈16 MB (≈2.5 MB private)** | **≈0.7 MB** |
 
-*native-gui-rs and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
+*nrg (formerly native-gui-rs) and Electron figures are measured (2026-09-13 / 2026-09-25; see [benchmark-results.md](../benchmarks/benchmark-results.md)). Tauri
 figures are vendor estimates for comparable minimal apps, and the working-set
 metric is used consistently across rows.*
 
@@ -30,7 +30,7 @@ Even with Tauri's massive improvements over Electron (by using the system's Edge
 ### The IPC Bottleneck
 In a webview architecture, your UI and your backend live in different worlds. Passing a massive data grid or high-frequency updates (like live CPU metrics) requires serializing data (often to JSON), sending it over an IPC bridge, and deserializing it in JavaScript.
 
-With `native-gui-rs`, your UI *is* your backend. When you call `ui.set_text()`, it makes a direct FFI call to the Win32 or GTK4 C API in microseconds. No JSON, no IPC bridges, no V8 garbage collection spikes.
+With `nrg`, your UI *is* your backend. When you call `ui.set_text()`, it makes a direct FFI call to the Win32, GTK4, or Cocoa C/ObjC API in microseconds. No JSON, no IPC bridges, no V8 garbage collection spikes.
 
 ## The Uncanny Valley of Custom Renderers
 
@@ -45,9 +45,9 @@ When a custom renderer draws a button, it *looks* like a button, but it doesn't 
 - Screen readers (VoiceOver, Narrator) cannot natively hook into the accessibility tree without massive manual shims.
 
 ### True Native Fidelity
-`native-gui-rs` doesn't draw its own pixels. It tells the operating system what to draw.
+`nrg` doesn't draw its own pixels. It tells the operating system what to draw.
 
-When you create a `Button` in `native-gui-rs`, you get a `HWND` on Windows (using `windows-rs`) or a `GtkButton` on Linux (using `gtk4-rs`).
+When you create a `Button` in `nrg`, you get a `HWND` on Windows (using `windows-rs`), a `GtkButton` on Linux (using `gtk4-rs`), or an `NSButton` on macOS.
 
 This means:
 1. Your app perfectly matches the user's OS theme.
@@ -56,10 +56,10 @@ This means:
 
 ## The Best of Both Worlds
 
-We built `native-gui-rs` because we believe you shouldn't have to choose between "fast and lightweight" and "looks like a real desktop app".
+We built `nrg` because we believe you shouldn't have to choose between "fast and lightweight" and "looks like a real desktop app".
 
 If you want to stop paying the webview tax and start shipping real OS-native applications in pure Rust, give it a try:
 
 ```bash
-cargo add native-gui-rs
+cargo add nrg
 ```

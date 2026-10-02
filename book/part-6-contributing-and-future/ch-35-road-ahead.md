@@ -42,8 +42,8 @@ gantt
     dateFormat YYYY-MM-DD
     axisFormat %Y
     section Desktop
-    Cocoa baseline to parity        :d1, 2026-10-01, 2027-09-30
-    Release hardening to v1 RC      :d2, 2027-10-01, 2028-09-30
+    Cocoa baseline to parity (shipped) :done, d1, 2026-10-01, 2026-10-02
+    Release hardening to v1 RC      :active, d2, 2026-10-02, 2028-09-30
     Maintenance to LTS              :d3, 2028-10-01, 2031-09-30
     section Canvas
     Audit, RFC, renderer, core      :c1, 2026-10-01, 2027-09-30
@@ -58,7 +58,9 @@ gantt
 
 *Figure 35.1: The five-year execution plan's tracks at a glance (desktop, Canvas,
 and the three advanced-control families), placed on their quarters — every band
-carries quarterly gates and kill criteria in the source document.*
+carries quarterly gates and kill criteria in the source document. The Cocoa desktop
+baseline and widget parity track converged ahead of the multi-year schedule and
+shipped in milestone M1 (B-632, B-645).*
 
 ## Desktop perfection: why mobile is permanently excluded
 
@@ -77,21 +79,30 @@ control hierarchies, keyboard accelerators, and desktop windowing semantics.
 
 An honest three-tier ledger at the tracked version:
 
-**Shipped and evidenced (desktop core).** The shared model; Mock/GTK4/Win32 lanes
-with the test matrix and screenshots; the example suite including the app-scale
-applications the Part V case studies cover; accessibility metadata with the Win32
+**Shipped and evidenced (desktop core).** The shared model; Mock, GTK4, Win32, and
+Cocoa desktop lanes with the test matrix and screenshots (M1 macOS parity verified:
+378 tests pass, 56/58 window-scoped Retina captures across core widgets, dialogs,
+collections, and split views; B-632, B-645, B-650..B-656); window state and geometry
+persistence (M14; the CAP-025 window-state contract, `src/window_state.rs`, B-269);
+threading contract hardening and concurrency model (M15; `src/async_ui.rs`,
+`src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
+unblocking worker tasks without waiting for organic user events via Win32 `WM_NRG_WAKE`,
+GTK4 `glib::MainContext::wakeup`, and Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`,
+returning `UiEvent::TasksPending`; accessibility metadata with the Win32
 bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
 core.
 
-**In progress, with named gaps.** Cocoa (implemented base with remaining screenshot
-coverage, a `gui_photo_gallery` footer defect, and native runtime smoke tracked in
-B-640, B-641, and B-645); advanced-controls families (property model landed;
-hosting spike proven Mock+Win32; GTK hosting pending); DataGrid richness across
-lanes; tree expansion models; broader UI Automation support.
+**In progress, with named gaps.** Embedded GPU surface capability degradation and
+Metal bridging (CAP-026, B-664: `WidgetKind::VulkanCanvas` degrades gracefully on
+macOS via `GuiError::UnsupportedCapability` and diagnostic placeholders pending
+M17 native Apple Silicon `CAMetalLayer` bridging); advanced-controls families
+(property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
+DataGrid richness across lanes; tree expansion models; broader UI Automation support.
 
-**Planned, not built.** StyledText and WebView engines; UIA adoption;
+**Planned, not built.** Native Apple Silicon Metal surface bridge (`CAMetalLayer`
+under M17 / CAP-026); StyledText and WebView engines; wider UIA adoption;
 the builder's code-export tiers; anything a reader cannot find a row for in
 `docs/backlog.md`. If it is not in the backlog with a source, it is imagination —
 treat it accordingly.
@@ -114,9 +125,14 @@ shows; treat roadmap features as options with schedules, not entitlements.
 
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
   the gate structure exists to make slips visible early.
-- **Cocoa parity.** The macOS lane's completion is gated on lane work with explicit
-  steps (binding migration, per-widget application, runtime evidence). Until
-  the platform matrix's macOS cell shows otherwise, plan macOS as "verifiable but not equal."
+- **Cocoa parity and GPU convergence.** The macOS Cocoa core desktop lane has converged
+  and shipped (M1; 378 tests pass, 56/58 Retina captures across core widgets, dialogs,
+  collections, and split views; B-632, B-645, B-650..B-656). The remaining platform
+  disparity on macOS is embedded 3D acceleration: Vulkan is absent, so
+  `WidgetKind::VulkanCanvas` relies on the CAP-026 degradation contract
+  (`GuiError::UnsupportedCapability` and non-collapsing diagnostic placeholders) until
+  the M17 `CAMetalLayer` native bridge lands. On macOS, plan core desktop controls as
+  equal and verified, and plan GPU surfaces according to CAP-026.
 - **Toolkit drift.** GTK5, Windows UI evolution, and macOS redesigns will land
   eventually; the architecture's answer (one seam, per-lane adapters) contains the
   cost, but migration work is real.
@@ -166,10 +182,11 @@ know exactly what that contract is, what it covers, and what it does not.
   kill criteria.
 - Desktop focus: mobile targets (Android, iOS) are permanently excluded to protect
   dense workstation ergonomics and true OS control fidelity.
-- Maturity ledger: shipped (desktop core and native accessibility bridges), in
-  progress (Cocoa verification, advanced families), planned (engines, wider UIA)
-  — anything not in the backlog with a source is
-  imagination.
+- Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
+  window state M14, async threading M15 with B-666 UI-thread wake hooks, and
+  native accessibility bridges), in progress (CAP-026 GPU surface degradation,
+  advanced families), planned (M17 Metal bridge, engines, wider UIA)
+  — anything not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.
 - Five named risks, each paired with the structure that contains it.
@@ -190,8 +207,12 @@ know exactly what that contract is, what it covers, and what it does not.
 *Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
+`docs/decisions/cap-025-window-state-persistence-contract.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
-`GH-001`…`GH-019+` (the `prd.md` story set), `B-068` (the advanced-controls
-capacity gate), `MATRIX-007` (the macOS evidence cell; Appendix C maps the cell set).
+`GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),
+`M15` (threading contract), `M17` (GPU surface), `B-068` (the advanced-controls
+capacity gate), `B-632`/`B-645` (Cocoa convergence), `B-664` (CAP-026), `B-666` (async wake hooks),
+`MATRIX-007` (the macOS evidence cell; Appendix C maps the cell set).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →
