@@ -193,6 +193,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Tabs => (400, 240),
         WidgetKind::Image => (200, 200),
         WidgetKind::DatePicker => (160, 24),
+        WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
         WidgetKind::SplitPane => (400, 300),
         WidgetKind::ListView | WidgetKind::DataList => (240, 200),
@@ -226,6 +227,7 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::SpinBox
             | WidgetKind::ComboBox
             | WidgetKind::DatePicker
+            | WidgetKind::Calendar
             | WidgetKind::Image
             | WidgetKind::FileChooserDialog
             | WidgetKind::AlertDialog
@@ -4363,6 +4365,13 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             // NPC-006 owns the `NSFontPanel` sheet mapping; report the
             // missing chooser honestly until it lands.
             return Err(GuiError::UnsupportedWidget("font_dialog"));
+        }
+        WidgetKind::Calendar => {
+            let picker: id = msg_send![class!(NSDatePicker), alloc];
+            let picker: id = msg_send![picker, initWithFrame: rect];
+            let _: () = msg_send![picker, setDatePickerStyle: 1u64];
+            let _: () = msg_send![picker, setDatePickerElements: 0x000eu64];
+            picker
         }
         WidgetKind::Toolbar => {
             // `NSToolbar` is window-owned (there is no standalone toolbar

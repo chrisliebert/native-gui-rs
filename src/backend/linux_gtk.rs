@@ -1606,6 +1606,7 @@ enum NativeWidget {
     DataGrid(NativeDataGrid),
     Canvas(gtk::DrawingArea),
     Toolbar(NativeToolbar),
+    Calendar(gtk::Calendar),
 }
 
 /// One recorded entry in a menu's slot order (MENU-002b/B-542).
@@ -1686,6 +1687,7 @@ impl NativeWidget {
             NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
             NativeWidget::Canvas(_) => WidgetKind::Canvas,
             NativeWidget::Toolbar(_) => WidgetKind::Toolbar,
+            NativeWidget::Calendar(_) => WidgetKind::Calendar,
         }
     }
 
@@ -1728,6 +1730,7 @@ impl NativeWidget {
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
+            NativeWidget::Calendar(value) => value.upcast_ref(),
         }
     }
 }
@@ -3645,6 +3648,25 @@ impl Backend for GtkBackend {
                     toggles: Rc::new(RefCell::new(Vec::new())),
                     syncing: Rc::new(Cell::new(false)),
                 })
+            }
+            WidgetKind::Calendar => {
+                let cal = gtk::Calendar::new();
+                let (width, height) = spec.size.unwrap_or((280, 200));
+                cal.set_size_request(width, height);
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                cal.connect_day_selected(move |c| {
+                    let date = c.date();
+                    events.borrow_mut().push_back(UiEvent::CalendarDateSelected {
+                        widget_id,
+                        date: crate::widgets::CalendarDate::new(
+                            date.year(),
+                            date.month() as u32,
+                            date.day_of_month() as u32,
+                        ),
+                    });
+                });
+                NativeWidget::Calendar(cal)
             }
         };
 

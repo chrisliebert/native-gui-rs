@@ -1,9 +1,10 @@
 use native_gui_rs::backend::mock::{MockBackend, ModalLoopOutcome};
 use native_gui_rs::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui_rs::{
-    AccessibilityState, AccessibleRole, AlertLevel, CanvasScene, CanvasSurface, ColorDialogData,
-    ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
-    GuiError, GuiResult, IconRole, ImageFit, LoopFlow, Rgba, RowSet, TaskCommand, TaskEvent, Theme,
+    AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
+    CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
+    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
+    GuiResult, IconRole, ImageFit, LoopFlow, Rgba, RowSet, TaskCommand, TaskEvent, Theme,
     ThemeCapabilities, ThemeMode, ThemeOverride, ToolId, ToolSpec, ToolUpdate, ToolbarItem,
     ToolbarOrientation, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty,
 };
@@ -1686,7 +1687,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::CloseGuard => |ui, id| ui.set_close_guard(id, true),
         WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
         WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
-        WidgetProperty::VulkanCanvasHandle => {
+        WidgetProperty::NativeHandle => {
             |ui, id| ui.vulkan_canvas_handle(id).map(|_handle| ())
         }
         WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
@@ -1695,6 +1696,22 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::TextSelection => |ui, id| ui.set_text_selection(id, 0, 0),
         WidgetProperty::TextCompletion => {
             |ui, id| ui.set_text_completion_items(id, &["suggestion".to_owned()])
+        }
+        WidgetProperty::CalendarDates => |ui, id| {
+            ui.set_calendar_selected_dates(id, &[CalendarDate::new(2026, 10, 1)])
+        },
+        WidgetProperty::CalendarBounds => |ui, id| {
+            ui.set_calendar_bounds(
+                id,
+                Some(CalendarDate::new(2026, 1, 1)),
+                Some(CalendarDate::new(2026, 12, 31)),
+            )
+        },
+        WidgetProperty::CalendarFirstDayOfWeek => {
+            |ui, id| ui.set_calendar_first_day_of_week(id, CalendarFirstDayOfWeek::Monday)
+        }
+        WidgetProperty::CalendarSelectionMode => {
+            |ui, id| ui.set_calendar_selection_mode(id, CalendarSelectionMode::Range)
         }
     }
 }
@@ -2246,4 +2263,83 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
         true,
     )]);
     assert_eq!(ui.logical_pointer_projection(canvas, 10.0, 20.0), (10.0, 20.0));
+}
+
+/// CAP-024: Calendar widget model round-trips on the Mock reference lane,
+/// single/range/multiple selection modes update state deterministically,
+/// min/max date clamping rejects out-of-bounds clicks, and events are queued
+/// only for user interactions (programmatic updates remain silent).
+#[test]
+fn functional_calendar_round_trips_on_mock() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Calendar Test")).unwrap();
+    let cal = ui.create(WidgetKind::Calendar, None).unwrap();
+    ui.attach(window, cal).unwrap();
+    ui.show(window).unwrap();
+
+    // 1. Initial defaults and programmatic setters
+    let min = CalendarDate::new(2026, 1, 1);
+    let max = CalendarDate::new(2026, 12, 31);
+    ui.set_calendar_bounds(cal, Some(min), Some(max)).expect("set bounds");
+    ui.set_calendar_first_day_of_week(cal, CalendarFirstDayOfWeek::Monday).expect("first day");
+    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Single).expect("selection mode");
+
+    let sel = [CalendarDate::new(2026, 5, 15)];
+    ui.set_calendar_selected_dates(cal, &sel).expect("selected dates");
+
+    // Programmatic setters are silent: no events queued
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    let spec = ui.widget(cal).unwrap();
+    assert_eq!(spec.calendar_selected_dates, sel);
+    assert_eq!(spec.calendar_min_date, Some(min));
+    assert_eq!(spec.calendar_max_date, Some(max));
+    assert_eq!(spec.calendar_first_day_of_week, CalendarFirstDayOfWeek::Monday);
+    assert_eq!(spec.calendar_selection_mode, CalendarSelectionMode::Single);
+
+    // 2. User clicks emit CalendarDateSelected and update state
+    let click_date = CalendarDate::new(2026, 5, 20);
+    ui.backend_mut().click_calendar_date(cal, click_date).expect("click");
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::CalendarDateSelected {
+            widget_id: cal,
+            date: click_date,
+            selected_dates: vec![click_date],
+        })
+    );
+
+    // 3. Out-of-bounds clicks are silently ignored
+    let oob_date = CalendarDate::new(2025, 12, 31);
+    ui.backend_mut().click_calendar_date(cal, oob_date).expect("oob click");
+    assert_eq!(ui.poll_event().unwrap(), None);
+
+    // 4. Month navigation emits CalendarMonthChanged
+    ui.backend_mut().navigate_calendar_month(cal, 2026, 6).expect("nav month");
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::CalendarMonthChanged {
+            widget_id: cal,
+            year: 2026,
+            month: 6,
+        })
+    );
+
+    // 5. Range selection mode
+    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Range).unwrap();
+    let d1 = CalendarDate::new(2026, 6, 10);
+    let d2 = CalendarDate::new(2026, 6, 15);
+    ui.backend_mut().click_calendar_date(cal, d1).unwrap();
+    let _ = ui.poll_event().unwrap(); // consume d1 event
+    ui.backend_mut().click_calendar_date(cal, d2).unwrap();
+    assert_eq!(
+        ui.poll_event().unwrap(),
+        Some(UiEvent::CalendarDateSelected {
+            widget_id: cal,
+            date: d2,
+            selected_dates: vec![d1, d2],
+        })
+    );
 }
