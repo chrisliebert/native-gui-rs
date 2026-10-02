@@ -29,6 +29,8 @@ Every critique session produces a set of concrete, falsifiable findings mapped d
 
 | Date | Document | Focus & Scope | Core Outcome / Backlog Impact |
 |---|---|---|---|
+| **2026-10-02** | [Doctoral Confirmation Defense (Post-Wave 9)](phd-defense-confirmation-wave9-2026-10-02.md) | Observational bisimulation, native event-loop wake hooks, bounded task contention, CAP-026 GPU degradation, 358.7 pp monograph, and audiobook pipeline | Unanimous pass with commendation (4.82/5.00); issued remediation orders B-682–B-685 (dynamic A11y, Metal bridge, teardown storms, containerized capture) |
+| **2026-10-02** | [Doctoral Review Board Examination (Wave 6)](phd-defense-review-board-examination-2026-10-02.md) | Post-Wave 6 layout calculus, dynamic Taffy visibility, multi-root isolation, AppKit affordances | Remediated B-662 (tabs natural size), B-663 (A11y contract), B-664 (CAP-026), B-665 (book sync) |
 | **2026-10-02** | [Doctoral Dissertation Defense](phd-defense-examination-2026-10-02.md) | Retained-declarative layout calculus, multi-root propagation, and Wave 5 Cocoa visual defect audit | Phased remediation plan for B-650–B-655 (SpinBox, TreeView, DataList, LinkLabel, Separator, and Toolbar) |
 | **2026-09-24** | [Monograph Critical Review: *The Native Contract*](phd-defense-book-critical-review-2026-09-24.md) | Epistemological and architectural audit of the 344-page technical book | Pedagogy validation, memory accounting disambiguation (private commit vs RSS) |
 | **2026-09-18** | [Doctoral Review Board Examination](phd-defense-review-board-examination-2026-09-18.md) | Critical-remediation pass following confirmation defense | Filed B-462 (Miri/sanitizers), B-463 (Cocoa L2 tests), B-464 (i18n), B-465 (AT runtime) |
