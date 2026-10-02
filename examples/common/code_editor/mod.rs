@@ -5,8 +5,13 @@
 //! caret/selection management, undo/redo delta transactions, and save-point tracking.
 
 pub mod buffer;
+pub mod syntax;
 
 pub use buffer::{
     BufferError, BufferKind, LineColumn, Piece, PieceTableBuffer, Selection, TextModification,
     TextPosition, TextRange, UndoTransactionToken,
+};
+pub use syntax::{
+    IncrementalLexerCache, KeywordBank, Lexer, LexerProperties, LexerState, LineLexResult,
+    StyleId, StyleSpan, SyntaxRules, Token, TokenStream, TokenType,
 };

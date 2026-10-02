@@ -26,6 +26,8 @@ pub const DEFAULT_HISTORY_BYTES: usize = 64 * 1024 * 1024;
 
 /// A single RGBA pixel value.
 pub type Rgba = [u8; 4];
+/// Color representation matching RGBA pixel channels (PA-103).
+pub type Color = Rgba;
 
 /// Opaque white, the default canvas fill.
 pub const WHITE: Rgba = [255, 255, 255, 255];
@@ -49,6 +51,8 @@ pub enum PaintError {
     BufferSize { expected: usize, actual: usize },
     /// No selection active for operations requiring a selection (e.g. crop).
     NoSelection,
+    /// No text insertion session active.
+    NoTextInsertion,
 }
 
 impl std::fmt::Display for PaintError {
@@ -69,6 +73,7 @@ impl std::fmt::Display for PaintError {
                 "pixel buffer has {actual} bytes but {expected} were expected"
             ),
             PaintError::NoSelection => write!(formatter, "no selection active"),
+            PaintError::NoTextInsertion => write!(formatter, "no text insertion active"),
         }
     }
 }
@@ -310,6 +315,58 @@ impl Rgba8Image {
             self.pixels[dst_start..dst_end].copy_from_slice(&src_pixels[src_start..src_end]);
         }
     }
+
+    /// Alpha-blends a source RGBA8 buffer of size `src_w x src_h` at destination `(dest_x, dest_y)`.
+    /// Fully transparent source pixels are skipped; opaque pixels overwrite; partial alpha is blended over destination.
+    pub fn blend_pixels(
+        &mut self,
+        src_pixels: &[u8],
+        src_w: u32,
+        src_h: u32,
+        dest_x: i32,
+        dest_y: i32,
+    ) {
+        let src_width = src_w as i32;
+        let src_height = src_h as i32;
+        let dst_width = self.width as i32;
+        let dst_height = self.height as i32;
+
+        let start_x = dest_x.max(0);
+        let start_y = dest_y.max(0);
+        let end_x = (dest_x + src_width).min(dst_width);
+        let end_y = (dest_y + src_height).min(dst_height);
+
+        if start_x >= end_x || start_y >= end_y {
+            return;
+        }
+
+        for y in start_y..end_y {
+            let src_row = (y - dest_y) as usize;
+            let dst_row = y as usize;
+            for x in start_x..end_x {
+                let src_col = (x - dest_x) as usize;
+                let src_idx = (src_row * src_w as usize + src_col) * 4;
+                let dst_idx = (dst_row * self.width as usize + x as usize) * 4;
+
+                let sa = u32::from(src_pixels[src_idx + 3]);
+                if sa == 0 {
+                    continue;
+                } else if sa == 255 {
+                    self.pixels[dst_idx..dst_idx + 4]
+                        .copy_from_slice(&src_pixels[src_idx..src_idx + 4]);
+                } else {
+                    let inv_a = 255 - sa;
+                    for c in 0..3 {
+                        let sc = u32::from(src_pixels[src_idx + c]);
+                        let dc = u32::from(self.pixels[dst_idx + c]);
+                        self.pixels[dst_idx + c] = ((sc * sa + dc * inv_a) / 255) as u8;
+                    }
+                    let da = u32::from(self.pixels[dst_idx + 3]);
+                    self.pixels[dst_idx + 3] = (sa + (da * inv_a) / 255) as u8;
+                }
+            }
+        }
+    }
 }
 
 /// Rectangle of pixels that changed, used for canvas damage invalidation.
@@ -428,6 +485,26 @@ impl SelectionRect {
             height: self.height,
         }
     }
+
+    /// Computes the minimal bounding box enclosing both rectangles.
+    pub fn union(&self, other: &SelectionRect) -> Self {
+        if self.is_empty() {
+            return *other;
+        }
+        if other.is_empty() {
+            return *self;
+        }
+        let left = self.x.min(other.x);
+        let top = self.y.min(other.y);
+        let right = self.right().max(other.right());
+        let bottom = self.bottom().max(other.bottom());
+        Self {
+            x: left,
+            y: top,
+            width: (right - left + 1) as u32,
+            height: (bottom - top + 1) as u32,
+        }
+    }
 }
 
 /// Marquee selection state machine (PA-103).
@@ -536,6 +613,582 @@ impl SelectionState {
     }
 }
 
+/// Typography attributes for floating text insertion (PA-103).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextTypography {
+    /// Font size in pixels / points (e.g. 12, 14, 16, 24, 32).
+    pub font_size: u32,
+    /// Font family name (e.g. "sans-serif", "monospace", "Arial").
+    pub font_family: String,
+    /// Whether bold weight is enabled.
+    pub bold: bool,
+    /// Whether italic slant is enabled.
+    pub italic: bool,
+    /// Foreground text color.
+    pub color: Color,
+}
+
+impl Default for TextTypography {
+    fn default() -> Self {
+        Self {
+            font_size: 16,
+            font_family: "sans-serif".to_string(),
+            bold: false,
+            italic: false,
+            color: [0, 0, 0, 255],
+        }
+    }
+}
+
+impl TextTypography {
+    /// Creates a new typography configuration.
+    pub fn new(
+        font_size: u32,
+        font_family: impl Into<String>,
+        bold: bool,
+        italic: bool,
+        color: Color,
+    ) -> Self {
+        Self {
+            font_size: font_size.max(4),
+            font_family: font_family.into(),
+            bold,
+            italic,
+            color,
+        }
+    }
+
+    /// Sets font size.
+    pub fn with_size(mut self, size: u32) -> Self {
+        self.font_size = size.max(4);
+        self
+    }
+
+    /// Sets font family.
+    pub fn with_family(mut self, family: impl Into<String>) -> Self {
+        self.font_family = family.into();
+        self
+    }
+
+    /// Sets bold weight flag.
+    pub fn with_bold(mut self, bold: bool) -> Self {
+        self.bold = bold;
+        self
+    }
+
+    /// Sets italic slant flag.
+    pub fn with_italic(mut self, italic: bool) -> Self {
+        self.italic = italic;
+        self
+    }
+
+    /// Sets foreground color.
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Checks if this typography requests a monospace font.
+    pub fn is_monospace(&self) -> bool {
+        let lower = self.font_family.to_lowercase();
+        lower.contains("mono") || lower.contains("console") || lower.contains("courier")
+    }
+
+    /// Line height in pixels for this typography.
+    pub fn line_height(&self) -> u32 {
+        (self.font_size as f32 * 1.25).ceil().max(6.0) as u32
+    }
+
+    /// Character advance width in pixels for a given character.
+    pub fn char_advance(&self, c: char) -> u32 {
+        let scale = (self.font_size as f32 / 8.0).max(0.5);
+        if self.is_monospace() {
+            let base = (8.0 * scale).round().max(2.0) as u32;
+            if self.bold {
+                base + (scale * 0.25).ceil().max(1.0) as u32
+            } else {
+                base
+            }
+        } else {
+            let factor = match c {
+                ' ' | '.' | ',' | ':' | ';' | '\'' | '`' | '!' | '|' | 'i' | 'l' | 'I' | '1' => {
+                    0.45
+                }
+                'j' | 'r' | 't' | 'f' | '(' | ')' | '[' | ']' | '{' | '}' => 0.55,
+                'm' | 'w' | 'M' | 'W' | '@' | '%' | '&' => 1.0,
+                'A'..='Z' => 0.8,
+                _ => 0.65,
+            };
+            let mut adv = (8.0 * factor * scale).round().max(2.0) as u32;
+            if self.bold {
+                adv += (scale * 0.25).ceil().max(1.0) as u32;
+            }
+            adv
+        }
+    }
+}
+
+/// Compact 8x8 bitmap font covering ASCII 32 (' ') through 126 ('~').
+const FONT_8X8: [[u8; 8]; 95] = [
+    // 32 ' '
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // 33 '!'
+    [0x18, 0x18, 0x18, 0x18, 0x18, 0x00, 0x18, 0x00],
+    // 34 '"'
+    [0x66, 0x66, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // 35 '#'
+    [0x6C, 0x6C, 0xFE, 0x6C, 0xFE, 0x6C, 0x6C, 0x00],
+    // 36 '$'
+    [0x18, 0x7E, 0xD8, 0x7C, 0x1B, 0x7E, 0x18, 0x00],
+    // 37 '%'
+    [0x63, 0x66, 0x0C, 0x18, 0x30, 0x66, 0xC3, 0x00],
+    // 38 '&'
+    [0x38, 0x6C, 0x38, 0x76, 0xDC, 0xCC, 0x76, 0x00],
+    // 39 '\''
+    [0x18, 0x18, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // 40 '('
+    [0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00],
+    // 41 ')'
+    [0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00],
+    // 42 '*'
+    [0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00],
+    // 43 '+'
+    [0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00],
+    // 44 ','
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30],
+    // 45 '-'
+    [0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00],
+    // 46 '.'
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00],
+    // 47 '/'
+    [0x03, 0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x00],
+    // 48 '0'
+    [0x3C, 0x66, 0x6E, 0x76, 0x66, 0x66, 0x3C, 0x00],
+    // 49 '1'
+    [0x18, 0x38, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00],
+    // 50 '2'
+    [0x3C, 0x66, 0x06, 0x0C, 0x18, 0x30, 0x7E, 0x00],
+    // 51 '3'
+    [0x3C, 0x66, 0x06, 0x1C, 0x06, 0x66, 0x3C, 0x00],
+    // 52 '4'
+    [0x0C, 0x1C, 0x3C, 0x6C, 0xFE, 0x0C, 0x0C, 0x00],
+    // 53 '5'
+    [0x7E, 0x60, 0x7C, 0x06, 0x06, 0x66, 0x3C, 0x00],
+    // 54 '6'
+    [0x1C, 0x30, 0x60, 0x7C, 0x66, 0x66, 0x3C, 0x00],
+    // 55 '7'
+    [0x7E, 0x66, 0x06, 0x0C, 0x18, 0x18, 0x18, 0x00],
+    // 56 '8'
+    [0x3C, 0x66, 0x66, 0x3C, 0x66, 0x66, 0x3C, 0x00],
+    // 57 '9'
+    [0x3C, 0x66, 0x66, 0x3E, 0x06, 0x0C, 0x38, 0x00],
+    // 58 ':'
+    [0x00, 0x18, 0x18, 0x00, 0x18, 0x18, 0x00, 0x00],
+    // 59 ';'
+    [0x00, 0x18, 0x18, 0x00, 0x18, 0x18, 0x30, 0x00],
+    // 60 '<'
+    [0x06, 0x0C, 0x18, 0x30, 0x18, 0x0C, 0x06, 0x00],
+    // 61 '='
+    [0x00, 0x7E, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00],
+    // 62 '>'
+    [0x60, 0x30, 0x18, 0x0C, 0x18, 0x30, 0x60, 0x00],
+    // 63 '?'
+    [0x3C, 0x66, 0x0C, 0x18, 0x18, 0x00, 0x18, 0x00],
+    // 64 '@'
+    [0x3C, 0x66, 0x6E, 0x6E, 0x60, 0x62, 0x3C, 0x00],
+    // 65 'A'
+    [0x18, 0x3C, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x00],
+    // 66 'B'
+    [0x7C, 0x66, 0x66, 0x7C, 0x66, 0x66, 0x7C, 0x00],
+    // 67 'C'
+    [0x3C, 0x66, 0x60, 0x60, 0x60, 0x66, 0x3C, 0x00],
+    // 68 'D'
+    [0x78, 0x6C, 0x66, 0x66, 0x66, 0x6C, 0x78, 0x00],
+    // 69 'E'
+    [0x7E, 0x60, 0x60, 0x7C, 0x60, 0x60, 0x7E, 0x00],
+    // 70 'F'
+    [0x7E, 0x60, 0x60, 0x7C, 0x60, 0x60, 0x60, 0x00],
+    // 71 'G'
+    [0x3C, 0x66, 0x60, 0x6E, 0x66, 0x66, 0x3A, 0x00],
+    // 72 'H'
+    [0x66, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x66, 0x00],
+    // 73 'I'
+    [0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00],
+    // 74 'J'
+    [0x06, 0x06, 0x06, 0x06, 0x06, 0x66, 0x3C, 0x00],
+    // 75 'K'
+    [0x66, 0x6C, 0x78, 0x70, 0x78, 0x6C, 0x66, 0x00],
+    // 76 'L'
+    [0x60, 0x60, 0x60, 0x60, 0x60, 0x60, 0x7E, 0x00],
+    // 77 'M'
+    [0x63, 0x77, 0x7F, 0x6B, 0x63, 0x63, 0x63, 0x00],
+    // 78 'N'
+    [0x66, 0x76, 0x7E, 0x7E, 0x6E, 0x66, 0x66, 0x00],
+    // 79 'O'
+    [0x3C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00],
+    // 80 'P'
+    [0x7C, 0x66, 0x66, 0x7C, 0x60, 0x60, 0x60, 0x00],
+    // 81 'Q'
+    [0x3C, 0x66, 0x66, 0x66, 0x6A, 0x6C, 0x36, 0x00],
+    // 82 'R'
+    [0x7C, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0x66, 0x00],
+    // 83 'S'
+    [0x3C, 0x66, 0x60, 0x3C, 0x06, 0x66, 0x3C, 0x00],
+    // 84 'T'
+    [0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00],
+    // 85 'U'
+    [0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00],
+    // 86 'V'
+    [0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00],
+    // 87 'W'
+    [0x63, 0x63, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00],
+    // 88 'X'
+    [0x66, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x66, 0x00],
+    // 89 'Y'
+    [0x66, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x00],
+    // 90 'Z'
+    [0x7E, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x7E, 0x00],
+    // 91 '['
+    [0x3C, 0x30, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00],
+    // 92 '\\'
+    [0xC0, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x03, 0x00],
+    // 93 ']'
+    [0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00],
+    // 94 '^'
+    [0x18, 0x3C, 0x66, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // 95 '_'
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF],
+    // 96 '`'
+    [0x30, 0x18, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00],
+    // 97 'a'
+    [0x00, 0x00, 0x3C, 0x06, 0x3E, 0x66, 0x3E, 0x00],
+    // 98 'b'
+    [0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x7C, 0x00],
+    // 99 'c'
+    [0x00, 0x00, 0x3C, 0x66, 0x60, 0x66, 0x3C, 0x00],
+    // 100 'd'
+    [0x06, 0x06, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x00],
+    // 101 'e'
+    [0x00, 0x00, 0x3C, 0x66, 0x7E, 0x60, 0x3C, 0x00],
+    // 102 'f'
+    [0x1C, 0x30, 0x7C, 0x30, 0x30, 0x30, 0x30, 0x00],
+    // 103 'g'
+    [0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x3C],
+    // 104 'h'
+    [0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x00],
+    // 105 'i'
+    [0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x3C, 0x00],
+    // 106 'j'
+    [0x06, 0x00, 0x0E, 0x06, 0x06, 0x66, 0x3C, 0x00],
+    // 107 'k'
+    [0x60, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0x00],
+    // 108 'l'
+    [0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00],
+    // 109 'm'
+    [0x00, 0x00, 0x76, 0x7F, 0x6B, 0x6B, 0x6B, 0x00],
+    // 110 'n'
+    [0x00, 0x00, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x00],
+    // 111 'o'
+    [0x00, 0x00, 0x3C, 0x66, 0x66, 0x66, 0x3C, 0x00],
+    // 112 'p'
+    [0x00, 0x00, 0x7C, 0x66, 0x66, 0x7C, 0x60, 0x60],
+    // 113 'q'
+    [0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x06],
+    // 114 'r'
+    [0x00, 0x00, 0x7C, 0x66, 0x60, 0x60, 0x60, 0x00],
+    // 115 's'
+    [0x00, 0x00, 0x3E, 0x60, 0x3C, 0x06, 0x7C, 0x00],
+    // 116 't'
+    [0x30, 0x30, 0x7C, 0x30, 0x30, 0x34, 0x18, 0x00],
+    // 117 'u'
+    [0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x3E, 0x00],
+    // 118 'v'
+    [0x00, 0x00, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00],
+    // 119 'w'
+    [0x00, 0x00, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00],
+    // 120 'x'
+    [0x00, 0x00, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x00],
+    // 121 'y'
+    [0x00, 0x00, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x3C],
+    // 122 'z'
+    [0x00, 0x00, 0x7E, 0x0C, 0x18, 0x30, 0x7E, 0x00],
+    // 123 '{'
+    [0x0E, 0x18, 0x18, 0x70, 0x18, 0x18, 0x0E, 0x00],
+    // 124 '|'
+    [0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x18, 0x00],
+    // 125 '}'
+    [0x70, 0x18, 0x18, 0x0E, 0x18, 0x18, 0x70, 0x00],
+    // 126 '~'
+    [0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+];
+
+/// Returns the 8x8 bitmap for a character, or a fallback box for unsupported codes.
+fn font_8x8_glyph(c: char) -> [u8; 8] {
+    let index = (c as u32).wrapping_sub(32);
+    if (index as usize) < FONT_8X8.len() {
+        FONT_8X8[index as usize]
+    } else {
+        [0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF]
+    }
+}
+
+/// Measures the bounding box `(width, height)` in pixels for text rendered with `typography`.
+pub fn measure_text_bounds(text: &str, typography: &TextTypography) -> (u32, u32) {
+    let line_height = typography.line_height();
+    let italic_overhang = if typography.italic {
+        (line_height as f32 * 0.25).ceil() as u32
+    } else {
+        0
+    };
+
+    let mut max_width: u32 = 0;
+    let mut line_count: u32 = 0;
+
+    for line in text.split('\n') {
+        let line_clean = line.strip_suffix('\r').unwrap_or(line);
+        let mut line_w: u32 = 0;
+        for c in line_clean.chars() {
+            line_w += typography.char_advance(c);
+        }
+        line_w += italic_overhang;
+        max_width = max_width.max(line_w);
+        line_count += 1;
+    }
+
+    if line_count == 0 {
+        line_count = 1;
+    }
+
+    // Minimum width of 4 px for caret visibility when text is empty
+    let width = max_width.max(4);
+    let height = line_count * line_height;
+    (width, height)
+}
+
+/// Computes the pixel coordinates `(x, y, cursor_height)` of the cursor caret
+/// relative to the top-left of the text insertion box.
+pub fn cursor_pixel_position(
+    text: &str,
+    cursor: usize,
+    typography: &TextTypography,
+) -> (i32, i32, u32) {
+    let line_height = typography.line_height();
+    let clamped_cursor = cursor.min(text.len());
+
+    let mut current_line: u32 = 0;
+    let mut current_x: u32 = 0;
+    let mut byte_idx: usize = 0;
+
+    for c in text.chars() {
+        if byte_idx >= clamped_cursor {
+            break;
+        }
+        if c == '\n' {
+            current_line += 1;
+            current_x = 0;
+        } else if c != '\r' {
+            current_x += typography.char_advance(c);
+        }
+        byte_idx += c.len_utf8();
+    }
+
+    (
+        current_x as i32,
+        (current_line * line_height) as i32,
+        line_height,
+    )
+}
+
+/// Rasterizes multi-line text into a raw RGBA8 pixel buffer of size `width x height x 4`.
+///
+/// Glyph ink is rendered with `typography.color`; non-ink background pixels remain
+/// fully transparent `[0, 0, 0, 0]`.
+pub fn rasterize_text(text: &str, typography: &TextTypography) -> (u32, u32, Vec<u8>) {
+    let (width, height) = measure_text_bounds(text, typography);
+    let mut pixels = vec![0u8; (width * height * 4) as usize];
+    let line_height = typography.line_height();
+    let scale = (typography.font_size as f32 / 8.0).max(0.5);
+    let scale_pixels = scale.ceil().max(1.0) as u32;
+
+    let mut line_idx: u32 = 0;
+    for line in text.split('\n') {
+        let line_clean = line.strip_suffix('\r').unwrap_or(line);
+        let line_top = line_idx * line_height;
+        let mut pen_x: u32 = 0;
+
+        for c in line_clean.chars() {
+            let glyph = font_8x8_glyph(c);
+            let advance = typography.char_advance(c);
+
+            for gy in 0..8 {
+                let row_bits = glyph[gy];
+                if row_bits == 0 {
+                    continue;
+                }
+                for gx in 0..8 {
+                    if (row_bits & (0x80 >> gx)) != 0 {
+                        for sy in 0..scale_pixels {
+                            let py = line_top + (gy as f32 * scale).round() as u32 + sy;
+                            if py >= height {
+                                continue;
+                            }
+                            let slant = if typography.italic {
+                                (((line_height.saturating_sub(py.saturating_sub(line_top))) as f32)
+                                    * 0.25)
+                                    .round() as i32
+                            } else {
+                                0
+                            };
+
+                            for sx in 0..scale_pixels {
+                                let base_px = pen_x as i32
+                                    + (gx as f32 * scale).round() as i32
+                                    + sx as i32
+                                    + slant;
+                                if base_px >= 0 && (base_px as u32) < width {
+                                    let idx = ((py as usize * width as usize) + base_px as usize) * 4;
+                                    pixels[idx..idx + 4].copy_from_slice(&typography.color);
+                                }
+                                if typography.bold {
+                                    let bold_px = base_px + 1;
+                                    if bold_px >= 0 && (bold_px as u32) < width {
+                                        let idx =
+                                            ((py as usize * width as usize) + bold_px as usize) * 4;
+                                        pixels[idx..idx + 4].copy_from_slice(&typography.color);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            pen_x += advance;
+        }
+        line_idx += 1;
+    }
+
+    (width, height, pixels)
+}
+
+/// Floating text insertion layer state machine (PA-103).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextInsertionState {
+    /// No text insertion session is active.
+    Inactive,
+    /// An active floating text insertion session receiving keyboard input.
+    Active {
+        /// Top-left canvas coordinates `(origin_x, origin_y)`.
+        origin: (i32, i32),
+        /// UTF-8 text buffer currently being edited.
+        buffer: String,
+        /// Cursor byte index within `buffer` (always at a char boundary).
+        cursor: usize,
+        /// Typography styling attributes.
+        typography: TextTypography,
+        /// Measured bounding rectangle on the canvas enclosing the text.
+        bounding_box: SelectionRect,
+    },
+    /// The text insertion was rasterized and committed to the canvas.
+    Committed {
+        /// Destination canvas rectangle where the text was blitted.
+        rect: SelectionRect,
+        /// The committed text string.
+        text: String,
+        /// Typography used during rasterization.
+        typography: TextTypography,
+    },
+}
+
+impl TextInsertionState {
+    /// Helper to construct an `Active` text insertion state at `origin`.
+    pub fn active(origin: (i32, i32), typography: TextTypography) -> Self {
+        let (w, h) = measure_text_bounds("", &typography);
+        let bounding_box = SelectionRect::new(origin.0, origin.1, w, h);
+        Self::Active {
+            origin,
+            buffer: String::new(),
+            cursor: 0,
+            typography,
+            bounding_box,
+        }
+    }
+
+    /// Whether text insertion is inactive.
+    pub fn is_inactive(&self) -> bool {
+        matches!(self, Self::Inactive)
+    }
+
+    /// Whether a text insertion session is currently active.
+    pub fn is_active(&self) -> bool {
+        matches!(self, Self::Active { .. })
+    }
+
+    /// Whether the text insertion is in the committed state.
+    pub fn is_committed(&self) -> bool {
+        matches!(self, Self::Committed { .. })
+    }
+
+    /// Current text buffer if active or committed.
+    pub fn buffer(&self) -> Option<&str> {
+        match self {
+            Self::Active { buffer, .. } => Some(buffer.as_str()),
+            Self::Committed { text, .. } => Some(text.as_str()),
+            Self::Inactive => None,
+        }
+    }
+
+    /// Cursor byte offset within the buffer if active.
+    pub fn cursor(&self) -> Option<usize> {
+        match self {
+            Self::Active { cursor, .. } => Some(*cursor),
+            _ => None,
+        }
+    }
+
+    /// Canvas origin `(x, y)` if active.
+    pub fn origin(&self) -> Option<(i32, i32)> {
+        match self {
+            Self::Active { origin, .. } => Some(*origin),
+            _ => None,
+        }
+    }
+
+    /// Active typography attributes if active or committed.
+    pub fn typography(&self) -> Option<&TextTypography> {
+        match self {
+            Self::Active { typography, .. } => Some(typography),
+            Self::Committed { typography, .. } => Some(typography),
+            Self::Inactive => None,
+        }
+    }
+
+    /// Bounding rectangle enclosing the text if active or committed.
+    pub fn bounding_box(&self) -> Option<SelectionRect> {
+        match self {
+            Self::Active { bounding_box, .. } => Some(*bounding_box),
+            Self::Committed { rect, .. } => Some(*rect),
+            Self::Inactive => None,
+        }
+    }
+
+    /// Computes the caret position on canvas coordinates `(caret_x, caret_y, caret_height)` if active.
+    pub fn caret_position(&self) -> Option<(i32, i32, u32)> {
+        match self {
+            Self::Active {
+                origin,
+                buffer,
+                cursor,
+                typography,
+                ..
+            } => {
+                let (rel_x, rel_y, h) = cursor_pixel_position(buffer, *cursor, typography);
+                Some((origin.0 + rel_x, origin.1 + rel_y, h))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Drawing tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PaintTool {
@@ -547,6 +1200,7 @@ pub enum PaintTool {
     FloodFill,
     Eyedropper,
     Select,
+    Text,
 }
 
 impl PaintTool {
@@ -561,11 +1215,12 @@ impl PaintTool {
             PaintTool::FloodFill => "Fill",
             PaintTool::Eyedropper => "Picker",
             PaintTool::Select => "Select",
+            PaintTool::Text => "Text",
         }
     }
 
     /// Every tool, in toolbar order.
-    pub fn all() -> [PaintTool; 8] {
+    pub fn all() -> [PaintTool; 9] {
         [
             PaintTool::Pencil,
             PaintTool::Eraser,
@@ -575,6 +1230,7 @@ impl PaintTool {
             PaintTool::FloodFill,
             PaintTool::Eyedropper,
             PaintTool::Select,
+            PaintTool::Text,
         ]
     }
 }
@@ -783,7 +1439,7 @@ impl History {
 
     fn redo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
         let patch = self.redo.pop()?;
-        self.bytes -= patch.bytes();
+        self.bytes += patch.bytes();
         let rect = match &patch {
             HistoryPatch::Pixel(p) => {
                 write_rect(
@@ -1461,11 +2117,9 @@ impl PaintDocument {
 
     /// Cancels any in-progress marquee definition or resets selection.
     pub fn cancel_selection(&mut self) -> Option<DirtyRect> {
-        match self.selection {
-            SelectionState::Defining { rect, .. } => {
-                self.selection = SelectionState::None;
-                rect.to_dirty_rect()
-            }
+        let prev = std::mem::replace(&mut self.selection, SelectionState::None);
+        match prev {
+            SelectionState::Defining { rect, .. } => rect.to_dirty_rect(),
             SelectionState::Floating {
                 original_rect,
                 pixels,
@@ -1481,13 +2135,9 @@ impl PaintDocument {
                 );
                 // Pop the lift undo patch from history
                 let _ = self.history.undo.pop();
-                self.selection = SelectionState::None;
                 original_rect.to_dirty_rect()
             }
-            SelectionState::Selected { rect } => {
-                self.selection = SelectionState::None;
-                rect.to_dirty_rect()
-            }
+            SelectionState::Selected { rect } => rect.to_dirty_rect(),
             SelectionState::None => None,
         }
     }
@@ -2428,5 +3078,354 @@ mod tests {
         );
         let _ = std::fs::remove_file(&fixture);
         let _ = std::fs::remove_file(&edited);
+    }
+
+    #[test]
+    fn selection_rect_constructors_and_properties() {
+        let r1 = SelectionRect::new(5, 10, 20, 30);
+        assert_eq!(r1.x, 5);
+        assert_eq!(r1.y, 10);
+        assert_eq!(r1.width, 20);
+        assert_eq!(r1.height, 30);
+        assert_eq!(r1.right(), 24);
+        assert_eq!(r1.bottom(), 39);
+        assert_eq!(r1.area(), 600);
+        assert!(!r1.is_empty());
+        assert!(r1.contains(5, 10));
+        assert!(r1.contains(24, 39));
+        assert!(!r1.contains(25, 39));
+        assert!(!r1.contains(5, 40));
+        assert!(!r1.contains(4, 10));
+        assert!(!r1.contains(5, 9));
+
+        // Normalized from inverted drag points
+        let r2 = SelectionRect::from_points((25, 40), (5, 10));
+        assert_eq!(r2.x, 5);
+        assert_eq!(r2.y, 10);
+        assert_eq!(r2.width, 21);
+        assert_eq!(r2.height, 31);
+
+        // Single pixel selection
+        let r3 = SelectionRect::from_points((7, 7), (7, 7));
+        assert_eq!(r3.x, 7);
+        assert_eq!(r3.y, 7);
+        assert_eq!(r3.width, 1);
+        assert_eq!(r3.height, 1);
+        assert_eq!(r3.area(), 1);
+
+        // Translation
+        let r4 = r1.translate(10, -5);
+        assert_eq!(r4, SelectionRect::new(15, 5, 20, 30));
+    }
+
+    #[test]
+    fn selection_rect_clamping() {
+        // Entirely within canvas
+        let r1 = SelectionRect::new(10, 10, 20, 20);
+        assert_eq!(r1.clamp_to(50, 50), Some(SelectionRect::new(10, 10, 20, 20)));
+
+        // Negative coordinates (top-left outside)
+        let r2 = SelectionRect::new(-5, -10, 20, 30);
+        assert_eq!(r2.clamp_to(50, 50), Some(SelectionRect::new(0, 0, 15, 20)));
+
+        // Exceeding bottom-right
+        let r3 = SelectionRect::new(40, 40, 30, 30);
+        assert_eq!(r3.clamp_to(50, 50), Some(SelectionRect::new(40, 40, 10, 10)));
+
+        // Spanning across entire canvas and beyond
+        let r4 = SelectionRect::new(-10, -10, 100, 100);
+        assert_eq!(r4.clamp_to(50, 50), Some(SelectionRect::new(0, 0, 50, 50)));
+
+        // Completely outside canvas (right)
+        let r5 = SelectionRect::new(60, 10, 20, 20);
+        assert_eq!(r5.clamp_to(50, 50), None);
+
+        // Completely outside canvas (top)
+        let r6 = SelectionRect::new(10, -50, 20, 20);
+        assert_eq!(r6.clamp_to(50, 50), None);
+    }
+
+    #[test]
+    fn selection_state_machine_transitions() {
+        let mut doc = PaintDocument::new(60, 60).expect("doc");
+        assert_eq!(*doc.selection(), SelectionState::None);
+        assert!(!doc.selection().is_active());
+        assert!(!doc.selection().has_selection());
+
+        // Begin defining
+        doc.begin_selection(10, 15);
+        assert!(matches!(doc.selection(), SelectionState::Defining { .. }));
+        assert!(doc.selection().is_active());
+        assert!(doc.selection().is_defining());
+        assert_eq!(
+            doc.selection().rect(),
+            Some(SelectionRect::new(10, 15, 1, 1))
+        );
+
+        // Update defining
+        doc.update_selection(30, 35);
+        assert_eq!(
+            doc.selection().rect(),
+            Some(SelectionRect::new(10, 15, 21, 21))
+        );
+
+        // End selection -> Selected
+        let selected_rect = doc.end_selection().expect("selected rect");
+        assert_eq!(selected_rect, SelectionRect::new(10, 15, 21, 21));
+        assert!(doc.selection().is_selected());
+        assert!(doc.selection().has_selection());
+
+        // Deselect -> None
+        doc.deselect();
+        assert_eq!(*doc.selection(), SelectionState::None);
+    }
+
+    #[test]
+    fn canvas_crop_to_selection_updates_dimensions_and_pixels() {
+        let mut doc = PaintDocument::new(50, 40).expect("doc");
+        doc.set_primary(red());
+        doc.set_tool(PaintTool::Rectangle);
+        doc.set_shape_filled(true);
+        doc.begin_stroke(10, 10);
+        doc.stroke_to(29, 24);
+        doc.end_stroke().expect("draw red rect");
+
+        assert_eq!(doc.pixel(15, 15), Some(red()));
+        assert_eq!(doc.pixel(5, 5), Some(WHITE));
+
+        // Select a 20x15 sub-rectangle inside the red area
+        doc.select_rect(SelectionRect::new(10, 10, 20, 15));
+        assert!(doc.selection().is_selected());
+
+        // Crop canvas to selection
+        let dirty = doc.crop().expect("crop");
+        assert_eq!(dirty.width, 20);
+        assert_eq!(dirty.height, 15);
+        assert_eq!(doc.width(), 20);
+        assert_eq!(doc.height(), 15);
+        assert_eq!(*doc.selection(), SelectionState::None);
+        assert!(doc.dirty());
+
+        // All pixels inside the cropped region should be red
+        for y in 0..15 {
+            for x in 0..20 {
+                assert_eq!(doc.pixel(x, y), Some(red()), "pixel ({x}, {y}) is red");
+            }
+        }
+    }
+
+    #[test]
+    fn canvas_crop_undo_and_redo() {
+        let mut doc = PaintDocument::new(60, 40).expect("doc");
+        doc.set_primary(red());
+        doc.begin_stroke(5, 5);
+        doc.stroke_to(15, 5);
+        doc.end_stroke();
+
+        let initial_undo = doc.undo_depth();
+
+        // Crop to 30x20
+        let crop_rect = SelectionRect::new(0, 0, 30, 20);
+        doc.select_rect(crop_rect);
+        doc.crop().expect("crop");
+
+        assert_eq!(doc.width(), 30);
+        assert_eq!(doc.height(), 20);
+        assert_eq!(doc.undo_depth(), initial_undo + 1);
+        assert!(doc.can_undo());
+
+        // Undo crop -> restores 60x40
+        let undo_dirty = doc.undo().expect("undo crop");
+        assert_eq!(undo_dirty.width, 60);
+        assert_eq!(undo_dirty.height, 40);
+        assert_eq!(doc.width(), 60);
+        assert_eq!(doc.height(), 40);
+        assert_eq!(doc.pixel(10, 5), Some(red()));
+        assert_eq!(doc.pixel(55, 35), Some(WHITE));
+        assert!(doc.can_redo());
+
+        // Redo crop -> 30x20 again
+        let redo_dirty = doc.redo().expect("redo crop");
+        assert_eq!(redo_dirty.width, 30);
+        assert_eq!(redo_dirty.height, 20);
+        assert_eq!(doc.width(), 30);
+        assert_eq!(doc.height(), 20);
+        assert_eq!(doc.pixel(10, 5), Some(red()));
+    }
+
+    #[test]
+    fn canvas_crop_error_handling() {
+        let mut doc = PaintDocument::new(40, 40).expect("doc");
+        // No selection active
+        assert_eq!(doc.crop(), Err(PaintError::NoSelection));
+
+        // Invalid / out-of-bounds rect
+        let out_of_bounds = SelectionRect::new(100, 100, 20, 20);
+        assert!(matches!(
+            doc.crop_to_rect(out_of_bounds),
+            Err(PaintError::InvalidDimensions { .. })
+        ));
+
+        // Zero-size rect
+        let zero_size = SelectionRect::new(5, 5, 0, 0);
+        assert!(matches!(
+            doc.crop_to_rect(zero_size),
+            Err(PaintError::InvalidDimensions { .. })
+        ));
+    }
+
+    #[test]
+    fn floating_selection_lift_move_and_commit() {
+        let mut doc = PaintDocument::new(50, 50).expect("doc");
+        doc.set_primary(red());
+        doc.set_brush_size(1);
+        // Paint a 4x4 red square at (10, 10)
+        for y in 10..14 {
+            for x in 10..14 {
+                doc.image.set_pixel(x, y, red());
+            }
+        }
+        assert_eq!(doc.pixel(10, 10), Some(red()));
+
+        // Select the 4x4 square
+        doc.select_rect(SelectionRect::new(10, 10, 4, 4));
+
+        // Lift into floating state
+        let lift_dirty = doc.lift_selection().expect("lift").expect("lift rect");
+        assert_eq!(lift_dirty.width, 4);
+        assert!(doc.selection().is_floating());
+        // Canvas under lifted region is erased to white
+        assert_eq!(doc.pixel(10, 10), Some(WHITE));
+        assert_eq!(doc.pixel(13, 13), Some(WHITE));
+
+        // Move floating layer by +20, +15 -> now at (30, 25)
+        assert!(doc.move_floating_selection(20, 15));
+        assert_eq!(
+            doc.selection().rect(),
+            Some(SelectionRect::new(30, 25, 4, 4))
+        );
+
+        // Commit floating layer to canvas
+        let commit_dirty = doc
+            .commit_floating_selection()
+            .expect("commit")
+            .expect("commit rect");
+        assert_eq!(commit_dirty.x, 30);
+        assert_eq!(commit_dirty.y, 25);
+        assert_eq!(commit_dirty.width, 4);
+        assert_eq!(commit_dirty.height, 4);
+
+        // Verify destination has the red square
+        for y in 25..29 {
+            for x in 30..34 {
+                assert_eq!(doc.pixel(x, y), Some(red()), "moved pixel ({x}, {y})");
+            }
+        }
+        // Verify source is still white
+        assert_eq!(doc.pixel(10, 10), Some(WHITE));
+
+        // Undo commit
+        doc.undo().expect("undo commit");
+        assert_eq!(doc.pixel(30, 25), Some(WHITE));
+
+        // Undo lift -> restores original red square at (10, 10)
+        doc.undo().expect("undo lift");
+        assert_eq!(doc.pixel(10, 10), Some(red()));
+    }
+
+    #[test]
+    fn floating_selection_cancel_restores_original_canvas() {
+        let mut doc = PaintDocument::new(40, 40).expect("doc");
+        doc.image.set_pixel(10, 10, red());
+        let undo_before = doc.undo_depth();
+
+        doc.select_rect(SelectionRect::new(10, 10, 1, 1));
+        doc.lift_selection().expect("lift");
+        assert_eq!(doc.pixel(10, 10), Some(WHITE));
+
+        doc.move_floating_selection(5, 5);
+        doc.cancel_selection();
+
+        assert_eq!(doc.pixel(10, 10), Some(red()), "original pixel restored");
+        assert_eq!(*doc.selection(), SelectionState::None);
+        assert_eq!(doc.undo_depth(), undo_before, "lift patch popped on cancel");
+    }
+
+    #[test]
+    fn delete_selection_clears_region_to_white() {
+        let mut doc = PaintDocument::new(40, 40).expect("doc");
+        for y in 5..15 {
+            for x in 5..15 {
+                doc.image.set_pixel(x, y, red());
+            }
+        }
+        assert_eq!(doc.pixel(8, 8), Some(red()));
+
+        doc.select_rect(SelectionRect::new(5, 5, 10, 10));
+        let dirty = doc.delete_selection().expect("delete").expect("dirty");
+        assert_eq!(dirty.width, 10);
+        assert_eq!(dirty.height, 10);
+        assert_eq!(doc.pixel(8, 8), Some(WHITE));
+
+        // Undo delete restores red
+        doc.undo().expect("undo delete");
+        assert_eq!(doc.pixel(8, 8), Some(red()));
+    }
+
+    #[test]
+    fn crop_commits_floating_selection_before_cropping() {
+        let mut doc = PaintDocument::new(60, 60).expect("doc");
+        doc.image.set_pixel(10, 10, red());
+
+        doc.select_rect(SelectionRect::new(10, 10, 1, 1));
+        doc.lift_selection().expect("lift");
+        doc.move_floating_selection(15, 15); // moves to (25, 25)
+
+        // Crop to 40x40 area including (25, 25)
+        doc.crop_to_rect(SelectionRect::new(0, 0, 40, 40)).expect("crop");
+        assert_eq!(doc.width(), 40);
+        assert_eq!(doc.height(), 40);
+        assert_eq!(doc.pixel(25, 25), Some(red()), "floating pixel baked before crop");
+    }
+
+    #[test]
+    fn select_tool_integrated_into_stroke_workflow() {
+        let mut doc = PaintDocument::new(50, 50).expect("doc");
+        doc.set_tool(PaintTool::Select);
+        assert_eq!(doc.tool().label(), "Select");
+        assert!(PaintTool::all().contains(&PaintTool::Select));
+
+        assert_eq!(doc.begin_stroke(10, 10), StrokeOutcome::Started);
+        assert!(doc.stroke_to(30, 25));
+        let dirty = doc.end_stroke().expect("commit selection");
+        assert_eq!(dirty.x, 10);
+        assert_eq!(dirty.y, 10);
+        assert_eq!(dirty.width, 21);
+        assert_eq!(dirty.height, 16);
+
+        assert_eq!(
+            doc.selection().rect(),
+            Some(SelectionRect::new(10, 10, 21, 16))
+        );
+        assert!(doc.selection().is_selected());
+    }
+
+    #[test]
+    fn history_eviction_with_dimension_patch() {
+        // Set small history budget (500 bytes)
+        let mut doc = PaintDocument::with_history_capacity(20, 20, 500).expect("doc");
+        // Each 20x20 image is 1600 bytes, so one crop dimension patch is ~3200 bytes
+        doc.select_rect(SelectionRect::new(0, 0, 10, 10));
+        doc.crop().expect("first crop");
+        assert_eq!(doc.width(), 10);
+        assert_eq!(doc.undo_depth(), 1);
+
+        doc.select_rect(SelectionRect::new(0, 0, 5, 5));
+        doc.crop().expect("second crop");
+        assert_eq!(doc.width(), 5);
+        // Oldest patch evicted due to budget
+        assert_eq!(doc.undo_depth(), 1);
+        doc.undo().expect("undo second crop");
+        assert_eq!(doc.width(), 10);
     }
 }

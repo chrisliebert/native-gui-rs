@@ -8,9 +8,12 @@
 //! platform guidelines and WCAG 2.4.7 / 2.4.11 / 2.4.13 requirements.
 //!
 //! See `docs/decisions/cap-002b-native-focus-contract.md` for the normative contract.
+#![allow(unexpected_cfgs)]
 
 #[cfg(not(test_standalone))]
-use crate::widgets::{abstractable_widget_types, CanvasRect, Color, WidgetId, WidgetKind, WidgetSpec};
+use crate::widgets::{CanvasRect, Color, WidgetId, WidgetKind, WidgetSpec};
+#[cfg(all(test, not(test_standalone)))]
+use crate::widgets::abstractable_widget_types;
 
 #[cfg(test_standalone)]
 pub use standalone_stubs::*;
@@ -343,6 +346,16 @@ impl FocusRect {
             && self.y < other.y + other.height
             && self.y + self.height > other.y
     }
+
+    /// Returns the aspect ratio of the rectangle (`width / height`).
+    /// If height is 0 or negative, returns 1.0.
+    pub fn aspect_ratio(&self) -> f64 {
+        if self.height > 0 {
+            self.width as f64 / self.height as f64
+        } else {
+            1.0
+        }
+    }
 }
 
 /// A spatial node candidate for focus navigation.
@@ -411,13 +424,79 @@ impl FocusProjectionScore {
     }
 }
 
-/// Computes the directional projection score from `source` to `target` in `direction`.
+/// Tuning parameters for spatial 2D projection scoring, including primary/orthogonal weights
+/// and aspect-ratio distance weighting.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProjectionOptions {
+    /// Primary axis distance multiplier (default: 13.0).
+    pub primary_weight: f64,
+    /// Orthogonal axis distance multiplier for in-beam candidates (default: 1.0).
+    pub orthogonal_weight_in_beam: f64,
+    /// Orthogonal axis distance multiplier for off-beam candidates (default: 5.0).
+    pub orthogonal_weight_off_beam: f64,
+    /// Overlap bonus multiplier along orthogonal axis (default: 0.1).
+    pub overlap_weight: f64,
+    /// Penalty added for off-beam candidates (default: 1000.0).
+    pub off_beam_penalty: f64,
+    /// Aspect-ratio distance weighting exponent (default: 0.0 = neutral/unweighted,
+    /// > 0 modulates orthogonal vs primary balance by aspect ratio).
+    pub aspect_ratio_weight: f64,
+}
+
+impl Default for ProjectionOptions {
+    fn default() -> Self {
+        Self {
+            primary_weight: 13.0,
+            orthogonal_weight_in_beam: 1.0,
+            orthogonal_weight_off_beam: 5.0,
+            overlap_weight: 0.1,
+            off_beam_penalty: 1000.0,
+            aspect_ratio_weight: 0.0,
+        }
+    }
+}
+
+impl ProjectionOptions {
+    /// Standard baseline projection options (aspect-ratio weighting disabled).
+    pub const fn standard() -> Self {
+        Self {
+            primary_weight: 13.0,
+            orthogonal_weight_in_beam: 1.0,
+            orthogonal_weight_off_beam: 5.0,
+            overlap_weight: 0.1,
+            off_beam_penalty: 1000.0,
+            aspect_ratio_weight: 0.0,
+        }
+    }
+
+    /// Creates options with aspect-ratio distance weighting enabled.
+    pub const fn with_aspect_ratio_weighting(weight: f64) -> Self {
+        Self {
+            primary_weight: 13.0,
+            orthogonal_weight_in_beam: 1.0,
+            orthogonal_weight_off_beam: 5.0,
+            overlap_weight: 0.1,
+            off_beam_penalty: 1000.0,
+            aspect_ratio_weight: weight,
+        }
+    }
+
+    /// Sets the aspect-ratio weighting exponent.
+    pub fn with_aspect_ratio_weight(mut self, weight: f64) -> Self {
+        self.aspect_ratio_weight = weight;
+        self
+    }
+}
+
+/// Computes the directional projection score from `source` to `target` in `direction`
+/// with custom projection and aspect-ratio weighting options.
 ///
 /// Returns `None` if `target` does not lie in the forward navigation half-plane or is degenerate.
-pub fn compute_projection_score(
+pub fn compute_projection_score_options(
     source: &FocusRect,
     target: &FocusRect,
     direction: FocusDirection,
+    options: &ProjectionOptions,
 ) -> Option<FocusProjectionScore> {
     if source.is_empty() || target.is_empty() {
         return None;
@@ -456,10 +535,22 @@ pub fn compute_projection_score(
                 gap + (source.center_y() - target.center_y()).abs() * 0.5
             };
 
-            let weighted_score = if in_beam {
-                13.0 * primary_distance + orthogonal_distance - (overlap * 0.1)
+            let ar = target.aspect_ratio();
+            let ar_mod = if options.aspect_ratio_weight > 0.0 && ar > 0.0 {
+                ar.powf(options.aspect_ratio_weight)
             } else {
-                13.0 * primary_distance + 5.0 * orthogonal_distance + 1000.0
+                1.0
+            };
+            let effective_orthogonal = orthogonal_distance / ar_mod;
+
+            let weighted_score = if in_beam {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_in_beam * effective_orthogonal
+                    - (overlap * options.overlap_weight)
+            } else {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_off_beam * effective_orthogonal
+                    + options.off_beam_penalty
             };
 
             Some(FocusProjectionScore {
@@ -501,10 +592,22 @@ pub fn compute_projection_score(
                 gap + (source.center_y() - target.center_y()).abs() * 0.5
             };
 
-            let weighted_score = if in_beam {
-                13.0 * primary_distance + orthogonal_distance - (overlap * 0.1)
+            let ar = target.aspect_ratio();
+            let ar_mod = if options.aspect_ratio_weight > 0.0 && ar > 0.0 {
+                ar.powf(options.aspect_ratio_weight)
             } else {
-                13.0 * primary_distance + 5.0 * orthogonal_distance + 1000.0
+                1.0
+            };
+            let effective_orthogonal = orthogonal_distance / ar_mod;
+
+            let weighted_score = if in_beam {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_in_beam * effective_orthogonal
+                    - (overlap * options.overlap_weight)
+            } else {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_off_beam * effective_orthogonal
+                    + options.off_beam_penalty
             };
 
             Some(FocusProjectionScore {
@@ -546,10 +649,23 @@ pub fn compute_projection_score(
                 gap + (source.center_x() - target.center_x()).abs() * 0.5
             };
 
-            let weighted_score = if in_beam {
-                13.0 * primary_distance + orthogonal_distance - (overlap * 0.1)
+            let ar = target.aspect_ratio();
+            let ar_vert = if ar > 0.0 { 1.0 / ar } else { 1.0 };
+            let ar_mod = if options.aspect_ratio_weight > 0.0 && ar_vert > 0.0 {
+                ar_vert.powf(options.aspect_ratio_weight)
             } else {
-                13.0 * primary_distance + 5.0 * orthogonal_distance + 1000.0
+                1.0
+            };
+            let effective_orthogonal = orthogonal_distance / ar_mod;
+
+            let weighted_score = if in_beam {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_in_beam * effective_orthogonal
+                    - (overlap * options.overlap_weight)
+            } else {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_off_beam * effective_orthogonal
+                    + options.off_beam_penalty
             };
 
             Some(FocusProjectionScore {
@@ -591,10 +707,23 @@ pub fn compute_projection_score(
                 gap + (source.center_x() - target.center_x()).abs() * 0.5
             };
 
-            let weighted_score = if in_beam {
-                13.0 * primary_distance + orthogonal_distance - (overlap * 0.1)
+            let ar = target.aspect_ratio();
+            let ar_vert = if ar > 0.0 { 1.0 / ar } else { 1.0 };
+            let ar_mod = if options.aspect_ratio_weight > 0.0 && ar_vert > 0.0 {
+                ar_vert.powf(options.aspect_ratio_weight)
             } else {
-                13.0 * primary_distance + 5.0 * orthogonal_distance + 1000.0
+                1.0
+            };
+            let effective_orthogonal = orthogonal_distance / ar_mod;
+
+            let weighted_score = if in_beam {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_in_beam * effective_orthogonal
+                    - (overlap * options.overlap_weight)
+            } else {
+                options.primary_weight * primary_distance
+                    + options.orthogonal_weight_off_beam * effective_orthogonal
+                    + options.off_beam_penalty
             };
 
             Some(FocusProjectionScore {
@@ -609,7 +738,20 @@ pub fn compute_projection_score(
     }
 }
 
-/// Finds the next focus target in 2D spatial layout using directional beam projection.
+/// Computes the directional projection score from `source` to `target` in `direction`
+/// using default standard projection weights.
+///
+/// Returns `None` if `target` does not lie in the forward navigation half-plane or is degenerate.
+pub fn compute_projection_score(
+    source: &FocusRect,
+    target: &FocusRect,
+    direction: FocusDirection,
+) -> Option<FocusProjectionScore> {
+    compute_projection_score_options(source, target, direction, &ProjectionOptions::default())
+}
+
+/// Finds the next focus target in 2D spatial layout using directional beam projection
+/// and standard default projection options.
 ///
 /// If no candidate lies directly in the specified direction and `wrap_around` is `true`,
 /// wraps to the opposite boundary of the layout.
@@ -618,6 +760,24 @@ pub fn find_next_focus_2d<'a, T: Clone>(
     candidates: &'a [FocusCandidate<T>],
     direction: FocusDirection,
     wrap_around: bool,
+) -> Option<&'a FocusCandidate<T>> {
+    find_next_focus_2d_options(
+        current_rect,
+        candidates,
+        direction,
+        wrap_around,
+        &ProjectionOptions::default(),
+    )
+}
+
+/// Finds the next focus target in 2D spatial layout using directional beam projection
+/// with custom projection and aspect-ratio weighting options.
+pub fn find_next_focus_2d_options<'a, T: Clone>(
+    current_rect: &FocusRect,
+    candidates: &'a [FocusCandidate<T>],
+    direction: FocusDirection,
+    wrap_around: bool,
+    options: &ProjectionOptions,
 ) -> Option<&'a FocusCandidate<T>> {
     if !direction.is_directional() || candidates.is_empty() {
         return None;
@@ -630,7 +790,9 @@ pub fn find_next_focus_2d<'a, T: Clone>(
             continue;
         }
 
-        if let Some(score) = compute_projection_score(current_rect, &candidate.rect, direction) {
+        if let Some(score) =
+            compute_projection_score_options(current_rect, &candidate.rect, direction, options)
+        {
             match &best_candidate {
                 None => best_candidate = Some((candidate, score)),
                 Some((_, best_score)) => {
@@ -781,7 +943,676 @@ pub fn find_next_focus<'a, T: Clone + PartialEq>(
 }
 
 // ---------------------------------------------------------------------------
-// 4. Focus Ring Styling Metrics & WCAG Conformance (CAP-002b)
+// 4. Multi-Column Container Navigation & Acceleration (CAP-002b)
+// ---------------------------------------------------------------------------
+
+/// Boundary wrap-around mode for multi-column grid navigation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GridWrapMode {
+    /// No wrapping: navigation stops at grid boundaries.
+    #[default]
+    None,
+    /// Toroidal / axis wrap: navigation wraps around within the same row or column.
+    /// Moving Right wraps to the start of the same row; moving Down wraps to the top of the same column.
+    Axis,
+    /// Linear / continuous reading-order wrap:
+    /// Moving Right past the end of a row advances to the start of the next row.
+    /// Moving Left past the start of a row retreats to the end of the previous row.
+    /// Moving past the last/first row wraps to the other end of the grid.
+    Flow,
+}
+
+/// Acceleration tracker for repeated directional navigation in multi-column grids and containers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridAccelerator {
+    /// Number of consecutive directional steps required before acceleration activates.
+    pub threshold: usize,
+    /// Multiplier added to step distance per step above threshold.
+    pub step_multiplier: usize,
+    /// Maximum step jump allowed.
+    pub max_step: usize,
+    /// Current consecutive steps taken in `last_direction`.
+    pub consecutive_count: usize,
+    /// Direction of the previous navigation step.
+    pub last_direction: Option<FocusDirection>,
+}
+
+impl Default for GridAccelerator {
+    fn default() -> Self {
+        Self {
+            threshold: 2,
+            step_multiplier: 1,
+            max_step: 4,
+            consecutive_count: 0,
+            last_direction: None,
+        }
+    }
+}
+
+impl GridAccelerator {
+    /// Creates an accelerator with specific threshold, multiplier, and max step limits.
+    pub const fn new(threshold: usize, step_multiplier: usize, max_step: usize) -> Self {
+        Self {
+            threshold,
+            step_multiplier,
+            max_step,
+            consecutive_count: 0,
+            last_direction: None,
+        }
+    }
+
+    /// Resets the acceleration state.
+    pub fn reset(&mut self) {
+        self.consecutive_count = 0;
+        self.last_direction = None;
+    }
+
+    /// Records a navigation step in `direction` and returns the accelerated step distance
+    /// (number of grid units to advance).
+    pub fn record_step(&mut self, direction: FocusDirection) -> usize {
+        if self.last_direction == Some(direction) {
+            self.consecutive_count = self.consecutive_count.saturating_add(1);
+        } else {
+            self.last_direction = Some(direction);
+            self.consecutive_count = 1;
+        }
+
+        self.current_step()
+    }
+
+    /// Returns the current step distance based on `consecutive_count`.
+    pub fn current_step(&self) -> usize {
+        if self.consecutive_count <= self.threshold {
+            1
+        } else {
+            let extra = self.consecutive_count - self.threshold;
+            let step = 1 + extra * self.step_multiplier;
+            step.min(self.max_step).max(1)
+        }
+    }
+}
+
+/// A structured 2D multi-column container for deterministic grid navigation,
+/// boundary wrapping, and accelerated directional stepping.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FocusGrid<T = WidgetId> {
+    /// Number of columns in the grid.
+    pub columns: usize,
+    /// Number of rows in the grid.
+    pub rows: usize,
+    /// Cells arranged in row-major order (`index = row * columns + col`).
+    pub cells: Vec<Option<FocusCandidate<T>>>,
+    /// Boundary wrapping policy when reaching edges.
+    pub wrap_mode: GridWrapMode,
+    /// Optional navigation accelerator.
+    pub accelerator: Option<GridAccelerator>,
+}
+
+impl<T: Clone + PartialEq> FocusGrid<T> {
+    /// Creates a new empty focus grid with the specified dimensions.
+    pub fn new(columns: usize, rows: usize) -> Self {
+        let total = columns * rows;
+        Self {
+            columns,
+            rows,
+            cells: vec![None; total],
+            wrap_mode: GridWrapMode::None,
+            accelerator: None,
+        }
+    }
+
+    /// Populates a grid from a list of candidates in row-major order.
+    pub fn from_candidates(columns: usize, candidates: Vec<FocusCandidate<T>>) -> Self {
+        let columns = columns.max(1);
+        let rows = if candidates.is_empty() {
+            0
+        } else {
+            (candidates.len() + columns - 1) / columns
+        };
+        let mut cells = vec![None; columns * rows];
+        for (i, c) in candidates.into_iter().enumerate() {
+            cells[i] = Some(c);
+        }
+        Self {
+            columns,
+            rows,
+            cells,
+            wrap_mode: GridWrapMode::None,
+            accelerator: None,
+        }
+    }
+
+    /// Configures the grid boundary wrap mode.
+    pub fn with_wrap_mode(mut self, wrap_mode: GridWrapMode) -> Self {
+        self.wrap_mode = wrap_mode;
+        self
+    }
+
+    /// Enables navigation acceleration with the provided accelerator.
+    pub fn with_accelerator(mut self, accelerator: GridAccelerator) -> Self {
+        self.accelerator = Some(accelerator);
+        self
+    }
+
+    /// Resets the internal accelerator if present.
+    pub fn reset_accelerator(&mut self) {
+        if let Some(ref mut accel) = self.accelerator {
+            accel.reset();
+        }
+    }
+
+    /// Sets the candidate at cell coordinate `(col, row)`.
+    pub fn set_cell(&mut self, col: usize, row: usize, candidate: Option<FocusCandidate<T>>) {
+        if col < self.columns && row < self.rows {
+            self.cells[row * self.columns + col] = candidate;
+        }
+    }
+
+    /// Retrieves the candidate at cell coordinate `(col, row)`.
+    pub fn get_cell(&self, col: usize, row: usize) -> Option<&FocusCandidate<T>> {
+        if col < self.columns && row < self.rows {
+            self.cells[row * self.columns + col].as_ref()
+        } else {
+            None
+        }
+    }
+
+    /// Returns `true` if the cell at `(col, row)` exists and is focusable.
+    pub fn is_cell_focusable(&self, col: usize, row: usize) -> bool {
+        self.get_cell(col, row).is_some_and(|c| c.focusable)
+    }
+
+    /// Finds the `(col, row)` coordinates of a candidate by its ID.
+    pub fn find_position(&self, id: &T) -> Option<(usize, usize)> {
+        for row in 0..self.rows {
+            for col in 0..self.columns {
+                if let Some(candidate) = &self.cells[row * self.columns + col] {
+                    if &candidate.id == id {
+                        return Some((col, row));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Navigates from `current_id` in `direction` using a specified step distance and grid wrap mode.
+    ///
+    /// Skips empty or non-focusable cells along the path to find the next valid focusable candidate.
+    pub fn navigate_step(
+        &self,
+        current_id: &T,
+        direction: FocusDirection,
+        step: usize,
+    ) -> Option<&FocusCandidate<T>> {
+        let (start_col, start_row) = self.find_position(current_id)?;
+        self.navigate_from_coords(start_col, start_row, direction, step)
+    }
+
+    /// Navigates from `current_id` in `direction` applying the internal accelerator if configured.
+    pub fn navigate_accelerated(
+        &mut self,
+        current_id: &T,
+        direction: FocusDirection,
+    ) -> Option<&FocusCandidate<T>> {
+        let step = if let Some(ref mut accel) = self.accelerator {
+            accel.record_step(direction)
+        } else {
+            1
+        };
+
+        self.navigate_step(current_id, direction, step)
+    }
+
+    /// Navigates from `(start_col, start_row)` in `direction` by `step` units.
+    pub fn navigate_from_coords(
+        &self,
+        start_col: usize,
+        start_row: usize,
+        direction: FocusDirection,
+        step: usize,
+    ) -> Option<&FocusCandidate<T>> {
+        if self.columns == 0 || self.rows == 0 || step == 0 {
+            return None;
+        }
+
+        match direction {
+            FocusDirection::Right => match self.wrap_mode {
+                GridWrapMode::None => {
+                    let target_col = (start_col + step).min(self.columns - 1);
+                    if target_col == start_col {
+                        return None;
+                    }
+                    if self.is_cell_focusable(target_col, start_row) {
+                        return self.get_cell(target_col, start_row);
+                    }
+                    for c in (start_col + 1..=target_col).rev() {
+                        if self.is_cell_focusable(c, start_row) {
+                            return self.get_cell(c, start_row);
+                        }
+                    }
+                    for c in (target_col + 1)..self.columns {
+                        if self.is_cell_focusable(c, start_row) {
+                            return self.get_cell(c, start_row);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Axis => {
+                    let target_col = (start_col + step) % self.columns;
+                    if target_col != start_col && self.is_cell_focusable(target_col, start_row) {
+                        return self.get_cell(target_col, start_row);
+                    }
+                    for offset in 1..self.columns {
+                        let c = (start_col + step + offset) % self.columns;
+                        if c != start_col && self.is_cell_focusable(c, start_row) {
+                            return self.get_cell(c, start_row);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Flow => {
+                    let total = self.columns * self.rows;
+                    let start_idx = start_row * self.columns + start_col;
+                    let target_idx = (start_idx + step) % total;
+                    let tr = target_idx / self.columns;
+                    let tc = target_idx % self.columns;
+                    if target_idx != start_idx && self.is_cell_focusable(tc, tr) {
+                        return self.get_cell(tc, tr);
+                    }
+                    for offset in 1..total {
+                        let idx = (start_idx + step + offset) % total;
+                        if idx == start_idx {
+                            continue;
+                        }
+                        let r = idx / self.columns;
+                        let c = idx % self.columns;
+                        if self.is_cell_focusable(c, r) {
+                            return self.get_cell(c, r);
+                        }
+                    }
+                    None
+                }
+            },
+            FocusDirection::Left => match self.wrap_mode {
+                GridWrapMode::None => {
+                    if start_col == 0 {
+                        return None;
+                    }
+                    let target_col = start_col.saturating_sub(step);
+                    if self.is_cell_focusable(target_col, start_row) {
+                        return self.get_cell(target_col, start_row);
+                    }
+                    for c in (target_col..start_col).rev() {
+                        if self.is_cell_focusable(c, start_row) {
+                            return self.get_cell(c, start_row);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Axis => {
+                    let step_rem = step % self.columns;
+                    let target_col = (start_col + self.columns - step_rem) % self.columns;
+                    if target_col != start_col && self.is_cell_focusable(target_col, start_row) {
+                        return self.get_cell(target_col, start_row);
+                    }
+                    for offset in 1..self.columns {
+                        let c = (target_col + self.columns - (offset % self.columns)) % self.columns;
+                        if c != start_col && self.is_cell_focusable(c, start_row) {
+                            return self.get_cell(c, start_row);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Flow => {
+                    let total = self.columns * self.rows;
+                    let start_idx = start_row * self.columns + start_col;
+                    let step_rem = step % total;
+                    let target_idx = (start_idx + total - step_rem) % total;
+                    let tr = target_idx / self.columns;
+                    let tc = target_idx % self.columns;
+                    if target_idx != start_idx && self.is_cell_focusable(tc, tr) {
+                        return self.get_cell(tc, tr);
+                    }
+                    for offset in 1..total {
+                        let idx = (target_idx + total - (offset % total)) % total;
+                        if idx == start_idx {
+                            continue;
+                        }
+                        let r = idx / self.columns;
+                        let c = idx % self.columns;
+                        if self.is_cell_focusable(c, r) {
+                            return self.get_cell(c, r);
+                        }
+                    }
+                    None
+                }
+            },
+            FocusDirection::Down => match self.wrap_mode {
+                GridWrapMode::None => {
+                    let target_row = (start_row + step).min(self.rows - 1);
+                    if target_row == start_row {
+                        return None;
+                    }
+                    if self.is_cell_focusable(start_col, target_row) {
+                        return self.get_cell(start_col, target_row);
+                    }
+                    for r in (start_row + 1..=target_row).rev() {
+                        if self.is_cell_focusable(start_col, r) {
+                            return self.get_cell(start_col, r);
+                        }
+                    }
+                    for r in (target_row + 1)..self.rows {
+                        if self.is_cell_focusable(start_col, r) {
+                            return self.get_cell(start_col, r);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Axis | GridWrapMode::Flow => {
+                    let target_row = (start_row + step) % self.rows;
+                    if target_row != start_row && self.is_cell_focusable(start_col, target_row) {
+                        return self.get_cell(start_col, target_row);
+                    }
+                    for offset in 1..self.rows {
+                        let r = (start_row + step + offset) % self.rows;
+                        if r != start_row && self.is_cell_focusable(start_col, r) {
+                            return self.get_cell(start_col, r);
+                        }
+                    }
+                    None
+                }
+            },
+            FocusDirection::Up => match self.wrap_mode {
+                GridWrapMode::None => {
+                    if start_row == 0 {
+                        return None;
+                    }
+                    let target_row = start_row.saturating_sub(step);
+                    if self.is_cell_focusable(start_col, target_row) {
+                        return self.get_cell(start_col, target_row);
+                    }
+                    for r in (target_row..start_row).rev() {
+                        if self.is_cell_focusable(start_col, r) {
+                            return self.get_cell(start_col, r);
+                        }
+                    }
+                    None
+                }
+                GridWrapMode::Axis | GridWrapMode::Flow => {
+                    let step_rem = step % self.rows;
+                    let target_row = (start_row + self.rows - step_rem) % self.rows;
+                    if target_row != start_row && self.is_cell_focusable(start_col, target_row) {
+                        return self.get_cell(start_col, target_row);
+                    }
+                    for offset in 1..self.rows {
+                        let r = (target_row + self.rows - (offset % self.rows)) % self.rows;
+                        if r != start_row && self.is_cell_focusable(start_col, r) {
+                            return self.get_cell(start_col, r);
+                        }
+                    }
+                    None
+                }
+            },
+            FocusDirection::TabNext => {
+                let total = self.columns * self.rows;
+                let start_idx = start_row * self.columns + start_col;
+                for offset in 1..total {
+                    let idx = start_idx + offset;
+                    if idx >= total && self.wrap_mode == GridWrapMode::None {
+                        return None;
+                    }
+                    let wrapped_idx = idx % total;
+                    let r = wrapped_idx / self.columns;
+                    let c = wrapped_idx % self.columns;
+                    if self.is_cell_focusable(c, r) {
+                        return self.get_cell(c, r);
+                    }
+                }
+                None
+            }
+            FocusDirection::TabPrev => {
+                let total = self.columns * self.rows;
+                let start_idx = start_row * self.columns + start_col;
+                for offset in 1..total {
+                    if start_idx < offset && self.wrap_mode == GridWrapMode::None {
+                        return None;
+                    }
+                    let wrapped_idx = (start_idx + total - (offset % total)) % total;
+                    let r = wrapped_idx / self.columns;
+                    let c = wrapped_idx % self.columns;
+                    if self.is_cell_focusable(c, r) {
+                        return self.get_cell(c, r);
+                    }
+                }
+                None
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Directional Focus Trap Primitives (CAP-002b)
+// ---------------------------------------------------------------------------
+
+/// Policy governing boundary containment behavior when focus navigation
+/// reaches the boundary edge of a focus trap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum FocusTrapBoundaryPolicy {
+    /// Focus wraps around to the opposite edge within the trap.
+    #[default]
+    Wrap,
+    /// Focus clamps at the boundary element within the trap (no change in focused target).
+    Clamp,
+    /// Navigation stops; returns None, leaving focus on the current element without wrapping.
+    Stop,
+}
+
+/// The result outcome of navigating within a directional focus trap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FocusTrapOutcome<'a, T> {
+    /// Focus moved forward to a new candidate within the trap.
+    Moved(&'a FocusCandidate<T>),
+    /// Focus reached the trap boundary and wrapped to the opposite side within the trap.
+    Wrapped(&'a FocusCandidate<T>),
+    /// Focus reached the trap boundary and was clamped to the boundary candidate.
+    Clamped(&'a FocusCandidate<T>),
+    /// Focus reached the trap boundary and was stopped (no eligible target).
+    Stopped,
+    /// Navigation exited the trap via an explicitly allowed exit direction.
+    Exited(&'a FocusCandidate<T>),
+}
+
+impl<'a, T> FocusTrapOutcome<'a, T> {
+    /// Returns the target candidate if navigation produced one (whether moved, wrapped, clamped, or exited).
+    pub fn candidate(&self) -> Option<&'a FocusCandidate<T>> {
+        match self {
+            Self::Moved(c) | Self::Wrapped(c) | Self::Clamped(c) | Self::Exited(c) => Some(c),
+            Self::Stopped => None,
+        }
+    }
+}
+
+/// Directional focus trap primitive that confines keyboard and spatial focus navigation
+/// to an enclosed container, dialog, or subset of widgets.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FocusTrap<T = WidgetId> {
+    /// Optional container identifier associated with this trap.
+    pub container_id: Option<T>,
+    /// Optional spatial bounding rectangle of the trap in logical coordinates.
+    pub bounds: Option<FocusRect>,
+    /// List of widget IDs belonging to the trapped scope.
+    pub members: Vec<T>,
+    /// Boundary policy applied when navigating at the trap's edge.
+    pub boundary_policy: FocusTrapBoundaryPolicy,
+    /// Directions that are permitted to escape the trap (e.g. Tab out or Down out).
+    pub exit_directions: Vec<FocusDirection>,
+    /// Whether the trap is currently active.
+    pub active: bool,
+}
+
+impl<T: Clone + PartialEq> FocusTrap<T> {
+    /// Creates an active focus trap with the specified member IDs and default Wrap policy.
+    pub fn new(members: Vec<T>) -> Self {
+        Self {
+            container_id: None,
+            bounds: None,
+            members,
+            boundary_policy: FocusTrapBoundaryPolicy::Wrap,
+            exit_directions: Vec::new(),
+            active: true,
+        }
+    }
+
+    /// Associates a container ID with this trap.
+    pub fn with_container_id(mut self, container_id: T) -> Self {
+        self.container_id = Some(container_id);
+        self
+    }
+
+    /// Sets the spatial bounding box enclosing the trap.
+    pub fn with_bounds(mut self, bounds: FocusRect) -> Self {
+        self.bounds = Some(bounds);
+        self
+    }
+
+    /// Configures the boundary policy (Wrap, Clamp, Stop).
+    pub fn with_boundary_policy(mut self, policy: FocusTrapBoundaryPolicy) -> Self {
+        self.boundary_policy = policy;
+        self
+    }
+
+    /// Adds an allowed exit direction to allow directional escape.
+    pub fn with_exit_direction(mut self, direction: FocusDirection) -> Self {
+        if !self.exit_directions.contains(&direction) {
+            self.exit_directions.push(direction);
+        }
+        self
+    }
+
+    /// Sets whether the trap is active.
+    pub fn with_active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    /// Activates the focus trap.
+    pub fn activate(&mut self) {
+        self.active = true;
+    }
+
+    /// Deactivates the focus trap.
+    pub fn deactivate(&mut self) {
+        self.active = false;
+    }
+
+    /// Returns `true` if `id` is a member of this trap or lies within its spatial bounds.
+    pub fn contains_candidate(&self, candidate: &FocusCandidate<T>) -> bool {
+        if self.members.contains(&candidate.id) {
+            return true;
+        }
+        if let Some(bounds) = self.bounds {
+            if bounds.contains_point(candidate.rect.x, candidate.rect.y)
+                || bounds.intersects(&candidate.rect)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Returns `true` if `id` is explicitly in `self.members`.
+    pub fn contains_id(&self, id: &T) -> bool {
+        self.members.contains(id)
+    }
+
+    /// Returns `true` if navigation in `direction` is trapped (not in `exit_directions`).
+    pub fn is_direction_trapped(&self, direction: FocusDirection) -> bool {
+        self.active && !self.exit_directions.contains(&direction)
+    }
+
+    /// Navigates within or out of the focus trap according to directional policies.
+    pub fn navigate<'a>(
+        &self,
+        current_id: &T,
+        current_rect: &FocusRect,
+        candidates: &'a [FocusCandidate<T>],
+        direction: FocusDirection,
+    ) -> FocusTrapOutcome<'a, T> {
+        // If inactive or current control not in trap, normal navigation
+        if !self.active || !self.contains_id(current_id) {
+            let next = find_next_focus(Some(current_id), Some(current_rect), candidates, direction, false);
+            return match next {
+                Some(c) => FocusTrapOutcome::Moved(c),
+                None => FocusTrapOutcome::Stopped,
+            };
+        }
+
+        // Check if direction is an allowed exit direction
+        if self.exit_directions.contains(&direction) {
+            let next = find_next_focus(Some(current_id), Some(current_rect), candidates, direction, false);
+            return match next {
+                Some(c) => {
+                    if self.contains_id(&c.id) {
+                        FocusTrapOutcome::Moved(c)
+                    } else {
+                        FocusTrapOutcome::Exited(c)
+                    }
+                }
+                None => FocusTrapOutcome::Stopped,
+            };
+        }
+
+        // Direction is trapped! Filter candidates to those within the trap
+        let trapped_candidates: Vec<FocusCandidate<T>> = candidates
+            .iter()
+            .filter(|c| self.contains_candidate(c))
+            .cloned()
+            .collect();
+
+        // 1. Try finding next candidate within the trap without wrap
+        if let Some(next) = find_next_focus(
+            Some(current_id),
+            Some(current_rect),
+            &trapped_candidates,
+            direction,
+            false,
+        ) {
+            if let Some(original) = candidates.iter().find(|c| c.id == next.id) {
+                return FocusTrapOutcome::Moved(original);
+            }
+        }
+
+        // 2. No forward candidate inside the trap: apply boundary policy
+        match self.boundary_policy {
+            FocusTrapBoundaryPolicy::Wrap => {
+                if let Some(wrapped) = find_next_focus(
+                    Some(current_id),
+                    Some(current_rect),
+                    &trapped_candidates,
+                    direction,
+                    true,
+                ) {
+                    if let Some(original) = candidates.iter().find(|c| c.id == wrapped.id) {
+                        return FocusTrapOutcome::Wrapped(original);
+                    }
+                }
+                FocusTrapOutcome::Stopped
+            }
+            FocusTrapBoundaryPolicy::Clamp => {
+                if let Some(curr) = candidates.iter().find(|c| &c.id == current_id) {
+                    FocusTrapOutcome::Clamped(curr)
+                } else {
+                    FocusTrapOutcome::Stopped
+                }
+            }
+            FocusTrapBoundaryPolicy::Stop => FocusTrapOutcome::Stopped,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Focus Ring Styling Metrics & WCAG Conformance (CAP-002b)
 // ---------------------------------------------------------------------------
 
 /// Visual style pattern for focus indicator borders.
@@ -1378,5 +2209,294 @@ mod tests {
 
         let win = FocusRingMetrics::win32();
         assert!(win.meets_wcag_contrast(white));
+    }
+
+    #[test]
+    fn aspect_ratio_calculation_and_distance_weighting() {
+        let square = FocusRect::new(0, 0, 50, 50);
+        let wide = FocusRect::new(0, 0, 200, 50);
+        let tall = FocusRect::new(0, 0, 50, 200);
+
+        assert!((square.aspect_ratio() - 1.0).abs() < 1e-6);
+        assert!((wide.aspect_ratio() - 4.0).abs() < 1e-6);
+        assert!((tall.aspect_ratio() - 0.25).abs() < 1e-6);
+
+        // Aspect ratio with zero or negative height falls back to 1.0
+        let zero_h = FocusRect::new(0, 0, 100, 0);
+        assert!((zero_h.aspect_ratio() - 1.0).abs() < 1e-6);
+
+        // Scenario: Source control at (0, 0, 50, 50)
+        // Two candidates to the right:
+        // Candidate 1 (narrow tall button): at (100, 60, 20, 50), off-beam, AR = 0.4
+        // Candidate 2 (wide card): at (100, 70, 200, 40), off-beam, AR = 5.0
+        let source = FocusRect::new(0, 0, 50, 50);
+        let tall_cand = FocusCandidate::new(WidgetId(1), FocusRect::new(100, 60, 20, 50));
+        let wide_cand = FocusCandidate::new(WidgetId(2), FocusRect::new(100, 70, 200, 40));
+        let candidates = [tall_cand.clone(), wide_cand.clone()];
+
+        // With standard options (aspect_ratio_weight = 0.0), tall candidate has slightly lower orthogonal gap (55 vs 60)
+        let unweighted = find_next_focus_2d_options(
+            &source,
+            &candidates,
+            FocusDirection::Right,
+            false,
+            &ProjectionOptions::standard(),
+        );
+        assert_eq!(unweighted.map(|c| c.id), Some(WidgetId(1)));
+
+        // With aspect-ratio weighting (aspect_ratio_weight = 1.0), wide candidate's orthogonal penalty
+        // is divided by 5.0, making it win over tall candidate!
+        let weighted = find_next_focus_2d_options(
+            &source,
+            &candidates,
+            FocusDirection::Right,
+            false,
+            &ProjectionOptions::with_aspect_ratio_weighting(1.0),
+        );
+        assert_eq!(weighted.map(|c| c.id), Some(WidgetId(2)));
+    }
+
+    #[test]
+    fn grid_multi_column_navigation_and_wrap_modes() {
+        // 3 columns x 3 rows grid:
+        // [1, 2, 3]
+        // [4, 5, 6]
+        // [7, 8, 9]
+        let mut candidates = Vec::new();
+        for id in 1..=9 {
+            let row = (id - 1) / 3;
+            let col = (id - 1) % 3;
+            candidates.push(FocusCandidate::new(
+                WidgetId(id),
+                FocusRect::new(col as i32 * 60, row as i32 * 40, 50, 30),
+            ));
+        }
+
+        // Test GridWrapMode::None (default)
+        let grid_none = FocusGrid::from_candidates(3, candidates.clone());
+        assert_eq!(grid_none.columns, 3);
+        assert_eq!(grid_none.rows, 3);
+
+        // Within boundaries
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(1), FocusDirection::Right, 1).map(|c| c.id),
+            Some(WidgetId(2))
+        );
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(1), FocusDirection::Down, 1).map(|c| c.id),
+            Some(WidgetId(4))
+        );
+
+        // Clamping at boundaries (None mode)
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(3), FocusDirection::Right, 1),
+            None
+        );
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(1), FocusDirection::Left, 1),
+            None
+        );
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(7), FocusDirection::Down, 1),
+            None
+        );
+        assert_eq!(
+            grid_none.navigate_step(&WidgetId(2), FocusDirection::Up, 1),
+            None
+        );
+
+        // Test GridWrapMode::Axis (toroidal within row/column)
+        let grid_axis = grid_none.clone().with_wrap_mode(GridWrapMode::Axis);
+        assert_eq!(
+            grid_axis.navigate_step(&WidgetId(3), FocusDirection::Right, 1).map(|c| c.id),
+            Some(WidgetId(1)),
+            "Row wraps back to column 0 in Axis mode"
+        );
+        assert_eq!(
+            grid_axis.navigate_step(&WidgetId(1), FocusDirection::Left, 1).map(|c| c.id),
+            Some(WidgetId(3)),
+            "Row wraps back to column 2 in Axis mode"
+        );
+        assert_eq!(
+            grid_axis.navigate_step(&WidgetId(8), FocusDirection::Down, 1).map(|c| c.id),
+            Some(WidgetId(2)),
+            "Column wraps back to row 0 in Axis mode"
+        );
+        assert_eq!(
+            grid_axis.navigate_step(&WidgetId(2), FocusDirection::Up, 1).map(|c| c.id),
+            Some(WidgetId(8)),
+            "Column wraps back to bottom row in Axis mode"
+        );
+
+        // Test GridWrapMode::Flow (continuous reading order)
+        let grid_flow = grid_none.clone().with_wrap_mode(GridWrapMode::Flow);
+        assert_eq!(
+            grid_flow.navigate_step(&WidgetId(3), FocusDirection::Right, 1).map(|c| c.id),
+            Some(WidgetId(4)),
+            "End of row wraps to beginning of next row in Flow mode"
+        );
+        assert_eq!(
+            grid_flow.navigate_step(&WidgetId(4), FocusDirection::Left, 1).map(|c| c.id),
+            Some(WidgetId(3)),
+            "Start of row wraps to end of previous row in Flow mode"
+        );
+        assert_eq!(
+            grid_flow.navigate_step(&WidgetId(9), FocusDirection::Right, 1).map(|c| c.id),
+            Some(WidgetId(1)),
+            "End of grid wraps to first item in Flow mode"
+        );
+        assert_eq!(
+            grid_flow.navigate_step(&WidgetId(1), FocusDirection::Left, 1).map(|c| c.id),
+            Some(WidgetId(9)),
+            "Start of grid wraps to last item in Flow mode"
+        );
+    }
+
+    #[test]
+    fn grid_navigation_acceleration() {
+        let mut accel = GridAccelerator::new(2, 2, 6);
+        assert_eq!(accel.current_step(), 1);
+
+        // First press Right
+        assert_eq!(accel.record_step(FocusDirection::Right), 1);
+        // Second press Right (hits threshold 2)
+        assert_eq!(accel.record_step(FocusDirection::Right), 1);
+        // Third press Right (accelerates: 1 + 1*2 = 3)
+        assert_eq!(accel.record_step(FocusDirection::Right), 3);
+        // Fourth press Right (accelerates: 1 + 2*2 = 5)
+        assert_eq!(accel.record_step(FocusDirection::Right), 5);
+        // Fifth press Right (caps at max_step 6)
+        assert_eq!(accel.record_step(FocusDirection::Right), 6);
+
+        // Direction change to Down resets consecutive count
+        assert_eq!(accel.record_step(FocusDirection::Down), 1);
+
+        // Accelerated grid navigation across a 6x6 grid
+        let mut candidates = Vec::new();
+        for id in 1..=36 {
+            let row = (id - 1) / 6;
+            let col = (id - 1) % 6;
+            candidates.push(FocusCandidate::new(
+                WidgetId(id),
+                FocusRect::new(col as i32 * 50, row as i32 * 50, 40, 40),
+            ));
+        }
+
+        let mut grid = FocusGrid::from_candidates(6, candidates)
+            .with_accelerator(GridAccelerator::new(1, 2, 4));
+
+        // Start at Widget 1 (col 0, row 0)
+        // Step 1: step = 1 -> moves to Widget 2 (col 1, row 0)
+        let n1 = grid.navigate_accelerated(&WidgetId(1), FocusDirection::Right);
+        assert_eq!(n1.map(|c| c.id), Some(WidgetId(2)));
+
+        // Step 2: consecutive = 2 > threshold 1 -> step = 1 + 1*2 = 3 -> moves from Widget 2 by 3 to Widget 5 (col 4, row 0)!
+        let n2 = grid.navigate_accelerated(&WidgetId(2), FocusDirection::Right);
+        assert_eq!(n2.map(|c| c.id), Some(WidgetId(5)));
+    }
+
+    #[test]
+    fn grid_skips_unfocusable_and_empty_cells() {
+        // 3x3 grid:
+        // [1 (enabled), 2 (disabled), 3 (empty/None)]
+        // [4 (enabled), 5 (enabled),  6 (enabled)]
+        let mut grid = FocusGrid::new(3, 3);
+        grid.set_cell(
+            0,
+            0,
+            Some(FocusCandidate::new(WidgetId(1), FocusRect::new(0, 0, 40, 30))),
+        );
+        grid.set_cell(
+            1,
+            0,
+            Some(
+                FocusCandidate::new(WidgetId(2), FocusRect::new(50, 0, 40, 30))
+                    .with_focusable(false),
+            ),
+        );
+        grid.set_cell(2, 0, None); // empty cell
+
+        grid.set_cell(
+            0,
+            1,
+            Some(FocusCandidate::new(WidgetId(4), FocusRect::new(0, 40, 40, 30))),
+        );
+        grid.set_cell(
+            1,
+            1,
+            Some(FocusCandidate::new(WidgetId(5), FocusRect::new(50, 40, 40, 30))),
+        );
+
+        // In None mode, moving Right from 1 cannot land on 2 (disabled) or 3 (empty), returns None
+        assert_eq!(
+            grid.navigate_step(&WidgetId(1), FocusDirection::Right, 1),
+            None
+        );
+
+        // In Flow mode, moving Right from 1 skips disabled 2 and empty 3, wrapping to row 1 col 0 (Widget 4)!
+        let grid_flow = grid.clone().with_wrap_mode(GridWrapMode::Flow);
+        assert_eq!(
+            grid_flow
+                .navigate_step(&WidgetId(1), FocusDirection::Right, 1)
+                .map(|c| c.id),
+            Some(WidgetId(4))
+        );
+    }
+
+    #[test]
+    fn directional_focus_trap_containment_and_policies() {
+        // Layout:
+        // Dialog trap contains controls [1, 2, 3]
+        // Outside the dialog is control 4
+        let c1 = FocusCandidate::new(WidgetId(1), FocusRect::new(10, 10, 40, 20));
+        let c2 = FocusCandidate::new(WidgetId(2), FocusRect::new(60, 10, 40, 20));
+        let c3 = FocusCandidate::new(WidgetId(3), FocusRect::new(110, 10, 40, 20));
+        let c4 = FocusCandidate::new(WidgetId(4), FocusRect::new(200, 10, 40, 20)); // outside trap
+        let candidates = [c1.clone(), c2.clone(), c3.clone(), c4.clone()];
+
+        // 1. Wrap policy (default): moving Right from c3 wraps to c1 within trap, ignoring c4
+        let trap_wrap = FocusTrap::new(vec![WidgetId(1), WidgetId(2), WidgetId(3)])
+            .with_boundary_policy(FocusTrapBoundaryPolicy::Wrap);
+
+        let out1 = trap_wrap.navigate(&WidgetId(2), &c2.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out1, FocusTrapOutcome::Moved(&c3));
+
+        let out2 = trap_wrap.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out2, FocusTrapOutcome::Wrapped(&c1));
+
+        let out_tab_prev =
+            trap_wrap.navigate(&WidgetId(1), &c1.rect, &candidates, FocusDirection::TabPrev);
+        assert_eq!(out_tab_prev, FocusTrapOutcome::Wrapped(&c3));
+
+        // 2. Clamp policy: moving Right from c3 clamps at c3
+        let trap_clamp = trap_wrap
+            .clone()
+            .with_boundary_policy(FocusTrapBoundaryPolicy::Clamp);
+        let out_clamp =
+            trap_clamp.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out_clamp, FocusTrapOutcome::Clamped(&c3));
+
+        // 3. Stop policy: moving Right from c3 returns Stopped
+        let trap_stop = trap_wrap
+            .clone()
+            .with_boundary_policy(FocusTrapBoundaryPolicy::Stop);
+        let out_stop =
+            trap_stop.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out_stop, FocusTrapOutcome::Stopped);
+
+        // 4. Directional Exit: allow escaping Right
+        let trap_exit = trap_wrap
+            .clone()
+            .with_exit_direction(FocusDirection::Right);
+        let out_exit =
+            trap_exit.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out_exit, FocusTrapOutcome::Exited(&c4));
+
+        // 5. Inactive trap allows unconstrained navigation
+        let mut trap_inactive = trap_wrap.clone();
+        trap_inactive.deactivate();
+        let out_inactive =
+            trap_inactive.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
+        assert_eq!(out_inactive, FocusTrapOutcome::Moved(&c4));
     }
 }
