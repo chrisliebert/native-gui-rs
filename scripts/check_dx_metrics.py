@@ -137,8 +137,10 @@ def scan_surfaces(cookbook: str, examples_index: str) -> list[str]:
 def render_manifest(text: str, repo_root: Path) -> str:
     """Substitute the project placeholder and point the pin at this checkout."""
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
+    shim_dir = Path(repo_root) / "crates" / "nrg_shim"
+    target_path = shim_dir if shim_dir.is_dir() else Path(repo_root)
     replacement = (
-        f'native-gui-rs = {{ path = "{Path(repo_root).resolve().as_posix()}", '
+        f'native-gui-rs = {{ path = "{target_path.resolve().as_posix()}", '
         "default-features = false }"
     )
     return DEPENDENCY_PIN.sub(replacement, rendered, count=1)

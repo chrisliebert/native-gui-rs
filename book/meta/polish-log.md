@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 92 — Restore book structure and synchronize the manuscript (2026-10-02)
+
+- Scope: `book/SUMMARY.md`, `book/meta/OUTLINE.md`,
+  `book/meta/SOURCES.md`, `book/meta/polish-log.md`,
+  `book/part-3-backends/ch-21-cocoa-backend.md`,
+  `book/part-4-quality/ch-24-test-matrix.md`,
+  `book/part-4-quality/ch-40-security-considerations.md`,
+  `book/part-5-case-studies/ch-30-paint-app.md`.
+- Changes: Restored Chapter 40 after finding its tracked file empty, using the
+  security audit and safety-evidence documentation as its source of truth.
+  Added the chapter to the book summary and source map, normalized the
+  Summary/Try-it headings in Chapters 21, 24, and 30 to the required chapter
+  skeleton, and refreshed all per-chapter page estimates and the book totals
+  from the checker output.
+- Verification: `scripts/check_book.py --pages` reports zero hygiene issues
+  (55 content files, 103,117 words, 343.7 pp); `cargo fmt --all -- --check`
+  passes; `scripts/check_mojibake.py` checks 255 files with no findings; and
+  `git diff --check` passes. The changes are documentation and formatting only.
+- Trigger: Follow-up request to fix all book-check and formatting issues.
+
 ## Pass 91 — Cocoa toolbar icons use the stock-art resolver (2026-10-02)
 
 - Scope: `src/backend/macos_cocoa.rs`,
@@ -1381,6 +1401,20 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-10-02 — WYSIWYG plan currency refresh (B-643)
+
+- Files: `docs/roadmaps/wysiwyg-builder-five-year-plan.md`, Chapter 35,
+  `book/meta/OUTLINE.md`, and this log.
+- Trigger: archived completion evidence contradicted the plan's stale M16, Canvas,
+  and Win32 visual-defect status claims.
+- Changes: clarified that the M16 v1 core is shipped, separated completed Canvas
+  design/evidence work from backend-limited implementation and future scope, and
+  updated remaining builder-specific gaps and source review date. Chapter 35 now
+  records the shipped builder core at 1,520 words / 5.1 pp.
+- Verification: `scripts/check_backlog.py` passed (17 rows, 0 issues or warnings);
+  `scripts/check_book.py --pages` passed (0 issues); `scripts/check_mojibake.py`
+  passed (255 files); `git diff --check` passed.
 
 ### 2026-10-02 — Roadmap and Cocoa maturity refresh (B-642)
 
