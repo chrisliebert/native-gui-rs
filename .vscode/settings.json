@@ -8,5 +8,11 @@
         "approvals": "allowAll"
     },
     "chat.permissions.default": "autopilot",
-    "chat.agent.maxRequests": 400
+    "chat.agent.maxRequests": 400,
+    "files.watcherExclude": {
+        "**/target/**": true
+    },
+    "search.exclude": {
+        "**/target/**": true
+    }
 }

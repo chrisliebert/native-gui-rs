@@ -50,22 +50,29 @@ Rules:
 - Pick the **next free `B-xxx` id** for anything you split; re-read the file's max id immediately before filing.
 - Record everything in a `## Concurrent workstream dispatch (YYYY-MM-DD)` section in `docs/backlog.md`: lane map (scope + queue), wave-2 roster, gated list, house rules, and the confirmed-claim summary. Write it as **bullets, not tables** — `check_backlog.py` enforces one contiguous data table and a second table risks confusing it. Finish with `python scripts/check_backlog.py` and `git diff --check`.
 
-## Step 2 — Write a lane brief per lane
+## Step 2 — Prepare lane briefs (Zero-disk-brief policy)
 
-Copy [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt) to `target/dispatch/L<n>-<lane>.txt` (scratch; `target/` is gitignored). Each brief must contain: queue with per-item pointers, claim protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result), **file scope + explicit DO-NOT-TOUCH list**, lane verification commands, and house rules (one item at a time; release a row back to `open` with a progress note if you cannot finish; no `git commit`/`push`/`checkout`/`reset`/`stash`; re-read files before editing; note cross-lane build noise instead of fixing other lanes' files).
+**Never write scratch brief files to disk (such as `target/dispatch/`)**. In Antigravity IDE / VS Code, creating or opening files on disk causes the editor to automatically open them as active tabs. When subsequent waves or concurrent subagents rewrite those files, background auto-save causes file collision warnings (`Failed to save: The content of the file is newer`).
 
-## Step 3 — Dispatch, one lane at a time, verify by claim
+Instead, prepare self-contained lane briefs directly in memory using the structure from [`./assets/lane-brief-template.txt`](./assets/lane-brief-template.txt):
+- Lane identifier and role name
+- Queue of rows (`B-xxx`) with clear scope and pointers
+- Claim and completion protocol (`claimed` + name + UTC stamp + plan → implement → verify → `done` with dated result in `docs/backlog.md`)
+- Explicit **file scope + DO-NOT-TOUCH list**
+- Verification expectations and house rules (never run git write commands; re-read files before editing; ignore cross-lane noise)
 
-Use the `invoke_subagent` tool to dispatch the concurrent agents. Pass an array of subagents to the tool with the following pattern for each lane:
+## Step 3 — Dispatch subagents with embedded briefs
+
+Use the `invoke_subagent` tool to dispatch the concurrent agents. Pass an array of subagents with the self-contained brief embedded directly in the `Prompt` parameter:
 
 - `TypeName`: `self` (inherits your full capabilities)
 - `Role`: `Lane L<n> - <lane name>`
-- `Prompt`: "You are operating Lane L<n> of the <date> backlog wave. Read the workspace file target/dispatch/L<n>-<lane>.txt and follow it exactly as your full brief. Claim <first-row> first. Work unattended."
+- `Prompt`: The complete, self-contained lane brief text (including queue, file scope, verification commands, and completion reporting protocol).
 
 Hard-won mechanics:
-- **Keep the subagent prompt short and single-line; point at the brief file.** Do not paste huge briefs/multiline content directly into the tool argument.
-- **Verify liveness by the backlog**: the lane's first row must turn `claimed` (with the expected claimant name). If a subagent reports a failure or hangs, you can use `send_message` with their ConversationId to prompt them to retry.
-- **No `invoke_subagent` in the toolset?** Fall back to the proven `code chat` CLI path (see the terminal section above): one `code chat "<lane prompt>" -m agent` per lane via `run_in_terminal`. The prompt is the same single-line brief-pointer. Verify liveness the same way — the lane's first row must turn `claimed`.
+- **Zero-disk brief delivery**: Embedding the brief in `invoke_subagent`'s `Prompt` eliminates disk scratch files, completely preventing editor tab clutter and "content of file is newer" save collisions.
+- **Verify liveness by the backlog**: The lane's first row must turn `claimed` (with the expected claimant name). If a subagent reports a failure or hangs, you can use `send_message` with their ConversationId to prompt them to retry.
+- **No `invoke_subagent` in the toolset?** Fall back to the `code chat` CLI path: `code chat "<brief>" -m agent` per lane via `run_in_terminal`.
 
 ## Step 4 — Operate the wave
 
