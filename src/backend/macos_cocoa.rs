@@ -4429,9 +4429,26 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let combo: id = msg_send![class!(NSComboBox), alloc];
             let combo: id = msg_send![combo, initWithFrame: rect];
             let _: () = msg_send![combo, setNumberOfVisibleItems: 10i64];
-            populate_combo_items(combo, &spec.data_list_items);
+            let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                spec.data_list_items.clone()
+            } else if let Some(text) = &spec.text {
+                text.split('|').map(|s| s.to_string()).collect()
+            } else {
+                Vec::new()
+            };
+            populate_combo_items(combo, &items);
             if let Some(index) = spec.selected_index {
-                let _: () = msg_send![combo, selectItemAtIndex: index as i64];
+                if index < items.len() {
+                    let _: () = msg_send![combo, selectItemAtIndex: index as i64];
+                    let value = make_nsstring(&items[index]);
+                    let _: () = msg_send![combo, setStringValue: value];
+                    release_object(value);
+                }
+            } else if let Some(first) = items.first() {
+                let _: () = msg_send![combo, selectItemAtIndex: 0i64];
+                let value = make_nsstring(first);
+                let _: () = msg_send![combo, setStringValue: value];
+                release_object(value);
             }
             combo
         }
@@ -4830,10 +4847,25 @@ impl Backend for MacosBackend {
                         });
                     }
                 }
-                WidgetKind::Label | WidgetKind::TextInput | WidgetKind::ComboBox => {
+                WidgetKind::Label | WidgetKind::TextInput => {
                     let value = make_nsstring(text);
                     let _: () = msg_send![view, setStringValue: value];
                     release_object(value);
+                }
+                WidgetKind::ComboBox => {
+                    if text.contains('|') {
+                        let items: Vec<String> = text.split('|').map(|s| s.to_string()).collect();
+                        populate_combo_items(view, &items);
+                        if let Some(first) = items.first() {
+                            let value = make_nsstring(first);
+                            let _: () = msg_send![view, setStringValue: value];
+                            release_object(value);
+                        }
+                    } else {
+                        let value = make_nsstring(text);
+                        let _: () = msg_send![view, setStringValue: value];
+                        release_object(value);
+                    }
                 }
                 WidgetKind::TextArea => {
                     let document: id = msg_send![view, documentView];
@@ -5031,7 +5063,14 @@ impl Backend for MacosBackend {
         unsafe {
             match kind {
                 WidgetKind::ComboBox => {
-                    let _: () = msg_send![view, selectItemAtIndex: index as i64];
+                    let count: i64 = msg_send![view, numberOfItems];
+                    if (index as i64) < count {
+                        let _: () = msg_send![view, selectItemAtIndex: index as i64];
+                        let value: id = msg_send![view, itemObjectValueAtIndex: index as i64];
+                        if value != nil {
+                            let _: () = msg_send![view, setStringValue: value];
+                        }
+                    }
                 }
                 WidgetKind::Tabs => {
                     let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
