@@ -1381,6 +1381,11 @@ impl<B: Backend> Ui<B> {
         self.backend.native_handle(widget_id)
     }
 
+    /// Returns backend-native handle information for a Vulkan canvas widget.
+    pub fn vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<B::NativeHandle> {
+        self.native_handle(widget_id)
+    }
+
     /// Sets items for a data list widget.
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::DataListItems)?;
@@ -2070,6 +2075,7 @@ impl<B: Backend> Ui<B> {
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::CalendarSelectionMode)?;
         spec.calendar_selection_mode = mode;
+        spec.calendar_selected_dates.clear();
         self.backend.set_calendar_selection_mode(widget_id, mode)
     }
 
@@ -3666,7 +3672,7 @@ mod tests {
             .native_handle(button)
             .expect_err("non-vulkan widget should be rejected");
 
-        assert_eq!(err, GuiError::UnsupportedWidget("vulkan_canvas_handle"));
+        assert_eq!(err, GuiError::UnsupportedWidget("native_handle"));
     }
 
     #[test]

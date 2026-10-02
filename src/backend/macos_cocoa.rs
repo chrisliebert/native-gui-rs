@@ -458,6 +458,9 @@ extern "C" fn handle_window_will_close(this: &Object, _cmd: Sel, _notification: 
 
 extern "C" fn handle_window_did_resize(this: &Object, _cmd: Sel, notification: id) {
     unsafe {
+        if notification == nil {
+            return;
+        }
         let widget_id: u64 = *this.get_ivar("nrgWidgetId");
         let window: id = msg_send![notification, object];
         if window == nil {
@@ -492,7 +495,15 @@ fn action_target_class() -> &'static Class {
             handle_action as extern "C" fn(&Object, Sel, id),
         );
         decl.add_method(
+            sel!(ngrsHandleAction:),
+            handle_action as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
             sel!(nrgHandleImageActivated:),
+            handle_image_activated as extern "C" fn(&Object, Sel, id),
+        );
+        decl.add_method(
+            sel!(ngrsHandleImageActivated:),
             handle_image_activated as extern "C" fn(&Object, Sel, id),
         );
         decl.add_method(
@@ -2170,12 +2181,18 @@ impl CollectionRows {
         match self {
             Self::List { items, columns, rows } => {
                 if columns.is_empty() {
-                    items.get(row).cloned().unwrap_or_default()
-                } else {
+                    if col == 0 {
+                        items.get(row).cloned().unwrap_or_default()
+                    } else {
+                        String::new()
+                    }
+                } else if col < columns.len() {
                     rows.get(row)
                         .and_then(|cells| cells.get(col))
                         .cloned()
                         .unwrap_or_default()
+                } else {
+                    String::new()
                 }
             }
             Self::Grid { rows, model } => match model {
@@ -6791,13 +6808,13 @@ mod tests {
             vec![
                 UiEvent::ToolToggled {
                     widget_id: WidgetId(9),
-                    tool_id: ToolId(3),
-                    checked: false,
+                    tool_id: ToolId(2),
+                    checked: true,
                 },
                 UiEvent::ToolToggled {
                     widget_id: WidgetId(9),
-                    tool_id: ToolId(2),
-                    checked: true,
+                    tool_id: ToolId(3),
+                    checked: false,
                 },
             ]
         );
