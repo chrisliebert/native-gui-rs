@@ -3772,18 +3772,33 @@ impl MacosBackend {
                 let _: () = msg_send![view, setContentSize: size];
                 let _: () = msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
             } else {
-                let _: () = msg_send![view, setFrameSize: size];
-                let origin = match parent {
-                    Some(parent_id) => match self.parent_height(parent_id) {
-                        Some(parent_height) => NSPoint::new(
-                            frame.x as f64,
-                            parent_height - frame.y as f64 - frame.height as f64,
-                        ),
+                let is_tab_page = parent
+                    .and_then(|p| self.widgets.get(&p))
+                    .map(|pe| pe.kind == WidgetKind::Tabs)
+                    .unwrap_or(false);
+
+                if is_tab_page {
+                    let parent_view = self.widgets.get(&parent.unwrap()).unwrap().view;
+                    let content_rect: NSRect = msg_send![parent_view, contentRect];
+                    let _: () = msg_send![view, setFrame: content_rect];
+                    if let Some(entry_mut) = self.widgets.get_mut(&widget_id) {
+                        entry_mut.frame.width = content_rect.size.width as i32;
+                        entry_mut.frame.height = content_rect.size.height as i32;
+                    }
+                } else {
+                    let _: () = msg_send![view, setFrameSize: size];
+                    let origin = match parent {
+                        Some(parent_id) => match self.parent_height(parent_id) {
+                            Some(parent_height) => NSPoint::new(
+                                frame.x as f64,
+                                parent_height - frame.y as f64 - frame.height as f64,
+                            ),
+                            None => NSPoint::new(frame.x as f64, frame.y as f64),
+                        },
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
-                    },
-                    None => NSPoint::new(frame.x as f64, frame.y as f64),
-                };
-                let _: () = msg_send![view, setFrameOrigin: origin];
+                    };
+                    let _: () = msg_send![view, setFrameOrigin: origin];
+                }
 
                 if let Some(parent_id) = parent {
                     if let Some(parent_entry) = self.widgets.get(&parent_id) {
