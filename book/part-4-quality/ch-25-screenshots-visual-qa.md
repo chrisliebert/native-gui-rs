@@ -27,35 +27,40 @@ bash scripts/verify_screenshot_manifest.sh
 
 The capture script's job, in order:
 
-1. Build each `gui_widget_*` example (the suite the gallery covers).
+1. Build each selected `gui_widget_*` example. The full gallery also includes
+   applications and demos, captured by the broader per-platform scripts.
 2. Run it on a virtual display (Xvfb), let it render, capture the window with the
    screenshot tool, and move the process on.
-3. Write the PNGs into `docs/screenshots/widgets/` (plus lane directories such as
-   `docs/screenshots/linux/`), and generated logs into their own folder — the docs
+3. Write canonical widget PNGs into `docs/screenshots/linux/widgets/`
+   (application frames use `docs/screenshots/linux/apps/`), and generated logs
+   into their own folder — the docs
    reorganization (`B-065`) separated *evidence logs* from *canonical assets*
    deliberately.
-4. Emit **`docs/screenshots/widgets/manifest.json`**: for each example, its feature,
-   screenshot filename, and capture status (`captured` / `missing`). The script
-   **fails** if an expected PNG is missing — a silent gap is not allowed.
+4. Emit capture metadata, then run `scripts/update_screenshot_gallery.py` to
+   refresh the shared manifest, the legacy GTK widget manifest, the gallery,
+   and the generated examples-index tables. Verification must follow generation;
+   a successful capture command alone is not the final gate.
 
 End to end, the pipeline is four stages, each with a single owner:
 
 ```mermaid
 flowchart LR
   CAP[capture script per lane] --> PNG[PNG assets per lane]
-  CAP --> MAN[manifest.json: example, feature, status]
-  MAN --> VER[verify_screenshot_manifest.sh]
-  VER --> GAL[update_screenshot_gallery.py]
-  GAL --> DOC[gallery + examples index]
+  PNG --> GEN[update_screenshot_gallery.py]
+  GEN --> MAN[shared + legacy manifests]
+  GEN --> DOC[gallery + examples-index tables]
+  MAN --> VER[reference and uniform-image checks]
+  DOC --> VER
 ```
 
-*Figure 25.1: The capture pipeline — a per-lane script writes both the PNGs and the manifest; the verifier enforces the manifest invariants in both directions; the gallery and examples index are regenerated from the manifest, never hand-edited.*
+*Figure 25.1: The capture pipeline — per-lane scripts produce PNGs; the generator inventories those assets and writes the manifests and documentation; verification checks the generated references. Visual review is a separate gate.*
 
 The verifying script then enforces the manifest's invariants in both directions:
 
 - exactly one manifest entry per `gui_widget_*` example (no gaps, no orphans);
-- every `captured` entry's PNG exists and is non-trivial (> 1 KB — the "blank
-  capture" guard);
+- every `captured` entry's PNG exists, is not truncated, and does not decode
+  to one uniform color; file size alone cannot distinguish a sparse control
+  from a blank frame;
 - every gallery reference in the docs resolves to a manifest entry, and every
   manifest entry is referenced by the gallery.
 
@@ -67,6 +72,16 @@ The failure messages are worth reading once: they distinguish *missing capture*
 (run the capture script) from *blank capture* (the widget rendered empty — a real
 bug) from *gallery drift* (docs reference something the manifest does not know). Each
 class has a different fix, and the script says so.
+
+```bash
+python scripts/update_screenshot_gallery.py --verify
+bash scripts/verify_screenshot_manifest.sh
+```
+
+The first command checks shared desktop references; the second checks the
+legacy GTK widget contract, including uniform-color detection. Neither
+recognizes a wrong application, clipped label, or missing child from image
+content. A frame with only a footer can pass both checks.
 
 ### Pixel-truth evidence beyond the gallery
 
@@ -92,14 +107,16 @@ documented in Chapter 20 was caught: the click simply never arrived.
 The manifest is deliberately small and boring — a machine-readable claim list:
 
 - **one entry per example**, keyed by example name;
-- **feature** used to run it (`gtk-backend`, `vulkan-demo`, …);
-- **screenshot** path (relative) and **status**;
+- **platforms** mapping each desktop lane to its capture status;
+- **path** relative to `docs/` and **size_bytes** for captured cells;
 - consistency with the example set is *enforced*, so the manifest cannot quietly lie
   by omission.
 
-Everything downstream (galleries, review tooling, release assets) reads the manifest,
-not the filesystem. That indirection is why the system scales across lanes — three
-desktop lanes (Windows, Linux, macOS) — each lane producing the same artifact shape.
+The shared `docs/screenshots/manifest.json` inventories applications, demos, and
+widgets; `docs/screenshots/widgets/manifest.json` is the legacy GTK widget view.
+The generator reads the files on disk and produces these manifests. Consumers
+then use the recorded paths and statuses across the three desktop lanes
+(Windows, Linux, macOS).
 
 ## The gallery
 
@@ -112,8 +129,10 @@ One gallery plus two text companions, each for a different reader:
 | `docs/quality/testing-matrix.md` | Maintainers | Canonical status per widget/lane, with the capture workflow this chapter's pipeline feeds |
 
 `scripts/update_screenshot_gallery.py` regenerates the gallery and the examples
-index from the manifest, so both are derived artifacts — editing them by hand is
-how drift starts. Screenshots live in exactly one document; the gallery marks a
+index tables along with the manifests. The gallery is generated in full;
+the examples index also contains hand-maintained guidance outside its
+`BEGIN GENERATED` / `END GENERATED` markers. Edit that guidance directly,
+but regenerate the tables rather than changing their rows. Screenshots live in exactly one document; the gallery marks a
 missing capture (`Pending Capture`) separately from backend maturity
 (`In Development (Cocoa)`). Use `docs/quality/testing-matrix.md` for support claims, and
 use the gallery only to choose an example or inspect committed visual evidence.
@@ -133,8 +152,9 @@ Controls Lab, the interactive widget preview with a live event readout:
 Each lane has its own capture script because each OS has its own automation reality:
 
 - **Windows**: `scripts/capture_windows_screenshots.ps1` — PowerShell; finds app
-  windows (the stable `NativeGuiRsApp` class name from Chapter 19 exists partly for
-  this), captures, writes into the shared manifest schema.
+  windows owned by the example process, captures them, and invokes the shared
+  generator. Inspect the resulting title and contents; process ownership alone
+  does not prove that the selected window is the intended subject.
 - **Linux**: the shell script above (Xvfb + imagemagick).
 - **macOS**: `scripts/capture_macos_screenshots.sh` — belongs to the Cocoa lane's
   evidence (`MATRIX-007`, Chapter 21). It resolves the example's window through
@@ -163,7 +183,28 @@ products:
    the asset).
 4. **File evidence-backed rows** in `docs/backlog.md` for each finding — with the
    screenshot path, the lane, and the suspicion. No finding without evidence; no
-   evidence without a row.
+   evidence without a row. Group assets by root cause and check completed
+   history in `docs/archive/backlog-archive.md` before creating a duplicate.
+   Only `docs/backlog.md` is an active claim queue.
+
+On macOS, compare a suspect with a scratch capture without overwriting the
+stored asset:
+
+```bash
+bash scripts/capture_macos_screenshots.sh \
+  --example gui_widget_text_input \
+  --output-dir target/screenshot-review/macos
+```
+
+Reserve the display before running this command: scratch output still opens
+native windows and can contaminate another session's capture. If the fresh
+frame is healthy, classify the stored asset as stale. If it reproduces the
+defect, record the fresh evidence as a current-code finding. Without access
+to the native host, record a lane-pending observation instead of guessing.
+
+The capture script also invokes the gallery generator. Preserve any concurrent
+asset or metadata changes; remove only verified timestamp-only churn that your
+review introduced, not another session's work.
 
 ## Honesty in visual claims
 
@@ -197,11 +238,11 @@ let a stale image speak for current code.
 
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
-  schema, mobile is planned and labeled as such.
+  schema. Android and iOS are outside project scope.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.
-- The gallery and the examples index are generated from the manifest; blog/brand
+- The gallery and examples-index tables are generated alongside the manifests; blog/brand
   assets are authored and excluded; `docs/quality/testing-matrix.md` remains the canonical
   status source.
 - Human review (the `gallery-review` workflow) sweeps lanes for defect classes and
@@ -211,12 +252,13 @@ let a stale image speak for current code.
 
 ## Try it
 
-1. Run the verify script against the current tree and read each failure message
-   class. Then run the capture script (if your host has the prerequisites) and verify
-   again.
-2. Open `docs/screenshot-gallery.md` and find one widget whose mobile columns
-   are pending. Explain, in the manifest's vocabulary, what would have to exist
-   before that cell could say `captured`.
+1. Run `python scripts/update_screenshot_gallery.py --verify` and
+   `bash scripts/verify_screenshot_manifest.sh` from the repository root.
+   Explain which failures each command can detect and which need visual review.
+2. Open `docs/screenshot-gallery.md` and compare one example across the three
+   desktop columns. Use `docs/screenshots/manifest.json` to distinguish capture
+   status from backend maturity; explain why a captured cell does not prove
+   interaction correctness.
 3. Pick a screen from your own application and implement the five-step loop above —
    one script, one manifest entry, one scheduled review. The habit costs an hour;
    the first stale-capture bug it prevents pays for it.
