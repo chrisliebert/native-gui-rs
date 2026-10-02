@@ -164,7 +164,10 @@ window_info_ax() {
 
 # Swift window discovery: query CoreGraphics CGWindowList directly, which
 # handles CFArrayRef and NSDictionary toll-free bridging natively without
-# requiring Accessibility permissions.
+# requiring Accessibility permissions. Only on-screen windows qualify: AppKit
+# can own off-screen layer-0 helper windows (a 500x500 one appears beside
+# gui_spin_control's 440x252 window) that would otherwise win the largest-area
+# pick and yield a blank capture (B-655).
 window_info_swift() {
   local pid="$1"
   if ! command -v swift >/dev/null 2>&1; then
@@ -177,7 +180,7 @@ import Foundation
 guard CommandLine.arguments.count > 1, let pid = Int(CommandLine.arguments[1]) else {
     exit(1)
 }
-let list = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
 var best: (id: Int, x: Double, y: Double, w: Double, h: Double, area: Double)?
 for w in list {
     if let ownerPid = w[kCGWindowOwnerPID as String] as? Int, ownerPid == pid,

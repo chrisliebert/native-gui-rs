@@ -7,6 +7,32 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- macOS capture and toolbar evidence (`B-655`): the capture script's Swift window
+  discovery now considers only on-screen windows. AppKit owns an off-screen
+  500x500 helper window next to `gui_spin_control`'s 440x252 window, and the
+  largest-area pick used to choose it, producing a blank capture. The toolbar
+  asset was a stale pre-`B-651` capture; the recapture shows the SF Symbol glyphs,
+  and `tests/cocoa_contracts.rs` now asserts native images for the New, Open,
+  Save, Preferences, and Delete stock roles.
+- Cocoa empty surfaces stay visible (`B-654`): current macOS paints windows white,
+  so an empty `DataList`/`ListView`/`DataGrid`/`TreeView` or `TextArea` (both
+  `NSScrollView`s that defaulted to `NSNoBorder`) and a blank `Canvas` drew as
+  plain white space. Collection and text-area scroll views now use `NSBezelBorder`,
+  and the canvas view carries a soft page shadow that frames it without painting
+  over any pixels. The calendar planner's empty appointment list, the notepad
+  editor, and the paint document are visible again; the paint toolbar and palette
+  rows already render after the B-650 flow. Live contract coverage:
+  `tests/cocoa_contracts.rs::empty_surfaces_keep_boundaries`.
+- Cocoa split panes (`B-653`): an `NSSplitView` now lays its panes side by side by
+  default (`Horizontal`, matching GTK `Paned` and Win32) and stacks them only for
+  `ContainerDirection::Vertical`; the backend sizes both panes from the split ratio
+  around the divider and keeps owning those frames when layout-root geometry lands
+  on them. A `(0, 0)` position from `Ui::compute_layout` no longer pins a widget on
+  Cocoa (Win32 parity), so layout-root apps keep the automatic flow. The WYSIWYG
+  designer's toolbar/status overlap is gone and its palette and canvas sit side by
+  side; live `tests/cocoa_contracts.rs` assertions cover split geometry, and the
+  event-dispatch, multi-widget, container-direction, alert, data-grid, and WYSIWYG
+  macOS captures were retaken.
 - Cocoa separator flow (`B-652`): a `Separator` in an automatically laid-out container
   now spans the container's cross axis as a 1 pt rule (a full-height rule in a
   horizontal row), so the separator example reads Above / rule / Below without overlap.
