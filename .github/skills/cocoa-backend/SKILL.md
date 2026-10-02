@@ -113,26 +113,21 @@ B-463; live windows, events, and screenshots stay Mac-only).
 
 ## Next macOS session (prepared 2026-09-18)
 
-Everything the next Mac session needs is pre-staged; run it from Terminal.app
-(VS Code on macOS has been unreliable). Order:
+## Next macOS session
 
-1. **Baseline + verification (B-443/B-150):** `git status --short`,
-   `python scripts/check_backlog.py`, `cargo test`,
-   `cargo build --features cocoa-backend --examples`, full
-   `cargo test --features cocoa-backend`, and the clippy lane from `docs/platforms/macos.md`
-   section 3; record versions and exit codes.
-2. **Table-bridge smoke (B-200):** follow the checklist in `docs/platforms/macos.md`
-   section 5 for ListView/DataList/TreeView/DataGrid.
-3. **Screenshot re-captures (B-441/B-446/B-447/B-448):** re-capture the 18
-   defective assets and verify the gallery — exact loop in `docs/platforms/macos.md`
-   section 6.
-4. **Optional:** B-392 (Cocoa `Toolbar` still returns `UnsupportedWidget`),
-   B-442 (autoclose hooks), B-189 (context menus).
+Use [macos-dev](../macos-dev/SKILL.md) for the live task order. The B-xxx
+sequence in the 2026-09-18 runbook snapshot below is historical, not a current
+queue: select only from open rows in `docs/backlog.md`, and use
+`docs/archive/backlog-archive.md` for completed history. Resolve a live P0
+blocker first; otherwise prioritize the focused ObjC2 migration before new
+Cocoa parity work. Keep the migration separate from runtime smoke and screenshot
+items. Re-check current crate releases and APIs at the start of that task; do not
+reuse old version recommendations.
 
-Do not re-derive the capture or crop logic:
-`scripts/capture_macos_screenshots.sh` already validates window-scoped PNGs
-(B-448) and `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`) handles
-legacy assets only.
+After migration, establish a fresh baseline and follow the acceptance steps of
+the highest-priority eligible active Cocoa row. The capture script remains
+window-scoped; use `scripts/crop_macos_screenshots.py` only to audit legacy
+captures, never to crop a fresh capture.
 
 ## Known pitfalls
 
