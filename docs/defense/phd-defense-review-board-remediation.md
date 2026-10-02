@@ -1,5 +1,8 @@
 # native-gui-rs — PhD Defense Review Board: System Evaluation & Remediation Plan
 
+> [!NOTE]
+> **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
+
 **Date:** 2026-09-12  
 **Scope:** Architecture, unsafe FFI boundaries, concurrency and event-loop invariants, cross-platform abstraction parity, and testing matrix verification across `native-gui-rs`  
 **Method:** Academic dissertation defense committee review — every finding is reproducible from source citations, verified against formal contracts (`prd.md`, `AGENTS.md`, `docs/guides/backend-development.md`, `docs/quality/test-plan.md`), and mapped to actionable remediation.  
