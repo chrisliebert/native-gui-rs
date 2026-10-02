@@ -1134,6 +1134,9 @@ fn main() {
     ui.set_row_drag(places, false, true)
         .expect("places drop target");
 
+    ui.set_container_direction(split, native_gui_rs::ContainerDirection::Horizontal)
+        .expect("split horizontal");
+
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
 
@@ -1222,6 +1225,9 @@ fn main() {
     // The bar only rebuilds when the tab set, the active tab, or a folder
     // name changes - not on every listing/filter update (FS-318).
     let mut tab_bar_dirty = false;
+    let mut window_width = 960.0f32;
+    let mut window_height = 600.0f32;
+    let _ = ui.compute_layout(window, window_width, window_height);
 
     // --- Event loop ----------------------------------------------------
     enum Action {
@@ -1543,6 +1549,12 @@ fn main() {
                     } else if widget_id == places {
                         // The index dropped on selects the place (FS-317).
                         actions.push(Action::DropToPlaces(target_index, source_indices));
+                    }
+                }
+                UiEvent::WindowResized { widget_id, width, height } if widget_id == window => {
+                    if width > 0 && height > 0 {
+                        window_width = width as f32;
+                        window_height = height as f32;
                     }
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
@@ -2344,6 +2356,7 @@ fn main() {
                 active_tab,
             );
             tab_bar_dirty = false;
+            let _ = ui.compute_layout(window, window_width, window_height);
         }
         if entries_dirty {
             // Restart the incremental population for the new view (FS-320).
