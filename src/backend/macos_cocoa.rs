@@ -374,6 +374,7 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
+            | WidgetKind::Separator
     )
 }
 
@@ -2535,6 +2536,15 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
 /// every current item is removed, then one insertion per row - tool rows
 /// through the delegate, separator rows through AppKit's standard item.
 unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[ToolbarItem]) {
+    // An all-text toolbar shows its titled bezels without a duplicate caption
+    // row underneath (B-651); any icon tool keeps AppKit's default mode.
+    let all_text = rows.iter().filter_map(ToolbarItem::tool_spec).count() > 0
+        && rows
+            .iter()
+            .filter_map(ToolbarItem::tool_spec)
+            .all(|tool| tool.display == ToolDisplay::TextOnly);
+    let mode: u64 = if all_text { 2 } else { 0 }; // IconOnly / Default
+    let _: () = msg_send![toolbar, setDisplayMode: mode];
     let items: id = msg_send![toolbar, items];
     if items != nil {
         let count: usize = msg_send![items, count];
@@ -4262,12 +4272,12 @@ impl MacosBackend {
     /// widget; a verification hook for native contract tests (B-651/B-655).
     #[doc(hidden)]
     pub fn native_toolbar_items(&self, widget_id: WidgetId) -> Option<Vec<(String, bool)>> {
-        let entry = self.widgets.get(&widget_id)?;
-        if entry.kind != WidgetKind::Toolbar || entry.toolbar == nil {
+        let toolbar = self.toolbars.get(&widget_id)?.toolbar;
+        if toolbar == nil {
             return None;
         }
         unsafe {
-            let items: id = msg_send![entry.toolbar, items];
+            let items: id = msg_send![toolbar, items];
             let count: usize = if items == nil { 0 } else { msg_send![items, count] };
             let mut out = Vec::with_capacity(count);
             for index in 0..count {
@@ -4470,6 +4480,8 @@ impl MacosBackend {
         let Some(order) = self.child_order.get(&parent) else {
             return Vec::new();
         };
+        let horizontal = self.container_directions.get(&parent).copied()
+            == Some(ContainerDirection::Horizontal);
         order
             .iter()
             .filter(|child| !self.hidden_widgets.contains(child))
@@ -4486,6 +4498,13 @@ impl MacosBackend {
                     .then_some(entry.frame);
                 let (width, height) = if anchored.is_some() {
                     (entry.frame.width, entry.frame.height)
+                } else if entry.kind == WidgetKind::Separator
+                    && horizontal
+                    && !self.explicit_sizes.contains(&child)
+                {
+                    // A separator in a row is a vertical rule (B-652).
+                    let (w, h) = self.preferred_size(child);
+                    (h, w)
                 } else {
                     self.preferred_size(child)
                 };

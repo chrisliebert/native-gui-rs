@@ -7,6 +7,17 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Cocoa separator flow (`B-652`): a `Separator` in an automatically laid-out container
+  now spans the container's cross axis as a 1 pt rule (a full-height rule in a
+  horizontal row), so the separator example reads Above / rule / Below without overlap.
+  Live frame assertions in `tests/cocoa_contracts.rs` cover the separator and a data
+  grid's status label sitting below the grid; the macOS separator capture was retaken.
+- Cocoa link and toolbar affordances (`B-651`): `LinkLabel` now renders with the system
+  link color, an underline, and leading alignment (kept across `set_text`), and a
+  `ToolDisplay::TextOnly` toolbar tool shows a titled AppKit bezel instead of an empty
+  circle; an all-text toolbar drops the duplicate caption row. Live assertions were added
+  to `tests/cocoa_contracts.rs`, and the macOS link-label and data-grid captures were
+  retaken (all five grid columns visible).
 - Cocoa automatic flow layout and widget fixes (`B-650`): `Container`/`GroupBox`
   children are now stacked by the macOS backend (8 px default gap, gap/padding/direction
   setters, cross-axis fill, reflow on window resize) instead of piling up at one origin.

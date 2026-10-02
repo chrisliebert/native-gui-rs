@@ -1422,6 +1422,24 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-10-02 — Cocoa separator flow (B-652)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-652 made Cocoa separators span their container in the automatic flow.
+- Changes: Chapter 21 gained the B-652 paragraph; no GTK/Win32 claims were changed.
+- Verification: `python scripts/check_book.py` clean; live `tests/cocoa_contracts.rs`
+  separator/grid stacking assertions pass on macOS; the separator capture was retaken.
+
+### 2026-10-02 — Cocoa link and toolbar affordances (B-651)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-651 fixed the Cocoa link-label (plain gray text) and data-grid (empty-circle
+  toolbar items) captures.
+- Changes: Chapter 21 gained the B-651 paragraph and updated LinkLabel/Toolbar mapping
+  rows; no GTK/Win32 claims were changed.
+- Verification: `python scripts/check_book.py` clean; live `tests/cocoa_contracts.rs`
+  link/toolbar assertions pass on macOS; both captures were retaken on 2026-10-02.
+
 ### 2026-10-02 — Cocoa automatic flow layout and widget fixes (B-650)
 
 - Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.

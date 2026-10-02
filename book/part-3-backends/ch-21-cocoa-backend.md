@@ -111,6 +111,22 @@ fill its parent, and a reflow when a window resizes. A child given an explicit
 `native_frame`/`native_subview_count`/`native_row_count` hooks, and the spin-box, tree-view,
 and background-colors captures were retaken on 2026-10-02.
 
+**B-651 link and toolbar affordances.** A `LinkLabel` is a borderless `NSButton`, which by
+default draws a plain gray title. The backend now sets an attributed title with
+`[NSColor linkColor]`, a single underline, and leading alignment, and reapplies it on
+every `set_text`. A `ToolDisplay::TextOnly` toolbar tool has no image, and a bordered
+`NSToolbarItem` with no image draws an empty bezel; the backend now gives such items a
+`title` (macOS 10.15+), which AppKit renders as a text push button, and switches an
+all-text toolbar to `NSToolbarDisplayModeIconOnly` so the label does not repeat as a
+caption. The hidden `native_link_styled`/`native_toolbar_items` hooks back the live
+assertions in `tests/cocoa_contracts.rs`.
+
+**B-652 separators in the flow.** A `Separator` is an `NSBox` of type `NSBoxSeparator`,
+which draws a horizontal or vertical rule according to its frame's aspect. The flow
+now treats it like a collection on the cross axis: it stretches across the container
+and keeps its 1 pt thickness on the main axis, and in a horizontal container its
+default size is swapped so it becomes a full-height vertical rule.
+
 ---
 
 ## 2. Complete AppKit Control Mapping
@@ -136,13 +152,13 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. |
 | `Image` | `NRGImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
 | `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
-| `LinkLabel` | `NSButton` | `setBordered:NO`, `setTitle:` | Unbordered button; clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
+| `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:` | Unbordered button with link color and underline (B-651); clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
 | `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
 | `GroupBox` | `NSBox` | `setTitle:`, `setBoxType:NSBoxPrimary` | Titled frame border grouping related controls. |
 | `SplitPane` | `NSSplitView` | `initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
 | `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
 | `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
-| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks). |
+| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks); text-only tools get a titled bezel (B-651). |
 | `Canvas` | `NRGCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
 | `ListView` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
