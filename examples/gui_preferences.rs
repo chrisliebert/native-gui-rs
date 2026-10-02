@@ -306,6 +306,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     );
     apply_advanced_visibility(ui, advanced_box, prefs.advanced_expanded());
     refresh_chrome(ui, window, status, message, prefs, path);
+    ui.compute_layout(window, 640.0, 540.0)?;
 
     Ok(Ids {
         window,
@@ -351,6 +352,9 @@ impl<B: Backend> App<B> for PreferencesApp {
 
         let mut handled = true;
         match event {
+            UiEvent::WindowResized { width, height, .. } => {
+                let _ = ui.compute_layout(ids.window, width as f32, height as f32);
+            }
             UiEvent::Toggled { widget_id, checked } if widget_id == ids.restore => {
                 self.prefs.set_restore_session(checked)
             }
