@@ -177,7 +177,7 @@ import Foundation
 guard CommandLine.arguments.count > 1, let pid = Int(CommandLine.arguments[1]) else {
     exit(1)
 }
-let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+let list = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
 var best: (id: Int, x: Double, y: Double, w: Double, h: Double, area: Double)?
 for w in list {
     if let ownerPid = w[kCGWindowOwnerPID as String] as? Int, ownerPid == pid,
