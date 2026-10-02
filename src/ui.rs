@@ -2613,7 +2613,11 @@ impl<B: Backend> Ui<B> {
         if let (Some(&parent_node), Some(&child_node)) =
             (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
         {
-            let _ = self.taffy.remove_child(parent_node, child_node);
+            if let Ok(children) = self.taffy.children(parent_node) {
+                if children.contains(&child_node) {
+                    let _ = self.taffy.remove_child(parent_node, child_node);
+                }
+            }
         }
     }
 
