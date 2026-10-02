@@ -359,15 +359,16 @@ impl LayoutVerifier {
             widget_bounds.insert(id, bounds);
 
             // Check (2): containment within parent bounds and window bounds.
-            if root_bounds.is_positive() && bounds.is_positive() {
-                if !bounds.is_contained_in(&root_bounds) {
-                    violations.push(LayoutViolation::WindowOutOfBounds {
-                        id,
-                        kind: spec.kind,
-                        child_bounds: bounds,
-                        window_bounds: root_bounds,
-                    });
-                }
+            if root_bounds.is_positive()
+                && bounds.is_positive()
+                && !bounds.is_contained_in(&root_bounds)
+            {
+                violations.push(LayoutViolation::WindowOutOfBounds {
+                    id,
+                    kind: spec.kind,
+                    child_bounds: bounds,
+                    window_bounds: root_bounds,
+                });
             }
 
             if let Some(&parent_id) = parent_map.get(&id) {
