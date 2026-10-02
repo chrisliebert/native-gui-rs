@@ -55,6 +55,7 @@ fn main() {
     );
 
     automatic_flow_layout(&mut ui);
+    link_and_toolbar_affordances(&mut ui);
 }
 
 /// B-650: AppKit has no box layout, so the backend flows a container's
@@ -100,6 +101,49 @@ fn automatic_flow_layout(ui: &mut Ui<MacosBackend>) {
     assert_eq!(spin_x, label_w + 8, "horizontal flow places the spin box right of the label");
 
     ui.remove(window).expect("remove flow window");
+}
+
+/// B-651: a LinkLabel reads as a hyperlink (system link color + underline,
+/// kept across `set_text`), and a text-only toolbar tool gets a titled
+/// item instead of an empty bezel.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn link_and_toolbar_affordances(ui: &mut Ui<MacosBackend>) {
+    use nrg::{IconRole, ToolDisplay, ToolId, ToolSpec, ToolbarItem};
+
+    let window = ui.create(WidgetKind::Window, Some("Links")).expect("window");
+    let root = ui.create(WidgetKind::Container, None).expect("root");
+    let link = ui
+        .create(WidgetKind::LinkLabel, Some("Open the docs"))
+        .expect("link");
+    let toolbar = ui.create(WidgetKind::Toolbar, None).expect("toolbar");
+    ui.attach(window, root).expect("attach root");
+    ui.attach(root, toolbar).expect("attach toolbar");
+    ui.attach(root, link).expect("attach link");
+
+    assert_eq!(ui.backend().native_link_styled(link), Some(true));
+    ui.set_text(link, "Release notes").expect("relabel link");
+    assert_eq!(
+        ui.backend().native_link_styled(link),
+        Some(true),
+        "set_text keeps the link presentation"
+    );
+
+    ui.set_toolbar_items(
+        toolbar,
+        vec![
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(1), "Sort task").with_display(ToolDisplay::TextOnly),
+            ),
+            ToolbarItem::Tool(ToolSpec::new(ToolId(2), "Save").with_icon(IconRole::Save)),
+        ],
+    )
+    .expect("toolbar items");
+    let items = ui.backend().native_toolbar_items(toolbar).expect("items");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], ("Sort task".to_owned(), false), "text-only tool is titled");
+    assert!(items[1].1, "icon tool carries its image");
+
+    ui.remove(window).expect("remove links window");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
