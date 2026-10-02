@@ -2401,7 +2401,8 @@ fn functional_multiple_layout_roots_recompute_independently() {
     let dialog_btn = ui
         .create(WidgetKind::Button, Some("OK"))
         .expect("dialog button created");
-    ui.attach(dialog_window, dialog_btn).expect("dialog attached");
+    ui.attach(dialog_window, dialog_btn)
+        .expect("dialog attached");
 
     if let Some(&node) = ui.taffy_nodes.get(&dialog_btn) {
         let style = Style {
@@ -2415,8 +2416,10 @@ fn functional_multiple_layout_roots_recompute_independently() {
     }
 
     // 3. Register both windows as layout roots (B-648)
-    ui.set_layout_root(main_window).expect("main layout root set");
-    ui.add_layout_root(dialog_window).expect("dialog layout root added");
+    ui.set_layout_root(main_window)
+        .expect("main layout root set");
+    ui.add_layout_root(dialog_window)
+        .expect("dialog layout root added");
 
     assert!(ui.is_layout_root(main_window));
     assert!(ui.is_layout_root(dialog_window));

@@ -119,9 +119,11 @@ Three lifecycle details to know beyond the shape:
   immediately — an `HWND` exists the moment you create a `Button` on Windows — but
   nothing appears until a window is shown. Populating before showing is both allowed
   and cheaper (no flicker, no intermediate paints).
-- **The layout root is registered after `show`.** `ui.set_layout_root(window)?` tells
-  the loop which window's layout to recompute when that window resizes. Register it
-  once, in the same breath as `show`.
+- **Register every layout root during construction.** `ui.set_layout_root(window)?`
+  registers a window for resize-driven layout; `ui.add_layout_root(dialog)?` adds a
+  secondary window without displacing the first. The loop recomputes only the root
+  that matches each `WindowResized` event. Register roots before presenting their
+  windows so each is ready for its first resize.
 - **Close interception is opt-in.** By default a close request tears the window down
   and ends the loop. With `Ui::set_close_guard(window, true)`, the OS close request
   becomes a `UiEvent::CloseRequested` and the window *stays open* until your app
@@ -148,9 +150,12 @@ ui.compute_layout(window_id, 600.0, 480.0)?;   // resolve at this viewport size
 You rarely call this yourself — but knowing it exists explains two behaviors you
 will observe:
 
-- **Resizes recompute automatically when a layout root is registered.** The runner
-  checks for pending `WindowResized` events and calls `compute_layout` before your
-  handler runs. That is why modern examples have no resize arms at all.
+- **Resizes recompute automatically for registered roots.** The runner checks for
+  pending `WindowResized` events and calls `compute_layout` for the matching root
+  before your handler runs. `set_layout_root` registers the first or another root;
+  `add_layout_root` makes the multi-window intent explicit. A shell can still handle
+  the resize when content changes between presentations and needs a second, content-
+  specific reflow, as the File Manager prompt does (Chapter 11 and Chapter 29).
 - **Leaf widgets can report natural sizes.** `Backend::natural_size(widget_id)`
   lets a lane tell the engine a control's intrinsic size; the engine seeds leaf
   styles with it so auto-sized rows and labels get real heights instead of zero.
@@ -585,10 +590,10 @@ developers building production applications should observe three rules:
   as values through the bounded `UiProxy` queue.
 - `Signal<T>` is change-gated, synchronous, and UI-thread-only; bridge it to widgets
   through a proxy when updates may originate off-thread.
-- Lifecycle: build (unshown) → show → loop → close/exit → finish; register a layout
-  root next to `show`; close interception is opt-in and capability-checked.
-- Layout is Taffy-based; `compute_layout` resolves rectangles, the layout root makes
-  resizes automatic, and `natural_size` lets lanes supply intrinsic sizes.
+- Lifecycle: build (unshown) → show → loop → close/exit → finish; register every
+  layout root during construction; close interception is opt-in and capability-checked.
+- Layout is Taffy-based; `compute_layout` resolves rectangles, multiple registered
+  roots make window resizes automatic, and `natural_size` lets lanes supply intrinsic sizes.
 - The declarative builder lowers a window description to `create`/`attach` calls;
   `bind_id` captures generated ids; raw Taffy styles remain available.
 - `ui!` declares the static half of a tree (its attributes map onto `Ui::set_*`)

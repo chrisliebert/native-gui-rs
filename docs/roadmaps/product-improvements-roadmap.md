@@ -10,7 +10,7 @@ This roadmap is the execution plan for `prd.md` (PRD: native-gui-rs v1.0); each 
 - Improve developer productivity through stronger declarative UX and testing.
 - Increase production readiness: stability, accessibility, async behavior, and documentation.
 
-The desktop roadmap provides the architectural foundation: M4 establishes the UI-thread task bridge, M7 accessibility, M11 scale/DPI behavior, and M15 the threading contract across all three native desktop platforms.
+The desktop roadmap provides the architectural foundation: M4 establishes the UI-thread task bridge, M7 accessibility, M11 scale/DPI behavior, and M15 the thread-safety contract. Event-loop wake support remains backend-specific.
 
 ## Milestone table
 
@@ -44,16 +44,21 @@ unfinished platform program.
 
 - **M1 — Shipped:** the AppKit Cocoa backend implementation in `src/backend/macos_cocoa.rs`
   is complete with modern `objc2` (0.6.4), `objc2-foundation` (0.3.2), and
-  `objc2-app-kit` (0.3.2) (B-632). Parity across core widgets, collection
-  controls (`NSTableView`/`NSOutlineView` bridge), dialogs, and menus is
-  verified on live Apple Silicon hardware (B-645; 378 tests pass). All 56
-  supported examples have window-scoped Retina screenshot captures (B-630..B-641).
+  `objc2-app-kit` (0.3.2) (B-632). B-645 verified live execution and
+  interactions for core and collection controls on Apple Silicon (378 tests
+  pass); the supported native examples launched and have window-scoped Retina
+  captures. Captures establish rendering, not interaction coverage. This
+  milestone does not mean every shared capability maps to Cocoa: for example,
+  `VulkanCanvas` remains unsupported, and the current platform matrix remains
+  authoritative for capability status.
 - **M2 — In progress:** theme tokens, overrides, and native mappings are
   implemented; live Cocoa runtime execution verified (B-645).
 - **M3 — In progress:** system-theme detection, capability reporting, and
   `ThemeChanged` are implemented; live Cocoa runtime execution verified (B-645).
-- **M4 — Shipped:** bounded `UiProxy` command channel, wake hooks, and drain
-  semantics (B-149).
+- **M4 — Shipped:** bounded `UiProxy` command channel and UI-thread drain
+  semantics (B-149). Wake hooks are implemented by Mock and Win32; GTK4 and
+  Cocoa use the default no-hook path and drain queued commands on a later
+  organic event.
 - **M5 — In progress:** observable `Signal` store plus one-way `Bindings`
   writers shipped (B-151/B-259); two-way text binding is deliberately
   deferred until the IME echo rules settle.
@@ -74,17 +79,21 @@ unfinished platform program.
   B-163.
 - **M13 — Shipped:** in-app row drag/drop and OS file drops
   (B-047/B-153); extended MIME payloads and drag previews open (B-162).
-- **M14 — Shipped:** window state and geometry persistence (`CAP-025`)
-  implemented in `src/window_state.rs` with `WindowState`, `RectGeometry`,
-  `WindowShowState`, multi-monitor display clamping, atomic JSON persistence,
-  and comprehensive unit/functional tests (B-269).
+- **M14 — Shipped:** window state and geometry persistence (the
+  [CAP-025 window-state contract](../decisions/cap-025-window-state-persistence-contract.md),
+  B-269) implemented in `src/window_state.rs` with `WindowGeometry`,
+  `RectGeometry`, `WindowShowState`, multi-monitor display clamping, atomic
+  JSON persistence, and unit/functional tests.
 - **M15 — Shipped:** threading contract hardening and concurrency model
-  are fully implemented and documented (`src/async_ui.rs`, `src/ui.rs`);
-  thread-bound `Ui` (`!Send`/`!Sync`), cloneable `Send + Sync` `UiProxy` command channel
-  with FIFO ordering, lossy vs. lossless backpressure (`UiProxy::send_lossless`,
-  `TaskClass::Lossless`), bounded queue with explicit error handling
-  (`TaskSendError::Full`/`Closed`), and cross-thread wake hooks across all
-  backends (B-149).
+  are implemented and documented for the shipped contract (`src/async_ui.rs`,
+  `src/ui.rs`): thread-bound `Ui` (`!Send`/`!Sync`), cloneable `Send + Sync`
+  `UiProxy`, FIFO ordering, lossy vs. lossless backpressure
+  (`UiProxy::send_lossless`, `TaskClass::Lossless`), and a bounded queue with
+  explicit `TaskSendError::Full`/`Closed` results (B-149). Wake hooks are
+  implemented in Mock and Win32; GTK4 and Cocoa retain the default no-hook
+  behavior, so queued work waits for an organic event there. The ThreadSanitizer
+  recipe is documented but its run is still pending in
+  `docs/quality/safety-evidence.md`.
 - **M16 — Shipped (v1):** palette, retained canvas, inspector, preview,
   undo/redo, and versioned JSON (B-054-B-060); the five-year improvement
   program is B-292.
@@ -108,7 +117,9 @@ unfinished platform program.
 
 ### M1: macOS backend parity
 
-**Status: Shipped / verified (2026-10-02; B-632, B-645).**
+**Status: Shipped / verified (2026-10-02; B-632, B-645).** The status covers
+the delivered backend-parity milestone, not every possible shared capability
+or every native interaction; use the platform matrix for remaining gaps.
 
 Deliverables:
 
@@ -119,7 +130,9 @@ Deliverables:
 Acceptance criteria:
 
 - cargo test passes with macOS-specific test suite (378 tests pass).
-- At least 10 representative examples run on macOS backend (all 56 supported examples run natively).
+- At least 10 representative examples run on the macOS backend (B-645 reports
+  native execution across all 56 supported examples); screenshot captures are
+  visual evidence and do not substitute for interaction checks.
 
 ### M2-M3: Theming and system theme
 
@@ -193,7 +206,8 @@ Acceptance criteria:
 Deliverables:
 
 - DPI scaling and tooltip/icon APIs (M11: Shipped).
-- Window state persistence helpers (`CAP-025`, `src/window_state.rs`; M14: Shipped).
+- Window state persistence helpers (CAP-025 window-state contract, B-269,
+  `src/window_state.rs`; M14: Shipped).
 - Explicit thread-safety docs, lossless `UiProxy` command channel, and compile-time guarantees (M15: Shipped).
 
 Acceptance criteria:

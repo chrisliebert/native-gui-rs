@@ -34,10 +34,10 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 11.9 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.8 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 15.1 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 15.3 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 9.4 | polished* |
 | 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.4 | polished* |
-| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.2 | polished* |
+| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 8.7 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 14.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 8.3 | polished* |
 | 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.1 | polished* |
@@ -75,7 +75,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 7.5 | polished* |
+| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 7.9 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.4 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 5.7 | polished* |
@@ -100,10 +100,11 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
 Measured 2026-10-02 after restoring Chapter 40's missing content,
-synchronizing chapter skeleton headings, and reconciling M1/M14/M15 roadmap
-documentation currency (Pass 93, B-649):
+synchronizing chapter skeleton headings, reconciling M1/M14/M15 roadmap
+documentation currency (B-649), and documenting shared File Manager dialog
+layout and multiple layout roots (B-646):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-103,117 words ≈ **343.7 pages** (`python scripts/check_book.py --pages` is
+103,432 words ≈ **344.8 pages** (`python scripts/check_book.py --pages` is
 authoritative). Per-chapter rows and section totals below match this measurement.
 Per-chapter figures above are per-file estimates; the section totals below are
 measured. The remaining distance to the 523-page outline is worked in `book-update`
@@ -114,13 +115,13 @@ above.
 |---|---|---|
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 36.6 |
-| Part II | 138 | 116.0 |
+| Part II | 138 | 116.7 |
 | Part III | 104 | 59.8 |
 | Part IV | 68 | 52.1 |
-| Part V | 74 | 38.2 |
+| Part V | 74 | 38.6 |
 | Part VI | 26 | 11.2 |
 | Appendices | 35 | 22.1 |
-| **Total** | **523** | **343.7** |
+| **Total** | **523** | **344.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

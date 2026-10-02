@@ -4128,8 +4128,10 @@ mod tests {
             let _ = ui.taffy.set_style(node, style);
         }
 
-        ui.set_layout_root(window1).expect("window1 layout root set");
-        ui.add_layout_root(window2).expect("window2 layout root added");
+        ui.set_layout_root(window1)
+            .expect("window1 layout root set");
+        ui.add_layout_root(window2)
+            .expect("window2 layout root added");
 
         assert!(ui.is_layout_root(window1));
         assert!(ui.is_layout_root(window2));

@@ -147,6 +147,22 @@ is not synchronous (the helper's comment in this repository says exactly that:
 "create-once, show/hide lifecycle because GTK `remove` does not destroy top-level
 windows").
 
+The File Manager uses the same window for prompt, confirm, and message modes, but
+the content changes between presentations. Its shared helper wraps long and
+multiline messages into separate labels, reserves the lower row for distinct action
+buttons, and computes the initial geometry before showing the window. It registers
+the dialog as an additional layout root and reflows its current content after a
+`WindowResized` event; this is useful when a secondary window must resize without
+replacing the main window's layout root. Prompt focus remains in the input; confirm
+and message focus remains on OK. The shell retains Enter submission, Escape
+cancellation, and the existing Cancel action. See the concrete flow in
+[Chapter 29](../part-5-case-studies/ch-29-file-manager.md).
+
+> **Honesty.** The dialog geometry and message-wrapping regressions run on Mock;
+> the Cocoa-feature test and example-build lanes pass, but those checks do not
+> establish live AppKit text bounds or an interactive, window-scoped capture. Keep
+> those native visual checks distinct from headless geometry evidence (B-646).
+
 ## Color and font pickers: the shared foundation
 
 The colour picker (`ColorDialog`) and font picker (`FontDialog`) families are the

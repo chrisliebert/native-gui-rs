@@ -4,15 +4,16 @@
 
 - Scope: `docs/platforms/macos.md`, `docs/roadmaps/product-improvements-roadmap.md`,
   `book/meta/OUTLINE.md`, `book/meta/polish-log.md`.
-- Changes: Reconciled macOS platform documentation and product improvements roadmap
-  with delivered capabilities and verification evidence. Removed stale remaining-work
-  claims for B-181, B-189, and B-200 in `docs/platforms/macos.md`, documenting that
-  the `NSTableView`/`NSOutlineView` collection bridge, `platform_backend.rs` macOS arm,
-  and native context menus are fully implemented and verified on macOS with modern `objc2`.
-  Advanced Milestone M1 (macOS backend parity) to Shipped / verified, Milestone M14
-  (Window state persistence CAP-025, `src/window_state.rs`) from Planned to Shipped,
-  and Milestone M15 (Threading contract hardening) to Shipped to reflect the lossless
-  `UiProxy` command channel and Send/Sync policy.
+- Changes: Reconciled the macOS platform document and product roadmap with current
+  evidence. Clarified that B-181, B-189, and B-200 are completed history, not open
+  work; separated live collection-widget evidence from context-menu interaction
+  evidence; corrected the modern `objc2` stack, toolbar status, and capture-lane
+  guidance. Confirmed M1 as Shipped / verified without implying complete Cocoa
+  capability parity. Clarified M14's CAP-025 window-state contract and its actual
+  `WindowGeometry` model. M15 remains Shipped for the thread-safety contract,
+  bounded/lossless `UiProxy`, and Send/Sync policy; documented that wake hooks are
+  implemented only by Mock and Win32, while GTK4/Cocoa use the default no-hook path,
+  and that the ThreadSanitizer run is still pending.
 - Verification: `scripts/check_backlog.py` (0 issues, 0 warnings);
   `scripts/check_mojibake.py` (255 files, no mojibake);
   `scripts/check_book.py --pages` (55 content files, 103,117 words, 343.7 pp, 0 hygiene issues);
@@ -1420,6 +1421,20 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-10-02 — File Manager dialog layout documentation (B-646)
+
+- Files: `CHANGELOG.md`, Chapters 8, 11, and 29, `book/meta/SOURCES.md`,
+  `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-646's shared prompt/confirm/message dialog layout and secondary-window
+  resize handling.
+- Changes: documented the multi-root layout contract and the File Manager's wrapped
+  message/action layout; added the file-manager sources to Chapter 11 and refreshed
+  the affected chapter page estimates and book totals. Recorded the distinction
+  between Mock geometry and native interactive visual evidence.
+- Verification: `scripts/check_book.py --pages` passed with 0 issues (55 files,
+  103,432 words, 344.8 pp); relevant Mock/Cocoa-feature tests and example checks
+  passed; book relative links are included in the checker.
 
 ### 2026-10-02 — WYSIWYG plan currency refresh (B-643)
 
