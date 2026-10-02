@@ -407,7 +407,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-## Exercises
+## Try it
 
 1. **Trace an API Mutation**: Add a new property `WidgetSpec.placeholder_text` to `WidgetKind::TextArea`. Follow the worked example in this chapter: write an `L1` test in `src/widgets.rs`, verify it with `cargo test`, implement the native mapping in `src/backend/windows_win32.rs` or `linux_gtk.rs`, and verify `L0` compile validity across all feature flags.
 2. **Run the Cheap Gates**: Execute the three standard workstation gates in sequence and record total execution time:

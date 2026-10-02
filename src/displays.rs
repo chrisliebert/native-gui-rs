@@ -240,11 +240,20 @@ mod tests {
     #[test]
     fn logical_pointer_projection_divides_by_scale() {
         // 125 % display: 125 physical px -> 100 logical px.
-        assert_eq!(logical_pointer_projection(125.0, 250.0, 1.25), (100.0, 200.0));
+        assert_eq!(
+            logical_pointer_projection(125.0, 250.0, 1.25),
+            (100.0, 200.0)
+        );
         // 150 % display: 300 physical px -> 200 logical px.
-        assert_eq!(logical_pointer_projection(300.0, 150.0, 1.5), (200.0, 100.0));
+        assert_eq!(
+            logical_pointer_projection(300.0, 150.0, 1.5),
+            (200.0, 100.0)
+        );
         // 200 % display: 400 physical px -> 200 logical px.
-        assert_eq!(logical_pointer_projection(400.0, 400.0, 2.0), (200.0, 200.0));
+        assert_eq!(
+            logical_pointer_projection(400.0, 400.0, 2.0),
+            (200.0, 200.0)
+        );
     }
 
     #[test]

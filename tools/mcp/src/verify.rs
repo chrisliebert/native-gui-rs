@@ -516,7 +516,10 @@ static PATH_RULES: &[PathRule] = &[
         reason: "capture changes must keep the manifest and generated galleries honest",
     },
     PathRule {
-        prefixes: &["docs/quality/testing-matrix.md", "docs/reference/widget-reference.md"],
+        prefixes: &[
+            "docs/quality/testing-matrix.md",
+            "docs/reference/widget-reference.md",
+        ],
         suffixes: &[],
         lanes: &["example_coverage"],
         reason: "widget-surface docs are checked against the example wiring",

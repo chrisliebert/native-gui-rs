@@ -71,8 +71,14 @@ mod tests {
 
     #[test]
     fn is_resource_exhaustion_matches_typed_and_fallback() {
-        assert!(GuiError::ResourceExhausted { operation: "test", code: None }.is_resource_exhaustion());
-        assert!(GuiError::Backend("OS resources exhausted: GDI limit".into()).is_resource_exhaustion());
+        assert!(GuiError::ResourceExhausted {
+            operation: "test",
+            code: None
+        }
+        .is_resource_exhaustion());
+        assert!(
+            GuiError::Backend("OS resources exhausted: GDI limit".into()).is_resource_exhaustion()
+        );
         assert!(!GuiError::Backend("other error".into()).is_resource_exhaustion());
     }
 }

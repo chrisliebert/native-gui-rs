@@ -109,7 +109,10 @@ fn main() {
     ui.attach(window, log).expect("attach log");
 
     // 1. The attach is transactional and typed.
-    let items: Vec<String> = COMMANDS.iter().map(|command| (*command).to_owned()).collect();
+    let items: Vec<String> = COMMANDS
+        .iter()
+        .map(|command| (*command).to_owned())
+        .collect();
     harness.check(
         ui.set_text_completion_items(input, &items).is_ok(),
         "completion items attach to a TextInput",
@@ -179,7 +182,8 @@ fn main() {
 
     // 5. The shared filter vocabulary matches the documented default.
     harness.check(
-        matches("re") == vec!["redo", "rename", "replace"] && matches("  S  ") == vec!["save", "search", "select", "settings", "sort"],
+        matches("re") == vec!["redo", "rename", "replace"]
+            && matches("  S  ") == vec!["save", "search", "select", "settings", "sort"],
         "the documented prefix filter selects the expected commands",
     );
 
@@ -231,7 +235,10 @@ fn main() {
 
     println!();
     if harness.failures == 0 {
-        println!("mock_widget_text_input PASS — {} scenarios", harness.scenarios);
+        println!(
+            "mock_widget_text_input PASS — {} scenarios",
+            harness.scenarios
+        );
     } else {
         println!(
             "mock_widget_text_input FAIL — {} of {} scenarios failed",

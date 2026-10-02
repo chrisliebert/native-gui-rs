@@ -529,7 +529,7 @@ long before visual screenshot manifests are reviewed.
 
 ---
 
-## 7. Summary
+## Summary
 
 - **Separation of Concerns:** The paint application cleanly isolates GUI chrome
   (widgets) from document representation (pure Rust) and canvas presentation.
@@ -546,7 +546,7 @@ long before visual screenshot manifests are reviewed.
 
 ---
 
-## 8. Try It
+## Try it
 
 1. **Run the Headless Twin:**
    Execute the headless verification suite from your terminal:

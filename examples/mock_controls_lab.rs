@@ -75,9 +75,16 @@ fn main() {
         .map(|index| CATALOG[index].name)
         .collect();
     harness.check(
-        layout_names == [
-            "Window", "Container", "Separator", "GroupBox", "SplitPane", "Tabs", "Toolbar",
-        ],
+        layout_names
+            == [
+                "Window",
+                "Container",
+                "Separator",
+                "GroupBox",
+                "SplitPane",
+                "Tabs",
+                "Toolbar",
+            ],
         "Layout category lists the seven layout widgets",
     );
 

@@ -109,17 +109,11 @@ const NODE_ARGS: &str = r#"{
     "bindings": [ { "writer": "checked", "id": "remember", "value": false } ]
 }"#;
 
-const DESIGN_ARGS: &str = r#"{ "path": "tools/mcp/tests/fixtures/design_sign_in.ngrs-design.json" }"#;
+const DESIGN_ARGS: &str =
+    r#"{ "path": "tools/mcp/tests/fixtures/design_sign_in.ngrs-design.json" }"#;
 
 const PAIR_ARGS: &str = r#"{ "name": "pair_demo" }"#;
 
-/// The generated `ui!` snippet, compiled by this crate (`build` is called
-/// below) and compared verbatim against fresh tool output.
-#[path = "fixtures/snippet_ui_harness.rs"]
-mod snippet_ui_harness;
-/// The generated `Node` snippet, compiled by this crate.
-#[path = "fixtures/snippet_node_harness.rs"]
-mod snippet_node_harness;
 /// The generated `design_to_rust` block, compiled by this crate.
 #[path = "fixtures/design_sign_in_harness.rs"]
 mod design_sign_in_harness;
@@ -131,6 +125,13 @@ mod pair_gui_skeleton;
 #[path = "fixtures/pair_mock_skeleton.rs"]
 #[allow(dead_code)] // compile-proof only: modules have no entry point, so `main` reads as dead
 mod pair_mock_skeleton;
+/// The generated `Node` snippet, compiled by this crate.
+#[path = "fixtures/snippet_node_harness.rs"]
+mod snippet_node_harness;
+/// The generated `ui!` snippet, compiled by this crate (`build` is called
+/// below) and compared verbatim against fresh tool output.
+#[path = "fixtures/snippet_ui_harness.rs"]
+mod snippet_ui_harness;
 
 #[test]
 fn ui_snippet_matches_the_compiled_fixture() {
@@ -138,7 +139,9 @@ fn ui_snippet_matches_the_compiled_fixture() {
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
         normalize(code),
-        normalize(&embedded_code(include_str!("fixtures/snippet_ui_harness.rs"))),
+        normalize(&embedded_code(include_str!(
+            "fixtures/snippet_ui_harness.rs"
+        ))),
         "ui_snippet output drifted from the compiled fixture"
     );
     assert_eq!(
@@ -156,7 +159,10 @@ fn generated_ui_snippet_runs_unmodified() {
     let (panel, zoom, status, writes) = snippet_ui_harness::build(&mut ui);
 
     assert_eq!(ui.widget_count(), 7);
-    assert_eq!(ui.widget(panel).and_then(|spec| spec.container_gap), Some(6));
+    assert_eq!(
+        ui.widget(panel).and_then(|spec| spec.container_gap),
+        Some(6)
+    );
     assert_eq!(ui.widget(zoom).and_then(|spec| spec.value), Some(3));
     assert_eq!(writes, 3, "one write per bindings call");
     assert_eq!(
@@ -172,7 +178,9 @@ fn node_snippet_matches_the_compiled_fixture() {
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
         normalize(code),
-        normalize(&embedded_code(include_str!("fixtures/snippet_node_harness.rs"))),
+        normalize(&embedded_code(include_str!(
+            "fixtures/snippet_node_harness.rs"
+        ))),
         "ui_snippet node output drifted from the compiled fixture"
     );
 }
@@ -207,7 +215,9 @@ fn design_to_rust_matches_the_compiled_fixture() {
     let code = payload["code"].as_str().expect("code");
     assert_eq!(
         normalize(code),
-        normalize(&embedded_code(include_str!("fixtures/design_sign_in_harness.rs"))),
+        normalize(&embedded_code(include_str!(
+            "fixtures/design_sign_in_harness.rs"
+        ))),
         "design_to_rust output drifted from the compiled fixture"
     );
 }

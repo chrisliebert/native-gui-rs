@@ -499,7 +499,7 @@ in PR descriptions and backlog claims.
 
 ---
 
-## 10. Summary
+## Summary
 
 - The Cocoa backend (`src/backend/macos_cocoa.rs`) implements real AppKit controls behind the
   optional `cocoa-backend` Cargo feature.
@@ -519,7 +519,7 @@ in PR descriptions and backlog claims.
 
 ---
 
-## 11. Try It
+## Try it
 
 1. Run `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` on your host.
    Observe the compiler output and note which warnings originate from deprecated `cocoa` crate

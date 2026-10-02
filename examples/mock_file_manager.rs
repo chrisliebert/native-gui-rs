@@ -327,8 +327,8 @@ fn main() {
             },
         );
         let _ = tx.send(result);
-        if let Err(err) = worker_proxy
-            .finish_lossless(&worker_token, std::time::Duration::from_secs(5))
+        if let Err(err) =
+            worker_proxy.finish_lossless(&worker_token, std::time::Duration::from_secs(5))
         {
             eprintln!("mock paste worker failed to post completion: {err:?}");
         }
@@ -393,8 +393,8 @@ fn main() {
             &mut |_, _| {},
         );
         let _ = tx.send(result);
-        if let Err(err) = worker_proxy
-            .finish_lossless(&worker_token, std::time::Duration::from_secs(5))
+        if let Err(err) =
+            worker_proxy.finish_lossless(&worker_token, std::time::Duration::from_secs(5))
         {
             eprintln!("mock cancel worker failed to post completion: {err:?}");
         }
@@ -449,7 +449,10 @@ fn main() {
         OpenOutcome::Launched(path) => assert!(path.ends_with("old.pdf")),
         other => panic!("expected Launched, got {other:?}"),
     }
-    assert!(tab.is_searching(), "launching a file keeps the results view");
+    assert!(
+        tab.is_searching(),
+        "launching a file keeps the results view"
+    );
     // Entering a folder result leaves the results view.
     let dirs = tab
         .model
@@ -581,11 +584,7 @@ fn main() {
     assert!(big_model.listing_truncated(), "the cut is reported");
     assert!(big_model.status_text().contains("first 10000 shown"));
     big_model.set_sort(file_manager_core::SortKey::Size);
-    let sizes: Vec<u64> = big_model
-        .entries()
-        .iter()
-        .map(|entry| entry.size)
-        .collect();
+    let sizes: Vec<u64> = big_model.entries().iter().map(|entry| entry.size).collect();
     assert!(
         sizes.windows(2).all(|pair| pair[0] <= pair[1]),
         "sort by size is ascending inside the capped listing"

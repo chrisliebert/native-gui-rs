@@ -51,6 +51,7 @@
 - [Chapter 27: Cross-Platform Pitfalls: A Field Guide](part-4-quality/ch-27-pitfalls-field-guide.md)
 - [Chapter 28: Advanced Controls: The Frontier](part-4-quality/ch-28-advanced-controls.md)
 - [Chapter 38: Debugging and Diagnostics](part-4-quality/ch-38-debugging-and-diagnostics.md)
+- [Chapter 40: Security Considerations](part-4-quality/ch-40-security-considerations.md)
 
 # Part V — Case Studies
 

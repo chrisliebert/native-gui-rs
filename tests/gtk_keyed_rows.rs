@@ -106,9 +106,7 @@ fn keyed_rows_anchor_and_clear_on_gtk() {
     // moved: a lane that skipped the scroll would still report index 0 and
     // map it to key 1.
     let reordered = rows((1..=5).chain(std::iter::once(0)).chain(6..40));
-    let delta = ui
-        .set_rows_keyed(list, &reordered)
-        .expect("reorder apply");
+    let delta = ui.set_rows_keyed(list, &reordered).expect("reorder apply");
     assert_eq!(
         (delta.inserted, delta.updated, delta.removed, delta.moved),
         (0, 0, 0, 6),

@@ -499,7 +499,10 @@ mod tests {
         std::fs::remove_dir(&temporary).unwrap();
         write_bmp_atomic(&path, b"new bytes").expect("unblocked write");
         assert_eq!(std::fs::read(&path).unwrap(), b"new bytes");
-        assert!(!temporary.exists(), "no temp file survives a successful write");
+        assert!(
+            !temporary.exists(),
+            "no temp file survives a successful write"
+        );
         let _ = std::fs::remove_file(&path);
     }
 }

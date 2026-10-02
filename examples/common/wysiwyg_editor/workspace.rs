@@ -411,9 +411,15 @@ mod tests {
         let mut recents = RecentDesigns::load(store.clone());
         assert!(recents.entries().is_empty(), "a missing store loads empty");
 
-        recents.touch(Path::new("/designs/a.json")).expect("touch a");
-        recents.touch(Path::new("/designs/b.json")).expect("touch b");
-        recents.touch(Path::new("/designs/a.json")).expect("touch a again");
+        recents
+            .touch(Path::new("/designs/a.json"))
+            .expect("touch a");
+        recents
+            .touch(Path::new("/designs/b.json"))
+            .expect("touch b");
+        recents
+            .touch(Path::new("/designs/a.json"))
+            .expect("touch a again");
         assert_eq!(
             recents.entries().to_vec(),
             vec![
@@ -449,7 +455,8 @@ mod tests {
         std::fs::write(&store, "{ not json").expect("corrupt write");
         assert!(RecentDesigns::load(store.clone()).entries().is_empty());
 
-        let newer = r#"{"schema":"ngrs-design-recents","version":99,"entries":["/designs/new.json"]}"#;
+        let newer =
+            r#"{"schema":"ngrs-design-recents","version":99,"entries":["/designs/new.json"]}"#;
         std::fs::write(&store, newer).expect("newer write");
         let mut recents = RecentDesigns::load(store.clone());
         assert!(recents.entries().is_empty(), "a newer store loads empty");
@@ -483,7 +490,11 @@ mod tests {
         let second = workspace.new_tab("Untitled");
         assert_eq!(workspace.active_index(), second);
         assert!(!workspace.tab_dirty(second));
-        assert_eq!(workspace.active_shell().doc.nodes.len(), 1, "empty document");
+        assert_eq!(
+            workspace.active_shell().doc.nodes.len(),
+            1,
+            "empty document"
+        );
         assert!(!workspace.active_shell().history.can_undo());
         assert_eq!(workspace.active_shell().selected, None);
 
@@ -494,7 +505,10 @@ mod tests {
         assert!(workspace.active_shell().history.can_undo());
         assert!(workspace.tab_dirty(0));
         assert_eq!(workspace.active_shell().doc.nodes.len(), 2);
-        assert!(!workspace.activate(0), "activating the active tab is a no-op");
+        assert!(
+            !workspace.activate(0),
+            "activating the active tab is a no-op"
+        );
     }
 
     #[test]

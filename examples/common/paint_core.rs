@@ -390,7 +390,12 @@ pub struct SelectionRect {
 impl SelectionRect {
     /// Creates a selection rectangle with explicit origin and dimensions.
     pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Creates a selection rectangle normalized from two coordinate points
@@ -523,9 +528,7 @@ pub enum SelectionState {
         rect: SelectionRect,
     },
     /// A selection rectangle is established on the canvas.
-    Selected {
-        rect: SelectionRect,
-    },
+    Selected { rect: SelectionRect },
     /// A selection has been lifted from the canvas and is floating
     /// (can be translated or transformed before committing).
     Floating {
@@ -1045,7 +1048,8 @@ pub fn rasterize_text(text: &str, typography: &TextTypography) -> (u32, u32, Vec
                                     + sx as i32
                                     + slant;
                                 if base_px >= 0 && (base_px as u32) < width {
-                                    let idx = ((py as usize * width as usize) + base_px as usize) * 4;
+                                    let idx =
+                                        ((py as usize * width as usize) + base_px as usize) * 4;
                                     pixels[idx..idx + 4].copy_from_slice(&typography.color);
                                 }
                                 if typography.bold {
@@ -1412,18 +1416,12 @@ impl History {
         self.bytes -= patch.bytes();
         let rect = match &patch {
             HistoryPatch::Pixel(p) => {
-                write_rect(
-                    image,
-                    p.x,
-                    p.y,
-                    p.width,
-                    p.height,
-                    &p.before,
-                );
+                write_rect(image, p.x, p.y, p.width, p.height, &p.before);
                 p.rect()
             }
             HistoryPatch::Dimension(d) => {
-                let _ = image.replace_with(d.before_width, d.before_height, d.before_pixels.clone());
+                let _ =
+                    image.replace_with(d.before_width, d.before_height, d.before_pixels.clone());
                 DirtyRect {
                     x: 0,
                     y: 0,
@@ -1441,14 +1439,7 @@ impl History {
         self.bytes += patch.bytes();
         let rect = match &patch {
             HistoryPatch::Pixel(p) => {
-                write_rect(
-                    image,
-                    p.x,
-                    p.y,
-                    p.width,
-                    p.height,
-                    &p.after,
-                );
+                write_rect(image, p.x, p.y, p.width, p.height, &p.after);
                 p.rect()
             }
             HistoryPatch::Dimension(d) => {
@@ -1781,7 +1772,10 @@ impl PaintDocument {
             return rect.to_dirty_rect();
         }
         if stroke.tool == PaintTool::Text {
-            return self.text_insertion.bounding_box().and_then(|r| r.to_dirty_rect());
+            return self
+                .text_insertion
+                .bounding_box()
+                .and_then(|r| r.to_dirty_rect());
         }
         let rect = self.commit(stroke)?;
         self.dirty = true;
@@ -2202,7 +2196,8 @@ impl PaintDocument {
             after_pixels.extend_from_slice(&before_pixels[start..end]);
         }
 
-        self.image.replace_with(new_width, new_height, after_pixels.clone())?;
+        self.image
+            .replace_with(new_width, new_height, after_pixels.clone())?;
 
         self.history.push_dimension(DimensionPatch {
             before_width,
@@ -2472,19 +2467,17 @@ impl PaintDocument {
     ///
     /// An undoable [`PixelPatch`] is pushed into history for the affected damage rectangle.
     pub fn commit_text_insertion(&mut self) -> Result<Option<DirtyRect>, PaintError> {
-        let (origin, buffer, typography, _bounding_box) = match std::mem::replace(
-            &mut self.text_insertion,
-            TextInsertionState::Inactive,
-        ) {
-            TextInsertionState::Active {
-                origin,
-                buffer,
-                typography,
-                bounding_box,
-                ..
-            } => (origin, buffer, typography, bounding_box),
-            _ => return Ok(None),
-        };
+        let (origin, buffer, typography, _bounding_box) =
+            match std::mem::replace(&mut self.text_insertion, TextInsertionState::Inactive) {
+                TextInsertionState::Active {
+                    origin,
+                    buffer,
+                    typography,
+                    bounding_box,
+                    ..
+                } => (origin, buffer, typography, bounding_box),
+                _ => return Ok(None),
+            };
 
         if buffer.trim().is_empty() {
             return Ok(None);
@@ -3381,7 +3374,10 @@ mod tests {
         std::fs::remove_dir(&temporary).unwrap();
         doc.save_png(&path).expect("second save succeeds");
         assert!(!doc.dirty());
-        assert!(!temporary.exists(), "no temp file survives a successful save");
+        assert!(
+            !temporary.exists(),
+            "no temp file survives a successful save"
+        );
         let reopened = PaintDocument::open(&path).expect("reopen edited");
         assert_eq!(reopened.pixel(3, 3), Some(red()));
         let _ = std::fs::remove_file(&path);
@@ -3466,7 +3462,10 @@ mod tests {
     fn selection_rect_clamping() {
         // Entirely within canvas
         let r1 = SelectionRect::new(10, 10, 20, 20);
-        assert_eq!(r1.clamp_to(50, 50), Some(SelectionRect::new(10, 10, 20, 20)));
+        assert_eq!(
+            r1.clamp_to(50, 50),
+            Some(SelectionRect::new(10, 10, 20, 20))
+        );
 
         // Negative coordinates (top-left outside)
         let r2 = SelectionRect::new(-5, -10, 20, 30);
@@ -3474,7 +3473,10 @@ mod tests {
 
         // Exceeding bottom-right
         let r3 = SelectionRect::new(40, 40, 30, 30);
-        assert_eq!(r3.clamp_to(50, 50), Some(SelectionRect::new(40, 40, 10, 10)));
+        assert_eq!(
+            r3.clamp_to(50, 50),
+            Some(SelectionRect::new(40, 40, 10, 10))
+        );
 
         // Spanning across entire canvas and beyond
         let r4 = SelectionRect::new(-10, -10, 100, 100);
@@ -3726,10 +3728,15 @@ mod tests {
         doc.move_floating_selection(15, 15); // moves to (25, 25)
 
         // Crop to 40x40 area including (25, 25)
-        doc.crop_to_rect(SelectionRect::new(0, 0, 40, 40)).expect("crop");
+        doc.crop_to_rect(SelectionRect::new(0, 0, 40, 40))
+            .expect("crop");
         assert_eq!(doc.width(), 40);
         assert_eq!(doc.height(), 40);
-        assert_eq!(doc.pixel(25, 25), Some(red()), "floating pixel baked before crop");
+        assert_eq!(
+            doc.pixel(25, 25),
+            Some(red()),
+            "floating pixel baked before crop"
+        );
     }
 
     #[test]
