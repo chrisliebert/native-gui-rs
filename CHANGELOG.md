@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Fixed
+- WYSIWYG editor left-column layout overlap (`B-660`): authored `examples/common/wysiwyg_editor/layout.rs` computing proportional heights (45% palette, 35% tree, 20% recents) and explicit vertical positions with 6pt gaps. Wired dynamic reflow into `examples/gui_wysiwyg_editor.rs` on window initialization, document switch, and `WindowResized` events. Added regression test `test_wysiwyg_editor_left_column_layout` in `tests/dialog_layout_regression.rs` and recaptured `docs/screenshots/macos/apps/gui_wysiwyg_editor.png`.
+- Dynamic typography-aware Tabs strip minimum height (`B-662`): replaced static 30.0pt floor with dynamic typography/DPI-aware tab strip height resolution via `backend.natural_size(id)` with a 30.0pt fallback in `src/ui.rs`. Documented behavior on `WidgetSpec::tab_items` and added unit test coverage in `src/ui.rs`.
 - Shared layout-root (Taffy) model gaps (`B-657`):
   - Hidden widgets (via `Ui::hide` or `Ui::set_visible(false)`) now receive `display: Display::None` in Taffy layout, preventing hidden controls (such as the WYSIWYG editor's programmatic `FileChooserDialog`) from occupying layout space, and reporting zero dimension `(0, 0)`. Showing a widget restores `Display::Flex` and invalidates layout.
   - `WidgetKind::Tabs` enforces a minimum tab strip height (`MIN_TABS_HEIGHT = 30.0` pt) during style seeding and Taffy layout pass, preventing childless tab bars or tab strips with empty container pages from collapsing to zero height and overlapping following controls.
@@ -14,6 +16,9 @@ The format is based on Keep a Changelog.
   - Recaptured `docs/screenshots/macos/apps/gui_wysiwyg_editor.png` on macOS displaying the preserved tab strip header and properly offset split panes.
 
 ### Added
+- AppKit live accessibility contracts (`B-663`): added `accessibility_attribute_propagation_contract` in `tests/cocoa_contracts.rs` verifying that `set_accessible_name` and `set_accessible_description` propagate directly to `NSAccessibilityLabel` and `NSAccessibilityHelp`, control and window titles map to `NSAccessibilityTitle`, and live AppKit roles match expected `AccessibleRole` mappings across both construction and dynamic update paths.
+- GPU surface degradation contract (`B-664`): authored `CAP-026` (`docs/decisions/cap-026-gpu-surface-contract.md`) formalizing capability query protocols (`ui.supports_capability("vulkan_surface")`), explicit error taxonomy (`GuiError::UnsupportedCapability`), configurable degradation policies (StrictFail, DiagnosticPlaceholder, Canvas2DFallback), non-collapsing visual placeholder specifications, and candidate Apple Silicon Metal bridging.
+- Synchronized *The Native Contract* monograph (`B-665`): updated Chapter 21 (Cocoa backend) with Wave 5/6 AppKit convergence and modern `objc2` type safety; updated Chapter 24 (Test Matrix) with MATRIX-007 live runtime verification and formal theorems from the Doctoral Review Board Examination; logged Pass 95 in `polish-log.md` (352.2 pages).
 - macOS capture and toolbar evidence (`B-655`): the capture script's Swift window
   discovery now considers only on-screen windows. AppKit owns an off-screen
   500x500 helper window next to `gui_spin_control`'s 440x252 window, and the
