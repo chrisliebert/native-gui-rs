@@ -76,7 +76,7 @@
 // Modernized to objc2, objc2-foundation, and objc2-app-kit (B-630).
 
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -332,6 +332,238 @@ fn default_position(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Window => (100, 100),
         _ => (20, 20),
     }
+}
+
+/// Default spacing between automatically laid-out siblings (the Win32
+/// `AUTO_LAYOUT_GAP`, B-650).
+const FLOW_GAP: i32 = 8;
+/// Band reserved for an `NSBox` group title above its flowed children.
+const GROUPBOX_TITLE_INSET: i32 = 24;
+/// Width of the `NSStepper` half of a composite SpinBox.
+const SPIN_STEPPER_WIDTH: i32 = 19;
+
+/// Parents whose children the Cocoa lane lays out automatically: AppKit has
+/// no box layout, so without this every child sat at the shared default
+/// origin on top of its siblings (B-650). Split panes, tab views, and
+/// toolbars arrange their own children natively.
+fn is_flow_parent(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Window | WidgetKind::Container | WidgetKind::GroupBox
+    )
+}
+
+/// Children that stretch across the parent's cross axis unless sized
+/// explicitly (GTK box / Win32 flow parity).
+fn fills_cross_axis(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Container
+            | WidgetKind::GroupBox
+            | WidgetKind::SplitPane
+            | WidgetKind::Tabs
+            | WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView
+    )
+}
+
+/// One child as the flow planner sees it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FlowChild {
+    id: WidgetId,
+    /// Frame of a child the app positioned explicitly; such children are
+    /// never moved or resized, but count toward the content size.
+    anchored: Option<Frame>,
+    explicit_size: bool,
+    fills_cross: bool,
+    /// Grows along the main axis when it is the parent's only child (a
+    /// root container filling its window).
+    grows: bool,
+    width: i32,
+    height: i32,
+}
+
+/// Flow settings of one parent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FlowParams {
+    horizontal: bool,
+    gap: i32,
+    padding: i32,
+    /// Extra inset above the content (group-box title band).
+    top_inset: i32,
+    /// Whether flow children shrink to fit the main axis (false for a
+    /// container that scrolls along it).
+    shrink: bool,
+}
+
+/// Plans the automatic layout of a parent's children inside `available`
+/// (`None` measures the natural content size). Returns the frames of the
+/// flow (non-anchored) children and the content size, mirroring the Win32
+/// `layout_plan` rules in a reduced form (B-650): flow children stack along
+/// the direction with `gap` spacing inside `padding`, fill the cross axis
+/// when they are containers/collections without an explicit size, shrink
+/// proportionally when they overflow, and a lone growable child fills the
+/// parent.
+fn plan_flow(
+    children: &[FlowChild],
+    params: FlowParams,
+    available: Option<(i32, i32)>,
+) -> (Vec<(WidgetId, Frame)>, (i32, i32)) {
+    let gap = params.gap.max(0);
+    let padding = params.padding.max(0);
+    let top = padding + params.top_inset.max(0);
+    let inner = available.map(|(width, height)| {
+        (
+            (width - 2 * padding).max(1),
+            (height - top - padding).max(1),
+        )
+    });
+    let horizontal = params.horizontal;
+    let main = |w: i32, h: i32| if horizontal { w } else { h };
+
+    let mut flow: Vec<FlowChild> = children
+        .iter()
+        .filter(|child| child.anchored.is_none())
+        .copied()
+        .collect();
+
+    if let Some((inner_width, inner_height)) = inner {
+        for child in &mut flow {
+            if horizontal {
+                child.height = if child.fills_cross && !child.explicit_size {
+                    inner_height
+                } else {
+                    child.height.min(inner_height)
+                };
+            } else {
+                child.width = if child.fills_cross && !child.explicit_size {
+                    inner_width
+                } else {
+                    child.width.min(inner_width)
+                };
+            }
+            child.width = child.width.max(1);
+            child.height = child.height.max(1);
+        }
+
+        let main_available = main(inner_width, inner_height);
+        let gaps = gap * (flow.len() as i32 - 1).max(0);
+        let total: i32 = flow.iter().map(|c| main(c.width, c.height)).sum::<i32>() + gaps;
+        if params.shrink && total > main_available && !flow.is_empty() {
+            let mut overflow = total - main_available;
+            let base: i64 = flow
+                .iter()
+                .map(|c| i64::from(main(c.width, c.height).max(1)))
+                .sum();
+            for child in &mut flow {
+                let size = main(child.width, child.height).max(1);
+                let share = (i64::from(overflow) * i64::from(size) / base.max(1)) as i32;
+                let take = share.min(size - 1).max(0);
+                if horizontal {
+                    child.width -= take;
+                } else {
+                    child.height -= take;
+                }
+                overflow -= take;
+            }
+            while overflow > 0 {
+                let mut reduced = false;
+                for child in &mut flow {
+                    if overflow <= 0 {
+                        break;
+                    }
+                    let slot = if horizontal {
+                        &mut child.width
+                    } else {
+                        &mut child.height
+                    };
+                    if *slot > 1 {
+                        *slot -= 1;
+                        overflow -= 1;
+                        reduced = true;
+                    }
+                }
+                if !reduced {
+                    break;
+                }
+            }
+        } else if total < main_available
+            && flow.len() == 1
+            && children.len() == 1
+            && flow[0].grows
+            && !flow[0].explicit_size
+        {
+            let extra = main_available - total;
+            if horizontal {
+                flow[0].width += extra;
+            } else {
+                flow[0].height += extra;
+            }
+        }
+    }
+
+    let mut cursor = if horizontal { padding } else { top };
+    let mut content_width = 0;
+    let mut content_height = 0;
+    let mut placements = Vec::with_capacity(flow.len());
+    for child in &flow {
+        let (x, y) = if horizontal {
+            (cursor, top)
+        } else {
+            (padding, cursor)
+        };
+        cursor += main(child.width, child.height) + gap;
+        content_width = content_width.max(x + child.width);
+        content_height = content_height.max(y + child.height);
+        placements.push((
+            child.id,
+            Frame {
+                x,
+                y,
+                width: child.width,
+                height: child.height,
+            },
+        ));
+    }
+    for frame in children.iter().filter_map(|child| child.anchored) {
+        content_width = content_width.max(frame.x + frame.width);
+        content_height = content_height.max(frame.y + frame.height);
+    }
+    (placements, (content_width + padding, content_height + padding))
+}
+
+/// Builds the indented-text fallback for a TreeView without `tree_items`:
+/// each non-blank line is a node, nested under the closest preceding line
+/// with less indentation (the GTK/Win32 lanes show the same text as
+/// indented rows, B-650).
+fn tree_items_from_text(text: &str) -> Vec<TreeItem> {
+    fn attach(roots: &mut Vec<TreeItem>, path: &[usize], item: TreeItem) -> usize {
+        let mut level = roots;
+        for &index in path {
+            level = &mut level[index].children;
+        }
+        level.push(item);
+        level.len() - 1
+    }
+    let mut roots: Vec<TreeItem> = Vec::new();
+    // (indent, index) chain of the currently open ancestors.
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    for line in text.lines() {
+        let label = line.trim();
+        if label.is_empty() {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        while stack.last().is_some_and(|&(open, _)| open >= indent) {
+            stack.pop();
+        }
+        let path: Vec<usize> = stack.iter().map(|&(_, index)| index).collect();
+        let index = attach(&mut roots, &path, TreeItem::new(label));
+        stack.push((indent, index));
+    }
+    roots
 }
 
 /// Controls that AppKit can enable, disable, and font-style directly; a lane
@@ -3515,6 +3747,68 @@ unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
     bridge
 }
 
+/// Wraps a SpinBox's `NSStepper` with an editable `NSTextField` showing the
+/// value (B-650): AppKit's stepper is arrows only, while the GTK/Win32
+/// spin buttons show the number. Both halves stay in sync through AppKit's
+/// own `takeIntegerValueFrom:` actions. Returns the retained wrapper and
+/// field.
+unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
+    let width = f64::from(frame.width.max(SPIN_STEPPER_WIDTH + 1));
+    let height = f64::from(frame.height.max(1));
+    let stepper_width = f64::from(SPIN_STEPPER_WIDTH);
+    let wrapper: id = msg_send![class!(NSView), alloc];
+    let wrapper: id = msg_send![
+        wrapper,
+        initWithFrame: NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height))
+    ];
+    let field: id = msg_send![class!(NSTextField), alloc];
+    let field: id = msg_send![
+        field,
+        initWithFrame: NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new((width - stepper_width - 2.0).max(1.0), height)
+        )
+    ];
+    let _: () = msg_send![field, setEditable: YES];
+    let _: () = msg_send![field, setBezeled: YES];
+    let _: () = msg_send![field, setAlignment: 1u64]; // NSTextAlignmentRight
+    let value: i64 = msg_send![stepper, integerValue];
+    let _: () = msg_send![field, setIntegerValue: value];
+    // Width and height track the wrapper.
+    let _: () = msg_send![field, setAutoresizingMask: 18u64];
+    let _: () = msg_send![
+        stepper,
+        setFrame: NSRect::new(
+            NSPoint::new(width - stepper_width, 0.0),
+            NSSize::new(stepper_width, height)
+        )
+    ];
+    // Pinned to the right edge (flexible left margin), full height.
+    let _: () = msg_send![stepper, setAutoresizingMask: 17u64];
+    let _: () = msg_send![stepper, setValueWraps: NO];
+    let _: () = msg_send![stepper, setTarget: field];
+    let _: () = msg_send![stepper, setAction: sel!(takeIntegerValueFrom:)];
+    let _: () = msg_send![field, setTarget: stepper];
+    let _: () = msg_send![field, setAction: sel!(takeIntegerValueFrom:)];
+    let _: () = msg_send![wrapper, addSubview: field];
+    let _: () = msg_send![wrapper, addSubview: stepper];
+    (wrapper, field)
+}
+
+/// Natural size of a composite SpinBox: the value field's fitting size plus
+/// the stepper, never below the shared default (B-650).
+fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
+    let (default_w, default_h) = default_size(WidgetKind::SpinBox);
+    let fitting: NSSize = match entry.companion {
+        Some(field) => unsafe { msg_send![field, fittingSize] },
+        None => unsafe { msg_send![entry.view, fittingSize] },
+    };
+    (
+        default_w.max(fitting.width.ceil() as i32 + SPIN_STEPPER_WIDTH + 2),
+        default_h.max(fitting.height.ceil() as i32),
+    )
+}
+
 /// Creates the `NSTableView`/`NSOutlineView` collection view inside an
 /// `NSScrollView`, registers its row model, and seeds the declarative state
 /// (items/rows/tree, selection, row drag flags).
@@ -3561,7 +3855,16 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
     entry.drag_source = spec.row_drag_source;
     entry.drag_target = spec.row_drop_target;
     if spec.kind == WidgetKind::TreeView {
-        entry.set_tree_model(&spec.tree_items);
+        if spec.tree_items.is_empty() {
+            let fallback = spec
+                .text
+                .as_deref()
+                .map(tree_items_from_text)
+                .unwrap_or_default();
+            entry.set_tree_model(&fallback);
+        } else {
+            entry.set_tree_model(&spec.tree_items);
+        }
     }
     COLLECTIONS.with(|collections| {
         collections.borrow_mut().insert(spec.id.0, entry);
@@ -3785,6 +4088,30 @@ struct NativeWidget {
     /// Retained Objective-C target (buttons) or delegate (windows) object;
     /// AppKit stores targets and delegates weakly.
     event_object: Option<id>,
+    /// Plain `NSView` hosting a composite control (SpinBox: text field plus
+    /// stepper, B-650); `view` stays the value-bearing control.
+    wrapper: Option<id>,
+    /// Companion control inside `wrapper` (the SpinBox's `NSTextField`).
+    companion: Option<id>,
+}
+
+impl NativeWidget {
+    /// The view placed in the parent's view tree: the scroll wrapper, the
+    /// composite wrapper, or the control itself.
+    fn outer_view(&self) -> id {
+        self.scroll_view.or(self.wrapper).unwrap_or(self.view)
+    }
+
+    unsafe fn release_views(&self) {
+        unsafe {
+            if let Some(companion) = self.companion {
+                release_object(companion);
+            }
+            if let Some(wrapper) = self.wrapper {
+                release_object(wrapper);
+            }
+        }
+    }
 }
 
 /// Renders the shared widget model with AppKit controls.
@@ -3819,6 +4146,20 @@ pub struct MacosBackend {
     toolbars: HashMap<WidgetId, ToolbarEntry>,
     /// Menu attached as the right-click context menu per widget (COCOA-005).
     context_menus: HashMap<WidgetId, MenuId>,
+    /// Attachment order of each parent's children: the automatic flow
+    /// layout stacks children in this order (B-650).
+    child_order: HashMap<WidgetId, Vec<WidgetId>>,
+    /// Widgets with an explicit `set_position` (or creation-time position):
+    /// the flow layout leaves them where the app put them.
+    explicit_positions: HashSet<WidgetId>,
+    /// Widgets with an explicit positive `set_size` (or creation-time size).
+    explicit_sizes: HashSet<WidgetId>,
+    /// Hidden non-window widgets; they leave the flow (Win32/GTK parity).
+    hidden_widgets: HashSet<WidgetId>,
+    /// Flow direction/gap/padding of `Container`/`GroupBox` widgets.
+    container_directions: HashMap<WidgetId, ContainerDirection>,
+    container_gaps: HashMap<WidgetId, i32>,
+    container_paddings: HashMap<WidgetId, i32>,
 }
 
 /// Native state of one `Toolbar` widget (NPC-008c).
@@ -3834,6 +4175,44 @@ struct ToolbarEntry {
 }
 
 impl MacosBackend {
+    /// Live AppKit geometry of a widget's outer view, converted to the
+    /// library's top-left coordinates inside its parent's content box:
+    /// `(x, y, width, height)`. A verification hook for native contract
+    /// tests (B-650); `None` for unknown widgets and windows.
+    #[doc(hidden)]
+    pub fn native_frame(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind == WidgetKind::Window {
+            return None;
+        }
+        let frame: NSRect = unsafe { msg_send![entry.outer_view(), frame] };
+        let parent_height = entry
+            .parent
+            .and_then(|parent| self.parent_height(parent))
+            .unwrap_or(frame.origin.y + frame.size.height);
+        Some((
+            frame.origin.x.round() as i32,
+            (parent_height - frame.origin.y - frame.size.height).round() as i32,
+            frame.size.width.round() as i32,
+            frame.size.height.round() as i32,
+        ))
+    }
+
+    /// Number of native subviews in a widget's outer view (B-650: a SpinBox
+    /// composes a value field with its stepper). Verification hook.
+    #[doc(hidden)]
+    pub fn native_subview_count(&self, widget_id: WidgetId) -> Option<usize> {
+        let entry = self.widgets.get(&widget_id)?;
+        unsafe {
+            let subviews: id = msg_send![entry.outer_view(), subviews];
+            if subviews == nil {
+                return Some(0);
+            }
+            let count: u64 = msg_send![subviews, count];
+            Some(count as usize)
+        }
+    }
+
     /// Creates the backend and configures the shared `NSApplication`.
     ///
     /// Must be called on the main thread.
@@ -3877,6 +4256,13 @@ impl MacosBackend {
                 completion_delegates: HashMap::new(),
                 toolbars: HashMap::new(),
                 context_menus: HashMap::new(),
+                child_order: HashMap::new(),
+                explicit_positions: HashSet::new(),
+                explicit_sizes: HashSet::new(),
+                hidden_widgets: HashSet::new(),
+                container_directions: HashMap::new(),
+                container_gaps: HashMap::new(),
+                container_paddings: HashMap::new(),
             })
         }
     }
@@ -3959,6 +4345,183 @@ impl MacosBackend {
         }
     }
 
+    /// Box a flow parent offers its children: a window's content view, or
+    /// the parent's outer view (the viewport of a scrolling container).
+    fn flow_available(&self, parent: WidgetId) -> Option<(i32, i32)> {
+        let entry = self.widgets.get(&parent)?;
+        unsafe {
+            let target: id = if entry.kind == WidgetKind::Window {
+                msg_send![entry.view, contentView]
+            } else {
+                entry.outer_view()
+            };
+            if target == nil {
+                return None;
+            }
+            let frame: NSRect = msg_send![target, frame];
+            Some((
+                (frame.size.width.round() as i32).max(1),
+                (frame.size.height.round() as i32).max(1),
+            ))
+        }
+    }
+
+    fn flow_params(&self, parent: WidgetId) -> FlowParams {
+        let horizontal = self.container_directions.get(&parent).copied()
+            == Some(ContainerDirection::Horizontal);
+        let (scroll_vertical, scroll_horizontal) = self
+            .widgets
+            .get(&parent)
+            .filter(|entry| entry.scroll_view.is_some())
+            .map(|entry| (entry.scroll_vertical, entry.scroll_horizontal))
+            .unwrap_or((false, false));
+        FlowParams {
+            horizontal,
+            gap: self.container_gaps.get(&parent).copied().unwrap_or(FLOW_GAP),
+            padding: self.container_paddings.get(&parent).copied().unwrap_or(0),
+            top_inset: if self.widgets.get(&parent).map(|entry| entry.kind) == Some(WidgetKind::GroupBox) {
+                GROUPBOX_TITLE_INSET
+            } else {
+                0
+            },
+            shrink: if horizontal {
+                !scroll_horizontal
+            } else {
+                !scroll_vertical
+            },
+        }
+    }
+
+    /// The flow planner's view of `parent`'s visible view-tree children.
+    fn flow_children(&self, parent: WidgetId) -> Vec<FlowChild> {
+        let Some(order) = self.child_order.get(&parent) else {
+            return Vec::new();
+        };
+        order
+            .iter()
+            .filter(|child| !self.hidden_widgets.contains(child))
+            .filter_map(|&child| {
+                let entry = self.widgets.get(&child)?;
+                if matches!(entry.kind, WidgetKind::Window | WidgetKind::Toolbar)
+                    || entry.parent != Some(parent)
+                {
+                    return None;
+                }
+                let anchored = self
+                    .explicit_positions
+                    .contains(&child)
+                    .then_some(entry.frame);
+                let (width, height) = if anchored.is_some() {
+                    (entry.frame.width, entry.frame.height)
+                } else {
+                    self.preferred_size(child)
+                };
+                Some(FlowChild {
+                    id: child,
+                    anchored,
+                    explicit_size: self.explicit_sizes.contains(&child),
+                    fills_cross: fills_cross_axis(entry.kind),
+                    grows: matches!(
+                        entry.kind,
+                        WidgetKind::Container
+                            | WidgetKind::GroupBox
+                            | WidgetKind::SplitPane
+                            | WidgetKind::Tabs
+                    ),
+                    width,
+                    height,
+                })
+            })
+            .collect()
+    }
+
+    /// Size a widget asks for in the automatic flow: an explicit size wins,
+    /// flow containers size to their content, other widgets use their
+    /// natural size.
+    fn preferred_size(&self, widget_id: WidgetId) -> (i32, i32) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return (1, 1);
+        };
+        if self.explicit_sizes.contains(&widget_id) {
+            return (entry.frame.width, entry.frame.height);
+        }
+        if matches!(entry.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            let children = self.flow_children(widget_id);
+            if children.is_empty() {
+                return (0, 0);
+            }
+            let (_, (width, height)) = plan_flow(&children, self.flow_params(widget_id), None);
+            return (width.max(1), height.max(1));
+        }
+        self.leaf_size(entry)
+    }
+
+    /// Natural flow size of a leaf: text-bearing controls grow to fit their
+    /// content (never below the shared default), others use the default.
+    fn leaf_size(&self, entry: &NativeWidget) -> (i32, i32) {
+        let (default_w, default_h) = default_size(entry.kind);
+        match entry.kind {
+            WidgetKind::SpinBox => spin_box_natural_size(entry),
+            WidgetKind::Label
+            | WidgetKind::LinkLabel
+            | WidgetKind::Button
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::AlertDialog
+            | WidgetKind::FileChooserDialog => {
+                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                (
+                    default_w.max(fitting.width.ceil() as i32),
+                    default_h.max(fitting.height.ceil() as i32),
+                )
+            }
+            _ => (default_w, default_h),
+        }
+    }
+
+    /// Lays out `parent`'s flow children inside its current box and
+    /// re-applies every child frame (anchored children keep theirs).
+    fn reflow_children(&mut self, parent: WidgetId) {
+        let Some(available) = self.flow_available(parent) else {
+            return;
+        };
+        let children = self.flow_children(parent);
+        let (placements, _) = plan_flow(&children, self.flow_params(parent), Some(available));
+        for (child, frame) in placements {
+            if let Some(entry) = self.widgets.get_mut(&child) {
+                entry.frame = frame;
+            }
+        }
+        for child in children {
+            self.apply_frame_inner(child.id, false);
+        }
+        self.update_scroll_document_size(parent);
+    }
+
+    fn reflow_tree(&mut self, widget_id: WidgetId) {
+        let Some(kind) = self.widgets.get(&widget_id).map(|entry| entry.kind) else {
+            return;
+        };
+        if is_flow_parent(kind) {
+            self.reflow_children(widget_id);
+        }
+        let children = self.child_order.get(&widget_id).cloned().unwrap_or_default();
+        for child in children {
+            self.reflow_tree(child);
+        }
+    }
+
+    /// Re-runs the automatic flow from the top-level ancestor of `widget_id`
+    /// (attach, explicit geometry, visibility, container settings, and
+    /// window resizes all change sibling/ancestor geometry).
+    fn reflow_from(&mut self, widget_id: WidgetId) {
+        let mut root = widget_id;
+        while let Some(parent) = self.widgets.get(&root).and_then(|entry| entry.parent) {
+            root = parent;
+        }
+        self.reflow_tree(root);
+    }
+
     fn update_scroll_document_size(&self, widget_id: WidgetId) {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return;
@@ -4030,7 +4593,7 @@ impl MacosBackend {
             return;
         };
         let (view, kind, frame, parent) = (
-            entry.scroll_view.unwrap_or(entry.view),
+            entry.outer_view(),
             entry.kind,
             entry.frame,
             entry.parent,
@@ -4162,7 +4725,7 @@ impl MacosBackend {
         }
 
         let child_entry = self.native(child)?;
-        let child_view = child_entry.scroll_view.unwrap_or(child_entry.view);
+        let child_view = child_entry.outer_view();
         unsafe {
             if parent_kind == WidgetKind::Tabs {
                 // Children of a tab view become pages: the tab item owns the
@@ -4184,7 +4747,12 @@ impl MacosBackend {
         if let Some(entry) = self.widgets.get_mut(&child) {
             entry.parent = Some(parent);
         }
+        let order = self.child_order.entry(parent).or_default();
+        if !order.contains(&child) {
+            order.push(child);
+        }
         self.apply_frame(child);
+        self.reflow_from(child);
         Ok(())
     }
 
@@ -4317,6 +4885,20 @@ impl MacosBackend {
             }
         }
         for event in drain_bridged_events() {
+            if let UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } = event
+            {
+                // Re-run the automatic flow so content keeps its top-left
+                // anchoring and fills the new size (B-650).
+                if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                    entry.frame.width = width;
+                    entry.frame.height = height;
+                }
+                self.reflow_from(widget_id);
+            }
             self.events.push_back(event);
         }
     }
@@ -4344,6 +4926,7 @@ impl Drop for MacosBackend {
                 if let Some(scroll_view) = entry.scroll_view {
                     release_object(scroll_view);
                 }
+                entry.release_views();
                 release_object(entry.view);
             }
             for (_, delegate) in self.completion_delegates.drain() {
@@ -4912,6 +5495,12 @@ impl Backend for MacosBackend {
         let frame = Frame::for_spec(spec);
         let view = unsafe { create_native_view(spec, frame)? };
         let event_object = unsafe { wire_events(spec, view)? };
+        let (wrapper, companion) = if spec.kind == WidgetKind::SpinBox {
+            let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
+            (Some(wrapper), Some(field))
+        } else {
+            (None, None)
+        };
         self.widgets.insert(
             spec.id,
             NativeWidget {
@@ -4923,8 +5512,27 @@ impl Backend for MacosBackend {
                 parent: None,
                 frame,
                 event_object,
+                wrapper,
+                companion,
             },
         );
+        if spec.position.is_some() {
+            self.explicit_positions.insert(spec.id);
+        }
+        if spec.size.is_some_and(|(width, height)| width > 0 && height > 0) {
+            self.explicit_sizes.insert(spec.id);
+        }
+        if matches!(spec.kind, WidgetKind::Container | WidgetKind::GroupBox) {
+            if let Some(direction) = spec.container_direction {
+                self.container_directions.insert(spec.id, direction);
+            }
+            if let Some(gap) = spec.container_gap {
+                self.container_gaps.insert(spec.id, gap);
+            }
+            if let Some(padding) = spec.container_padding {
+                self.container_paddings.insert(spec.id, padding);
+            }
+        }
         if spec.container_scroll_vertical || spec.container_scroll_horizontal {
             self.set_container_scroll(
                 spec.id,
@@ -5318,8 +5926,13 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::Value)?;
+        let companion = self.native(widget_id)?.companion;
         unsafe {
             let _: () = msg_send![view, setDoubleValue: value as f64];
+            if let Some(field) = companion {
+                // Mirror the stepper's (range-clamped) value.
+                let _: () = msg_send![field, takeIntegerValueFrom: view];
+            }
         }
         Ok(())
     }
@@ -5330,9 +5943,13 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::Range)?;
+        let companion = self.native(widget_id)?.companion;
         unsafe {
             let _: () = msg_send![view, setMinValue: min as f64];
             let _: () = msg_send![view, setMaxValue: max as f64];
+            if let Some(field) = companion {
+                let _: () = msg_send![field, takeIntegerValueFrom: view];
+            }
         }
         Ok(())
     }
@@ -5478,7 +6095,15 @@ impl Backend for MacosBackend {
             entry.frame.width = width;
             entry.frame.height = height;
         }
+        // Non-positive sizes are "no preference" (Win32/GTK parity): the
+        // automatic flow sizes the widget again.
+        if width > 0 && height > 0 {
+            self.explicit_sizes.insert(widget_id);
+        } else {
+            self.explicit_sizes.remove(&widget_id);
+        }
         self.apply_frame(widget_id);
+        self.reflow_from(widget_id);
         Ok(())
     }
 
@@ -5492,6 +6117,9 @@ impl Backend for MacosBackend {
         }
         if entry.kind == WidgetKind::Toolbar {
             return Some((0, 0));
+        }
+        if entry.kind == WidgetKind::SpinBox {
+            return Some(spin_box_natural_size(entry));
         }
         let (default_w, default_h) = default_size(entry.kind);
         let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
@@ -5791,7 +6419,9 @@ impl Backend for MacosBackend {
             entry.frame.x = x;
             entry.frame.y = y;
         }
+        self.explicit_positions.insert(widget_id);
         self.apply_frame(widget_id);
+        self.reflow_from(widget_id);
         Ok(())
     }
 
@@ -6022,8 +6652,10 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![view, setVertical: vertical];
             }
         }
-        // Other containers arrange children through the `Ui`/taffy layout
-        // applied via `set_position`/`set_size` (matches the Win32 behaviour).
+        // Other containers feed the automatic flow (B-650), which an app's
+        // `Ui::compute_layout` still overrides through explicit geometry.
+        self.container_directions.insert(widget_id, direction);
+        self.reflow_from(widget_id);
         Ok(())
     }
 
@@ -6111,19 +6743,22 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_container_gap(&mut self, widget_id: WidgetId, _gap: i32) -> GuiResult<()> {
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ContainerGap)?;
-        // Flow containers arrange children through the `Ui`/taffy computed
-        // layout, so the shared taffy sync in `Ui::set_container_gap` is this
-        // lane's mapping (matches `set_container_direction`).
+        // The automatic flow spaces children by this gap (B-650); the shared
+        // taffy sync in `Ui::set_container_gap` covers computed layouts.
+        self.container_gaps.insert(widget_id, gap.max(0));
+        self.reflow_from(widget_id);
         Ok(())
     }
 
-    fn set_container_padding(&mut self, widget_id: WidgetId, _padding: i32) -> GuiResult<()> {
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ContainerPadding)?;
-        // See `set_container_gap`: the computed layout carries the inset.
+        // See `set_container_gap`: the flow insets its content by this.
+        self.container_paddings.insert(widget_id, padding.max(0));
+        self.reflow_from(widget_id);
         Ok(())
     }
 
@@ -6204,11 +6839,21 @@ impl Backend for MacosBackend {
 
     fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
         let child_entry = self.native(child)?;
-        let child_view = child_entry.scroll_view.unwrap_or(child_entry.view);
+        let child_view = child_entry.outer_view();
+        let old_parent = child_entry.parent;
         unsafe {
             let _: () = msg_send![child_view, removeFromSuperview];
         };
-        self.attach_view(new_parent, child)
+        if let Some(old_parent) = old_parent {
+            if let Some(order) = self.child_order.get_mut(&old_parent) {
+                order.retain(|id| *id != child);
+            }
+        }
+        self.attach_view(new_parent, child)?;
+        if let Some(old_parent) = old_parent {
+            self.reflow_from(old_parent);
+        }
+        Ok(())
     }
 
     fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -6235,8 +6880,12 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![entry.toolbar, setVisible: YES];
                 }
             } else {
-                let _: () = msg_send![view, setHidden: NO];
+                let outer = self.native(widget_id)?.outer_view();
+                let _: () = msg_send![outer, setHidden: NO];
             }
+        }
+        if kind != WidgetKind::Window && self.hidden_widgets.remove(&widget_id) {
+            self.reflow_from(widget_id);
         }
         Ok(())
     }
@@ -6254,8 +6903,12 @@ impl Backend for MacosBackend {
                     let _: () = msg_send![entry.toolbar, setVisible: NO];
                 }
             } else {
-                let _: () = msg_send![view, setHidden: YES];
+                let outer = self.native(widget_id)?.outer_view();
+                let _: () = msg_send![outer, setHidden: YES];
             }
+        }
+        if kind != WidgetKind::Window && self.hidden_widgets.insert(widget_id) {
+            self.reflow_from(widget_id);
         }
         Ok(())
     }
@@ -6264,6 +6917,18 @@ impl Backend for MacosBackend {
         let Some(entry) = self.widgets.remove(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        if let Some(parent) = entry.parent {
+            if let Some(order) = self.child_order.get_mut(&parent) {
+                order.retain(|child| *child != widget_id);
+            }
+        }
+        self.child_order.remove(&widget_id);
+        self.explicit_positions.remove(&widget_id);
+        self.explicit_sizes.remove(&widget_id);
+        self.hidden_widgets.remove(&widget_id);
+        self.container_directions.remove(&widget_id);
+        self.container_gaps.remove(&widget_id);
+        self.container_paddings.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
@@ -6313,8 +6978,9 @@ impl Backend for MacosBackend {
                 let _: () = msg_send![entry.view, setDelegate: nil];
                 let _: () = msg_send![entry.view, close];
             } else {
-                let outer_view = entry.scroll_view.unwrap_or(entry.view);
+                let outer_view = entry.outer_view();
                 let _: () = msg_send![outer_view, removeFromSuperview];
+                entry.release_views();
                 if let Some(scroll_view) = entry.scroll_view {
                     let _: () = msg_send![scroll_view, setDocumentView: nil];
                     release_object(scroll_view);
@@ -6324,6 +6990,9 @@ impl Backend for MacosBackend {
                 release_object(event_object);
             }
             release_object(entry.view);
+        }
+        if let Some(parent) = entry.parent {
+            self.reflow_from(parent);
         }
         Ok(())
     }
@@ -6336,8 +7005,12 @@ impl Backend for MacosBackend {
         if !is_control(kind) {
             return Err(GuiError::UnsupportedWidget("set_enabled"));
         }
+        let companion = self.native(widget_id)?.companion;
         unsafe {
             let _: () = msg_send![view, setEnabled: enabled];
+            if let Some(field) = companion {
+                let _: () = msg_send![field, setEnabled: enabled];
+            }
         }
         Ok(())
     }
@@ -6968,6 +7641,111 @@ mod tests {
                 inserted: 2,
             }
         );
+    }
+
+    fn flow_leaf(id: u64, width: i32, height: i32) -> FlowChild {
+        FlowChild {
+            id: WidgetId(id),
+            anchored: None,
+            explicit_size: false,
+            fills_cross: false,
+            grows: false,
+            width,
+            height,
+        }
+    }
+
+    const VERTICAL: FlowParams = FlowParams {
+        horizontal: false,
+        gap: FLOW_GAP,
+        padding: 0,
+        top_inset: 0,
+        shrink: true,
+    };
+
+    /// B-650: flow children stack along the direction with the gap instead
+    /// of all sitting at the shared default origin.
+    #[test]
+    fn plan_flow_stacks_children_without_overlap() {
+        let children = [flow_leaf(1, 200, 20), flow_leaf(2, 100, 32)];
+        let (placements, content) = plan_flow(&children, VERTICAL, Some((400, 300)));
+        assert_eq!(
+            placements,
+            vec![
+                (WidgetId(1), Frame { x: 0, y: 0, width: 200, height: 20 }),
+                (WidgetId(2), Frame { x: 0, y: 28, width: 100, height: 32 }),
+            ]
+        );
+        assert_eq!(content, (200, 60));
+
+        let horizontal = FlowParams {
+            horizontal: true,
+            gap: 4,
+            padding: 10,
+            ..VERTICAL
+        };
+        let (placements, content) = plan_flow(&children, horizontal, None);
+        assert_eq!(placements[0].1, Frame { x: 10, y: 10, width: 200, height: 20 });
+        assert_eq!(placements[1].1, Frame { x: 214, y: 10, width: 100, height: 32 });
+        assert_eq!(content, (324, 52));
+    }
+
+    /// Collections/containers fill the cross axis; a lone container grows
+    /// to fill its parent; overflow shrinks children proportionally.
+    #[test]
+    fn plan_flow_fills_grows_and_shrinks() {
+        let mut tree = flow_leaf(1, 240, 220);
+        tree.fills_cross = true;
+        let (placements, _) = plan_flow(&[tree], VERTICAL, Some((500, 400)));
+        assert_eq!(placements[0].1, Frame { x: 0, y: 0, width: 500, height: 220 });
+
+        let mut root = flow_leaf(2, 300, 120);
+        root.fills_cross = true;
+        root.grows = true;
+        let (placements, _) = plan_flow(&[root], VERTICAL, Some((500, 400)));
+        assert_eq!(placements[0].1, Frame { x: 0, y: 0, width: 500, height: 400 });
+
+        let children = [flow_leaf(3, 100, 100), flow_leaf(4, 100, 100)];
+        let (placements, _) = plan_flow(&children, VERTICAL, Some((100, 108)));
+        let total: i32 = placements.iter().map(|(_, frame)| frame.height).sum();
+        assert_eq!(total, 100);
+        assert!(placements[1].1.y + placements[1].1.height <= 108);
+
+        // A scrolling main axis keeps natural sizes.
+        let scrolling = FlowParams { shrink: false, ..VERTICAL };
+        let (placements, content) = plan_flow(&children, scrolling, Some((100, 108)));
+        assert_eq!(placements[1].1.height, 100);
+        assert_eq!(content.1, 208);
+    }
+
+    /// Anchored (explicitly positioned) children are never moved, and the
+    /// group-box title band offsets the flow.
+    #[test]
+    fn plan_flow_leaves_anchored_children_and_insets_titles() {
+        let mut anchored = flow_leaf(1, 50, 50);
+        anchored.anchored = Some(Frame { x: 300, y: 200, width: 50, height: 50 });
+        let children = [anchored, flow_leaf(2, 80, 20)];
+        let params = FlowParams { top_inset: GROUPBOX_TITLE_INSET, ..VERTICAL };
+        let (placements, content) = plan_flow(&children, params, Some((400, 300)));
+        assert_eq!(
+            placements,
+            vec![(WidgetId(2), Frame { x: 0, y: GROUPBOX_TITLE_INSET, width: 80, height: 20 })]
+        );
+        assert_eq!(content, (350, 250));
+    }
+
+    /// B-650: indented TreeView text becomes a real hierarchy.
+    #[test]
+    fn tree_items_from_text_nests_by_indentation() {
+        let items = tree_items_from_text("Root\n  Child A\n    Leaf\n  Child B\n\nSecond");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].label, "Root");
+        assert_eq!(items[0].children.len(), 2);
+        assert_eq!(items[0].children[0].label, "Child A");
+        assert_eq!(items[0].children[0].children[0].label, "Leaf");
+        assert_eq!(items[0].children[1].label, "Child B");
+        assert_eq!(items[1].label, "Second");
+        assert!(tree_items_from_text("").is_empty());
     }
 
     /// List rows come from the spec items, falling back to the spec text
