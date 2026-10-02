@@ -33,22 +33,24 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M15 | Threading contract hardening | Explicit Send/Sync policy and docs | P3 | S | In progress |
 | M16 | WYSIWYG visual designer | Local desktop editor with palette, drag-and-drop canvas, property inspector, and live preview | P2 | XL | Shipped (v1) |
 
-### Status legend and evidence (2026-09-14)
+### Status legend and evidence (reviewed 2026-10-02)
 
-`docs/backlog.md` is the live source of task state; the statuses above summarize
-it. **Shipped** means the milestone core landed and was verified; **In
-progress** means implementation or evidence is partial; **Planned** means no
+`docs/backlog.md` is the live source of active task state, while
+`docs/archive/backlog-archive.md` records completed history; the statuses above
+summarize both. **Shipped** means the milestone core landed and was verified;
+**In progress** means implementation or evidence is partial; **Planned** means no
 implementation row has started; **In development** marks the explicitly
 unfinished platform program.
 
-- **M1 — In development:** AppKit core, events, menus, dialogs, and the
-  basic/collection widget catalog shipped (B-178/B-179/B-190/B-191); parity
-  evidence and the table bridge remain open (B-180/B-181/B-200).
-- **M2 — In progress:** theme tokens, overrides, and the Mock contract
-  shipped (B-229); native application and screenshot evidence per lane is
-  open (B-230).
-- **M3 — In progress:** system detection, capability reporting, and
-  `ThemeChanged` implemented (B-231); GTK/macOS runtime lanes pending.
+- **M1 — In development:** the AppKit base and widget coverage are implemented.
+  Cocoa still has screenshot coverage, a `gui_photo_gallery` footer defect, and
+  native runtime smoke work open (B-640, B-641, B-645).
+- **M2 — In progress:** theme tokens, overrides, and native mappings are
+  implemented. Cocoa runtime verification remains part of the active native
+  smoke work (B-645).
+- **M3 — In progress:** system-theme detection, capability reporting, and
+  `ThemeChanged` are implemented. Cocoa runtime verification remains part of the
+  active native smoke work (B-645).
 - **M4 — Shipped:** bounded `UiProxy` command channel, wake hooks, and drain
   semantics (B-149).
 - **M5 — In progress:** observable `Signal` store plus one-way `Bindings`
@@ -56,20 +58,17 @@ unfinished platform program.
   deferred until the IME echo rules settle.
 - **M6 — Shipped:** locale chains, catalogs, plural rules, and number/date
   formatting (B-184).
-- **M7 — In progress:** accessibility model, Win32 UIA/MSAA objects,
-  focus/tab-order model, and Win32 focus application shipped
-  (B-204/B-206/B-221/B-223/B-224); GTK AT-SPI and Cocoa NSAccessibility
-  evidence open (B-205/B-207).
+- **M7 — Shipped:** the accessibility model, native accessibility bridges, and
+  focus/tab-order application are implemented. Wider UI Automation support
+  remains future scope.
 - **M8 — Shipped:** the declarative `ui!` macro (B-151) with per-node attributes and the `menu!` menu-bar macro (B-260), plus `Signal::update`;
   two-way text binding stays deliberately deferred until the IME echo rules settle.
 - **M9 — Shipped:** versioned design JSON with validation and the live
   preview pipeline (B-055/B-057/B-059).
-- **M10 — In progress:** screenshot manifest/gallery verification and
-  canvas paint-evidence harness shipped (B-006/B-203); golden-image
-  baselines open (B-329).
-- **M11 — In progress:** tooltips on every backend (B-018/B-051) and stock
-  art/DPI variants (B-232) shipped; cursor styles and indeterminate
-  progress open (B-275/B-276).
+- **M10 — Shipped:** screenshot manifest/gallery verification, canvas paint
+  evidence, and golden-image regression baselines are in place.
+- **M11 — Shipped:** tooltips, stock art/DPI variants, cursor styles, and
+  indeterminate progress are implemented across the supported backends.
 - **M12 — Planned:** timers, transitions, and animated images tracked by
   B-163.
 - **M13 — Shipped:** in-app row drag/drop and OS file drops

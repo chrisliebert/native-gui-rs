@@ -80,13 +80,15 @@ An honest three-tier ledger at the tracked version:
 **Shipped and evidenced (desktop core).** The shared model; Mock/GTK4/Win32 lanes
 with the test matrix and screenshots; the example suite including the app-scale
 applications the Part V case studies cover; accessibility metadata with the Win32
-bridge; focus, theming, and art capability models; async proxy; the file-manager,
-paint, gallery, and builder example programs at their documented scopes.
+bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
+capability models; async proxy; the file-manager, paint, gallery, and builder
+example programs at their documented scopes.
 
-**In progress, with named gaps.** Cocoa (skeleton + design + verification workflow);
-advanced-controls families (property model landed; hosting spike proven Mock+Win32;
-GTK hosting pending); DataGrid richness across lanes; tree expansion models;
-accessibility bridges beyond Win32.
+**In progress, with named gaps.** Cocoa (implemented base with remaining screenshot
+coverage, a `gui_photo_gallery` footer defect, and native runtime smoke tracked in
+B-640, B-641, and B-645); advanced-controls families (property model landed;
+hosting spike proven Mock+Win32; GTK hosting pending); DataGrid richness across
+lanes; tree expansion models; broader UI Automation support.
 
 **Planned, not built.** StyledText and WebView engines; UIA adoption;
 the builder's code-export tiers; anything a reader cannot find a row for in
@@ -163,8 +165,9 @@ know exactly what that contract is, what it covers, and what it does not.
   kill criteria.
 - Desktop focus: mobile targets (Android, iOS) are permanently excluded to protect
   dense workstation ergonomics and true OS control fidelity.
-- Maturity ledger: shipped (desktop core), in progress (Cocoa, advanced families),
-  planned (engines, UIA) — anything not in the backlog with a source is
+- Maturity ledger: shipped (desktop core and native accessibility bridges), in
+  progress (Cocoa verification, advanced families), planned (engines, wider UIA)
+  — anything not in the backlog with a source is
   imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.

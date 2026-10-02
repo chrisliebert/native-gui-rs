@@ -1,22 +1,22 @@
 # Strategy Document: WYSIWYG Builder, 2026-2031
 
-> **Date:** 2026-09-13 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
+> **Date:** 2026-09-13 | **Source review:** 2026-10-02 | **Time horizon:** 2026 Q4 through 2031 Q3 | **Confidence band:** M | **Next review:** 2026-12-15
 >
 > **Scope note:** This is a long-range improvement strategy for the WYSIWYG visual designer (GH-035 / M16), not a commitment that overrides current v1 priorities. The v1 design in [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md) (rev r5) remains the implementation baseline for M16.2-M16.4; this plan starts where that design hands off and covers feature ingestion, UI/UX quality, and productization across five years.
 >
 > **Execution note:** Use the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md) for agent lanes and file ownership (builder work runs in the W4 adopter lane plus W10 example/docs lanes). The [Advanced Controls five-year plan](advanced-controls-five-year-plan.md) owns PropertyGrid/ StyledText engineering and schedules the inspector migration; the [Mobile Platform five-year plan](../platforms/mobile-platform-five-year-plan.md) is explicitly out of scope here.
 >
-> **Capacity note:** Engineering owned by other programs (PropertyGrid, StyledText, the Canvas drawing program B-118-B-131, native accessibility/ theming mappings, mobile) is **not counted** in this plan's investment totals. Only builder-side integration, UX, quality, and release work is counted.
+> **Capacity note:** Engineering owned by other programs (PropertyGrid, StyledText, shared Canvas platform work, native accessibility/theming mappings, mobile) is **not counted** in this plan's investment totals. Only builder-side integration, UX, quality, and release work is counted.
 
 ---
 
 ## Executive Summary
 
-The WYSIWYG designer already exists as a working first cut: a retained `Canvas` scene projected from a pure-Rust `DesignDocument`, palette placement, hit-test selection, undo/redo, JSON round-trip, a hand-built property inspector, a widget tree, and a live preview, proven headlessly by an 11-scenario Mock walkthrough. It is a flagship dogfood app and the designated first adopter for PropertyGrid.
+The WYSIWYG designer's v1 core is shipped: a retained `Canvas` scene projected from a pure-Rust `DesignDocument`, palette placement, hit-test selection, undo/redo, JSON round-trip, a hand-built property inspector, a widget tree, and a live preview, proven headlessly by an 11-scenario Mock walkthrough. It is a flagship dogfood app and the designated first adopter for PropertyGrid.
 
-It is not yet the tool its own design promises. The commands/interaction row (B-056) has been claimed without an update since 2026-09-07, so M16 cannot close; the inspector is composed from primitive widgets pending PropertyGrid; drag-onto-container reparenting waits on M13; preview refresh is full-rebuild; code generation is deferred to v2; the Canvas program (B-118-B-131) has not yet delivered images, text, zoom, damage-driven rendering, or export; and current Win32 captures show pane-level layout defects (B-252) that would embarrass a flagship tool.
+The shipped core does not yet meet the full long-range vision. The inspector still uses primitive widgets pending PropertyGrid, and the editor has no drag-to-container reparent gesture even though its command model supports reparenting; this is builder-specific work, not a dependency on the library's file drag-and-drop milestone. Preview updates now patch supported command batches, with a full rebuild for document replacement. Code generation remains deferred to v2. The Canvas API and parity contracts are documented, but they do not imply equal renderer support: text is rendered, image primitives are supported by Cocoa and refused with typed errors by GTK4 and Win32, while editor zoom and Canvas damage/export remain future work. The specific Win32 layout, themed-label, and stale-gallery defects from the September review were resolved and archived.
 
-The recommended five-year shape is: **finish and harden the M16 core first, then run a permanent feature-ingestion pipeline that keeps the builder within one quarter of every portable library capability, wrapped in a rigorous, measured UI/UX quality program (WCAG 2.2 AA, keyboard-only parity, heuristic and usability evidence, performance and visual-regression budgets), with code generation, templates, and components gated in only after the quality baseline holds.**
+The recommended five-year shape is: **harden the shipped M16 core, then run a permanent feature-ingestion pipeline that keeps the builder within one quarter of every portable library capability, wrapped in a rigorous, measured UI/UX quality program (WCAG 2.2 AA, keyboard-only parity, heuristic and usability evidence, performance and visual-regression budgets), with code generation, templates, and components gated in only after the quality baseline holds.**
 
 The plan requires **6.5 planned engineer-years** across five bets, delivered by a reference team of **2.0 engineering FTE plus part-time design/accessibility review**. The current one-engineer baseline supplies 3.5 planned engineer-years, leaving a 3.0 engineer-year gap. If the gap is not closed, the reduced plan keeps the core, the ingestion pipeline, and the quality baseline, and drops code generation and the component library.
 
@@ -34,8 +34,8 @@ The plan requires **6.5 planned engineer-years** across five bets, delivered by 
 
 | Check | Result | Consequence |
 |---|---|---|
-| Problem defined | Pass | GH-035 promises palette, drag-and-drop canvas, inspector, live preview, and JSON round-trip; the current shell has all five in first-cut form but incomplete interaction, no auto-refresh, and no export |
-| Product baseline known | Pass | `docs/design/wysiwyg-editor-design.md` r5, backlog split B-054-B-060 (B-055/B-057/B-058/B-059/B-060 done; B-056 claimed but stale), Mock walkthrough with 11 scenarios, gallery captures on Win32/Linux |
+| Problem defined | Pass | GH-035 promises palette, drag-and-drop canvas, inspector, live preview, and JSON round-trip; the shipped v1 shell delivers these in first-cut form, with builder-specific reparenting, PropertyGrid migration, and export remaining strategic work |
+| Product baseline known | Pass | `docs/design/wysiwyg-editor-design.md` r5; the B-054-B-060 delivery split is complete, including B-056 (archived as done); Mock walkthrough with 11 scenarios and gallery captures on Win32/Linux |
 | Market/customer evidence | Partial | Internal adopters only: file manager, batch apps, and the PRDs reuse the same core patterns; no external design-tool user research exists (T6). Treat demand for code generation and components as unvalidated until the Year 2 disconfirming check |
 | Resource constraints known | Pass | PRD records one engineer plus part-time review; the reference team for this plan is 2.0 FTE plus reviewers, additive to the advanced-controls/mobile reference teams |
 | Company strategy alignment | Partial | GH-035 is P1 in `prd.md`, but the editor is a local example app, not a commercial product; quality investment must pay back through library dogfooding, app-team adoption, and marketing credibility |
@@ -44,11 +44,11 @@ The plan requires **6.5 planned engineer-years** across five bets, delivered by 
 
 - The editor core exists and is headless: `examples/common/wysiwyg_editor/` holds `document.rs`, `json.rs` (unit-tested), `commands.rs`, `interaction.rs`, `preview.rs`; `examples/mock_wysiwyg_editor.rs` runs 11 scenarios as the L1 oracle.
 - The shell exists: `gui_wysiwyg_editor` renders the grid, node frames, selection, and eight handles through `CanvasScene`, places via palette arming, and selects via `hit_test` (B-059).
-- The library seams it needs are real: `WidgetKind::Canvas` + `Ui::set_canvas_scene`, pointer/keyboard `UiEvent`s, and `Ui::reparent` are implemented (B-054, B-057, B-058).
-- Canvas truth is incomplete: the Win32 paint path landed (B-201) but GTK still injects a white background and an 8 px grid, and silently skips Image primitives (B-202); no per-native-cell paint-evidence harness exists (B-203).
+- The library seams it needs are real: `WidgetKind::Canvas` + `Ui::set_canvas_scene`, pointer/keyboard `UiEvent`s, and `Ui::reparent` are implemented; the editor command model also supports undoable reparenting, but the shell does not yet expose a drag-to-container gesture.
+- Canvas truth and evidence work have landed: GTK no longer injects a white background or grid, and unsupported image primitives are rejected rather than silently skipped; native paint-evidence harnesses cover show, replacement, invalidation, and resize. Renderer support still varies by backend, and zoom, damage optimization, and export remain future scope.
 - The inspector is temporary: the advanced-controls plan replaces it with PropertyGrid (B-071-B-076; migration is a B-076 deliverable, gated at the Y3 GA), and the editor's toolbar is slated to migrate to `Toolbar` in B-099.
 - Quality infrastructure exists to build on: generated screenshot manifest + gallery verification, the `gallery-review` skill, L0-L4 test taxonomy, and the `add-widget` skill's parity checklist.
-- Current visual quality has open defects on the flagship lanes: Win32 pane layout regressions (B-252), themed static contrast (B-253), and stale assets (B-254). The builder is not exempt from these.
+- The specific Win32 pane-layout, themed-label-contrast, and stale-gallery defects from the September review are resolved in the archived completion evidence. The 2026-10-02 active backlog has no open builder-specific visual-defect row; continue the standard capture and gallery review.
 
 ### Local hypothesis and disconfirming check
 
@@ -421,9 +421,9 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 
 | Risk | Likelihood | Impact | Mitigation | Trigger to act |
 |---|---|---|---|---|
-| B-056 stays stale; M16 never closes | M | H | Take over per backlog rule 4 after the 24-hour window; make it the Y1 Q1 gate | No update at the next review |
+| The shipped core regresses against its acceptance scenarios | M | H | Keep the Mock walkthrough and example-target tests in the quality gate | Any acceptance scenario fails |
 | Builder drifts behind the library | M | H | One-quarter SLA + generated coverage ledger with a failing Mock test | A `WidgetKind` without coverage for a full quarter |
-| Canvas program slips, blocking visual truth | M | H | Typed fallbacks everywhere; quality gates that depend on canvas truth are sequenced after its delivery | B-125/B-126/B-127 slip one quarter |
+| Future Canvas renderer work slips, blocking planned visual features | M | H | Preserve typed fallbacks and sequence dependent quality gates after implementation | An adopted Canvas implementation milestone slips one quarter |
 | Accessibility retrofit proves expensive | L-M | H | Adopt the landed library model early; freeze features at any severity-1 finding | Audit finding at any gate |
 | Capacity never reaches reference team | M | H | Reduced plan: core + ingestion + quality baseline only; drop Bet 4 first | Capacity below 1.5 FTE for two consecutive quarters |
 | Quality metrics become ceremony | M | M | Reuse existing capture/gallery tooling; kill the report before letting it lag | Report lags reality by two quarters |
@@ -480,7 +480,7 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 
 | Trigger | Re-assess | Timeline |
 |---|---|---|
-| B-056 stale beyond one sprint or taken over unsuccessfully | Core bet scope, sequence, and the Y1 gates | Immediate |
+| A builder core acceptance criterion regresses or remains unmet beyond one sprint | Core bet scope, sequence, and the Y1 gates | Immediate |
 | Accessibility audit finds a severity-1 defect | Feature freeze and Bet 3 plan | Immediate |
 | Canvas program slips more than one quarter | Bet 3 visual-truth gates and Bet 1 preview work | Next monthly review |
 | Year 2 Q2 disconfirming check fails | Bet 4 scope (codegen/components) and external framing | Immediate |
@@ -496,13 +496,13 @@ The epic closes only when the WYS-F and WYS-UX groups are green per the quarterl
 
 - [PRD](../../prd.md): GH-035 acceptance criteria, Phase 3 sequencing, capacity note, non-goals - T1 internal source, reviewed 2026-09-13.
 - [WYSIWYG Editor Design](../design/wysiwyg-editor-design.md): architecture, interaction contract, JSON schema, testing strategy, v2 open questions - T1 baseline, reviewed 2026-09-13.
-- [Backlog](../backlog.md): B-029 epic, B-054-B-060 history, B-056 stale claim, B-071-B-076 PropertyGrid, B-118-B-131 Canvas program, B-201-B-203 canvas truth, B-204-B-208/B-221-B-228 a11y/focus, B-229-B-232 theming, B-256-B-263 DX, B-264-B-278 single-capability rows, B-252-B-254 gallery defects - T1 working log, reviewed 2026-09-13.
+- [Backlog](../backlog.md) and [backlog archive](../archive/backlog-archive.md): active work remains in the backlog; completed B-056, B-118-B-131, and B-252-B-254 history is in the archive. The 2026-10-02 review found no active builder-specific row for those completed items.
 - [Advanced Controls Five-Year Plan](advanced-controls-five-year-plan.md): PropertyGrid migration gate, capability manifests, capacity conventions - T1 companion strategy, reviewed 2026-09-13.
 - [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md): W4 adopter lane, file ownership, sprint shape - T1 execution model, reviewed 2026-09-13.
-- [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-09-13.
+- [Product Improvements Roadmap](product-improvements-roadmap.md): M8-M16 milestone context and Phase 3 execution order - T1, reviewed 2026-10-02.
 - [Widget Expansion Roadmap](widget-expansion-roadmap.md): doc-first rule and WYSIWYG support section - T1, reviewed 2026-09-13.
 - [Testing Matrix](../quality/testing-matrix.md), [Test Plan](../quality/test-plan.md), [Backend Development](../guides/backend-development.md) - T1 verification lanes and conventions, reviewed 2026-09-13.
-- `examples/common/wysiwyg_editor/`, `examples/gui_wysiwyg_editor.rs`, `examples/mock_wysiwyg_editor.rs` - T1 implementation, reviewed 2026-09-13.
+- `examples/common/wysiwyg_editor/`, `examples/gui_wysiwyg_editor.rs`, `examples/mock_wysiwyg_editor.rs` - T1 implementation and current preview/interaction behavior, reviewed 2026-10-02.
 - [Gallery Review skill](../../.github/skills/gallery-review/SKILL.md), [Add Widget skill](../../.github/skills/add-widget/SKILL.md) - T1 quality/pipeline tooling, reviewed 2026-09-13.
 
 ### External references

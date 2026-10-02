@@ -1365,15 +1365,22 @@ fn image_cover_source_rect(image_size: NSSize, bounds_size: NSSize) -> Option<NS
     let bounds_aspect = bounds_size.width / bounds_size.height;
     let (x, y, width, height) = if image_aspect > bounds_aspect {
         let width = image_size.height * bounds_aspect;
-        ((image_size.width - width) / 2.0, 0.0, width, image_size.height)
+        (
+            (image_size.width - width) / 2.0,
+            0.0,
+            width,
+            image_size.height,
+        )
     } else {
         let height = image_size.width / bounds_aspect;
-        (0.0, (image_size.height - height) / 2.0, image_size.width, height)
+        (
+            0.0,
+            (image_size.height - height) / 2.0,
+            image_size.width,
+            height,
+        )
     };
-    Some(NSRect::new(
-        NSPoint::new(x, y),
-        NSSize::new(width, height),
-    ))
+    Some(NSRect::new(NSPoint::new(x, y), NSSize::new(width, height)))
 }
 
 // ---------------------------------------------------------------------------
@@ -2226,11 +2233,8 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         release_object(tip);
     }
     if tool.display != ToolDisplay::TextOnly {
-        if let Some(name) = tool.icon.and_then(cocoa_image_name) {
-            let name = make_nsstring(name);
-            let image: id = msg_send![class!(NSImage), imageNamed: name];
-            release_object(name);
-            if image != nil {
+        if let Some(role) = tool.icon {
+            if let Some(image) = unsafe { cocoa_stock_image(role) } {
                 let _: () = msg_send![item, setImage: image];
             }
         }
@@ -3919,16 +3923,39 @@ impl MacosBackend {
                 entry.view,
                 setFrameSize: NSSize::new(width as f64, height as f64)
             ];
-            if entry.scroll_vertical {
-                let clip_view: id = msg_send![scroll_view, contentView];
-                let bounds: NSRect = msg_send![clip_view, bounds];
-                let top = (height - entry.frame.height).max(0) as f64;
-                let _: () = msg_send![
-                    clip_view,
-                    scrollToPoint: NSPoint::new(bounds.origin.x, top)
-                ];
-                let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
-            }
+            let clip_view: id = msg_send![scroll_view, contentView];
+            let bounds: NSRect = msg_send![clip_view, bounds];
+            let max_x = (width as f64 - bounds.size.width).max(0.0);
+            let max_y = (height as f64 - bounds.size.height).max(0.0);
+            let point = NSPoint::new(
+                bounds.origin.x.clamp(0.0, max_x),
+                bounds.origin.y.clamp(0.0, max_y),
+            );
+            let _: () = msg_send![clip_view, scrollToPoint: point];
+            let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
+        }
+    }
+
+    fn scroll_container_to_top(&self, widget_id: WidgetId) {
+        let Some(entry) = self.widgets.get(&widget_id) else {
+            return;
+        };
+        let Some(scroll_view) = entry.scroll_view else {
+            return;
+        };
+        if !entry.scroll_vertical {
+            return;
+        }
+        unsafe {
+            let clip_view: id = msg_send![scroll_view, contentView];
+            let bounds: NSRect = msg_send![clip_view, bounds];
+            let document_frame: NSRect = msg_send![entry.view, frame];
+            let top = (document_frame.size.height - bounds.size.height).max(0.0);
+            let _: () = msg_send![
+                clip_view,
+                scrollToPoint: NSPoint::new(bounds.origin.x, top)
+            ];
+            let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
         }
     }
 
@@ -5955,6 +5982,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.scroll_view)
         };
         let enabled = vertical || horizontal;
+        let scroll_vertical_was_enabled = self.native(widget_id)?.scroll_vertical;
         if enabled && existing_scroll.is_none() {
             let frame = self.native(widget_id)?.frame;
             let rect = NSRect::new(
@@ -6020,6 +6048,9 @@ impl Backend for MacosBackend {
             entry.scroll_horizontal = horizontal;
         }
         self.apply_frame(widget_id);
+        if vertical && !scroll_vertical_was_enabled {
+            self.scroll_container_to_top(widget_id);
+        }
         Ok(())
     }
 
@@ -6115,8 +6146,11 @@ impl Backend for MacosBackend {
     }
 
     fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
-        let child_view = self.native(child)?.view;
-        unsafe { let _: () = msg_send![child_view, removeFromSuperview]; };
+        let child_entry = self.native(child)?;
+        let child_view = child_entry.scroll_view.unwrap_or(child_entry.view);
+        unsafe {
+            let _: () = msg_send![child_view, removeFromSuperview];
+        };
         self.attach_view(new_parent, child)
     }
 
@@ -6563,27 +6597,33 @@ mod tests {
             height: 90,
         }];
 
-        assert_eq!(scroll_document_size(viewport, &children, true, true), (145, 110));
-        assert_eq!(scroll_document_size(viewport, &children, true, false), (100, 110));
-        assert_eq!(scroll_document_size(viewport, &children, false, true), (145, 80));
-        assert_eq!(scroll_document_size(viewport, &children, false, false), (100, 80));
+        assert_eq!(
+            scroll_document_size(viewport, &children, true, true),
+            (145, 110)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, true, false),
+            (100, 110)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, false, true),
+            (145, 80)
+        );
+        assert_eq!(
+            scroll_document_size(viewport, &children, false, false),
+            (100, 80)
+        );
     }
 
     #[test]
     fn cover_source_rect_crops_the_overflowing_image_axis() {
-        let wide = image_cover_source_rect(
-            NSSize::new(200.0, 100.0),
-            NSSize::new(100.0, 100.0),
-        )
-        .expect("positive image and bounds sizes");
+        let wide = image_cover_source_rect(NSSize::new(200.0, 100.0), NSSize::new(100.0, 100.0))
+            .expect("positive image and bounds sizes");
         assert_eq!(wide.origin, NSPoint::new(50.0, 0.0));
         assert_eq!(wide.size, NSSize::new(100.0, 100.0));
 
-        let tall = image_cover_source_rect(
-            NSSize::new(100.0, 200.0),
-            NSSize::new(100.0, 100.0),
-        )
-        .expect("positive image and bounds sizes");
+        let tall = image_cover_source_rect(NSSize::new(100.0, 200.0), NSSize::new(100.0, 100.0))
+            .expect("positive image and bounds sizes");
         assert_eq!(tall.origin, NSPoint::new(0.0, 50.0));
         assert_eq!(tall.size, NSSize::new(100.0, 100.0));
     }
@@ -7122,6 +7162,29 @@ mod tests {
                     assert_eq!((width, height), (16, 16), "{role:?}");
                     assert!(has_visible(&pixels), "{role:?} decoded fully transparent");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn toolbar_items_use_the_native_stock_icon_resolver() {
+        let _guard = class_registration_guard();
+
+        unsafe {
+            for (index, role) in [
+                IconRole::NavigateBack,
+                IconRole::NavigateForward,
+                IconRole::NavigateUp,
+                IconRole::Home,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let tool = ToolSpec::new(ToolId(index as u64 + 1), "Navigate").with_icon(role);
+                let item = make_toolbar_item(WidgetId(1), &tool);
+                assert!(!item.is_null(), "{role:?} toolbar item was not created");
+                let image: id = msg_send![item, image];
+                assert!(!image.is_null(), "{role:?} toolbar item has no image");
             }
         }
     }

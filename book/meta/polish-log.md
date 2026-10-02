@@ -1,5 +1,25 @@
 # Polish Log
 
+## Pass 91 — Cocoa toolbar icons use the stock-art resolver (2026-10-02)
+
+- Scope: `src/backend/macos_cocoa.rs`,
+  `book/part-2-building-applications/ch-12-themes-styling-artprov.md`,
+  `book/part-3-backends/ch-21-cocoa-backend.md`, `CHANGELOG.md`,
+  `book/meta/polish-log.md`.
+- Changes: Routed Cocoa `NSToolbarItem` icons through the same SF Symbol-first,
+  named-image-fallback resolver as the native stock-art API. The prior toolbar
+  path queried only legacy AppKit image names, so newer navigation roles could
+  silently receive no image. Added a Cocoa test that verifies the file-manager
+  navigation roles attach images to actual toolbar items; documented the shared
+  resolution path in Chapters 12 and 21.
+- Verification: `cargo test --features cocoa-backend` passed (330 unit tests,
+  37 functional tests, and 11 doc tests); default and Cocoa-feature example
+  checks passed; Apple-target library, examples, tests, and clippy checks passed;
+  `git diff --check` passed. `check_book.py` still reports 9 existing structural
+  issues in Chapters 21, 24, 30, and 40. Workspace `cargo fmt --check` also
+  reports formatting drift across unrelated files.
+- Trigger: User report that the macOS file-manager toolbar art was invalid.
+
 ## Pass 90 — Chapter 40 Security Considerations authored in Part IV (B-620, 2026-10-01)
 
 - Scope: `book/part-4-quality/ch-40-security-considerations.md` (NEW), `book/SUMMARY.md`, `book/meta/OUTLINE.md`, `book/meta/SOURCES.md`, `book/meta/polish-log.md`.
@@ -1361,6 +1381,31 @@ focus, and its fixes are intentional and listed.
 
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
+
+### 2026-10-02 — Roadmap and Cocoa maturity refresh (B-642)
+
+- Files: `docs/roadmaps/product-improvements-roadmap.md`, Chapter 35, and this log.
+- Trigger: completed milestone work was still described as open; current Cocoa
+  follow-ups are now identified only by active backlog rows.
+- Changes: refreshed M1-M3 and M7/M10/M11 status notes, updated Chapter 35's
+  accessibility and Cocoa maturity summary, and verified its page count remains
+  5.0 pp in `book/meta/OUTLINE.md`.
+- Verification: `scripts/check_backlog.py` passed (17 rows, 0 issues or warnings);
+  `scripts/check_mojibake.py` passed (255 files); `git diff --check` passed.
+  `scripts/check_book.py --pages` found 9 existing issues in unrelated chapters
+  and Chapter 40; Chapter 35 passed its structure/link checks at 1,514 words.
+
+### 2026-10-02 — Cocoa container scrolling and image-fit sync (B-638)
+
+- Files: Chapter 8, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: Cocoa now applies container scroll flags through `NSScrollView` and supports
+  `ImageFit::Cover` with a centered crop; gap and padding are already applied by shared
+  Taffy layout.
+- Changes: documented the Cocoa layout mapping and removed `Cover` from the unsupported
+  capability list. No screenshot sign-off is claimed while L1 owns captures.
+- Verification: Cocoa `cargo check --features cocoa-backend --all-targets`, library
+  tests (329 passed), and Clippy (`-D warnings`) passed; `scripts/check_book.py --pages`
+  reported the repository's existing nine unrelated book hygiene issues.
 
 ### 2026-09-27 — Removed the "honest/honestly/honesty" rhetorical crutch (B-595)
 
