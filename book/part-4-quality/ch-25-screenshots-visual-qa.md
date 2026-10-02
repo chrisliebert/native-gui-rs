@@ -22,6 +22,7 @@ human review process that closes the loop.
 ```bash
 # Prerequisites: libgtk-4-dev, xvfb, imagemagick
 bash scripts/capture_gui_widget_screenshots.sh
+python scripts/update_screenshot_gallery.py
 bash scripts/verify_screenshot_manifest.sh
 ```
 
@@ -36,7 +37,8 @@ The capture script's job, in order:
    into their own folder — the docs
    reorganization (`B-065`) separated *evidence logs* from *canonical assets*
    deliberately.
-4. Emit capture metadata, then run `scripts/update_screenshot_gallery.py` to
+4. Emit capture metadata. After the widget-only script, run
+   `scripts/update_screenshot_gallery.py` to
    refresh the shared manifest, the legacy GTK widget manifest, the gallery,
    and the generated examples-index tables. Verification must follow generation;
    a successful capture command alone is not the final gate.

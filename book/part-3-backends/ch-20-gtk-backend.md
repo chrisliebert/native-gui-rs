@@ -47,7 +47,7 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `Separator` | `gtk::Separator` | — |
 | `Tabs` | `gtk::Notebook` | `switch-page` → `SelectionChanged` |
 | `Image` | `gtk::Picture` | — |
-| `DatePicker` | `gtk::Entry` (formatted) | `changed` → `DateChanged` |
+| `DatePicker` | `gtk::MenuButton` with a `gtk::Popover` / `gtk::Calendar` | `day-selected` → `DateChanged` |
 | `LinkLabel` | `gtk::LinkButton` | `clicked`/activation → `LinkActivated` |
 | `ListView` | `gtk::ListBox` | `row-selected` → `SelectionChanged` |
 | `TreeView` | `gtk::ListBox` with indented rows | `row-selected` → `SelectionChanged` |
@@ -196,7 +196,7 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `clicked` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
 | `toggled` | CheckButton (checkbox/radio) | `Toggled { checked }` |
 | `value-changed` | Scale, SpinButton | `ValueChanged { value }` |
-| `changed` | Entry (date form) | `DateChanged` |
+| `day-selected` | Calendar (DatePicker popover) | `DateChanged { iso_date }`; matching programmatic sync is silent |
 | `selected` | DropDown (ComboBox) | `SelectionChanged { selected, index }` |
 | `changed` (text) | Entry, TextView buffer | `TextChanged { text }` |
 | `activate` | Entry | `TextSubmitted { text }` |

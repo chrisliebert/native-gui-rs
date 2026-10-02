@@ -273,7 +273,10 @@ flowchart TD
 
 ### Event lifecycle
 
-Native callbacks are normalized into `UiEvent`s by the backend, then drained by `Ui::dispatch_events` (non-blocking) or `Ui::run_until_closed` (blocking until `WindowClosed`). 
+Native callbacks are normalized into `UiEvent`s by the backend, then drained by
+`Ui::dispatch_events` (non-blocking) or `Ui::run_until_closed` (blocking until
+`WindowClosed`). Before invoking your handler, dispatch updates focus state,
+recomputes registered layout roots on resize, and runs registered callbacks.
 
 ```mermaid
 sequenceDiagram

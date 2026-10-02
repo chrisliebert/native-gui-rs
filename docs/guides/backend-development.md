@@ -168,9 +168,9 @@ object pointers and explicit retain/release helpers.
 `apply_frame` flips against the parent height, and the canvas view overrides
 `isFlipped` so scene coordinates apply directly.
 
-**Runtime classes.** `NGRSActionTarget` (ivars: kind/first/second) handles
+**Runtime classes.** `NRGActionTarget` (ivars: kind/first/second) handles
 button clicks, menu items, links, file choosers, and alert dialogs;
-`NGRSWindowDelegate` reports close/resize; `NGRSCanvasView` replays
+`NRGWindowDelegate` reports close/resize; `NRGCanvasView` replays
 `CanvasScene` in `drawRect:`. AppKit stores targets and delegates **weakly**,
 so the backend retains them in `event_object`/`menu_item_targets` and releases
 them on `remove`/drop.

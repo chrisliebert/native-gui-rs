@@ -4390,9 +4390,12 @@ impl MacosBackend {
                     "macOS backend: NSApplication could not be created".to_owned(),
                 ));
             }
-            let _: bool =
-                msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
-            let _: () = msg_send![app, finishLaunching];
+            static FINISHED_LAUNCHING: AtomicBool = AtomicBool::new(false);
+            if !FINISHED_LAUNCHING.swap(true, Ordering::SeqCst) {
+                let _: bool =
+                    msg_send![app, setActivationPolicy: NSApplicationActivationPolicy::Regular];
+                let _: () = msg_send![app, finishLaunching];
+            }
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
             // Observe the system appearance so `UiEvent::ThemeChanged` fires
             // when the user flips light/dark (CAP-004c).
