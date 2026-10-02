@@ -767,8 +767,9 @@ pub trait Backend: TextMeasure {
 
 type WindowResizeCallback = Box<dyn FnMut(i32, i32)>;
 
-/// Minimum height for a `Tabs` widget strip (B-657), ensuring empty tab pages
-/// do not collapse the tab bar to zero height.
+/// Fallback minimum height for a `Tabs` widget strip (B-657, B-662), ensuring empty
+/// tab pages do not collapse the tab bar to zero height when the backend does not
+/// provide a natural size measurement.
 pub const MIN_TABS_HEIGHT: f32 = 30.0;
 
 /// Cross-platform UI manager over a concrete backend implementation.
@@ -928,7 +929,8 @@ impl<B: Backend> Ui<B> {
             style.display = taffy::style::Display::None;
         }
         if kind == WidgetKind::Tabs {
-            style.min_size.height = taffy::style::LengthPercentageAuto::length(MIN_TABS_HEIGHT);
+            let min_tabs_h = self.min_tabs_height(id);
+            style.min_size.height = taffy::style::LengthPercentageAuto::length(min_tabs_h);
         }
         let node = self.taffy.new_leaf(style).unwrap();
         self.taffy_nodes.insert(id, node);
@@ -1314,7 +1316,26 @@ impl<B: Backend> Ui<B> {
     pub fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::TabItems)?;
         spec.tab_items = items.to_vec();
+        self.invalidate_layout(widget_id);
         self.backend.set_tab_items(widget_id, items)
+    }
+
+    /// Resolves the dynamic minimum height floor for a `Tabs` widget strip (B-657, B-662).
+    ///
+    /// If the backend provides a positive natural height for the widget (e.g.
+    /// measured tab strip typography, platform theme metrics, or DPI-scaled tab buttons),
+    /// that height is used as the floor. Otherwise, falls back to [`MIN_TABS_HEIGHT`] (30.0 pt).
+    pub fn min_tabs_height(&self, widget_id: WidgetId) -> f32 {
+        self.backend
+            .natural_size(widget_id)
+            .map(|(_, h)| h as f32)
+            .filter(|h| *h > 0.0)
+            .unwrap_or(MIN_TABS_HEIGHT)
+    }
+
+    /// Alias for [`Self::min_tabs_height`] for ergonomic naming.
+    pub fn tabs_min_height(&self, widget_id: WidgetId) -> f32 {
+        self.min_tabs_height(widget_id)
     }
 
     /// Sets multiple selected indices for multi-select list/tree widgets.
@@ -2502,7 +2523,7 @@ impl<B: Backend> Ui<B> {
                 changed = true;
             }
             let min_height = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
-                MIN_TABS_HEIGHT
+                self.min_tabs_height(id)
             } else {
                 0.0
             };
@@ -7858,5 +7879,347 @@ mod tests {
             "following widget y offset must remain >= tabs minimum height with empty pages, got {}",
             following_y_pages
         );
+    }
+
+    #[derive(Debug, Default)]
+    struct CustomMeasuringBackend {
+        inner: MockBackend,
+        tabs_natural_height: Option<i32>,
+    }
+
+    impl std::ops::Deref for CustomMeasuringBackend {
+        type Target = MockBackend;
+        fn deref(&self) -> &Self::Target {
+            &self.inner
+        }
+    }
+
+    impl std::ops::DerefMut for CustomMeasuringBackend {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.inner
+        }
+    }
+
+    impl TextMeasure for CustomMeasuringBackend {
+        fn measure_text(
+            &self,
+            widget_id: crate::widgets::WidgetId,
+            known_dimensions: taffy::geometry::Size<Option<f32>>,
+            available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
+        ) -> Option<taffy::geometry::Size<f32>> {
+            self.inner.measure_text(widget_id, known_dimensions, available_space)
+        }
+    }
+
+    impl Backend for CustomMeasuringBackend {
+        type NativeHandle = <MockBackend as Backend>::NativeHandle;
+
+        fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+            if let Some(h) = self.tabs_natural_height {
+                if self.inner.created.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                    return Some((200, h));
+                }
+            }
+            self.inner.natural_size(widget_id)
+        }
+
+        fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+            self.inner.create_widget(spec)
+        }
+        fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.create_menu(menu_id)
+        }
+        fn add_submenu(
+            &mut self,
+            parent_id: MenuId,
+            submenu_id: MenuId,
+            slot_id: MenuItemId,
+            text: &str,
+        ) -> GuiResult<()> {
+            self.inner.add_submenu(parent_id, submenu_id, slot_id, text)
+        }
+        fn create_menu_item(
+            &mut self,
+            menu_id: MenuId,
+            item_id: MenuItemId,
+            text: &str,
+            shortcut: Option<&str>,
+        ) -> GuiResult<()> {
+            self.inner.create_menu_item(menu_id, item_id, text, shortcut)
+        }
+        fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.attach_menu_to_window(window_id, menu_id)
+        }
+        fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.attach_context_menu(widget_id, menu_id)
+        }
+        fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+            self.inner.set_text(widget_id, text)
+        }
+        fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+            self.inner.set_checked(widget_id, checked)
+        }
+        fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+            self.inner.set_value(widget_id, value)
+        }
+        fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+            self.inner.set_range(widget_id, min, max)
+        }
+        fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+            self.inner.set_step(widget_id, step)
+        }
+        fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+            self.inner.set_selected_index(widget_id, index)
+        }
+        fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            self.inner.set_tab_items(widget_id, items)
+        }
+        fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+            self.inner.set_selected_indices(widget_id, indices)
+        }
+        fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
+            self.inner.set_row_drag(widget_id, source, target)
+        }
+        fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+            self.inner.set_size(widget_id, width, height)
+        }
+        fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            self.inner.set_data_list_items(widget_id, items)
+        }
+        fn set_data_grid_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
+            self.inner.set_data_grid_rows(widget_id, rows)
+        }
+        fn set_data_grid_model(
+            &mut self,
+            widget_id: WidgetId,
+            model: Box<dyn crate::widgets::DataGridModel>,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_model(widget_id, model)
+        }
+        fn set_data_grid_row_height(
+            &mut self,
+            widget_id: WidgetId,
+            row: usize,
+            height: i32,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_row_height(widget_id, row, height)
+        }
+        fn set_data_grid_col_width(
+            &mut self,
+            widget_id: WidgetId,
+            col: usize,
+            width: i32,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_col_width(widget_id, col, width)
+        }
+        fn set_data_grid_frozen_panes(
+            &mut self,
+            widget_id: WidgetId,
+            rows: usize,
+            cols: usize,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_frozen_panes(widget_id, rows, cols)
+        }
+        fn set_data_grid_selection(
+            &mut self,
+            widget_id: WidgetId,
+            selection: &[(usize, usize)],
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_selection(widget_id, selection)
+        }
+        fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+            self.inner.set_tree_items(widget_id, items)
+        }
+        fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+            self.inner.set_position(widget_id, x, y)
+        }
+        fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+            self.inner.set_background_color(widget_id, color)
+        }
+        fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+            self.inner.set_alert_level(widget_id, level)
+        }
+        fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+            self.inner.set_image_source(widget_id, source)
+        }
+        fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+            self.inner.set_date_value(widget_id, iso_date)
+        }
+        fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+            self.inner.set_link_url(widget_id, url)
+        }
+        fn set_container_direction(
+            &mut self,
+            widget_id: WidgetId,
+            direction: ContainerDirection,
+        ) -> GuiResult<()> {
+            self.inner.set_container_direction(widget_id, direction)
+        }
+        fn set_container_scroll(
+            &mut self,
+            widget_id: WidgetId,
+            vertical: bool,
+            horizontal: bool,
+        ) -> GuiResult<()> {
+            self.inner.set_container_scroll(widget_id, vertical, horizontal)
+        }
+        fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+            self.inner.set_container_gap(widget_id, gap)
+        }
+        fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+            self.inner.set_container_padding(widget_id, padding)
+        }
+        fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.draw_demo_cube(widget_id)
+        }
+        fn set_canvas_scene(
+            &mut self,
+            widget_id: WidgetId,
+            scene: &crate::CanvasScene,
+        ) -> GuiResult<()> {
+            self.inner.set_canvas_scene(widget_id, scene)
+        }
+        fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
+            self.inner.native_handle(widget_id)
+        }
+        fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+            self.inner.add_child(parent, child)
+        }
+        fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.show(widget_id)
+        }
+        fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.hide(widget_id)
+        }
+        fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.remove(widget_id)
+        }
+        fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+            self.inner.set_enabled(widget_id, enabled)
+        }
+        fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.activate(widget_id)
+        }
+        fn data_dir(&self) -> GuiResult<PathBuf> {
+            self.inner.data_dir()
+        }
+        fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+            self.inner.set_tooltip(widget_id, text)
+        }
+        fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+            self.inner.poll_event()
+        }
+        fn wait_event(&mut self) -> GuiResult<UiEvent> {
+            self.inner.wait_event()
+        }
+        fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+            self.inner.show_confirm_dialog(token, title, message)
+        }
+    }
+
+    #[test]
+    fn taffy_tabs_strip_respects_dynamic_natural_height_from_backend() {
+        // 1. Natural height 44px (e.g. touch/large typography floor)
+        let backend = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(44),
+        };
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let following = ui.create(WidgetKind::Label, Some("below")).expect("label");
+        ui.set_size(following, 200, 20).expect("following size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, tabs).expect("attach tabs");
+        ui.attach(column, following).expect("attach following");
+
+        // Verify min_tabs_height and tabs_min_height return 44.0
+        assert_eq!(ui.min_tabs_height(tabs), 44.0);
+        assert_eq!(ui.tabs_min_height(tabs), 44.0);
+
+        ui.compute_layout(window, 500.0, 400.0).expect("layout pass");
+
+        let tabs_size = ui.widget(tabs).and_then(|spec| spec.size).expect("tabs size");
+        assert!(
+            tabs_size.1 >= 44,
+            "tabs with natural height 44px must preserve dynamic floor (got {})",
+            tabs_size.1
+        );
+        let tabs_node = *ui.taffy_nodes.get(&tabs).expect("taffy node");
+        let tabs_layout = ui.taffy.layout(tabs_node).expect("taffy layout");
+        assert!(
+            tabs_layout.size.height >= 44.0,
+            "taffy layout height must respect 44.0 floor instead of clamping to 30.0 (got {})",
+            tabs_layout.size.height
+        );
+        let following_y = ui.widget(following).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        assert!(
+            following_y >= 44,
+            "following widget y offset must be >= 44 (got {})",
+            following_y
+        );
+
+        // 2. Tabs with empty container pages and 36px natural height
+        let backend36 = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(36),
+        };
+        let mut ui36 = Ui::new(backend36);
+        let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
+        let column36 = ui36.create(WidgetKind::Container, Some("col")).expect("column");
+        ui36.set_container_direction(column36, ContainerDirection::Vertical).expect("vertical");
+
+        let tabs36 = ui36.create(WidgetKind::Tabs, None).expect("tabs");
+        let page1 = ui36.create(WidgetKind::Container, None).expect("page1");
+        let page2 = ui36.create(WidgetKind::Container, None).expect("page2");
+        ui36.attach(tabs36, page1).expect("attach page1");
+        ui36.attach(tabs36, page2).expect("attach page2");
+
+        let following36 = ui36.create(WidgetKind::Label, Some("below")).expect("label");
+        ui36.set_size(following36, 200, 20).expect("following size");
+
+        ui36.attach(window36, column36).expect("attach column");
+        ui36.attach(column36, tabs36).expect("attach tabs");
+        ui36.attach(column36, following36).expect("attach following");
+
+        assert_eq!(ui36.min_tabs_height(tabs36), 36.0);
+        ui36.compute_layout(window36, 500.0, 400.0).expect("layout pass 36");
+
+        let tabs36_size = ui36.widget(tabs36).and_then(|spec| spec.size).expect("tabs size");
+        assert!(
+            tabs36_size.1 >= 36,
+            "tabs with empty pages and 36px natural height must preserve 36px floor (got {})",
+            tabs36_size.1
+        );
+        let following36_y = ui36.widget(following36).and_then(|spec| spec.position).map(|p| p.1).unwrap_or(0);
+        assert!(
+            following36_y >= 36,
+            "following widget y offset must be >= 36 (got {})",
+            following36_y
+        );
+
+        // 3. Fallback when natural size is None or <= 0
+        let backend_none = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: None,
+        };
+        let ui_none = Ui::new(backend_none);
+        let tabs_none = WidgetId(42);
+        assert_eq!(ui_none.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
+
+        let backend_zero = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(0),
+        };
+        let ui_zero = Ui::new(backend_zero);
+        assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
     }
 }

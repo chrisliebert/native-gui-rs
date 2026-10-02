@@ -2,6 +2,8 @@
 use nrg::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use nrg::{GuiError, Ui, WidgetKind};
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+use objc2::msg_send;
 
 /// THEOREM-001b (B-529): Cocoa native contract verification.
 ///
@@ -59,6 +61,305 @@ fn main() {
     separator_and_grid_stacking(&mut ui);
     split_pane_side_by_side(&mut ui);
     empty_surfaces_keep_boundaries(&mut ui);
+    accessibility_attribute_propagation_contract(&mut ui);
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[derive(Debug, PartialEq, Eq)]
+struct LiveAccessibilitySnapshot {
+    label: String,
+    title: String,
+    help: String,
+    role: String,
+    is_element: bool,
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+unsafe fn read_accessibility_snapshot(view: *mut objc2::runtime::AnyObject) -> LiveAccessibilitySnapshot {
+    use objc2::sel;
+
+    let label = nsstring_to_string(msg_send![view, accessibilityLabel]);
+    let title = if msg_send![view, respondsToSelector: sel!(accessibilityTitle)] {
+        nsstring_to_string(msg_send![view, accessibilityTitle])
+    } else {
+        String::new()
+    };
+    let help = nsstring_to_string(msg_send![view, accessibilityHelp]);
+    let role = query_effective_role(view);
+    let is_element: bool = if msg_send![view, respondsToSelector: sel!(isAccessibilityElement)] {
+        msg_send![view, isAccessibilityElement]
+    } else {
+        false
+    };
+
+    LiveAccessibilitySnapshot {
+        label,
+        title,
+        help,
+        role,
+        is_element,
+    }
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+unsafe fn query_effective_role(view: *mut objc2::runtime::AnyObject) -> String {
+    use objc2::sel;
+
+    let direct_role = nsstring_to_string(msg_send![view, accessibilityRole]);
+    if !direct_role.is_empty() && direct_role != "AXUnknown" {
+        return direct_role;
+    }
+    let has_cell: bool = msg_send![view, respondsToSelector: sel!(cell)];
+    if has_cell {
+        let cell: *mut objc2::runtime::AnyObject = msg_send![view, cell];
+        if !cell.is_null() {
+            let cell_role = nsstring_to_string(msg_send![cell, accessibilityRole]);
+            if !cell_role.is_empty() && cell_role != "AXUnknown" {
+                return cell_role;
+            }
+        }
+    }
+    direct_role
+}
+
+/// B-663: Live AppKit accessibility contract assertions.
+///
+/// Verifies that `set_accessible_name` and `set_accessible_description`
+/// map directly to AppKit's live `accessibilityLabel`, `accessibilityHelp`,
+/// and `accessibilityRole`, and that titled controls expose `accessibilityTitle`.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
+    use objc2::class;
+    use objc2::runtime::AnyObject;
+
+    let window_title = "Accessibility Contract Verification Window";
+    let window = ui
+        .create(WidgetKind::Window, Some(window_title))
+        .expect("create window");
+    let button = ui
+        .create(WidgetKind::Button, Some("Submit Form"))
+        .expect("create button");
+    let text_input = ui
+        .create(WidgetKind::TextInput, Some("Initial text"))
+        .expect("create text input");
+    let label = ui
+        .create(WidgetKind::Label, Some("Status message"))
+        .expect("create label");
+    let canvas = ui
+        .create(WidgetKind::Canvas, None)
+        .expect("create canvas");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let link = ui
+        .create(WidgetKind::LinkLabel, Some("Documentation"))
+        .expect("create link");
+
+    // Widget configured with accessibility metadata at creation time via create_with
+    let creation_button = ui
+        .create_with(WidgetKind::Button, |spec| {
+            spec.text = Some("Cancel Action".to_string());
+            spec.accessibility.name = Some("Cancel Button".to_string());
+            spec.accessibility.description =
+                Some("Aborts and rolls back the current transaction".to_string());
+        })
+        .expect("create creation_button");
+
+    ui.attach(window, button).expect("attach button");
+    ui.attach(window, text_input).expect("attach text_input");
+    ui.attach(window, label).expect("attach label");
+    ui.attach(window, canvas).expect("attach canvas");
+    ui.attach(window, container).expect("attach container");
+    ui.attach(window, link).expect("attach link");
+    ui.attach(window, creation_button)
+        .expect("attach creation_button");
+
+    // 1. Set explicit accessibility metadata on imperatively created widgets
+    ui.set_accessible_name(button, "Submit Document")
+        .expect("set_accessible_name button");
+    ui.set_accessible_description(button, "Uploads and saves the current form data")
+        .expect("set_accessible_description button");
+
+    ui.set_accessible_name(text_input, "User Name")
+        .expect("set_accessible_name text_input");
+    ui.set_accessible_description(text_input, "Enter your full legal name")
+        .expect("set_accessible_description text_input");
+
+    ui.set_accessible_name(label, "Summary Header")
+        .expect("set_accessible_name label");
+    ui.set_accessible_description(label, "Displays overall status of operations")
+        .expect("set_accessible_description label");
+
+    ui.set_accessible_name(canvas, "Live Telemetry")
+        .expect("set_accessible_name canvas");
+    ui.set_accessible_description(canvas, "Real-time rendering of memory and CPU graphs")
+        .expect("set_accessible_description canvas");
+
+    ui.set_accessible_name(container, "Form Section")
+        .expect("set_accessible_name container");
+    ui.set_accessible_description(container, "Group containing credentials inputs")
+        .expect("set_accessible_description container");
+
+    ui.set_accessible_name(link, "User Guide Link")
+        .expect("set_accessible_name link");
+    ui.set_accessible_description(link, "Opens developer handbook in default browser")
+        .expect("set_accessible_description link");
+
+    // 2. Validate live AppKit properties match WidgetSpec
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        let mut target_window: *mut AnyObject = std::ptr::null_mut();
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let title: *mut AnyObject = msg_send![win, title];
+            if nsstring_to_string(title) == window_title {
+                target_window = win;
+                break;
+            }
+        }
+        assert!(
+            !target_window.is_null(),
+            "target window should be present in NSApp windows"
+        );
+
+        // Window accessibility
+        let win_snap = read_accessibility_snapshot(target_window);
+        assert_eq!(win_snap.title, window_title);
+        assert_eq!(win_snap.role, "AXWindow");
+
+        let content_view: *mut AnyObject = msg_send![target_window, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let sub_count: usize = msg_send![subviews, count];
+        assert_eq!(sub_count, 7, "expected 7 child views in window content view");
+
+        // Inspect Button
+        let btn_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+        let btn_snap = read_accessibility_snapshot(btn_view);
+        let btn_spec = ui.widget(button).expect("button spec");
+        assert_eq!(btn_snap.label, btn_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(btn_snap.label, "Submit Document");
+        assert_eq!(btn_snap.title, btn_spec.text.as_deref().unwrap());
+        assert_eq!(btn_snap.title, "Submit Form");
+        assert_eq!(btn_snap.help, btn_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(btn_snap.help, "Uploads and saves the current form data");
+        assert_eq!(btn_snap.role, "AXButton");
+
+        // Inspect TextInput
+        let input_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 1usize];
+        let input_snap = read_accessibility_snapshot(input_view);
+        let input_spec = ui.widget(text_input).expect("input spec");
+        assert_eq!(input_snap.label, input_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(input_snap.label, "User Name");
+        assert_eq!(input_snap.help, input_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(input_snap.help, "Enter your full legal name");
+        assert_eq!(input_snap.role, "AXTextField");
+
+        // Inspect Label
+        let lbl_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 2usize];
+        let lbl_snap = read_accessibility_snapshot(lbl_view);
+        let lbl_spec = ui.widget(label).expect("label spec");
+        assert_eq!(lbl_snap.label, lbl_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(lbl_snap.label, "Summary Header");
+        assert_eq!(lbl_snap.help, lbl_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(lbl_snap.help, "Displays overall status of operations");
+        assert_eq!(lbl_snap.role, "AXStaticText");
+
+        // Inspect Canvas
+        let canvas_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 3usize];
+        let canvas_snap = read_accessibility_snapshot(canvas_view);
+        let canvas_spec = ui.widget(canvas).expect("canvas spec");
+        assert_eq!(canvas_snap.label, canvas_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(canvas_snap.label, "Live Telemetry");
+        assert_eq!(canvas_snap.help, canvas_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(canvas_snap.help, "Real-time rendering of memory and CPU graphs");
+        assert_eq!(canvas_snap.role, "AXImage");
+        assert!(canvas_snap.is_element, "Canvas must explicitly opt in to isAccessibilityElement");
+
+        // Inspect Container
+        let container_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 4usize];
+        let container_snap = read_accessibility_snapshot(container_view);
+        let container_spec = ui.widget(container).expect("container spec");
+        assert_eq!(container_snap.label, container_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(container_snap.label, "Form Section");
+        assert_eq!(container_snap.help, container_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(container_snap.help, "Group containing credentials inputs");
+        assert_eq!(container_snap.role, "AXGroup");
+
+        // Inspect LinkLabel
+        let link_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 5usize];
+        let link_snap = read_accessibility_snapshot(link_view);
+        let link_spec = ui.widget(link).expect("link spec");
+        assert_eq!(link_snap.label, link_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(link_snap.label, "User Guide Link");
+        assert_eq!(link_snap.title, link_spec.text.as_deref().unwrap());
+        assert_eq!(link_snap.title, "Documentation");
+        assert_eq!(link_snap.help, link_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(link_snap.help, "Opens developer handbook in default browser");
+        assert_eq!(link_snap.role, "AXLink");
+
+        // Inspect Creation-time Button
+        let cbtn_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 6usize];
+        let cbtn_snap = read_accessibility_snapshot(cbtn_view);
+        let cbtn_spec = ui.widget(creation_button).expect("creation_button spec");
+        assert_eq!(cbtn_snap.label, cbtn_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(cbtn_snap.label, "Cancel Button");
+        assert_eq!(cbtn_snap.title, cbtn_spec.text.as_deref().unwrap());
+        assert_eq!(cbtn_snap.title, "Cancel Action");
+        assert_eq!(cbtn_snap.help, cbtn_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(cbtn_snap.help, "Aborts and rolls back the current transaction");
+        assert_eq!(cbtn_snap.role, "AXButton");
+    }
+
+    // 3. Dynamic mutation: updating accessibility attributes updates live AppKit strings
+    ui.set_accessible_name(creation_button, "Dismiss Modal")
+        .expect("update name");
+    ui.set_accessible_description(creation_button, "Dismisses the active modal sheet")
+        .expect("update description");
+
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let windows: *mut AnyObject = msg_send![app, windows];
+        let count: usize = msg_send![windows, count];
+        let mut target_window: *mut AnyObject = std::ptr::null_mut();
+        for i in 0..count {
+            let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+            let title: *mut AnyObject = msg_send![win, title];
+            if nsstring_to_string(title) == window_title {
+                target_window = win;
+                break;
+            }
+        }
+        let content_view: *mut AnyObject = msg_send![target_window, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let cbtn_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 6usize];
+
+        let updated_snap = read_accessibility_snapshot(cbtn_view);
+        let updated_spec = ui.widget(creation_button).expect("updated spec");
+
+        assert_eq!(updated_snap.label, "Dismiss Modal");
+        assert_eq!(updated_snap.label, updated_spec.accessibility.name.as_deref().unwrap());
+        assert_eq!(updated_snap.help, "Dismisses the active modal sheet");
+        assert_eq!(updated_snap.help, updated_spec.accessibility.description.as_deref().unwrap());
+        assert_eq!(updated_snap.role, "AXButton");
+    }
+
+    ui.remove(window).expect("remove window");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+unsafe fn nsstring_to_string(value: *mut objc2::runtime::AnyObject) -> String {
+    if value.is_null() {
+        return String::new();
+    }
+    let utf8: *const std::os::raw::c_char = msg_send![value, UTF8String];
+    if utf8.is_null() {
+        return String::new();
+    }
+    std::ffi::CStr::from_ptr(utf8)
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// B-650: AppKit has no box layout, so the backend flows a container's

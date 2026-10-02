@@ -18,3 +18,4 @@ pub mod shell;
 pub mod strings;
 pub mod templates;
 pub mod workspace;
+pub mod layout;

@@ -1,19 +1,20 @@
 # Chapter 21 — Cocoa: The Road to macOS
 
-The macOS lane is the newest and the least finished backend in the repository, and this
+The macOS lane is an active and advancing backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
-behind the `cocoa-backend` Cargo feature whose core mapping runs on real Mac hardware —
-every native example (`gui_*`) launches there (B-440) — backed by a rigorous requirements
-document, an AppKit architecture, a headless bridge test suite in CI (`MATRIX-007`), and a
-verification workflow (`macos-verify`) that lets contributors on Windows and Linux
-cross-compile the lane without owning an Apple device. What does not exist yet: full widget
-parity across every advanced control, the `objc2` migration, and complete visual screenshot
-coverage across all configurations.
+behind the `cocoa-backend` Cargo feature running on real Mac hardware (all 56 supported native
+examples launch and render with window-scoped Retina captures under B-645), powered by a modern
+`objc2` runtime (B-632), live AppKit contract tests (`tests/cocoa_contracts.rs`), an automatic
+container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
+that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
+What remains in development: advanced dialogs (`ColorDialog`, `FontDialog`), direct GPU surfaces
+(`VulkanCanvas` degradation contracts under CAP-026), and continuous visual regression sweeps.
 
 Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
-Rust GUI library communicates with the Objective-C runtime, how AppKit's inverted Cartesian
-coordinate space is tamed, how delegates and action targets bridge into `UiEvent`s without
-re-entrancy deadlocks, and where the exact boundaries of support lie.
+Rust GUI library communicates with the Objective-C runtime via modern `objc2`, how AppKit's
+inverted Cartesian coordinate space is tamed via `isFlipped` isomorphism, how delegates and
+action targets bridge into `UiEvent`s without re-entrancy deadlocks, how container flow and
+split-view ratios are computed, and where the exact boundaries of support lie.
 
 **In this chapter:**
 
@@ -23,7 +24,8 @@ re-entrancy deadlocks, and where the exact boundaries of support lie.
 - A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
 - Memory management and lifetime discipline in an Objective-C runtime world.
 - Coordinate space reconciliation: top-left logical coordinates versus AppKit bottom-left Cartesian space.
-- The `cocoa`/`objc` → `objc2` migration roadmap.
+- Modern AppKit convergence: automatic container flow (`plan_flow`), split ratios (`plan_split`), surface boundaries, and compound controls.
+- The modern `objc2` architecture and compile-time memory safety.
 - Capability gaps and honesty callouts: what refuses, what degrades, and why.
 - Cross-host verification from Windows and Linux (`macos-verify`).
 - Contributor runbook: how to implement, test, and evidence a Cocoa widget.
@@ -84,77 +86,28 @@ The operational reality of the backend is summarized in Table 21.1:
 | Aspect | State | Backlog Anchor |
 |---|---|---|
 | Backend module | `src/backend/macos_cocoa.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
-| Dependencies | `cocoa = "0.26"`, `objc = "0.2"` (transitioning to `objc2`) | `B-150` |
+| Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | 24 of 27 `WidgetKind` variants instantiate real native views; 3 variants return structured `UnsupportedWidget` | `B-179`, `B-190` |
-| Evidence level | `MATRIX-007` runs compile checks plus headless unit/bridge suites in CI (`cocoa-macos` on `macos-latest`); hardware smoke in progress | `MATRIX-007`, `B-463` |
-| Parity gate | **Excluded** from the strict PR gate (`Mock + GTK4 + Win32`). Cocoa is an active development lane | `CONTRIBUTING.md` |
+| Evidence level | `MATRIX-007` covers `L0`–`L4`: compile checks, headless unit/bridge suites, live AppKit contract tests (`tests/cocoa_contracts.rs`), and 56/58 window-scoped Retina captures | `MATRIX-007`, `B-645`, `B-650` |
+| Parity gate | Active development lane; verified on Apple Silicon hardware with live contracts and 56/58 Retina captures | `CONTRIBUTING.md`, `B-645` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
-code compiles cleanly against the Apple SDK and exercises verified unit bridges — not that every
-edge case of macOS rendering has reached visual screenshot sign-off.
+code compiles cleanly against the Apple SDK and exercises verified unit bridges and live contract
+assertions — not that every edge case of macOS rendering has reached visual screenshot sign-off.
 
-**B-638 layout update.** Cocoa now wraps scroll-enabled containers in `NSScrollView`
-and sizes the document view from child frames. `ImageFit::Cover` draws a centered,
-aspect-preserving crop in `NRGImageView`. The Cocoa compile, unit, and lint lanes pass;
-the capture lane owns visual confirmation, so these changes do not claim screenshot
-sign-off.
+**Wave 5 and Wave 6 AppKit Convergence.** In October 2026, two major multi-agent development
+waves resolved long-standing Cocoa visual and structural defects (items `B-650` through `B-657`),
+advancing the backend to native visual parity:
+- **Automatic container flow (`plan_flow`)**: AppKit containers now stack children vertically or horizontally with default 8 px spacing, cross-axis fill, and dynamic reflow on resize (B-650).
+- **Proportional split panes (`plan_split`)**: `NSSplitView` defaults to side-by-side orientation and computes pane frames around native divider thickness (B-653).
+- **Native surface boundaries**: Empty collection scroll views and text areas configure `NSBezelBorder`, while `Canvas` receives a soft `NSShadow` document boundary against white window backgrounds (B-654).
+- **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders (B-651, B-655).
+- **Compound SpinBox architecture**: A compound `NSView` wrapper couples an `NSTextField` and an `NSStepper` with bidirectional value synchronization (B-650).
+- **TreeView outline reload**: Indented text automatically converts to hierarchical `TreeItem` nodes, immediately expanded via `reloadData` (B-650).
+- **Shared Taffy layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse (B-657).
 
-**B-650 automatic flow layout.** AppKit has no box layout, so before B-650 every child
-of a `Container` landed at the same default origin unless the app ran `compute_layout`.
-The backend now flows children like the Win32 lane does: vertical or horizontal stacking
-with an 8 px default gap, `set_container_gap`/`set_container_padding`, a title inset for
-`GroupBox`, cross-axis fill for containers and collections, a lone container growing to
-fill its parent, and a reflow when a window resizes. A child given an explicit
-`set_position` is anchored and left alone, so `compute_layout` apps keep their geometry.
-`tests/cocoa_contracts.rs` checks live `NSView` frames through the hidden
-`native_frame`/`native_subview_count`/`native_row_count` hooks, and the spin-box, tree-view,
-and background-colors captures were retaken on 2026-10-02.
-
-**B-651 link and toolbar affordances.** A `LinkLabel` is a borderless `NSButton`, which by
-default draws a plain gray title. The backend now sets an attributed title with
-`[NSColor linkColor]`, a single underline, and leading alignment, and reapplies it on
-every `set_text`. A `ToolDisplay::TextOnly` toolbar tool has no image, and a bordered
-`NSToolbarItem` with no image draws an empty bezel; the backend now gives such items a
-`title` (macOS 10.15+), which AppKit renders as a text push button, and switches an
-all-text toolbar to `NSToolbarDisplayModeIconOnly` so the label does not repeat as a
-caption. The hidden `native_link_styled`/`native_toolbar_items` hooks back the live
-assertions in `tests/cocoa_contracts.rs`.
-
-**B-652 separators in the flow.** A `Separator` is an `NSBox` of type `NSBoxSeparator`,
-which draws a horizontal or vertical rule according to its frame's aspect. The flow
-now treats it like a collection on the cross axis: it stretches across the container
-and keeps its 1 pt thickness on the main axis, and in a horizontal container its
-default size is swapped so it becomes a full-height vertical rule.
-
-**B-653 split panes and layout roots.** `NSSplitView` defaults to stacking its
-panes (`isVertical == NO`), the opposite of GTK `Paned` and the Win32 split, so
-creation now sets `setVertical:` unless the spec asks for `Vertical`. The backend
-owns pane frames the way `Paned` does: the first pane gets the ratio share of the
-extent minus the divider thickness and the second takes the rest, whatever
-geometry a layout-root pass pushed onto the panes. Like Win32, a `(0, 0)` position
-is not an anchor, because `Ui::compute_layout` emits it for every node it leaves
-to the native container. Two layout-root limits remain open and are shared with
-Win32 rather than specific to Cocoa: a hidden widget still takes up space in the
-taffy pass, and a tab strip whose pages are empty collapses to zero height. The
-WYSIWYG designer's tab strip shows both.
-
-**B-654 empty surfaces on a white window.** Current macOS draws
-`windowBackgroundColor` as white, and `NSScrollView` defaults to `NSNoBorder`,
-so an empty list or text area was just white space and a blank canvas had no
-visible edge. Collection views and `TextArea` now use the `NSBezelBorder` frame
-that Interface Builder gives tables and text views. The canvas gets a soft
-`NSShadow` page shadow, Preview's document idiom, which marks its bounds without
-covering any of its pixels. The Win32 capture of the paint app shows the same
-white-on-white canvas; only GTK's grey window background separates it there.
-
-**B-655 capture hygiene.** A blank `gui_spin_control` capture came from the
-capture script, not the backend. AppKit keeps an off-screen 500x500 helper
-window in the process, and window discovery picked the largest window owned by
-the PID, so it captured that invisible surface. Discovery now considers only
-on-screen windows. The same row found the toolbar capture was older than the
-B-651 stock-image work; the retaken capture shows SF Symbol glyphs, and the
-live contract test now checks each stock role for a native image.
+Section 7 details the mathematics and runtime architecture of these convergence systems.
 
 ---
 
@@ -477,29 +430,173 @@ coordinate modification.
 
 ---
 
-## 7. The `objc2` Migration Roadmap
+## 7. Modern AppKit Convergence: Container Flow and Control Realization
 
-Today, `MacosBackend` links against the older `cocoa` (v0.26) and `objc` (v0.2) crates. While
-functional, these crates carry known architectural debt:
-- They use unchecked untyped `msg_send!` macros, where selector spelling errors or argument
-  type mismatches manifest as runtime traps rather than compile errors.
-- The `cocoa` crate has been declared unmaintained upstream in favor of `objc2`.
-- Rust 2024 / newer compiler editions flag warnings on macro expansions.
+Before the Wave 5 and Wave 6 convergence passes, macOS controls exhibited subtle presentation
+defects: children of unconfigured containers clustered at `(20, 20)`, split views stacked panes
+vertically rather than side-by-side, empty scrollable views visually dissolved against macOS's white
+window background, and compound controls like spin boxes lacked an input field.
 
-The project maintains a deliberate migration plan (`B-150` / `B-152` family) to transition to
-`objc2` and `objc2-app-kit`.
+The backend resolves these gaps with a set of modular convergence mechanisms implemented in
+`src/backend/macos_cocoa.rs`:
 
-### The Migration Design Tenets
-1. **Zero leakage into the shared API**: The migration is strictly internal to
-   `src/backend/macos_cocoa.rs`. Neither `Ui<B>`, `WidgetSpec`, nor application code will change.
-2. **Type-safe selectors**: `objc2` provides strongly-typed method wrappers around AppKit
-   classes, eliminating raw string selectors like `sel!(setBezelStyle:)`.
-3. **Automatic ARC management**: `objc2::rc::Id` and `Retained` types replace manual
-   `msg_send![obj, retain]` and `release_object` helpers, preventing lifetime leaks at compile time.
+### 7.1 Automatic Container Flow Layout (`plan_flow`)
+
+Because AppKit provides no built-in box layout engine, `MacosBackend` implements `plan_flow`, an
+automatic layout planner mirroring Win32's `layout_plan`:
+
+```rust
+fn plan_flow(
+    children: &[FlowChild],
+    params: FlowParams,
+    available: Option<(i32, i32)>,
+) -> (Vec<(WidgetId, Frame)>, (i32, i32))
+```
+
+Key invariant properties of `plan_flow`:
+1. **Flow Rhythm and Insets**: Defaults to an 8 px inter-widget gap (`FLOW_GAP = 8`) and obeys
+   developer-specified `set_container_gap` and `set_container_padding`. For `GroupBox` controls,
+   it injects a 24 px title band inset (`GROUPBOX_TITLE_INSET = 24`) so child controls lay out below
+   the native titled bezel.
+2. **Axis Progression and Cross Fill**: Supports vertical column stacking (default) and horizontal
+   row progression (`ContainerDirection::Horizontal`). Child containers, separators, and collection
+   views (`ListView`, `DataGrid`, `TreeView`, `Canvas`) automatically stretch to fill the container's
+   inner cross-axis dimension unless assigned an explicit width or height.
+3. **Proportional Shrink**: When total child requirements exceed available container bounds,
+   `plan_flow` proportionally compresses flexible elements down to their minimum dimension,
+   preventing visual clipping or boundary overrun.
+4. **Decoupled Layout Authority (Anchoring)**: When an application uses `Ui::compute_layout` (or
+   assigns an explicit position), `child.anchored` is set. `plan_flow` bypasses anchored views,
+   preventing double-layout jitter between Taffy's multi-root output and AppKit's native flow.
+5. **Win32 Parity for `(0, 0)`**: In accordance with the Win32 parity convention, assigning
+   position `(0, 0)` is treated as unanchored. This permits declarative container layouts to flow
+   organically without requiring manual geometry coordinates.
+
+### 7.2 Proportional Split-View Pane Ratios (`plan_split`)
+
+AppKit's `NSSplitView` defaults to horizontal dividers (`isVertical == NO`), stacking panes
+vertically. This is the inverse of GTK4 `GtkPaned` and Win32 split controls, which default to
+side-by-side panes.
+
+The Cocoa backend normalizes split behavior via `plan_split`:
+
+```rust
+fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
+    let free = (extent - divider.max(0)).max(2);
+    let first = (free * i32::from(ratio.min(100)) / 100).clamp(1, free - 1);
+    (first, free - first)
+}
+```
+
+- During view initialization, `MacosBackend` sends `setVertical:YES` unless the caller explicitly
+  selects `ContainerDirection::Vertical`.
+- Pane geometry is calculated by subtracting AppKit's native `dividerThickness` from the total
+  split extent, distributing the remaining free points according to the container's split ratio
+  (defaulting to 50/50).
+- Layout ownership is preserved: the `SplitPane` retains exclusive ownership over child pane frames,
+  preventing outer layout passes from collapsing pane boundaries.
+
+### 7.3 Surface Boundary Realization: `NSBezelBorder` and `NSShadow`
+
+On modern macOS, `windowBackgroundColor` renders as pure white (`#FFFFFF`) in Light appearance.
+Because AppKit's `NSScrollView` defaults to `NSNoBorder`, empty collection views (`DataList`,
+`ListView`, `DataGrid`, `TreeView`) and `TextArea` widgets appeared as blank white expanses without
+visible edges or structure.
+
+To restore native affordances:
+- The backend configures `[scroll_view setBorderType:NSBezelBorder]` across all collection scroll
+  views and multi-line text areas. This applies the standard subtle macOS inset border used in
+  native AppKit applications.
+- For `Canvas` (`NRGCanvasView`), drawing a hard bezel would interfere with custom drawing contexts.
+  Instead, the backend applies an `NSShadow` soft document page drop shadow, adopting macOS
+  Preview's document idiom to delineate canvas boundaries without mutating a single pixel of the
+  underlying drawing buffer.
+
+### 7.4 Native SF Symbols and Text Toolbar Affordances
+
+macOS toolbars rely on system iconography and native button bezels. In Wave 5 (B-651, B-655):
+- The backend maps standard stock art roles (`New`, `Open`, `Save`, `Preferences`, `Delete`) directly
+  to macOS SF Symbol identifiers (`square.and.pencil`, `folder`, `square.and.arrow.down`,
+  `gearshape`, `trash`) via `[NSImage imageWithSystemSymbolName:accessibilityDescription:]`,
+  falling back gracefully to named system assets.
+- Bordered `NSToolbarItem` controls configured with `ToolDisplay::TextOnly` previously rendered as
+  empty circular placeholders. The backend now sets `[item setTitle:label]`, prompting AppKit to
+  render an authentic titled push-button bezel.
+- Toolbars composed exclusively of text tools dynamically switch to
+  `NSToolbarDisplayModeIconOnly`, preventing AppKit from repeating the button title as an
+  unnecessary duplicate caption underneath.
+
+### 7.5 Compound `SpinBox` Wrapper Architecture
+
+AppKit provides `NSStepper` (up/down arrow buttons) but lacks a built-in combined numeric entry
+control analogous to Windows `UPDOWN_CLASS` or GTK `GtkSpinButton`.
+
+`MacosBackend` solves this via a compound view wrapper (`compose_spin_box`):
+- **Host View**: An `NSView` wrapper embeds an `NSTextField` (companion) and an `NSStepper`
+  (`SPIN_STEPPER_WIDTH = 19` pt) side by side.
+- **Natural Sizing**: `spin_box_natural_size` queries the text field's fitting size and adds the
+  stepper width, ensuring the composite control scales naturally with system typography.
+- **Bidirectional Synchronization**: Stepper action events update the text field string, while
+  text field edits parse and clamp integer input, keeping the stepper's internal double value
+  in continuous synchronization.
+
+### 7.6 `TreeView` Outline Data Source Reload
+
+`NSOutlineView` requires a structured hierarchical data source. When callers supply indented
+text instead of an explicit `TreeItem` graph:
+- `tree_items_from_text` parses indentation levels into nested `TreeItem` nodes, matching GTK4 and
+  Win32 tree view behavior.
+- Immediately following data source binding, `MacosBackend` invokes `reloadData` followed by
+  recursive `expandItem:expandChildren:YES`. This guarantees that tree hierarchies are fully
+  populated and expanded upon initial window display.
+
+### 7.7 Shared Taffy Layout Invariants (B-657)
+
+In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared Taffy
+layout engine (`src/ui.rs`):
+- **Dynamic Visibility Pruning**: When a widget is hidden (`Ui::hide` or `set_visible(false)`),
+  its style in Taffy is updated to `display: Display::None`, and `Ui::compute_layout` clamps its
+  bounding box to `(0, 0)`. Hidden controls consume zero layout volume and cause zero displacement
+  to adjacent siblings.
+- **Tab Strip Minimum Height Floor**: Childless `Tabs` widgets or tabs hosting empty container
+  pages enforce `MIN_TABS_HEIGHT = 30.0` pt, preventing the tab header from collapsing to zero
+  height and displacing subsequent controls.
 
 ---
 
-## 8. Capability Gaps and Honesty Callouts
+## 8. The Modern `objc2` Architecture and Lifetime Safety
+
+In item `B-632`, `MacosBackend` completed its full migration to the modern `objc2` ecosystem,
+eliminating the legacy and unmaintained `cocoa` (v0.26) and `objc` (v0.2) crates:
+
+```toml
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.4"
+objc2-foundation = { version = "0.3.2", features = [
+    "NSArray", "NSGeometry", "NSNotification", "NSString", "NSThread", "NSValue",
+] }
+objc2-app-kit = { version = "0.3.2", features = [
+    "NSAlert", "NSApplication", "NSButton", "NSTextField", "NSSlider", "NSTabView",
+    "NSTableView", "NSOutlineView", "NSToolbar", "NSBox", "NSSplitView",
+] }
+```
+
+### 8.1 Key Architectural Benefits of `objc2`
+
+1. **Strong Type Safety**: Replaces unchecked untyped `msg_send!` invocations with typed methods
+   and protocols (`objc2-app-kit`). Selector typos and parameter count mismatches become compile
+   errors rather than runtime `unrecognized selector sent to instance` crashes.
+2. **Automatic ARC Integration**: Modern `Retained<T>` references replace manual `retain`/`release`
+   memory management. Reference counts are tracked by Rust's RAII drop semantics, preventing
+   leaks and dangling pointers across FFI boundaries.
+3. **Zero Shared API Leakage**: The migration is strictly internal to `src/backend/macos_cocoa.rs`.
+   The `Ui<B>` manager, `WidgetSpec`, and public application surfaces remain 100% backend-agnostic.
+4. **Rust 2024 Readiness**: Eliminates deprecated macro expansions and lint warnings, compiling
+   with clean zero-warning builds under `cargo clippy --all-targets --features cocoa-backend -- -D warnings`.
+
+---
+
+## 9. Capability Gaps and Honesty Callouts
 
 The library never fakes a capability or fails silently. When a platform or control cannot
 honor a request, it returns a typed error:
@@ -525,7 +622,7 @@ Table 21.3 documents the exact capability boundary on macOS today:
 
 ---
 
-## 9. Verifying Cocoa from Any Host
+## 10. Verifying Cocoa from Any Host
 
 Most developers do not develop on macOS hardware, and the project's primary development
 environment is Windows/Linux. To prevent the Cocoa backend from bitrotting, the `macos-verify`
@@ -547,8 +644,10 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
   guarantees type safety, correct signatures, and SDK symbol resolution.
 - **`L1`/`L2` CI Headless**: Runs on GitHub Actions `macos-latest` runners (`MATRIX-007`). Runs
   headless tests, verifies class declarations, and exercises memory bridges.
-- **`L3`/`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual framebuffer
-  session (`capture_macos_screenshots.sh`).
+- **`L3` Live Contract Verification**: Runs on live macOS hardware via `tests/cocoa_contracts.rs`,
+  asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
+- **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
+  (`scripts/capture_macos_screenshots.sh`). All 56 supported examples generate verified Retina PNGs.
 
 Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
 in PR descriptions and backlog claims.
@@ -558,7 +657,7 @@ in PR descriptions and backlog claims.
 ## Summary
 
 - The Cocoa backend (`src/backend/macos_cocoa.rs`) implements real AppKit controls behind the
-  optional `cocoa-backend` Cargo feature.
+  optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - 24 of 27 `WidgetKind` variants map to authentic AppKit views (`NSButton`, `NSTextField`,
   `NSSlider`, `NSTabView`, `NSTableView`, `NSOutlineView`, etc.).
 - Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NRGWindowDelegate`,
@@ -566,10 +665,14 @@ in PR descriptions and backlog claims.
   prevent re-entrancy deadlocks.
 - All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
   retains bridge objects in `NativeWidget` and `CollectionEntry`.
-- Coordinate inversion is solved via parent-relative dynamic Y-flipping in `apply_frame` and
-  `isFlipped:YES` on custom canvas views.
-- Unsupported controls (`VulkanCanvas`, `ColorDialog`, `FontDialog`, vertical toolbars) fail
-  honestly with structured, typed `GuiError` variants.
+- Automatic container flow layout (`plan_flow`) provides Win32-parity vertical and horizontal
+  stacking with 8 px spacing, GroupBox title insets, cross-axis fill, and anchored layout decoupling.
+- Proportional split panes (`plan_split`) normalize `NSSplitView` to side-by-side default layout
+  and distribute free space around native divider thickness.
+- Empty collection views and text areas configure `NSBezelBorder` to maintain native boundaries
+  against macOS's white window background; `Canvas` receives an `NSShadow` document page shadow.
+- Toolbar stock icons map to native SF Symbols, text-only tools receive titled push-button bezels,
+  and compound `SpinBox` views pair an `NSTextField` with an `NSStepper`.
 - The `macos-verify` workflow allows any contributor on Windows or Linux to cross-compile and
   validate the lane with standard Rust tooling.
 
@@ -578,17 +681,18 @@ in PR descriptions and backlog claims.
 ## Try it
 
 1. Run `cargo check --target aarch64-apple-darwin --lib --features cocoa-backend` on your host.
-   Observe the compiler output and note which warnings originate from deprecated `cocoa` crate
-   bindings versus local code.
-2. In `src/backend/macos_cocoa.rs`, examine `create_collection_view`. Follow the construction of
-   `NSScrollView` and `NSTableView` and identify how horizontal scrollbars are conditionally
-   enabled for `WidgetKind::DataGrid`.
-3. Locate `apply_frame` in `src/backend/macos_cocoa.rs`. Write a mathematical formula for the
-   converted Y origin of a child widget given container height $H$, child Y offset $y$, and
-   child height $h$. Verify that when $y = 0$, the child sits at the visual top of the parent.
+   Observe the clean compiler output and verify that all symbols resolve under modern `objc2`.
+2. In `src/backend/macos_cocoa.rs`, inspect `plan_flow` and `plan_split`. Trace how `FLOW_GAP` and
+   `dividerThickness` maintain consistent spacing across container reflows and split resizing.
+3. On a macOS host (or in CI under `MATRIX-007`), run `cargo test --features cocoa-backend --test cocoa_contracts`.
+   Examine how `native_frame`, `native_link_styled`, and `native_has_boundary` probe live AppKit
+   properties without breaking transactional safety.
 
-*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`,
-`.github/skills/macos-verify/SKILL.md`, `docs/backlog.md` (`MATRIX-007`, `B-150`, `B-152`,
-`B-178`, `B-179`, `B-190`, `B-440`, `B-463`).
+---
+
+*Sources:* `src/backend/macos_cocoa.rs`, `docs/platforms/macos.md`, `tests/cocoa_contracts.rs`,
+`docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
+(`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
+`B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).
 
 **Next:** [Chapter 22 — Parity, Capabilities, and the Platform Matrix](ch-22-parity-and-capabilities.md) →

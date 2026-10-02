@@ -241,6 +241,20 @@ fn main() {
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 960, 600).expect("set size");
 
+    let (mut editor_width, mut editor_height) = (960, 600);
+    let (left_w, _, _, split_h) =
+        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
+    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+        &mut ui,
+        left_col,
+        palette,
+        tree_list,
+        recents_list,
+        left_w,
+        split_h,
+    );
+    let _ = ui.compute_layout(window, editor_width as f32, editor_height as f32);
+
     // --- Menu bar ------------------------------------------------------
     let menu = ui.create_menu().expect("create menu");
     let file = ui
@@ -688,6 +702,7 @@ fn main() {
         NewFromTemplate(usize),
         TutorialTip,
         SetLocale(usize),
+        WindowResized { width: i32, height: i32 },
     }
 
     rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
@@ -699,6 +714,15 @@ fn main() {
         &mut tab_pages,
         recents_list,
         &empty_recents,
+    );
+    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+        &mut ui,
+        left_col,
+        palette,
+        tree_list,
+        recents_list,
+        left_w,
+        split_h,
     );
     ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
         .expect("seed canvas scene");
@@ -891,6 +915,15 @@ fn main() {
                         if was_preview {
                             actions.push(Action::PreviewWindowClosed);
                         }
+                    }
+                }
+                UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } if widget_id == window => {
+                    if width > 0 && height > 0 {
+                        actions.push(Action::WindowResized { width, height });
                     }
                 }
                 _ => {}
@@ -1341,6 +1374,22 @@ fn main() {
                         let _ = ui.set_text(status, &message);
                     }
                 }
+                Action::WindowResized { width, height } => {
+                    editor_width = width;
+                    editor_height = height;
+                    let (left_w, _, _, split_h) =
+                        wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
+                    let _ = wysiwyg_editor::layout::apply_left_col_layout(
+                        &mut ui,
+                        left_col,
+                        palette,
+                        tree_list,
+                        recents_list,
+                        left_w,
+                        split_h,
+                    );
+                    let _ = ui.compute_layout(window, editor_width as f32, editor_height as f32);
+                }
             }
         }
 
@@ -1355,6 +1404,17 @@ fn main() {
                 &empty_recents,
             );
             rebuild_tree(&mut ui, tree_list, &workspace.active_shell().doc);
+            let (left_w, _, _, split_h) =
+                wysiwyg_editor::layout::compute_split_dimensions(editor_width, editor_height);
+            let _ = wysiwyg_editor::layout::apply_left_col_layout(
+                &mut ui,
+                left_col,
+                palette,
+                tree_list,
+                recents_list,
+                left_w,
+                split_h,
+            );
             let inspector_body = inspector_text(
                 &mut localizer,
                 &workspace.active_shell().doc,
