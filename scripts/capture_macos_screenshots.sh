@@ -271,11 +271,14 @@ capture_matches_window() {
 # overlapping it); the fallback captures the window's screen region. Both are
 # validated; a failed validation deletes the file and retries the other path.
 capture_window() {
-  local pid="$1" dest="$2" info kind win_id bx by bw bh rx ry rw rh
+  local pid="$1" dest="$2" extra_delay="${3:-0}" info kind win_id bx by bw bh rx ry rw rh
   info="$(wait_for_window "${pid}")" || return 1
   read -r kind win_id bx by bw bh <<<"${info}" || return 1
   # Let the just-shown window finish rendering before capturing its pixels.
   sleep "${STARTUP_DELAY}"
+  if [[ "${extra_delay}" != "0" ]]; then
+    sleep "${extra_delay}"
+  fi
   rx=$(printf '%.0f' "${bx}")
   ry=$(printf '%.0f' "${by}")
   rw=$(printf '%.0f' "${bw}")
@@ -301,17 +304,8 @@ GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
-  mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/data" "${GALLERY_APPDATA_DIR}/config"
-  local font="/System/Library/Fonts/Supplemental/Arial.ttf"
-  if [[ ! -f "${font}" ]]; then
-    font="/System/Library/Fonts/Helvetica.ttc"
-  fi
-  local index=0 color
-  for color in "#c0392b" "#e67e22" "#f1c40f" "#2ecc71" "#1abc9c" "#3498db" "#9b59b6" "#34495e" "#e74c3c" "#16a085" "#8e44ad" "#d35400"; do
-    index=$((index + 1))
-    magick -size 320x220 "xc:${color}" -font "${font}" -gravity center -pointsize 48 -fill white \
-      -annotate 0 "Sample ${index}" "${GALLERY_FIXTURE_DIR}/sample-$(printf '%02d' "${index}").png"
-  done
+  mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/macos-home/Library/Application Support"
+  python3 "${ROOT_DIR}/scripts/make_gallery_samples.py" "${GALLERY_FIXTURE_DIR}"
 }
 
 for example in "${examples[@]+"${examples[@]}"}"; do
@@ -323,12 +317,13 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   log_file="${LOG_DIR}/${example}.log"
 
   gallery_env=()
+  extra_capture_delay="0"
   if [[ "${example}" == "gui_photo_gallery" ]]; then
     prepare_gallery_fixture
+    extra_capture_delay="3"
     gallery_env=(
       "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
-      "XDG_DATA_HOME=${GALLERY_APPDATA_DIR}/data"
-      "XDG_CONFIG_HOME=${GALLERY_APPDATA_DIR}/config"
+      "HOME=${GALLERY_APPDATA_DIR}/macos-home"
     )
   fi
 
@@ -361,7 +356,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   # deliberately no whole-display fallback: a missing window or a mismatched
   # capture is a loud failure, never a saved desktop grab.
   METHOD=""
-  if capture_window "${app_pid}" "${dest_file}"; then
+  if capture_window "${app_pid}" "${dest_file}" "${extra_capture_delay}"; then
     echo "[ok] ${dest_file} (${METHOD})"
   else
     echo "[fail] ${example}: no validated window capture within ${WINDOW_TIMEOUT}s (see ${log_file})"
