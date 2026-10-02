@@ -470,9 +470,11 @@ impl TodoBoard {
         board_row
             .children
             .push(column_node(Column::ToDo, &theme, &mut todo_widgets));
-        board_row
-            .children
-            .push(column_node(Column::InProgress, &theme, &mut in_progress_widgets));
+        board_row.children.push(column_node(
+            Column::InProgress,
+            &theme,
+            &mut in_progress_widgets,
+        ));
         board_row
             .children
             .push(column_node(Column::Done, &theme, &mut done_widgets));

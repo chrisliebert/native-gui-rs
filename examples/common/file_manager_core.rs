@@ -2128,7 +2128,10 @@ mod tests {
         let dirs = tab.model.search("archive", &mut |_, _| {}).unwrap();
         tab.begin_search("archive", dirs);
         assert_eq!(tab.open_search_result(0).unwrap(), OpenOutcome::EnteredDir);
-        assert!(!tab.is_searching(), "entering a folder exits the results view");
+        assert!(
+            !tab.is_searching(),
+            "entering a folder exits the results view"
+        );
         assert_eq!(
             tab.model.current_dir(),
             Path::new("/home/test/Documents/Archive")

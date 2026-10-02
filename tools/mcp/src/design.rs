@@ -202,13 +202,14 @@ fn type_error<T>(path: &str, expected: &str) -> PResult<T> {
     Err(Validation::new(path, format!("must be {expected}")))
 }
 
-fn check_fields(map: &serde_json::Map<String, Value>, allowed: &[&str], prefix: &str) -> PResult<()> {
+fn check_fields(
+    map: &serde_json::Map<String, Value>,
+    allowed: &[&str],
+    prefix: &str,
+) -> PResult<()> {
     for key in map.keys() {
         if !allowed.contains(&key.as_str()) {
-            return Err(Validation::new(
-                format!("{prefix}{key}"),
-                "unknown field",
-            ));
+            return Err(Validation::new(format!("{prefix}{key}"), "unknown field"));
         }
     }
     Ok(())
@@ -346,9 +347,7 @@ fn props_of(map: &serde_json::Map<String, Value>, path: &str) -> PResult<Props> 
         let range = value
             .as_array()
             .filter(|items| items.len() == 2)
-            .ok_or_else(|| {
-                Validation::new(field("range"), "must be a [min, max] integer pair")
-            })?;
+            .ok_or_else(|| Validation::new(field("range"), "must be a [min, max] integer pair"))?;
         props.range = Some((
             i32_of(&range[0], &field("range"))?,
             i32_of(&range[1], &field("range"))?,
@@ -411,7 +410,11 @@ fn layout_of(value: &Value, path: &str) -> PResult<Layout> {
     if let Some(absolute) = map.get("absolute") {
         check_fields(map, &["absolute"], &format!("{path}."))?;
         let inner = as_object(absolute, &format!("{path}.absolute"))?;
-        check_fields(inner, &["x", "y", "width", "height"], &format!("{path}.absolute."))?;
+        check_fields(
+            inner,
+            &["x", "y", "width", "height"],
+            &format!("{path}.absolute."),
+        )?;
         let number = |key: &str| -> PResult<i32> {
             match inner.get(key) {
                 None => Err(Validation::new(
@@ -438,9 +441,9 @@ fn layout_of(value: &Value, path: &str) -> PResult<Layout> {
         )?;
         let field = |key: &str| format!("{path}.flow.{key}");
         let required = |key: &str| -> PResult<&Value> {
-            inner.get(key).ok_or_else(|| {
-                Validation::new(field(key), format!("missing field `{key}`"))
-            })
+            inner
+                .get(key)
+                .ok_or_else(|| Validation::new(field(key), format!("missing field `{key}`")))
         };
         let flex_direction = match present(inner, "flexDirection") {
             Some(value) => Some(direction_of(value, &field("flexDirection"))?),
@@ -512,7 +515,11 @@ fn parse(source: &str) -> PResult<Design> {
         Some(value) => value,
     };
     let window_map = as_object(window_value, "window")?;
-    check_fields(window_map, &["title", "width", "height", "background"], "window.")?;
+    check_fields(
+        window_map,
+        &["title", "width", "height", "background"],
+        "window.",
+    )?;
     let title = match window_map.get("title") {
         None => return Err(Validation::new("window.title", "missing field `title`")),
         Some(value) => str_of(value, "window.title")?,
@@ -556,18 +563,35 @@ fn parse(source: &str) -> PResult<Design> {
     for (index, raw) in nodes_array.iter().enumerate() {
         let node_path = format!("nodes[{index}]");
         let node_map = as_object(raw, &node_path)?;
-        check_fields(node_map, &["id", "kind", "parent", "props", "layout", "z"], &format!("{node_path}."))?;
+        check_fields(
+            node_map,
+            &["id", "kind", "parent", "props", "layout", "z"],
+            &format!("{node_path}."),
+        )?;
 
         let id = match node_map.get("id") {
-            None => return Err(Validation::new(format!("{node_path}.id"), "missing field `id`")),
+            None => {
+                return Err(Validation::new(
+                    format!("{node_path}.id"),
+                    "missing field `id`",
+                ))
+            }
             Some(value) => u64_of(value, &format!("{node_path}.id"))?,
         };
         let kind = match node_map.get("kind") {
-            None => return Err(Validation::new(format!("{node_path}.kind"), "missing field `kind`")),
+            None => {
+                return Err(Validation::new(
+                    format!("{node_path}.kind"),
+                    "missing field `kind`",
+                ))
+            }
             Some(value) => {
                 let name = str_of(value, &format!("{node_path}.kind"))?;
                 kind_from_str(&name).ok_or_else(|| {
-                    Validation::new(format!("{node_path}.kind"), format!("unknown widget kind \"{name}\""))
+                    Validation::new(
+                        format!("{node_path}.kind"),
+                        format!("unknown widget kind \"{name}\""),
+                    )
                 })?
             }
         };
@@ -583,7 +607,12 @@ fn parse(source: &str) -> PResult<Design> {
             None => Props::default(),
         };
         let layout_value = match node_map.get("layout") {
-            None => return Err(Validation::new(format!("{node_path}.layout"), "missing field `layout`")),
+            None => {
+                return Err(Validation::new(
+                    format!("{node_path}.layout"),
+                    "missing field `layout`",
+                ))
+            }
             Some(value) => value,
         };
         let layout = layout_of(layout_value, &format!("{node_path}.layout"))?;
@@ -660,7 +689,10 @@ pub fn validate_structure(design: &Design) -> Vec<Validation> {
     if design.version != SCHEMA_VERSION {
         errors.push(Validation::new(
             "version",
-            format!("unsupported version {} (expected {SCHEMA_VERSION})", design.version),
+            format!(
+                "unsupported version {} (expected {SCHEMA_VERSION})",
+                design.version
+            ),
         ));
     }
 
@@ -678,7 +710,10 @@ pub fn validate_structure(design: &Design) -> Vec<Validation> {
         ("window.height", u64::from(design.window.height)),
     ] {
         if !(1..=MAX_WINDOW_DIM).contains(&value) {
-            errors.push(Validation::new(field, format!("must be in 1..={MAX_WINDOW_DIM}")));
+            errors.push(Validation::new(
+                field,
+                format!("must be in 1..={MAX_WINDOW_DIM}"),
+            ));
         }
     }
 
@@ -833,15 +868,25 @@ pub fn validate_node(index: usize, node: &Node) -> Vec<Validation> {
     let kind = node.kind;
 
     if props.text.is_some() && !text_capable(kind) {
-        errors.push(prop_error(index, "text", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "text",
+            "not supported for this widget kind",
+        ));
     }
-    if props.checked.is_some()
-        && !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton)
-    {
-        errors.push(prop_error(index, "checked", "not supported for this widget kind"));
+    if props.checked.is_some() && !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+        errors.push(prop_error(
+            index,
+            "checked",
+            "not supported for this widget kind",
+        ));
     }
     if props.range.is_some() && !matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-        errors.push(prop_error(index, "range", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "range",
+            "not supported for this widget kind",
+        ));
     }
     if let Some((min, max)) = props.range {
         if min > max {
@@ -852,7 +897,11 @@ pub fn validate_node(index: usize, node: &Node) -> Vec<Validation> {
         }
     }
     if props.step.is_some() && !matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
-        errors.push(prop_error(index, "step", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "step",
+            "not supported for this widget kind",
+        ));
     }
     if let Some(step) = props.step {
         if step <= 0 {
@@ -868,13 +917,25 @@ pub fn validate_node(index: usize, node: &Node) -> Vec<Validation> {
             WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
         )
     {
-        errors.push(prop_error(index, "value", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "value",
+            "not supported for this widget kind",
+        ));
     }
     if props.group_name.is_some() && kind != WidgetKind::RadioButton {
-        errors.push(prop_error(index, "groupName", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "groupName",
+            "not supported for this widget kind",
+        ));
     }
     if !props.tab_items.is_empty() && kind != WidgetKind::Tabs {
-        errors.push(prop_error(index, "tabItems", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "tabItems",
+            "not supported for this widget kind",
+        ));
     }
     if props.selected_index.is_some()
         && !matches!(
@@ -882,35 +943,71 @@ pub fn validate_node(index: usize, node: &Node) -> Vec<Validation> {
             WidgetKind::Tabs | WidgetKind::ComboBox | WidgetKind::DataList
         )
     {
-        errors.push(prop_error(index, "selectedIndex", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "selectedIndex",
+            "not supported for this widget kind",
+        ));
     }
     if !props.data_list_items.is_empty()
         && !matches!(kind, WidgetKind::DataList | WidgetKind::ListView)
     {
-        errors.push(prop_error(index, "dataListItems", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dataListItems",
+            "not supported for this widget kind",
+        ));
     }
     if !props.data_grid_rows.is_empty() && kind != WidgetKind::DataGrid {
-        errors.push(prop_error(index, "dataGridRows", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dataGridRows",
+            "not supported for this widget kind",
+        ));
     }
     if props.image_source.is_some() && kind != WidgetKind::Image {
-        errors.push(prop_error(index, "imageSource", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "imageSource",
+            "not supported for this widget kind",
+        ));
     }
     if props.date_value.is_some() && kind != WidgetKind::DatePicker {
-        errors.push(prop_error(index, "dateValue", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "dateValue",
+            "not supported for this widget kind",
+        ));
     }
     if props.link_url.is_some() && kind != WidgetKind::LinkLabel {
-        errors.push(prop_error(index, "linkUrl", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "linkUrl",
+            "not supported for this widget kind",
+        ));
     }
     if props.split_ratio.is_some() && kind != WidgetKind::SplitPane {
-        errors.push(prop_error(index, "splitRatio", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "splitRatio",
+            "not supported for this widget kind",
+        ));
     }
     if props.container_direction.is_some() && !container_kind(kind) {
-        errors.push(prop_error(index, "containerDirection", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "containerDirection",
+            "not supported for this widget kind",
+        ));
     }
     if (props.container_scroll_vertical || props.container_scroll_horizontal)
         && !container_kind(kind)
     {
-        errors.push(prop_error(index, "containerScroll", "not supported for this widget kind"));
+        errors.push(prop_error(
+            index,
+            "containerScroll",
+            "not supported for this widget kind",
+        ));
     }
 
     errors
@@ -989,15 +1086,27 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
 
         // Property calls in the preview's order.
         if let Some(text) = &node.props.text {
-            code.push_str(&set_line("ui", "set_text", &format!("{widget}, {}", literal(text))));
+            code.push_str(&set_line(
+                "ui",
+                "set_text",
+                &format!("{widget}, {}", literal(text)),
+            ));
             code.push('\n');
         }
         if let Some(checked) = node.props.checked {
-            code.push_str(&set_line("ui", "set_checked", &format!("{widget}, {checked}")));
+            code.push_str(&set_line(
+                "ui",
+                "set_checked",
+                &format!("{widget}, {checked}"),
+            ));
             code.push('\n');
         }
         if let Some((min, max)) = node.props.range {
-            code.push_str(&set_line("ui", "set_range", &format!("{widget}, {min}, {max}")));
+            code.push_str(&set_line(
+                "ui",
+                "set_range",
+                &format!("{widget}, {min}, {max}"),
+            ));
             code.push('\n');
         }
         if let Some(step) = node.props.step {
@@ -1009,12 +1118,25 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
             code.push('\n');
         }
         if let Some(index) = node.props.selected_index {
-            code.push_str(&set_line("ui", "set_selected_index", &format!("{widget}, {index}")));
+            code.push_str(&set_line(
+                "ui",
+                "set_selected_index",
+                &format!("{widget}, {index}"),
+            ));
             code.push('\n');
         }
         if !node.props.tab_items.is_empty() {
-            let items: Vec<String> = node.props.tab_items.iter().map(|item| literal(item)).collect();
-            code.push_str(&set_line("ui", "set_tab_items", &format!("{widget}, &[{}]", items.join(", "))));
+            let items: Vec<String> = node
+                .props
+                .tab_items
+                .iter()
+                .map(|item| literal(item))
+                .collect();
+            code.push_str(&set_line(
+                "ui",
+                "set_tab_items",
+                &format!("{widget}, &[{}]", items.join(", ")),
+            ));
             code.push('\n');
         }
         if !node.props.data_list_items.is_empty() {
@@ -1024,7 +1146,11 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
                 .iter()
                 .map(|item| literal(item))
                 .collect();
-            code.push_str(&set_line("ui", "set_data_list_items", &format!("{widget}, &[{}]", items.join(", "))));
+            code.push_str(&set_line(
+                "ui",
+                "set_data_list_items",
+                &format!("{widget}, &[{}]", items.join(", ")),
+            ));
             code.push('\n');
         }
         if !node.props.data_grid_rows.is_empty() {
@@ -1037,23 +1163,43 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
                     format!("vec![{}]", cells.join(", "))
                 })
                 .collect();
-            code.push_str(&set_line("ui", "set_data_grid_rows", &format!("{widget}, vec![{}]", rows.join(", "))));
+            code.push_str(&set_line(
+                "ui",
+                "set_data_grid_rows",
+                &format!("{widget}, vec![{}]", rows.join(", ")),
+            ));
             code.push('\n');
         }
         if let Some(source) = &node.props.image_source {
-            code.push_str(&set_line("ui", "set_image_source", &format!("{widget}, {}", literal(source))));
+            code.push_str(&set_line(
+                "ui",
+                "set_image_source",
+                &format!("{widget}, {}", literal(source)),
+            ));
             code.push('\n');
         }
         if let Some(date) = &node.props.date_value {
-            code.push_str(&set_line("ui", "set_date_value", &format!("{widget}, {}", literal(date))));
+            code.push_str(&set_line(
+                "ui",
+                "set_date_value",
+                &format!("{widget}, {}", literal(date)),
+            ));
             code.push('\n');
         }
         if let Some(url) = &node.props.link_url {
-            code.push_str(&set_line("ui", "set_link_url", &format!("{widget}, {}", literal(url))));
+            code.push_str(&set_line(
+                "ui",
+                "set_link_url",
+                &format!("{widget}, {}", literal(url)),
+            ));
             code.push('\n');
         }
         if let Some((r, g, b)) = node.props.background_color {
-            code.push_str(&set_line("ui", "set_background_color", &format!("{widget}, native_gui_rs::Color::rgb({r}, {g}, {b})")));
+            code.push_str(&set_line(
+                "ui",
+                "set_background_color",
+                &format!("{widget}, native_gui_rs::Color::rgb({r}, {g}, {b})"),
+            ));
             code.push('\n');
         }
         if let Some(direction) = node.props.container_direction {
@@ -1061,7 +1207,11 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
                 Direction::Vertical => "Vertical",
                 Direction::Horizontal => "Horizontal",
             };
-            code.push_str(&set_line("ui", "set_container_direction", &format!("{widget}, native_gui_rs::ContainerDirection::{variant}")));
+            code.push_str(&set_line(
+                "ui",
+                "set_container_direction",
+                &format!("{widget}, native_gui_rs::ContainerDirection::{variant}"),
+            ));
             code.push('\n');
         }
         if node.props.container_scroll_vertical || node.props.container_scroll_horizontal {
@@ -1085,9 +1235,17 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
                 width,
                 height,
             } => {
-                code.push_str(&set_line("ui", "set_position", &format!("{widget}, {x}, {y}")));
+                code.push_str(&set_line(
+                    "ui",
+                    "set_position",
+                    &format!("{widget}, {x}, {y}"),
+                ));
                 code.push('\n');
-                code.push_str(&set_line("ui", "set_size", &format!("{widget}, {width}, {height}")));
+                code.push_str(&set_line(
+                    "ui",
+                    "set_size",
+                    &format!("{widget}, {width}, {height}"),
+                ));
                 code.push('\n');
             }
             Layout::Flow { .. } => {
@@ -1100,17 +1258,28 @@ pub fn render_rust(design: &Design) -> (String, Vec<String>) {
         // The document root carries its own WindowProps (B-411).
         if node.kind == WidgetKind::Window {
             if node.props.text.is_none() {
-                code.push_str(&set_line("ui", "set_text", &format!("{widget}, {}", literal(&design.window.title))));
+                code.push_str(&set_line(
+                    "ui",
+                    "set_text",
+                    &format!("{widget}, {}", literal(&design.window.title)),
+                ));
                 code.push('\n');
             }
             code.push_str(&set_line(
                 "ui",
                 "set_size",
-                &format!("{widget}, {}, {}", design.window.width, design.window.height),
+                &format!(
+                    "{widget}, {}, {}",
+                    design.window.width, design.window.height
+                ),
             ));
             code.push('\n');
             if let Some((r, g, b)) = design.window.background {
-                code.push_str(&set_line("ui", "set_background_color", &format!("{widget}, native_gui_rs::Color::rgb({r}, {g}, {b})")));
+                code.push_str(&set_line(
+                    "ui",
+                    "set_background_color",
+                    &format!("{widget}, native_gui_rs::Color::rgb({r}, {g}, {b})"),
+                ));
                 code.push('\n');
             }
         }
@@ -1161,8 +1330,9 @@ fn design_source(repo_root: &Path, arguments: &Value) -> Result<String, ToolErro
     if let Some(design) = arguments.get("design") {
         return match design {
             Value::String(source) => Ok(source.clone()),
-            Value::Object(_) | Value::Array(_) => serde_json::to_string(design)
-                .map_err(|err| ToolError::Io(err.to_string())),
+            Value::Object(_) | Value::Array(_) => {
+                serde_json::to_string(design).map_err(|err| ToolError::Io(err.to_string()))
+            }
             _ => Err(ToolError::InvalidArguments(
                 "design must be a JSON object or a JSON string".to_owned(),
             )),
@@ -1293,11 +1463,8 @@ mod tests {
             Ok(text) => (false, serde_json::from_str(&text).expect("payload JSON")),
             Err(err) => (
                 true,
-                serde_json::from_str(&format!(
-                    "{{\"kind\":\"{}\"}}",
-                    err.kind()
-                ))
-                .expect("error JSON"),
+                serde_json::from_str(&format!("{{\"kind\":\"{}\"}}", err.kind()))
+                    .expect("error JSON"),
             ),
         }
     }
@@ -1320,7 +1487,10 @@ mod tests {
     fn generated_code_follows_the_preview_pipeline() {
         let design = load(SIGN_IN).unwrap();
         let (code, warnings) = render_rust(&design);
-        assert!(warnings.is_empty(), "no warnings for this fixture: {warnings:?}");
+        assert!(
+            warnings.is_empty(),
+            "no warnings for this fixture: {warnings:?}"
+        );
 
         let create_window =
             "let node_1 = ui.create(native_gui_rs::WidgetKind::Window, None).expect(\"design_to_rust: create Window\");";
@@ -1345,7 +1515,10 @@ mod tests {
             attach,
             show,
         ] {
-            assert!(code.contains(line), "missing line: {line}\n--- code ---\n{code}");
+            assert!(
+                code.contains(line),
+                "missing line: {line}\n--- code ---\n{code}"
+            );
         }
         // Creates precede attaches, and attaches precede show.
         let position = |needle: &str| code.find(needle).expect(needle);
@@ -1368,8 +1541,14 @@ mod tests {
         }"#;
         let design = load(source).expect("flow fixture validates");
         let (code, warnings) = render_rust(&design);
-        assert!(!code.contains("set_position(node_2"), "no geometry for flow nodes");
-        assert!(warnings.iter().any(|warning| warning.contains("node 2")), "{warnings:?}");
+        assert!(
+            !code.contains("set_position(node_2"),
+            "no geometry for flow nodes"
+        );
+        assert!(
+            warnings.iter().any(|warning| warning.contains("node 2")),
+            "{warnings:?}"
+        );
     }
 
     #[test]
@@ -1419,9 +1598,15 @@ mod tests {
         )
         .unwrap_err();
         assert!(errors.iter().any(|error| error.message.contains("Window")));
-        assert!(errors.iter().any(|error| error.message.contains("duplicate")));
-        assert!(errors.iter().any(|error| error.message.contains("does not exist")));
-        assert!(errors.iter().any(|error| error.message.contains("stacking")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("duplicate")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("does not exist")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("stacking")));
 
         // Parent cycle.
         let cycle = load(
@@ -1451,7 +1636,9 @@ mod tests {
         )
         .unwrap_err();
         assert!(
-            errors.iter().any(|error| error.path == "nodes[1].props.checked"),
+            errors
+                .iter()
+                .any(|error| error.path == "nodes[1].props.checked"),
             "{errors:?}"
         );
 
@@ -1466,8 +1653,12 @@ mod tests {
                 ]}"#,
         )
         .unwrap_err();
-        assert!(errors.iter().any(|error| error.message.contains("min must be <= max")));
-        assert!(errors.iter().any(|error| error.message.contains("width and height")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("min must be <= max")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("width and height")));
 
         // Out-of-range window dims and a bad step.
         let errors = load(
@@ -1482,7 +1673,9 @@ mod tests {
         .unwrap_err();
         assert!(errors.iter().any(|error| error.path == "window.width"));
         assert!(errors.iter().any(|error| error.path == "window.height"));
-        assert!(errors.iter().any(|error| error.message.contains("must be > 0")));
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("must be > 0")));
     }
 
     #[test]
@@ -1505,7 +1698,11 @@ mod tests {
         assert!(root.join(relative).is_file(), "fixture must exist");
 
         // Paths outside the repository root are refused.
-        let outside = if cfg!(windows) { "C:/Windows/win.ini" } else { "/etc/hostname" };
+        let outside = if cfg!(windows) {
+            "C:/Windows/win.ini"
+        } else {
+            "/etc/hostname"
+        };
         let (is_error, _) = tool("design_validate", json!({ "path": outside }));
         assert!(is_error, "outside paths must be refused");
     }

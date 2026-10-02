@@ -402,10 +402,7 @@ impl RecentFiles {
 
     /// The default storage path under an application data directory.
     pub fn default_path(data_dir: &Path) -> PathBuf {
-        data_dir
-            .join("nrg")
-            .join("notepad")
-            .join("recent.json")
+        data_dir.join("nrg").join("notepad").join("recent.json")
     }
 
     /// Loads the list from `file`.
@@ -571,7 +568,9 @@ mod tests {
         // before the rename could touch the target.
         let temporary = temp_sibling(&path);
         std::fs::create_dir(&temporary).unwrap();
-        let error = doc.save().expect_err("the blocked temp slot fails the save");
+        let error = doc
+            .save()
+            .expect_err("the blocked temp slot fails the save");
         assert!(!error.is_empty());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "precious");
         assert!(doc.is_dirty(), "a failed save must stay dirty");
@@ -582,7 +581,10 @@ mod tests {
         doc.save().unwrap().unwrap();
         assert!(!doc.is_dirty());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "replacement");
-        assert!(!temporary.exists(), "no temp file survives a successful save");
+        assert!(
+            !temporary.exists(),
+            "no temp file survives a successful save"
+        );
         let _ = std::fs::remove_file(&path);
     }
 

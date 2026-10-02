@@ -157,36 +157,62 @@ fn snippet_arg<'a>(arguments: &'a Value, key: &str) -> Result<&'a Value, ToolErr
     })
 }
 
-fn snippet_str(map: &serde_json::Map<String, Value>, key: &str, path: &str) -> Result<Option<String>, ToolError> {
+fn snippet_str(
+    map: &serde_json::Map<String, Value>,
+    key: &str,
+    path: &str,
+) -> Result<Option<String>, ToolError> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) => Ok(Some(value.clone())),
-        Some(_) => Err(ToolError::InvalidArguments(format!("{path}.{key} must be a string"))),
+        Some(_) => Err(ToolError::InvalidArguments(format!(
+            "{path}.{key} must be a string"
+        ))),
     }
 }
 
-fn snippet_bool(map: &serde_json::Map<String, Value>, key: &str, path: &str) -> Result<Option<bool>, ToolError> {
+fn snippet_bool(
+    map: &serde_json::Map<String, Value>,
+    key: &str,
+    path: &str,
+) -> Result<Option<bool>, ToolError> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Bool(value)) => Ok(Some(*value)),
-        Some(_) => Err(ToolError::InvalidArguments(format!("{path}.{key} must be a boolean"))),
+        Some(_) => Err(ToolError::InvalidArguments(format!(
+            "{path}.{key} must be a boolean"
+        ))),
     }
 }
 
-fn snippet_i32(map: &serde_json::Map<String, Value>, key: &str, path: &str) -> Result<Option<i32>, ToolError> {
+fn snippet_i32(
+    map: &serde_json::Map<String, Value>,
+    key: &str,
+    path: &str,
+) -> Result<Option<i32>, ToolError> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(value) => value
             .as_i64()
             .and_then(|number| i32::try_from(number).ok())
             .map(Some)
-            .ok_or_else(|| ToolError::InvalidArguments(format!("{path}.{key} must be a 32-bit integer"))),
+            .ok_or_else(|| {
+                ToolError::InvalidArguments(format!("{path}.{key} must be a 32-bit integer"))
+            }),
     }
 }
 
 fn attrs_of(map: &serde_json::Map<String, Value>, path: &str) -> Result<Attrs, ToolError> {
     let allowed = [
-        "size", "tooltip", "enabled", "checked", "value", "direction", "gap", "padding", "bg",
+        "size",
+        "tooltip",
+        "enabled",
+        "checked",
+        "value",
+        "direction",
+        "gap",
+        "padding",
+        "bg",
     ];
     for key in map.keys() {
         if !allowed.contains(&key.as_str()) {
@@ -209,12 +235,16 @@ fn attrs_of(map: &serde_json::Map<String, Value>, path: &str) -> Result<Attrs, T
         let pair = size
             .as_array()
             .filter(|items| items.len() == 2)
-            .ok_or_else(|| ToolError::InvalidArguments(format!("{path}.size must be [width, height]")))?;
+            .ok_or_else(|| {
+                ToolError::InvalidArguments(format!("{path}.size must be [width, height]"))
+            })?;
         let number = |value: &Value, axis: &str| -> Result<i32, ToolError> {
             value
                 .as_i64()
                 .and_then(|number| i32::try_from(number).ok())
-                .ok_or_else(|| ToolError::InvalidArguments(format!("{path}.size {axis} must be an integer")))
+                .ok_or_else(|| {
+                    ToolError::InvalidArguments(format!("{path}.size {axis} must be an integer"))
+                })
         };
         attrs.size = Some((number(&pair[0], "width")?, number(&pair[1], "height")?));
     }
@@ -237,7 +267,9 @@ fn attrs_of(map: &serde_json::Map<String, Value>, path: &str) -> Result<Attrs, T
                         .as_u64()
                         .and_then(|number| u8::try_from(number).ok())
                         .ok_or_else(|| {
-                            ToolError::InvalidArguments(format!("{path}.bg[{index}] must be 0..=255"))
+                            ToolError::InvalidArguments(format!(
+                                "{path}.bg[{index}] must be 0..=255"
+                            ))
                         })
                 };
                 (channel(0)?, channel(1)?, channel(2)?)
@@ -268,9 +300,9 @@ fn attrs_of(map: &serde_json::Map<String, Value>, path: &str) -> Result<Attrs, T
 fn is_rust_ident(name: &str) -> bool {
     const KEYWORDS: &[&str] = &[
         "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
-        "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
-        "move", "mut", "pub", "ref", "return", "self", "static", "struct", "super", "trait",
-        "true", "type", "unsafe", "use", "where", "while", "yield",
+        "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move",
+        "mut", "pub", "ref", "return", "self", "static", "struct", "super", "trait", "true",
+        "type", "unsafe", "use", "where", "while", "yield",
     ];
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
@@ -292,7 +324,11 @@ fn auto_id(kind: WidgetKind) -> String {
     name
 }
 
-fn snippet_node_of(value: &Value, path: &str, allocated: &mut Vec<String>) -> Result<SnippetNode, ToolError> {
+fn snippet_node_of(
+    value: &Value,
+    path: &str,
+    allocated: &mut Vec<String>,
+) -> Result<SnippetNode, ToolError> {
     let map = value
         .as_object()
         .ok_or_else(|| ToolError::InvalidArguments(format!("{path} must be a JSON object")))?;
@@ -347,39 +383,50 @@ fn snippet_node_of(value: &Value, path: &str, allocated: &mut Vec<String>) -> Re
     let attrs = match map.get("attrs") {
         None | Some(Value::Null) => Attrs::default(),
         Some(value) => attrs_of(
-            value
-                .as_object()
-                .ok_or_else(|| ToolError::InvalidArguments(format!("{path}.attrs must be a JSON object")))?,
+            value.as_object().ok_or_else(|| {
+                ToolError::InvalidArguments(format!("{path}.attrs must be a JSON object"))
+            })?,
             &format!("{path}.attrs"),
         )?,
     };
 
     // Attribute/kind compatibility comes from the same table `widget_props`
     // serves, so the generator cannot drift from the runtime guards.
-    let require = |present: bool, attribute: &str, property: WidgetProperty| -> Result<(), ToolError> {
-        if present && !property.supports(kind) {
-            let kinds: Vec<String> = property_kinds(property);
-            return Err(ToolError::InvalidArguments(format!(
-                "{path}.attrs.{attribute}: {} does not support {} (supported kinds: {})",
-                design::kind_name(kind),
-                property.operation(),
-                kinds.join(", ")
-            )));
-        }
-        Ok(())
-    };
+    let require =
+        |present: bool, attribute: &str, property: WidgetProperty| -> Result<(), ToolError> {
+            if present && !property.supports(kind) {
+                let kinds: Vec<String> = property_kinds(property);
+                return Err(ToolError::InvalidArguments(format!(
+                    "{path}.attrs.{attribute}: {} does not support {} (supported kinds: {})",
+                    design::kind_name(kind),
+                    property.operation(),
+                    kinds.join(", ")
+                )));
+            }
+            Ok(())
+        };
     require(attrs.checked.is_some(), "checked", WidgetProperty::Checked)?;
     require(attrs.value.is_some(), "value", WidgetProperty::Value)?;
-    require(attrs.direction.is_some(), "direction", WidgetProperty::ContainerDirection)?;
+    require(
+        attrs.direction.is_some(),
+        "direction",
+        WidgetProperty::ContainerDirection,
+    )?;
     require(attrs.gap.is_some(), "gap", WidgetProperty::ContainerGap)?;
-    require(attrs.padding.is_some(), "padding", WidgetProperty::ContainerPadding)?;
+    require(
+        attrs.padding.is_some(),
+        "padding",
+        WidgetProperty::ContainerPadding,
+    )?;
 
     let children = match map.get("children") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(items)) => items
             .iter()
             .enumerate()
-            .map(|(index, item)| snippet_node_of(item, &format!("{path}.children[{index}]"), allocated))
+            .map(|(index, item)| {
+                snippet_node_of(item, &format!("{path}.children[{index}]"), allocated)
+            })
             .collect::<Result<Vec<_>, _>>()?,
         Some(_) => {
             return Err(ToolError::InvalidArguments(format!(
@@ -423,14 +470,11 @@ fn bindings_of(arguments: &Value, known_ids: &[String]) -> Result<Vec<Binding>, 
         let map = item
             .as_object()
             .ok_or_else(|| ToolError::InvalidArguments(format!("{path} must be a JSON object")))?;
-        let writer = map
-            .get("writer")
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
-                ToolError::InvalidArguments(format!(
-                    "{path}.writer must be one of text, checked, value, enabled, rows"
-                ))
-            })?;
+        let writer = map.get("writer").and_then(Value::as_str).ok_or_else(|| {
+            ToolError::InvalidArguments(format!(
+                "{path}.writer must be one of text, checked, value, enabled, rows"
+            ))
+        })?;
         if !["text", "checked", "value", "enabled", "rows"].contains(&writer) {
             return Err(ToolError::InvalidArguments(format!(
                 "{path}.writer must be one of text, checked, value, enabled, rows"
@@ -453,25 +497,33 @@ fn bindings_of(arguments: &Value, known_ids: &[String]) -> Result<Vec<Binding>, 
         match writer {
             "text" => {
                 if !value.is_string() {
-                    return Err(ToolError::InvalidArguments(format!("{path}.value must be a string")));
+                    return Err(ToolError::InvalidArguments(format!(
+                        "{path}.value must be a string"
+                    )));
                 }
             }
             "checked" | "enabled" => {
                 if !value.is_boolean() {
-                    return Err(ToolError::InvalidArguments(format!("{path}.value must be a boolean")));
+                    return Err(ToolError::InvalidArguments(format!(
+                        "{path}.value must be a boolean"
+                    )));
                 }
             }
             "value" => {
                 if !value.is_i64() && !value.is_u64() {
-                    return Err(ToolError::InvalidArguments(format!("{path}.value must be an integer")));
+                    return Err(ToolError::InvalidArguments(format!(
+                        "{path}.value must be an integer"
+                    )));
                 }
             }
             "rows" => {
-                let rows = value
-                    .as_array()
-                    .ok_or_else(|| ToolError::InvalidArguments(format!("{path}.value must be an array of strings")))?;
+                let rows = value.as_array().ok_or_else(|| {
+                    ToolError::InvalidArguments(format!("{path}.value must be an array of strings"))
+                })?;
                 if !rows.iter().all(Value::is_string) {
-                    return Err(ToolError::InvalidArguments(format!("{path}.value must be an array of strings")));
+                    return Err(ToolError::InvalidArguments(format!(
+                        "{path}.value must be an array of strings"
+                    )));
                 }
             }
             _ => unreachable!(),
@@ -555,17 +607,21 @@ impl UiMacroWriter {
             let keyword = macro_keyword(node.kind);
             match keyword {
                 Some("container") => {
-                    self.code.push_str(&format!("{indent}container {name}{attr_group}: {{\n"));
+                    self.code
+                        .push_str(&format!("{indent}container {name}{attr_group}: {{\n"));
                     self.write_children(&node.children, depth + 1);
                     self.code.push_str(&format!("{indent}}},\n"));
                 }
                 Some(keyword @ ("label" | "button" | "checkbox" | "text_input" | "text_area")) => {
                     let text = node.text.as_deref().unwrap_or("");
-                    self.code
-                        .push_str(&format!("{indent}{keyword} {name}{attr_group}: {},\n", literal(text)));
+                    self.code.push_str(&format!(
+                        "{indent}{keyword} {name}{attr_group}: {},\n",
+                        literal(text)
+                    ));
                 }
                 Some(keyword @ ("progress_bar" | "slider")) => {
-                    self.code.push_str(&format!("{indent}{keyword} {name}{attr_group},\n"));
+                    self.code
+                        .push_str(&format!("{indent}{keyword} {name}{attr_group},\n"));
                 }
                 _ => {
                     let kind = design::kind_name(node.kind);
@@ -619,7 +675,9 @@ fn binding_lines(bindings: &[Binding]) -> Vec<String> {
                     .map(|items| {
                         items
                             .iter()
-                            .map(|item| format!("{}.to_owned()", literal(item.as_str().unwrap_or_default())))
+                            .map(|item| {
+                                format!("{}.to_owned()", literal(item.as_str().unwrap_or_default()))
+                            })
                             .collect()
                     })
                     .unwrap_or_default();
@@ -712,7 +770,11 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
             lines.push(format!(".size({width}.0, {height}.0)"));
         }
         if let Some(direction) = node.attrs.direction {
-            let variant = if direction == "horizontal" { "Row" } else { "Column" };
+            let variant = if direction == "horizontal" {
+                "Row"
+            } else {
+                "Column"
+            };
             lines.push(format!(
                 ".flex_direction(native_gui_rs::taffy::style::FlexDirection::{variant})"
             ));
@@ -724,7 +786,9 @@ fn generate_node_tree(original: &SnippetNode, title: &str, bindings: &[Binding])
             lines.push(format!(".padding({padding}.0)"));
         }
         if let Some((r, g, b)) = node.attrs.bg {
-            lines.push(format!(".bg_color(native_gui_rs::Color::rgb({r}, {g}, {b}))"));
+            lines.push(format!(
+                ".bg_color(native_gui_rs::Color::rgb({r}, {g}, {b}))"
+            ));
         }
         for child in &node.children {
             lines.push(format!(".child(node_{})", child.id));
@@ -986,18 +1050,20 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
             "name `{name}` must be a snake_case identifier (prefix `widget_` is reserved for the widget family)"
         )));
     }
-    let title = optional_str(arguments, "title")?.map(str::to_owned).unwrap_or_else(|| {
-        name.split('_')
-            .map(|part| {
-                let mut chars = part.chars();
-                match chars.next() {
-                    Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
-                    None => String::new(),
-                }
-            })
-            .collect::<Vec<String>>()
-            .join(" ")
-    });
+    let title = optional_str(arguments, "title")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            name.split('_')
+                .map(|part| {
+                    let mut chars = part.chars();
+                    match chars.next() {
+                        Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+                        None => String::new(),
+                    }
+                })
+                .collect::<Vec<String>>()
+                .join(" ")
+        });
 
     let gui_path = format!("examples/gui_{name}.rs");
     let mock_path = format!("examples/mock_{name}.rs");
@@ -1021,10 +1087,22 @@ pub(crate) fn new_example_pair(repo_root: &Path, arguments: &Value) -> ToolResul
 
     let runner_checklist: Vec<Value> = [
         ("scripts/run_widget_examples.sh", format!("gui_{name}")),
-        ("scripts/run_widget_examples_headless.sh", format!("gui_{name}")),
-        ("scripts/run_windows_widget_examples.ps1", format!("gui_{name}")),
-        ("scripts/run_windows_widget_examples.bat", format!("gui_{name}")),
-        ("scripts/run_mock_widget_examples.sh", format!("mock_{name}")),
+        (
+            "scripts/run_widget_examples_headless.sh",
+            format!("gui_{name}"),
+        ),
+        (
+            "scripts/run_windows_widget_examples.ps1",
+            format!("gui_{name}"),
+        ),
+        (
+            "scripts/run_windows_widget_examples.bat",
+            format!("gui_{name}"),
+        ),
+        (
+            "scripts/run_mock_widget_examples.sh",
+            format!("mock_{name}"),
+        ),
     ]
     .into_iter()
     .map(|(script, entry)| {
@@ -1137,7 +1215,10 @@ mod tests {
 
         let (is_error, payload) = tool("widget_props", json!({ "property": "Bogus" }));
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("known properties"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("known properties"));
     }
 
     #[test]
@@ -1172,14 +1253,23 @@ mod tests {
             code.contains("label greeting (size: (120, 24), tooltip: \"Tip\"): \"Hello\","),
             "{code}"
         );
-        assert!(code.contains("container panel (direction: horizontal, gap: 6): {"), "{code}");
+        assert!(
+            code.contains("container panel (direction: horizontal, gap: 6): {"),
+            "{code}"
+        );
         assert!(code.contains("slider zoom (value: 7),"), "{code}");
         assert!(
             code.contains("any format: [native_gui_rs::WidgetKind::ComboBox],"),
             "{code}"
         );
-        assert!(code.contains("bindings.text(ui, greeting, \"Ready\")"), "{code}");
-        assert_eq!(payload["ids"], json!(["root", "greeting", "panel", "zoom", "format"]));
+        assert!(
+            code.contains("bindings.text(ui, greeting, \"Ready\")"),
+            "{code}"
+        );
+        assert_eq!(
+            payload["ids"],
+            json!(["root", "greeting", "panel", "zoom", "format"])
+        );
     }
 
     #[test]
@@ -1201,7 +1291,10 @@ mod tests {
         );
         assert!(!is_error, "{payload}");
         let code = payload["code"].as_str().unwrap();
-        assert!(code.contains("let mut status = native_gui_rs::WidgetId(0);"), "{code}");
+        assert!(
+            code.contains("let mut status = native_gui_rs::WidgetId(0);"),
+            "{code}"
+        );
         assert!(
             code.contains("let node_status = native_gui_rs::declarative::Node::new(native_gui_rs::WidgetKind::Label)"),
             "{code}"
@@ -1210,7 +1303,10 @@ mod tests {
         assert!(code.contains(".text(\"Dynamic\")"), "{code}");
         assert!(code.contains(".child(node_status)"), "{code}");
         assert!(code.contains(".bind_id(&mut root);"), "{code}");
-        assert!(code.contains("DeclarativeUi::render(ui, &mut node_root)"), "{code}");
+        assert!(
+            code.contains("DeclarativeUi::render(ui, &mut node_root)"),
+            "{code}"
+        );
         assert!(code.contains("ui.set_tooltip(status, \"State\")"), "{code}");
         assert!(code.contains("ui.set_enabled(status, false)"), "{code}");
         // Children are declared before their parent's `.child(..)` call.
@@ -1229,7 +1325,10 @@ mod tests {
             base(json!({ "kind": "Window", "children": [ { "kind": "FooBar" } ] })),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("unknown widget kind"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("unknown widget kind"));
 
         // `checked` on a Label is rejected through WidgetProperty.
         let (is_error, payload) = tool(
@@ -1239,7 +1338,10 @@ mod tests {
             ] })),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("does not support"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("does not support"));
 
         // Text on a kind that does not carry text.
         let (is_error, payload) = tool(
@@ -1247,7 +1349,10 @@ mod tests {
             base(json!({ "kind": "Window", "children": [ { "kind": "Slider", "text": "nope" } ] })),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("does not carry text"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("does not carry text"));
 
         // Reserved / non-identifier ids.
         let (is_error, payload) = tool(
@@ -1255,15 +1360,23 @@ mod tests {
             base(json!({ "kind": "Window", "children": [ { "id": "match", "kind": "Slider" } ] })),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("Rust variable name"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("Rust variable name"));
 
         // Unknown attribute.
         let (is_error, payload) = tool(
             "ui_snippet",
-            base(json!({ "kind": "Window", "children": [ { "kind": "Slider", "attrs": { "wobble": 1 } } ] })),
+            base(
+                json!({ "kind": "Window", "children": [ { "kind": "Slider", "attrs": { "wobble": 1 } } ] }),
+            ),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("not a known attribute"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("not a known attribute"));
 
         // A binding that points at a missing id.
         let (is_error, payload) = tool(
@@ -1275,7 +1388,10 @@ mod tests {
             }),
         );
         assert!(is_error);
-        assert!(payload["message"].as_str().unwrap().contains("not a node id"));
+        assert!(payload["message"]
+            .as_str()
+            .unwrap()
+            .contains("not a node id"));
 
         // GroupBox children are outside the macro grammar.
         let (is_error, payload) = tool(
@@ -1298,7 +1414,10 @@ mod tests {
         assert_eq!(files[0]["path"], "examples/gui_download_manager.rs");
         assert_eq!(files[1]["path"], "examples/mock_download_manager.rs");
         let gui = files[0]["content"].as_str().unwrap();
-        assert!(gui.contains("app::run("), "gui skeleton uses the DX-002 bootstrap: {gui}");
+        assert!(
+            gui.contains("app::run("),
+            "gui skeleton uses the DX-002 bootstrap: {gui}"
+        );
         assert!(gui.contains("struct DownloadManagerApp"), "{gui}");
         assert!(gui.contains("Some(\"Download Manager\")"), "{gui}");
         let mock = files[1]["content"].as_str().unwrap();
@@ -1310,8 +1429,14 @@ mod tests {
             .iter()
             .filter_map(|entry| entry["script"].as_str())
             .collect();
-        assert!(runners.contains(&"scripts/run_mock_widget_examples.sh"), "{runners:?}");
-        assert!(runners.contains(&"scripts/run_widget_examples.sh"), "{runners:?}");
+        assert!(
+            runners.contains(&"scripts/run_mock_widget_examples.sh"),
+            "{runners:?}"
+        );
+        assert!(
+            runners.contains(&"scripts/run_widget_examples.sh"),
+            "{runners:?}"
+        );
         assert!(payload["doc_checklist"].as_array().unwrap().len() >= 3);
 
         // Invalid names are rejected.
@@ -1335,7 +1460,10 @@ mod tests {
             let text = server
                 .call_tool("new_example_pair", &json!({ "name": "widget_demo_tool" }))
                 .expect("scaffold");
-            (false, serde_json::from_str::<Value>(&text).expect("payload"))
+            (
+                false,
+                serde_json::from_str::<Value>(&text).expect("payload"),
+            )
         };
         assert!(!is_error, "{payload}");
         for file in payload["files"].as_array().unwrap() {
@@ -1362,7 +1490,10 @@ mod tests {
             let text = server
                 .call_tool("new_example_pair", &json!({ "name": "widget_demo_tool" }))
                 .expect("scaffold again");
-            (false, serde_json::from_str::<Value>(&text).expect("payload"))
+            (
+                false,
+                serde_json::from_str::<Value>(&text).expect("payload"),
+            )
         };
         assert_eq!(second["existing"].as_array().unwrap().len(), 2);
 

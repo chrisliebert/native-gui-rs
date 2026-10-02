@@ -43,8 +43,8 @@ use std::time::Duration;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec,
-    ToolbarItem, TreeItem, Ui, UiEvent, UiProxy, WidgetId, WidgetKind,
+    IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
+    UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -684,11 +684,7 @@ fn spawn_paste_worker(
             },
         );
         if tx.send(OpResult::Transfer(result)).is_err() {
-            let _ = proxy.fail_lossless(
-                &token,
-                "transfer receiver disconnected",
-                WORKER_TIMEOUT,
-            );
+            let _ = proxy.fail_lossless(&token, "transfer receiver disconnected", WORKER_TIMEOUT);
         } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
             eprintln!("paste worker failed to post completion: {err:?}");
         }
@@ -730,11 +726,7 @@ fn spawn_move_worker(
             },
         );
         if tx.send(OpResult::Transfer(result)).is_err() {
-            let _ = proxy.fail_lossless(
-                &token,
-                "move receiver disconnected",
-                WORKER_TIMEOUT,
-            );
+            let _ = proxy.fail_lossless(&token, "move receiver disconnected", WORKER_TIMEOUT);
         } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
             eprintln!("move worker failed to post completion: {err:?}");
         }
@@ -776,11 +768,7 @@ fn spawn_search_worker(
             },
         );
         if tx.send(OpResult::Search(result)).is_err() {
-            let _ = proxy.fail_lossless(
-                &token,
-                "search receiver disconnected",
-                WORKER_TIMEOUT,
-            );
+            let _ = proxy.fail_lossless(&token, "search receiver disconnected", WORKER_TIMEOUT);
         } else if let Err(err) = proxy.finish_lossless(&token, WORKER_TIMEOUT) {
             eprintln!("search worker failed to post completion: {err:?}");
         }
@@ -931,80 +919,102 @@ fn main() {
 
     use native_gui_rs::declarative::{Container, DeclarativeUi, Node, Window};
 
-    let mut ui_node = Window::new("File Manager")
-        .bind_id(&mut window)
-        .child(
-            Container::vertical()
-                .bind_id(&mut column)
-                .flex_grow(1.0)
-                .padding(spacing.lg as f32)
-                .gap(spacing.md as f32, spacing.md as f32)
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut tab_bar)
-                        .gap(spacing.sm as f32, 0.0),
-                )
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut toolbar_row)
-                        .gap(spacing.sm as f32, 0.0)
-                        // Note: Toolbar is attached imperatively below
-                        .child(
-                            Node::new(WidgetKind::TextInput)
-                                .bind_id(&mut path_input)
-                                .flex_grow(0.8),
-                        )
-                        .child(
-                            Node::new(WidgetKind::TextInput)
-                                .bind_id(&mut filter_input)
-                                .flex_grow(0.2),
-                        ),
-                )
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut crumb_bar)
-                        .gap(spacing.sm as f32, 0.0),
-                )
-                .child(
-                    Container::horizontal()
-                        .bind_id(&mut search_banner)
-                        .gap(spacing.sm as f32, 0.0)
-                        .child(
-                            Node::new(WidgetKind::Label)
-                                .bind_id(&mut search_banner_label)
-                                .flex_grow(1.0),
-                        )
-                        .child(
-                            Node::new(WidgetKind::Button)
-                                .text("Close results")
-                                .bind_id(&mut search_banner_close),
-                        ),
-                )
-                .child(
-                    Node::new(WidgetKind::SplitPane)
-                        .bind_id(&mut split)
-                        .flex_grow(1.0)
-                        .child(
-                            Container::vertical()
-                                .bind_id(&mut left_col)
-                                .flex_grow(0.28)
-                                .gap(spacing.sm as f32, spacing.sm as f32)
-                                .child(Node::new(WidgetKind::DataList).bind_id(&mut places).flex_grow(0.35))
-                                .child(Node::new(WidgetKind::TreeView).bind_id(&mut tree).flex_grow(0.65)),
-                        )
-                        .child(
-                            Container::horizontal()
-                                .bind_id(&mut right_area)
-                                .flex_grow(0.72)
-                                .gap(spacing.sm as f32, spacing.sm as f32)
-                                .child(Node::new(WidgetKind::ListView).bind_id(&mut grid).flex_grow(1.0))
-                                .child(Node::new(WidgetKind::ListView).bind_id(&mut grid2).flex_grow(1.0)),
-                        ),
-                )
-                .child(Node::new(WidgetKind::ProgressBar).bind_id(&mut progress))
-                .child(Node::new(WidgetKind::Button).text("Cancel").bind_id(&mut cancel_btn))
-                .child(Node::new(WidgetKind::Label).text("Ready").bind_id(&mut status)),
-        );
+    let mut ui_node = Window::new("File Manager").bind_id(&mut window).child(
+        Container::vertical()
+            .bind_id(&mut column)
+            .flex_grow(1.0)
+            .padding(spacing.lg as f32)
+            .gap(spacing.md as f32, spacing.md as f32)
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut tab_bar)
+                    .gap(spacing.sm as f32, 0.0),
+            )
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut toolbar_row)
+                    .gap(spacing.sm as f32, 0.0)
+                    // Note: Toolbar is attached imperatively below
+                    .child(
+                        Node::new(WidgetKind::TextInput)
+                            .bind_id(&mut path_input)
+                            .flex_grow(0.8),
+                    )
+                    .child(
+                        Node::new(WidgetKind::TextInput)
+                            .bind_id(&mut filter_input)
+                            .flex_grow(0.2),
+                    ),
+            )
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut crumb_bar)
+                    .gap(spacing.sm as f32, 0.0),
+            )
+            .child(
+                Container::horizontal()
+                    .bind_id(&mut search_banner)
+                    .gap(spacing.sm as f32, 0.0)
+                    .child(
+                        Node::new(WidgetKind::Label)
+                            .bind_id(&mut search_banner_label)
+                            .flex_grow(1.0),
+                    )
+                    .child(
+                        Node::new(WidgetKind::Button)
+                            .text("Close results")
+                            .bind_id(&mut search_banner_close),
+                    ),
+            )
+            .child(
+                Node::new(WidgetKind::SplitPane)
+                    .bind_id(&mut split)
+                    .flex_grow(1.0)
+                    .child(
+                        Container::vertical()
+                            .bind_id(&mut left_col)
+                            .flex_grow(0.28)
+                            .gap(spacing.sm as f32, spacing.sm as f32)
+                            .child(
+                                Node::new(WidgetKind::DataList)
+                                    .bind_id(&mut places)
+                                    .flex_grow(0.35),
+                            )
+                            .child(
+                                Node::new(WidgetKind::TreeView)
+                                    .bind_id(&mut tree)
+                                    .flex_grow(0.65),
+                            ),
+                    )
+                    .child(
+                        Container::horizontal()
+                            .bind_id(&mut right_area)
+                            .flex_grow(0.72)
+                            .gap(spacing.sm as f32, spacing.sm as f32)
+                            .child(
+                                Node::new(WidgetKind::ListView)
+                                    .bind_id(&mut grid)
+                                    .flex_grow(1.0),
+                            )
+                            .child(
+                                Node::new(WidgetKind::ListView)
+                                    .bind_id(&mut grid2)
+                                    .flex_grow(1.0),
+                            ),
+                    ),
+            )
+            .child(Node::new(WidgetKind::ProgressBar).bind_id(&mut progress))
+            .child(
+                Node::new(WidgetKind::Button)
+                    .text("Cancel")
+                    .bind_id(&mut cancel_btn),
+            )
+            .child(
+                Node::new(WidgetKind::Label)
+                    .text("Ready")
+                    .bind_id(&mut status),
+            ),
+    );
 
     ui.render(&mut ui_node).expect("render ui");
 
@@ -1013,12 +1023,13 @@ fn main() {
             spec.toolbar_items = nav_toolbar_items();
         })
         .expect("create toolbar");
-    
+
     // Attach toolbar to the start of the toolbar_row
     // By re-attaching path_input and filter_input, they move to the end.
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
     ui.attach(toolbar_row, path_input).expect("reattach path");
-    ui.attach(toolbar_row, filter_input).expect("reattach filter");
+    ui.attach(toolbar_row, filter_input)
+        .expect("reattach filter");
 
     ui.hide(search_banner).expect("banner starts hidden");
     ui.hide(progress).expect("progress starts hidden (FS-319)");
@@ -1171,11 +1182,7 @@ fn main() {
     // Bookmarked folders (versioned JSON under the app-data dir).
     let bookmarks_file = ui
         .app_data_dir()
-        .map(|dir| {
-            dir.join("nrg")
-                .join("file-manager")
-                .join("bookmarks.json")
-        })
+        .map(|dir| dir.join("nrg").join("file-manager").join("bookmarks.json"))
         .unwrap_or_else(|_| PathBuf::from("bookmarks.json"));
     let mut bookmarks = file_manager_bookmarks::Bookmarks::load(&bookmarks_file);
 
@@ -1551,7 +1558,11 @@ fn main() {
                         actions.push(Action::DropToPlaces(target_index, source_indices));
                     }
                 }
-                UiEvent::WindowResized { widget_id, width, height } if widget_id == window => {
+                UiEvent::WindowResized {
+                    widget_id,
+                    width,
+                    height,
+                } if widget_id == window => {
                     if width > 0 && height > 0 {
                         window_width = width as f32;
                         window_height = height as f32;
@@ -1829,8 +1840,8 @@ fn main() {
                         let check_fs = RealFs::new();
                         let (sources, stale_note) = prepare_paste(active, &check_fs);
                         if sources.is_empty() {
-                            tab.model.last_action = stale_note
-                                .unwrap_or_else(|| "Nothing to paste".to_owned());
+                            tab.model.last_action =
+                                stale_note.unwrap_or_else(|| "Nothing to paste".to_owned());
                         } else if let Some(target) =
                             paste_target(&tab.model, right_active, right_model.as_ref())
                         {
@@ -1948,8 +1959,7 @@ fn main() {
                                         None,
                                         right_active,
                                     );
-                                    tab.model.last_action =
-                                        format!("Overwriting {count} item(s)…");
+                                    tab.model.last_action = format!("Overwriting {count} item(s)…");
                                 }
                             }
                         }
@@ -2257,11 +2267,8 @@ fn main() {
                         ));
                     } else {
                         refresh = true;
-                        last_action = Some(format!(
-                            "{} {} item(s)",
-                            op.kind.label(),
-                            outcome.completed
-                        ));
+                        last_action =
+                            Some(format!("{} {} item(s)", op.kind.label(), outcome.completed));
                     }
                 }
                 (None, Ok(OpResult::Transfer(Err(file_manager_core::FsError::AlreadyExists))))
@@ -2391,9 +2398,7 @@ fn main() {
         }
         // The results banner mirrors the active tab's view state; the widget
         // calls happen only when that state actually changes.
-        let banner_wanted = tabs[active_tab]
-            .search()
-            .map(|search| search.banner_text());
+        let banner_wanted = tabs[active_tab].search().map(|search| search.banner_text());
         if banner_wanted != banner_text_shown {
             match &banner_wanted {
                 Some(text) => {

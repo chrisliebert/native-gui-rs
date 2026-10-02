@@ -201,7 +201,8 @@ fn main() {
     harness.check(
         fixture.rows()
             == vec![
-                "[01] peer: welcome to the local echo server — every line is echoed back".to_owned(),
+                "[01] peer: welcome to the local echo server — every line is echoed back"
+                    .to_owned(),
                 "[02] you: hello".to_owned(),
                 "[03] peer: hello".to_owned(),
             ],
@@ -257,7 +258,11 @@ fn main() {
         "a cancelled-before-start session ends with zero messages",
     );
     harness.check(
-        fixture.transcript.lock().map(|t| t.is_empty()).unwrap_or(false),
+        fixture
+            .transcript
+            .lock()
+            .map(|t| t.is_empty())
+            .unwrap_or(false),
         "a cancelled session leaves the transcript untouched",
     );
 

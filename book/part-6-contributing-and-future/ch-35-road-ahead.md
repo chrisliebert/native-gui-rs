@@ -82,7 +82,8 @@ with the test matrix and screenshots; the example suite including the app-scale
 applications the Part V case studies cover; accessibility metadata with the Win32
 bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
-example programs at their documented scopes.
+example programs at their documented scopes, including the shipped v1 WYSIWYG
+core.
 
 **In progress, with named gaps.** Cocoa (implemented base with remaining screenshot
 coverage, a `gui_photo_gallery` footer defect, and native runtime smoke tracked in

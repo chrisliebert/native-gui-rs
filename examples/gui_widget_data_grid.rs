@@ -20,7 +20,8 @@ mod data_grid_demo;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui_rs::{
-    Backend, GuiError, ToolDisplay, ToolId, ToolSpec, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, GuiError, ToolDisplay, ToolId, ToolSpec, ToolbarItem, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 /// Stable sort-tool ids (NPC-008e, B-394): application-owned values shared by

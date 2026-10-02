@@ -1687,9 +1687,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::CloseGuard => |ui, id| ui.set_close_guard(id, true),
         WidgetProperty::LayoutRoot => |ui, id| ui.set_layout_root(id),
         WidgetProperty::WindowCallback => |ui, id| ui.on_window_close(id, || {}),
-        WidgetProperty::NativeHandle => {
-            |ui, id| ui.native_handle(id).map(|_handle| ())
-        }
+        WidgetProperty::NativeHandle => |ui, id| ui.native_handle(id).map(|_handle| ()),
         WidgetProperty::DrawDemoCube => |ui, id| ui.draw_demo_cube(id),
         WidgetProperty::CopyToClipboard => |ui, id| ui.copy_to_clipboard(id),
         WidgetProperty::PasteFromClipboard => |ui, id| ui.paste_from_clipboard(id),
@@ -1697,9 +1695,9 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::TextCompletion => {
             |ui, id| ui.set_text_completion_items(id, &["suggestion".to_owned()])
         }
-        WidgetProperty::CalendarDates => |ui, id| {
-            ui.set_calendar_selected_dates(id, &[CalendarDate::new(2026, 10, 1)])
-        },
+        WidgetProperty::CalendarDates => {
+            |ui, id| ui.set_calendar_selected_dates(id, &[CalendarDate::new(2026, 10, 1)])
+        }
         WidgetProperty::CalendarBounds => |ui, id| {
             ui.set_calendar_bounds(
                 id,
@@ -2239,7 +2237,10 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
 
     // No display fixture: the Mock reports the identity, so the projection
     // leaves logical coordinates untouched.
-    assert_eq!(ui.logical_pointer_projection(canvas, 100.0, 200.0), (100.0, 200.0));
+    assert_eq!(
+        ui.logical_pointer_projection(canvas, 100.0, 200.0),
+        (100.0, 200.0)
+    );
 
     // Install a 125 % primary display: physical (125, 250) -> logical (100, 200).
     ui.backend_mut().set_displays(vec![DisplayInfo::new(
@@ -2250,7 +2251,10 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
         1.25,
         true,
     )]);
-    assert_eq!(ui.logical_pointer_projection(canvas, 125.0, 250.0), (100.0, 200.0));
+    assert_eq!(
+        ui.logical_pointer_projection(canvas, 125.0, 250.0),
+        (100.0, 200.0)
+    );
     assert_eq!(ui.logical_pointer_projection(canvas, 0.0, 0.0), (0.0, 0.0));
 
     // A hostile sub-100 % scale clamps to the identity (never amplifies).
@@ -2262,7 +2266,10 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
         0.5,
         true,
     )]);
-    assert_eq!(ui.logical_pointer_projection(canvas, 10.0, 20.0), (10.0, 20.0));
+    assert_eq!(
+        ui.logical_pointer_projection(canvas, 10.0, 20.0),
+        (10.0, 20.0)
+    );
 }
 
 /// CAP-024: Calendar widget model round-trips on the Mock reference lane,
@@ -2274,7 +2281,9 @@ fn functional_calendar_round_trips_on_mock() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Calendar Test")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Calendar Test"))
+        .unwrap();
     let cal = ui.create(WidgetKind::Calendar, None).unwrap();
     ui.attach(window, cal).unwrap();
     ui.show(window).unwrap();
@@ -2282,12 +2291,16 @@ fn functional_calendar_round_trips_on_mock() {
     // 1. Initial defaults and programmatic setters
     let min = CalendarDate::new(2026, 1, 1);
     let max = CalendarDate::new(2026, 12, 31);
-    ui.set_calendar_bounds(cal, Some(min), Some(max)).expect("set bounds");
-    ui.set_calendar_first_day_of_week(cal, CalendarFirstDayOfWeek::Monday).expect("first day");
-    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Single).expect("selection mode");
+    ui.set_calendar_bounds(cal, Some(min), Some(max))
+        .expect("set bounds");
+    ui.set_calendar_first_day_of_week(cal, CalendarFirstDayOfWeek::Monday)
+        .expect("first day");
+    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Single)
+        .expect("selection mode");
 
     let sel = [CalendarDate::new(2026, 5, 15)];
-    ui.set_calendar_selected_dates(cal, &sel).expect("selected dates");
+    ui.set_calendar_selected_dates(cal, &sel)
+        .expect("selected dates");
 
     // Programmatic setters are silent: no events queued
     assert_eq!(ui.poll_event().unwrap(), None);
@@ -2296,12 +2309,17 @@ fn functional_calendar_round_trips_on_mock() {
     assert_eq!(spec.calendar_selected_dates, sel);
     assert_eq!(spec.calendar_min_date, Some(min));
     assert_eq!(spec.calendar_max_date, Some(max));
-    assert_eq!(spec.calendar_first_day_of_week, CalendarFirstDayOfWeek::Monday);
+    assert_eq!(
+        spec.calendar_first_day_of_week,
+        CalendarFirstDayOfWeek::Monday
+    );
     assert_eq!(spec.calendar_selection_mode, CalendarSelectionMode::Single);
 
     // 2. User clicks emit CalendarDateSelected and update state
     let click_date = CalendarDate::new(2026, 5, 20);
-    ui.backend_mut().click_calendar_date(cal, click_date).expect("click");
+    ui.backend_mut()
+        .click_calendar_date(cal, click_date)
+        .expect("click");
     assert_eq!(
         ui.poll_event().unwrap(),
         Some(UiEvent::CalendarDateSelected {
@@ -2313,11 +2331,15 @@ fn functional_calendar_round_trips_on_mock() {
 
     // 3. Out-of-bounds clicks are silently ignored
     let oob_date = CalendarDate::new(2025, 12, 31);
-    ui.backend_mut().click_calendar_date(cal, oob_date).expect("oob click");
+    ui.backend_mut()
+        .click_calendar_date(cal, oob_date)
+        .expect("oob click");
     assert_eq!(ui.poll_event().unwrap(), None);
 
     // 4. Month navigation emits CalendarMonthChanged
-    ui.backend_mut().navigate_calendar_month(cal, 2026, 6).expect("nav month");
+    ui.backend_mut()
+        .navigate_calendar_month(cal, 2026, 6)
+        .expect("nav month");
     assert_eq!(
         ui.poll_event().unwrap(),
         Some(UiEvent::CalendarMonthChanged {
@@ -2328,7 +2350,8 @@ fn functional_calendar_round_trips_on_mock() {
     );
 
     // 5. Range selection mode
-    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Range).unwrap();
+    ui.set_calendar_selection_mode(cal, CalendarSelectionMode::Range)
+        .unwrap();
     let d1 = CalendarDate::new(2026, 6, 10);
     let d2 = CalendarDate::new(2026, 6, 15);
     ui.backend_mut().click_calendar_date(cal, d1).unwrap();

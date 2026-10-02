@@ -525,7 +525,14 @@ pub fn spawn_chat(
     let (outbox, inbox) = mpsc::channel();
     let join = thread::spawn(move || {
         let mut link = link;
-        run_chat(link.as_mut(), inbox, config, transcript, &proxy, &worker_token)
+        run_chat(
+            link.as_mut(),
+            inbox,
+            config,
+            transcript,
+            &proxy,
+            &worker_token,
+        )
     });
     ChatHandle {
         token,
@@ -707,7 +714,8 @@ mod tests {
             ReadOutcome::Line("second".to_owned())
         );
         assert_eq!(link.read_line().expect("close"), ReadOutcome::Closed);
-        link.send_line("out").expect("scripted send always succeeds");
+        link.send_line("out")
+            .expect("scripted send always succeeds");
         assert_eq!(handle.sent_lines(), vec!["out".to_owned()]);
     }
 

@@ -10,10 +10,10 @@
 //! See `docs/decisions/cap-002b-native-focus-contract.md` for the normative contract.
 #![allow(unexpected_cfgs)]
 
-#[cfg(not(test_standalone))]
-use crate::widgets::{CanvasRect, Color, WidgetId, WidgetKind, WidgetSpec};
 #[cfg(all(test, not(test_standalone)))]
 use crate::widgets::abstractable_widget_types;
+#[cfg(not(test_standalone))]
+use crate::widgets::{CanvasRect, Color, WidgetId, WidgetKind, WidgetSpec};
 
 #[cfg(test_standalone)]
 pub use standalone_stubs::*;
@@ -1257,7 +1257,8 @@ impl<T: Clone + PartialEq> FocusGrid<T> {
                         return self.get_cell(target_col, start_row);
                     }
                     for offset in 1..self.columns {
-                        let c = (target_col + self.columns - (offset % self.columns)) % self.columns;
+                        let c =
+                            (target_col + self.columns - (offset % self.columns)) % self.columns;
                         if c != start_col && self.is_cell_focusable(c, start_row) {
                             return self.get_cell(c, start_row);
                         }
@@ -1541,7 +1542,13 @@ impl<T: Clone + PartialEq> FocusTrap<T> {
     ) -> FocusTrapOutcome<'a, T> {
         // If inactive or current control not in trap, normal navigation
         if !self.active || !self.contains_id(current_id) {
-            let next = find_next_focus(Some(current_id), Some(current_rect), candidates, direction, false);
+            let next = find_next_focus(
+                Some(current_id),
+                Some(current_rect),
+                candidates,
+                direction,
+                false,
+            );
             return match next {
                 Some(c) => FocusTrapOutcome::Moved(c),
                 None => FocusTrapOutcome::Stopped,
@@ -1550,7 +1557,13 @@ impl<T: Clone + PartialEq> FocusTrap<T> {
 
         // Check if direction is an allowed exit direction
         if self.exit_directions.contains(&direction) {
-            let next = find_next_focus(Some(current_id), Some(current_rect), candidates, direction, false);
+            let next = find_next_focus(
+                Some(current_id),
+                Some(current_rect),
+                candidates,
+                direction,
+                false,
+            );
             return match next {
                 Some(c) => {
                     if self.contains_id(&c.id) {
@@ -1709,7 +1722,7 @@ impl FocusRingMetrics {
             thickness: 3.0,
             offset: 2.0,
             corner_radius: 4.0,
-            color: Color::rgb(255, 255, 255), // Pure White
+            color: Color::rgb(255, 255, 255),           // Pure White
             secondary_color: Some(Color::rgb(0, 0, 0)), // Pure Black
             style: FocusRingStyle::DoubleRing,
         }
@@ -2129,10 +2142,8 @@ mod tests {
 
     #[test]
     fn tab_navigation_explicit_tab_indices_take_priority() {
-        let c1 = FocusCandidate::new(WidgetId(1), FocusRect::new(10, 10, 40, 20))
-            .with_tab_index(2);
-        let c2 = FocusCandidate::new(WidgetId(2), FocusRect::new(60, 10, 40, 20))
-            .with_tab_index(1);
+        let c1 = FocusCandidate::new(WidgetId(1), FocusRect::new(10, 10, 40, 20)).with_tab_index(2);
+        let c2 = FocusCandidate::new(WidgetId(2), FocusRect::new(60, 10, 40, 20)).with_tab_index(1);
         let candidates = [c1.clone(), c2.clone()];
 
         // Explicit tab index 1 (c2) navigates before tab index 2 (c1)
@@ -2280,11 +2291,15 @@ mod tests {
 
         // Within boundaries
         assert_eq!(
-            grid_none.navigate_step(&WidgetId(1), FocusDirection::Right, 1).map(|c| c.id),
+            grid_none
+                .navigate_step(&WidgetId(1), FocusDirection::Right, 1)
+                .map(|c| c.id),
             Some(WidgetId(2))
         );
         assert_eq!(
-            grid_none.navigate_step(&WidgetId(1), FocusDirection::Down, 1).map(|c| c.id),
+            grid_none
+                .navigate_step(&WidgetId(1), FocusDirection::Down, 1)
+                .map(|c| c.id),
             Some(WidgetId(4))
         );
 
@@ -2309,22 +2324,30 @@ mod tests {
         // Test GridWrapMode::Axis (toroidal within row/column)
         let grid_axis = grid_none.clone().with_wrap_mode(GridWrapMode::Axis);
         assert_eq!(
-            grid_axis.navigate_step(&WidgetId(3), FocusDirection::Right, 1).map(|c| c.id),
+            grid_axis
+                .navigate_step(&WidgetId(3), FocusDirection::Right, 1)
+                .map(|c| c.id),
             Some(WidgetId(1)),
             "Row wraps back to column 0 in Axis mode"
         );
         assert_eq!(
-            grid_axis.navigate_step(&WidgetId(1), FocusDirection::Left, 1).map(|c| c.id),
+            grid_axis
+                .navigate_step(&WidgetId(1), FocusDirection::Left, 1)
+                .map(|c| c.id),
             Some(WidgetId(3)),
             "Row wraps back to column 2 in Axis mode"
         );
         assert_eq!(
-            grid_axis.navigate_step(&WidgetId(8), FocusDirection::Down, 1).map(|c| c.id),
+            grid_axis
+                .navigate_step(&WidgetId(8), FocusDirection::Down, 1)
+                .map(|c| c.id),
             Some(WidgetId(2)),
             "Column wraps back to row 0 in Axis mode"
         );
         assert_eq!(
-            grid_axis.navigate_step(&WidgetId(2), FocusDirection::Up, 1).map(|c| c.id),
+            grid_axis
+                .navigate_step(&WidgetId(2), FocusDirection::Up, 1)
+                .map(|c| c.id),
             Some(WidgetId(8)),
             "Column wraps back to bottom row in Axis mode"
         );
@@ -2332,22 +2355,30 @@ mod tests {
         // Test GridWrapMode::Flow (continuous reading order)
         let grid_flow = grid_none.clone().with_wrap_mode(GridWrapMode::Flow);
         assert_eq!(
-            grid_flow.navigate_step(&WidgetId(3), FocusDirection::Right, 1).map(|c| c.id),
+            grid_flow
+                .navigate_step(&WidgetId(3), FocusDirection::Right, 1)
+                .map(|c| c.id),
             Some(WidgetId(4)),
             "End of row wraps to beginning of next row in Flow mode"
         );
         assert_eq!(
-            grid_flow.navigate_step(&WidgetId(4), FocusDirection::Left, 1).map(|c| c.id),
+            grid_flow
+                .navigate_step(&WidgetId(4), FocusDirection::Left, 1)
+                .map(|c| c.id),
             Some(WidgetId(3)),
             "Start of row wraps to end of previous row in Flow mode"
         );
         assert_eq!(
-            grid_flow.navigate_step(&WidgetId(9), FocusDirection::Right, 1).map(|c| c.id),
+            grid_flow
+                .navigate_step(&WidgetId(9), FocusDirection::Right, 1)
+                .map(|c| c.id),
             Some(WidgetId(1)),
             "End of grid wraps to first item in Flow mode"
         );
         assert_eq!(
-            grid_flow.navigate_step(&WidgetId(1), FocusDirection::Left, 1).map(|c| c.id),
+            grid_flow
+                .navigate_step(&WidgetId(1), FocusDirection::Left, 1)
+                .map(|c| c.id),
             Some(WidgetId(9)),
             "Start of grid wraps to last item in Flow mode"
         );
@@ -2405,7 +2436,10 @@ mod tests {
         grid.set_cell(
             0,
             0,
-            Some(FocusCandidate::new(WidgetId(1), FocusRect::new(0, 0, 40, 30))),
+            Some(FocusCandidate::new(
+                WidgetId(1),
+                FocusRect::new(0, 0, 40, 30),
+            )),
         );
         grid.set_cell(
             1,
@@ -2420,12 +2454,18 @@ mod tests {
         grid.set_cell(
             0,
             1,
-            Some(FocusCandidate::new(WidgetId(4), FocusRect::new(0, 40, 40, 30))),
+            Some(FocusCandidate::new(
+                WidgetId(4),
+                FocusRect::new(0, 40, 40, 30),
+            )),
         );
         grid.set_cell(
             1,
             1,
-            Some(FocusCandidate::new(WidgetId(5), FocusRect::new(50, 40, 40, 30))),
+            Some(FocusCandidate::new(
+                WidgetId(5),
+                FocusRect::new(50, 40, 40, 30),
+            )),
         );
 
         // In None mode, moving Right from 1 cannot land on 2 (disabled) or 3 (empty), returns None
@@ -2486,9 +2526,7 @@ mod tests {
         assert_eq!(out_stop, FocusTrapOutcome::Stopped);
 
         // 4. Directional Exit: allow escaping Right
-        let trap_exit = trap_wrap
-            .clone()
-            .with_exit_direction(FocusDirection::Right);
+        let trap_exit = trap_wrap.clone().with_exit_direction(FocusDirection::Right);
         let out_exit =
             trap_exit.navigate(&WidgetId(3), &c3.rect, &candidates, FocusDirection::Right);
         assert_eq!(out_exit, FocusTrapOutcome::Exited(&c4));

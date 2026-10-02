@@ -11,7 +11,9 @@
 mod wizard_core;
 
 use native_gui_rs::app::{self, App, AppFlow};
-use native_gui_rs::{Backend, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui_rs::{
+    Backend, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use wizard_core::{Page, Plan, WizardState};
 
 /// Widget ids created by [`build_widgets`].
@@ -179,8 +181,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("billing page should be created");
     ui.attach(window, billing).expect("attach billing page");
-    ui.set_position(billing, margin, page_top).expect("position billing");
-    ui.set_size(billing, content_width, 360).expect("size billing");
+    ui.set_position(billing, margin, page_top)
+        .expect("position billing");
+    ui.set_size(billing, content_width, 360)
+        .expect("size billing");
 
     let card_label = ui
         .create(WidgetKind::Label, Some("Card number"))
@@ -204,8 +208,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("review page should be created");
     ui.attach(window, review).expect("attach review page");
-    ui.set_position(review, margin, page_top).expect("position review");
-    ui.set_size(review, content_width, 360).expect("size review");
+    ui.set_position(review, margin, page_top)
+        .expect("position review");
+    ui.set_size(review, content_width, 360)
+        .expect("size review");
 
     let summary_rows = state.summary();
     let mut summary_ids = [WidgetId(0); 4];
@@ -234,8 +240,10 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .create(WidgetKind::Container, None)
         .expect("done page should be created");
     ui.attach(window, done).expect("attach done page");
-    ui.set_position(done, margin, page_top).expect("position done page");
-    ui.set_size(done, content_width, 360).expect("size done page");
+    ui.set_position(done, margin, page_top)
+        .expect("position done page");
+    ui.set_size(done, content_width, 360)
+        .expect("size done page");
 
     let done_label = ui
         .create(WidgetKind::Label, Some("Setup complete."))

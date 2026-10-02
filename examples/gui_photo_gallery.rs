@@ -394,7 +394,8 @@ fn main() {
         .expect("create content row");
     ui.set_container_direction(content_row, ContainerDirection::Horizontal)
         .expect("content row direction");
-    ui.set_container_gap(content_row, 12).expect("content row gap");
+    ui.set_container_gap(content_row, 12)
+        .expect("content row gap");
 
     let right = ui
         .create(WidgetKind::Container, None)
@@ -441,8 +442,10 @@ fn main() {
         .expect("create sort controls row");
     ui.set_container_direction(controls_sort, ContainerDirection::Horizontal)
         .expect("sort controls direction");
-    ui.set_container_gap(controls_sort, 8).expect("sort controls gap");
-    ui.set_size(controls_sort, 640, 32).expect("sort controls size");
+    ui.set_container_gap(controls_sort, 8)
+        .expect("sort controls gap");
+    ui.set_size(controls_sort, 640, 32)
+        .expect("sort controls size");
 
     let grid = ui.create(WidgetKind::Container, None).expect("create grid");
     ui.set_container_direction(grid, ContainerDirection::Vertical)
@@ -634,7 +637,8 @@ fn main() {
         .expect("create open chooser");
     ui.set_file_chooser_mode(open_chooser, FileChooserMode::PickFolder)
         .expect("folder picker");
-    ui.set_size(open_chooser, 130, 28).expect("open chooser size");
+    ui.set_size(open_chooser, 130, 28)
+        .expect("open chooser size");
     let rescan_btn = ui
         .create(WidgetKind::Button, Some("Rescan"))
         .expect("create rescan");
@@ -658,7 +662,8 @@ fn main() {
     let filter_combo = ui
         .create(WidgetKind::ComboBox, Some(&shell::filter_combo_label()))
         .expect("create filter combo");
-    ui.set_size(filter_combo, 140, 24).expect("filter combo size");
+    ui.set_size(filter_combo, 140, 24)
+        .expect("filter combo size");
     let sort_combo = ui
         .create(WidgetKind::ComboBox, Some(&shell::sort_combo_label()))
         .expect("create sort combo");
@@ -832,11 +837,7 @@ fn main() {
     // --- Persistence + initial state ------------------------------------
     let store_path = ui
         .app_data_dir()
-        .map(|dir| {
-            dir.join("nrg")
-                .join("photo-gallery")
-                .join("gallery.json")
-        })
+        .map(|dir| dir.join("nrg").join("photo-gallery").join("gallery.json"))
         .unwrap_or_else(|_| PathBuf::from("gallery.json"));
     let (mut store, mut notice) = match RatingsStore::load_from(&store_path) {
         StoreLoad::Loaded(store) => (store, None),

@@ -14,13 +14,14 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 
 use crate::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
-use crate::VulkanCanvasHandle;
 use crate::error::{GuiError, GuiResult};
 use crate::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use crate::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use crate::VulkanCanvasHandle;
 use crate::{
     AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, MenuId, MenuItemId, UiEvent,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
@@ -1191,11 +1192,7 @@ fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
 /// GTK answers a missing name with an `image-missing` fallback paintable, so
 /// a hit is only accepted when the paintables name is the requested one and
 /// the theme backs it with a file.
-fn theme_icon_path(
-    theme: &gtk::IconTheme,
-    name: &str,
-    pixels: u32,
-) -> Option<std::path::PathBuf> {
+fn theme_icon_path(theme: &gtk::IconTheme, name: &str, pixels: u32) -> Option<std::path::PathBuf> {
     use gtk::gio::prelude::FileExt;
 
     let paintable = theme.lookup_icon(
@@ -3657,14 +3654,16 @@ impl Backend for GtkBackend {
                 let events = Rc::clone(&events);
                 cal.connect_day_selected(move |c| {
                     let date = c.date();
-                    events.borrow_mut().push_back(UiEvent::CalendarDateSelected {
-                        widget_id,
-                        date: crate::widgets::CalendarDate::new(
-                            date.year(),
-                            date.month() as u32,
-                            date.day_of_month() as u32,
-                        ),
-                    });
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::CalendarDateSelected {
+                            widget_id,
+                            date: crate::widgets::CalendarDate::new(
+                                date.year(),
+                                date.month() as u32,
+                                date.day_of_month() as u32,
+                            ),
+                        });
                 });
                 NativeWidget::Calendar(cal)
             }
@@ -4622,7 +4621,14 @@ impl Backend for GtkBackend {
                 let (columns, groups) = self.list_column_record(widget_id);
                 let previous = row_contents(list);
                 let rows: Vec<Vec<String>> = items.iter().map(|text| vec![text.clone()]).collect();
-                splice_list_rows(list, &previous, &rows, &columns, &groups, drop_config.as_ref());
+                splice_list_rows(
+                    list,
+                    &previous,
+                    &rows,
+                    &columns,
+                    &groups,
+                    drop_config.as_ref(),
+                );
                 if !columns.is_empty() {
                     update_list_headers(list, &columns, &groups);
                 }
@@ -5885,10 +5891,7 @@ mod tests {
         // and creating an `ApplicationWindow` for it crashes inside GTK
         // (B-471, reproduced under parallel load; serial runs exit before
         // the next process starts and never collide).
-        GtkBackend::new(&format!(
-            "dev.nrg.tests.t{}.n{id}",
-            std::process::id()
-        ))
+        GtkBackend::new(&format!("dev.nrg.tests.t{}.n{id}", std::process::id()))
     }
 
     fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
@@ -6274,7 +6277,12 @@ mod tests {
             .set_theme_override(window, ThemeOverride::Background(Color::rgb(10, 11, 12)))
             .unwrap();
         assert!(
-            backend.widgets.get(&window).unwrap().widget().has_css_class(&format!("ngrs-ov-bg-{}", window.0)),
+            backend
+                .widgets
+                .get(&window)
+                .unwrap()
+                .widget()
+                .has_css_class(&format!("ngrs-ov-bg-{}", window.0)),
             "the background override class is applied"
         );
 
@@ -6288,7 +6296,9 @@ mod tests {
             "the font size override grows the label"
         );
 
-        let err = backend.set_theme_override(button, ThemeOverride::Padding(12)).unwrap_err();
+        let err = backend
+            .set_theme_override(button, ThemeOverride::Padding(12))
+            .unwrap_err();
         assert!(
             matches!(err, GuiError::UnsupportedCapability(msg) if msg == "theme override padding"),
             "Padding is refused"
@@ -7443,7 +7453,10 @@ mod tests {
                 (icon.width, icon.height),
                 (IconSize::Large.pixels(), IconSize::Large.pixels())
             );
-            assert!(icon.has_visible_pixels(), "{role:?} decoded to an empty raster");
+            assert!(
+                icon.has_visible_pixels(),
+                "{role:?} decoded to an empty raster"
+            );
         }
 
         // The full role set must degrade honestly: a valid raster or the
@@ -8659,10 +8672,7 @@ mod tests {
             "back to the shipped label contract"
         );
         assert_eq!(
-            content
-                .downcast_ref::<gtk::Label>()
-                .expect("label")
-                .text(),
+            content.downcast_ref::<gtk::Label>().expect("label").text(),
             "solo"
         );
         assert!(row.header().is_none(), "no header without columns");
@@ -8724,14 +8734,12 @@ mod tests {
                 let Some(group) = backend.widgets.get(&horizontal) else {
                     return false;
                 };
-                let (Some(v_button), Some(h_button)) = (
-                    backend.widgets.get(&v_one),
-                    backend.widgets.get(&h_one),
-                ) else {
+                let (Some(v_button), Some(h_button)) =
+                    (backend.widgets.get(&v_one), backend.widgets.get(&h_one))
+                else {
                     return false;
                 };
-                let (v_height, h_height) =
-                    (v_button.widget().height(), h_button.widget().height());
+                let (v_height, h_height) = (v_button.widget().height(), h_button.widget().height());
                 v_height >= 20 && h_height >= 20 && group.widget().height() > v_height + 8
             }),
             "the layout never settled: group={:?} v_one={:?} h_one={:?}",
@@ -8800,7 +8808,12 @@ mod tests {
         use gtk::prelude::*;
 
         let mut backend = backend();
-        let window = create(&mut backend, 70, WidgetKind::Window, Some("Button Natural Size"));
+        let window = create(
+            &mut backend,
+            70,
+            WidgetKind::Window,
+            Some("Button Natural Size"),
+        );
         let container = create(&mut backend, 71, WidgetKind::Container, None);
         let button = create(&mut backend, 72, WidgetKind::Button, Some("Press"));
 
@@ -8831,18 +8844,42 @@ mod tests {
         let NativeWidget::Container(flex_c) = backend.widgets.get(&flexible).unwrap() else {
             panic!("flexible container");
         };
-        assert!(flex_c.scroller.hexpand(), "unconstrained container must hexpand");
-        assert!(flex_c.scroller.vexpand(), "unconstrained container must vexpand");
-        assert!(flex_c.scroller.propagate_natural_width(), "unconstrained container propagates width");
-        assert!(flex_c.scroller.propagate_natural_height(), "unconstrained container propagates height");
+        assert!(
+            flex_c.scroller.hexpand(),
+            "unconstrained container must hexpand"
+        );
+        assert!(
+            flex_c.scroller.vexpand(),
+            "unconstrained container must vexpand"
+        );
+        assert!(
+            flex_c.scroller.propagate_natural_width(),
+            "unconstrained container propagates width"
+        );
+        assert!(
+            flex_c.scroller.propagate_natural_height(),
+            "unconstrained container propagates height"
+        );
 
         let NativeWidget::Container(rigid_c) = backend.widgets.get(&rigid).unwrap() else {
             panic!("rigid container");
         };
-        assert!(!rigid_c.scroller.hexpand(), "rigid container must not hexpand");
-        assert!(!rigid_c.scroller.vexpand(), "rigid container must not vexpand");
-        assert!(!rigid_c.scroller.propagate_natural_width(), "rigid container must not propagate width");
-        assert!(!rigid_c.scroller.propagate_natural_height(), "rigid container must not propagate height");
+        assert!(
+            !rigid_c.scroller.hexpand(),
+            "rigid container must not hexpand"
+        );
+        assert!(
+            !rigid_c.scroller.vexpand(),
+            "rigid container must not vexpand"
+        );
+        assert!(
+            !rigid_c.scroller.propagate_natural_width(),
+            "rigid container must not propagate width"
+        );
+        assert!(
+            !rigid_c.scroller.propagate_natural_height(),
+            "rigid container must not propagate height"
+        );
     }
 
     /// GALLERY-018 (B-584): Window content layer fixed container expands to fill the window
@@ -8858,13 +8895,24 @@ mod tests {
         backend.add_child(window, button).unwrap();
         backend.set_position(button, 20, 30).unwrap();
 
-        let fixed = backend.window_content_layers.get(&window).expect("fixed content layer");
+        let fixed = backend
+            .window_content_layers
+            .get(&window)
+            .expect("fixed content layer");
         assert!(fixed.hexpand(), "window fixed content layer must hexpand");
         assert!(fixed.vexpand(), "window fixed content layer must vexpand");
 
         let button_widget = backend.widgets.get(&button).unwrap().widget();
-        assert_eq!(button_widget.margin_start(), 0, "margin_start migrated to fixed coord");
-        assert_eq!(button_widget.margin_top(), 0, "margin_top migrated to fixed coord");
+        assert_eq!(
+            button_widget.margin_start(),
+            0,
+            "margin_start migrated to fixed coord"
+        );
+        assert_eq!(
+            button_widget.margin_top(),
+            0,
+            "margin_top migrated to fixed coord"
+        );
     }
 }
 

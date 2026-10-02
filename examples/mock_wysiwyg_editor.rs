@@ -742,7 +742,10 @@ fn main() {
     assert_eq!(workspace.active_shell().selected, Some(workspace_node));
     assert!(workspace.active_shell().history.can_undo());
     assert_eq!(workspace.active_shell().doc.nodes.len(), 2);
-    assert!(!workspace.activate(0), "activating the active tab is a no-op");
+    assert!(
+        !workspace.activate(0),
+        "activating the active tab is a no-op"
+    );
 
     // 26. Opening a design adds a tab (never discards one) and records it in
     // the persisted MRU list; closing follows the tab rules.
@@ -785,7 +788,10 @@ fn main() {
     // Closing a background tab shifts the active index without changing the
     // active document; closing the active tab activates its neighbour, and
     // closing everything leaves one fresh clean document.
-    assert!(workspace.tab_dirty(0), "the first tab still has unsaved edits");
+    assert!(
+        workspace.tab_dirty(0),
+        "the first tab still has unsaved edits"
+    );
     assert!(
         !workspace.close_tab(0),
         "closing a background tab keeps the active document"
@@ -832,7 +838,9 @@ fn main() {
     let mut newer = RecentDesigns::load(recents_store.clone());
     assert!(newer.entries().is_empty(), "a newer store loads empty");
     assert!(
-        newer.touch(std::path::Path::new("/tmp/never.json")).is_err(),
+        newer
+            .touch(std::path::Path::new("/tmp/never.json"))
+            .is_err(),
         "a newer store is never overwritten"
     );
     let _ = std::fs::remove_dir_all(&workspace_dir);
@@ -846,8 +854,9 @@ fn main() {
         std::env::temp_dir().join(format!("ngrs-wysiwyg-templates-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&template_home);
     std::fs::create_dir_all(&template_home).expect("template dir");
-    let mut gallery =
-        Workspace::new(RecentDesigns::load(RecentDesigns::store_path(&template_home)));
+    let mut gallery = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
+        &template_home,
+    )));
     for (index, entry) in templates::templates().iter().enumerate() {
         let document = templates::build(index).expect("template builds");
         assert!(
@@ -917,7 +926,10 @@ fn main() {
     locale_ui
         .set_text(undo_label, &localizer.tr(keys::BTN_UNDO))
         .expect("re-render");
-    assert_eq!(locale_ui.widget(undo_label).unwrap().text.as_deref(), Some("Undo"));
+    assert_eq!(
+        locale_ui.widget(undo_label).unwrap().text.as_deref(),
+        Some("Undo")
+    );
 
     // RTL locales direction-isolate dynamic values so mixed-direction text
     // keeps its reading order (B-184 `isolate_text`).
@@ -935,7 +947,11 @@ fn main() {
 
     // Unknown locales resolve through the fallback chain, never panicking.
     assert!(localizer.set_locale(Locale::parse("fr-ca")));
-    assert_eq!(localizer.tr(keys::BTN_REDO), "Redo", "falls back to default");
+    assert_eq!(
+        localizer.tr(keys::BTN_REDO),
+        "Redo",
+        "falls back to default"
+    );
 
     // The locale choice persists under app-data and reads back.
     let mut locale_store = LocaleStore::load(settings_path.clone());

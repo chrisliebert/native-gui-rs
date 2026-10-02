@@ -398,14 +398,9 @@ mod tests {
         );
 
         show_dialog(&mut ui, &dialog, "Rename", "New name:", "report.txt").expect("prompt");
-        assert_eq!(
-            ui.focused(),
-            Some(dialog.input),
-            "prompts focus the input"
-        );
+        assert_eq!(ui.focused(), Some(dialog.input), "prompts focus the input");
 
-        show_confirm(&mut ui, &dialog, "Delete", "Move 2 item(s) to the trash?")
-            .expect("confirm");
+        show_confirm(&mut ui, &dialog, "Delete", "Move 2 item(s) to the trash?").expect("confirm");
         assert_eq!(
             ui.focused(),
             Some(dialog.ok),

@@ -3,10 +3,10 @@
 //! Provides data structures and multi-monitor clamping algorithms for persisting
 //! and restoring window positions, sizes, and maximized states across application sessions.
 
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
 
 use crate::displays::DisplayInfo;
 use crate::error::{GuiError, GuiResult};
@@ -41,7 +41,12 @@ pub struct RectGeometry {
 impl RectGeometry {
     /// Creates a new rectangle.
     pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Minimum width allowed for a window.
@@ -96,10 +101,21 @@ impl WindowGeometry {
     }
 
     /// Creates a geometry for a maximized window, remembering its floating restored bounds.
-    pub fn new_maximized(floating_x: i32, floating_y: i32, floating_width: u32, floating_height: u32) -> Self {
+    pub fn new_maximized(
+        floating_x: i32,
+        floating_y: i32,
+        floating_width: u32,
+        floating_height: u32,
+    ) -> Self {
         Self {
             show_state: WindowShowState::Maximized,
-            floating_bounds: RectGeometry::new(floating_x, floating_y, floating_width, floating_height).ensure_minimum_size(),
+            floating_bounds: RectGeometry::new(
+                floating_x,
+                floating_y,
+                floating_width,
+                floating_height,
+            )
+            .ensure_minimum_size(),
             display_id: None,
             schema_version: 1,
         }
@@ -200,9 +216,13 @@ pub fn get_window_state_path(app_data_root: &Path, app_name: &str, window_name: 
 }
 
 /// Saves window geometry atomically to disk via write-and-rename.
-pub fn save_window_geometry_to_path(target_path: &Path, geometry: &WindowGeometry) -> GuiResult<()> {
+pub fn save_window_geometry_to_path(
+    target_path: &Path,
+    geometry: &WindowGeometry,
+) -> GuiResult<()> {
     if let Some(parent) = target_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| GuiError::Backend(format!("Failed to create state dir: {e}")))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| GuiError::Backend(format!("Failed to create state dir: {e}")))?;
     }
 
     let temp_path = target_path.with_extension(format!("tmp.{}", std::process::id()));
@@ -228,7 +248,10 @@ pub fn save_window_geometry_to_path(target_path: &Path, geometry: &WindowGeometr
 /// Loads window geometry from disk, validating against connected displays.
 ///
 /// Falls back safely to default geometry if file is missing, corrupt, or invalid.
-pub fn load_window_geometry_from_path(target_path: &Path, displays: &[DisplayInfo]) -> WindowGeometry {
+pub fn load_window_geometry_from_path(
+    target_path: &Path,
+    displays: &[DisplayInfo],
+) -> WindowGeometry {
     if !target_path.exists() {
         return WindowGeometry::default();
     }
@@ -267,16 +290,36 @@ mod tests {
             DisplayInfo {
                 id: 1,
                 name: "Primary Display".to_string(),
-                bounds: DisplayRect { x: 0, y: 0, width: 1920, height: 1080 },
-                work_area: DisplayRect { x: 0, y: 40, width: 1920, height: 1040 },
+                bounds: DisplayRect {
+                    x: 0,
+                    y: 0,
+                    width: 1920,
+                    height: 1080,
+                },
+                work_area: DisplayRect {
+                    x: 0,
+                    y: 40,
+                    width: 1920,
+                    height: 1040,
+                },
                 scale_factor: 1.0,
                 primary: true,
             },
             DisplayInfo {
                 id: 2,
                 name: "Secondary Display".to_string(),
-                bounds: DisplayRect { x: 1920, y: 0, width: 1920, height: 1080 },
-                work_area: DisplayRect { x: 1920, y: 0, width: 1920, height: 1080 },
+                bounds: DisplayRect {
+                    x: 1920,
+                    y: 0,
+                    width: 1920,
+                    height: 1080,
+                },
+                work_area: DisplayRect {
+                    x: 1920,
+                    y: 0,
+                    width: 1920,
+                    height: 1080,
+                },
                 scale_factor: 1.0,
                 primary: false,
             },

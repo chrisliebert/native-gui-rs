@@ -11,13 +11,18 @@ use nrg::{GuiError, Ui, WidgetKind};
 /// native surface only.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn main() {
-
     let backend = MacosBackend::new().expect("create backend");
     let mut ui = Ui::new(backend);
 
-    let window = ui.create(WidgetKind::Window, Some("Native Contracts")).expect("create window");
-    let container = ui.create(WidgetKind::Container, None).expect("create container");
-    let button = ui.create(WidgetKind::Button, Some("Submit")).expect("create button");
+    let window = ui
+        .create(WidgetKind::Window, Some("Native Contracts"))
+        .expect("create window");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let button = ui
+        .create(WidgetKind::Button, Some("Submit"))
+        .expect("create button");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, button).expect("attach button");
@@ -38,10 +43,7 @@ fn main() {
 
     // 2. Tree Invariants (attach/reparent, cycles)
     let cycle_err = ui.attach(button, window);
-    assert!(
-        cycle_err.is_err(),
-        "Cocoa must reject cycle attachments"
-    );
+    assert!(cycle_err.is_err(), "Cocoa must reject cycle attachments");
 
     // 3. Remove Cascade
     assert_eq!(ui.widget_count(), 4);
@@ -55,4 +57,3 @@ fn main() {
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
 fn main() {}
-

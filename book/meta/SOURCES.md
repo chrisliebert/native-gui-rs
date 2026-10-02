@@ -42,6 +42,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | 27 Pitfalls | DOC `docs/guides/backend-development.md`, DOC `AGENTS.md` (Gotchas), SRC backend files, DOC `docs/guides/cookbook.md` |
 | 28 Advanced Controls | SRC `src/advanced*.rs` / `src/advanced/`, DOC `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`, `docs/spikes/advanced-control-architecture-rfc.md`, SRC `src/properties.rs` |
 | 38 Debugging & Diagnostics | SRC `src/ui.rs`, `src/error.rs`, `src/backend/mock.rs`, `src/backend/windows_win32.rs`, `src/backend/linux_gtk.rs`, `src/backend/macos_cocoa.rs`, `src/async_ui.rs` |
+| 40 Security Considerations | SRC `src/ui.rs`, `src/widgets.rs`, `src/declarative.rs`, `src/async_ui.rs`, DOC `docs/quality/v1-security-and-sbom-audit.md`, `docs/quality/safety-evidence.md`, EX `examples/common/file_manager_core.rs` |
 | 29 File Manager | DOC `docs/prds/prd-file-manager.md`, EX `examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`, `examples/common/file_manager_*.rs` |
 | 30 Paint | DOC `docs/prds/prd-paint-app.md`, EX `examples/gui_paint.rs`, `examples/mock_paint.rs` |
 | 31 Photo Gallery | DOC `docs/prds/prd-photo-gallery.md`, EX `examples/gui_photo_gallery.rs`, `examples/mock_photo_gallery.rs` |

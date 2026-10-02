@@ -92,7 +92,7 @@ Quality is a release gate, not a phase. No builder release ships without: the fu
 Keep the v1 architecture unchanged as the contract: one retained `Canvas` scene, pure-function commands, versioned JSON, a preview pipeline applying the same operation list to a real `Ui<B>` or `Ui<MockBackend>`. Additions across the horizon:
 
 - An **inspector adapter layer** that can project the document into either the hand-built inspector (today) or PropertyGrid (B-071-B-076) without changing the document model.
-- An **asset registry** for images, fonts, and icons backed by the library's typed resource contracts, retaining explicit capability handling while backend support differs.
+- An **asset registry** for images, fonts, and icons that can adopt the Canvas image-resource design as implementation lands, retaining explicit capability handling while backend support differs.
 - A **code-export module** (v2 per the design doc's open questions) emitting idiomatic `Ui`/`ui!` code for the covered capability set, with compile-tested golden outputs.
 - A **coverage ledger** (`docs/design/wysiwyg-coverage.md`, generated) proving palette/inspector/scene/preview/scenario coverage per `WidgetKind`, with a Mock test failing when the ledger drifts.
 - A **settings and recovery store** under `Ui::app_data_dir()` (window state B-269, recent files, autosave journal), never CWD-relative.
@@ -212,13 +212,13 @@ flowchart LR
 
 | Sequence | Bet | Rationale type | Counterfactual |
 |:---:|---|---|---|
-| 1st | M16 core completion | Dependency, owed scope | Every quality claim about an editor that cannot yet drag, snap, or multi-select is untestable theatre; the stale B-056 claim blocks the epic |
+| 1st | M16 core hardening | Foundation for trust | The v1 core is shipped; preserving its command, preview, and Mock contracts is the prerequisite for measured quality and expansion |
 | 2nd | UI/UX quality program | Foundation for trust | If quality comes later, every prototype and screenshot trains adopters to accept a substandard tool, and accessibility retrofits cost multiples |
 | 3rd | Feature-ingestion pipeline | Currency and information | Without it, the builder drifts one design-doc revision behind within a year, exactly as the v1 deferred-features list predicts |
 | 4th | Productivity/ecosystem | Option value | Code generation before a stable, quality-proven core exports wrong abstractions that later break adopters |
 | 5th | Governance | Evidence and memory | Without a ledger and report, "polish" regresses silently; with them before the core, they measure nothing |
 
-**Critical path:** B-056 completion -> quality baseline (tokens/a11y/focus adoption + canvas visual truth B-202/B-203) -> PropertyGrid inspector migration (B-076, aligned to the advanced-controls Y3 GA) -> automation of the pipeline -> code-export gate.
+**Critical path:** shipped M16 core -> quality baseline (tokens/accessibility/focus adoption + verified Canvas capability behavior) -> PropertyGrid inspector migration at its advanced-controls gate -> automation of the feature-ingestion pipeline -> code-export gate.
 
 **Information gates:** The Year 1 heuristic review and the Year 2 usability study decide whether the quality targets are calibrated to reality. The Year 2 Q2 disconfirming check decides whether Bet 4 proceeds. The PropertyGrid alpha (Y1 Q3 in the advanced-controls plan) provides the inspector adapter's second implementation, proving the document model survives both inspector styles.
 
@@ -226,8 +226,8 @@ flowchart LR
 
 | Year | Dates | Primary outcome | Release gate |
 |---|---|---|---|
-| Year 1 | 2026-10-01 to 2027-09-30 | M16 core complete; quality baseline adopted (tokens, a11y, focus, dark mode); coverage ledger live; heuristic review #1 | B-056 closed; all Mock scenarios green; ledger drift check in CI; UX baseline report published |
-| Year 2 | 2027-10-01 to 2028-09-30 | Ingestion pipeline at scale; canvas visual truth (images, text, zoom/pan, damage); preview auto-refresh; keyboard-complete editing; usability study #1 | Every palette kind covered in scene/inspector/preview; SUS >= 80; 100% of core tasks keyboard-only; performance budgets green |
+| Year 1 | 2026-10-01 to 2027-09-30 | Harden the shipped M16 core; adopt the quality baseline (tokens, accessibility, focus, dark mode); coverage ledger live; heuristic review #1 | Mock walkthrough and example-target tests green; ledger drift check in CI; UX baseline report published |
+| Year 2 | 2027-10-01 to 2028-09-30 | Ingestion pipeline at scale; cross-backend Canvas image parity and editor zoom/pan; measure diffed preview updates; keyboard-complete editing; usability study #1 | Every palette kind covered in scene/inspector/preview; SUS >= 80; 100% of core tasks keyboard-only; performance budgets green |
 | Year 3 | 2028-10-01 to 2029-09-30 | PropertyGrid inspector migration complete; accessibility audit #1 clean; code-export alpha | Inspector has zero app-local per-field controls; WCAG 2.2 AA audit with zero severity-1/2 findings; exported code compiles in CI |
 | Year 4 | 2029-10-01 to 2030-09-30 | Code-export beta and templates; components decision; StyledText code pane evaluation; localization of editor UI | Two in-repo adopters use an exported artifact or template; export coverage >= portable set with typed exclusions; SUS held at target |
 | Year 5 | 2030-10-01 to 2031-09-30 | Stabilization, GA-quality evidence, migration and support docs | All quality metrics green for two consecutive quarters; ledger contains zero unexplained gaps; release checklist complete |
@@ -268,12 +268,14 @@ Severity taxonomy (Nielsen-derived): 1 = cosmetic; 2 = minor friction/workaround
 
 ### 6.3 Polish registry (current gaps with owning rows)
 
+The September Win32 pane-layout, themed-label, and stale-gallery findings are
+resolved in the archived completion evidence; none remains an active builder
+defect. The live Canvas gaps below are strategic implementation work, not open
+archive rows.
+
 | Area | Current state | Target | Owning row(s) |
 |---|---|---|---|
-| Canvas visual truth (GTK) | White background + 8 px grid injected; images skipped silently | Tokens-aware background; editor grid drawn by the builder scene; images render or fail typed | B-202, B-203 |
-| Shell layout on Win32 | Captured panes absent/overlapping (B-252) | All panes visible, resizable, DPI-correct | B-209, B-252 |
-| Themed static contrast | Light strips on dark backgrounds in captures | Token-correct contrast | B-253 |
-| Stale screenshots | Assets no longer match examples | Regenerate on each lane | B-254 |
+| Canvas capability parity | Text renders; images render on Cocoa and return typed capability errors on GTK4/Win32; the builder has no zoom/pan; Canvas damage optimization and export are not implemented | Add per-lane image support and editor zoom/pan when prioritized; measure before adding damage optimization or export; keep unsupported paths explicit | No active implementation row; re-evaluate at a quarterly gate |
 | Toolbar | Hand-rolled horizontal `Container` | Shared `Toolbar` with icons/text/separators | B-098, B-099 |
 | Property editors | Text inputs/checkboxes per field, hand-wired | PropertyGrid editors (color, date, choice, numeric) | B-071-B-076 |
 | Menus | View toggles without check state | Checkable/radio items + enabled states | B-278 |
@@ -328,14 +330,14 @@ Quarters are program-relative: Year 1 Q1 is October-December 2026; Year 5 Q4 is 
 
 | Quarter | Primary focus | Gate criteria (pass/fail) | Adaptation trigger | Kill or defer criterion |
 |---|---|---|---|---|
-| Y1 Q1 | Core unblock | B-056 completed or formally taken over and re-sequenced; quality baseline intake starts (tokens/a11y/focus adoption plan) | B-056 still unclaimed after takeover window | None - core is owed scope |
+| Y1 Q1 | Core quality baseline | Verify the shipped Mock walkthrough and example-target tests; start quality-baseline intake (tokens/accessibility/focus adoption plan) | Core scenario regressions or gaps in the source review | File evidence-backed follow-up work and re-sequence before expanding scope |
 | Y1 Q2 | Interaction completeness | Snap/threshold/multi-select/undo scenarios green in Mock; preview pipeline asserts on `Ui<MockBackend>` | State machine requires redesign | Split the redesign into its own row rather than silently expanding |
 | Y1 Q3 | Quality baseline | Chrome + canvas use theme tokens in both modes; focus order and keyboard map drafted; coverage ledger generated | Token adoption exposes library gaps | File library gaps; do not fork styling per example |
 | Y1 Q4 | First quality report | Heuristic review #1 with burn-down; keyboard-only script v1; ledger drift check green in CI | Review finds > 2 severity-3 findings | Freeze new palette features until severity-3s have owners and dates |
 | Y2 Q1 | Accessibility conformance | WCAG 2.2 AA audit; screen-reader scripts pass on Windows + Linux lanes | Severity-1/2 findings | Freeze features until green (quality contract) |
 | Y2 Q2 | Disconfirming check | Two in-repo adopters use a builder artifact; every palette kind covered; usability study #1 | Fewer than two adopters | Defer Bet 4 (codegen/components) to a re-evaluation |
-| Y2 Q3 | Canvas visual truth | Images/text/zoom/pan/damage adopted from B-125-B-127; GTK truth fixes landed; paint evidence captured | Canvas program slips > 1 quarter | Keep typed fallbacks; do not emulate rendering in the editor |
-| Y2 Q4 | Preview and performance | Auto-refresh diffing; performance budgets measured and green | Budget misses on two native backends | Narrow the reference document sizes honestly rather than hiding misses |
+| Y2 Q3 | Canvas visual truth | Cross-backend image capability and editor zoom/pan evaluated; GTK truth fixes and native paint evidence retained; profile before damage optimization | Adopted Canvas implementation work slips > 1 quarter | Keep typed fallbacks; do not emulate rendering in the editor |
+| Y2 Q4 | Preview and performance | Measure the shipped diffed preview refresh and establish performance budgets | Budget misses on two native backends | Narrow the reference document sizes honestly rather than hiding misses |
 | Y3 Q1 | Inspector migration | PropertyGrid swap behind the adapter; zero app-local per-field controls | PropertyGrid alpha slips | Keep the hand-built inspector as the documented interim; re-gate |
 | Y3 Q2 | Code-export alpha | Export for F1-F5 coverage compiles in CI; round-trip goldens | Generated code needs unsafe or OS branches | Stop alpha and narrow the export to the proven subset |
 | Y3 Q3 | Templates and onboarding | Six templates load; tutorial timed <= 10 min | Template maintenance exceeds value | Ship three curated templates instead of six |
@@ -357,15 +359,15 @@ Quarters are program-relative: Year 1 Q1 is October-December 2026; Year 5 Q4 is 
 
 The reference team is **2.0 engineering FTE on builder work plus 0.5 FTE design/UX review and a part-time accessibility reviewer**, additive to other programs. At 70% planned capacity over five years: 2.0 x 5 x 0.70 = **7.0 planned engineer-years available**; the plan needs **6.5**, leaving 0.5 for program-level contingency inside builder scope. Reactive and exploration capacity remain 30% and are not scheduled into bets.
 
-**Current baseline:** the PRD's one engineer plus part-time reviewer supplies 3.5 planned engineer-years if fully dedicated to this plan, which the rest of the roadmap does not allow; the practical builder gap is **~3.0 engineer-years**.
+**Original baseline:** the PRD's one engineer plus part-time reviewer was estimated to supply 3.5 planned engineer-years if fully dedicated to this plan, versus the original 6.5-year full-scope estimate. These figures include M16 core work since delivered and are not a current remaining-work forecast; re-estimate capacity at the next review.
 
 ### Per-bet allocation
 
 | Bet | Planned eng-years | Design/UX support | Accessibility support | Dependencies |
 |---|---:|---:|---:|---|
-| M16 core completion | 1.6 | 0.1 FTE in Y1 | Consultation | B-056, design doc r5, existing Canvas/events APIs |
+| M16 core hardening and adoption | 1.6 (original estimate; core completion delivered) | 0.1 FTE in Y1 | Consultation | Shipped core, design doc r5, existing Canvas/events APIs; rebaseline remaining effort |
 | Feature-ingestion pipeline | 1.5 | 0.1 FTE ongoing | As adopted | Library rows across widget/CAP programs |
-| UX quality program | 1.7 | 0.3 FTE Y1-Y3 | 0.1 FTE at audit gates | Theming B-229-B-232, a11y B-204-B-208, focus B-223-B-226, Canvas truth B-202/B-203 |
+| UX quality program | 1.7 | 0.3 FTE Y1-Y3 | 0.1 FTE at audit gates | Delivered theming, accessibility, and focus APIs; current Canvas capability profile and builder adoption |
 | Productivity/ecosystem | 0.9 | 0.1 FTE Y3-Y4 | Consultation | Stable core + quality baseline + DX B-256-B-263 |
 | Release governance | 0.8 | - | - | Gallery/test tooling that already exists |
 | **Total** | **6.5** | **Within 0.5 FTE** | **Within reviewer time** | |
@@ -393,7 +395,7 @@ Row totals (1.7 + 1.5 + 1.5 + 1.2 + 0.6) and column totals (1.6 + 1.5 + 1.7 + 0.
 | # | Item | Category | Why not | What we lose | Reconsider if |
 |---|---|---|---|---|---|
 | 1 | Web-hosted or cloud editor; collaboration | Declined | `prd.md` explicitly excludes a cloud/web editor; the value is local, native, dogfood-first | Browser access, multiplayer design sessions | Product scope formally changes |
-| 2 | Custom-drawn replacement widget set for fidelity | Declined | The v1 design's non-goal stands: wireframes on canvas, fidelity from the live preview; a second rendering system doubles the truth surface | Pixel-identical in-canvas previews | The Canvas program (B-118-B-131) makes real native rendering feasible without a second widget system |
+| 2 | Custom-drawn replacement widget set for fidelity | Declined | The v1 design's non-goal stands: wireframes on canvas, fidelity from the live preview; a second rendering system doubles the truth surface | Pixel-identical in-canvas previews | The completed Canvas API and renderer contracts define the shared native-rendering boundary without requiring a second widget system |
 | 3 | Code generation before the disconfirming check | Deferred | Exporting abstractions before adopters exist risks publishing the wrong contract | Earlier positioning as a "low-code" tool | Y2 Q2 check passes and Y3 gates hold |
 | 4 | Component/symbol system without an adopter | Deferred | Schema and UX cost is high; no evidence of demand yet | Faster reuse for large designs | A funded adopter commits to using it and the schema migration plan is approved |
 | 5 | Raw StyledText engine access for a code pane | Declined | The advanced-controls plan forbids exposing raw Scintilla surface; the pane will consume the bounded API only | Engine-level editor tricks | Never through the portable API; native extension tier only |
