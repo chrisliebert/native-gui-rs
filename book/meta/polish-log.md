@@ -1422,6 +1422,17 @@ focus, and its fixes are intentional and listed.
 Newest first. Each entry records the trigger (backlog ID, capability change, or doc
 change), the files updated, and the verification done.
 
+### 2026-10-02 — Cocoa automatic flow layout and widget fixes (B-650)
+
+- Files: `CHANGELOG.md`, Chapter 21, `book/meta/OUTLINE.md`, and this log.
+- Trigger: B-650 fixed the Cocoa spin-box, tree-view, and background-colors captures by
+  adding automatic container flow layout, a SpinBox field-plus-stepper composite, a
+  TreeView indented-text fallback with initial expansion, and TextArea background color.
+- Changes: Chapter 21 gained the B-650 layout paragraph and updated SpinBox/TreeView
+  mapping rows; no GTK/Win32 claims were changed.
+- Verification: `python scripts/check_book.py` clean; live `tests/cocoa_contracts.rs`
+  frame assertions pass on macOS; the three captures were retaken on 2026-10-02.
+
 ### 2026-10-02 — File Manager dialog layout documentation (B-646)
 
 - Files: `CHANGELOG.md`, Chapters 8, 11, and 29, `book/meta/SOURCES.md`,

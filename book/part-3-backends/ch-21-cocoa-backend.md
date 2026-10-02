@@ -100,6 +100,17 @@ aspect-preserving crop in `NRGImageView`. The Cocoa compile, unit, and lint lane
 the capture lane owns visual confirmation, so these changes do not claim screenshot
 sign-off.
 
+**B-650 automatic flow layout.** AppKit has no box layout, so before B-650 every child
+of a `Container` landed at the same default origin unless the app ran `compute_layout`.
+The backend now flows children like the Win32 lane does: vertical or horizontal stacking
+with an 8 px default gap, `set_container_gap`/`set_container_padding`, a title inset for
+`GroupBox`, cross-axis fill for containers and collections, a lone container growing to
+fill its parent, and a reflow when a window resizes. A child given an explicit
+`set_position` is anchored and left alone, so `compute_layout` apps keep their geometry.
+`tests/cocoa_contracts.rs` checks live `NSView` frames through the hidden
+`native_frame`/`native_subview_count`/`native_row_count` hooks, and the spin-box, tree-view,
+and background-colors captures were retaken on 2026-10-02.
+
 ---
 
 ## 2. Complete AppKit Control Mapping
@@ -119,7 +130,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `TextInput` | `NSTextField` | `setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NRGCompletionDelegate` (INPUT-001c). |
 | `TextArea` | `NSScrollView` + `NSTextView` | `setDocumentView:`, `setHasVerticalScroller:YES` | Multi-line text editor inside scrollable viewport; UTF-16 selection clamping (FS-312). |
 | `Slider` | `NSSlider` | `setMinValue:`, `setMaxValue:`, `setDoubleValue:`, `setAltIncrementValue:` | Horizontal continuous or discrete trackbar control. |
-| `SpinBox` | `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:` | Compact numeric stepper; paired with adjacent inputs in composite forms. |
+| `SpinBox` | `NSView` wrapper holding an `NSTextField` and an `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:`, `takeIntegerValueFrom:` | Value field plus stepper arrows (B-650); the two stay in sync both ways. |
 | `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
 | `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
 | `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. |
@@ -136,7 +147,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `ListView` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NRGTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
-| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities. |
+| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NRGTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
 | `VulkanCanvas` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("vulkan_canvas"))`. macOS lacks native Vulkan. |
 | `ColorDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("color_dialog"))`. Tracked under NPC-004 (`NSColorPanel`). |
 | `FontDialog` | *None* | *Returns typed error* | Returns `Err(GuiError::UnsupportedWidget("font_dialog"))`. Tracked under NPC-006 (`NSFontPanel`). |
