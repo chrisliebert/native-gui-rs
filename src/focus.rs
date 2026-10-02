@@ -1067,7 +1067,7 @@ impl<T: Clone + PartialEq> FocusGrid<T> {
         let rows = if candidates.is_empty() {
             0
         } else {
-            (candidates.len() + columns - 1) / columns
+            candidates.len().div_ceil(columns)
         };
         let mut cells = vec![None; columns * rows];
         for (i, c) in candidates.into_iter().enumerate() {

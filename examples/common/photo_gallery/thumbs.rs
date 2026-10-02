@@ -468,7 +468,7 @@ impl ThumbnailCacheKey {
     }
 
     /// Formats the 64-bit hash as a 16-character hexadecimal string.
-    pub fn to_hex(&self) -> String {
+    pub fn to_hex(self) -> String {
         format!("{:016x}", self.hash)
     }
 }
@@ -734,7 +734,7 @@ impl SubsamplingFactor {
         max_bytes: usize,
     ) -> bool {
         self.required_buffer_size(width, height, bytes_per_pixel)
-            .map_or(false, |sz| sz <= max_bytes)
+            .is_some_and(|sz| sz <= max_bytes)
     }
 }
 
@@ -1003,15 +1003,17 @@ pub fn probe_image_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32), Thu
                 continue;
             }
             let len = u16::from_be_bytes([bytes[offset + 2], bytes[offset + 3]]) as usize;
-            if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
-                if offset + 2 + len <= bytes.len() && len >= 7 {
-                    let h = u16::from_be_bytes([bytes[offset + 5], bytes[offset + 6]]) as u32;
-                    let w = u16::from_be_bytes([bytes[offset + 7], bytes[offset + 8]]) as u32;
-                    if w > 0 && h > 0 {
-                        return Ok((w, h));
-                    }
+            if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF)
+                && offset + 2 + len <= bytes.len()
+                && len >= 7
+            {
+                let h = u16::from_be_bytes([bytes[offset + 5], bytes[offset + 6]]) as u32;
+                let w = u16::from_be_bytes([bytes[offset + 7], bytes[offset + 8]]) as u32;
+                if w > 0 && h > 0 {
+                    return Ok((w, h));
                 }
             }
+
             offset += 2 + len;
         }
     }
@@ -1438,7 +1440,7 @@ pub fn create_simulated_large_jpeg_with_size(
     while bytes.len() < target_file_size {
         let eoi_pos = bytes.len() - 2;
         let needed = target_file_size - bytes.len();
-        let chunk_data = (needed.saturating_sub(4)).min(65530).max(1);
+        let chunk_data = (needed.saturating_sub(4)).clamp(1, 65530);
         let segment_len = (chunk_data + 2) as u16;
         let mut com = Vec::with_capacity(segment_len as usize + 2);
         com.extend_from_slice(&[0xFF, 0xFE]); // COM marker

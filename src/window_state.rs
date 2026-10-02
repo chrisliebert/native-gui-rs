@@ -133,8 +133,8 @@ pub fn clamp_to_displays(
 
     for display in displays {
         let wa = &display.work_area;
-        let wa_right = wa.x + wa.width as i32;
-        let wa_bottom = wa.y + wa.height as i32;
+        let wa_right = wa.x + wa.width;
+        let wa_bottom = wa.y + wa.height;
 
         // Titlebar bounds
         let tb_left = safe_req.x;
@@ -169,7 +169,7 @@ pub fn clamp_to_displays(
         }
 
         // Ensure titlebar is not pushed below bottom of work area
-        let max_y = wa.y + wa.height as i32 - titlebar_h;
+        let max_y = wa.y + wa.height - titlebar_h;
         if clamped_y > max_y {
             clamped_y = max_y;
         }

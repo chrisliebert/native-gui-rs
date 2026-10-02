@@ -463,7 +463,7 @@ impl SelectionRect {
     }
 
     /// Converts into a [`DirtyRect`] if the rectangle has non-zero size and non-negative origin.
-    pub fn to_dirty_rect(&self) -> Option<DirtyRect> {
+    pub fn to_dirty_rect(self) -> Option<DirtyRect> {
         if self.is_empty() || self.x < 0 || self.y < 0 {
             None
         } else {
@@ -1020,8 +1020,7 @@ pub fn rasterize_text(text: &str, typography: &TextTypography) -> (u32, u32, Vec
             let glyph = font_8x8_glyph(c);
             let advance = typography.char_advance(c);
 
-            for gy in 0..8 {
-                let row_bits = glyph[gy];
+            for (gy, &row_bits) in glyph.iter().enumerate() {
                 if row_bits == 0 {
                     continue;
                 }

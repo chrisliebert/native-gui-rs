@@ -857,7 +857,7 @@ fn main() {
     let row_sets: Vec<RowSet> = places
         .iter()
         .enumerate()
-        .map(|(idx, place)| RowSet::new(idx as u64 + 1, &[&place.name]))
+        .map(|(idx, place)| RowSet::new(idx as u64 + 1, &[place.name]))
         .collect();
     let _ = ui.set_rows_keyed(places_list, &row_sets);
     let _ = ui.set_tree_items(collections, &shell::collection_items());
